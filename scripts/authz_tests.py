@@ -5090,6 +5090,168 @@ def main():
                       left83 and int(left83[0]["p"]) == 0
                       and int(left83[0]["s"]) == 0
                       and int(left83[0]["i"]) == 0, f"got {left83}")
+        # ---------- NEGATIVE PAYMENT REQUIRES REVERSAL (0089 — MR-D50) ----------
+        # ⚠️ المهاجرة 0089 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود التريجر أولاً: إن
+        # غاب يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
+        # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: (MR-D50) دفعة سالبة خام −50 بلا reverses_payment_id
+        # اتقبلت 201 ونقّصت مدفوع فاتورة مسددة — السالب يُقبل فقط كعكس
+        # كامل لأصلية موجودة لنفس المدرس ونفس الفاتورة، وعكس واحد فقط
+        # لكل أصلية (قيد الفرادة).
+        print("NEGATIVE PAYMENT REQUIRES REVERSAL (0089):")
+        probe89 = sql(ref, "select count(*) as c from pg_trigger "
+                           "where tgname = 'trg_payments_negative_guard'")
+        if not probe89 or int(probe89[0]["c"]) == 0:
+            print("  SKIP 0089 live section — migration 0089 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            inv89 = None
+            inv89b = None
+            stu89 = None
+            grp89 = None
+            today89 = time.strftime('%Y-%m-%d', time.gmtime())
+            try:
+                grp89 = sql(ref, "insert into groups (teacher_id, name, "
+                                 "start_time) values "
+                                 f"('{demo_teacher}', 'authz-0089', '10:00') "
+                                 "returning id")[0]["id"]
+                stu89 = sql(ref, "insert into students (teacher_id, name) "
+                                 f"values ('{demo_teacher}', 'authz-0089') "
+                                 "returning id")[0]["id"]
+                inv89 = sql(ref, "insert into invoices (teacher_id, "
+                                 "student_id, group_id, period_month) values "
+                                 f"('{demo_teacher}', '{stu89}', '{grp89}', "
+                                 "'2099-05-01') returning id")[0]["id"]
+                inv89b = sql(ref, "insert into invoices (teacher_id, "
+                                 "student_id, group_id, period_month) values "
+                                 f"('{demo_teacher}', '{stu89}', '{grp89}', "
+                                 "'2099-06-01') returning id")[0]["id"]
+                sql(ref, "insert into invoice_lines (teacher_id, invoice_id, "
+                         "description, amount) values "
+                         f"('{demo_teacher}', '{inv89}', 'authz-0089', 400)")
+                sql(ref, "insert into invoice_lines (teacher_id, invoice_id, "
+                         "description, amount) values "
+                         f"('{demo_teacher}', '{inv89b}', 'authz-0089', 400)")
+                # الأصلية 100 (ضابط — تمر من حرّاس 0078/0080).
+                pay89 = sql(ref, "insert into payments (teacher_id, "
+                                  "invoice_id, amount, receipt_no, paid_on) "
+                                  f"values ('{demo_teacher}', '{inv89}', 100, "
+                                  f"'authz-0089-001', '{today89}') "
+                                  "returning id")[0]["id"]
+                # (1) سالبة بلا رابط تُرفض بالرسالة العربية (MR-D50).
+                try:
+                    sql(ref, "insert into payments (teacher_id, invoice_id, "
+                             "amount, receipt_no, paid_on) values "
+                             f"('{demo_teacher}', '{inv89}', -50, "
+                             f"'authz-0089-002', '{today89}')")
+                    neg_rejected = False
+                    neg_detail = "unlinked negative insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    neg_rejected = "الدفعة السالبة لازم ترتبط" in str(e)
+                    neg_detail = str(e)[-160:]
+                check("0089 negative payment without a reversal link is rejected",
+                      neg_rejected, neg_detail)
+                # (2) المرفوضة لا تُدرج صفاً.
+                left89a = sql(ref, "select count(*) as c from payments "
+                                    "where receipt_no = 'authz-0089-002'")
+                check("0089 rejected unlinked negative inserts no row",
+                      left89a and int(left89a[0]["c"]) == 0, f"got {left89a}")
+                # (3) سالبة برابط لأصلية غير موجودة تُرفض.
+                try:
+                    sql(ref, "insert into payments (teacher_id, invoice_id, "
+                             "amount, receipt_no, paid_on, reverses_payment_id) "
+                             f"values ('{demo_teacher}', '{inv89}', -100, "
+                             f"'authz-0089-003', '{today89}', '{uuid.uuid4()}')")
+                    dang_rejected = False
+                    dang_detail = "dangling-link insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    dang_rejected = "غير موجودة" in str(e)
+                    dang_detail = str(e)[-160:]
+                check("0089 negative with a dangling reversal link is rejected",
+                      dang_rejected, dang_detail)
+                # (4) سالبة برابط لأصلية من فاتورة أخرى تُرفض.
+                try:
+                    sql(ref, "insert into payments (teacher_id, invoice_id, "
+                             "amount, receipt_no, paid_on, reverses_payment_id) "
+                             f"values ('{demo_teacher}', '{inv89b}', -100, "
+                             f"'authz-0089-004', '{today89}', '{pay89}')")
+                    inv_rejected = False
+                    inv_detail = "wrong-invoice insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    inv_rejected = "مش لنفس الفاتورة" in str(e)
+                    inv_detail = str(e)[-160:]
+                check("0089 negative linked to another invoice is rejected",
+                      inv_rejected, inv_detail)
+                # (5) سالبة بمبلغ غير مطابق للأصلية تُرفض.
+                try:
+                    sql(ref, "insert into payments (teacher_id, invoice_id, "
+                             "amount, receipt_no, paid_on, reverses_payment_id) "
+                             f"values ('{demo_teacher}', '{inv89}', -50, "
+                             f"'authz-0089-005', '{today89}', '{pay89}')")
+                    amt_rejected = False
+                    amt_detail = "wrong-amount insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    amt_rejected = "مبلغ العكس لازم يساوي" in str(e)
+                    amt_detail = str(e)[-160:]
+                check("0089 negative with a non-exact amount is rejected",
+                      amt_rejected, amt_detail)
+                # (6) العكس الكامل الصحيح يمرّ ويرجع المدفوع لصفر (ضابط).
+                sql(ref, "insert into payments (teacher_id, invoice_id, "
+                         "amount, receipt_no, paid_on, reverses_payment_id) "
+                         f"values ('{demo_teacher}', '{inv89}', -100, "
+                         f"'authz-0089-006', '{today89}', '{pay89}')")
+                rev89 = sql(ref, "select count(*) as c from payments "
+                                 "where receipt_no = 'authz-0089-006'")
+                check("0089 valid exact reversal is allowed",
+                      rev89 and int(rev89[0]["c"]) == 1, f"got {rev89}")
+                bal89 = sql(ref, "select paid from invoice_balances "
+                                 f"where invoice_id = '{inv89}'")
+                check("0089 valid reversal zeroes the paid total again",
+                      bal89 and float(bal89[0]["paid"]) == 0, f"got {bal89}")
+                # (7) عكس ثانٍ لنفس الأصلية يُرفض (قيد الفرادة 23505).
+                try:
+                    sql(ref, "insert into payments (teacher_id, invoice_id, "
+                             "amount, receipt_no, paid_on, reverses_payment_id) "
+                             f"values ('{demo_teacher}', '{inv89}', -100, "
+                             f"'authz-0089-007', '{today89}', '{pay89}')")
+                    dup_rejected = False
+                    dup_detail = "second reversal unexpectedly succeeded"
+                except RuntimeError as e:
+                    dup_rejected = ("duplicate key" in str(e)
+                                    or "23505" in str(e)
+                                    or "unique" in str(e).lower())
+                    dup_detail = str(e)[-160:]
+                check("0089 second reversal of the same original is rejected",
+                      dup_rejected, dup_detail)
+            finally:
+                for inv in (inv89, inv89b):
+                    if inv:
+                        sql(ref, "delete from payments "
+                                 f"where invoice_id = '{inv}'")
+                        sql(ref, "delete from invoice_lines "
+                                 f"where invoice_id = '{inv}'")
+                        sql(ref, "delete from invoices "
+                                 f"where id = '{inv}'")
+                if stu89:
+                    sql(ref, "delete from students "
+                             f"where id = '{stu89}'")
+                if grp89:
+                    sql(ref, "delete from groups "
+                             f"where id = '{grp89}'")
+                left89 = sql(ref, "select "
+                                  "(select count(*) from payments "
+                                  "where receipt_no like 'authz-0089-%') as p, "
+                                  "(select count(*) from students "
+                                  "where name = 'authz-0089') as s, "
+                                  "(select count(*) from invoices "
+                                  f"where student_id = '{stu89}') as i")
+                check("0089 fixtures cleaned",
+                      left89 and int(left89[0]["p"]) == 0
+                      and int(left89[0]["s"]) == 0
+                      and int(left89[0]["i"]) == 0, f"got {left89}")
         # ---------- SEC-L3 (3A-383 — فرض نوع/حجم إثبات الدفع خادمياً) ----------
         # الـ bucket نفسه (0005) يفرض 5MB + jpeg/png/webp على الخادم فوق
         # سياسة الرفع؛ هذه الفحوص تثبت الفرض حياً: نوع خاطئ وحجم زائد

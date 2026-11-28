@@ -407,6 +407,19 @@ function toInsertRow(
   return out
 }
 
+/**
+ * ترتيب صفوف الدفعات للاستيراد (0089 — MR-D50): الأصليات أولاً ثم
+ * العكسيات، بترتيب مستقر داخل كل فئة — تريجر 0089 يرفض الدفعة السالبة
+ * بلا رابط أصلي صالح، فالعكسية لازم تُدرج بعد أصليتها وبرابطها محفوظاً.
+ */
+export function orderPaymentsForRestore(
+  rows: Record<string, unknown>[],
+): Record<string, unknown>[] {
+  return [...rows].sort(
+    (a, b) => (a.reverses_payment_id ? 1 : 0) - (b.reverses_payment_id ? 1 : 0),
+  )
+}
+
 export async function importBackup(
   teacherId: string,
   backup: BackupFile,
@@ -549,7 +562,12 @@ export async function importBackup(
       }
     }
 
-    for (const row of list) {
+    // الدفعات (0089): الأصليات أولاً ثم العكسيات — تريجر 0089 يرفض
+    // الدفعة السالبة بلا رابط أصلي صالح، فالعكسية تُدرج بعد أصليتها.
+    const orderedList =
+      spec.table === 'payments' ? orderPaymentsForRestore(list) : list
+
+    for (const row of orderedList) {
       const key = pkKeyOf(spec, row)
       if (existing.has(key)) {
         res.skipped += 1
@@ -575,15 +593,22 @@ export async function importBackup(
       if (spec.table === 'payments') {
         const rev = payload.reverses_payment_id
         if (typeof rev === 'string' && rev) {
-          deferred.push({
-            table: 'payments',
-            targetTable: 'payments',
-            label: spec.label,
-            match: { id: payload.id },
-            field: 'reverses_payment_id',
-            value: rev,
-          })
-          payload.reverses_payment_id = null
+          // الأصلية موجودة فعلاً لحظة الإدراج (في القاعدة أصلاً أو
+          // أُدرجت قبل العكسية في هذا الاستيراد — `existing` تُحدَّث
+          // حياً): الرابط يبقى في صف الإدراج فيقبله تريجر 0089.
+          // وإلا يُؤجَّل كالسابق (والسالب بلا رابط يرفضه التريجر
+          // برسالة عربية — نسخة ناقصة بلا أصلية).
+          if (!existing.has(rev)) {
+            deferred.push({
+              table: 'payments',
+              targetTable: 'payments',
+              label: spec.label,
+              match: { id: payload.id },
+              field: 'reverses_payment_id',
+              value: rev,
+            })
+            payload.reverses_payment_id = null
+          }
         }
       }
       // درجة مُرحَّلة من امتحان إلكتروني (0010): محاولتها تُستورد في
