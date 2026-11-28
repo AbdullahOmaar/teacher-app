@@ -338,12 +338,21 @@ export function AssistantPage() {
   const idRef = useRef(0)
   const stopRequestedRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement | null>(null)
+  const pinnedOnceRef = useRef(false)
 
   const nextId = () => ++idRef.current
   const push = (msg: ChatMessage) => setMessages((prev) => [...prev, msg])
 
+  // تثبيت العرض على أحدث رسالة (3A-949): أول تثبيت فوري (المحادثة
+  // تفتح على آخر رسالة بلا تمرير متحرك)، وبعده تمرير ناعم مع كل
+  // رسالة مرسلة أو رد وارد أو تغيّر حالة الشغل.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    if (messages.length === 0 && !busy) return
+    bottomRef.current?.scrollIntoView({
+      behavior: pinnedOnceRef.current ? 'smooth' : 'auto',
+      block: 'end',
+    })
+    pinnedOnceRef.current = true
   }, [messages.length, busy])
 
   if (teacher.status === 'loading') return <LoadingState />
@@ -748,53 +757,63 @@ export function AssistantPage() {
           )
         })}
         <div ref={bottomRef} />
-      </div>
-
-      {chatReady && (
-        <div className="flex flex-col gap-3 lg:col-start-1 min-w-0">
-          <AssistantQuickActions
-            teacherId={teacherId}
-            disabled={busy}
-            onSend={(text) => void sendText(text)}
-            onPrefill={prefillComposer}
-          />
-          <div className="flex items-end gap-2">
-          <div className="grow">
-            <TextInput
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  void handleSend()
-                }
-              }}
-              placeholder={t('assistant.inputPlaceholder')}
-              aria-label={t('assistant.inputPlaceholder')}
+        {/* شريط إدخال لاصق أسفل المحادثة (3A-949): الاقتراحات/الإجراءات
+            السريعة + سطر «جارٍ الشغل» + صندوق الكتابة في بطاقة إدخال
+            واحدة تطفو فوق شريط التبويبات على الموبايل (نفس إزاحة
+            SummaryBar) وتلتصق بأسفل الشاشة على الديسكتوب بينما تمرّ
+            الرسائل فوقها */}
+        {chatReady && (
+          <div
+            data-testid="assistant-composer"
+            className="sticky bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-4 z-10 flex flex-col gap-2 bg-bg pt-1"
+          >
+            <AssistantQuickActions
+              teacherId={teacherId}
+              disabled={busy}
+              variant={messages.length === 0 ? 'cards' : 'pills'}
+              onSend={(text) => void sendText(text)}
+              onPrefill={prefillComposer}
             />
+            {busy && (
+              <p className="text-muted text-[12.5px] mt-0 mb-0">{t('assistant.sending')}</p>
+            )}
+            <div className="bg-card border border-border shadow-raised rounded-2xl p-2">
+              <div className="flex items-end gap-2">
+                <div className="grow">
+                  <TextInput
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        void handleSend()
+                      }
+                    }}
+                    placeholder={t('assistant.inputPlaceholder')}
+                    aria-label={t('assistant.inputPlaceholder')}
+                  />
+                </div>
+                {busy ? (
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      stopRequestedRef.current = true
+                    }}
+                  >
+                    <Square size={16} />
+                    {t('assistant.stop')}
+                  </Button>
+                ) : (
+                  <Button onClick={() => void handleSend()} disabled={!input.trim()}>
+                    <Send size={18} />
+                    {t('assistant.send')}
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
-          {busy ? (
-            <Button
-              variant="danger"
-              onClick={() => {
-                stopRequestedRef.current = true
-              }}
-            >
-              <Square size={16} />
-              {t('assistant.stop')}
-            </Button>
-          ) : (
-            <Button onClick={() => void handleSend()} disabled={!input.trim()}>
-              <Send size={18} />
-              {t('assistant.send')}
-            </Button>
-          )}
-          </div>
-        </div>
-      )}
-      {busy && (
-        <p className="text-muted text-[12.5px] mt-0 mb-0 lg:col-start-1 min-w-0">{t('assistant.sending')}</p>
-      )}
+        )}
+      </div>
     </div>
   )
 }
