@@ -363,7 +363,9 @@ export function AssistantPage() {
   const aiAtLimit =
     aiUsage !== null && aiUsage.limit !== null && aiUsage.used >= aiUsage.limit
   // تصنيف خطأ الحالة مرة واحدة للعرض: 503 → بطاقة «مطفأ» الصريحة،
-  // فشل وصول (بلا سياق) → رسالة شبكة، غيرهما → الرسالة العامة.
+  // 401 → جلسة منتهية وزر إعادة دخول، فشل وصول (بلا سياق) → شبكة،
+  // غيرهما → عطل خدمة المساعد — والشبكة/الخدمة معهما زر إعادة محاولة
+  // فعلي. لا رسالة عامة في أي حالة.
   const statusErrKind = statusQ.isError ? statusErrorKind(statusQ.error) : null
 
   const buildHistory = (): ChatHistoryTurn[] => {
@@ -428,7 +430,7 @@ export function AssistantPage() {
         id: nextId(),
         role: 'assistant',
         kind: 'error',
-        text: err instanceof Error ? err.message : t('assistant.errGeneric'),
+        text: err instanceof Error ? err.message : t('assistant.errService'),
       })
     } finally {
       setBusy(false)
@@ -555,12 +557,35 @@ export function AssistantPage() {
             <p className="mt-0 mb-1 font-semibold text-[15px]">{t('assistant.disabledTitle')}</p>
             <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.disabledBody')}</p>
           </Card>
+        ) : statusErrKind === 'session' ? (
+          <div
+            className="text-[13.5px] bg-soft rounded-xl px-3 py-2 lg:col-start-2 min-w-0 flex flex-wrap items-center gap-2"
+            role="alert"
+          >
+            <span className="flex-1 min-w-0">{t('assistant.errSession')}</span>
+            <Button size="sm" variant="soft" onClick={() => navigate('/login')}>
+              {t('assistant.errSessionCta')}
+            </Button>
+          </div>
         ) : (
-          <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 lg:col-start-2 min-w-0" role="alert">
-            {statusErrKind === 'network'
-              ? t('assistant.errNetwork')
-              : t('assistant.errGeneric')}
-          </p>
+          <div
+            className="text-[13.5px] bg-soft rounded-xl px-3 py-2 lg:col-start-2 min-w-0 flex flex-wrap items-center gap-2"
+            role="alert"
+          >
+            <span className="flex-1 min-w-0">
+              {statusErrKind === 'network'
+                ? t('assistant.errNetwork')
+                : t('assistant.errService')}
+            </span>
+            <Button
+              size="sm"
+              variant="soft"
+              disabled={statusQ.isFetching}
+              onClick={() => void statusQ.refetch()}
+            >
+              {t('common.retry')}
+            </Button>
+          </div>
         ))}
       {status && !status.enabled && (
         <Card className="lg:col-start-2 min-w-0">

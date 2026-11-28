@@ -65,9 +65,28 @@ describe('AssistantError message mapping', () => {
     expect(new AssistantError(403, null).message).toBe('ما عندكش صلاحية للإجراء ده.')
   })
 
-  it('falls back to the generic message for unknown failures', () => {
-    expect(new AssistantError(0, null).message).toBe('حصلت مشكلة — حاول تاني.')
-    expect(new AssistantError(500, 'weird_code').message).toBe('حصلت مشكلة — حاول تاني.')
+  it('maps 401 to the session-ended message (sign in again)', () => {
+    expect(new AssistantError(401, null).message).toBe(
+      'انتهت جلستك — سجّل دخولك من جديد عشان المساعد يشتغل.',
+    )
+  })
+
+  it('maps a context-less failure (status 0) to the network message', () => {
+    expect(new AssistantError(0, null).message).toBe(
+      'تعذّر الوصول للخادم — تحقّق من الاتصال وحاول تاني.',
+    )
+  })
+
+  it('maps function-side 5xx (coded or not) to the assistant-service message — never a generic one', () => {
+    expect(new AssistantError(500, null).message).toBe(
+      'خدمة المساعد فيها مشكلة دلوقتي من جهتنا — حاول تاني بعد شوية.',
+    )
+    expect(new AssistantError(500, 'weird_code').message).toBe(
+      'خدمة المساعد فيها مشكلة دلوقتي من جهتنا — حاول تاني بعد شوية.',
+    )
+    expect(new AssistantError(502, null).message).toBe(
+      'خدمة المساعد فيها مشكلة دلوقتي من جهتنا — حاول تاني بعد شوية.',
+    )
   })
 })
 
@@ -164,14 +183,23 @@ describe('statusErrorKind', () => {
     expect(statusErrorKind(new AssistantError(503, null))).toBe('disabled')
   })
 
+  it('classifies a 401 status error as session (sign in again)', () => {
+    expect(statusErrorKind(new AssistantError(401, null))).toBe('session')
+  })
+
   it('classifies a context-less failure (status 0, e.g. blocked CORS preflight) as network', () => {
     expect(statusErrorKind(new AssistantError(0, null))).toBe('network')
   })
 
-  it('classifies other failures as generic', () => {
-    expect(statusErrorKind(new AssistantError(403, null))).toBe('generic')
-    expect(statusErrorKind(new Error('boom'))).toBe('generic')
-    expect(statusErrorKind(null)).toBe('generic')
-    expect(statusErrorKind(undefined)).toBe('generic')
+  it('classifies function-side 5xx as service', () => {
+    expect(statusErrorKind(new AssistantError(500, null))).toBe('service')
+    expect(statusErrorKind(new AssistantError(502, 'weird_code'))).toBe('service')
+  })
+
+  it('classifies any other failure as service — never a generic kind', () => {
+    expect(statusErrorKind(new AssistantError(403, null))).toBe('service')
+    expect(statusErrorKind(new Error('boom'))).toBe('service')
+    expect(statusErrorKind(null)).toBe('service')
+    expect(statusErrorKind(undefined)).toBe('service')
   })
 })
