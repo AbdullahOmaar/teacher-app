@@ -12,8 +12,12 @@ import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/router/app_router.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/core/theme/appearance_providers.dart';
+import 'package:mister/features/activity/data/fake_activity_repository.dart';
+import 'package:mister/features/atrisk/data/fake_at_risk_repository.dart';
+import 'package:mister/features/grades/data/fake_grades_repository.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/home/data/fake_home_repository.dart';
+import 'package:mister/features/homework/data/fake_homework_repository.dart';
 import 'package:mister/features/schedule/data/fake_schedule_repository.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -50,6 +54,13 @@ Future<void> main() async {
           scheduleRepositoryProvider
               .overrideWithValue(FakeScheduleRepository()),
           homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
+          // F2-T2 — ريبو التدريس الموسّع الأربعة بنفس واجهات عقد v2.0.
+          homeworkRepositoryProvider
+              .overrideWithValue(FakeHomeworkRepository()),
+          gradesRepositoryProvider.overrideWithValue(FakeGradesRepository()),
+          atRiskRepositoryProvider.overrideWithValue(FakeAtRiskRepository()),
+          activityRepositoryProvider
+              .overrideWithValue(FakeActivityRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

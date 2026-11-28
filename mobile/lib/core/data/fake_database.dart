@@ -1,3 +1,6 @@
+import 'package:mister/features/activity/domain/models/activity.dart';
+import 'package:mister/features/atrisk/domain/models/at_risk.dart';
+import 'package:mister/features/grades/domain/models/assessment.dart';
 import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 import 'package:mister/features/students/domain/models/student.dart';
@@ -22,6 +25,13 @@ class FakeDatabase {
   final Set<String> cancelledSessionIds = {};
   final List<Holiday> holidays = [];
   final Map<String, double> balancesMap = {};
+
+  // F2-T2 — التدريس الموسّع.
+  final List<Assessment> assessments = [];
+  final List<Score> scores = [];
+  final Map<String, int> assessmentQuestions = {};
+  final List<AtRiskStudent> atRiskStudents = [];
+  final List<ActivityLogItem> activityLog = [];
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -188,6 +198,237 @@ class FakeDatabase {
       's9': 0,
       's10': 0,
     });
+
+    // ---- F2-T2: تقييمات ودرجات ----
+    String dateStr(int daysAgo) => _dateOnly(now)
+        .subtract(Duration(days: daysAgo))
+        .toIso8601String()
+        .substring(0, 10);
+    assessments.addAll([
+      Assessment(
+        id: 'a1',
+        teacherId: teacherId,
+        groupId: 'g1',
+        title: 'امتحان الجبر — الوحدة الأولى',
+        type: AssessmentType.exam,
+        assessDate: dateStr(6),
+        maxScore: 20,
+        passScore: 10,
+        createdAt: created.add(const Duration(days: 30)),
+        updatedAt: created.add(const Duration(days: 30)),
+      ),
+      Assessment(
+        id: 'a2',
+        teacherId: teacherId,
+        groupId: 'g1',
+        title: 'واجب الديناميكا — الفصل الثالث',
+        type: AssessmentType.homework,
+        assessDate: dateStr(2),
+        maxScore: 10,
+        passScore: 5,
+        createdAt: created.add(const Duration(days: 34)),
+        updatedAt: created.add(const Duration(days: 34)),
+      ),
+      Assessment(
+        id: 'a3',
+        teacherId: teacherId,
+        groupId: 'g2',
+        title: 'امتحان الهندسة الفراغية',
+        type: AssessmentType.exam,
+        assessDate: dateStr(10),
+        maxScore: 30,
+        passScore: 15,
+        createdAt: created.add(const Duration(days: 26)),
+        updatedAt: created.add(const Duration(days: 26)),
+      ),
+      Assessment(
+        id: 'a4',
+        teacherId: teacherId,
+        groupId: 'g3',
+        title: 'اختبار الكيمياء العضوية',
+        type: AssessmentType.exam,
+        assessDate: dateStr(1),
+        maxScore: 50,
+        passScore: 25,
+        createdAt: created.add(const Duration(days: 35)),
+        updatedAt: created.add(const Duration(days: 35)),
+      ),
+    ]);
+    assessmentQuestions.addAll({'a1': 5, 'a3': 8});
+    void seedScore(
+      String assessmentId,
+      String studentId,
+      double score, {
+      ScoreSource source = ScoreSource.manual,
+    }) {
+      scores.add(
+        Score(
+          teacherId: teacherId,
+          assessmentId: assessmentId,
+          studentId: studentId,
+          score: score,
+          source: source,
+          createdAt: created.add(const Duration(days: 31)),
+          updatedAt: created.add(const Duration(days: 31)),
+        ),
+      );
+    }
+
+    seedScore('a1', 's1', 18);
+    seedScore('a1', 's2', 12);
+    seedScore('a1', 's3', 20);
+    seedScore('a1', 's5', 7);
+    seedScore('a2', 's1', 9);
+    seedScore('a2', 's2', 10);
+    seedScore('a2', 's4', 6);
+    seedScore('a2', 's6', 8, source: ScoreSource.onlineExam);
+    seedScore('a3', 's3', 25);
+    seedScore('a3', 's4', 14);
+
+    // ---- F2-T2: معرّضون للفقد ----
+    final recent = _dateOnly(now).subtract(const Duration(days: 2));
+    atRiskStudents.addAll([
+      AtRiskStudent(
+        studentId: 's5',
+        studentName: 'عمر سامي محمود',
+        studentCode: 'ST1005XY',
+        phone: '01000000004',
+        guardianName: 'ولي أمر عمر',
+        guardianPhone: '01110000004',
+        absenceStreak: 4,
+        overdueAmount: 800,
+        reasons: [
+          AtRiskReason(
+            kind: AtRiskReasonKind.absence,
+            streak: 4,
+            groupName: 'فيزياء 3 ثانوي — السبت',
+            eventAt: recent,
+          ),
+          AtRiskReason(
+            kind: AtRiskReasonKind.overdue,
+            monthsSpan: 2,
+            amount: 800,
+            eventAt: recent,
+          ),
+        ],
+      ),
+      AtRiskStudent(
+        studentId: 's2',
+        studentName: 'يوسف إبراهيم حسن',
+        studentCode: 'ST1002XY',
+        phone: '01000000001',
+        guardianName: 'ولي أمر يوسف',
+        guardianPhone: '01110000001',
+        absenceStreak: 3,
+        overdueAmount: 0,
+        reasons: [
+          AtRiskReason(
+            kind: AtRiskReasonKind.absence,
+            streak: 3,
+            groupName: 'رياضيات 2 ثانوي',
+            eventAt: recent,
+          ),
+        ],
+      ),
+      AtRiskStudent(
+        studentId: 's8',
+        studentName: 'كريم وليد مصطفى',
+        studentCode: 'ST1008XY',
+        phone: '01000000007',
+        guardianName: 'ولي أمر كريم',
+        guardianPhone: '01110000007',
+        absenceStreak: 0,
+        overdueAmount: 1050,
+        reasons: [
+          AtRiskReason(
+            kind: AtRiskReasonKind.overdue,
+            monthsSpan: 3,
+            amount: 1050,
+            eventAt: recent,
+          ),
+        ],
+      ),
+    ]);
+
+    // ---- F2-T2: سجل النشاط ----
+    ActivityLogItem log(
+      String id,
+      int hoursAgo,
+      String eventType, {
+      String actorId = 'fake-teacher',
+      ActivityActorRole role = ActivityActorRole.owner,
+      String actorName = 'أ. عبدالله',
+      String? entityType,
+      String? entityLabel,
+      Map<String, dynamic> details = const {},
+    }) =>
+        ActivityLogItem(
+          id: id,
+          teacherId: teacherId,
+          actorId: actorId,
+          actorRole: role,
+          actorName: actorName,
+          eventType: eventType,
+          entityType: entityType,
+          entityLabel: entityLabel,
+          details: details,
+          createdAt: now.subtract(Duration(hours: hoursAgo)),
+        );
+    activityLog.addAll([
+      log(
+        'log1',
+        1,
+        'payment_created',
+        entityType: 'invoice',
+        entityLabel: 'فاتورة أحمد محمد علي',
+        details: {'amount': 400, 'receipt': '2026-0101'},
+      ),
+      log(
+        'log2',
+        3,
+        'attendance_saved',
+        entityType: 'session',
+        entityLabel: 'فيزياء 3 ثانوي — السبت',
+        details: {'student_count': 6},
+      ),
+      log(
+        'log3',
+        5,
+        'invoices_generated',
+        details: {'count': 10, 'skipped': 2},
+      ),
+      log(
+        'log4',
+        8,
+        'student_archived',
+        actorId: 'fake-assistant',
+        role: ActivityActorRole.assistant,
+        actorName: 'أستاذ سامح',
+        entityType: 'student',
+        entityLabel: 'زياد عمرو نبيل',
+      ),
+      log(
+        'log5',
+        26,
+        'proof_approved',
+        entityType: 'payment_proof',
+        entityLabel: 'إثبات مريم خالد سمير',
+        details: {'amount': 350},
+      ),
+      log(
+        'log6',
+        30,
+        'member_invited',
+        entityType: 'member',
+        entityLabel: 'أستاذ سامح',
+      ),
+      log(
+        'log7',
+        50,
+        'cashbox_closed',
+        details: {'expected': 1250, 'counted': 1250},
+      ),
+    ]);
 
     final nextFriday = _dateOnly(now).add(
       Duration(days: (DateTime.friday - now.weekday + 7) % 7 + 7),
