@@ -3159,10 +3159,16 @@ def main():
                                   "name": "authz 0082 group",
                                   "start_time": "16:30:00",
                                   "capacity": 1})
+                # PostgREST table inserts return a list, not a single object.
+                if isinstance(b, dict):
+                    group_0082 = b.get("id")
+                elif isinstance(b, list) and b and isinstance(b[0], dict):
+                    group_0082 = b[0].get("id")
+                else:
+                    group_0082 = None
                 check("0082 owner creates a capacity-1 test group",
-                      s in (200, 201) and isinstance(b, dict) and b.get("id"),
+                      s in (200, 201) and bool(group_0082),
                       f"got {s} {str(b)[:120]}")
-                group_0082 = b.get("id") if isinstance(b, dict) else None
                 happy_body = {"p_teacher_id": demo_teacher,
                               "p_student": {"name": "authz 0082 student",
                                             "grade": None, "school": None,
@@ -3182,9 +3188,14 @@ def main():
                       and b.get("public_code") and b.get("name") == "authz 0082 student",
                       f"got {s} {str(b)[:160]}")
                 student_0082 = b.get("id") if isinstance(b, dict) else None
-                enr = sql(ref, "select count(*) as n from enrollments "
-                               f"where student_id = '{student_0082}' "
-                               f"and group_id = '{group_0082}'")
+                # Never interpolate a None id into SQL: report a FAIL, don't
+                # crash the whole suite (a failed happy path must not kill
+                # the sections after this one).
+                enr = None
+                if student_0082 and group_0082:
+                    enr = sql(ref, "select count(*) as n from enrollments "
+                                   f"where student_id = '{student_0082}' "
+                                   f"and group_id = '{group_0082}'")
                 check("0082 enrolment row exists for the created student",
                       enr and int(enr[0].get("n", 0)) == 1, f"got {enr}")
                 # المجموعة الآن ممتلئة (سعة 1): طالب ثانٍ يُرفض بلا صف يتيم.
