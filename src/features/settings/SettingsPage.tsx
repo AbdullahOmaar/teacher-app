@@ -573,6 +573,7 @@ export function SettingsPage() {
           copied={copied}
           copyMyId={copyMyId}
           role={teacher.role}
+          handle={managedCentre?.handle ?? null}
         />
       </SettingsSection>
 

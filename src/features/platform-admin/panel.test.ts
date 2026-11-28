@@ -67,6 +67,7 @@ describe('parsePlatformWorkspaces — صفوف آمنة وتخطي المشوّ�
       {
         teacher_id: 't1',
         display_name: 'مستر أحمد',
+        handle: 'mr_ahmed',
         owner_email: 'a@example.com',
         created_at: '2026-11-01T00:00:00Z',
         account_activated: true,
@@ -81,6 +82,7 @@ describe('parsePlatformWorkspaces — صفوف آمنة وتخطي المشوّ�
     expect(out[0]).toMatchObject({
       teacherId: 't1',
       displayName: 'مستر أحمد',
+      handle: 'mr_ahmed',
       ownerEmail: 'a@example.com',
       accountActivated: true,
       planSlug: 'trial',

@@ -28,6 +28,8 @@ import {
   validateEmailField,
 } from './api'
 import { CodeEntry } from './CodeEntry'
+import { HandleField, type HandleCheckState } from './HandleField'
+import { suggestHandles } from '../../lib/handle'
 import { useGoogleProviderGate } from './hooks'
 import { t } from '../../i18n'
 import { WHATSAPP_OTP_ENABLED } from '../../lib/phone'
@@ -97,6 +99,10 @@ export function LoginPage() {
   const [displayName, setDisplayName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
+  // اسم المستخدم (0085): يُدّعى بأفضل جهد داخل عقد ما بعد التسجيل —
+  // الاقتراح من الاسم/البريد، والفحص الحي يرشد قبل الإرسال
+  const [handle, setHandle] = useState('')
+  const [handleCheck, setHandleCheck] = useState<HandleCheckState>({ kind: 'idle' })
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [busy, setBusy] = useState(false)
@@ -232,7 +238,7 @@ export function LoginPage() {
     }
     if (claimed === 0 && displayName.trim()) {
       try {
-        await ensureTeacherProfile(userId, displayName, phone || null)
+        await ensureTeacherProfile(userId, displayName, phone || null, handle || null)
       } catch {
         // تجاهل: Onboarding سيعيد المحاولة
       }
@@ -366,6 +372,17 @@ export function LoginPage() {
     }
     if (password !== passwordConfirm) {
       setError(t('auth.passwordMismatch'))
+      return
+    }
+    // اسم المستخدم (0085): صيغة باطلة أو كلمة محجوزة تُرفض هنا قبل
+    // إنشاء أي حساب — أما «مستخدَم» فادعاؤه بأفضل جهد بعد الإنشاء
+    // (يُستكمل من الإعدادات) فلا يمنع التسجيل نفسه.
+    if (handle && handleCheck.kind === 'invalid') {
+      setError(t('auth.handleInvalid'))
+      return
+    }
+    if (handle && handleCheck.kind === 'reserved') {
+      setError(t('auth.handleReserved'))
       return
     }
     // F5: عند تفعيل CAPTCHA في بيئة البناء لا تسجيل بلا توكن تحدي
@@ -666,6 +683,12 @@ export function LoginPage() {
                   required
                 />
               </Field>
+              <HandleField
+                value={handle}
+                onChange={setHandle}
+                suggestions={suggestHandles(displayName, email)}
+                onCheckChange={setHandleCheck}
+              />
               <Field label={t('auth.passwordLabel')}>
                 <TextInput
                   type="password"

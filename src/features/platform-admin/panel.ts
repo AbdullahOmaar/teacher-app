@@ -47,6 +47,8 @@ export interface PlatformIndicators {
 export interface PlatformWorkspace {
   teacherId: string
   displayName: string
+  /** اسم المستخدم (0085) — null قبل تطبيقها أو قبل اختياره */
+  handle: string | null
   ownerEmail: string
   createdAt: string
   accountActivated: boolean
@@ -212,6 +214,7 @@ export function parsePlatformWorkspaces(data: unknown): PlatformWorkspace[] {
       teacherId: row.teacher_id,
       displayName:
         typeof row.display_name === 'string' ? row.display_name : '',
+      handle: asText(row.handle),
       ownerEmail: typeof row.owner_email === 'string' ? row.owner_email : '',
       createdAt: typeof row.created_at === 'string' ? row.created_at : '',
       accountActivated: row.account_activated === true,

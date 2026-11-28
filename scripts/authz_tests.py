@@ -4563,6 +4563,143 @@ def main():
                   left and int(left[0]["c"]) == 0
                   and left_obj and int(left_obj[0]["c"]) == 0,
                   f"got rows={left} objects={left_obj}")
+
+        # ---------- TEACHER HANDLE (0085 — قرار المالك 2026-11-28) ----------
+        # اسم مستخدم فريد لكل مدرس (إنستجرام): تفرد غير حساس لحالة
+        # الأحرف، شاهد دائم (tombstone) يمنع إعادة الاستخدام، كلمات
+        # محجوزة، والمالك وحده يدير اسمه. القسم يتخطى نفسه بنعومة
+        # على أي قاعدة لم تُطبَّق عليها 0085 بعد.
+        print("TEACHER HANDLE (0085):")
+        has_0085 = sql(ref, "select to_regproc('public.set_teacher_handle') as f")
+        if not has_0085 or not has_0085[0]["f"]:
+            print("  (0085 not applied on this DB — section skipped)")
+        else:
+            h1 = "authz85_handle"
+            h2 = "authz85_second"
+            try:
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            body={"p_teacher_id": other_teacher_id,
+                                  "p_handle": h1})
+                check("anon cannot claim a handle (0085 owner guard)",
+                      s in (401, 403, 404), f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/handle_availability",
+                            jwt=other_jwt, body={"p_handle": h1})
+                check("availability is ok for a free handle and leaks no ids",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("available") is True and b.get("reason") == "ok"
+                      and set(b.keys()) <= {"available", "reason", "handle"},
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": other_teacher_id,
+                                  "p_handle": h1})
+                check("owner claims a free handle (control)",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("handle") == h1, f"got {s} {str(b)[:120]}")
+                row = sql(ref, "select handle from teachers "
+                               f"where id = '{other_teacher_id}'")
+                check("teachers.handle is set after claim",
+                      row and row[0].get("handle") == h1, f"got {row}")
+                hist = sql(ref, "select teacher_id, released_at from "
+                                "teacher_handle_history "
+                                f"where handle = '{h1}'")
+                check("history row exists and is currently held",
+                      hist and hist[0].get("teacher_id") == other_teacher_id
+                      and hist[0].get("released_at") is None, f"got {hist}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_handle": h1})
+                check("another teacher cannot claim a held handle",
+                      s == 400 and "handle_taken" in str(b.get("message", "")),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_handle": h1.upper()})
+                check("uniqueness is case-insensitive (upper-case claim taken)",
+                      s == 400 and "handle_taken" in str(b.get("message", "")),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": other_teacher_id,
+                                  "p_handle": "admin"})
+                check("reserved word rejected",
+                      s == 400 and "handle_reserved" in str(b.get("message", "")),
+                      f"got {s} {str(b)[:120]}")
+                for bad in ("a!", "ab"):
+                    s, b = rest(url, anon, "POST",
+                                "/rest/v1/rpc/set_teacher_handle",
+                                jwt=other_jwt,
+                                body={"p_teacher_id": other_teacher_id,
+                                      "p_handle": bad})
+                    check(f"invalid handle {bad!r} rejected",
+                          s == 400 and "handle_invalid" in str(b.get("message", "")),
+                          f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": other_teacher_id,
+                                  "p_handle": h2})
+                check("owner changes to a second handle (control)",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("handle") == h2, f"got {s} {str(b)[:120]}")
+                hist1 = sql(ref, "select released_at from "
+                                  "teacher_handle_history "
+                                  f"where handle = '{h1}'")
+                check("old handle is released in history after change",
+                      hist1 and hist1[0].get("released_at") is not None,
+                      f"got {hist1}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_handle": h1})
+                check("a released handle is a tombstone, not a free name",
+                      s == 400 and "handle_taken" in str(b.get("message", "")),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": other_teacher_id,
+                                  "p_handle": h1})
+                check("owner CAN reclaim their own released handle",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("handle") == h1, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_handle",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": other_teacher_id,
+                                  "p_handle": "authz85_third"})
+                check("non-owner cannot set another teacher's handle",
+                      s == 400 and "not authorized" in str(b.get("message", "")),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/handle_availability",
+                            jwt=other_jwt, body={"p_handle": h1})
+                check("availability reports own_current for the owner's handle",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("available") is True
+                      and b.get("reason") == "own_current",
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/handle_availability",
+                            jwt=demo_jwt, body={"p_handle": h1})
+                check("availability reports taken to everyone else",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("available") is False
+                      and b.get("reason") == "taken",
+                      f"got {s} {str(b)[:120]}")
+            finally:
+                # الشواهد تُمسح صراحة (تنظيف القسم الخارجي لا يمسّها
+                # بالتصميم — الشاهد يجب أن يعيش حذف الحساب)
+                sql(ref, "delete from teacher_handle_history "
+                         "where handle like 'authz85%'")
+                sql(ref, "update teachers set handle = null "
+                         f"where id = '{other_teacher_id}'")
+            left_h = sql(ref, "select handle from teachers "
+                              f"where id = '{other_teacher_id}'")
+            left_hist = sql(ref, "select count(*) as c from "
+                                 "teacher_handle_history "
+                                 "where handle like 'authz85%'")
+            check("0085 fixtures cleaned",
+                  left_h and left_h[0].get("handle") is None
+                  and left_hist and int(left_hist[0]["c"]) == 0,
+                  f"got handle={left_h} hist={left_hist}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]

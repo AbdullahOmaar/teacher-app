@@ -6,7 +6,14 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Field, TextInput } from '../../components/ui/form'
 import { useAuth } from '../../lib/useAuth'
-import { ensureTeacherProfile, onboardingPrefill } from './api'
+import {
+  ensureTeacherProfile,
+  isMissingRpcFunction,
+  onboardingPrefill,
+  setTeacherHandle,
+} from './api'
+import { HandleField, type HandleCheckState } from './HandleField'
+import { suggestHandles } from '../../lib/handle'
 import { t } from '../../i18n'
 
 /**
@@ -25,6 +32,11 @@ export function Onboarding() {
 
   const [displayName, setDisplayName] = useState(prefill.displayName)
   const [phone, setPhone] = useState(prefill.phone)
+  // اسم المستخدم (0085): اقتراح أولي من البريد/الاسم — الادعاء صراحةً
+  // بعد إنشاء الملف وسبب رفضه يظهر هنا قبل الدخول (لا دخول باسم فاشل)
+  const suggestions = suggestHandles(displayName, user?.email ?? '')
+  const [handle, setHandle] = useState(() => suggestions[0] ?? '')
+  const [handleCheck, setHandleCheck] = useState<HandleCheckState>({ kind: 'idle' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -35,10 +47,35 @@ export function Onboarding() {
       setError(t('auth.nameRequired'))
       return
     }
+    // رفض محلي قاطع قبل أي إنشاء: الاسم بصيغة باطلة أو محجوز لا يُرسَل
+    if (handle && handleCheck.kind === 'invalid') {
+      setError(t('auth.handleInvalid'))
+      return
+    }
+    if (handle && handleCheck.kind === 'reserved') {
+      setError(t('auth.handleReserved'))
+      return
+    }
+    if (handle && handleCheck.kind === 'taken') {
+      setError(t('auth.handleTaken'))
+      return
+    }
     setError(null)
     setBusy(true)
     try {
-      await ensureTeacherProfile(user.id, displayName, phone || null)
+      const teacher = await ensureTeacherProfile(user.id, displayName, phone || null)
+      if (handle) {
+        try {
+          await setTeacherHandle(teacher.id, handle)
+        } catch (err) {
+          // 0085 غير مطبّقة بعد = الميزة نائمة: الدخول يكمل بلا اسم،
+          // وأي رفض حقيقي (اتّخد في سباق) يبقي المستخدم هنا ليختار
+          // غيره — الملف نفسه قائم والادعاء آمن التكرار.
+          if (!isMissingRpcFunction(err as { code?: string; message?: string })) {
+            throw err
+          }
+        }
+      }
       await invalidatePrefixes(qc, ['current-teacher'])
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.profileCreateFailed'))
@@ -85,6 +122,12 @@ export function Onboarding() {
             onChange={(e) => setPhone(e.target.value)}
           />
         </Field>
+        <HandleField
+          value={handle}
+          onChange={setHandle}
+          suggestions={suggestions}
+          onCheckChange={setHandleCheck}
+        />
         <Button full type="submit" disabled={busy}>
           <Check size={18} />
           {busy ? t('auth.creatingProfile') : t('auth.createProfileSubmit')}
