@@ -31,6 +31,7 @@ import {
   useSetGroupArchived,
   useWaitlist,
 } from './hooks'
+import { displayAssistantName } from './assistantName'
 import { groupSlotsOf } from './slots'
 import { GroupFormSheet } from './GroupFormSheet'
 import { GroupStarCheer } from './GroupStarCheer'
@@ -218,7 +219,7 @@ export function GroupDetailPage() {
           ))}
           {group.room ? <br /> : null}
           {group.room ? (<span className="inline-flex items-center gap-1"><MapPin size={16} /> {group.room}</span>) : ''}
-          {group.assistant_name ? <><br />{t('groups.detailAssistant', { name: group.assistant_name })}</> : null}
+          {displayAssistantName(group.assistant_name ?? '') ? <><br />{t('groups.detailAssistant', { name: displayAssistantName(group.assistant_name ?? '') })}</> : null}
         </div>
         {group.capacity != null && pct != null && (
           <div className="mt-2">

@@ -77,6 +77,7 @@ export const groups = {
   formDaysRequired: 'اختار يوماً واحداً على الأقل في الجدول',
   formPriceInvalid: 'السعر غير صحيح',
   formDurationInvalid: 'المدة لازم تكون 30 دقيقة على الأقل',
+  formDurationTooLong: 'مدة الحصة لازم تكون 480 دقيقة على الأكثر (8 ساعات)',
   formLinksInvalid: 'كل رابط لازم يبدأ بـ https:// أو http://',
   formCapacityInvalid: 'السعة لازم تكون عدداً صحيحاً موجباً (أو فارغة = بلا حد)',
   formSaveError: 'حصلت مشكلة أثناء الحفظ',

@@ -9,7 +9,14 @@ import type { GroupSlot } from '../../types/database'
 // والأعمدة days/start_time/duration_minutes مرايا للقراء القائمين فقط.
 // ===========================================================================
 
-/** الحقول القديمة التي تُشتق منها المواعيد عند غياب slots الصالحة */
+/**
+ * الحد الأقصى لمدة الحصة بالدقائق (MR-D35 — جولة e2e رفعت 2026-11-28:
+ * مدة 6060 دقيقة قُبلت بلا حد وعُرضت «(6060 دقيقة)»). 480 = 8 ساعات:
+ * يغطي أطول ورشة يوم كامل واقعية، ويمنع القيم العبثية (6060 = 101 ساعة)
+ * التي تكسر التوليد والعرض؛ ومضاعف لخطوة 15 دقيقة في النموذج فيبقى
+ * إدخال النموذج متسقاً. الحد الأدنى 30 دقيقة قاعدة قائمة (انظر slotProblem).
+ */
+export const MAX_SLOT_DURATION_MINUTES = 480
 export interface LegacySchedule {
   days: number[]
   start_time: string
@@ -82,12 +89,15 @@ export function slotsToMirrors(slots: GroupSlot[]): LegacySchedule {
   }
 }
 
-/** مشكلة تحقق المواعيد قبل الحفظ — null = سليمة (المدة الدنيا 30 كقاعدة النموذج القائمة) */
-export function slotProblem(slots: GroupSlot[]): 'empty' | 'time' | 'duration' | null {
+/** مشكلة تحقق المواعيد قبل الحفظ — null = سليمة (المدة بين 30 و480 دقيقة كقاعدتي النموذج القائمتين: الدنيا 30، والقصوى 480 — MR-D35) */
+export function slotProblem(
+  slots: GroupSlot[],
+): 'empty' | 'time' | 'duration' | 'durationMax' | null {
   if (slots.length === 0) return 'empty'
   for (const s of slots) {
     if (!s.start_time || !/^\d{1,2}:\d{2}$/.test(s.start_time)) return 'time'
     if (!Number.isInteger(s.duration_minutes) || s.duration_minutes < 30) return 'duration'
+    if (s.duration_minutes > MAX_SLOT_DURATION_MINUTES) return 'durationMax'
   }
   return null
 }

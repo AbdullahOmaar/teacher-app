@@ -7,7 +7,13 @@ import { Chip, Field, FieldError, FormError, Select, TextArea, TextInput } from 
 import type { BillingType, GroupInput, GroupRow, GroupSlot } from '../../types/database'
 import { BILLING_LABELS, BILLING_TYPES, DAY_NAMES, safeExternalUrl, shortTime } from '../../lib/format'
 import { useCreateGroup, useUpdateGroup } from './hooks'
-import { groupSlotsOf, slotProblem, slotsOverlap, slotsToMirrors } from './slots'
+import {
+  MAX_SLOT_DURATION_MINUTES,
+  groupSlotsOf,
+  slotProblem,
+  slotsOverlap,
+  slotsToMirrors,
+} from './slots'
 
 interface GroupFormSheetProps {
   onClose: () => void
@@ -131,6 +137,7 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
     if (problem === 'empty') errs.slots = t('groups.formDaysRequired')
     else if (problem === 'time') errs.slots = t('groups.formSlotTimeRequired')
     else if (problem === 'duration') errs.slots = t('groups.formDurationInvalid')
+    else if (problem === 'durationMax') errs.slots = t('groups.formDurationTooLong')
     const priceNum = price.trim() === '' ? 0 : Number(price)
     if (!Number.isFinite(priceNum) || priceNum < 0) errs.price = t('groups.formPriceInvalid')
     const linkList = links
@@ -256,6 +263,7 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
               <TextInput
                 type="number"
                 min={30}
+                max={MAX_SLOT_DURATION_MINUTES}
                 step={15}
                 inputMode="numeric"
                 value={slot.duration}

@@ -16,6 +16,7 @@ import { BILLING_LABELS, DAY_NAMES, formatMoney, formatTime12 } from '../../lib/
 import { canReadOperational } from '../auth/api'
 import { SG, useEnrollments } from '../students/hooks'
 import { countByGroup } from './api'
+import { displayAssistantName } from './assistantName'
 import { groupSlotsOf } from './slots'
 import { useGroups } from './hooks'
 import { GroupFormSheet } from './GroupFormSheet'
@@ -134,11 +135,11 @@ export function GroupsPage() {
                     <Users size={20} />
                   </span>
                   <span className="font-bold text-[16px] flex-1 min-w-0 truncate">{g.name}</span>
-                  {g.assistant_name && (
+                  {displayAssistantName(g.assistant_name ?? '') ? (
                     <span className="shrink-0 max-w-[38%] truncate text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
-                      {t('groups.detailAssistant', { name: g.assistant_name })}
+                      {t('groups.detailAssistant', { name: displayAssistantName(g.assistant_name ?? '') })}
                     </span>
-                  )}
+                  ) : null}
                   {g.archived_at != null && (
                     <span className="shrink-0 text-[12px] font-bold bg-warn/15 text-warn-text border border-warn/40 rounded-full px-2 py-0.5 whitespace-nowrap">
                       {t('groups.badgeArchived')}
