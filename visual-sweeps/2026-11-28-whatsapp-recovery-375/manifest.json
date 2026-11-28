@@ -42,8 +42,20 @@
         },
         "pngWidth": 375,
         "pngHeight": 844
+      },
+      {
+        "id": "reset-whatsapp-success-step",
+        "file": "375/reset-whatsapp-success-step.png",
+        "path": "/reset-password (قناة واتساب — شاشة النجاح بعد تأكيد الكود وتعيين كلمة السر الجديدة، رد وهمي)",
+        "dom": {
+          "docOverflowX": false,
+          "vw": 375,
+          "theme": "light"
+        },
+        "pngWidth": 375,
+        "pngHeight": 844
       }
     ]
   },
-  "finishedAt": "2026-11-28T01:52:31.446Z"
+  "finishedAt": "2026-11-28T12:42:31.000Z"
 }
