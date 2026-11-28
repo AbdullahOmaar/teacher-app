@@ -4513,6 +4513,133 @@ def main():
                       left78f and int(left78f[0]["p"]) == 0
                       and int(left78f[0]["s"]) == 0, f"got {left78f}")
 
+        # ---------- PAYMENT IDEMPOTENCY + DATE GUARD (0080 — دفعة زين ٥) ----------
+        # ⚠️ المهاجرة 0080 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود القيد الفريد وتريجر
+        # التاريخ أولاً: إن غاب أحدهما يطبع تخطياً موثقاً (لا فشل — الغياب
+        # هو الحالة المتوقعة حتى البوابة)، وبعد التطبيق يشتغل كاملاً
+        # تلقائياً في نفس التشغيلة.
+        # الغرض: (MR-D12) مفتاح عدم تكرار يمنع إدراج الدفعة نفسها مرتين
+        # — تكرار المفتاح يُرفض 23505 ويبقى صف واحد؛ (MR-D13) تاريخ
+        # بعيد في المستقبل يُرفض برسالة عربية ولا صف يُدرج، وتاريخ اليوم
+        # يمر (ضابط)؛ (MR-D18) عكس دفعة بتاريخ مستقبلي يُعفى من حدّ
+        # التاريخ ويمرّ بتاريخ الأصلية.
+        print("PAYMENT IDEMPOTENCY + DATE GUARD (0080):")
+        probe80 = sql(ref, "select "
+                           "(select count(*) from pg_indexes where "
+                           "indexname = 'payments_teacher_idempotency_key_uidx') "
+                           "as idx, (select count(*) from pg_trigger where "
+                           "tgname = 'trg_payments_date_guard') as trg")
+        if not probe80 or int(probe80[0]["idx"]) == 0 \
+                or int(probe80[0]["trg"]) == 0:
+            print("  SKIP 0080 live section — migration 0080 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            inv80 = None
+            stu80 = None
+            grp80 = None
+            today80 = time.strftime('%Y-%m-%d', time.gmtime())
+            try:
+                grp80 = sql(ref, "insert into groups (teacher_id, name, "
+                                 "start_time) values "
+                                 f"('{demo_teacher}', 'authz-0080', '10:00') "
+                                 "returning id")[0]["id"]
+                stu80 = sql(ref, "insert into students (teacher_id, name) "
+                                 f"values ('{demo_teacher}', 'authz-0080') "
+                                 "returning id")[0]["id"]
+                inv80 = sql(ref, "insert into invoices (teacher_id, "
+                                 "student_id, group_id, period_month) values "
+                                 f"('{demo_teacher}', '{stu80}', '{grp80}', "
+                                 "'2099-04-01') returning id")[0]["id"]
+                sql(ref, "insert into invoice_lines (teacher_id, invoice_id, "
+                         "description, amount) values "
+                         f"('{demo_teacher}', '{inv80}', 'authz-0080', 400)")
+                # (1) مفتاح عدم تكرار: إدراج أول يمر، وتكرار المفتاح
+                # يُرفض 23505 ويبقى صف واحد (MR-D12).
+                sql(ref, "insert into payments (teacher_id, invoice_id, "
+                         "amount, receipt_no, paid_on, idempotency_key) "
+                         f"values ('{demo_teacher}', '{inv80}', 100, "
+                         f"'authz-0080-001', '{today80}', 'authz-0080-key1')")
+                try:
+                    sql(ref, "insert into payments (teacher_id, invoice_id, "
+                             "amount, receipt_no, paid_on, idempotency_key) "
+                             f"values ('{demo_teacher}', '{inv80}', 100, "
+                             f"'authz-0080-002', '{today80}', 'authz-0080-key1')")
+                    dup_rejected = False
+                    dup_detail = "duplicate insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    dup_rejected = ("duplicate key" in str(e)
+                                    or "23505" in str(e)
+                                    or "unique" in str(e).lower())
+                    dup_detail = str(e)[-160:]
+                key_rows = sql(ref, "select count(*) as c from payments "
+                                    "where idempotency_key = 'authz-0080-key1'")
+                check("0080 duplicate idempotency key is rejected (23505)",
+                      dup_rejected, dup_detail)
+                check("0080 duplicate key leaves exactly one row",
+                      key_rows and int(key_rows[0]["c"]) == 1, f"got {key_rows}")
+                # (2) تاريخ بعيد في المستقبل يُرفض بالرسالة العربية
+                # ولا صف يُدرج (MR-D13).
+                try:
+                    sql(ref, "insert into payments (teacher_id, invoice_id, "
+                             "amount, receipt_no, paid_on) values "
+                             f"('{demo_teacher}', '{inv80}', 100, "
+                             "'authz-0080-003', '2099-12-31')")
+                    fut_rejected = False
+                    fut_detail = "future-date insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    fut_rejected = "تاريخ الدفعة لا يكون في المستقبل" in str(e)
+                    fut_detail = str(e)[-160:]
+                check("0080 future date (2099) is rejected server-side",
+                      fut_rejected, fut_detail)
+                left80 = sql(ref, "select count(*) as c from payments "
+                                  "where receipt_no = 'authz-0080-003'")
+                check("0080 rejected future-date payment inserts no row",
+                      left80 and int(left80[0]["c"]) == 0, f"got {left80}")
+                # (3) تاريخ اليوم يمر (ضابط — الدفعة نفسها سليمة).
+                pay80 = sql(ref, "insert into payments (teacher_id, "
+                                  "invoice_id, amount, receipt_no, paid_on) "
+                                  f"values ('{demo_teacher}', '{inv80}', 100, "
+                                  f"'authz-0080-004', '{today80}') "
+                                  "returning id")[0]["id"]
+                check("0080 today's date payment is allowed",
+                      bool(pay80), f"got {pay80}")
+                # (4) عكس بتاريخ مستقبلي يُعفى من حدّ التاريخ ويمرّ
+                # بتاريخ الأصلية المستقبلي (MR-D18).
+                sql(ref, "insert into payments (teacher_id, invoice_id, "
+                         "amount, receipt_no, paid_on, reverses_payment_id) "
+                         f"values ('{demo_teacher}', '{inv80}', -100, "
+                         f"'authz-0080-005', '2099-12-31', '{pay80}')")
+                rev80 = sql(ref, "select count(*) as c from payments "
+                                 "where receipt_no = 'authz-0080-005' "
+                                 "and paid_on = '2099-12-31'")
+                check("0080 future-dated reversal is allowed (exempt)",
+                      rev80 and int(rev80[0]["c"]) == 1, f"got {rev80}")
+            finally:
+                if inv80:
+                    sql(ref, "delete from payments "
+                             f"where invoice_id = '{inv80}'")
+                    sql(ref, "delete from invoice_lines "
+                             f"where invoice_id = '{inv80}'")
+                    sql(ref, "delete from invoices "
+                             f"where id = '{inv80}'")
+                if stu80:
+                    sql(ref, "delete from students "
+                             f"where id = '{stu80}'")
+                if grp80:
+                    sql(ref, "delete from groups "
+                             f"where id = '{grp80}'")
+                left80f = sql(ref, "select "
+                                   "(select count(*) from payments "
+                                   "where receipt_no like 'authz-0080-%') as p, "
+                                   "(select count(*) from students "
+                                   "where name = 'authz-0080') as s")
+                check("0080 fixtures cleaned",
+                      left80f and int(left80f[0]["p"]) == 0
+                      and int(left80f[0]["s"]) == 0, f"got {left80f}")
+
         # ---------- SEC-L3 (3A-383 — فرض نوع/حجم إثبات الدفع خادمياً) ----------
         # الـ bucket نفسه (0005) يفرض 5MB + jpeg/png/webp على الخادم فوق
         # سياسة الرفع؛ هذه الفحوص تثبت الفرض حياً: نوع خاطئ وحجم زائد
