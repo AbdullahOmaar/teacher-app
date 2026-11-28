@@ -2,6 +2,7 @@ import { t } from '../../i18n'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
 import { isValidEgyptianMobile } from '../../lib/phone'
+import { isMissingRpcFunction } from '../auth/api'
 import { logActivity } from '../activity/api'
 import { checkUsageLimit } from '../platform-admin/usage'
 import type {
@@ -125,10 +126,140 @@ export async function createStudent(teacherId: string, input: StudentInput): Pro
   return data
 }
 
+/** تسجيل واحد داخل إنشاء ذري (0082): مجموعة + سعر خاص + حصص مسبقة */
+export interface AtomicEnrollmentInput {
+  group_id: string
+  price_override: number | null
+  prepaid_sessions: number | null
+}
+
+/**
+ * ترجمة رسائل دالة 0082 المميزة إلى رسائل عربية دقيقة — نفس مفردات
+ * حراس العميل (enrollGroupFull/enrollGroupArchived) حتى لا يرى
+ * المستخدم أي نص خام من الخادم. حد الطلاب يمرّ عبر friendlyDbError
+ * (نفس رسالة الترقية في createStudent).
+ */
+export function mapCreateStudentWithEnrollmentsError(error: unknown): Error {
+  // خطأ PostgREST كائن عادي {code, message} لا Error — اقرأ message
+  // من الخاصية مباشرة (نفس شكل الخطأ في friendlyDbError).
+  const message =
+    typeof (error as { message?: unknown } | null)?.message === 'string'
+      ? (error as { message: string }).message
+      : ''
+  const full = message.match(/group_full:(\d+)/)
+  if (full) return new Error(t('students.enrollGroupFull', { capacity: Number(full[1]) }))
+  const archived = message.match(/group_archived:(.+)/)
+  if (archived) return new Error(t('students.enrollGroupArchived', { name: archived[1].trim() }))
+  if (message.includes('invalid phone')) return new Error(t('students.formPhoneError'))
+  if (message.includes('invalid guardian phone'))
+    return new Error(t('students.formGuardianPhoneError'))
+  if (message.includes('invalid name')) return new Error(t('students.formNameRequired'))
+  if (message.includes('forbidden')) return new Error(t('assistant.errForbidden'))
+  return friendlyDbError(error, t('students.enrollError'))
+}
+
+function parseStudentRow(data: unknown): StudentRow {
+  if (typeof data !== 'object' || data === null) throw new Error(t('students.enrollError'))
+  const row = data as Record<string, unknown>
+  if (
+    typeof row.id !== 'string' ||
+    typeof row.teacher_id !== 'string' ||
+    typeof row.public_code !== 'string' ||
+    typeof row.name !== 'string'
+  ) {
+    throw new Error(t('students.enrollError'))
+  }
+  return row as unknown as StudentRow
+}
+
+/**
+ * إنشاء طالب وتسجيله في مجموعاته ذرياً عبر دالة 0082 (MR-D16):
+ * أي رفض (سعة ممتلئة/مجموعة مؤرشفة/حد الطلاب) يتراجع عن الكل — بلا
+ * طالب يتيم إطلاقاً، والضغطة الثانية لا تنشئ مكرراً. الكود العام
+ * اختياري: الاستيراد ذهاباً وإياباً يمرّر كوده الصريح، وغيره يتركه
+ * للتريجر. التحقق المسبق للهواتف يبقى في العميل (validateStudentPhones)
+ * قبل النداء حتى لا تصل الدالة مدخلات مرفوضة أصلاً.
+ * قبل تطبيق 0082 عند بوابة التجميد ترجع الدالة غائبة (PGRST202) —
+ * حينها المسار القديم خطوتين (نفس سلوك ما قبل هذا الإصلاح) حتى
+ * تُطبَّق المهاجرة؛ بعدها الذرية كاملة.
+ */
+export async function createStudentWithEnrollments(
+  teacherId: string,
+  input: StudentInput,
+  enrollments: AtomicEnrollmentInput[],
+  publicCode?: string | null,
+): Promise<StudentRow> {
+  const phoneError = validateStudentPhones(input)
+  if (phoneError) throw new Error(phoneError)
+  await assertStudentsLimit(teacherId)
+  // حمولة JSON تُبنى ككائنات حرفية طازجة (سابقة ledgerApi لـ p_lines):
+  // الأنواع المسمّاة بلا فهرس نصي لا تُسند لـ Json مباشرة.
+  const { data, error } = await db().rpc('create_student_with_enrollments', {
+    p_teacher_id: teacherId,
+    p_student: {
+      name: input.name,
+      grade: input.grade,
+      school: input.school,
+      phone: input.phone,
+      guardian_name: input.guardian_name,
+      guardian_phone: input.guardian_phone,
+      level_note: input.level_note,
+      paused: input.paused,
+    },
+    p_enrollments: enrollments.map((e) => ({
+      group_id: e.group_id,
+      price_override: e.price_override,
+      prepaid_sessions: e.prepaid_sessions,
+    })),
+    p_public_code: publicCode ?? null,
+  })
+  if (!error) return parseStudentRow(data)
+  if (isMissingRpcFunction(error as { code?: string; message?: string })) {
+    const student = publicCode
+      ? await createStudentWithPublicCode(teacherId, input, publicCode)
+      : await createStudent(teacherId, input)
+    for (const e of enrollments) {
+      await upsertEnrollment(teacherId, { student_id: student.id, ...e })
+    }
+    return student
+  }
+  throw mapCreateStudentWithEnrollmentsError(error)
+}
+
+/**
+ * إنشاء طالب بكود عام صريح (الاستيراد ذهاباً وإياباً): نفس تحقق
+ * createStudent، والتريجر يحترم الكود الممرَّر ولا يولّد غيره إلا عند
+ * الفراغ — حتى يتوافق التصدير ثم الاستيراد بلا فقدان أكواد.
+ */
+export async function createStudentWithPublicCode(
+  teacherId: string,
+  input: StudentInput,
+  code: string,
+): Promise<StudentRow> {
+  const phoneError = validateStudentPhones(input)
+  if (phoneError) throw new Error(phoneError)
+  await assertStudentsLimit(teacherId)
+  const { data, error } = await db()
+    .from('students')
+    .insert({ teacher_id: teacherId, public_code: code, ...input })
+    .select(STUDENT_COLS)
+    .single()
+  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  return data
+}
+
+/**
+ * تحديث طالب مع حماية تفاؤلية ضد الكتابة المتزامنة (MR-D15 — دفعات
+ * زين 5): الحفظ يشترط أن `updated_at` ما زال كما حُمّل به النموذج
+ * (التريجر students_updated_trg يرفعه عند كل تحديث)؛ فإن تغيّر الصف
+ * في تبويب آخر قبل الحفظ عاد صفر صفوف (PGRST116) فيُرفض الحفظ
+ * برسالة تعارض عربية بدل الكتابة الصامتة فوق التعديل الآخر.
+ */
 export async function updateStudent(
   teacherId: string,
   studentId: string,
   input: StudentInput,
+  expectedUpdatedAt: string,
 ): Promise<StudentRow> {
   const phoneError = validateStudentPhones(input)
   if (phoneError) throw new Error(phoneError)
@@ -137,9 +268,13 @@ export async function updateStudent(
     .update(input)
     .eq('teacher_id', teacherId)
     .eq('id', studentId)
+    .eq('updated_at', expectedUpdatedAt)
     .select(STUDENT_COLS)
     .single()
-  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  if (error) {
+    if (error.code === 'PGRST116') throw new Error(t('students.formConflictError'))
+    throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  }
   return data
 }
 

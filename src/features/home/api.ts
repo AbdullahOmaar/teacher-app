@@ -116,7 +116,10 @@ export interface SessionWithGroup extends SessionRow {
 
 /** حصص مدى زمني (شامل الطرفين) مرتبة بالتاريخ ثم الميعاد، مع اسم المجموعة وقاعتها.
  * حصص قبل يوم إنشاء مجموعتها تُستبعد (MR-D25 — أرضية 0070): موجودة في
- * القاعدة من توليد قديم لكنها ليست حصصاً حقيقية للمجموعة. */
+ * القاعدة من توليد قديم لكنها ليست حصصاً حقيقية للمجموعة.
+ * والمجموعات المؤرشفة مستبعدة (MR-D17 — دفعات زين 5): حصصها مولَّدة
+ * مسبقاً حتى نهاية الفصل، لكنها ميتة تشغيلياً — فلا تظهر في حضور
+ * اليوم ولا في الرئيسية ولا في الجدول ولا في تنبيهات الحصص. */
 export async function fetchSessionsInRange(
   teacherId: string,
   from: string,
@@ -126,6 +129,7 @@ export async function fetchSessionsInRange(
     .from('sessions')
     .select(`${SESSION_COLS}, groups(name, room, created_at)`)
     .eq('teacher_id', teacherId)
+    .is('groups.archived_at', null)
     .gte('session_date', from)
     .lte('session_date', to)
     .order('session_date', { ascending: true })

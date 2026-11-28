@@ -3103,6 +3103,126 @@ def main():
                                     f"and user_id = '{noperm_uid}'")
                     check("0079 fixtures cleaned",
                           left and int(left[0].get("n", 1)) == 0, f"got {left}")
+        # ---------- ATOMIC STUDENT CREATE + ENROL (0082 — عيبا زين MR-D15/D16) ----------
+        # ⚠️ المهاجرة 0082 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود الدالة أولاً: إن
+        # غابت يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
+        # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: دالة create_student_with_enrollments تنشئ الطالب وتسجيلاته
+        # في معاملة واحدة — رفض السعة/الأرشفة يتراجع عن الكل بلا طالب
+        # يتيم (سابقة PR #95: الطالب كان يُنشأ ثم يُرفض تسجيله). الحارس:
+        # المالك أو عضو can_manage_students فقط؛ المجهول والمعلم الآخر
+        # ومساعد بلا مفتاح الإدارة كلهم مرفوضون. كل ما يُنشأ هنا يُلغى
+        # وينظَّف في finally؛ باقة الديمو نفسها لا تتغير إطلاقاً.
+        print("ATOMIC STUDENT CREATE + ENROL (0082):")
+        fn_probe = sql(ref, "select count(*) as n from pg_proc "
+                            "where proname = 'create_student_with_enrollments'")
+        if not fn_probe or int(fn_probe[0].get("n", 0)) == 0:
+            print("  SKIP 0082 live section — migration 0082 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            group_0082 = student_0082 = None
+            try:
+                rpc_body = {"p_teacher_id": demo_teacher,
+                            "p_student": {"name": "authz 0082 probe",
+                                          "grade": None, "school": None,
+                                          "phone": None, "guardian_name": None,
+                                          "guardian_phone": None,
+                                          "level_note": None, "paused": False},
+                            "p_enrollments": [],
+                            "p_public_code": None}
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/create_student_with_enrollments",
+                            body=rpc_body)
+                check("0082 anon cannot execute create_student_with_enrollments",
+                      s in (401, 403), f"got {s}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/create_student_with_enrollments",
+                            jwt=other_jwt,
+                            body=rpc_body)
+                check("0082 other teacher cannot execute create_student_with_enrollments",
+                      s >= 400 and "forbidden" in json.dumps(b).lower(),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/create_student_with_enrollments",
+                            jwt=asst_jwt,
+                            body=rpc_body)
+                check("0082 assistant without can_manage_students cannot execute",
+                      s >= 400 and "forbidden" in json.dumps(b).lower(),
+                      f"got {s} {str(b)[:120]}")
+                # مجموعة اختبار بسعة 1 للمسار السعيد ثم رفض الامتلاء.
+                s, b = rest(url, anon, "POST", "/rest/v1/groups",
+                            jwt=demo_jwt,
+                            body={"teacher_id": demo_teacher,
+                                  "name": "authz 0082 group",
+                                  "start_time": "16:30:00",
+                                  "capacity": 1})
+                check("0082 owner creates a capacity-1 test group",
+                      s in (200, 201) and isinstance(b, dict) and b.get("id"),
+                      f"got {s} {str(b)[:120]}")
+                group_0082 = b.get("id") if isinstance(b, dict) else None
+                happy_body = {"p_teacher_id": demo_teacher,
+                              "p_student": {"name": "authz 0082 student",
+                                            "grade": None, "school": None,
+                                            "phone": None, "guardian_name": None,
+                                            "guardian_phone": None,
+                                            "level_note": None, "paused": False},
+                              "p_enrollments": [{"group_id": group_0082,
+                                                 "price_override": None,
+                                                 "prepaid_sessions": None}],
+                              "p_public_code": None}
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/create_student_with_enrollments",
+                            jwt=demo_jwt,
+                            body=happy_body)
+                check("0082 happy path creates student + enrolment atomically",
+                      s == 200 and isinstance(b, dict) and b.get("id")
+                      and b.get("public_code") and b.get("name") == "authz 0082 student",
+                      f"got {s} {str(b)[:160]}")
+                student_0082 = b.get("id") if isinstance(b, dict) else None
+                enr = sql(ref, "select count(*) as n from enrollments "
+                               f"where student_id = '{student_0082}' "
+                               f"and group_id = '{group_0082}'")
+                check("0082 enrolment row exists for the created student",
+                      enr and int(enr[0].get("n", 0)) == 1, f"got {enr}")
+                # المجموعة الآن ممتلئة (سعة 1): طالب ثانٍ يُرفض بلا صف يتيم.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/create_student_with_enrollments",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_student": {"name": "authz 0082 orphan",
+                                                "grade": None, "school": None,
+                                                "phone": None, "guardian_name": None,
+                                                "guardian_phone": None,
+                                                "level_note": None, "paused": False},
+                                  "p_enrollments": [{"group_id": group_0082,
+                                                     "price_override": None,
+                                                     "prepaid_sessions": None}],
+                                  "p_public_code": None})
+                check("0082 full-group rejection names the capacity",
+                      s >= 400 and "group_full" in json.dumps(b).lower(),
+                      f"got {s} {str(b)[:120]}")
+                orphan = sql(ref, "select count(*) as n from students "
+                                  f"where teacher_id = '{demo_teacher}' "
+                                  "and name = 'authz 0082 orphan'")
+                check("0082 full-group rejection leaves no orphan student row",
+                      orphan and int(orphan[0].get("n", 1)) == 0, f"got {orphan}")
+            finally:
+                if student_0082:
+                    sql(ref, f"delete from students where id = '{student_0082}'")
+                if group_0082:
+                    sql(ref, f"delete from groups where id = '{group_0082}'")
+                left = sql(ref, "select (select count(*) from students "
+                                f"where teacher_id = '{demo_teacher}' "
+                                "and name like 'authz 0082%') as st, "
+                                "(select count(*) from groups "
+                                f"where teacher_id = '{demo_teacher}' "
+                                "and name = 'authz 0082 group') as gr")
+                check("0082 fixtures cleaned + demo state restored",
+                      left and int(left[0]["st"]) == 0
+                      and int(left[0]["gr"]) == 0, f"got {left}")
         # ---------- ANNOUNCEMENTS + TICKETS (0065 — T17/T23 الخطوة 8) ----------
         # ⚠️ المهاجرة 0065 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
         # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند

@@ -1,5 +1,5 @@
 import { t } from '../../i18n'
-import { createStudent, upsertEnrollment } from '../students/api'
+import { createStudentWithEnrollments } from '../students/api'
 import { fetchGroups } from '../groups/api'
 
 // ===========================================================================
@@ -41,30 +41,29 @@ export async function quickImportStudents(
     const phone = parts[1] ? parts[1] : null
     const groupText = parts[2] ?? ''
     try {
-      const student = await createStudent(teacherId, {
-        name,
-        grade: null,
-        school: null,
-        phone,
-        guardian_name: t('settings.settingsApiGuardianDefault', { firstName: name.split(/\s+/)[0] }),
-        guardian_phone: null,
-        level_note: null,
-        paused: false,
-      })
-      result.created += 1
       const match =
         (groupText
           ? groups.find((g) => g.name.includes(groupText) || groupText.includes(g.name))
           : undefined) ?? groups[0]
-      if (match) {
-        await upsertEnrollment(teacherId, {
-          student_id: student.id,
-          group_id: match.id,
-          price_override: null,
-          prepaid_sessions: null,
-        })
-        result.enrolled += 1
-      }
+      // ذري (0082): فشل التسجيل يُفشل السطر كله — بلا طالب يتيم.
+      await createStudentWithEnrollments(
+        teacherId,
+        {
+          name,
+          grade: null,
+          school: null,
+          phone,
+          guardian_name: t('settings.settingsApiGuardianDefault', { firstName: name.split(/\s+/)[0] }),
+          guardian_phone: null,
+          level_note: null,
+          paused: false,
+        },
+        match
+          ? [{ group_id: match.id, price_override: null, prepaid_sessions: null }]
+          : [],
+      )
+      result.created += 1
+      if (match) result.enrolled += 1
     } catch (err) {
       result.errors.push(
         t('settings.settingsApiQuickImportLineError', { name, message: err instanceof Error ? err.message : t('settings.settingsApiAddFailed') }),

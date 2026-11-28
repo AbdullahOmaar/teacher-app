@@ -3466,6 +3466,15 @@ export type Database = {
           }
           Returns: Json
         }
+      create_student_with_enrollments: {
+          Args: {
+            p_teacher_id: string
+            p_student: Json
+            p_enrollments: Json
+            p_public_code?: string | null
+          }
+          Returns: Json
+        }
       delete_my_teacher_account: {
           Args: {
             p_confirmation: string

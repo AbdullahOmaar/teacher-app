@@ -1,6 +1,186 @@
-import { describe, expect, it } from 'vitest'
-import { isGroupFull, validateStudentPhones } from './api'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  createStudentWithEnrollments,
+  isGroupFull,
+  updateStudent,
+  validateStudentPhones,
+} from './api'
 import { t } from '../../i18n'
+import type { StudentInput } from '../../types/database'
+
+const h = vi.hoisted(() => ({
+  rpcResult: { data: null as unknown, error: null as unknown },
+  rpcCalls: [] as { name: string; args: unknown }[],
+  eqCalls: [] as [string, unknown][],
+  singleResult: { data: null as unknown, error: null as unknown },
+  insertRows: [] as unknown[],
+  upsertRows: [] as unknown[],
+}))
+
+vi.mock('../../lib/supabase', () => ({
+  db: () => ({
+    rpc: (name: string, args: unknown) => {
+      h.rpcCalls.push({ name, args })
+      if (name === 'check_usage_limit') return Promise.resolve({ data: null, error: null })
+      return Promise.resolve(h.rpcResult)
+    },
+    from: (_table: string) => {
+      const chain: Record<string, unknown> = {}
+      chain.select = () => chain
+      chain.eq = (col: string, val: unknown) => {
+        h.eqCalls.push([col, val])
+        return chain
+      }
+      chain.insert = (row: unknown) => {
+        h.insertRows.push(row)
+        return chain
+      }
+      chain.update = (_row: unknown) => chain
+      chain.upsert = (row: unknown) => {
+        h.upsertRows.push(row)
+        return chain
+      }
+      chain.maybeSingle = () => Promise.resolve({ data: null, error: null })
+      chain.then = (resolve: (v: unknown) => void) =>
+        resolve({ data: null, count: 0, error: null })
+      chain.single = () => Promise.resolve(h.singleResult)
+      return chain
+    },
+  }),
+}))
+
+function resetMocks() {
+  h.rpcResult = { data: null, error: null }
+  h.rpcCalls = []
+  h.eqCalls = []
+  h.singleResult = { data: null, error: null }
+  h.insertRows = []
+  h.upsertRows = []
+}
+
+const studentJson = {
+  id: 's1',
+  teacher_id: 't1',
+  public_code: 'ABCD1234',
+  name: 'طالب اختبار',
+  grade: null,
+  school: null,
+  paused: false,
+  phone: null,
+  guardian_name: null,
+  guardian_phone: null,
+  level_note: null,
+  created_at: '2026-11-28T10:00:00Z',
+  updated_at: '2026-11-28T10:00:00Z',
+}
+
+const input: StudentInput = {
+  name: 'طالب اختبار',
+  grade: null,
+  school: null,
+  phone: null,
+  guardian_name: 'ولي أمر',
+  guardian_phone: '01001234567',
+  level_note: null,
+  paused: false,
+}
+
+describe('updateStudent — حماية تفاؤلية ضد الكتابة المتزامنة (MR-D15)', () => {
+  it('يمرّر updated_at المتوقع في شرط التحديث ويعيد الصف', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    const row = await updateStudent('t1', 's1', input, '2026-11-28T10:00:00Z')
+    expect(row.id).toBe('s1')
+    expect(h.eqCalls).toContainEqual(['teacher_id', 't1'])
+    expect(h.eqCalls).toContainEqual(['id', 's1'])
+    expect(h.eqCalls).toContainEqual(['updated_at', '2026-11-28T10:00:00Z'])
+  })
+
+  it('صف متغيّر في تبويب آخر (0 صفوف — PGRST116) يُرفض برسالة التعارض', async () => {
+    resetMocks()
+    h.singleResult = {
+      data: null,
+      error: { code: 'PGRST116', message: 'The result contains 0 rows' },
+    }
+    await expect(updateStudent('t1', 's1', input, '2026-11-28T10:00:00Z')).rejects.toThrow(
+      t('students.formConflictError'),
+    )
+  })
+
+  it('خطأ قاعدة آخر يمرّ عبر الترجمة الودودة لا رسالة التعارض', async () => {
+    resetMocks()
+    h.singleResult = {
+      data: null,
+      error: { code: '23503', message: 'violates foreign key constraint' },
+    }
+    await expect(updateStudent('t1', 's1', input, '2026-11-28T10:00:00Z')).rejects.toThrow(
+      t('common.saveBlockedByMissingLink'),
+    )
+  })
+})
+
+describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
+  const enrolments = [{ group_id: 'g1', price_override: null, prepaid_sessions: null }]
+
+  it('نداء RPC واحد بالمعاملات الكاملة ويعيد صف الطالب', async () => {
+    resetMocks()
+    h.rpcResult = { data: studentJson, error: null }
+    const row = await createStudentWithEnrollments('t1', input, enrolments)
+    expect(row.id).toBe('s1')
+    const call = h.rpcCalls.find((c) => c.name === 'create_student_with_enrollments')
+    expect(call).toBeDefined()
+    const args = call?.args as Record<string, unknown>
+    expect(args.p_teacher_id).toBe('t1')
+    expect(args.p_enrollments).toEqual(enrolments)
+    expect(args.p_public_code).toBeNull()
+  })
+
+  it('مجموعة ممتلئة (group_full:30) تُترجم لرسالة السعة بالسعة', async () => {
+    resetMocks()
+    h.rpcResult = { data: null, error: { code: 'P0001', message: 'group_full:30' } }
+    await expect(createStudentWithEnrollments('t1', input, enrolments)).rejects.toThrow(
+      t('students.enrollGroupFull', { capacity: 30 }),
+    )
+  })
+
+  it('مجموعة مؤرشفة تُترجم لرسالة الأرشفة باسم المجموعة', async () => {
+    resetMocks()
+    h.rpcResult = { data: null, error: { code: 'P0001', message: 'group_archived:مجموعة أ' } }
+    await expect(createStudentWithEnrollments('t1', input, enrolments)).rejects.toThrow(
+      t('students.enrollGroupArchived', { name: 'مجموعة أ' }),
+    )
+  })
+
+  it('هاتف غير صالح من الخادم يُترجم لرسالة الهاتف', async () => {
+    resetMocks()
+    h.rpcResult = { data: null, error: { code: 'P0001', message: 'invalid phone' } }
+    await expect(createStudentWithEnrollments('t1', input, enrolments)).rejects.toThrow(
+      t('students.formPhoneError'),
+    )
+  })
+
+  it('حمولة RPC مشوّهة تُرفض برسالة التسجيل العامة', async () => {
+    resetMocks()
+    h.rpcResult = { data: { name: 'بلا هوية' }, error: null }
+    await expect(createStudentWithEnrollments('t1', input, enrolments)).rejects.toThrow(
+      t('students.enrollError'),
+    )
+  })
+
+  it('الدالة غائبة قبل تطبيق 0082 (PGRST202) — مسار قديم خطوتين بلا كسر', async () => {
+    resetMocks()
+    h.rpcResult = {
+      data: null,
+      error: { code: 'PGRST202', message: 'function does not exist' },
+    }
+    h.singleResult = { data: studentJson, error: null }
+    const row = await createStudentWithEnrollments('t1', input, enrolments)
+    expect(row.id).toBe('s1')
+    expect(h.insertRows).toHaveLength(1)
+    expect(h.upsertRows).toHaveLength(1)
+    expect(h.upsertRows[0]).toMatchObject({ student_id: 's1', group_id: 'g1' })
+  })
+})
 
 describe('validateStudentPhones — موبايل مصري إلزامي الصيغة (3A-913)', () => {
   it('فارغ/غائب يمر (الحقلان اختياريان)', () => {

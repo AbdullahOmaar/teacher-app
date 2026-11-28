@@ -5,12 +5,12 @@ import { Button } from '../../components/ui/Button'
 import { Field, FormError, TextInput } from '../../components/ui/form'
 import type { EnrollmentRow, GroupRow, StudentInput, StudentRow } from '../../types/database'
 import {
-  useCreateStudent,
+  useCreateStudentWithEnrollments,
   useDeleteEnrollment,
   useUpdateStudent,
   useUpsertEnrollment,
 } from './hooks'
-import { validateStudentPhones } from './api'
+import { validateStudentPhones, type AtomicEnrollmentInput } from './api'
 import { t } from '../../i18n'
 
 interface StudentFormSheetProps {
@@ -70,7 +70,7 @@ export function StudentFormSheet({
     return map
   })
 
-  const createStudent = useCreateStudent(teacherId)
+  const createStudentWithEnrollments = useCreateStudentWithEnrollments(teacherId)
   const updateStudent = useUpdateStudent(teacherId)
   const upsertEnrollment = useUpsertEnrollment(teacherId)
   const deleteEnrollment = useDeleteEnrollment(teacherId)
@@ -100,32 +100,51 @@ export function StudentFormSheet({
     // تحقق فوري قبل أي طلب شبكة — نفس قاعدة واجهة الحفظ البرمجية.
     const phoneError = validateStudentPhones(input)
     if (phoneError) return setError(phoneError)
+    // تحقق الأسعار/الحصص قبل أي كتابة (كان داخل حلقة الحفظ بعد إنشاء
+    // الطالب — فيُحفظ جزئياً قبل الرفض؛ الآن الرفض قبل أي كتابة).
+    const enrolments: AtomicEnrollmentInput[] = []
+    for (const g of groups) {
+      const draft = drafts[g.id]
+      if (!draft?.checked) continue
+      const priceNum = draft.price.trim() === '' ? null : Number(draft.price)
+      if (priceNum !== null && (!Number.isFinite(priceNum) || priceNum < 0))
+        return setError(t('students.formSpecialPriceError', { name: g.name }))
+      const prepaidNum = draft.prepaid.trim() === '' ? null : Number(draft.prepaid)
+      if (prepaidNum !== null && (!Number.isInteger(prepaidNum) || prepaidNum < 0))
+        return setError(t('students.formPrepaidError', { name: g.name }))
+      enrolments.push({
+        group_id: g.id,
+        price_override: priceNum,
+        prepaid_sessions: g.billing_type === 'per_session_prepaid' ? prepaidNum : null,
+      })
+    }
     setSaving(true)
     try {
-      const student = initial
-        ? await updateStudent.mutateAsync({ studentId: initial.id, input })
-        : await createStudent.mutateAsync(input)
-
-      // مزامنة التسجيلات مع حالة الـ checkboxes
-      for (const g of groups) {
-        const draft = drafts[g.id]
-        const existing = existingByGroup.get(g.id)
-        if (draft?.checked) {
-          const priceNum = draft.price.trim() === '' ? null : Number(draft.price)
-          if (priceNum !== null && (!Number.isFinite(priceNum) || priceNum < 0))
-            throw new Error(t('students.formSpecialPriceError', { name: g.name }))
-          const prepaidNum = draft.prepaid.trim() === '' ? null : Number(draft.prepaid)
-          if (prepaidNum !== null && (!Number.isInteger(prepaidNum) || prepaidNum < 0))
-            throw new Error(t('students.formPrepaidError', { name: g.name }))
-          await upsertEnrollment.mutateAsync({
-            student_id: student.id,
-            group_id: g.id,
-            price_override: priceNum,
-            prepaid_sessions: g.billing_type === 'per_session_prepaid' ? prepaidNum : null,
-          })
-        } else if (existing) {
-          await deleteEnrollment.mutateAsync(existing.id)
+      if (initial) {
+        // حماية تفاؤلية (MR-D15): الرفض عند تغيّر الصف في تبويب آخر.
+        await updateStudent.mutateAsync({
+          studentId: initial.id,
+          input,
+          expectedUpdatedAt: initial.updated_at,
+        })
+        // مزامنة التسجيلات مع حالة الـ checkboxes (تعديل طالب قائم —
+        // الطالب موجود أصلاً فلا يتيم هنا).
+        for (const g of groups) {
+          const draft = drafts[g.id]
+          const existing = existingByGroup.get(g.id)
+          const enrolment = enrolments.find((e) => e.group_id === g.id)
+          if (draft?.checked && enrolment) {
+            await upsertEnrollment.mutateAsync({
+              student_id: initial.id,
+              ...enrolment,
+            })
+          } else if (existing) {
+            await deleteEnrollment.mutateAsync(existing.id)
+          }
         }
+      } else {
+        // إنشاء + تسجيل ذري (0082 — MR-D16): أي رفض يتراجع عن الكل.
+        await createStudentWithEnrollments.mutateAsync({ input, enrollments: enrolments })
       }
       onClose()
     } catch (e) {
