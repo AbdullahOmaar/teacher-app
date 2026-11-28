@@ -100,6 +100,13 @@ describe('slotProblem — تحقق المواعيد قبل الحفظ', () => {
     expect(slotProblem([{ day: 0, start_time: '10:00', duration_minutes: 15 }])).toBe('duration')
     expect(slotProblem([{ day: 0, start_time: '10:00', duration_minutes: 45.5 }])).toBe('duration')
   })
+  it('مدة 480 (الحد الأقصى) = سليمة', () => {
+    expect(slotProblem([{ day: 0, start_time: '10:00', duration_minutes: 480 }])).toBeNull()
+  })
+  it('مدة فوق 480 = durationMax (منها 6060 — قيمة MR-D35)', () => {
+    expect(slotProblem([{ day: 0, start_time: '10:00', duration_minutes: 481 }])).toBe('durationMax')
+    expect(slotProblem([{ day: 0, start_time: '10:00', duration_minutes: 6060 }])).toBe('durationMax')
+  })
 })
 
 describe('slotsOverlap — تداخل موعدين', () => {
