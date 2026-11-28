@@ -24,9 +24,22 @@ import { PAY_COLS } from './apiShared'
 export async function createPayment(
   teacherId: string,
   invoiceId: string,
-  input: { amount: number; method: PaymentMethod; paid_on: string },
+  input: { amount: number; method: PaymentMethod; paid_on: string; idempotencyKey?: string },
 ): Promise<PaymentRow> {
-  if (!(input.amount > 0)) throw new Error(t('invoices.apiErrorPaymentAmount'))
+  // مفتاح عدم التكرار (MR-D12): إعادة الإرسال بنفس المفتاح تعيد الدفعة
+  // القائمة نفسها — بلا حجز رقم إيصال جديد وبلا إدراج مكرر. صف مُعكَس
+  // (voided) بنفس المفتاح لا يُعاد: محاولته كانت تعويضاً أُلغي، فتولّد
+  // محاولة جديدة بمفتاح جديد (مسار اعتماد الإثبات بعد فشل الشبكة).
+  let effectiveKey = input.idempotencyKey ?? null
+  if (effectiveKey) {
+    const existing = await findPaymentByIdempotencyKey(teacherId, effectiveKey)
+    if (existing) {
+      if (!existing.voided) return existing
+      effectiveKey = newIdempotencyKey()
+    }
+  }
+  const inputError = paymentInputError(input.amount, input.paid_on, todayStr())
+  if (inputError) throw new Error(inputError)
   // حارس الدفع الزائد (3A-910): المبلغ لا يتجاوز الرصيد الحي للفاتورة من
   // view ‏invoice_balances — يُفحص قبل حجز رقم الإيصال حتى لا يحترق رقم
   // على رفض تحقق. المقارنة بالقرش (تقريب لرقمين عشريين) تفادياً لضوضاء
@@ -61,10 +74,19 @@ export async function createPayment(
       method: input.method,
       paid_on: input.paid_on,
       receipt_no: receiptNo as string,
+      idempotency_key: effectiveKey,
     })
     .select(PAY_COLS)
     .single()
-  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  if (error) {
+    // سباق إدراجين متزامنين بنفس المفتاح: القيد الفريد (0080) رفض
+    // الثاني — أعد قراءة الدفعة الفائزة وأعدها بدل خطأ خام (MR-D12).
+    if (effectiveKey && (error as { code?: string }).code === '23505') {
+      const raced = await findPaymentByIdempotencyKey(teacherId, effectiveKey)
+      if (raced && !raced.voided) return raced
+    }
+    throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  }
   const row = data
   const payment = { ...row, amount: Number(row.amount) || 0 }
   // سجل النشاط: إنشاء دفعة (يشمل الدفعة التي ينشئها اعتماد إثبات دفع —
@@ -88,17 +110,22 @@ export async function createPayment(
 
 /**
  * عكس دفعة (المرجع §5.3): الأصلية تبقى وتُعلَّم voided، وتُنشأ دفعة سالبة
- * بنفس المبلغ والطريقة وبتاريخ اليوم، مرتبطة بـ reverses_payment_id.
+ * بنفس المبلغ والطريقة وبتاريخ الأصلية نفسها، مرتبطة بـ reverses_payment_id.
+ * تاريخ الأصلية لا تاريخ اليوم (MR-D18): العكس يلغي الأصلية في الفترة
+ * نفسها التي احتُسبت فيها، فـ«المحصّل النهاردة» لا يصبح سالباً عند عكس
+ * دفعة بتاريخ مستقبلي — وتريجر 0080 يُعفي صفوف العكس من حدّ التاريخ
+ * لهذا السبب نفسه.
  * انحراف موثّق عن المرجع: رقم إيصال العكس في المرجع كان نص «عكس {الأصلي}»،
  * أما هنا فيأخذ رقماً تسلسلياً جديداً من next_receipt_no التزاماً بقاعدة
  * «لا ترقيم يدوي» وبقيد فرادة (teacher_id, receipt_no) في المخطط،
- * والربط بالأصلية محفوظ في reverses_payment_id.
+ * والربط بالأصلية محفوظ في reverses_payment_id. سنة الإيصال من تاريخ
+ * الأصلية (p_date) فيبقى العكس في سنة الأصلية.
  */
 export async function voidPayment(teacherId: string, payment: PaymentRow): Promise<PaymentRow> {
-  const today = todayStr()
+  const reversalDate = payment.paid_on
   const { data: receiptNo, error: rpcErr } = await db().rpc('next_receipt_no', {
     p_teacher_id: teacherId,
-    p_date: today,
+    p_date: reversalDate,
   })
   if (rpcErr) throw rpcErr
 
@@ -109,7 +136,7 @@ export async function voidPayment(teacherId: string, payment: PaymentRow): Promi
       invoice_id: payment.invoice_id,
       amount: -payment.amount,
       method: payment.method,
-      paid_on: today,
+      paid_on: reversalDate,
       receipt_no: receiptNo as string,
       reverses_payment_id: payment.id,
     })
@@ -137,11 +164,45 @@ export async function voidPayment(teacherId: string, payment: PaymentRow): Promi
       amount: payment.amount,
       method: payment.method,
       method_label: PAYMENT_METHOD_LABELS[payment.method] ?? payment.method,
+      paid_on: reversal.paid_on,
       receipt_no: payment.receipt_no,
       reversal_receipt_no: reversal.receipt_no,
       invoice_id: payment.invoice_id,
     },
   })
   return reversal
+}
+
+// ---------------------------------------------------------------------------
+// تحقق مدخلات الدفعة — قاعدة واحدة للشيت وcreatePayment معاً (MR-D13/D14):
+// المبلغ موجب، والتاريخ موجود وليس في المستقبل (مقارنة سلاسل YYYY-MM-DD
+// صالحة لأن الصيغة معجمية). يُرجع رسالة عربية جاهزة للعرض أو null.
+// ---------------------------------------------------------------------------
+export function paymentInputError(amount: number, paidOn: string, today: string): string | null {
+  if (!(amount > 0)) return t('invoices.apiErrorPaymentAmount')
+  if (!paidOn || paidOn > today) return t('invoices.apiErrorPaymentDateFuture')
+  return null
+}
+
+/** مفتاح عدم تكرار جديد لكل محاولة تسجيل (16 بايت عشوائية آمنة). */
+export function newIdempotencyKey(): string {
+  const bytes = new Uint8Array(16)
+  crypto.getRandomValues(bytes)
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function findPaymentByIdempotencyKey(
+  teacherId: string,
+  key: string,
+): Promise<PaymentRow | null> {
+  const { data, error } = await db()
+    .from('payments')
+    .select(PAY_COLS)
+    .eq('teacher_id', teacherId)
+    .eq('idempotency_key', key)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  return { ...data, amount: Number(data.amount) || 0 }
 }
 

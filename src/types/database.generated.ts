@@ -1398,6 +1398,7 @@ export type Database = {
           reverses_payment_id: string | null
           voided: boolean
           created_at: string
+          idempotency_key: string | null
         }
         Insert: {
           id?: string
@@ -1410,6 +1411,7 @@ export type Database = {
           reverses_payment_id?: string | null
           voided?: boolean
           created_at?: string
+          idempotency_key?: string | null
         }
         Update: {
           id?: string
@@ -1422,6 +1424,7 @@ export type Database = {
           reverses_payment_id?: string | null
           voided?: boolean
           created_at?: string
+          idempotency_key?: string | null
         }
         Relationships: [
           {
