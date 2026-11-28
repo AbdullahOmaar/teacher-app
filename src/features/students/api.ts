@@ -26,6 +26,20 @@ export async function fetchStudents(teacherId: string): Promise<StudentRow[]> {
   return data ?? []
 }
 
+/**
+ * عدد الطلاب النشطين (غير المؤرشفين) — عدّ رأسي بلا تحميل صفوف
+ * (صفحة الملف الشخصي — سطر الأرقام؛ نفس نمط عدّ التسجيلات).
+ */
+export async function fetchStudentsCount(teacherId: string): Promise<number> {
+  const { count, error } = await db()
+    .from('students')
+    .select('id', { count: 'exact', head: true })
+    .eq('teacher_id', teacherId)
+    .eq('paused', false)
+  if (error) throw error
+  return count ?? 0
+}
+
 export async function fetchStudent(teacherId: string, studentId: string): Promise<StudentRow | null> {
   const { data, error } = await db()
     .from('students')

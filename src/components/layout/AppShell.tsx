@@ -198,10 +198,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 {isDark ? <Sun size={24} /> : <Moon size={24} />}
               </button>
               <button
-                onClick={() => navigate('/settings')}
-                onPointerDown={() => prefetchRoute('/settings')}
+                onClick={() => navigate('/settings/profile')}
+                onPointerDown={() => prefetchRoute('/settings/profile')}
                 className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0"
-                aria-label={t('shell.settings')}
+                aria-label={t('shell.profile')}
               >
                 <span className="w-9 h-9 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center overflow-hidden">
                   {avatarUrl ? (

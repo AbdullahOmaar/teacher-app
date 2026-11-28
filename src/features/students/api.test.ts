@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createStudentWithEnrollments,
+  fetchStudentsCount,
   findFullGroupForRestore,
   isGroupFull,
   updateStudent,
@@ -14,6 +15,7 @@ const h = vi.hoisted(() => ({
   rpcCalls: [] as { name: string; args: unknown }[],
   eqCalls: [] as [string, unknown][],
   singleResult: { data: null as unknown, error: null as unknown },
+  countResult: 0 as number | null,
   insertRows: [] as unknown[],
   upsertRows: [] as unknown[],
 }))
@@ -43,7 +45,7 @@ vi.mock('../../lib/supabase', () => ({
       }
       chain.maybeSingle = () => Promise.resolve({ data: null, error: null })
       chain.then = (resolve: (v: unknown) => void) =>
-        resolve({ data: null, count: 0, error: null })
+        resolve({ data: null, count: h.countResult, error: null })
       chain.single = () => Promise.resolve(h.singleResult)
       return chain
     },
@@ -55,6 +57,7 @@ function resetMocks() {
   h.rpcCalls = []
   h.eqCalls = []
   h.singleResult = { data: null, error: null }
+  h.countResult = 0
   h.insertRows = []
   h.upsertRows = []
 }
@@ -256,5 +259,23 @@ describe('findFullGroupForRestore — حارس الاستئناف (MR-D32)', () 
   })
   it('مجموعة غائبة من الخريطة تُعامل كصفر نشطين', () => {
     expect(findFullGroupForRestore(groups, new Map())).toBeNull()
+  })
+})
+
+describe('fetchStudentsCount — عدّ الطلاب النشطين (3A-953)', () => {
+  it('يُرجع العدّ ويفلتر teacher_id + paused=false فقط', async () => {
+    resetMocks()
+    h.countResult = 12
+    const count = await fetchStudentsCount('t1')
+    expect(count).toBe(12)
+    expect(h.eqCalls).toContainEqual(['teacher_id', 't1'])
+    expect(h.eqCalls).toContainEqual(['paused', false])
+  })
+
+  it('عدّ null يُرجَع صفراً', async () => {
+    resetMocks()
+    h.countResult = null
+    const count = await fetchStudentsCount('t1')
+    expect(count).toBe(0)
   })
 })

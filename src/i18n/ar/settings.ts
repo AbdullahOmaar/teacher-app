@@ -29,7 +29,7 @@ export const settings = {
   sectionAbout: 'حول التطبيق',
   /** فهرس الإعدادات (حكم المالك 2026-11-28 — MR-D28): كل قسم صفحة
    * مستقلة، والفهرس مجموعات بروابط تنقّل فقط (بلا توسّع inline) */
-  editProfile: 'تعديل البروفايل',
+  viewProfile: 'عرض الملف الشخصي',
   groupAccountTeam: 'الحساب والفريق',
   groupAppAppearance: 'التطبيق والمظهر',
   groupDataSupport: 'البيانات والدعم',

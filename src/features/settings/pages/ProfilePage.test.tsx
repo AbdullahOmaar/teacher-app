@@ -1,0 +1,302 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ProfilePage } from './ProfilePage'
+
+// ============================================================================
+// صفحة «ملف المدرس» الشخصية (3A-953 — نمط فيسبوك): العرض هو الافتراضي
+// (غلاف + أفاتار متمركز + الاسم وشارة الباقة و@handle + سطر المادة +
+// سطر الأرقام + زرّا تعديل/مشاركة + تبويبات)، والتعديل من الداخل.
+// ============================================================================
+
+const centre = {
+  id: 'c-1',
+  display_name: 'مدرس تجريبي',
+  avatar_url: null,
+  phone: '01000000000',
+  handle: 'mr_test',
+  owner_user_id: 'u-1',
+  account_activated: true,
+  created_at: '2025-01-15T00:00:00Z',
+  updated_at: '2026-11-28T00:00:00Z',
+}
+
+const futureDate = (() => {
+  const d = new Date()
+  d.setDate(d.getDate() + 7)
+  return d.toISOString().slice(0, 10)
+})()
+
+const h = vi.hoisted(() => ({
+  planSlug: 'pro' as string | null,
+  coverImageUrl: null as string | null,
+  copyResult: true,
+  copyCalls: [] as string[],
+  toastCalls: [] as string[],
+  mutateCalls: [] as unknown[],
+}))
+
+vi.mock('../useManagedCentre', () => ({
+  useManagedCentre: () => ({
+    teacher: { status: 'ready' },
+    ownTeacher: centre,
+    ownTeachers: [centre],
+    memberships: [],
+    managedCentre: centre,
+    managedCentreId: 'c-1',
+    isOwnerWorkspace: true,
+  }),
+}))
+
+vi.mock('../../profile/hooks', () => ({
+  useMyProfile: () => ({
+    data: {
+      teacher_id: 'c-1',
+      slug: 'mr_test',
+      headline: 'مدرس رياضيات',
+      bio: 'نبذة تجريبية عن المدرّس.',
+      cover_image_url: h.coverImageUrl,
+      is_public: true,
+      created_at: '2025-03-01T00:00:00Z',
+      updated_at: '2025-03-01T00:00:00Z',
+    },
+  }),
+  useMyRatings: () => ({
+    data: [
+      {
+        id: 'r-1',
+        teacher_id: 'c-1',
+        student_id: 's-1',
+        reviewer_kind: 'student',
+        guardian_id: null,
+        stars: 5,
+        comment: 'ممتاز جداً',
+        is_hidden: false,
+        created_at: '2026-11-20T10:00:00Z',
+        updated_at: '2026-11-20T10:00:00Z',
+      },
+      {
+        id: 'r-2',
+        teacher_id: 'c-1',
+        student_id: 's-1',
+        reviewer_kind: 'guardian',
+        guardian_id: 'g-1',
+        stars: 4,
+        comment: 'جيد',
+        is_hidden: false,
+        created_at: '2026-11-21T10:00:00Z',
+        updated_at: '2026-11-21T10:00:00Z',
+      },
+      {
+        id: 'r-3',
+        teacher_id: 'c-1',
+        student_id: 's-1',
+        reviewer_kind: 'student',
+        guardian_id: null,
+        stars: 5,
+        comment: 'مخفي — لا يُحتسب',
+        is_hidden: true,
+        created_at: '2026-11-22T10:00:00Z',
+        updated_at: '2026-11-22T10:00:00Z',
+      },
+    ],
+  }),
+  useMyPosts: () => ({
+    data: [
+      {
+        id: 'p-1',
+        teacher_id: 'c-1',
+        title: 'إعلان مهم',
+        body: 'نص الإعلان المنشور.',
+        is_published: true,
+        sort_order: 0,
+        created_at: '2026-11-25T10:00:00Z',
+        updated_at: '2026-11-25T10:00:00Z',
+      },
+      {
+        id: 'p-2',
+        teacher_id: 'c-1',
+        title: 'مسودة',
+        body: 'مسودة لا تظهر.',
+        is_published: false,
+        sort_order: 1,
+        created_at: '2026-11-26T10:00:00Z',
+        updated_at: '2026-11-26T10:00:00Z',
+      },
+    ],
+  }),
+}))
+
+vi.mock('../../groups/hooks', () => ({
+  useGroups: () => ({
+    data: [
+      { id: 'g-1', name: 'مجموعة أ', capacity: 5 },
+      { id: 'g-2', name: 'مجموعة ب', capacity: 10 },
+    ],
+  }),
+  useActiveEnrollmentCounts: () => ({ data: new Map([['g-1', 5]]) }),
+}))
+
+vi.mock('../../students/hooks', () => ({
+  useStudents: () => ({
+    data: [{ id: 's-1', name: 'أحمد', paused: false }],
+  }),
+  useStudentsCount: () => ({ data: 12 }),
+}))
+
+vi.mock('../../schedule/hooks', () => ({
+  useScheduleSessions: () => ({
+    data: [{ group_id: 'g-1', session_date: futureDate, start_time: '16:00' }],
+  }),
+}))
+
+vi.mock('../../platform-admin/hooks', () => ({
+  useEffectiveEntitlements: () => ({ data: { planSlug: h.planSlug } }),
+}))
+
+vi.mock('../../auth/hooks', () => ({
+  useUpdateOwnProfile: () => ({
+    mutate: (input: unknown) => {
+      h.mutateCalls.push(input)
+    },
+    isPending: false,
+  }),
+}))
+
+vi.mock('../../auth/HandleField', () => ({
+  HandleField: () => null,
+}))
+
+vi.mock('../../../lib/clipboard', () => ({
+  copyText: async (text: string) => {
+    h.copyCalls.push(text)
+    return h.copyResult
+  },
+}))
+
+vi.mock('../../../components/ui/toast', () => ({
+  useToast: () => (msg: string) => {
+    h.toastCalls.push(msg)
+  },
+}))
+
+function renderProfile() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/settings/profile']}>
+        <Routes>
+          <Route path="/settings/profile" element={<ProfilePage />} />
+          <Route path="/groups" element={<p>صفحة المجموعات</p>} />
+          <Route path="/groups/:id" element={<p>تفاصيل المجموعة</p>} />
+          <Route path="/profile-page" element={<p>إدارة محتوى الصفحة</p>} />
+          <Route path="/profile-page/posts" element={<p>إدارة المنشورات</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  h.planSlug = 'pro'
+  h.coverImageUrl = null
+  h.copyResult = true
+  h.copyCalls = []
+  h.toastCalls = []
+  h.mutateCalls = []
+})
+
+describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
+  it('العرض الافتراضي: غلاف بديل + أفاتار + الاسم وشارة الباقة و@handle وسطرا المادة والأرقام', () => {
+    const { container } = renderProfile()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'مدرس تجريبي' })).toBeInTheDocument()
+    expect(screen.getByText('@mr_test')).toBeInTheDocument()
+    // العنوان التعريفي يظهر في سطر المادة وتحت تبويب «نبذة» في «لمحة سريعة»
+    expect(screen.getAllByText('مدرس رياضيات')).toHaveLength(2)
+    // سطر الأرقام: 12 طالباً + متوسط التقييمات الظاهرة فقط (5+4)/2 = 4.5
+    expect(screen.getByText('12 طالب · 4.5 من 2 مراجعة')).toBeInTheDocument()
+    // شارة الباقة الذهبية «برو»
+    expect(screen.getByText('برو')).toBeInTheDocument()
+    // لا نموذج تعديل في العرض الافتراضي
+    expect(screen.queryByText('اسم المدرس')).not.toBeInTheDocument()
+    // الغلاف البديل متدرّج (بلا صورة غلاف)
+    expect(container.querySelector('.bg-gradient-to-b')).not.toBeNull()
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('زر «تعديل الملف الشخصي» يفتح نموذج التعديل داخل الصفحة، و«إلغاء» يرجع للعرض', () => {
+    renderProfile()
+
+    fireEvent.click(screen.getByRole('button', { name: /تعديل الملف الشخصي/ }))
+    // نموذج التعديل: حقل اسم المدرس بالقيمة الحالية
+    expect(screen.getByDisplayValue('مدرس تجريبي')).toBeInTheDocument()
+    // رابط إدارة محتوى الصفحة (الغلاف/النبذة/المنشورات)
+    expect(screen.getByText('إدارة محتوى الصفحة (الغلاف/النبذة/المنشورات)')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'إلغاء' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'مدرس تجريبي' })).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('مدرس تجريبي')).not.toBeInTheDocument()
+  })
+
+  it('تبويب «نبذة»: النبذة + «لمحة سريعة» (المادة/السنتر/سنة الانضمام)', () => {
+    renderProfile()
+
+    expect(screen.getByText('نبذة تجريبية عن المدرّس.')).toBeInTheDocument()
+    expect(screen.getByText('لمحة سريعة')).toBeInTheDocument()
+    expect(screen.getByText('المادة')).toBeInTheDocument()
+    expect(screen.getByText('السنتر')).toBeInTheDocument()
+    expect(screen.getByText('سنة الانضمام')).toBeInTheDocument()
+    expect(screen.getByText('2025')).toBeInTheDocument()
+  })
+
+  it('تبويب «المجموعات»: شبكة بطاقات بالعدد وشارة الحصة الجاية', () => {
+    renderProfile()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'المجموعات' }))
+    expect(screen.getByText('المجموعات (2)')).toBeInTheDocument()
+    expect(screen.getByText('مجموعة أ')).toBeInTheDocument()
+    expect(screen.getByText('مجموعة ب')).toBeInTheDocument()
+    expect(screen.getByText('5 طالب')).toBeInTheDocument()
+    expect(screen.getByText('0 طالب')).toBeInTheDocument()
+    // الحصة الجاية لمجموعة أ فقط
+    expect(screen.getByText(/الحصة الجاية:/)).toBeInTheDocument()
+    // «عرض الكل» ينقل لصفحة المجموعات
+    fireEvent.click(screen.getByRole('button', { name: 'عرض الكل' }))
+    expect(screen.getByText('صفحة المجموعات')).toBeInTheDocument()
+  })
+
+  it('تبويب «المنشورات»: المنشور المنشور فقط + بطاقة الإنشاء', () => {
+    renderProfile()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'المنشورات' }))
+    expect(screen.getByText('اكتب إعلانًا لطلابك…')).toBeInTheDocument()
+    expect(screen.getByText('إعلان مهم')).toBeInTheDocument()
+    expect(screen.getByText('نص الإعلان المنشور.')).toBeInTheDocument()
+    expect(screen.queryByText('مسودة')).not.toBeInTheDocument()
+    expect(screen.queryByText('مسودة لا تظهر.')).not.toBeInTheDocument()
+  })
+
+  it('تبويب «المراجعات»: بطاقة ملخص (المتوسط + التوزيع) ثم المراجعات الظاهرة فقط', () => {
+    renderProfile()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'المراجعات' }))
+    expect(screen.getByText('4.5')).toBeInTheDocument()
+    expect(screen.getByText('4.5 من 2 مراجعة')).toBeInTheDocument()
+    expect(screen.getByText('ممتاز جداً')).toBeInTheDocument()
+    expect(screen.getByText('جيد')).toBeInTheDocument()
+    expect(screen.queryByText('مخفي — لا يُحتسب')).not.toBeInTheDocument()
+    expect(screen.getByText('الطالب أحمد')).toBeInTheDocument()
+    expect(screen.getByText('ولي أمر الطالب أحمد')).toBeInTheDocument()
+  })
+
+  it('زر «مشاركة» ينسخ رابط الصفحة العامة (/t/<handle>)', async () => {
+    renderProfile()
+
+    fireEvent.click(screen.getByRole('button', { name: /مشاركة/ }))
+    await vi.waitFor(() => expect(h.copyCalls).toContain('http://localhost:3000/t/mr_test'))
+    expect(h.toastCalls).toContain('اتنسخ رابط صفحتك.')
+  })
+})
