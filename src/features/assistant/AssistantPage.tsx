@@ -597,7 +597,7 @@ export function AssistantPage() {
         <Card className="lg:col-start-2 min-w-0">
           <p className="mt-0 mb-1 font-semibold text-[15px]">{t('assistant.noKeyTitle')}</p>
           <p className="text-muted text-[13.5px] mt-0 mb-3">{t('assistant.noKeyBody')}</p>
-          <Button size="sm" variant="soft" onClick={() => navigate('/settings')}>
+          <Button size="sm" variant="soft" onClick={() => navigate('/settings/assistant-key')}>
             <KeyRound size={16} />
             {t('assistant.noKeyCta')}
           </Button>

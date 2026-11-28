@@ -112,6 +112,67 @@ const PortalManagePage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
+const SettingsAccountPage = lazy(() =>
+  import('./features/settings/pages/AccountPage').then((m) => ({ default: m.AccountPage })),
+)
+const SettingsProfilePage = lazy(() =>
+  import('./features/settings/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+)
+const SettingsAppPage = lazy(() =>
+  import('./features/settings/pages/AppSettingsPage').then((m) => ({
+    default: m.AppSettingsPage,
+  })),
+)
+const SettingsBrandPage = lazy(() =>
+  import('./features/settings/pages/BrandPage').then((m) => ({ default: m.BrandPage })),
+)
+const SettingsCentresPage = lazy(() =>
+  import('./features/settings/pages/CentresPage').then((m) => ({ default: m.CentresPage })),
+)
+const SettingsTeamPage = lazy(() =>
+  import('./features/settings/pages/TeamPage').then((m) => ({ default: m.TeamPage })),
+)
+const SettingsPlanPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({ default: m.PlanPage })),
+)
+const SettingsWhatsAppPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({ default: m.WhatsAppPage })),
+)
+const SettingsAssistantKeyPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({
+    default: m.AssistantKeyPage,
+  })),
+)
+const SettingsPushPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({ default: m.PushPage })),
+)
+const SettingsMascotPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({ default: m.MascotPage })),
+)
+const SettingsInstallPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({ default: m.InstallPage })),
+)
+const SettingsErrorsPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({ default: m.ErrorsPage })),
+)
+const SettingsBookingLinkPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({
+    default: m.BookingLinkPage,
+  })),
+)
+const SettingsPrintFontPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({
+    default: m.PrintFontPage,
+  })),
+)
+const SettingsAboutPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({ default: m.AboutPage })),
+)
+const SettingsDeleteAccountPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({
+    default: m.DeleteAccountPage,
+  })),
+)
 const ExportPage = lazy(() =>
   import('./features/settings/ExportPage').then((m) => ({ default: m.ExportPage })),
 )
@@ -181,6 +242,23 @@ registerRouteLoaders({
   '/money': () => import('./features/money/MoneyPage'),
   '/notifications': () => import('./features/notifications/NotificationsPage'),
   '/settings': () => import('./features/settings/SettingsPage'),
+  '/settings/account': () => import('./features/settings/pages/AccountPage'),
+  '/settings/profile': () => import('./features/settings/pages/ProfilePage'),
+  '/settings/app': () => import('./features/settings/pages/AppSettingsPage'),
+  '/settings/brand': () => import('./features/settings/pages/BrandPage'),
+  '/settings/centres': () => import('./features/settings/pages/CentresPage'),
+  '/settings/team': () => import('./features/settings/pages/TeamPage'),
+  '/settings/plan': () => import('./features/settings/pages/CardPages'),
+  '/settings/whatsapp': () => import('./features/settings/pages/CardPages'),
+  '/settings/assistant-key': () => import('./features/settings/pages/CardPages'),
+  '/settings/push': () => import('./features/settings/pages/CardPages'),
+  '/settings/mascot': () => import('./features/settings/pages/CardPages'),
+  '/settings/install': () => import('./features/settings/pages/CardPages'),
+  '/settings/errors': () => import('./features/settings/pages/CardPages'),
+  '/settings/booking-link': () => import('./features/settings/pages/CardPages'),
+  '/settings/print-font': () => import('./features/settings/pages/CardPages'),
+  '/settings/about': () => import('./features/settings/pages/CardPages'),
+  '/settings/delete-account': () => import('./features/settings/pages/CardPages'),
   '/export': () => import('./features/settings/ExportPage'),
   '/backup': () => import('./features/settings/BackupPage'),
   '/more': () => import('./features/settings/MorePage'),
@@ -497,6 +575,144 @@ export default function App() {
                 element={
                   <LazyRoute>
                     <SettingsPage />
+                  </LazyRoute>
+                }
+              />
+              {/* أقسام الإعدادات صفحات مستقلة (حكم المالك 2026-11-28 —
+                  MR-D28): كل قسم بمساره تحت /settings، بلا أكورديون */}
+              <Route
+                path="settings/account"
+                element={
+                  <LazyRoute>
+                    <SettingsAccountPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/profile"
+                element={
+                  <LazyRoute>
+                    <SettingsProfilePage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/app"
+                element={
+                  <LazyRoute>
+                    <SettingsAppPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/brand"
+                element={
+                  <LazyRoute>
+                    <SettingsBrandPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/centres"
+                element={
+                  <LazyRoute>
+                    <SettingsCentresPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/team"
+                element={
+                  <LazyRoute>
+                    <SettingsTeamPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/plan"
+                element={
+                  <LazyRoute>
+                    <SettingsPlanPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/whatsapp"
+                element={
+                  <LazyRoute>
+                    <SettingsWhatsAppPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/assistant-key"
+                element={
+                  <LazyRoute>
+                    <SettingsAssistantKeyPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/push"
+                element={
+                  <LazyRoute>
+                    <SettingsPushPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/mascot"
+                element={
+                  <LazyRoute>
+                    <SettingsMascotPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/install"
+                element={
+                  <LazyRoute>
+                    <SettingsInstallPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/errors"
+                element={
+                  <LazyRoute>
+                    <SettingsErrorsPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/booking-link"
+                element={
+                  <LazyRoute>
+                    <SettingsBookingLinkPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/print-font"
+                element={
+                  <LazyRoute>
+                    <SettingsPrintFontPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/about"
+                element={
+                  <LazyRoute>
+                    <SettingsAboutPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/delete-account"
+                element={
+                  <LazyRoute>
+                    <SettingsDeleteAccountPage />
                   </LazyRoute>
                 }
               />
