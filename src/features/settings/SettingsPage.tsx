@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   Crown,
   Download,
+  Eye,
   FolderCog,
   Handshake,
   HardDriveDownload,
@@ -17,7 +18,6 @@ import {
   MonitorSmartphone,
   NotebookPen,
   Palette,
-  Pencil,
   Printer,
   ShieldCheck,
   SlidersHorizontal,
@@ -46,6 +46,8 @@ interface IndexRow {
   label: string
   icon: LucideIcon
   value?: string
+  /** تلميح تحت العنوان بسطر كامل بدل قيمة بجانبه (صف السناتر — أمر مالك 3A-953) */
+  hint?: string
   danger?: boolean
 }
 
@@ -130,7 +132,7 @@ export function SettingsPage() {
                 path: '/settings/centres',
                 label: t('settings.sectionCentres'),
                 icon: FolderCog,
-                value: activeCentreName,
+                hint: activeCentreName,
               },
             ]
           : []),
@@ -242,8 +244,9 @@ function SettingsIndex({
           إلا والبريد غير مؤكَّد، وهي مسار إكمال التحقق المطلوب */}
       <EmailConfirmCard />
 
-      {/* بطاقة البروفايل: الصورة والاسم والبريد الحقيقيون، ورابط
-          «تعديل البروفايل» ينقل لصفحة ملف المدرس المستقلة */}
+      {/* بطاقة البروفايل: الصورة والاسم والبريد الحقيقيون، والضغط
+          يفتح صفحة البروفايل نفسها (عرض — 3A-953)، والتعديل من
+          داخلها بزر «تعديل» */}
       {profile && (
         <button
           type="button"
@@ -266,8 +269,8 @@ function SettingsIndex({
               {profile.email}
             </span>
             <span className="mt-1 inline-flex items-center gap-1 text-primary text-[13.5px] font-semibold">
-              <Pencil size={15} />
-              {t('settings.editProfile')}
+              <Eye size={15} />
+              {t('settings.viewProfile')}
             </span>
           </span>
           <ChevronLeft size={20} className="text-muted shrink-0" />
@@ -299,11 +302,24 @@ function SettingsIndex({
                   >
                     <Icon size={22} />
                   </span>
-                  <span
-                    className={`flex-1 font-semibold text-[15px] ${row.danger ? 'text-bad-text' : ''}`}
-                  >
-                    {row.label}
-                  </span>
+                  {row.hint ? (
+                    <span className="flex-1 min-w-0">
+                      <span
+                        className={`block font-semibold text-[15px] truncate ${
+                          row.danger ? 'text-bad-text' : ''
+                        }`}
+                      >
+                        {row.label}
+                      </span>
+                      <span className="block text-muted text-[13px] truncate">{row.hint}</span>
+                    </span>
+                  ) : (
+                    <span
+                      className={`flex-1 font-semibold text-[15px] ${row.danger ? 'text-bad-text' : ''}`}
+                    >
+                      {row.label}
+                    </span>
+                  )}
                   {row.value && (
                     <span className="text-muted text-[13.5px] shrink-0">{row.value}</span>
                   )}

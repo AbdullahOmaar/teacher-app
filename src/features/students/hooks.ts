@@ -11,6 +11,7 @@ import {
   fetchStudentEnrollments,
   fetchStudentFootprint,
   fetchStudents,
+  fetchStudentsCount,
   setStudentPaused,
   updateStudent,
   upsertEnrollment,
@@ -25,6 +26,15 @@ export function useStudents(teacherId: string | undefined) {
     queryKey: [SG, 'students', teacherId],
     enabled: Boolean(teacherId),
     queryFn: () => fetchStudents(teacherId!),
+  })
+}
+
+/** عدد الطلاب النشطين — عدّ رأسي (صفحة الملف الشخصي) */
+export function useStudentsCount(teacherId: string | undefined) {
+  return useQuery({
+    queryKey: [SG, 'students-count', teacherId],
+    enabled: Boolean(teacherId),
+    queryFn: () => fetchStudentsCount(teacherId!),
   })
 }
 

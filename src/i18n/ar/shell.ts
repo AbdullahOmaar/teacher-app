@@ -6,6 +6,7 @@ export const shell = {
   notifications: 'الإشعارات',
   toggleTheme: 'تبديل المظهر',
   settings: 'الإعدادات',
+  profile: 'الملف الشخصي',
   title: {
     home: 'الرئيسية',
     att: 'الحضور',

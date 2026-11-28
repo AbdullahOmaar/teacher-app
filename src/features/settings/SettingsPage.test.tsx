@@ -105,11 +105,12 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
   it('renders the profile card + grouped navigation rows only', () => {
     renderIndex()
 
-    // بطاقة البروفايل: الاسم والبريد الحقيقيان + رابط تعديل البروفايل
-    // (الاسم يظهر أيضاً كقيمة صف السناتر — السنتر النشط — فنتحقق من وجوده)
+    // بطاقة البروفايل: الاسم والبريد الحقيقيان + رابط عرض الملف الشخصي
+    // (الاسم يظهر أيضاً تلميحاً تحت صف السناتر — السنتر النشط — فنتحقق من وجوده)
     expect(screen.getAllByText('مدرس تجريبي').length).toBeGreaterThan(0)
     expect(screen.getByText('teacher@example.com')).toBeInTheDocument()
-    expect(screen.getByText('تعديل البروفايل')).toBeInTheDocument()
+    expect(screen.getByText('عرض الملف الشخصي')).toBeInTheDocument()
+    expect(screen.queryByText('تعديل البروفايل')).not.toBeInTheDocument()
 
     // عناوين المجموعات الأربع
     for (const heading of ['الحساب والفريق', 'التطبيق والمظهر', 'الربط والتكاملات', 'البيانات والدعم']) {
@@ -166,8 +167,20 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
 
   it('navigates to the profile page when the profile card is clicked', () => {
     renderIndex()
-    fireEvent.click(screen.getByRole('button', { name: /تعديل البروفايل/ }))
+    fireEvent.click(screen.getByRole('button', { name: /عرض الملف الشخصي/ }))
     expect(screen.getByText('صفحة ملف المدرس المستقلة')).toBeInTheDocument()
+  })
+
+  it('عنوان «السناتر ومساحات العمل» سطر واحد واسم السنتر تلميح تحته (3A-953)', () => {
+    renderIndex()
+    const row = screen.getByRole('button', { name: /السناتر ومساحات العمل/ })
+    const label = screen.getByText('السناتر ومساحات العمل')
+    // الاسم يظهر مرتين: بطاقة البروفايل + تلميح صف السناتر — التلميح داخل الصف
+    const hintInRow = screen.getAllByText('مدرس تجريبي').find((el) => row.contains(el))
+    expect(hintInRow).toBeDefined()
+    expect(row).toContainElement(label)
+    // التلميح داخل نفس الصف وتحت العنوان — لا قيمة بجانبه
+    expect(label.parentElement).toBe(hintInRow!.parentElement)
   })
 })
 
