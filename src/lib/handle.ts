@@ -1,0 +1,153 @@
+// ===========================================================================
+// اسم المستخدم العام للمدرّس (Handle) — قرار مالك 2026-11-28 (مهاجرة 0085)
+//
+// كل حساب مدرّس له اسم مستخدم عام فريد زي إنستجرام — حروف لاتينية
+// وأرقام وشرطة سفلية ونقطة — بيظهر مكان رقم الحساب العشوائي في
+// البروفايل والإعدادات وصفوف الأدمن، وهو نفسه رابط الصفحة الشخصية
+// والحجز (/t/<handle>). الـUUID الداخلي زي ما هو تحت الغطا: الاسم
+// طبقة عرض وهوية عامة بس.
+//
+// القواعد (مرآة قيود القاعدة ودوالها في 0085 حرفياً):
+//   • 3–30 حرفاً، يبدأ وينتهي بحرف أو رقم، بلا نقطتين متتاليتين.
+//   • يُخزَّن صغيراً دائماً — التفرد بلا حساسية لحالة الأحرف.
+//   • الاسم اللي اتّخد مرة ما بيروحش لحساب تاني أبداً (شاهد دائم
+//     خادمياً في teacher_handle_history) — صاحبه بس يقدر يرجع له.
+//   • كلمات محجوزة ممنوعة (RESERVED_HANDLES — مرآة بذرة القاعدة).
+//
+// الخادم هو الحاكم الأخير دائماً (handle_availability /
+// set_teacher_handle)؛ دوال هذا الملف للتحقق الفوري والاقتراح بس.
+// ===========================================================================
+
+export const HANDLE_MIN_LENGTH = 3
+export const HANDLE_MAX_LENGTH = 30
+
+/** صيغة الاسم — مرآة قيد teachers_handle_format في 0085 */
+export const HANDLE_RE = /^[a-z0-9][a-z0-9._]*[a-z0-9]$/
+
+/**
+ * الكلمات المحجوزة — مرآة بذرة reserved_handles في 0085 حرفياً.
+ * أي تعديل هنا لازم يقابله تعديل في البذرة (والعكس).
+ */
+export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
+  'admin', 'administrator', 'superadmin', 'sysadmin',
+  'mister', 'mr', 'misterapp', 'misteracademy',
+  'support', 'help', 'helpdesk', 'customerservice',
+  'root', 'system', 'official', 'team', 'staff',
+  'moderator', 'mod', 'manager', 'owner',
+  '3a', '3aautomation', 'automation', 'platform', 'company',
+  'teacher', 'teachers', 'student', 'students',
+  'school', 'center', 'centre', 'academy',
+  'login', 'signup', 'register', 'account', 'settings',
+  'profile', 'home', 'dashboard', 'api', 'app', 'web',
+  'mail', 'email', 'contact', 'about', 'terms', 'privacy',
+  'security', 'billing', 'payment', 'payments', 'pricing',
+  'blog', 'news', 'store', 'shop', 'booking', 'book',
+  'portal', 'guardian', 'parent', 'demo', 'test', 'testing',
+  'null', 'undefined', 'anonymous', 'info', 'sales',
+  'marketing', 'jobs', 'careers', 'press', 'legal', 'abuse',
+  'postmaster', 'webmaster', 'noreply', 'no-reply',
+  'notifications', 'alerts', 'updates', 'service', 'services',
+])
+
+/** تطبيع إدخال الاسم أثناء الكتابة: قصّ + صغير (القبول النهائي للخادم) */
+export function normalizeHandleInput(raw: string): string {
+  return raw.trim().toLowerCase()
+}
+
+/**
+ * تنقية الإدخال الحي في الحقل: تطبيع + نزع أي حرف خارج [a-z0-9._]
+ * فور كتابته (نفس نمط حقل السلاج) — فلا يصل للحقل حرف مرفوض أصلاً،
+ * وتبقى أخطاء الصيغة الممكنة هي الطول والنقطتان المتتاليتان فقط.
+ */
+export function sanitizeHandleInput(raw: string): string {
+  return normalizeHandleInput(raw).replace(/[^a-z0-9._]/g, '')
+}
+
+/** هل الاسم صالح الصيغة؟ (مرآة فحص الدالتين الخادميتين) */
+export function isValidHandle(handle: string): boolean {
+  return (
+    handle.length >= HANDLE_MIN_LENGTH &&
+    handle.length <= HANDLE_MAX_LENGTH &&
+    HANDLE_RE.test(handle) &&
+    !handle.includes('..')
+  )
+}
+
+/** هل الاسم كلمة محجوزة؟ */
+export function isReservedHandle(handle: string): boolean {
+  return RESERVED_HANDLES.has(handle)
+}
+
+/**
+ * تزليق نص حرّ لقاعدة اسم — مرآة handle_slugify في 0085:
+ * صغير → كل تتابع غير [a-z0-9._] يصير شرطة سفلية → ضغط تكرارات
+ * النقاط والشرطات → قصّ الأطراف → سقف 30 حرفاً بقصّ طرفي نظيف.
+ */
+export function slugifyHandleBase(text: string): string {
+  let v = (text ?? '').toLowerCase()
+  v = v.replace(/[^a-z0-9._]+/g, '_')
+  v = v.replace(/\.{2,}/g, '.')
+  v = v.replace(/_{2,}/g, '_')
+  v = v.replace(/^[._]+/, '')
+  v = v.replace(/[._]+$/, '')
+  if (v.length > HANDLE_MAX_LENGTH) {
+    v = v.slice(0, HANDLE_MAX_LENGTH).replace(/[._]+$/, '')
+  }
+  return v
+}
+
+/** الجزء المحلي من بريد (قبل @) — مصدر الاقتراح الأول */
+export function emailLocalPart(email: string): string {
+  return (email ?? '').split('@')[0] ?? ''
+}
+
+/**
+ * اقتراحات أسماء من الاسم المعروض والبريد — مرآة أولوية التعبئة
+ * الخلفية في 0085 (البريد ثم الاسم) مع لواحق رقمية عند التصادم.
+ * الناتج: مرشّحون صالحون غير محجوزين، بلا تكرار، بحد أقصى 4 —
+ * الإتاحة الفعلية يفحصها الخادم لكل مرشّح عند العرض.
+ */
+export function suggestHandles(name: string, email: string): string[] {
+  const bases: string[] = []
+  for (const raw of [emailLocalPart(email), name]) {
+    const base = slugifyHandleBase(raw)
+    if (base.length >= HANDLE_MIN_LENGTH && !bases.includes(base)) {
+      bases.push(base)
+    }
+  }
+  if (bases.length === 0) bases.push('teacher')
+
+  const out: string[] = []
+  const push = (candidate: string) => {
+    if (
+      out.length < 4 &&
+      isValidHandle(candidate) &&
+      !isReservedHandle(candidate) &&
+      !out.includes(candidate)
+    ) {
+      out.push(candidate)
+    }
+  }
+  for (const base of bases) {
+    push(base)
+    for (const n of [2, 3]) {
+      const suffix = String(n)
+      push(base.slice(0, HANDLE_MAX_LENGTH - suffix.length) + suffix)
+    }
+  }
+  return out
+}
+
+/** أسباب ردّ فحص الإتاحة الخادمي (handle_availability في 0085) */
+export type HandleAvailabilityReason =
+  | 'ok'
+  | 'own_current'
+  | 'own_released'
+  | 'taken'
+  | 'reserved'
+  | 'invalid'
+
+/** هل سبب الإتاحة يعني «تقدر تاخده»؟ (جديد، أو اسمك الحالي/القديم) */
+export function isAvailableReason(reason: HandleAvailabilityReason): boolean {
+  return reason === 'ok' || reason === 'own_current' || reason === 'own_released'
+}

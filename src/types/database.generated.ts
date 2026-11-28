@@ -2061,6 +2061,21 @@ export type Database = {
           },
         ]
       }
+      reserved_handles: {
+        Row: {
+          handle: string
+          created_at: string
+        }
+        Insert: {
+          handle: string
+          created_at?: string
+        }
+        Update: {
+          handle?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       role_templates: {
         Row: {
           id: string
@@ -2702,6 +2717,27 @@ export type Database = {
           },
         ]
       }
+      teacher_handle_history: {
+        Row: {
+          handle: string
+          teacher_id: string
+          claimed_at: string
+          released_at: string | null
+        }
+        Insert: {
+          handle: string
+          teacher_id: string
+          claimed_at?: string
+          released_at?: string | null
+        }
+        Update: {
+          handle?: string
+          teacher_id?: string
+          claimed_at?: string
+          released_at?: string | null
+        }
+        Relationships: []
+      }
       teacher_members: {
         Row: {
           id: string
@@ -3187,6 +3223,7 @@ export type Database = {
           owner_user_id: string
           account_activated: boolean
           deleted_at: string | null
+          handle: string | null
         }
         Insert: {
           id?: string
@@ -3198,6 +3235,7 @@ export type Database = {
           owner_user_id: string
           account_activated?: boolean
           deleted_at?: string | null
+          handle?: string | null
         }
         Update: {
           id?: string
@@ -3209,6 +3247,7 @@ export type Database = {
           owner_user_id?: string
           account_activated?: boolean
           deleted_at?: string | null
+          handle?: string | null
         }
         Relationships: [
           {
@@ -3622,6 +3661,12 @@ export type Database = {
             p_teacher_id: string
           }
           Returns: string
+        }
+      handle_availability: {
+          Args: {
+            p_handle: string
+          }
+          Returns: Json
         }
       is_platform_admin: {
           Args: Record<PropertyKey, never>
@@ -4073,6 +4118,13 @@ export type Database = {
             p_expires_at?: string | null
           }
           Returns: string
+        }
+      set_teacher_handle: {
+          Args: {
+            p_teacher_id: string
+            p_handle: string
+          }
+          Returns: Json
         }
       set_teacher_whatsapp_token: {
           Args: {

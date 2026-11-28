@@ -39,6 +39,7 @@ function workspace(over: Partial<PlatformWorkspace> = {}): PlatformWorkspace {
   return {
     teacherId: 't-1',
     displayName: 'أحمد محمد',
+    handle: null,
     ownerEmail: 'ahmed@example.com',
     createdAt: '2026-01-15T10:00:00.000Z',
     accountActivated: true,

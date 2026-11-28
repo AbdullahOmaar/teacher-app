@@ -1,5 +1,7 @@
 import { authSettingsTarget, db } from '../../lib/supabase'
 import { markStaleClient } from '../../lib/staleClient'
+import { normalizeHandleInput } from '../../lib/handle'
+import type { HandleAvailabilityReason } from '../../lib/handle'
 import { t } from '../../i18n'
 import type { Tables, TeacherMemberRow, TeacherRow, TeacherSettingsRow } from '../../types/database'
 import { logActivity } from '../activity/api'
@@ -565,15 +567,16 @@ export async function signInDemo(): Promise<void> {
 
 export const TEACHER_COLS_BASE =
   'id, owner_user_id, display_name, avatar_url, phone, created_at, updated_at'
-export const TEACHER_COLS = `${TEACHER_COLS_BASE}, account_activated, deleted_at`
+export const TEACHER_COLS = `${TEACHER_COLS_BASE}, account_activated, deleted_at, handle`
 
 /**
- * قراءة متسامحة لعمودَي account_activated (0055) وdeleted_at (0075،
- * بوابة التجميد): على قاعدة بلا المهاجرة يرفض PostgREST الـ select
- * بـ PGRST204 — نرجع لقائمة الأعمدة القديمة ونملأ الافتراضيات
- * (account_activated: true = نفس افتراضي 0055: كل الحسابات القائمة
- * تبقى مفعّلة؛ deleted_at: null = حساب حي). الرجوع لا يغيّر أي سلوك
- * على قاعدة بلا المهاجرتين — والدخول يبقى شغالاً.
+ * قراءة متسامحة لأعمدة account_activated (0055) وdeleted_at (0075)
+ * وhandle (0085) — بوابة التجميد: على قاعدة بلا المهاجرة يرفض
+ * PostgREST الـ select بـ PGRST204 — نرجع لقائمة الأعمدة القديمة
+ * ونملأ الافتراضيات (account_activated: true = نفس افتراضي 0055:
+ * كل الحسابات القائمة تبقى مفعّلة؛ deleted_at: null = حساب حي؛
+ * handle: null = لسه ما اختارش اسماً). الرجوع لا يغيّر أي سلوك
+ * على قاعدة بلا المهاجرات — والدخول يبقى شغالاً.
  */
 export function isMissingAccountActivatedColumn(error: {
   code?: string
@@ -584,18 +587,25 @@ export function isMissingAccountActivatedColumn(error: {
   return (
     error.code === 'PGRST204' ||
     msg.includes('account_activated') ||
-    msg.includes('deleted_at')
+    msg.includes('deleted_at') ||
+    msg.includes('handle')
   )
 }
 
 export function withAccountActivatedDefault<T extends object>(
   row: T,
-): T & { account_activated: boolean; deleted_at: string | null } {
+): T & {
+  account_activated: boolean
+  deleted_at: string | null
+  handle: string | null
+} {
   const existing = (row as { deleted_at?: unknown }).deleted_at
+  const existingHandle = (row as { handle?: unknown }).handle
   return {
     ...row,
     account_activated: true,
     deleted_at: typeof existing === 'string' ? existing : null,
+    handle: typeof existingHandle === 'string' ? existingHandle : null,
   }
 }
 
@@ -666,6 +676,101 @@ export async function createTeacherProfileViaRpc(
   if (!data || typeof data !== 'object') return null
   return data as unknown as TeacherRow
 }
+
+// ---------------------------------------------------------------------------
+// اسم المستخدم العام (Handle) — مهاجرة 0085 (قرار مالك 2026-11-28):
+// الادعاء والفحص عبر دالتَي الخادم handle_availability /
+// set_teacher_handle — الخادم هو الحاكم (التفرد + الشاهد الدائم +
+// المحجوزات خادمياً)، والعميل يعرض الأسباب برسائل عربية محددة.
+// الدالتان غائبتان قبل تطبيق 0085 عند بوابة التجميد: الغياب = الميزة
+// نائمة — منتقي الاسم يختفي والعرض يرجع للكود القصير، بلا كسر دخول.
+// ---------------------------------------------------------------------------
+
+export interface HandleAvailability {
+  available: boolean
+  reason: HandleAvailabilityReason
+  handle: string
+}
+
+const HANDLE_REASONS: readonly string[] = [
+  'ok',
+  'own_current',
+  'own_released',
+  'taken',
+  'reserved',
+  'invalid',
+]
+
+/** محلّل صارم لحمولة handle_availability — أي تشوّه يرجع null */
+export function parseHandleAvailability(data: unknown): HandleAvailability | null {
+  if (typeof data !== 'object' || data === null) return null
+  const r = data as Record<string, unknown>
+  if (typeof r.available !== 'boolean') return null
+  if (typeof r.reason !== 'string' || !HANDLE_REASONS.includes(r.reason)) return null
+  if (typeof r.handle !== 'string') return null
+  return {
+    available: r.available,
+    reason: r.reason as HandleAvailabilityReason,
+    handle: r.handle,
+  }
+}
+
+/**
+ * فحص إتاحة اسم عند الخادم. يرجع null عندما تكون الدالة غائبة
+ * (0085 غير مطبّقة بعد) — المتصل يخفي المنتقي بدل عرض حالة كاذبة.
+ * أي خطأ آخر يصعد كما هو.
+ */
+export async function checkHandleAvailability(
+  handle: string,
+): Promise<HandleAvailability | null> {
+  const { data, error } = await db().rpc('handle_availability', {
+    p_handle: normalizeHandleInput(handle),
+  })
+  if (error) {
+    if (isMissingRpcFunction(error)) return null
+    throw error
+  }
+  return parseHandleAvailability(data)
+}
+
+/** ترجمة أسباب رفض الادعاء الخادمية لرسائل عربية محددة — لا نص خام */
+export function translateHandleError(error: { message?: string }): string {
+  const msg = error.message ?? ''
+  if (msg.includes('handle_taken')) return t('auth.handleTaken')
+  if (msg.includes('handle_reserved')) return t('auth.handleReserved')
+  if (msg.includes('handle_invalid')) return t('auth.handleInvalid')
+  if (msg.includes('not authorized')) return t('auth.authApiDbForbidden')
+  // سباق تفرد على القيد (23505) = الاسم اتّخد بين الفحص والادعاء
+  if (msg.includes('duplicate') || msg.includes('teachers_handle_uq')) {
+    return t('auth.handleTaken')
+  }
+  return t('auth.authApiDbUnexpected')
+}
+
+/**
+ * ادعاء/تغيير/استرجاع اسم مستخدم لسنتر يملكه المستخدم الحالي عبر
+ * set_teacher_handle. يرجع الاسم المُدّعى. غياب الدالة (قبل 0085)
+ * يرمي خطأ «غير موجودة» — المتصل يميّزه بـ isMissingRpcFunction
+ * ويعرض حالة «قريباً» المصممة بدل أي خطأ خام.
+ */
+export async function setTeacherHandle(
+  teacherId: string,
+  handle: string,
+): Promise<string> {
+  const { data, error } = await db().rpc('set_teacher_handle', {
+    p_teacher_id: teacherId,
+    p_handle: normalizeHandleInput(handle),
+  })
+  if (error) {
+    if (isMissingRpcFunction(error)) throw error
+    throw new Error(translateHandleError(error))
+  }
+  const claimed =
+    typeof data === 'object' && data !== null
+      ? (data as Record<string, unknown>).handle
+      : null
+  return typeof claimed === 'string' ? claimed : normalizeHandleInput(handle)
+}
 const SETTINGS_COLS =
   'teacher_id, whatsapp_template, center_share_percent, reminder_minutes, theme, brand_name, brand_logo_path, brand_accent, push_daily_digest_enabled, push_daily_digest_time, push_daily_digest_last_sent_on, mascot_accessory, show_mascot, portal_link_ttl_days, portal_guardian_show_attendance, portal_guardian_show_scores, portal_guardian_show_notes, portal_guardian_show_money, portal_guardian_show_groups, portal_student_show_schedule, portal_student_show_homework, portal_student_show_grades, portal_student_show_money, last_export_at, created_at, updated_at, print_font'
 const MEMBER_COLS =
@@ -704,13 +809,14 @@ export async function ensureTeacherProfile(
   userId: string,
   displayName: string,
   phone?: string | null,
+  handle?: string | null,
 ): Promise<TeacherRow> {
   const client = db()
   // المسار الأول: RPC البوابة (0057) — ينشئ الملف غير مفعّل ويرفض
   // المسجّل المرفوض خادمياً؛ غياب الدالة قبل تطبيق المهاجرة يرجع
   // null فيسقط للمسار القديم أدناه (التسجيل المفتوح الحالي).
   const viaRpc = await createTeacherProfileViaRpc(displayName, phone)
-  if (viaRpc) return viaRpc
+  if (viaRpc) return claimHandleBestEffort(viaRpc, handle)
   const existing = await fetchOwnTeacher(userId)
   if (!existing) {
     const { error } = await client.from('teachers').insert({
@@ -732,7 +838,30 @@ export async function ensureTeacherProfile(
 
   const teacher = await fetchOwnTeacher(userId)
   if (!teacher) throw new Error(t('auth.authApiTeacherProfileFailed'))
-  return teacher
+  return claimHandleBestEffort(teacher, handle)
+}
+
+/**
+ * ادعاء الاسم الاختياري بعد إنشاء الملف — بأفضل جهد داخل عقد إنشاء
+ * الملف: فشل الادعاء (سباق على الاسم، أو 0085 غير مطبّقة بعد) لا
+ * يكسر إنشاء الملف أبداً؛ الاسم يُضبط لاحقاً من الإعدادات/الإكمال.
+ * شاشة الإكمال (Onboarding) لا تعتمد على هذا المسار: تدّعي صراحةً
+ * بـ setTeacherHandle وتُظهر سبب الرفض للمستخدم قبل الدخول.
+ */
+async function claimHandleBestEffort(
+  teacher: TeacherRow,
+  handle?: string | null,
+): Promise<TeacherRow> {
+  const wanted = handle ? normalizeHandleInput(handle) : ''
+  if (!wanted || teacher.handle === wanted) return teacher
+  try {
+    const claimed = await setTeacherHandle(teacher.id, wanted)
+    return { ...teacher, handle: claimed }
+  } catch {
+    // مصير واضح وموثّق: الادعاء اختياري هنا — الملف قائم والاسم
+    // يُستكمل من الإعدادات؛ لا ابتلاع لخطأ إنشاء الملف نفسه.
+    return teacher
+  }
 }
 
 export async function updateOwnTeacherProfile(

@@ -8,6 +8,13 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useToast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { copyText } from '../../lib/clipboard'
+import { isReservedHandle, isValidHandle, sanitizeHandleInput } from '../../lib/handle'
+import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
+import {
+  checkHandleAvailability,
+  isMissingRpcFunction,
+  setTeacherHandle,
+} from '../auth/api'
 import {
   buildPublicProfileUrl,
   isProfileSchemaMissing,
@@ -20,15 +27,19 @@ import { useMyProfile, useUpsertMyProfile } from './hooks'
 import { ProfileComingSoon, ProfileManageShell } from './ManageShell'
 
 /**
- * شاشة «بيانات الصفحة والظهور» (0074): السلاج + العنوان + النبذة +
- * الغلاف (رابط خارجي فقط) + مفتاح الظهور العام. الحفظ upsert على صف
- * المدرّس؛ الظهور الفعلي للعامة محكوم خادمياً بالاستحقاق أيضاً —
- * فالمفتاح وحده بلا خطة لا ينشر شيئاً.
+ * شاشة «بيانات الصفحة والظهور» (0074 + 0085): حقل الاسم هو محرّر
+ * اسم المستخدم نفسه — الاسم هو رابط الصفحة، والادعاء عبر
+ * set_teacher_handle يزامن السلاج خادمياً في نفس الاستدعاء.
+ * قبل تطبيق 0085 (دالة الفحص غائبة) يسقط الحفظ على المسار القديم
+ * (سلاج 0074) فتفضل الصفحة شغالة على الديمو بلا كسر.
  */
 function ProfileForm({ teacherId }: { teacherId: string }) {
   const toast = useToast()
   const profileQ = useMyProfile(teacherId, true)
   const upsert = useUpsertMyProfile(teacherId)
+  const teacherRes = useCurrentTeacher()
+  const currentHandle =
+    teacherRes.status === 'ready' ? (teacherRes.teacher?.handle ?? null) : null
 
   const [slug, setSlug] = useState('')
   const [headline, setHeadline] = useState('')
@@ -42,7 +53,7 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
   // نمط DangerConfirmSheet)؛ بعدها الحقول ملك المستخدم حتى الحفظ
   if (!hydrated && profileQ.data !== undefined) {
     const p = profileQ.data
-    setSlug(p?.slug ?? '')
+    setSlug(currentHandle ?? p?.slug ?? '')
     setHeadline(p?.headline ?? '')
     setBio(p?.bio ?? '')
     setCover(p?.cover_image_url ?? '')
@@ -65,27 +76,86 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
 
   const onSave = async () => {
     setError(null)
-    const cleanSlug = normalizeProfileSlug(slug)
-    if (!isValidProfileSlug(cleanSlug)) {
-      setError(t('profile.errSlugInvalid'))
-      return
-    }
     const coverTrimmed = cover.trim()
     if (coverTrimmed !== '' && !isValidCoverUrl(coverTrimmed)) {
       setError(t('profile.errUrlInvalid'))
       return
     }
+
+    // (0085) الادعاء أولاً ثم الـupsert بالاسم نفسه؛ غياب دالة الفحص
+    // (قبل تطبيق 0085) = سقوط آمن على مسار السلاج القديم (0074).
+    const cleanHandle = sanitizeHandleInput(slug)
+    let availability: Awaited<ReturnType<typeof checkHandleAvailability>> | null =
+      null
     try {
-      if (await isSlugTakenByOther(teacherId, cleanSlug)) {
-        setError(t('profile.errSlugTaken'))
+      availability = await checkHandleAvailability(cleanHandle)
+    } catch {
+      // فشل شبكة عابر — الفحص لا يحكم؛ المسار القديم يحفظ كما كان
+      availability = null
+    }
+
+    let finalSlug: string
+    if (availability === null) {
+      const legacy = normalizeProfileSlug(slug)
+      if (!isValidProfileSlug(legacy)) {
+        setError(t('profile.errSlugInvalid'))
         return
       }
-    } catch {
-      // فحص الودّي فشل (شبكة) — الحفظ نفسه هو الحاكم بقيد التفرد
+      try {
+        if (await isSlugTakenByOther(teacherId, legacy)) {
+          setError(t('profile.errSlugTaken'))
+          return
+        }
+      } catch {
+        // فحص الودّي فشل (شبكة) — الحفظ نفسه هو الحاكم بقيد التفرد
+      }
+      finalSlug = legacy
+    } else {
+      if (!isValidHandle(cleanHandle)) {
+        setError(t('profile.errSlugInvalid'))
+        return
+      }
+      if (isReservedHandle(cleanHandle)) {
+        setError(t('profile.errSlugReserved'))
+        return
+      }
+      if (
+        !availability.available &&
+        availability.reason !== 'own_current' &&
+        availability.reason !== 'own_released'
+      ) {
+        setError(
+          availability.reason === 'reserved'
+            ? t('profile.errSlugReserved')
+            : availability.reason === 'invalid'
+              ? t('profile.errSlugInvalid')
+              : t('profile.errSlugTaken'),
+        )
+        return
+      }
+      try {
+        finalSlug = await setTeacherHandle(teacherId, cleanHandle)
+      } catch (e) {
+        if (isMissingRpcFunction(e as { code?: string; message?: string } | null)) {
+          // الدالة اختفت بين الفحص والادعاء — رجوع للمسار القديم
+          const legacy = normalizeProfileSlug(slug)
+          if (!isValidProfileSlug(legacy)) {
+            setError(t('profile.errSlugInvalid'))
+            return
+          }
+          finalSlug = legacy
+        } else {
+          // رسالة عربية مترجمة من setTeacherHandle (محجوز/مستخدم/…) —
+          // لا خطأ خام
+          setError(e instanceof Error ? e.message : t('profile.errSaveGeneric'))
+          return
+        }
+      }
     }
+
     upsert.mutate(
       {
-        slug: cleanSlug,
+        slug: finalSlug,
         headline: headline.trim() === '' ? null : headline.trim(),
         bio: bio.trim() === '' ? null : bio.trim(),
         coverImageUrl: coverTrimmed === '' ? null : coverTrimmed,
@@ -93,7 +163,7 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
       },
       {
         onSuccess: () => {
-          setSlug(cleanSlug)
+          setSlug(finalSlug)
           toast(t('profile.savedToast'))
         },
         onError: (e) => {
@@ -114,12 +184,20 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
 
   return (
     <Card>
+      {teacherRes.status === 'ready' && currentHandle === null ? (
+        <p className="text-muted text-[12.5px] mt-0 mb-4">
+          {t('settings.handleNotSet')}{' '}
+          <Link to="/settings" className="text-primary underline">
+            {t('settings.moreSettings')}
+          </Link>
+        </p>
+      ) : null}
       <Field label={t('profile.slugLabel')}>
         <TextInput
           dir="ltr"
           value={slug}
-          onChange={(e) => setSlug(normalizeProfileSlug(e.target.value))}
-          placeholder="mr-ahmed-math"
+          onChange={(e) => setSlug(sanitizeHandleInput(e.target.value))}
+          placeholder="mr_ahmed"
         />
       </Field>
       <p className="text-muted text-[12.5px] mt-1 mb-4">

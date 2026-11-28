@@ -343,6 +343,11 @@ function WorkspaceRow({
     <Card className="flex items-center justify-between gap-3 flex-wrap">
       <div className="text-[14px]">
         <span className="font-bold">{w.displayName}</span>{' '}
+        {w.handle ? (
+          <span className="text-muted" dir="ltr">
+            @{w.handle}
+          </span>
+        ) : null}{' '}
         <span className="text-muted">{w.ownerEmail}</span>
         <div className="text-muted text-[12.5px] mt-0.5">
           {t('platformAdmin.colPlan')}: {planLabel(w.planSlug)}
@@ -1195,7 +1200,9 @@ function AuditLogSection() {
               <option value="">{t('platformAdmin.auditAllTeachers')}</option>
               {workspaces.map((w) => (
                 <option key={w.teacherId} value={w.teacherId}>
-                  {w.displayName || w.ownerEmail}
+                  {w.handle
+                    ? `@${w.handle} — ${w.displayName || w.ownerEmail}`
+                    : w.displayName || w.ownerEmail}
                 </option>
               ))}
             </select>
