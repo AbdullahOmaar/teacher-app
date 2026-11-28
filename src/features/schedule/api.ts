@@ -6,6 +6,7 @@ import type { ExtraSessionInput, GroupRow, HolidayRow, SessionRow } from '../../
 import { groupSlotsOf } from '../groups/slots'
 import {
   addDaysStr,
+  cairoDateStr,
   fetchSessionsInRange,
   monthEndStr,
   monthStartStr,
@@ -116,6 +117,25 @@ export function generationWindowMonths(anchor: string = todayStr()): string[] {
 
 const ensuredKeys = new Set<string>()
 
+/**
+ * شهور تستحق التوليد لمجموعات نشطة (MR-D25): شهر ينتهي قبل إنشاء كل
+ * المجموعات لا يولَّد إطلاقاً — لا حصة قبل يوم إنشاء المجموعة بتوقيت
+ * القاهرة. مجموعة بلا تاريخ إنشاء (قديمة قبل العمود) تمنع التقييد
+ * احتياطاً فلا يُحجب شهر تحتاجه. الحالة المختلطة — مجموعة جديدة بجانب
+ * قديمة — يحميها مرشح القراءة في fetchSessionsInRange، وأرضية 0070
+ * تمنع التوليد الجديد على الخادم.
+ */
+export function monthsToGenerate(
+  groups: Pick<GroupRow, 'created_at' | 'archived_at'>[],
+  monthStarts: string[],
+): string[] {
+  const active = groups.filter((g) => g.archived_at == null)
+  if (active.length === 0) return monthStarts
+  if (active.some((g) => !g.created_at)) return monthStarts
+  const earliest = active.map((g) => cairoDateStr(g.created_at)).sort()[0]
+  return monthStarts.filter((m) => monthEndStr(m) >= earliest)
+}
+
 /** يمسح ذاكرة التوليد — يستخدمه زر التحديث اليدوي لإعادة التوليد الكاملة */
 export function resetGenerationCache() {
   ensuredKeys.clear()
@@ -139,8 +159,11 @@ export async function ensureSessionsGenerated(
 ): Promise<void> {
   const active = groups.filter((g) => groupSlotsOf(g).length > 0 && g.archived_at == null)
   if (active.length === 0 || monthStarts.length === 0) return
+  // شهور قبل إنشاء كل المجموعات لا تُطلَب أصلاً (MR-D25 — أرضية الإنشاء)
+  const wantedMonths = monthsToGenerate(active, monthStarts)
+  if (wantedMonths.length === 0) return
   // الشهور التي لم تُضمَن بعد لأي مجموعة نشطة واحدة على الأقل
-  const pendingMonths = monthStarts.filter((month) =>
+  const pendingMonths = wantedMonths.filter((month) =>
     active.some((g) => !ensuredKeys.has(`${teacherId}|${g.id}|${month}`)),
   )
   if (pendingMonths.length === 0) return

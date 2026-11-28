@@ -32,9 +32,11 @@ import {
   ASSESSMENT_TYPE_LABELS,
   TONE_BADGE,
   fmtScore,
+  parseScoreRaw,
   pctOf,
   pctTone,
   scoreWaUrl,
+  validateScoreEntries,
   type ScoreEntry,
 } from './api'
 import {
@@ -104,6 +106,11 @@ export function AssessmentDetailPage() {
   } | null>(null)
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
+  // مسودات رفض حفظها (MR-D27): درجة فوق النهائية مثلاً تُرفَض قبل أي
+  // كتابة، لكن المسودة كانت تظل تُعرض كأنها محفوظة (125%) وتُحسب في
+  // الإحصاءات — فالمرفوض يُعرض بقيمة القاعدة ورسالته حتى يصححه المدرس.
+  const [failedSaves, setFailedSaves] = useState<Map<string, string>>(new Map())
+
   // تجميع حفظ الدرجات (أداء 3A-296): مؤقّت تفريغ + مرجع لأحدث دوال
   // الحفظ (تُسنَد بعد تعريفها أسفل لأنها تُبنى بعد بوابات الرجوع
   // المبكر) + علم «توجد تعديلات مجدولة». فكّ التركيب يفرّغ فوراً.
@@ -159,15 +166,17 @@ export function AssessmentDetailPage() {
   const rawOf = (studentId: string): string =>
     drafts.get(studentId) ?? (serverMap.has(studentId) ? String(serverMap.get(studentId)) : '')
 
-  /** تحليل خام الحقل: '' = لا درجة، رقم ≥ 0 = درجة، غير ذلك = غير صالح */
-  const parseRaw = (raw: string): { score: number | null; valid: boolean } => {
-    const t = raw.trim()
-    if (t === '') return { score: null, valid: true }
-    const n = Number(t)
-    return Number.isFinite(n) && n >= 0 ? { score: n, valid: true } : { score: null, valid: false }
-  }
+  /** تحليل خام الحقل — parseScoreRaw في ./api (قابل للاختبار وحده) */
+  const parseRaw = parseScoreRaw
 
   const setDraft = (studentId: string, raw: string) => {
+    // التحرير من جديد يمسح علم الرفض عن الصف — المدرس يصحح القيمة.
+    setFailedSaves((prev) => {
+      if (!prev.has(studentId)) return prev
+      const next = new Map(prev)
+      next.delete(studentId)
+      return next
+    })
     setDraftState((prev) => {
       const values =
         prev && prev.assessmentId === assessment.id
@@ -191,12 +200,34 @@ export function AssessmentDetailPage() {
   }
 
   const saveEntries = (entries: ScoreEntry[], successMsg?: string) => {
+    // مسودات غير صالحة (سالبة/غير رقمية) لا تُسكت أبداً (MR-D26): كانت
+    // تُستبعد من الدفعة بصمت في كل مسارات الحفظ (زر الحفظ والتفريغ
+    // التلقائي وفك التركيب) — تُبلَّغ برسالتها مع حفظ الصالح منها.
+    const invalid = roster.filter(
+      (st) => drafts.has(st.id) && !parseRaw(drafts.get(st.id) ?? '').valid,
+    )
+    if (invalid.length > 0) toast(t('grades.scoreMustBeNumber'))
     if (entries.length === 0) return
+    // فحص النهائية محلياً قبل الطلب (MR-D27): المرفوض يُعلَّم برسالة
+    // محددة ولا يُرسَل أصلاً — فلا نجاح وهمي ولا إعادة محاولة صامتة.
+    const bad = validateScoreEntries(entries, assessment.max_score)
+    if (bad) {
+      const msg = t('grades.scoreAboveMax', { max: fmtScore(assessment.max_score) })
+      setFailedSaves((prev) => new Map(prev).set(bad.studentId, msg))
+      toast(msg)
+      return
+    }
     saveMut.mutate(
       { assessmentId: assessment.id, entries },
       {
         onSuccess: () => {
           // المسودات المحفوظة تسقط — القيم الفعّالة تأتي من القاعدة بعد الإبطال
+          setFailedSaves((prev) => {
+            if (entries.every((e) => !prev.has(e.studentId))) return prev
+            const next = new Map(prev)
+            for (const e of entries) next.delete(e.studentId)
+            return next
+          })
           setDraftState((prev) => {
             if (!prev || prev.assessmentId !== assessment.id) return prev
             const values = new Map(prev.values)
@@ -206,8 +237,19 @@ export function AssessmentDetailPage() {
           if (successMsg) toast(successMsg)
         },
         // رسالة الخطأ الفعلية (مثلاً تجاوز النهائية) بدل الرسالة العامة —
-        // أخطاء القاعدة تمر عبر friendlyDbError فتصل مترجمة أصلاً.
-        onError: (err) => toast(errText(err)),
+        // أخطاء القاعدة تمر عبر friendlyDbError فتصل مترجمة أصلاً. الرفض
+        // يُعلَّم على الصفوف نفسها، وتُعاد قراءة درجات القاعدة حتى لا
+        // تعرض الشاشة قيمة رفضها الخادم (MR-D27).
+        onError: (err) => {
+          const msg = errText(err)
+          setFailedSaves((prev) => {
+            const next = new Map(prev)
+            for (const e of entries) next.set(e.studentId, msg)
+            return next
+          })
+          toast(msg)
+          void scoresQ.refetch()
+        },
       },
     )
   }
@@ -236,10 +278,16 @@ export function AssessmentDetailPage() {
     }, 900)
   }
 
-  // إحصاءات الملخص ولوحة الشرف — من القيم الفعّالة (مسودة صالحة أو قاعدة)
+  // إحصاءات الملخص ولوحة الشرف — من القيم الفعّالة (مسودة صالحة أو قاعدة)؛
+  // مسودة مرفوض حفظها تُحسب بقيمة القاعدة لا بقيمتها (MR-D27) فلا
+  // نجاح وهمي في العدّاد أو لوحة الشرف.
   const effective = roster.map((st) => {
     const { score, valid } = parseRaw(rawOf(st.id))
-    return { student: st, score: valid ? score : (serverMap.get(st.id) ?? null) }
+    const failed = failedSaves.has(st.id)
+    return {
+      student: st,
+      score: failed ? (serverMap.get(st.id) ?? null) : valid ? score : (serverMap.get(st.id) ?? null),
+    }
   })
   const scored = effective.filter((e) => e.score != null)
   const done = scored.length
@@ -429,7 +477,13 @@ export function AssessmentDetailPage() {
             {roster.map((st, i) => {
               const raw = rawOf(st.id)
               const { score, valid } = parseRaw(raw)
-              const effScore = valid ? score : (serverMap.get(st.id) ?? null)
+              // مسودة مرفوض حفظها تُعرض بقيمة القاعدة ورسالتها (MR-D27)
+              const failedMsg = failedSaves.get(st.id)
+              const effScore = failedMsg
+                ? (serverMap.get(st.id) ?? null)
+                : valid
+                  ? score
+                  : (serverMap.get(st.id) ?? null)
               const pct = effScore != null ? pctOf(effScore, assessment.max_score) : null
               const tone = pctTone(pct, assessment)
               const wa =
@@ -474,10 +528,11 @@ export function AssessmentDetailPage() {
                         ref={(el: HTMLInputElement | null) => {
                           inputRefs.current[i] = el
                         }}
-                        type="number"
-                        min="0"
-                        max={assessment.max_score}
-                        step="0.5"
+                        // نص لا رقم (MR-D26): حقل type=number كان يطهّر
+                        // ضربات وسيطة ('-' و'1e') إلى '' فيُقرأ مسحاً
+                        // صامتاً للدرجة — النص يحفظ ما كُتب حرفياً فيُحلَّل
+                        // ويُبلَّغ برسالة محددة بدل الابتلاع.
+                        type="text"
                         inputMode="decimal"
                         dir="ltr"
                         placeholder={t('grades.detailScorePlaceholder', { max: fmtScore(assessment.max_score) })}
@@ -491,7 +546,7 @@ export function AssessmentDetailPage() {
                           if (next) next.focus()
                           else e.currentTarget.blur()
                         }}
-                        className={`w-full border rounded-xl px-3 min-h-[44px] bg-card text-text text-[15px] outline-none focus:border-primary ${!valid ? 'border-bad' : 'border-border'}`}
+                        className={`w-full border rounded-xl px-3 min-h-[44px] bg-card text-text text-[15px] outline-none focus:border-primary ${!valid || failedMsg ? 'border-bad' : 'border-border'}`}
                       />
                     </div>
                     {wa ? (
@@ -510,6 +565,9 @@ export function AssessmentDetailPage() {
                       </span>
                     ) : null}
                   </div>
+                  {failedMsg && (
+                    <div className="text-bad-text text-[12.5px] font-bold mt-1.5">{failedMsg}</div>
+                  )}
                 </div>
               )
             })}

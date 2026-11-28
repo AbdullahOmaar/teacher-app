@@ -46,6 +46,36 @@ export function monthEndStr(dateStr: string): string {
   return toDateStr(new Date(y, m, 0))
 }
 
+/**
+ * تاريخ لحظة (timestamptz) بتوقيت Africa/Cairo بصيغة 'YYYY-MM-DD' — نفس
+ * التحويل الذي تستخدمه أرضية الإنشاء 0070 في المخطط
+ * ((g.created_at at time zone 'Africa/Cairo')::date)، فتقويم العميل
+ * والخادم يتفقان على «يوم إنشاء المجموعة».
+ */
+export function cairoDateStr(iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso))
+}
+
+/**
+ * حصة قبل يوم إنشاء مجموعتها (MR-D25): توليد المخطط قبل 0070 كان يملأ
+ * الشهر كله من أوله حتى لمجموعة أُنشئت اليوم — هذه الحصص موجودة في
+ * القاعدة لكنها لا تُعرض ولا يُسجَّل عليها حضور؛ أرضية 0070 تمنع
+ * توليد جديد مثلها، وهذا الفحص يخفي القديم منها على أي إصدار مخطط.
+ * بلا تاريخ إنشاء (مجموعة قديمة قبل العمود) لا يُخفى شيء.
+ */
+export function isSessionBeforeGroupCreation(
+  sessionDate: string,
+  groupCreatedAt: string | null | undefined,
+): boolean {
+  if (!groupCreatedAt) return false
+  return sessionDate < cairoDateStr(groupCreatedAt)
+}
+
 export function sessionStart(s: { session_date: string; start_time: string }): Date {
   return new Date(`${s.session_date}T${s.start_time.slice(0, 8)}`)
 }
@@ -84,7 +114,9 @@ export interface SessionWithGroup extends SessionRow {
   group_room: string | null
 }
 
-/** حصص مدى زمني (شامل الطرفين) مرتبة بالتاريخ ثم الميعاد، مع اسم المجموعة وقاعتها */
+/** حصص مدى زمني (شامل الطرفين) مرتبة بالتاريخ ثم الميعاد، مع اسم المجموعة وقاعتها.
+ * حصص قبل يوم إنشاء مجموعتها تُستبعد (MR-D25 — أرضية 0070): موجودة في
+ * القاعدة من توليد قديم لكنها ليست حصصاً حقيقية للمجموعة. */
 export async function fetchSessionsInRange(
   teacherId: string,
   from: string,
@@ -92,20 +124,28 @@ export async function fetchSessionsInRange(
 ): Promise<SessionWithGroup[]> {
   const { data, error } = await db()
     .from('sessions')
-    .select(`${SESSION_COLS}, groups(name, room)`)
+    .select(`${SESSION_COLS}, groups(name, room, created_at)`)
     .eq('teacher_id', teacherId)
     .gte('session_date', from)
     .lte('session_date', to)
     .order('session_date', { ascending: true })
     .order('start_time', { ascending: true })
   if (error) throw error
-  return (data ?? []).map((row) => {
-    return {
-      ...row,
-      group_name: row.groups?.name ?? '—',
-      group_room: row.groups?.room ?? null,
-    }
-  })
+  return (data ?? [])
+    .filter(
+      (row) =>
+        !isSessionBeforeGroupCreation(
+          row.session_date,
+          (row.groups as { created_at?: string | null } | null)?.created_at,
+        ),
+    )
+    .map((row) => {
+      return {
+        ...row,
+        group_name: row.groups?.name ?? '—',
+        group_room: row.groups?.room ?? null,
+      }
+    })
 }
 
 /** عدد الطلاب النشطين: students حيث paused = false */

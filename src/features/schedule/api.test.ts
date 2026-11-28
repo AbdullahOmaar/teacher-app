@@ -6,6 +6,7 @@ import {
   formatDayMonth,
   generationWindowMonths,
   monthsCovering,
+  monthsToGenerate,
   parseDate,
   periodLabel,
   weekDates,
@@ -103,5 +104,45 @@ describe('generationWindowMonths', () => {
     expect(generationWindowMonths('2026-12-10')).toEqual([
       '2026-11-01', '2026-12-01', '2027-01-01',
     ])
+  })
+})
+
+describe('monthsToGenerate — لا توليد قبل إنشاء المجموعة (MR-D25)', () => {
+  const windowMonths = ['2026-10-01', '2026-11-01', '2026-12-01']
+  const group = (created_at: string, archived_at: string | null = null) => ({
+    created_at,
+    archived_at,
+  })
+  it('مجموعة أُنشئت 28 نوفمبر: أكتوبر يُستبعد من التوليد', () => {
+    expect(
+      monthsToGenerate([group('2026-11-28T15:14:57+00:00')], windowMonths),
+    ).toEqual(['2026-11-01', '2026-12-01'])
+  })
+  it('مجموعة قديمة (5 أكتوبر): النافذة كلها تُولَّد', () => {
+    expect(
+      monthsToGenerate([group('2026-10-05T10:00:00+00:00')], windowMonths),
+    ).toEqual(windowMonths)
+  })
+  it('الأقدم يحكم: جديدة بجانب قديمة لا تحجب شهر القديمة', () => {
+    expect(
+      monthsToGenerate(
+        [group('2026-10-05T10:00:00+00:00'), group('2026-11-28T15:14:57+00:00')],
+        windowMonths,
+      ),
+    ).toEqual(windowMonths)
+  })
+  it('مجموعة مؤرشفة لا تُحسب، ومجموعة بلا تاريخ إنشاء تمنع التقييد', () => {
+    expect(
+      monthsToGenerate(
+        [group('2026-11-28T15:14:57+00:00', '2026-11-28T16:00:00+00:00')],
+        windowMonths,
+      ),
+    ).toEqual(windowMonths)
+    expect(
+      monthsToGenerate([{ created_at: '', archived_at: null }], windowMonths),
+    ).toEqual(windowMonths)
+  })
+  it('بلا مجموعات: النافذة كما هي', () => {
+    expect(monthsToGenerate([], windowMonths)).toEqual(windowMonths)
   })
 })
