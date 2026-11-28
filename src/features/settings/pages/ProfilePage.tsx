@@ -27,9 +27,8 @@ import { useScheduleSessions } from '../../schedule/hooks'
 import { todayStr } from '../../schedule/api'
 import {
   buildPublicProfileUrl,
-  type TeacherProfilePostRow,
-  type TeacherProfileRatingRow,
 } from '../../profile/api'
+import type { TeacherProfilePostRow, TeacherProfileRatingRow } from '../../../types/database'
 import { useMyPosts, useMyProfile, useMyRatings } from '../../profile/hooks'
 import { StarsRow } from '../../profile/Stars'
 import { useEffectiveEntitlements } from '../../platform-admin/hooks'
@@ -109,6 +108,16 @@ export function ProfilePage() {
   const today = todayStr()
   const sessionsQ = useScheduleSessions(managedCentreId, today, addDaysStr(today, 30), tab === 'groups')
 
+  // الحصة الجاية لكل مجموعة — أقرب حصة في الثلاثين يوماً القادمة
+  // (قبل أي return مبكر: الهوكات لا تُستدعى شرطياً)
+  const nextSessionByGroup = useMemo(() => {
+    const map = new Map<string, { date: string; time: string }>()
+    for (const s of sessionsQ.data ?? []) {
+      if (!map.has(s.group_id)) map.set(s.group_id, { date: s.session_date, time: s.start_time })
+    }
+    return map
+  }, [sessionsQ.data])
+
   if (teacher.status === 'loading') return <LoadingState />
   if (teacher.status !== 'ready') return <LoadingState label={t('settings.preparing')} />
 
@@ -124,15 +133,6 @@ export function ProfilePage() {
       ? visibleRatings.reduce((sum, r) => sum + r.stars, 0) / visibleRatings.length
       : null
   const publishedPosts = (postsQ.data ?? []).filter((p) => p.is_published)
-
-  // الحصة الجاية لكل مجموعة — أقرب حصة في الثلاثين يوماً القادمة
-  const nextSessionByGroup = useMemo(() => {
-    const map = new Map<string, { date: string; time: string }>()
-    for (const s of sessionsQ.data ?? []) {
-      if (!map.has(s.group_id)) map.set(s.group_id, { date: s.session_date, time: s.start_time })
-    }
-    return map
-  }, [sessionsQ.data])
 
   const handleProfileSave = (e: FormEvent) => {
     e.preventDefault()
@@ -241,9 +241,9 @@ export function ProfilePage() {
   return (
     <div>
       {/* الغلاف — صورة الغلاف الحقيقية أو تدرّج مصمّم بديلاً (بلا عمود جديد) */}
-      {profile?.coverImageUrl ? (
+      {profile?.cover_image_url ? (
         <img
-          src={profile.coverImageUrl}
+          src={profile.cover_image_url}
           alt={t('profile.coverLabel')}
           className="w-full h-44 object-cover rounded-2xl"
         />
