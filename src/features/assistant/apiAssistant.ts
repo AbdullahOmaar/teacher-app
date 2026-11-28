@@ -88,6 +88,7 @@ function messageFor(status: number, code: string | null): string {
   if (status === 503) return t('assistant.errDisabled')
   if (code === 'no_api_key') return t('assistant.errNoKey')
   if (status === 429 && code === 'limit_reached') return t('assistant.errAiLimit')
+  if (status === 401) return t('assistant.errSession')
   if (status === 403) return t('assistant.errForbidden')
   if (status === 409) return t('assistant.errConflict')
   if (
@@ -98,7 +99,10 @@ function messageFor(status: number, code: string | null): string {
   ) {
     return t('assistant.errProvider')
   }
-  return t('assistant.errGeneric')
+  // بلا رد أصلاً من الدالة (فشل وصول قبلها) = شبكة؛ وأي فشل خادمي أو
+  // غير مصنّف بعد ذلك = عطل في خدمة المساعد نفسها — لا نصّ عام أبداً.
+  if (status === 0) return t('assistant.errNetwork')
+  return t('assistant.errService')
 }
 
 interface FunctionInvokeError {
@@ -106,17 +110,22 @@ interface FunctionInvokeError {
   context?: Response
 }
 
+export type StatusErrorKind = 'disabled' | 'session' | 'network' | 'service'
+
 /**
- * تصنيف خطأ استعلام الحالة لعرض الصفحة: معطّل (503 — تصل الرسالة
- * الصريحة بدل العامة) / شبكة (بلا سياق — فشل وصول قبل الدالة، كما في
- * حجب preflight CORS) / عام.
+ * تصنيف خطأ استعلام الحالة لعرض الصفحة — كل صنف له حالته المصممة في
+ * الصفحة (رسالة محددة + طريق لقدّام): معطّل (503) / جلسة منتهية (401 —
+ * زر إعادة دخول) / شبكة (بلا سياق — فشل وصول قبل الدالة، كما في حجب
+ * preflight CORS — زر إعادة محاولة) / عطل خدمة المساعد (5xx بلا كود أو
+ * أي فشل غير مصنّف — زر إعادة محاولة). لا صنف «عام» هنا أبداً.
  */
-export function statusErrorKind(error: unknown): 'disabled' | 'network' | 'generic' {
+export function statusErrorKind(error: unknown): StatusErrorKind {
   if (error instanceof AssistantError) {
     if (error.status === 503) return 'disabled'
+    if (error.status === 401) return 'session'
     if (error.status === 0) return 'network'
   }
-  return 'generic'
+  return 'service'
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
