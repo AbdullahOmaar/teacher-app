@@ -14,6 +14,7 @@ import {
   saveScores,
   syncAssessmentMax,
   updateAssessment,
+  updateQuestion,
   type ScoreEntry,
 } from './api'
 
@@ -132,6 +133,16 @@ export function useDeleteQuestion(teacherId: string) {
   const invalidate = useInvalidateGrades()
   return useMutation({
     mutationFn: (questionId: string) => deleteQuestion(teacherId, questionId),
+    onSuccess: invalidate,
+  })
+}
+
+/** تعديل سؤال في مكانه — نفس الإبطال (أسئلة + درجات + الرئيسية + ملف الطالب) */
+export function useUpdateQuestion(teacherId: string) {
+  const invalidate = useInvalidateGrades()
+  return useMutation({
+    mutationFn: ({ questionId, input }: { questionId: string; input: QuestionInput }) =>
+      updateQuestion(teacherId, questionId, input),
     onSuccess: invalidate,
   })
 }
