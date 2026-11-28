@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../../i18n'
-import { fmtScore, parseScoreRaw, passPctOf, pctOf, pctTone, scoreWaUrl, validateAssessmentInput, validateScoreEntries } from './api'
+import { fmtScore, parseScoreRaw, passPctOf, pctOf, pctTone, scoreWaUrl, validateAssessmentFields, validateAssessmentInput, validateScoreEntries } from './api'
 import type { RosterStudent } from '../attendance/api'
 
 describe('نسب الدرجات', () => {
@@ -152,5 +152,41 @@ describe('validateAssessmentInput — درجة النجاح ≤ النهائية
   it('نجاح سالب/NaN مرفوض', () => {
     expect(validateAssessmentInput({ max_score: 20, pass_score: -1 })).toBe(t('grades.passScoreInvalid'))
     expect(validateAssessmentInput({ max_score: 20, pass_score: Number.NaN })).toBe(t('grades.passScoreInvalid'))
+  })
+  it('نهائية ضخمة مرفوضة قبل أي كتابة (MR-D24): العمود numeric(8,2) كان يفشل بخطأ حفظ عام', () => {
+    expect(validateAssessmentInput({ max_score: 1000000000, pass_score: 10 })).toBe(
+      t('grades.maxScoreTooLarge'),
+    )
+    expect(validateAssessmentInput({ max_score: 10001, pass_score: 10 })).toBe(
+      t('grades.maxScoreTooLarge'),
+    )
+    expect(validateAssessmentInput({ max_score: 10000, pass_score: 10 })).toBeNull()
+  })
+})
+
+describe('validateAssessmentFields — خطأ كل حقل على حدة (MR-D24)', () => {
+  it('نهائية سالبة تظهر في حقل النهائية فقط، والنجاح سليم', () => {
+    expect(validateAssessmentFields({ max_score: -5, pass_score: 0 })).toEqual({
+      maxError: t('grades.maxScoreInvalid'),
+      passError: null,
+    })
+  })
+  it('نجاح سالب يظهر في حقل النجاح فقط، والنهائية سليمة', () => {
+    expect(validateAssessmentFields({ max_score: 20, pass_score: -1 })).toEqual({
+      maxError: null,
+      passError: t('grades.passScoreInvalid'),
+    })
+  })
+  it('نهائية ضخمة تظهر في حقل النهائية فقط', () => {
+    expect(validateAssessmentFields({ max_score: 999999, pass_score: 10 })).toEqual({
+      maxError: t('grades.maxScoreTooLarge'),
+      passError: null,
+    })
+  })
+  it('قيم سليمة: لا أخطاء', () => {
+    expect(validateAssessmentFields({ max_score: 20, pass_score: 10 })).toEqual({
+      maxError: null,
+      passError: null,
+    })
   })
 })

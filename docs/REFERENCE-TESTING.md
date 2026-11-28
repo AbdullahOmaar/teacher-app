@@ -415,6 +415,19 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **السيناريو:** «مسار سعيد: التحقق بالرقم والكود والسر ثم شاشة النجاح» — **الخطوات:** نموذج كامل سليم — **المتوقع:** نداء التحقق بالثلاثة ورسالة النجاح.
 - **السيناريو:** «كود مرفوض خادمياً: الرسالة العامة تظهر ونبقى في خطوة الكود» — **الخطوات:** الـ api يرفض بـ `errWaRecoveryInvalid` — **المتوقع:** التنبيه ظاهر وزر التحقق باقٍ.
 
+**الملف:** `src/features/auth/teamMembers.test.ts` — الحالة: أوتوماتيك (10 حالات)
+
+- **السيناريو:** «يحدّث الحالة إلى suspended مقيّداً بالفعّال، ويسجّل member_suspended» (suspendTeamMember) — **الخطوات:** إيقاف عضو فعّال — **المتوقع:** `status: suspended` مقيداً بـ `active` + سجل النشاط.
+- **السيناريو:** «خطأ القاعدة يصعد مترجماً (لا نص خام)» — **الخطوات:** خطأ 42501 — **المتوقع:** رسالة `authApiDbForbidden`.
+- **السيناريو:** «يحدّث الحالة إلى active مقيّداً بالموقوف، ويسجّل member_reactivated» (reactivateTeamMember) — **الخطوات:** إعادة تفعيل موقوف — **المتوقع:** `status: active` مقيداً بـ `suspended` + سجل النشاط.
+- **السيناريو:** «limit_reached:max_team_members يُترجم لرسالة عربية ودودة» (translateDbError) — **الخطوات:** خطأ P0001 بالعلّامة — **المتوقع:** رسالة `authApiTeamLimitReached`.
+- **السيناريو:** «رسالة حدّ أخرى (طلاب) لا تُترجم هنا» — **الخطوات:** علّامة حدّ طلاب — **المتوقع:** الرسالة العامة.
+- **السيناريو:** «المعرّف موجود كمدرس: يفحص RPC أولاً ثم يُدرج ويسجّل member_invited» (inviteAssistant — MR-D23) — **الخطوات:** RPC يرجع true — **المتوقع:** نداء `teacher_account_exists` بالمعرّف ثم إدراج + سجل النشاط.
+- **السيناريو:** «المعرّف غير موجود كمدرس: يُرفض برسالة محددة وبلا أي إدراج» — **الخطوات:** RPC يرجع false — **المتوقع:** رسالة `authApiAssistantIdNotFound` وصفر إدراجات.
+- **السيناريو:** «فشل فحص RPC نفسه (شبكة): يكمل للإدراج وقيد 23503 هو الضمان الأخير» — **الخطوات:** RPC يرجع خطأ — **المتوقع:** الإدراج يتم.
+- **السيناريو:** «قيد 23503 من الإدراج يُترجم للرسالة المحددة لا العامة» — **الخطوات:** إدراج يرجع 23503 — **المتوقع:** رسالة `authApiAssistantIdNotFound`.
+- **السيناريو:** «قيد 23505 (مكرر) يُترجم لرسالة «مضاف أصلاً»» — **الخطوات:** إدراج يرجع 23505 — **المتوقع:** رسالة `authApiAssistantAlreadyAdded`.
+
 **الملف:** `src/hooks/useCurrentTeacher.test.ts` — الحالة: أوتوماتيك (11 حالة) — سيناريو 46 (MR-D39)
 
 - **السيناريو:** «المساعد ذو الدورين بلا اختيار محفوظ يفتح على سنتر المالك» — **الخطوات:** صف خاص (id = uid) + عضوية فعّالة — **المتوقع:** teacherId المالك ودور مساعد.
@@ -648,7 +661,7 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **السيناريو:** «كل الحقول سليمة: الإرسال يمر للـ RPC بالقيم المُطبَّعة» — **الخطوات:** تعبئة سليمة برقم مفصول بمسافات — **المتوقع:** استدعاء واحد برقم مُطبَّع وشاشة نجاح.
 - **السيناريو:** «رفض خادمي invalid phone يرجع لحقل الرقم» — **الخطوات:** رفض RPC برسالة invalid phone — **المتوقع:** خطأ حقل على الرقم وتنبيه واحد بلا رسالة عامة.
 
-**الملف:** `src/features/schedule/api.test.ts` — الحالة: أوتوماتيك (20 حالة)
+**الملف:** `src/features/schedule/api.test.ts` — الحالة: أوتوماتيك (25 حالة)
 
 - **السيناريو:** «يفكّ التاريخ لمكوّناته المحلية بلا إزاحة منطقة زمنية» (parseDate) — **الخطوات:** فكّ نص تاريخ — **المتوقع:** سنة/شهر/يوم محلية بلا إزاحة UTC.
 - **السيناريو:** «الأحد نفسه يرجع كما هو» (weekStartStr) — **الخطوات:** بداية أسبوع ليوم أحد — **المتوقع:** نفسه.
@@ -669,6 +682,11 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **السيناريو:** «مجموعة قديمة (5 أكتوبر): النافذة كلها تُولَّد» — **الخطوات:** مجموعة وُلدت مطلع أكتوبر — **المتوقع:** الشهور الثلاثة.
 - **السيناريو:** «الأقدم يحكم: جديدة بجانب قديمة لا تحجب شهر القديمة» — **الخطوات:** مجموعتان بإنشائين مختلفين — **المتوقع:** النافذة كلها.
 - **السيناريو:** «مجموعة مؤرشفة لا تُحسب، ومجموعة بلا تاريخ إنشاء تمنع التقييد» — **الخطوات:** مؤرشفة + بلا تاريخ — **المتوقع:** النافذة كلها في الحالتين.
+- **السيناريو:** «تاريخ الأمس على حصة regular يُرفض برسالة محددة وبلا أي نداء للقاعدة» (moveSession — MR-D20) — **الخطوات:** نقل regular ليوم الأمس — **المتوقع:** رسالة `schedule.movePastDateError` وصفر نداءات `db().from`.
+- **السيناريو:** «تاريخ الأمس على حصة extra يُرفض أيضاً وبلا أي نداء للقاعدة» — **الخطوات:** نقل extra ليوم الأمس — **المتوقع:** نفس الرسالة وصفر نداءات.
+- **السيناريو:** «تاريخ الغد على regular ينشئ نسخة moved ويلغي الأصلية» — **الخطوات:** نقل regular للغد — **المتوقع:** إدراج واحد `kind: moved` بالتاريخ الجديد + تحديث واحد `status: cancelled`.
+- **السيناريو:** «خطأ التريجر 0083 (إدراج مباشر لماضٍ) يُترجم للرسالة العربية نفسها» — **الخطوات:** إدراج يرجع `{code: 23514, message: session_move_to_past}` — **المتوقع:** الرسالة العربية لا النص الخام.
+- **السيناريو:** «النقل ليوم إجازة ينشئ النسخة المنقولة ملغاة» — **الخطوات:** نقل regular ليوم إجازة — **المتوقع:** النسخة المُدرجة `status: cancelled`.
 - **السيناريو:** «بلا مجموعات: النافذة كما هي» — **الخطوات:** قائمة فارغة — **المتوقع:** الشهور الثلاثة.
 
 ### 6.5 الامتحانات والدرجات والواجبات
@@ -682,7 +700,7 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **السيناريو:** «ملغى صراحة = ملغى حتى لو لم ينتهِ وقته» — **الخطوات:** علم إلغاء مع انتهاء مستقبلي — **المتوقع:** ملغى.
 - **السيناريو:** «الإلغاء يغلب الانتهاء أيضاً (ملغى ومنتهٍ معاً = ملغى)» — **الخطوات:** إلغاء + انتهاء ماضٍ — **المتوقع:** ملغى لا منتهٍ.
 
-**الملف:** `src/features/grades/api.test.ts` — الحالة: أوتوماتيك (20 حالة)
+**الملف:** `src/features/grades/api.test.ts` — الحالة: أوتوماتيك (25 حالة)
 
 - **السيناريو:** «pctOf يقرب للنسبة الصحيحة، وnull عند نهاية صفرية» — **الخطوات:** حساب نسبة درجة ونهائية صفر — **المتوقع:** نسبة مقربة / null.
 - **السيناريو:** «passPctOf» — **الخطوات:** حساب نسبة النجاح — **المتوقع:** النسبة الصحيحة من الناجحين.
@@ -704,6 +722,11 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **السيناريو:** «فارغ = مسح صالح، ورقم عادي وعشري يمرّان» (parseScoreRaw — MR-D26) — **الخطوات:** '' و' 12.5 ' و'0' — **المتوقع:** مسح/أرقام صالحة.
 - **السيناريو:** «شرطة وحيدة وسالب = غير صالح (لا يُقرأ مسحاً أبداً)» — **الخطوات:** '-' و'-5' و'abc' — **المتوقع:** غير صالح في الحالات الثلاث.
 - **السيناريو:** «1e3 يُقرأ 1000 حرفياً — فيُرفض برسالة النهائية عند الحفظ لا بصمت» — **الخطوات:** '1e3' بنهائية 20 — **المتوقع:** 1000 ثم المدخل المخالف.
+- **السيناريو:** «نهائية ضخمة مرفوضة قبل أي كتابة (MR-D24)» — **الخطوات:** max = 1,000,000,000 و10001 — **المتوقع:** رسالة maxScoreTooLarge؛ و10000 تمر.
+- **السيناريو:** «نهائية سالبة تظهر في حقل النهائية فقط، والنجاح سليم» (validateAssessmentFields — MR-D24) — **الخطوات:** max −5 وpass 0 — **المتوقع:** `maxError` فقط.
+- **السيناريو:** «نجاح سالب يظهر في حقل النجاح فقط، والنهائية سليمة» — **الخطوات:** max 20 وpass −1 — **المتوقع:** `passError` فقط.
+- **السيناريو:** «نهائية ضخمة تظهر في حقل النهائية فقط» — **الخطوات:** max 999999 وpass 10 — **المتوقع:** `maxError` فقط.
+- **السيناريو:** «قيم سليمة: لا أخطاء» — **الخطوات:** max 20 وpass 10 — **المتوقع:** `maxError` و`passError` كلاهما null.
 
 **الملف:** `src/features/homework/api.test.ts` — الحالة: أوتوماتيك (6 حالات)
 
@@ -1446,6 +1469,8 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **القسم: GUARDIAN NOTIFICATIONS LADDER (0050 — سلم إشعارات ولي الأمر)** — الفحوص: «absence generates exactly one portal notification» · «ladder rows recorded for the absence notification» · «re-saving absence does not duplicate the notification» · «invoice issue generates exactly one portal notification» · «ladder rows recorded for the invoice notification» · «with an active subscription the push rung is attempted» · «anon reads no delivery log rows (RLS owner-only)» · «other teacher reads none of demo's delivery log» · «assistant member reads no delivery log (owner-only)» · «owner reads his delivery log» · «even the owner cannot insert delivery rows directly» · «guardian token lists his student's new notifications» · «guardian token is rejected for an unlinked student» · «another guardian's token cannot list this student» · «a bogus token lists nothing» · «another guardian cannot mark this student's rows read» · «the guardian marks his own notification read» · «read state persisted on the notification row» · «0050 fixtures cleaned (counts restored)» — **المتوقع:** إشعار واحد لكل حدث بلا تكرار عند إعادة الحفظ، وسجل توصيل مالك-فقط، وقراءة ولي الأمر مقيدة بأبنائه.
 - **القسم: WHATSAPP AUTO-SEND + FEATURE SEEN (0073 — الإرسال الآلي + «جديد»)** — الفحوص: «0073 platform auto-send gate defaults to false» · «0073 centre auto-send defaults (off, quota 100)» · «0073 anon reads no feature-seen rows» · «0073 anon cannot call whatsapp_auto_dispatch» · «0073 even the owner cannot call whatsapp_auto_dispatch (internal only)» · «0073 owner stamps a feature seen» · «0073 owner reads his stamp back» · «0073 fixtures cleaned» — **المتوقع:** كل البوابات مطفأة/افتراضية كما صُممت، ودالة الإرسال الداخلي مسحوبة من كل العملاء (المالك ضمناً)، وختم «شوهدت» للمالك فقط. **القسم يتخطى نفسه بنعومة حتى تُطبَّق 0073 عند بوابة التجميد** (نفس نمط أقسام 0055–0061).
 - **القسم: OVERPAYMENT SERVER GUARD (0078 — حارس الدفع الزائد خادمياً / 3A-910)** — الفحوص: «0078 overpayment (500 on 400) is rejected server-side» · «0078 rejected overpayment inserts no row» · «0078 exact-balance payment (400 on 400) is allowed» · «0078 partial 150 then remainder 250 both allowed» · «0078 one pound over a settled invoice is rejected» · «0078 negative reversal passes and restores balance» · «0078 fixtures cleaned» — **المتوقع:** دفعة موجبة أكبر من الرصيد الحي تُرفض خادمياً بالرسالة العربية ولا تُدرج أبداً (نفس حالة سند الحية 500 على 400)، والدفعة المساوية للرصيد والجزئي ثم الباقي يمران، والعكس السالب يمر ويعيد الرصيد. **القسم يتخطى نفسه بنعومة حتى تُطبَّق 0078 عند بوابة التجميد** (نفس نمط أقسام 0055–0061).
+- **القسم: SESSION MOVE PAST GUARD (0083 — حارس النقل للماضي خادمياً / MR-D20)** — الفحوص: «0083 moved copy to a past date is rejected» · «0083 extra session date change to a past date is rejected» · «0083 moved copy to a future date passes» · «0083 regular session in the past still passes (generation)» · «0083 fixtures cleaned» — **المتوقع:** نسخة moved بتاريخ ماضٍ وتعديل تاريخ extra لماضٍ يُرفضان بعلّامة `session_move_to_past`، والنسخة المنقولة لمستقبل تمر، وحصة regular بتاريخ ماضٍ تمر (التوليد بالتصميم). **القسم يتخطى نفسه بنعومة حتى تُطبَّق 0083 عند بوابة التجميد** (نفس نمط أقسام 0055–0061).
+- **القسم: TEACHER ACCOUNT EXISTS (0084 — فحص وجود حساب المدرس قبل الدعوة / MR-D23)** — الفحوص: «0084 RPC returns true for an existing teacher» · «0084 RPC returns false for a random UUID» · «0084 RPC rejects anonymous callers» — **المتوقع:** الدالة ترجع true لمدرس موجود وfalse لمعرّف عشوائي، وترفض الزائر بلا جلسة (تنفيذ للمصادقين فقط). **القسم يتخطى نفسه بنعومة حتى تُطبَّق 0084 عند بوابة التجميد** (نفس نمط أقسام 0055–0061).
 - **القسم: CENTRE LEDGER (0051 — دفتر السنتر)** — الفحوص: «anon reads no suppliers (no grant)» · «assistant reads no suppliers (finance is owner-only)» · «assistant reads no purchases» · «assistant reads no sales» · «owner creates a supplier» · «other teacher reads none of demo's suppliers» · «assistant cannot create a purchase (owner-only RPC)» · «a stranger cannot create a purchase for demo's centre» · «owner creates a purchase via RPC (total computed server-side)» · «owner records a purchase payment (ledger insert)» · «purchase_payments are immutable — no update path (RLS)» · «purchase_payments cannot be deleted (ledger)» · «owner reads purchase_balances (paid 100 of 250 → 150)» · «owner creates a sale via RPC (paid ≤ total enforced)» · «sale with amount_paid above the total is rejected» · «owner reads supplier_payables (remaining 150)» · «other teacher reads none of demo's monthly centre finance» · «0051 fixtures cleaned» — **المتوقع:** دفتر مالي مالك-فقط، إجماليات محسوبة خادمياً، ودفعات غير قابلة للتعديل/الحذف.
 - **القسم: TEACHER FEEDBACK (0052 — قناة ملاحظات المدرس)** — الفحوص: «anon reads no teacher feedback (no grant)» · «active assistant member submits feedback via RPC» · «assistant reads no feedback list (owner-only RLS)» · «owner reads his centre's feedback» · «other teacher reads none of demo's feedback» · «a stranger cannot submit feedback for demo's centre» · «invalid feedback kind is rejected by the RPC» · «even the owner cannot insert feedback directly (RPC only)» · «owner marks feedback read (status persisted)» · «unread count query returns zero after marking read» · «0052 fixtures cleaned».
 - **القسم: ERROR REPORTS (0053 — سجل أخطاء الإنتاج)** — الفحوص: «anonymous pre-login error intake works (no context)» · «anonymous report cannot claim a teacher context» · «a stranger cannot report under demo's teacher context» · «invalid error kind is rejected by the intake RPC» · «owner reports an error under his own context» · «server truncates stored message to 2000 chars» · «owner reads exactly his own context's reports» · «assistant reads no error reports (owner-only RLS)» · «anon reads no error reports (no grant)» · «even the owner cannot insert error rows directly (RPC only)» · «0053 fixtures cleaned».
@@ -1560,10 +1585,10 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 | المجموعة | الملفات | الحالات | الحالة |
 |---|---|---|---|
 | وحدات المكوّنات (§6.1) | 14 ملفاً | 97 | أوتوماتيك — CI |
-| وحدات المصادقة (§6.2) | 3 | 68 | أوتوماتيك — CI |
+| وحدات المصادقة (§6.2) | 4 | 78 | أوتوماتيك — CI |
 | وحدات الحضور (§6.3) | 4 | 31 | أوتوماتيك — CI |
-| وحدات طلاب/مجموعات/حجز/جدول (§6.4) | 9 | 88 | أوتوماتيك — CI |
-| وحدات امتحانات/درجات/واجبات (§6.5) | 3 | 21 | أوتوماتيك — CI |
+| وحدات طلاب/مجموعات/حجز/جدول (§6.4) | 9 | 93 | أوتوماتيك — CI |
+| وحدات امتحانات/درجات/واجبات (§6.5) | 3 | 26 | أوتوماتيك — CI |
 | وحدات المال (§6.6) | 4 | 71 | أوتوماتيك — CI |
 | وحدات رئيسية/تحليلات/معرّضون/إشعارات (§6.7) | 4 | 52 | أوتوماتيك — CI |
 | وحدات المساعد (§6.8) | 1 | 16 | أوتوماتيك — CI |
@@ -1572,11 +1597,11 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 | وحدات أدمن المنصة (§6.11) | 7 | 75 | أوتوماتيك — CI |
 | وحدات lib + i18n (§6.12) | 13 | 110 مسمّاة + 33 صف it.each = 143 تشغيلاً | أوتوماتيك — CI |
 | وحدات نظام «جديد» (§6.24) | 2 | 10 | أوتوماتيك — CI |
-| **مجموع الوحدات** | **71 ملفاً** | **724 مسمّاة / 757 تشغيلاً** | |
+| **مجموع الوحدات** | **72 ملفاً** | **744 مسمّاة / 777 تشغيلاً** | |
 | عقود الدوال الحدّية (§6.13) | 1 | 51 سيناريو (220 فحصاً) | أوتوماتيك — CI |
 | حدود المعدّل (§6.14) | 1 | 12 فحصاً | أوتوماتيك — CI |
 | حقن الأعطال (§6.15) | 1 | 9 سيناريوهات | أوتوماتيك — CI |
-| التفويض الحي authz (§6.16) | 1 | 32 قسماً + فحص ختام (آخر عدّ موثّق 127/127 على المهاجرات المطبّقة؛ أقسام 0055–0061 تنضم عند تطبيقها، وقسم 0073 ينضم عند تطبيقه، وقسم 0074 «TEACHER PERSONAL PAGE» — 24 فحصاً — ينضم عند تطبيق 0074 عند بوابة التجميد، وقسم 0076 «WHATSAPP RECOVERY» — 8 فحوص — ينضم عند تطبيق 0076 عند بوابة التجميد، وقسم 0078 «OVERPAYMENT SERVER GUARD» — 7 فحوصات — ينضم عند تطبيق 0078 عند بوابة التجميد، وقسم 0079 «ASSISTANT OPERATIONAL READ» — 8 فحوص — ينضم عند تطبيق 0079 عند بوابة التجميد، وقسم 0080 «PAYMENT IDEMPOTENCY + DATE GUARD» — 7 فحوص — ينضم عند بوابة التجميد (مُطبَّق على الديمو؛ العدّ الحي لم يُتحقق بعد — كود-موثّق فقط)، وقسم 0081 «DEMO INTEGRATION LOCK» — 10 فحوص — ينضم عند بوابة التجميد (مُطبَّق على الديمو؛ العدّ الحي لم يُتحقق بعد — كود-موثّق فقط)، وقسم 0082 «ATOMIC STUDENT CREATE + ENROL» — 9 فحوص — ينضم عند تطبيق 0082 عند بوابة التجميد، وقسم 0085 «TEACHER HANDLE» — 18 فحصاً — ينضم عند تطبيق 0085 عند بوابة التجميد (العدّ الحي لم يُتحقق بعد — كود-موثّق فقط)، وقسم 0086 «INVOICE VOID» — 12 فحصاً — ينضم عند تطبيق 0086 عند بوابة التجميد | أوتوماتيك — تشغيل محلي solo |
+| التفويض الحي authz (§6.16) | 1 | 33 قسماً + فحص ختام (آخر عدّ موثّق 127/127 على المهاجرات المطبّقة؛ أقسام 0055–0061 تنضم عند تطبيقها، وقسم 0073 ينضم عند تطبيقه، وقسم 0074 «TEACHER PERSONAL PAGE» — 24 فحصاً — ينضم عند تطبيق 0074 عند بوابة التجميد، وقسم 0076 «WHATSAPP RECOVERY» — 8 فحوص — ينضم عند تطبيق 0076 عند بوابة التجميد، وقسم 0078 «OVERPAYMENT SERVER GUARD» — 7 فحوصات — ينضم عند تطبيق 0078 عند بوابة التجميد، وقسم 0079 «ASSISTANT OPERATIONAL READ» — 8 فحوص — ينضم عند تطبيق 0079 عند بوابة التجميد، وقسم 0080 «PAYMENT IDEMPOTENCY + DATE GUARD» — 7 فحوص — ينضم عند بوابة التجميد (مُطبَّق على الديمو؛ العدّ الحي لم يُتحقق بعد — كود-موثّق فقط)، وقسم 0081 «DEMO INTEGRATION LOCK» — 10 فحوص — ينضم عند بوابة التجميد (مُطبَّق على الديمو؛ العدّ الحي لم يُتحقق بعد — كود-موثّق فقط)، وقسم 0082 «ATOMIC STUDENT CREATE + ENROL» — 9 فحوص — ينضم عند تطبيق 0082 عند بوابة التجميد، وقسم 0083 «SESSION MOVE PAST GUARD» — 5 فحوص — ينضم عند تطبيق 0083 عند بوابة التجميد، وقسم 0084 «TEACHER ACCOUNT EXISTS» — 3 فحوص — ينضم عند تطبيق 0084 عند بوابة التجميد، وقسم 0085 «TEACHER HANDLE» — 18 فحصاً — ينضم عند تطبيق 0085 عند بوابة التجميد (العدّ الحي لم يُتحقق بعد — كود-موثّق فقط)، وقسم 0086 «INVOICE VOID» — 12 فحصاً — ينضم عند تطبيق 0086 عند بوابة التجميد | أوتوماتيك — تشغيل محلي solo |
 | حذف الحساب الحي (§6.17) | 1 | 14 فحصاً (منها حلقة الجداول) | أوتوماتيك — تشغيل محلي |
 | اعتراض البريد (§6.18) | 1 | 6 فحوص | أوتوماتيك — CI |
 | E2E دخاني (§6.19) | 1 | 8 تدفقات | أوتوماتيك — CI حاجب |

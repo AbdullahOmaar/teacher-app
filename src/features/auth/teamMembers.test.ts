@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  inviteAssistant,
   reactivateTeamMember,
   suspendTeamMember,
   translateDbError,
@@ -20,6 +21,9 @@ import { t } from '../../i18n'
 const h = vi.hoisted(() => ({
   row: null as Record<string, unknown> | null,
   updateError: null as { code?: string; message?: string } | null,
+  singleError: null as { code?: string; message?: string } | null,
+  rpcData: true as unknown,
+  rpcError: null as { code?: string; message?: string } | null,
   calls: [] as { op: string; table: string; payload?: unknown }[],
 }))
 
@@ -59,14 +63,17 @@ vi.mock('../../lib/supabase', () => ({
           return chain
         },
         maybeSingle: () => Promise.resolve({ data: h.row, error: null }),
-        single: () => Promise.resolve({ data: h.row, error: null }),
+        single: () => Promise.resolve({ data: h.row, error: h.singleError }),
         get error() {
           return h.updateError
         },
       } as Chain
       return chain
     },
-    rpc: () => Promise.resolve({ data: null, error: null }),
+    rpc: (fn: string, args: unknown) => {
+      h.calls.push({ op: 'rpc', table: fn, payload: args })
+      return Promise.resolve({ data: h.rpcData, error: h.rpcError })
+    },
   }),
 }))
 
@@ -90,6 +97,9 @@ const memberRow = {
 beforeEach(() => {
   h.row = { ...memberRow }
   h.updateError = null
+  h.singleError = null
+  h.rpcData = true
+  h.rpcError = null
   h.calls = []
   logActivityMock.mockClear()
 })
@@ -150,5 +160,56 @@ describe('translateDbError — رفع حدّ الفريق من التريجر 00
     expect(
       translateDbError({ code: 'P0001', message: 'limit_reached:max_students' }),
     ).toBe(t('auth.authApiDbUnexpected'))
+  })
+})
+
+describe('inviteAssistant — فحص وجود حساب المدرس قبل الدعوة (MR-D23)', () => {
+  const assistantId = '11111111-2222-3333-4444-555555555555'
+
+  it('المعرّف موجود كمدرس: يفحص RPC أولاً ثم يُدرج ويسجّل member_invited', async () => {
+    const row = await inviteAssistant('t-1', assistantId, { can_take_attendance: true })
+    expect(row.id).toBe('m-1')
+    expect(h.calls).toContainEqual({
+      op: 'rpc',
+      table: 'teacher_account_exists',
+      payload: { p_user_id: assistantId },
+    })
+    expect(h.calls.some((c) => c.op === 'insert' && c.table === 'teacher_members')).toBe(true)
+    expect(logActivityMock).toHaveBeenCalledWith(
+      't-1',
+      expect.objectContaining({ event_type: 'member_invited', entity_id: 'm-1' }),
+    )
+  })
+
+  it('المعرّف غير موجود كمدرس: يُرفض برسالة محددة وبلا أي إدراج', async () => {
+    h.rpcData = false
+    await expect(
+      inviteAssistant('t-1', assistantId, { can_take_attendance: true }),
+    ).rejects.toThrow(t('auth.authApiAssistantIdNotFound'))
+    expect(h.calls.some((c) => c.op === 'insert')).toBe(false)
+  })
+
+  it('فشل فحص RPC نفسه (شبكة): يكمل للإدراج وقيد 23503 هو الضمان الأخير', async () => {
+    h.rpcError = { code: '500', message: 'network' }
+    const row = await inviteAssistant('t-1', assistantId, { can_take_attendance: true })
+    expect(row.id).toBe('m-1')
+    expect(h.calls.some((c) => c.op === 'insert')).toBe(true)
+  })
+
+  it('قيد 23503 من الإدراج يُترجم للرسالة المحددة لا العامة', async () => {
+    h.singleError = {
+      code: '23503',
+      message: 'insert violates foreign key teacher_members_user_id_fkey',
+    }
+    await expect(
+      inviteAssistant('t-1', assistantId, { can_take_attendance: true }),
+    ).rejects.toThrow(t('auth.authApiAssistantIdNotFound'))
+  })
+
+  it('قيد 23505 (مكرر) يُترجم لرسالة «مضاف أصلاً»', async () => {
+    h.singleError = { code: '23505', message: 'duplicate key' }
+    await expect(
+      inviteAssistant('t-1', assistantId, { can_take_attendance: true }),
+    ).rejects.toThrow(t('auth.authApiAssistantAlreadyAdded'))
   })
 })
