@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { INVALIDATION_SETS, invalidatePrefixes, useInvalidatePrefixes } from '../../lib/invalidate'
 import {
   cancelTeamInvite,
   createCentre,
   fetchTeamMembers,
+  googleProviderEnabled,
   inviteAssistant,
   inviteAssistantByEmail,
   reactivateTeamMember,
@@ -14,6 +16,29 @@ import {
 } from './api'
 
 export const TEAM_KEY = 'team'
+
+/** حالات بوابة الدخول بجوجل كما تراها الواجهة */
+export type GoogleGateState = 'checking' | 'enabled' | 'unavailable'
+
+/**
+ * بوابة الدخول بجوجل للواجهة (إصلاح العيب الحي 2026-11-28): تستهلك
+ * فحص الإعداد المخزّن من api — «جارٍ الفحص» حتى يحسم، ثم «متاح»
+ * أو «غير متاح». الزر يبقى معطّلاً ما لم تُثبت الإتاحة من إعداد
+ * المشروع نفسه، فلا ينطلق أي تحويل نحو صفحة خطأ خام أبداً.
+ */
+export function useGoogleProviderGate(): GoogleGateState {
+  const [state, setState] = useState<GoogleGateState>('checking')
+  useEffect(() => {
+    let cancelled = false
+    void googleProviderEnabled().then((enabled) => {
+      if (!cancelled) setState(enabled ? 'enabled' : 'unavailable')
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  return state
+}
 
 
 export function useTeamMembers(teacherId: string | undefined, enabled: boolean) {

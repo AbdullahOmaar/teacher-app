@@ -32,6 +32,10 @@ vi.mock('../../components/mascot/useMascotVisible', () => ({
 const api = vi.hoisted(() => ({
   signInWithEmail: vi.fn(),
   signInWithGoogle: vi.fn(),
+  // بوابة إعداد جوجل (إصلاح العيب الحي 2026-11-28): خطاف الواجهة
+  // يستهلكها عند كل رسم — الافتراضي «متاح» فتبقى بقية الاختبارات
+  // على سلوكها، واختبارات البوابة تعيد ضبطها صراحةً
+  googleProviderEnabled: vi.fn(),
   // نفس عقد الدالة الحقيقية (3A-931): تصنيف خطأ رجوع OAuth من
   // الاستعلام/المقطع لرسالة مصممة — الإلغاء نصّه والفشل نصّه،
   // والوصف الخام لا يظهر في أيٍّ منهما
@@ -66,6 +70,10 @@ const api = vi.hoisted(() => ({
   },
 }))
 vi.mock('./api', () => api)
+
+// افتراضي البوابة لكل الملف: المزود متاح — اختبارات البوابة وحدها
+// تعيد ضبط المحاكاة قبل الرسم لترى الحالات الأخرى
+api.googleProviderEnabled.mockResolvedValue(true)
 
 /** وعد يُحسم يدوياً من الاختبار — يبقي الطلب «قيد التنفيذ» كما يراه المستخدم */
 function deferred<T = void>() {
@@ -326,10 +334,13 @@ describe('LoginPage — الدخول بجوجل (3A-931)', () => {
   beforeEach(() => {
     api.signInWithGoogle.mockReset()
     api.signInWithGoogle.mockResolvedValue(undefined)
+    api.googleProviderEnabled.mockReset()
+    api.googleProviderEnabled.mockResolvedValue(true)
   })
 
   it('الزر ظاهر في وضع الدخول وضغطته تستدعي OAuth مرة واحدة', async () => {
     renderLogin()
+    await flush()
     fireEvent.click(screen.getByRole('button', { name: /الدخول بجوجل/ }))
     await flush()
     expect(api.signInWithGoogle.mock.calls.length).toBe(1)
@@ -338,6 +349,7 @@ describe('LoginPage — الدخول بجوجل (3A-931)', () => {
   it('الزر ظاهر في وضع التسجيل أيضاً — نفس الزر للوضعين', async () => {
     renderLogin()
     fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
+    await flush()
     fireEvent.click(screen.getByRole('button', { name: /الدخول بجوجل/ }))
     await flush()
     expect(api.signInWithGoogle.mock.calls.length).toBe(1)
@@ -354,12 +366,38 @@ describe('LoginPage — الدخول بجوجل (3A-931)', () => {
       new Error('الدخول بجوجل مش مفعّل على المنصة لسه — ادخل بالإيميل وكلمة المرور دلوقتي.'),
     )
     renderLogin()
+    await flush()
     fireEvent.click(screen.getByRole('button', { name: /الدخول بجوجل/ }))
     await flush()
     expect(screen.getByRole('alert').textContent).toContain('مش مفعّل على المنصة')
     expect(
       (screen.getByRole('button', { name: /الدخول بجوجل/ }) as HTMLButtonElement).disabled,
     ).toBe(false)
+  })
+
+  it('بوابة مقفولة (المزود غير مفعّل): الزر معطّل والرسالة المصممة ظاهرة تحته وOAuth لا يُستدعى', async () => {
+    api.googleProviderEnabled.mockResolvedValue(false)
+    renderLogin()
+    await flush()
+    const button = screen.getByRole('button', {
+      name: /الدخول بجوجل/,
+    }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(screen.getByText(/مش مفعّل على المنصة لسه/)).toBeTruthy()
+    fireEvent.click(button)
+    await flush()
+    expect(api.signInWithGoogle.mock.calls.length).toBe(0)
+  })
+
+  it('بوابة لم تحسم بعد (الفحص جارٍ): الزر معطّل بلا رسالة عدم إتاحة', async () => {
+    api.googleProviderEnabled.mockReturnValue(new Promise<boolean>(() => {}))
+    renderLogin()
+    await flush()
+    const button = screen.getByRole('button', {
+      name: /الدخول بجوجل/,
+    }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(screen.queryByText(/مش مفعّل على المنصة لسه/)).toBeNull()
   })
 
   it('رجوع بإلغاء عند جوجل: رسالة الإلغاء المصممة تظهر والرابط يتنظّف', async () => {

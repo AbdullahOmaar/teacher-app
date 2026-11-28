@@ -1,16 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   checkSelfRegistrationAllowed,
   confirmRecoveryWithCode,
   confirmSignUpWithCode,
   createTeacherProfileViaRpc,
   fetchAuthUser,
+  googleEnabledFromSettings,
   googleReturnErrorMessage,
   isEmailUnconfirmed,
   isMissingRpcFunction,
   onboardingPrefill,
+  probeGoogleProviderEnabled,
   requestWhatsappRecoveryCode,
-  signInWithGoogle,
   signUpNextStep,
   signUpWithEmail,
   translateAuthError,
@@ -34,9 +35,14 @@ const h = vi.hoisted(() => ({
   calls: [] as { name: string; args: unknown }[],
   authCalls: [] as { args: unknown }[],
   invokeCalls: [] as { name: string; body: unknown }[],
+  settingsTarget: {
+    settingsUrl: 'https://proj.example/auth/v1/settings',
+    anonKey: 'anon-key',
+  } as { settingsUrl: string; anonKey: string } | null,
 }))
 
 vi.mock('../../lib/supabase', () => ({
+  authSettingsTarget: () => h.settingsTarget,
   db: () => ({
     rpc: (name: string, args: unknown) => {
       h.calls.push({ name, args })
@@ -289,9 +295,101 @@ describe('validateEmailField — فحص حقل البريد في نماذج ال
   })
 })
 
-describe('signInWithGoogle — بدء تحويل OAuth (3A-931)', () => {
-  it('يستدعي signInWithOAuth بمزود google ورجوع /login على نفس الأصل', async () => {
+describe('googleEnabledFromSettings — تفسير إعدادات GoTrue (بوابة جوجل)', () => {
+  it('external.google === true صراحةً = متاح', () => {
+    expect(googleEnabledFromSettings({ external: { google: true } })).toBe(true)
+  })
+  it('google false أو غائب أو بقيمة غير boolean = غير متاح', () => {
+    expect(googleEnabledFromSettings({ external: { google: false } })).toBe(false)
+    expect(googleEnabledFromSettings({ external: {} })).toBe(false)
+    expect(googleEnabledFromSettings({ external: { google: 'true' } })).toBe(false)
+  })
+  it('جسم فاسد أو بلا external = غير متاح (قفل آمن)', () => {
+    expect(googleEnabledFromSettings({})).toBe(false)
+    expect(googleEnabledFromSettings(null)).toBe(false)
+    expect(googleEnabledFromSettings('google')).toBe(false)
+    expect(googleEnabledFromSettings({ external: null })).toBe(false)
+  })
+})
+
+describe('probeGoogleProviderEnabled — فحص الإعداد الحي (بوابة جوجل)', () => {
+  beforeEach(() => {
+    h.settingsTarget = {
+      settingsUrl: 'https://proj.example/auth/v1/settings',
+      anonKey: 'anon-key',
+    }
+  })
+
+  function fetchReturning(body: unknown, ok = true) {
+    const mock = vi.fn(() => Promise.resolve({ ok, json: () => Promise.resolve(body) }))
+    return { mock, fetchFn: mock as unknown as typeof fetch }
+  }
+
+  it('يطلب /auth/v1/settings بمفتاح anon ويرجع true عند التفعيل', async () => {
+    const { mock, fetchFn } = fetchReturning({ external: { google: true } })
+    await expect(probeGoogleProviderEnabled(fetchFn)).resolves.toBe(true)
+    expect(mock.mock.calls.length).toBe(1)
+    const [url, init] = mock.mock.calls[0] as unknown as [
+      string,
+      { headers: Record<string, string> },
+    ]
+    expect(url).toBe('https://proj.example/auth/v1/settings')
+    expect(init.headers.apikey).toBe('anon-key')
+  })
+  it('مزود مطفأ في الإعدادات = false', async () => {
+    const { fetchFn } = fetchReturning({ external: { google: false } })
+    await expect(probeGoogleProviderEnabled(fetchFn)).resolves.toBe(false)
+  })
+  it('HTTP غير ناجح = false (قفل آمن)', async () => {
+    const { fetchFn } = fetchReturning({}, false)
+    await expect(probeGoogleProviderEnabled(fetchFn)).resolves.toBe(false)
+  })
+  it('فشل الشبكة = false (قفل آمن) بلا رمي', async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.reject(new Error('network down')),
+    ) as unknown as typeof fetch
+    await expect(probeGoogleProviderEnabled(fetchFn)).resolves.toBe(false)
+  })
+  it('JSON فاسد عند القراءة = false (قفل آمن)', async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.reject(new Error('bad json')) }),
+    ) as unknown as typeof fetch
+    await expect(probeGoogleProviderEnabled(fetchFn)).resolves.toBe(false)
+  })
+  it('بلا هدف إعدادات (وضع تجريبي) = false بلا أي طلب', async () => {
+    h.settingsTarget = null
+    const { mock, fetchFn } = fetchReturning({ external: { google: true } })
+    await expect(probeGoogleProviderEnabled(fetchFn)).resolves.toBe(false)
+    expect(mock.mock.calls.length).toBe(0)
+  })
+})
+
+describe('signInWithGoogle — بدء تحويل OAuth (3A-931) خلف بوابة الإعداد', () => {
+  // البوابة تخزّن نتيجتها على مستوى الوحدة: كل اختبار يستورد نسخة
+  // جديدة من api بعد resetModules فيتحكم في الفحص من الصفر.
+  beforeEach(() => {
+    vi.resetModules()
+    h.settingsTarget = {
+      settingsUrl: 'https://proj.example/auth/v1/settings',
+      anonKey: 'anon-key',
+    }
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubSettings(body: unknown, ok = true) {
+    const fetchFn = vi.fn(() =>
+      Promise.resolve({ ok, json: () => Promise.resolve(body) }),
+    )
+    vi.stubGlobal('fetch', fetchFn)
+    return fetchFn
+  }
+
+  it('مزود مفعّل: يستدعي signInWithOAuth بمزود google ورجوع /login على نفس الأصل', async () => {
+    stubSettings({ external: { google: true } })
     setAuth({ url: 'https://accounts.google.com/...' })
+    const { signInWithGoogle } = await import('./api')
     await signInWithGoogle()
     expect(h.authCalls).toEqual([
       {
@@ -302,12 +400,42 @@ describe('signInWithGoogle — بدء تحويل OAuth (3A-931)', () => {
       },
     ])
   })
-  it('مزود غير مفعّل على المشروع = رسالة «مش مفعّل لسه» المصممة، لا الخام', async () => {
+  it('نتيجة البوابة مخزّنة: محاولتان = فحص إعدادات واحد', async () => {
+    const fetchFn = stubSettings({ external: { google: true } })
+    setAuth({ url: 'https://accounts.google.com/...' })
+    const { signInWithGoogle } = await import('./api')
+    await signInWithGoogle()
+    await signInWithGoogle()
+    expect(fetchFn.mock.calls.length).toBe(1)
+    expect(h.authCalls.length).toBe(2)
+  })
+  it('مزود مطفأ في الإعدادات: رسالة «مش مفعّل لسه» المصممة وOAuth لا يُستدعى أبداً', async () => {
+    stubSettings({ external: { google: false } })
+    setAuth({ url: 'https://accounts.google.com/...' })
+    const { signInWithGoogle } = await import('./api')
+    await expect(signInWithGoogle()).rejects.toThrow(t('auth.errGoogleNotEnabled'))
+    expect(h.authCalls).toEqual([])
+  })
+  it('فشل فحص الإعدادات (شبكة): نفس الرسالة المصممة وOAuth لا يُستدعى أبداً', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('network down'))),
+    )
+    setAuth({ url: 'https://accounts.google.com/...' })
+    const { signInWithGoogle } = await import('./api')
+    await expect(signInWithGoogle()).rejects.toThrow(t('auth.errGoogleNotEnabled'))
+    expect(h.authCalls).toEqual([])
+  })
+  it('بوابة مفتوحة لكن OAuth يرفض «مزود غير مفعّل» (سباق إعداد): الرسالة المصممة نفسها', async () => {
+    stubSettings({ external: { google: true } })
     setAuth(null, { message: 'Unsupported provider: provider is not enabled' })
+    const { signInWithGoogle } = await import('./api')
     await expect(signInWithGoogle()).rejects.toThrow(t('auth.errGoogleNotEnabled'))
   })
-  it('خطأ آخر (شبكة) يمرّ بمترجم الأخطاء العام المهذب', async () => {
+  it('بوابة مفتوحة وخطأ آخر (شبكة) يمرّ بمترجم الأخطاء العام المهذب', async () => {
+    stubSettings({ external: { google: true } })
     setAuth(null, { message: 'Failed to fetch' })
+    const { signInWithGoogle } = await import('./api')
     await expect(signInWithGoogle()).rejects.toThrow(t('auth.authApiNetworkError'))
   })
 })

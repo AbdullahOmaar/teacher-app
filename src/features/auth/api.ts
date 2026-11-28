@@ -1,4 +1,4 @@
-import { db } from '../../lib/supabase'
+import { authSettingsTarget, db } from '../../lib/supabase'
 import { markStaleClient } from '../../lib/staleClient'
 import { t } from '../../i18n'
 import type { Tables, TeacherMemberRow, TeacherRow, TeacherSettingsRow } from '../../types/database'
@@ -248,6 +248,71 @@ export function isEmailUnconfirmed(
 }
 
 /**
+ * بوابة الدخول بجوجل (إصلاح العيب الحي — بلاغ المالك 2026-11-28):
+ * الزر موجود في الكود منذ 3A-931، لكن تفعيل المزود إعداد خادم
+ * منفصل؛ وبدء signInWithOAuth والمزود مطفأ يحوّل المتصفح إلى
+ * صفحة خطأ GoTrue الخام ({"code":400,"msg":"Unsupported
+ * provider..."}) بلا أي رسالة مصممة — خرق مباشر لقاعدة «لا خطأ
+ * خام». البوابة تقرأ إعداد المشروع نفسه من /auth/v1/settings قبل
+ * أي تحويل: جوجل مفعّل صراحةً (external.google === true) = الباب
+ * مفتوح، وأي شيء آخر — مطفأ، رد غير سليم، فشل شبكة، مهلة — =
+ * الباب مقفول (fail-closed) ويرى المستخدم رسالة
+ * errGoogleNotEnabled المصممة. ولأن المصدر إعداد الخادم نفسه
+ * تشفى البوابة ذاتياً: لحظة تفعيل المزود على المشروع يعمل الزر
+ * بلا إعادة نشر ولا قلب علم يدوي.
+ */
+const GOOGLE_SETTINGS_TIMEOUT_MS = 4000
+
+/** تفسير جسم إعدادات GoTrue: جوجل متاح فقط بقول صريح true */
+export function googleEnabledFromSettings(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false
+  const external = (body as { external?: unknown }).external
+  if (typeof external !== 'object' || external === null) return false
+  return (external as { google?: unknown }).google === true
+}
+
+/**
+ * فحص حي واحد لإتاحة الدخول بجوجل — true فقط بإثبات صريح من
+ * إعدادات المشروع. كل فشل (لا بيئة، HTTP غير ناجح، JSON فاسد،
+ * شبكة/مهلة) مصيره المعلن false: القفل الآمن لا التخمين المفتوح.
+ */
+export async function probeGoogleProviderEnabled(
+  fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  const target = authSettingsTarget()
+  if (!target) return false
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), GOOGLE_SETTINGS_TIMEOUT_MS)
+  const probeHeaders: Record<string, string> = {}
+  probeHeaders['apikey'] = target.anonKey
+  try {
+    const res = await fetchFn(target.settingsUrl, {
+      headers: probeHeaders,
+      signal: controller.signal,
+    })
+    if (!res.ok) return false
+    return googleEnabledFromSettings(await res.json())
+  } catch {
+    // مصير واضح: فشل الفحص = «غير متاح» فيُعرض التصميم المهذب —
+    // لا ابتلاع صامت، ولا زر يرمي بالمستخدم إلى صفحة خام.
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+let googleGatePromise: Promise<boolean> | null = null
+
+/**
+ * نتيجة البوابة مخزّنة لعمر الصفحة (فحص واحد عند أول حاجة):
+ * النتيجة نفسها تحكم زر الواجهة ومسار بدء التحويل معاً.
+ */
+export function googleProviderEnabled(): Promise<boolean> {
+  googleGatePromise ??= probeGoogleProviderEnabled()
+  return googleGatePromise
+}
+
+/**
  * الدخول بجوجل (3A-931 — قرار مالك 2026-11-28): زر واحد للدخول
  * والتسجيل معاً عبر Supabase OAuth. signInWithOAuth يحوّل المتصفح
  * لجوجل، والرجوع يهبط على /login بنفس الأصل (ضمن uri_allow_list)
@@ -255,10 +320,14 @@ export function isEmailUnconfirmed(
  * فلا مسار مصادقة موازٍ إطلاقاً: مستخدم جوجل الجديد يمرّ بنفس
  * حلّ الهوية (useCurrentTeacher) ويسقط لنفس شاشة إكمال الحساب
  * (Onboarding) عند غياب ملف المدرس، كمسجّل الإيميل تماماً.
- * فشل بدء التحويل (مزود غير مفعّل على المشروع) يُترجم في
- * translateAuthError لرسالة مصممة — انظر errGoogleNotEnabled.
+ * بوابة الإعداد فوق تسبق التحويل دائماً؛ وفشل بدء التحويل رغم
+ * بوابة مفتوحة (سباق إعداد/شبكة) يُترجم في translateAuthError
+ * لرسالة مصممة — انظر errGoogleNotEnabled.
  */
 export async function signInWithGoogle(): Promise<void> {
+  if (!(await googleProviderEnabled())) {
+    throw new Error(t('auth.errGoogleNotEnabled'))
+  }
   const { error } = await db().auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: `${window.location.origin}/login` },

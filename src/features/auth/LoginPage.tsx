@@ -28,6 +28,7 @@ import {
   validateEmailField,
 } from './api'
 import { CodeEntry } from './CodeEntry'
+import { useGoogleProviderGate } from './hooks'
 import { t } from '../../i18n'
 import { WHATSAPP_OTP_ENABLED } from '../../lib/phone'
 import { PhoneAuth } from './PhoneAuth'
@@ -122,6 +123,11 @@ export function LoginPage() {
   const [showCodeCta, setShowCodeCta] = useState(false)
   const [demoBusy, setDemoBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
+  // بوابة إعداد الدخول بجوجل (إصلاح العيب الحي 2026-11-28): الزر
+  // لا يعمل إلا بإثبات تفعيل المزود من إعداد المشروع الحي نفسه —
+  // قبل الحسم أو عند غيابه يبقى معطّلاً، وعند غيابه تظهر الرسالة
+  // المصممة تحت الزر، فلا يصل المستخدم لصفحة خطأ خام أبداً.
+  const googleGate = useGoogleProviderGate()
   // خطأ رجوع OAuth (3A-931) يُقرأ تهيئةً كسولة من الرابط نفسه:
   // إلغاء عند جوجل أو فشل المزوّد يرجع إلى /login حاملاً معاملات
   // خطأ في الاستعلام أو المقطع، فتكون الرسالة المصممة هي حالة
@@ -707,12 +713,17 @@ export function LoginPage() {
                 variant="ghost"
                 type="button"
                 onClick={handleGoogle}
-                disabled={googleBusy || busy || demoBusy || !configured}
+                disabled={googleBusy || busy || demoBusy || !configured || googleGate !== 'enabled'}
                 aria-busy={googleBusy}
               >
                 {googleBusy ? <Loader2 size={18} className="animate-spin" /> : <GoogleMark />}
                 {googleBusy ? t('auth.googleRedirecting') : t('auth.googleCta')}
               </Button>
+              {googleGate === 'unavailable' && (
+                <p className="text-muted text-[12px] mt-2 mb-0 text-center">
+                  {t('auth.errGoogleNotEnabled')}
+                </p>
+              )}
             </>
           )}
 

@@ -31,3 +31,22 @@ export function db(): SupabaseClient<Database> {
   if (!supabase) throw new Error(t('common.supabaseNotConnected'))
   return supabase
 }
+
+/**
+ * هدف فحص إعدادات Auth العامة (GoTrue ‏/auth/v1/settings): رابط
+ * الإعدادات ومفتاح anon معاً، أو null في الوضع التجريبي (بلا بيئة).
+ * مصدر بوابات المزودين (بوابة الدخول بجوجل في features/auth) التي
+ * تقرأ إعداد المشروع الحي نفسه بدل تخمين الإتاحة من الكود.
+ */
+export interface AuthSettingsTarget {
+  settingsUrl: string
+  anonKey: string
+}
+
+export function authSettingsTarget(): AuthSettingsTarget | null {
+  if (!isSupabaseConfigured) return null
+  return {
+    settingsUrl: `${supabaseUrl as string}/auth/v1/settings`,
+    anonKey: supabaseAnonKey as string,
+  }
+}
