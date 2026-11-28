@@ -19,6 +19,7 @@ import {
   Palette,
   Pencil,
   Printer,
+  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   UserRound,
@@ -36,6 +37,7 @@ import { t } from '../../i18n'
 import { THEME_MODES } from './api'
 import { EmailConfirmCard } from './EmailConfirmCard'
 import { useTeacherSettings } from './hooks'
+import { useIsPlatformAdmin } from '../platform-admin/hooks'
 import { useManagedCentre } from './useManagedCentre'
 import { useDbThemeSync } from './pages/payload'
 
@@ -59,6 +61,11 @@ interface IndexGroup {
  * شروط ظهور الصفوف هي نفس شروط ظهور الأقسام في الصفحة المجمّعة
  * قديماً حرفياً، وقيم الصفوف (المظهر الحالي/السنتر النشط) قيم
  * حقيقية مقروءة من بيانات التطبيق كما هي الآن.
+ * استثناء واحد بأمر مالك مباشر (2026-11-28 — 3A-950): مجموعة
+ * «لوحة أدمن المنصة» في أول الفهرس بصفّ «إدارة المنصة» ← ‎/admin‎ —
+ * لا تُرسم إلا لمن ثبتت صفة أدمن المنصة عنده بنفس فحص بوابة
+ * ‎/admin‎ نفسه (useIsPlatformAdmin ← my_platform_admin)؛ أثناء
+ * الفحص أو عند النفي/الفشل لا أثر لها في الواجهة إطلاقاً.
  */
 export function SettingsPage() {
   const { user, signOut } = useAuth()
@@ -75,6 +82,12 @@ export function SettingsPage() {
     isOwnerWorkspace,
   } = useManagedCentre()
   const settingsQ = useTeacherSettings(managedCentreId || undefined, Boolean(managedCentre))
+  // فحص أدمن المنصة (3A-950): نفس خطاف بوابة /admin حرفياً — يعيد
+  // استخدام نفس استعلام الكاش (PLATFORM_ADMIN/is-admin) فلا نداء
+  // RPC إضافي. لا يُرسم صف الدخول إلا عند data === true؛ أثناء
+  // التحميل (data غائبة) أو النفي أو فشل الفحص يبقى غائباً تماماً.
+  const adminQ = useIsPlatformAdmin(Boolean(user))
+  const isPlatformAdmin = adminQ.data === true
   const [signingOut, setSigningOut] = useState(false)
 
   // مزامنة الثيم من القاعدة عند زيارة الإعدادات (3A-384) — بقيت هنا
@@ -95,6 +108,18 @@ export function SettingsPage() {
   const activeCentreName = teacher.teacher?.display_name?.trim() || undefined
 
   const groups: IndexGroup[] = [
+    // مجموعة المنصة (3A-950): موجودة في المصفوفة فقط عند ثبوت صفة
+    // الأدمن — لغير الأدمن لا تدخل المصفوفة أصلاً فلا تُرسم بأي شكل.
+    ...(isPlatformAdmin
+      ? [
+          {
+            title: t('platformAdmin.pageTitle'),
+            rows: [
+              { path: '/admin', label: t('settings.platformAdminEntry'), icon: ShieldCheck },
+            ],
+          },
+        ]
+      : []),
     {
       title: t('settings.groupAccountTeam'),
       rows: [

@@ -33,6 +33,10 @@ export const settings = {
   groupAccountTeam: 'الحساب والفريق',
   groupAppAppearance: 'التطبيق والمظهر',
   groupDataSupport: 'البيانات والدعم',
+  /** نقطة دخول «إدارة المنصة» في فهرس الإعدادات (أمر مالك مباشر
+   * 2026-11-28 — 3A-950): صفّ لا يُرسم إلا لمن ثبتت صفة أدمن المنصة
+   * عنده عبر my_platform_admin؛ لغيره غائب من الواجهة تماماً */
+  platformAdminEntry: 'إدارة المنصة',
   subOwnerOnlyTitle: 'للمالك فقط',
   subOwnerOnlyBody: 'الصفحة دي من إعدادات المالك، وبتظهر لمالك السنتر بس.',
   mascotTitle: 'دُفّي — مساعدك الصغير في التطبيق',
