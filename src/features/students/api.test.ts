@@ -3,9 +3,12 @@ import {
   createStudentWithEnrollments,
   fetchStudentsCount,
   findFullGroupForRestore,
+  importStudentsBulk,
   isGroupFull,
+  mapBulkImportRowError,
   updateStudent,
   validateStudentPhones,
+  type BulkImportRow,
 } from './api'
 import { t } from '../../i18n'
 import type { StudentInput } from '../../types/database'
@@ -13,6 +16,7 @@ import type { StudentInput } from '../../types/database'
 const h = vi.hoisted(() => ({
   rpcResult: { data: null as unknown, error: null as unknown },
   rpcCalls: [] as { name: string; args: unknown }[],
+  bulkQueue: [] as { data: unknown; error: unknown }[],
   eqCalls: [] as [string, unknown][],
   singleResult: { data: null as unknown, error: null as unknown },
   countResult: 0 as number | null,
@@ -25,6 +29,9 @@ vi.mock('../../lib/supabase', () => ({
     rpc: (name: string, args: unknown) => {
       h.rpcCalls.push({ name, args })
       if (name === 'check_usage_limit') return Promise.resolve({ data: null, error: null })
+      if (name === 'import_students_bulk' && h.bulkQueue.length > 0) {
+        return Promise.resolve(h.bulkQueue.shift())
+      }
       return Promise.resolve(h.rpcResult)
     },
     from: (_table: string) => {
@@ -55,6 +62,7 @@ vi.mock('../../lib/supabase', () => ({
 function resetMocks() {
   h.rpcResult = { data: null, error: null }
   h.rpcCalls = []
+  h.bulkQueue = []
   h.eqCalls = []
   h.singleResult = { data: null, error: null }
   h.countResult = 0
@@ -277,5 +285,134 @@ describe('fetchStudentsCount — عدّ الطلاب النشطين (3A-953)', (
     h.countResult = null
     const count = await fetchStudentsCount('t1')
     expect(count).toBe(0)
+  })
+})
+
+describe('importStudentsBulk — استيراد جماعي عبر 0088 (MR-D38)', () => {
+  const bulkRow = (n: number): BulkImportRow => ({
+    rowNumber: n,
+    student: { ...input, name: `طالب ${n}` },
+    enrollments: [{ group_id: 'g1', price_override: null, prepaid_sessions: null }],
+    publicCode: null,
+  })
+  const okResult = (n: number) => ({
+    row_number: n,
+    ok: true,
+    student_id: `s${n}`,
+    public_code: `C${n}`,
+    error: null,
+  })
+
+  it('120 صفاً = 3 نداءات RPC فقط (50/50/20) بترقيم صفوف محفوظ', async () => {
+    resetMocks()
+    const rows = Array.from({ length: 120 }, (_, i) => bulkRow(i + 1))
+    h.bulkQueue.push(
+      { data: { results: rows.slice(0, 50).map((r) => okResult(r.rowNumber)) }, error: null },
+      { data: { results: rows.slice(50, 100).map((r) => okResult(r.rowNumber)) }, error: null },
+      { data: { results: rows.slice(100).map((r) => okResult(r.rowNumber)) }, error: null },
+    )
+    const out = await importStudentsBulk('t1', rows)
+    expect(out).toHaveLength(120)
+    const bulkCalls = h.rpcCalls.filter((c) => c.name === 'import_students_bulk')
+    expect(bulkCalls).toHaveLength(3)
+    const chunkSizes = bulkCalls.map(
+      (c) => (c.args as { p_rows: unknown[] }).p_rows.length,
+    )
+    expect(chunkSizes).toEqual([50, 50, 20])
+    const firstRows = (bulkCalls[0].args as { p_rows: { row_number: number }[] }).p_rows
+    const lastRows = (bulkCalls[2].args as { p_rows: { row_number: number }[] }).p_rows
+    expect(firstRows[0].row_number).toBe(1)
+    expect(lastRows[19].row_number).toBe(120)
+  })
+
+  it('صف فاشل لا يوقف بقية الدفعة — النتائج 1:1 بالترتيب', async () => {
+    resetMocks()
+    const rows = [bulkRow(1), bulkRow(2), bulkRow(3)]
+    h.bulkQueue.push({
+      data: {
+        results: [
+          okResult(1),
+          { row_number: 2, ok: false, student_id: null, public_code: null, error: 'group_full:30' },
+          okResult(3),
+        ],
+      },
+      error: null,
+    })
+    const out = await importStudentsBulk('t1', rows)
+    expect(out.map((r) => r.ok)).toEqual([true, false, true])
+    expect(out[1].error).toBe('group_full:30')
+    expect(h.rpcCalls.filter((c) => c.name === 'import_students_bulk')).toHaveLength(1)
+  })
+
+  it('الدالة غائبة (PGRST202) — مسار رجوع صفاً صفاً بنفس النتائج', async () => {
+    resetMocks()
+    h.rpcResult = { data: null, error: { code: 'PGRST202', message: 'function does not exist' } }
+    h.singleResult = { data: studentJson, error: null }
+    const out = await importStudentsBulk('t1', [bulkRow(1), bulkRow(2)])
+    expect(out.map((r) => r.ok)).toEqual([true, true])
+    expect(h.insertRows).toHaveLength(2)
+    expect(h.upsertRows).toHaveLength(2)
+  })
+
+  it('فشل نداء مقطّع بعد نجاح سابقه — صفه فاشلة والسابق محفوظ', async () => {
+    resetMocks()
+    const rows = Array.from({ length: 60 }, (_, i) => bulkRow(i + 1))
+    h.bulkQueue.push(
+      { data: { results: rows.slice(0, 50).map((r) => okResult(r.rowNumber)) }, error: null },
+      { data: null, error: { code: 'XX000', message: 'boom' } },
+    )
+    const out = await importStudentsBulk('t1', rows)
+    expect(out.filter((r) => r.ok)).toHaveLength(50)
+    expect(out.filter((r) => !r.ok)).toHaveLength(10)
+    expect(out.slice(50).every((r) => r.error === 'boom')).toBe(true)
+  })
+
+  it('ردّ مشوّه من الدالة — المقطع فاشل برسالة عامة لا استثناء', async () => {
+    resetMocks()
+    h.bulkQueue.push({ data: { nope: true }, error: null })
+    const out = await importStudentsBulk('t1', [bulkRow(1)])
+    expect(out).toHaveLength(1)
+    expect(out[0].ok).toBe(false)
+    expect(out[0].error).toBe(t('students.importErrorFallback'))
+  })
+
+  it('دفعة فارغة = بلا أي نداء', async () => {
+    resetMocks()
+    const out = await importStudentsBulk('t1', [])
+    expect(out).toEqual([])
+    expect(h.rpcCalls).toHaveLength(0)
+  })
+})
+
+describe('mapBulkImportRowError — ترجمة علامات صف الدفعة', () => {
+  it('group_full بالسعة', () => {
+    expect(mapBulkImportRowError('group_full:30')).toBe(
+      t('students.enrollGroupFull', { capacity: 30 }),
+    )
+  })
+  it('group_archived بالاسم', () => {
+    expect(mapBulkImportRowError('group_archived:مجموعة أ')).toBe(
+      t('students.enrollGroupArchived', { name: 'مجموعة أ' }),
+    )
+  })
+  it('duplicate_code بالكود', () => {
+    expect(mapBulkImportRowError('duplicate_code', 'ABC12345')).toBe(
+      t('students.impReasonCodeExists', { code: 'ABC12345' }),
+    )
+  })
+  it('limit_reached برسالة الترقية', () => {
+    expect(mapBulkImportRowError('limit_reached:max_students')).toBe(
+      t('settings.usageLimitStudentsReached'),
+    )
+  })
+  it('هاتف غير صالح برسالة الهاتف', () => {
+    expect(mapBulkImportRowError('invalid phone')).toBe(t('students.formPhoneError'))
+  })
+  it('رسالة عربية جاهزة من مسار الرجوع تمر كما هي', () => {
+    expect(mapBulkImportRowError('المجموعة ممتلئة')).toBe('المجموعة ممتلئة')
+  })
+  it('بلا خطأ = null', () => {
+    expect(mapBulkImportRowError(null)).toBeNull()
+    expect(mapBulkImportRowError('')).toBeNull()
   })
 })

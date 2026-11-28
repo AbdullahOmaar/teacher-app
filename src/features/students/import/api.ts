@@ -1,17 +1,24 @@
 import type { StudentInput } from '../../../types/database'
-import { createStudentWithEnrollments } from '../api'
+import {
+  importStudentsBulk,
+  mapBulkImportRowError,
+  type BulkImportRow,
+} from '../api'
 import type { ClassifiedRow } from './logic'
 import { t } from '../../../i18n'
 
 /**
- * حفظ الاستيراد من الملف — إنشاء الطالب وتسجيله ذرياً عبر دالة 0082
- * (MR-D16): فشل تسجيل الصف يُفشل الصف كله — بلا طالب يتيم بلا مجموعة
- * (كسابقة حارس السعة/الأرشفة القديمة التي كانت تنشئ الطالب ثم ترفض
- * تسجيله). الاستثناء الوحيد الموثّق: إن حمل الصف كوداً غير مكرر،
- * يُمرَّر الكود للدالة صراحة (التريجر يحترم الكود المُمرَّر ولا يولّد
- * غيره إلا عند الفراغ) — حتى يتوافق التصدير ثم الاستيراد ذهاباً
- * وإياباً بلا فقدان أكواد.
- * فشل أي صف (إنشاء أو تسجيل) لا يوقف بقية الصفوف أبداً.
+ * حفظ الاستيراد من الملف — دفعة جماعية عبر دالة 0088 (MR-D38):
+ * 200 طالب = 4 طلبات (مقاطع 50 صفاً) بدل ≈1800 في المسار القديم
+ * (9–10 طلبات للطالب: فحص حد + RPC ‏0082 + — عند غيابها — مسار
+ * رجوع بخطوات). قبل تطبيق 0088 يرجع المسار القديم صفاً صفاً وحده
+ * (داخل importStudentsBulk). دلالات الصفوف بلا أي تغيير: فشل أي صف
+ * (إنشاء أو تسجيل) يفشل الصف وحده برسالة عربية ولا يوقف بقية الصفوف
+ * أبداً — وذريته (0082/MR-D16) محفوظة داخل الدالة الخادمية نفسها.
+ * الاستثناء الوحيد الموثّق: إن حمل الصف كوداً غير مكرر، يُمرَّر الكود
+ * للدالة صراحة (التريجر يحترم الكود المُمرَّر ولا يولّد غيره إلا عند
+ * الفراغ) — حتى يتوافق التصدير ثم الاستيراد ذهاباً وإياباً بلا فقدان
+ * أكواد.
  */
 
 export interface FileImportItem {
@@ -34,7 +41,8 @@ export async function importStudentsFromFile(
   groupId: string | null,
 ): Promise<FileImportResult> {
   const result: FileImportResult = { created: 0, enrolled: 0, skipped: 0, failed: 0, errors: [] }
-
+  const rows: BulkImportRow[] = []
+  const byRowNumber = new Map<number, ClassifiedRow>()
   for (const item of items) {
     const { row, status, price_override } = item.classified
     const shouldImport =
@@ -54,30 +62,54 @@ export async function importStudentsFromFile(
       level_note: row.level_note,
       paused: false,
     }
-    try {
-      // ذري (0082): فشل التسجيل يُفشل الصف كله — بلا طالب يتيم.
-      await createStudentWithEnrollments(
-        teacherId,
-        input,
-        groupId
-          ? [
-              {
-                group_id: groupId,
-                price_override,
-                prepaid_sessions: null,
-              },
-            ]
-          : [],
-        row.code,
-      )
-      result.created += 1
-      if (groupId) result.enrolled += 1
-    } catch (err) {
+    byRowNumber.set(row.rowNumber, item.classified)
+    rows.push({
+      rowNumber: row.rowNumber,
+      student: input,
+      enrollments: groupId
+        ? [
+            {
+              group_id: groupId,
+              price_override,
+              prepaid_sessions: null,
+            },
+          ]
+        : [],
+      publicCode: row.code,
+    })
+  }
+  const outcomes = await importStudentsBulk(teacherId, rows)
+  const seen = new Set<number>()
+  for (const outcome of outcomes) {
+    seen.add(outcome.row_number)
+    const classified = byRowNumber.get(outcome.row_number)
+    if (!outcome.ok) {
       result.failed += 1
+      const message = mapBulkImportRowError(outcome.error, classified?.row.code ?? null)
       result.errors.push(
-        t('students.impApiRowFailed', { row: row.rowNumber, name: row.name, message: err instanceof Error ? err.message : t('students.impApiAddFailed') }),
+        t('students.impApiRowFailed', {
+          row: outcome.row_number,
+          name: classified?.row.name ?? '',
+          message: message ?? t('students.impApiAddFailed'),
+        }),
       )
+      continue
     }
+    result.created += 1
+    if (groupId) result.enrolled += 1
+  }
+  // دفاعاً: أي صف بلا نتيجة في المخرجات يُحسب فاشلاً لا مفقوداً.
+  for (const row of rows) {
+    if (seen.has(row.rowNumber)) continue
+    const classified = byRowNumber.get(row.rowNumber)
+    result.failed += 1
+    result.errors.push(
+      t('students.impApiRowFailed', {
+        row: row.rowNumber,
+        name: classified?.row.name ?? '',
+        message: t('students.impApiAddFailed'),
+      }),
+    )
   }
   return result
 }

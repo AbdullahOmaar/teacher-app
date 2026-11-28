@@ -3686,6 +3686,13 @@ export type Database = {
           }
           Returns: Json
         }
+      import_students_bulk: {
+          Args: {
+            p_teacher_id: string
+            p_rows: Json
+          }
+          Returns: Json
+        }
       is_platform_admin: {
           Args: Record<PropertyKey, never>
           Returns: boolean
