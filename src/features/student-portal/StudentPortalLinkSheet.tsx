@@ -11,6 +11,7 @@ import {
   studentPortalLinkWaUrl,
   studentTokenStatus,
 } from './api'
+import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import {
   useCreateStudentPortalLink,
   useRevokeStudentPortalToken,
@@ -53,6 +54,10 @@ export function StudentPortalLinkSheet({
   const settingsQ = usePortalAccessSettings(teacherId)
   const updateSettings = useUpdatePortalAccessSettings(teacherId)
   const toast = useToast()
+  const teacher = useCurrentTeacher()
+  // توليد الرابط للمالك فقط (student_access_tokens بلا أي سياسة مساعد
+  // في RLS — نفس عائلة MR-D51): المساعد لا يرى زر التوليد أصلاً.
+  const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
   const [freshLink, setFreshLink] = useState<string | null>(null)
   const [freshDays, setFreshDays] = useState(STUDENT_PORTAL_TOKEN_TTL_DAYS)
   const [ttlChoice, setTtlChoice] = useState<number | null>(null)
@@ -120,37 +125,43 @@ export function StudentPortalLinkSheet({
         </div>
       )}
 
-      <Button
-        full
-        disabled={createLink.isPending}
-        onClick={() => {
-          setCopied(false)
-          createLink.mutate({ student, ttlDays }, {
-            onSuccess: (res) => {
-              setFreshLink(res.link)
-              setFreshDays(ttlDays)
-              // اختيار المدة يُحفظ افتراضياً للروابط الجاية (3A-385)
-              if (settingsQ.data && settingsQ.data.ttlDays !== ttlDays) {
-                updateSettings.mutate({ ...settingsQ.data, ttlDays })
-              }
-            },
-          })
-        }}
-      >
-        {createLink.isPending ? (
-          t('studentPortal.linkGenerating')
-        ) : hasActive ? (
-          <>
-            <RefreshCw size={20} />
-            {t('studentPortal.linkRegenerate')}
-          </>
-        ) : (
-          <>
-            <Link2 size={20} />
-            {t('studentPortal.linkGenerate')}
-          </>
-        )}
-      </Button>
+      {isOwner ? (
+        <Button
+          full
+          disabled={createLink.isPending}
+          onClick={() => {
+            setCopied(false)
+            createLink.mutate({ student, ttlDays }, {
+              onSuccess: (res) => {
+                setFreshLink(res.link)
+                setFreshDays(ttlDays)
+                // اختيار المدة يُحفظ افتراضياً للروابط الجاية (3A-385)
+                if (settingsQ.data && settingsQ.data.ttlDays !== ttlDays) {
+                  updateSettings.mutate({ ...settingsQ.data, ttlDays })
+                }
+              },
+            })
+          }}
+        >
+          {createLink.isPending ? (
+            t('studentPortal.linkGenerating')
+          ) : hasActive ? (
+            <>
+              <RefreshCw size={20} />
+              {t('studentPortal.linkRegenerate')}
+            </>
+          ) : (
+            <>
+              <Link2 size={20} />
+              {t('studentPortal.linkGenerate')}
+            </>
+          )}
+        </Button>
+      ) : (
+        <p className="rounded-xl border border-border bg-soft text-muted text-[13.5px] p-3 mb-3 mt-0">
+          {t('studentPortal.linkOwnerOnlyNote')}
+        </p>
+      )}
       {createLink.isError && (
         <p className="text-bad-text text-[13.5px] mt-2 mb-0">
           {createLink.error instanceof Error

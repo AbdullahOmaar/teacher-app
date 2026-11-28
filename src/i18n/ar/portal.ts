@@ -22,6 +22,8 @@ export const portal = {
   sheetRegenerateAction: 'توليد رابط جديد إضافي',
   sheetGenerateAction: 'توليد رابط ولي الأمر',
   sheetGenerateError: 'حصلت مشكلة في توليد الرابط',
+  sheetGenerateOwnerOnly: 'توليد رابط بوابة ولي الأمر للمالك فقط.',
+  sheetOwnerOnlyNote: 'توليد رابط بوابة ولي الأمر متاح لمالك السنتر فقط.',
   sheetTokensTitle: 'روابط الطالب',
   sheetLoadingTokens: 'بنحمّل الروابط…',
   sheetTokensError: 'ماقدرناش نحمّل الروابط',

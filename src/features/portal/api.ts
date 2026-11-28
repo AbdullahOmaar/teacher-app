@@ -8,6 +8,7 @@ import {
   createTokenLink,
   fetchPushStatus,
   fetchTokenRows,
+  isForbiddenDbError,
   normalizeOverviewHead,
   normalizeSections,
   num,
@@ -296,21 +297,29 @@ export async function createPortalLink(
   student: StudentRow,
   ttlDays: number,
 ): Promise<CreatedPortalLink> {
-  const guardian = await ensureGuardianAndLink(teacherId, student)
-  // دورة الحياة المشتركة (COD-3): رمز خام ← هاش ← انتهاء بمدة المدرس
-  // (3A-385) ← إبطال السابق ← إدراج — والفروق المحفوظة حرفياً هنا هي
-  // حلّ ولي الأمر + guardian_id وباني رابط بوابة ولي الأمر.
-  const { link, expiresAt } = await createTokenLink({
-    table: 'guardian_access_tokens',
-    teacherId,
-    studentId: student.id,
-    ttlDays,
-    extraInsert: { guardian_id: guardian.id },
-    buildLink: (rawToken) => buildPortalLink(window.location.origin, student.id, rawToken),
-    generateRawToken,
-    sha256Hex,
-  })
-  return { link, expiresAt, guardian }
+  try {
+    const guardian = await ensureGuardianAndLink(teacherId, student)
+    // دورة الحياة المشتركة (COD-3): رمز خام ← هاش ← انتهاء بمدة المدرس
+    // (3A-385) ← إبطال السابق ← إدراج — والفروق المحفوظة حرفياً هنا هي
+    // حلّ ولي الأمر + guardian_id وباني رابط بوابة ولي الأمر.
+    const { link, expiresAt } = await createTokenLink({
+      table: 'guardian_access_tokens',
+      teacherId,
+      studentId: student.id,
+      ttlDays,
+      extraInsert: { guardian_id: guardian.id },
+      buildLink: (rawToken) => buildPortalLink(window.location.origin, student.id, rawToken),
+      generateRawToken,
+      sha256Hex,
+    })
+    return { link, expiresAt, guardian }
+  } catch (error) {
+    // منع RLS (مساعد — guardians وguardian_access_tokens للمالك فقط):
+    // رسالة «للمالك فقط» بدل «حصلت مشكلة» المبهمة (MR-D51).
+    // باقي الأخطاء تمر كما هي (ومنها رسالة «لا رقم ولي أمر» المصممة).
+    if (isForbiddenDbError(error)) throw new Error(t('portal.sheetGenerateOwnerOnly'))
+    throw error
+  }
 }
 
 /**

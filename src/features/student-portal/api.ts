@@ -17,6 +17,7 @@ import {
   createTokenLink,
   fetchPushStatus,
   fetchTokenRows,
+  isForbiddenDbError,
   normalizeOverviewHead,
   normalizeSections,
   num,
@@ -81,19 +82,26 @@ export async function createStudentPortalLink(
   student: StudentRow,
   ttlDays: number,
 ): Promise<CreatedStudentPortalLink> {
-  // دورة الحياة المشتركة (COD-3) — الفرق المحفوظ حرفياً هنا هو باني
-  // رابط بوابة الطالب (التوكن وحده، بلا guardian_id)، والمدة بيد
-  // المدرس (3A-385).
-  const { link, expiresAt } = await createTokenLink({
-    table: 'student_access_tokens',
-    teacherId,
-    studentId: student.id,
-    ttlDays,
-    buildLink: (rawToken) => buildStudentPortalLink(window.location.origin, rawToken),
-    generateRawToken,
-    sha256Hex,
-  })
-  return { link, expiresAt }
+  try {
+    // دورة الحياة المشتركة (COD-3) — الفرق المحفوظ حرفياً هنا هو باني
+    // رابط بوابة الطالب (التوكن وحده، بلا guardian_id)، والمدة بيد
+    // المدرس (3A-385).
+    const { link, expiresAt } = await createTokenLink({
+      table: 'student_access_tokens',
+      teacherId,
+      studentId: student.id,
+      ttlDays,
+      buildLink: (rawToken) => buildStudentPortalLink(window.location.origin, rawToken),
+      generateRawToken,
+      sha256Hex,
+    })
+    return { link, expiresAt }
+  } catch (error) {
+    // نفس عائلة MR-D51: student_access_tokens للمالك فقط (student_tokens_owner_all)
+    // فتوليد المساعد يرجع 403 — رسالة «للمالك فقط» بدل «حصلت مشكلة».
+    if (isForbiddenDbError(error)) throw new Error(t('studentPortal.linkGenerateOwnerOnly'))
+    throw error
+  }
 }
 
 /**

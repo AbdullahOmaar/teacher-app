@@ -28,6 +28,21 @@ export const TOKEN_TTL_DAYS = 30
 export const TTL_PRESET_DAYS = [7, 30, 90, 180, 365] as const
 
 /**
+ * كشف خطأ منع قاعدة البيانات (RLS — 42501 / HTTP 403): كتابة رفضتها
+ * سياسة أمان (مثلاً مساعد يحاول الكتابة على جدول للمالك فقط — MR-D51:
+ * ‏POST على guardians يرجع 403). النص الخام لا يصل للمستخدم أبداً؛
+ * المستدعي يترجمه لرسالة مصممة («للمالك فقط»).
+ */
+export function isForbiddenDbError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const code = (error as { code?: unknown }).code
+  const status = (error as { status?: unknown }).status
+  const message = (error as { message?: unknown }).message
+  if (code === '42501' || status === 403) return true
+  return typeof message === 'string' && message.toLowerCase().includes('row-level security')
+}
+
+/**
  * ضبط مدة رابط قادمة من أي مصدر (إعداد محفوظ/اختيار واجهة) لعدد صحيح
  * بين 1 و365 يوماً — مطابق لفحص قاعدة البيانات في 0037 حرفياً؛ القيم
  * الفاسدة تسقط للافتراضي 30 بدل كسر توليد الرابط.

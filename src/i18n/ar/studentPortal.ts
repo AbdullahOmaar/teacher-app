@@ -22,6 +22,8 @@ export const studentPortal = {
   linkRegenerate: 'توليد رابط جديد إضافي',
   linkGenerate: 'توليد رابط بوابة الطالب',
   linkGenerateError: 'حصلت مشكلة في توليد الرابط',
+  linkGenerateOwnerOnly: 'توليد رابط بوابة الطالب للمالك فقط.',
+  linkOwnerOnlyNote: 'توليد رابط بوابة الطالب متاح لمالك السنتر فقط.',
   linkListTitle: 'روابط الطالب',
   linkLoading: 'بنحمّل الروابط…',
   linkLoadError: 'ماقدرناش نحمّل الروابط',
