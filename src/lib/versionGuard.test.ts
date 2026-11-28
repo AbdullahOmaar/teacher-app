@@ -3,12 +3,17 @@ import {
   cacheBustedUrl,
   decideVersionAction,
   forceClientUpdate,
+  markForceAttempted,
   runVersionGuard,
+  tryActivateWaitingServiceWorker,
   versionPairKey,
+  wasForceAttemptedFor,
+  VERSION_FORCE_MARK_KEY,
   VERSION_RELOAD_MARK_KEY,
 } from './versionGuard'
 import {
   getStaleClientSnapshot,
+  getUpdateFailedSnapshot,
   resetStaleClientForTests,
 } from './staleClient'
 
@@ -63,6 +68,31 @@ describe('cacheBustedUrl', () => {
   })
 })
 
+describe('علامة المحاولة القسرية (MR-D34)', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear()
+  })
+  it('تُسجَّل لبناء بعيد بعينه ولا تنطبق على غيره', () => {
+    expect(wasForceAttemptedFor('2026-11-26T00:00:00Z')).toBe(false)
+    markForceAttempted('2026-11-26T00:00:00Z')
+    expect(window.sessionStorage.getItem(VERSION_FORCE_MARK_KEY)).toBe('2026-11-26T00:00:00Z')
+    expect(wasForceAttemptedFor('2026-11-26T00:00:00Z')).toBe(true)
+    expect(wasForceAttemptedFor('2026-11-27T00:00:00Z')).toBe(false)
+  })
+})
+
+const REMOTE_BUILD = '2026-11-26T00:00:00Z'
+
+function stubRemoteFetch() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ buildTime: REMOTE_BUILD }),
+    })),
+  )
+}
+
 describe('forceClientUpdate — إجراء زر التحديث', () => {
   const deleted: string[] = []
   let unregistered = 0
@@ -70,6 +100,8 @@ describe('forceClientUpdate — إجراء زر التحديث', () => {
   beforeEach(() => {
     deleted.length = 0
     unregistered = 0
+    window.sessionStorage.clear()
+    stubRemoteFetch()
     Object.defineProperty(window, 'caches', {
       configurable: true,
       value: {
@@ -80,9 +112,26 @@ describe('forceClientUpdate — إجراء زر التحديث', () => {
         },
       },
     })
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'caches')
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+    vi.unstubAllGlobals()
+  })
+
+  function stubNoWaitingWorker() {
+    const registration = {
+      update: vi.fn(async () => {}),
+      waiting: null,
+      installing: null,
+      active: { state: 'activated' },
+      unregister: vi.fn(async () => true),
+    }
     Object.defineProperty(navigator, 'serviceWorker', {
       configurable: true,
       value: {
+        getRegistration: async () => registration,
         getRegistrations: async () => [
           {
             unregister: async () => {
@@ -97,16 +146,15 @@ describe('forceClientUpdate — إجراء زر التحديث', () => {
             },
           },
         ],
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       },
     })
-  })
+    return registration
+  }
 
-  afterEach(() => {
-    Reflect.deleteProperty(window, 'caches')
-    Reflect.deleteProperty(navigator, 'serviceWorker')
-  })
-
-  it('يمسح كل الكاشات ويلغي كل التسجيلات ثم يتنقل لرابط كاسر للكاش', async () => {
+  it('لا عامل منتظر → المسار النووي: يمسح كل الكاشات ويلغي كل التسجيلات ثم يتنقل لرابط كاسر للكاش', async () => {
+    stubNoWaitingWorker()
     const navigate = vi.fn()
     await forceClientUpdate(navigate)
     expect(deleted).toEqual(['shell-v1', 'shell-v2'])
@@ -114,6 +162,114 @@ describe('forceClientUpdate — إجراء زر التحديث', () => {
     expect(navigate).toHaveBeenCalledTimes(1)
     const target = new URL(navigate.mock.calls[0][0] as string)
     expect(target.searchParams.get('__v')).toBeTruthy()
+    // والمحاولة سُجّلت للبناء البعيد الحالي حتى يعرض الحارس المخرج عند بقاء القدم
+    expect(window.sessionStorage.getItem(VERSION_FORCE_MARK_KEY)).toBe(REMOTE_BUILD)
+  })
+
+  it('عامل منتظر → SKIP_WAITING وانتظار controllerchange ثم تنقّل — بلا مسح ولا إلغاء', async () => {
+    const waiting = {
+      state: 'installed',
+      postMessage: vi.fn(),
+      addEventListener: vi.fn(),
+    }
+    const registration = {
+      update: vi.fn(async () => {}),
+      waiting,
+      installing: null,
+      active: { state: 'activated' },
+      unregister: vi.fn(async () => true),
+    }
+    const changeHandlers = new Set<() => void>()
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: async () => registration,
+        getRegistrations: async () => [registration],
+        addEventListener: (_type: string, fn: () => void) => changeHandlers.add(fn),
+        removeEventListener: (_type: string, fn: () => void) => changeHandlers.delete(fn),
+      },
+    })
+    const navigate = vi.fn()
+    const pending = forceClientUpdate(navigate)
+    // اترك الحلقة الدقيقة تدور حتى تصل الرسالة للعامل المنتظر
+    await vi.waitFor(() => expect(waiting.postMessage).toHaveBeenCalledTimes(1))
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+    expect(navigate).not.toHaveBeenCalled()
+    for (const fn of changeHandlers) fn()
+    await pending
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(deleted).toEqual([])
+    expect(registration.unregister).not.toHaveBeenCalled()
+    expect(window.sessionStorage.getItem(VERSION_FORCE_MARK_KEY)).toBe(REMOTE_BUILD)
+  })
+
+  it('فشل فحص التحديث (update يرمي) → سقوط للمسار النووي', async () => {
+    const registration = {
+      update: vi.fn(async () => {
+        throw new Error('network')
+      }),
+      waiting: null,
+      installing: null,
+      active: { state: 'activated' },
+      unregister: vi.fn(async () => true),
+    }
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: async () => registration,
+        getRegistrations: async () => [
+          {
+            unregister: async () => {
+              unregistered += 1
+              return true
+            },
+          },
+        ],
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    })
+    const navigate = vi.fn()
+    await forceClientUpdate(navigate)
+    expect(unregistered).toBe(1)
+    expect(navigate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('tryActivateWaitingServiceWorker', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+  })
+
+  it('لا تسجيل → false فوراً', async () => {
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: async () => undefined,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    })
+    await expect(tryActivateWaitingServiceWorker(50)).resolves.toBe(false)
+  })
+
+  it('عامل منتظر لا يفعّل (لا controllerchange) → false بعد المهلة', async () => {
+    const waiting = { state: 'installed', postMessage: vi.fn(), addEventListener: vi.fn() }
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: async () => ({
+          update: async () => {},
+          waiting,
+          installing: null,
+          active: { state: 'activated' },
+        }),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    })
+    await expect(tryActivateWaitingServiceWorker(50)).resolves.toBe(false)
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
   })
 })
 
@@ -146,6 +302,25 @@ describe('runVersionGuard — رفع إشارة الألرت', () => {
     window.sessionStorage.setItem(VERSION_RELOAD_MARK_KEY, versionPairKey(LOCAL, REMOTE))
     await runVersionGuard()
     expect(getStaleClientSnapshot()).toBe(true)
+    expect(getUpdateFailedSnapshot()).toBe(false)
+  })
+
+  it('نفس الحالة + محاولة قسرية مسجلة لنفس البناء البعيد → يرفع «فشل التحديث» أيضاً (مخرج MR-D34)', async () => {
+    stubRemoteBuild(REMOTE)
+    window.sessionStorage.setItem(VERSION_RELOAD_MARK_KEY, versionPairKey(LOCAL, REMOTE))
+    window.sessionStorage.setItem(VERSION_FORCE_MARK_KEY, REMOTE)
+    await runVersionGuard()
+    expect(getStaleClientSnapshot()).toBe(true)
+    expect(getUpdateFailedSnapshot()).toBe(true)
+  })
+
+  it('محاولة قسرية لبناء بعيد آخر أقدم → إشارة فقط بلا «فشل تحديث»', async () => {
+    stubRemoteBuild(REMOTE)
+    window.sessionStorage.setItem(VERSION_RELOAD_MARK_KEY, versionPairKey(LOCAL, REMOTE))
+    window.sessionStorage.setItem(VERSION_FORCE_MARK_KEY, '2026-11-21T00:00:00Z')
+    await runVersionGuard()
+    expect(getStaleClientSnapshot()).toBe(true)
+    expect(getUpdateFailedSnapshot()).toBe(false)
   })
 
   it('نفس البناء → لا إشارة', async () => {

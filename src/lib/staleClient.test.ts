@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  dismissStaleClient,
   getStaleClientSnapshot,
+  getStaleDismissedSnapshot,
+  getUpdateFailedSnapshot,
   markStaleClient,
+  markUpdateFailed,
   resetStaleClientForTests,
   subscribeStaleClient,
 } from './staleClient'
@@ -36,5 +40,37 @@ describe('staleClient store', () => {
     markStaleClient()
     expect(onChange).not.toHaveBeenCalled()
     expect(getStaleClientSnapshot()).toBe(true)
+  })
+})
+
+describe('حالتا MR-D34 المرافقتان (فشل التحديث + المتابعة)', () => {
+  it('تبدآن منخفضتين، ورفع فشل التحديث يشعر المشتركين مرة واحدة', () => {
+    expect(getUpdateFailedSnapshot()).toBe(false)
+    expect(getStaleDismissedSnapshot()).toBe(false)
+    const onChange = vi.fn()
+    subscribeStaleClient(onChange)
+    markUpdateFailed()
+    markUpdateFailed()
+    expect(getUpdateFailedSnapshot()).toBe(true)
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('المتابعة تقلب لقطة الإخفاء وتشعر المشتركين مرة واحدة', () => {
+    const onChange = vi.fn()
+    subscribeStaleClient(onChange)
+    dismissStaleClient()
+    dismissStaleClient()
+    expect(getStaleDismissedSnapshot()).toBe(true)
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('التصفير التجريبي يعيد الحالات الثلاث كلها', () => {
+    markStaleClient()
+    markUpdateFailed()
+    dismissStaleClient()
+    resetStaleClientForTests()
+    expect(getStaleClientSnapshot()).toBe(false)
+    expect(getUpdateFailedSnapshot()).toBe(false)
+    expect(getStaleDismissedSnapshot()).toBe(false)
   })
 })
