@@ -55,8 +55,9 @@ const claimAttemptedFor = new Set<string>()
  * 2) عضويات teacher_members الفعّالة (مساعد عند مدرسين آخرين).
  *
  * اختيار النشط: معرّف محفوظ في lib/activeTeacher إن كان ما زال صالحاً
- * (سنتر يملكه أو عضوية فعّالة)، وإلا سقوط آمن: السنتر الأساسي
- * (id = uid) ثم أقدم سنتر مملوك ثم أول عضوية. مستخدم السنتر الواحد
+ * (سنتر يملكه أو عضوية فعّالة)، وإلا سقوط آمن: أول عضوية فعّالة
+ * (سيناريو 46 — المساعد يفتح على سنتر المالك افتراضياً)، ثم السنتر
+ * الأساسي (id = uid) ثم أقدم سنتر مملوك. مستخدم السنتر الواحد
  * يرى سلوك ما قبل 0016 حرفياً.
  * الهوكس كلها تعتمد على teacherId الناتج هنا — لا بيانات بلا جلسة.
  *
@@ -75,6 +76,64 @@ const claimAttemptedFor = new Set<string>()
  */
 const NEW_ACCOUNT_GRACE_MS = 45_000
 const GRACE_POLL_MS = 1_200
+
+export interface ActiveTeacherChoice<T, M> {
+  teacherId: string
+  /** ملف المدرس المضيف لا يُقرأ عند العمل كمساعد (RLS) — null حينها */
+  teacher: T | null
+  role: 'owner' | 'assistant'
+  /** العضوية الفعّالة عند الدور مساعد، وإلا null */
+  member: M | null
+}
+
+/**
+ * اختيار «السنتر النشط» — قاعدة خالصة بلا اعتماديات (تُختبر وحدها):
+ * 1) اختيار محفوظ صراحة (مبدّل مساحات العمل) ما زال صالحاً — سنتر
+ *    مملوك أو عضوية فعّالة — يفوز دائماً.
+ * 2) وإلا: أول عضوية فعّالة (مساحة عمل المالك) — المساعد المرتبط
+ *    بمدرّس يفتح افتراضياً على سنتر المالك لا على سنتره هو، حتى لو
+ *    كان له صف teachers خاص به (سيناريو 46: /students كانت تعرض
+ *    «0 نتيجة» لأن الحلّ كان يسقط على سنتر المساعد الفاضي).
+ * 3) وإلا: السنتر الأساسي المملوك (id = uid) ثم أقدم سنتر مملوك.
+ * 4) وإلا: null — لا سنتر ولا عضوية (شاشة إعداد الحساب).
+ * مستخدم السنتر الواحد بلا عضويات يرى سلوك ما قبل 0016 حرفياً.
+ */
+export function pickActiveTeacher<T extends { id: string }, M extends { teacher_id: string }>(
+  uid: string,
+  ownTeachers: T[],
+  memberships: M[],
+  activeTeacherId: string | null,
+): ActiveTeacherChoice<T, M> | null {
+  if (activeTeacherId) {
+    const ownActive = ownTeachers.find((t) => t.id === activeTeacherId)
+    if (ownActive) {
+      return { teacherId: ownActive.id, teacher: ownActive, role: 'owner', member: null }
+    }
+    const active = memberships.find((m) => m.teacher_id === activeTeacherId)
+    if (active) {
+      return { teacherId: active.teacher_id, teacher: null, role: 'assistant', member: active }
+    }
+    // اختيار محفوظ لم يعد صالحاً (سنتر حُذف/عضوية انتهت): سقوط آمن للأسفل
+  }
+
+  // لا اختيار محفوظ: عضوية فعّالة أولاً (سيناريو 46) ثم السنتر المملوك
+  const firstMembership = memberships[0]
+  if (firstMembership) {
+    return {
+      teacherId: firstMembership.teacher_id,
+      teacher: null,
+      role: 'assistant',
+      member: firstMembership,
+    }
+  }
+
+  const ownTeacher = ownTeachers.find((t) => t.id === uid) ?? ownTeachers[0] ?? null
+  if (ownTeacher) {
+    return { teacherId: ownTeacher.id, teacher: ownTeacher, role: 'owner', member: null }
+  }
+
+  return null
+}
 
 export function useCurrentTeacher(): TeacherResolution {
   const { user, loading: authLoading, configured } = useAuth()
@@ -168,62 +227,20 @@ export function useCurrentTeacher(): TeacherResolution {
       if (memErr) throw memErr
       const memberships = (memberRows ?? []).map(toMemberRow)
 
-      // مساحة عمل مختارة صراحة وما زالت صالحة
-      if (activeTeacherId) {
-        const ownActive = ownTeachers.find((t) => t.id === activeTeacherId)
-        if (ownActive) {
-          return {
-            teacherId: ownActive.id,
-            teacher: ownActive,
-            role: 'owner',
-            permissions: resolveActivePermissions('owner', undefined),
-            ownTeacher,
-            ownTeachers,
-            memberships,
-          }
-        }
-        const active = memberships.find((m) => m.teacher_id === activeTeacherId)
-        if (active) {
-          return {
-            teacherId: active.teacher_id,
-            teacher: null, // RLS لا تسمح بقراءة ملف المدرس المضيف
-            role: 'assistant',
-            permissions: resolveActivePermissions('assistant', active),
-            ownTeacher,
-            ownTeachers,
-            memberships,
-          }
-        }
-        // اختيار محفوظ لم يعد صالحاً (سنتر حُذف/عضوية انتهت): سقوط آمن للأسفل
+      // اختيار السنتر النشط — القاعدة الخالصة (pickActiveTeacher):
+      // اختيار محفوظ صالح أولاً، وإلا أول عضوية فعّالة (سيناريو 46)،
+      // وإلا السنتر المملوك. لا سنتر ولا عضوية = null (شاشة الإعداد).
+      const choice = pickActiveTeacher(uid, ownTeachers, memberships, activeTeacherId)
+      if (!choice) return null
+      return {
+        teacherId: choice.teacherId,
+        teacher: choice.teacher,
+        role: choice.role,
+        permissions: resolveActivePermissions(choice.role, choice.member),
+        ownTeacher,
+        ownTeachers,
+        memberships,
       }
-
-      if (ownTeacher) {
-        return {
-          teacherId: ownTeacher.id,
-          teacher: ownTeacher,
-          role: 'owner',
-          permissions: resolveActivePermissions('owner', undefined),
-          ownTeacher,
-          ownTeachers,
-          memberships,
-        }
-      }
-
-      // لا سنتر مملوك: أول عضوية فعّالة إن وُجدت
-      const first = memberships[0]
-      if (first) {
-        return {
-          teacherId: first.teacher_id,
-          teacher: null,
-          role: 'assistant',
-          permissions: resolveActivePermissions('assistant', first),
-          ownTeacher: null,
-          ownTeachers,
-          memberships,
-        }
-      }
-
-      return null
     },
   })
 
