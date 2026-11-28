@@ -145,6 +145,9 @@ export async function approveProof(
       amount: input.amount,
       method: input.method,
       paid_on: input.paidOn ?? todayStr(),
+      // مفتاح حتمي من الإثبات نفسه: إعادة الاعتماد بعد فشل شبكة تعيد
+      // الدفعة نفسها بدل مكرر — والمطالبة (claim) هي حارس الدبل الأول.
+      idempotencyKey: `proof:${proof.id}`,
     })
 
     const { data, error } = await db()

@@ -174,6 +174,7 @@ export const invoices = {
   apiDiscountDesc: 'خصم ({note})',
   apiDiscountFallback: 'خصم خاص',
   apiErrorPaymentAmount: 'مبلغ الدفعة لازم يكون أكبر من صفر',
+  apiErrorPaymentDateFuture: 'تاريخ الدفعة مش ممكن يكون في المستقبل — اختار تاريخ النهاردة أو قبله',
   apiErrorPaymentExceedsBalance: 'مبلغ الدفعة أكبر من المتبقي على الفاتورة (المتبقي {balance} ج)',
   apiReceiptLabel: 'إيصال {receiptNo}',
   apiErrorAdjustmentReason: 'سبب التسوية إلزامي',

@@ -146,7 +146,7 @@ export function useCreatePayment(teacherId: string) {
       input,
     }: {
       invoiceId: string
-      input: { amount: number; method: PaymentMethod; paid_on: string }
+      input: { amount: number; method: PaymentMethod; paid_on: string; idempotencyKey?: string }
     }) => createPayment(teacherId, invoiceId, input),
     onSuccess: invalidate,
   })

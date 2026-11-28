@@ -57,7 +57,7 @@ export {
   type BaseChargeInput,
   type BaseCharge,
 } from './apiGenerate'
-export { createPayment, voidPayment } from './apiPayments'
+export { createPayment, voidPayment, paymentInputError, newIdempotencyKey } from './apiPayments'
 export {
   fetchInvoiceMonthAttendance,
   applyAttendanceAdjustment,

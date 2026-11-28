@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Sheet } from '../../components/ui/Sheet'
 import { MessageCircle, Printer, ReceiptText } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -24,6 +24,8 @@ import {
   periodLabel,
   periodYm,
   receiptWaUrl,
+  newIdempotencyKey,
+  paymentInputError,
   type InvoiceListItem,
   type IssueResult,
 } from './api'
@@ -181,6 +183,14 @@ export function PaySheet({
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [paidOn, setPaidOn] = useState(() => todayStr())
   const pay = useCreatePayment(teacherId)
+  // مفتاح عدم تكرار واحد لكل فتح الشيت (MR-D12): إعادة الإرسال بعد
+  // انقطاع الشبكة تعيد الدفعة نفسها بدل مكرر؛ وإغلاق الشيت وإعادة فتحه
+  // محاولة جديدة بمفتاح جديد.
+  const [idempotencyKey] = useState(() => newIdempotencyKey())
+  const [formError, setFormError] = useState<string | null>(null)
+  // حارس إرسال ثانٍ (MR-D12): تعطيل الزر وحده لا يكفي — إرسال النموذج
+  // بمفتاح Enter أثناء حفظ معلّق يصل لـ onSubmit قبل إعادة التصيير.
+  const submittingRef = useRef(false)
 
   const amt = parseFloat(amount) || 0
 
@@ -211,9 +221,27 @@ export function PaySheet({
         id="pay-form"
         onSubmit={(e) => {
           e.preventDefault()
+          // الحارس قبل أي استدعاء: إرسال معلّق، أو مبلغ صفر/سالب، أو
+          // تاريخ مستقبلي — كلها برسالة عربية في مكانها (MR-D12/D13/D14).
+          if (pay.isPending || submittingRef.current) return
+          const validationError = paymentInputError(amt, paidOn, todayStr())
+          if (validationError) {
+            setFormError(validationError)
+            return
+          }
+          setFormError(null)
+          submittingRef.current = true
           pay.mutate(
-            { invoiceId: invoice.invoice_id, input: { amount: amt, method, paid_on: paidOn } },
-            { onSuccess: (p) => onPaid(p) },
+            {
+              invoiceId: invoice.invoice_id,
+              input: { amount: amt, method, paid_on: paidOn, idempotencyKey },
+            },
+            {
+              onSuccess: (p) => onPaid(p),
+              onSettled: () => {
+                submittingRef.current = false
+              },
+            },
           )
         }}
       >
@@ -261,6 +289,7 @@ export function PaySheet({
           <TextInput
             type="date"
             required
+            max={todayStr()}
             value={paidOn}
             onChange={(e) => setPaidOn(e.target.value)}
           />
@@ -270,6 +299,7 @@ export function PaySheet({
             {t('invoices.sheetPayOverWarn')}
           </p>
         )}
+        {formError && <FormError message={formError} />}
         {pay.isError && <FormError message={errText(pay.error)} />}
       </form>
     </Sheet>

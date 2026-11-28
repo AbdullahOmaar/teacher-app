@@ -5,4 +5,4 @@
 // ===========================================================================
 
 export const PAY_COLS =
-  'id, teacher_id, invoice_id, amount, method, paid_on, receipt_no, reverses_payment_id, voided, created_at'
+  'id, teacher_id, invoice_id, amount, method, paid_on, receipt_no, reverses_payment_id, voided, created_at, idempotency_key'
