@@ -192,6 +192,19 @@ export const students = {
   impReasonNameEmpty: 'الاسم فارغ — الاسم إلزامي',
   impReasonPriceInvalid: 'السعر الخاص «{price}» مش رقم صالح',
   impReasonPhoneInvalid: 'موبايل الطالب «{phone}» شكله غير صالح',
+  impReasonPhoneArabicDigits:
+    'موبايل الطالب «{phone}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)',
+  impReasonGuardianPhoneArabicDigits:
+    'موبايل ولي الأمر «{phone}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)',
+  impReasonPriceArabicDigits:
+    'السعر الخاص «{price}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)',
+  impReasonGuardianPhoneInvalid: 'موبايل ولي الأمر «{phone}» شكله غير صالح',
+  impReasonFormulaCell:
+    'الخلية «{value}» في عمود «{field}» بتبدأ بعلامة يساوي — دي صيغة مش قيمة؛ امسح العلامة أو اكتب النص نفسه',
+  importPlanLimitWarning:
+    'الاستيراد ده هيعدّي حد خطتك: عندك {used} من {limit} طالب، والاستيراد فيه {count} — أول {saveable} بس هيتحفظوا، والباقي هيفشل عند الحفظ.',
+  importPlanLimitReached:
+    'وصلت لحد خطتك: {used} من {limit} طالب — الاستيراد مش هيحفظ أي طالب جديد لحد ما تحذف أو ترقّي.',
   impReasonCodeExists: 'الكود {code} مستخدم لطالب موجود بالفعل',
   impReasonPhoneExists: 'موبايل الطالب {phone} مسجل لطالب موجود بالفعل',
   impReasonDupCodeInFile: 'مكرر داخل الملف — نفس كود الصف رقم {row}',

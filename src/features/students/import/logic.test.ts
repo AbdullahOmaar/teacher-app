@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyRows, type ParsedStudentRow } from './logic'
+import { classifyRows, planLimitWarning, type ParsedStudentRow } from './logic'
 import { t } from '../../../i18n'
 
 const row = (over: Partial<ParsedStudentRow> & { rowNumber: number }): ParsedStudentRow => ({
@@ -81,5 +81,157 @@ describe('classifyRows — كشف التكرار (3A-913)', () => {
       [],
     )
     expect(out.map((c) => c.status)).toEqual(['ready', 'ready'])
+  })
+})
+
+describe('classifyRows — أرقام عربية مرفوضة (MR-D19)', () => {
+  it('موبايل طالب بأرقام عربية مشرقية ⇒ error برسالة الأرقام العربية', () => {
+    const [c] = classifyRows(
+      [row({ rowNumber: 1, name: 'أحمد', phone: '٠١٠٠١٢٣٤٥٦٧' })],
+      [],
+    )
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(t('students.impReasonPhoneArabicDigits', { phone: '٠١٠٠١٢٣٤٥٦٧' }))
+  })
+  it('موبايل طالب بأرقام عربية ممتدة (۰-۹) ⇒ error برسالة الأرقام العربية', () => {
+    const [c] = classifyRows(
+      [row({ rowNumber: 1, name: 'أحمد', phone: '۰۱۰۰۱۲۳۴۵۶۷' })],
+      [],
+    )
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(t('students.impReasonPhoneArabicDigits', { phone: '۰۱۰۰۱۲۳۴۵۶۷' }))
+  })
+  it('موبايل ولي أمر بأرقام عربية ⇒ error برسالة ولي الأمر لا «جاهز»', () => {
+    const [c] = classifyRows(
+      [
+        row({
+          rowNumber: 1,
+          name: 'أحمد',
+          phone: '01001234567',
+          guardian_phone: '٠١١١٢٢٢٣٣٣٤',
+        }),
+      ],
+      [],
+    )
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(
+      t('students.impReasonGuardianPhoneArabicDigits', { phone: '٠١١١٢٢٢٣٣٣٤' }),
+    )
+  })
+  it('سعر خاص بأرقام عربية ⇒ error برسالة السعر', () => {
+    const [c] = classifyRows(
+      [row({ rowNumber: 1, name: 'أحمد', phone: '01001234567', price_raw: '١٠٠' })],
+      [],
+    )
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(t('students.impReasonPriceArabicDigits', { price: '١٠٠' }))
+  })
+  it('موبايل ولي أمر ASCII غير صالح ⇒ error برسالة ولي الأمر (لا «جاهز» ثم فشل عند الحفظ)', () => {
+    const [c] = classifyRows(
+      [
+        row({
+          rowNumber: 1,
+          name: 'أحمد',
+          phone: '01001234567',
+          guardian_phone: '123',
+        }),
+      ],
+      [],
+    )
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(t('students.impReasonGuardianPhoneInvalid', { phone: '123' }))
+  })
+  it('موبايل ولي أمر صالح ⇒ ready', () => {
+    const [c] = classifyRows(
+      [
+        row({
+          rowNumber: 1,
+          name: 'أحمد',
+          phone: '01001234567',
+          guardian_phone: '01112223334',
+        }),
+      ],
+      [],
+    )
+    expect(c.status).toBe('ready')
+  })
+})
+
+describe('classifyRows — خلايا الصيغ (MR-D19)', () => {
+  it('اسم =HYPERLINK ⇒ error لا «جاهز»', () => {
+    const [c] = classifyRows(
+      [
+        row({
+          rowNumber: 1,
+          name: '=HYPERLINK("http://x","أحمد")',
+          phone: '01001234567',
+        }),
+      ],
+      [],
+    )
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(
+      t('students.impReasonFormulaCell', {
+        field: t('students.impFieldName'),
+        value: '=HYPERLINK("http://x","أحمد")',
+      }),
+    )
+  })
+  it('صيغة في أي حقل (ولي الأمر/السعر) ⇒ error تسمّي الحقل', () => {
+    const [c] = classifyRows(
+      [
+        row({
+          rowNumber: 1,
+          name: 'أحمد',
+          phone: '01001234567',
+          guardian_name: '=SUM(A1:A2)',
+        }),
+      ],
+      [],
+    )
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(
+      t('students.impReasonFormulaCell', {
+        field: t('students.impFieldGuardianName'),
+        value: '=SUM(A1:A2)',
+      }),
+    )
+  })
+  it('علامة يساوي داخل النص (لا في أوله) ⇒ ready', () => {
+    const [c] = classifyRows(
+      [row({ rowNumber: 1, name: 'أحمد = محمد', phone: '01001234567' })],
+      [],
+    )
+    expect(c.status).toBe('ready')
+  })
+})
+
+describe('planLimitWarning — تحذير حد الخطة في المعاينة (MR-D19)', () => {
+  it('بلا حد (null) ⇒ بلا تحذير', () => {
+    expect(planLimitWarning(null, 40, 20)).toBeNull()
+  })
+  it('الاستيراد ضمن المتبقي ⇒ بلا تحذير', () => {
+    expect(planLimitWarning(50, 42, 5)).toBeNull()
+  })
+  it('الاستيراد يساوي المتبقي تماماً ⇒ بلا تحذير', () => {
+    expect(planLimitWarning(50, 42, 8)).toBeNull()
+  })
+  it('تجاوز الحد ⇒ exceeds بعدد القابل للحفظ', () => {
+    expect(planLimitWarning(50, 42, 10)).toEqual({
+      kind: 'exceeds',
+      used: 42,
+      limit: 50,
+      importCount: 10,
+      saveable: 8,
+    })
+  })
+  it('عند الحد أصلاً ⇒ reached', () => {
+    expect(planLimitWarning(50, 50, 3)).toEqual({ kind: 'reached', used: 50, limit: 50 })
+  })
+  it('فوق الحد أصلاً ⇒ reached', () => {
+    expect(planLimitWarning(50, 53, 3)).toEqual({ kind: 'reached', used: 53, limit: 50 })
+  })
+  it('صفر صفوف للاستيراد ⇒ بلا تحذير', () => {
+    expect(planLimitWarning(50, 50, 0)).toBeNull()
   })
 })
