@@ -418,7 +418,7 @@ export type ExcelAuditAction = 'allowlist_imported' | 'workspaces_exported'
  * الدالة غائبة حتى تطبيق 0066 عند بوابة التجميد، والتدقيق لا يجوز
  * أن يكسر مساراً ناجحاً أصلاً. الفشل يُبتلع بمصير موثق هنا
  * (لا إعادة رمي ولا رسالة للمستخدم)؛ نتيجة الفعل نفسها هي
- * مصدر الحقيقة — نفس نمط logMfaAudit / logDeviceAudit.
+ * مصدر الحقيقة — نفس نمط logDeviceAudit.
  */
 export async function logExcelAudit(
   action: ExcelAuditAction,

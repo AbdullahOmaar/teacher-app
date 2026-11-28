@@ -84,7 +84,6 @@ import {
 import type { TicketStatus } from '../support/api'
 import { ComingSoonCard, PanelSection } from './PanelSection'
 import { SystemStatusSection } from './SystemStatusSection'
-import { MfaSection } from './MfaScreens'
 import {
   buildTemplateEntitlements,
   isTemplateEntitlementsEmpty,
@@ -135,7 +134,6 @@ export function PlatformAdminPage() {
         <div className="xl:col-span-2 min-w-0"><NewDeviceBanner /></div>
         <div className="xl:col-span-2 min-w-0"><OverviewSection /></div>
         <div className="min-w-0"><SystemStatusSection /></div>
-        <div className="min-w-0"><MfaSection /></div>
         <div className="xl:col-span-2 min-w-0"><IndicatorsSection /></div>
         <div className="xl:col-span-2 min-w-0"><WorkspacesSection /></div>
         <div className="min-w-0"><TemplatesSection /></div>
