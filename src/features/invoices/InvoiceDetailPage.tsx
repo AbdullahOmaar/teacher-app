@@ -17,7 +17,7 @@ import { useGroup } from '../groups/hooks'
 import { SG } from '../students/hooks'
 import { PAYMENT_METHOD_LABELS, payStateOf, periodLabel } from './api'
 import { INV, useInvoice, useInvoiceLines, useInvoicePayments, useVoidPayment } from './hooks'
-import { AdjustSheet, PaySheet, ReceiptSheet } from './sheets'
+import { AdjustSheet, PaySheet, ReceiptSheet, VoidInvoiceSheet } from './sheets'
 import { t } from '../../i18n'
 
 /**
@@ -39,6 +39,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
 
   const [payOpen, setPayOpen] = useState(false)
   const [adjustOpen, setAdjustOpen] = useState(false)
+  const [voidInvOpen, setVoidInvOpen] = useState(false)
   const [receipt, setReceipt] = useState<{ payment: PaymentRow } | null>(null)
   const toast = useToast()
 
@@ -84,9 +85,9 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
   // الإجراء الأخير على العرض الكامل بدل خلية نصفية وحيدة معلّقة في
   // سطر أخير (3A-324: زر «إيصال» كان وحده بعرض جزئي)
   const actionCount =
-    1 + (invoice.balance > 0 ? 1 : 0) + (latestPayment ? 1 : 0) + (isAttendedGroup ? 1 : 0)
+    1 + (invoice.balance > 0 ? 1 : 0) + (latestPayment ? 1 : 0) + (isAttendedGroup && state !== 'voided' ? 1 : 0)
   const orphanSpan = actionCount % 2 === 1 ? 'col-span-2' : ''
-  const lastAction: 'adjust' | 'receipt' | 'pay' | 'file' = isAttendedGroup
+  const lastAction: 'adjust' | 'receipt' | 'pay' | 'file' = isAttendedGroup && state !== 'voided'
     ? 'adjust'
     : latestPayment
       ? 'receipt'
@@ -127,7 +128,11 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               ) : null}
             </div>
           </div>
-          {state === 'paid' ? (
+          {state === 'voided' ? (
+            <span className="shrink-0 text-[12px] font-bold bg-soft text-muted border border-muted/30 rounded-full px-2 py-0.5">
+              {t('invoices.detailInvoiceVoidedBadge')}
+            </span>
+          ) : state === 'paid' ? (
             <span className="shrink-0 text-[12px] font-bold bg-ok/10 text-ok-text border border-ok/30 rounded-full px-2 py-0.5">
               {t('common.paid')}
             </span>
@@ -234,7 +239,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               {t('invoices.receiptWord')}
             </Button>
           )}
-          {isAttendedGroup && (
+          {isAttendedGroup && state !== 'voided' && (
             <Button
               variant="ghost"
               size="sm"
@@ -325,6 +330,46 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
             )
           })}
         </Card>
+      )}
+
+      {/* إلغاء الفاتورة (MR-D29 — مهاجرة 0086): منطقة خطر أسفل سجل
+          الدفعات — الفاتورة لا تُحذف أبداً؛ الإلغاء يصفّرها ويبقيها
+          في الدفتر بسبب موثّق، والفاتورة عليها دفعات لا تُلغى حتى
+          تُعكَس دفعاتها أولاً */}
+      {state === 'voided' ? (
+        <Card className="rise-in mt-4" style={{ animationDelay: '100ms' }}>
+          <p className="text-muted text-[13.5px] mb-0">
+            {t('invoices.detailVoidInvoiceNote', { reason: invoice.void_reason ?? '—' })}
+          </p>
+        </Card>
+      ) : (
+        <Card className="rise-in mt-4" style={{ animationDelay: '100ms' }}>
+          {invoice.paid > 0 && (
+            <p className="text-bad-text text-[13.5px] font-semibold mt-0">
+              {t('invoices.detailVoidInvoiceBlockedPayments')}
+            </p>
+          )}
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={invoice.paid > 0}
+            onClick={() => setVoidInvOpen(true)}
+          >
+            {t('invoices.detailVoidInvoiceBtn')}
+          </Button>
+        </Card>
+      )}
+
+      {voidInvOpen && teacherId && (
+        <VoidInvoiceSheet
+          teacherId={teacherId}
+          invoice={invoice}
+          onClose={() => setVoidInvOpen(false)}
+          onDone={(msg) => {
+            setVoidInvOpen(false)
+            toast(msg)
+          }}
+        />
       )}
 
       {payOpen && teacherId && (

@@ -262,6 +262,7 @@ export const EVENT_TYPE_LABELS: Record<ActivityEventType, string> = {
   payment_created: t('activity.event.payment_created'),
   payment_voided: t('activity.event.payment_voided'),
   invoice_created: t('activity.event.invoice_created'),
+  invoice_voided: t('activity.event.invoice_voided'),
   invoices_generated: t('activity.event.invoices_generated'),
   attendance_saved: t('activity.event.attendance_saved'),
   member_invited: t('activity.event.member_invited'),

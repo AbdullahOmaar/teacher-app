@@ -15,7 +15,7 @@ import { PAY_COLS } from './apiShared'
 const INVOICE_COLS = 'id, teacher_id, student_id, group_id, period_month, created_at'
 const LINE_COLS = 'id, teacher_id, invoice_id, line_type, description, amount, reason, created_at'
 const BALANCE_COLS =
-  'invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid'
+  'invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid, status, voided_at, void_reason'
 
 export interface InvoiceListItem extends InvoiceBalanceRow {
   created_at: string
@@ -35,6 +35,11 @@ function toBalance(row: Record<string, unknown>): InvoiceBalanceRow {
     paid: Number(row.paid) || 0,
     balance: Number(row.balance) || 0,
     is_paid: Boolean(row.is_paid),
+    // status يأتي من الـview (0086)؛ صفوف قديمة/مخزَّنة بلا العمود
+    // تُعامل كصادرة — لا فاتورة ملغاة صامتة أبداً.
+    status: typeof row.status === 'string' ? row.status : 'issued',
+    voided_at: typeof row.voided_at === 'string' ? row.voided_at : null,
+    void_reason: typeof row.void_reason === 'string' ? row.void_reason : null,
   }
 }
 
@@ -74,6 +79,9 @@ function toListItem(row: InvoiceJoinRow, balances: Map<string, InvoiceBalanceRow
     paid: 0,
     balance: 0,
     is_paid: true,
+    status: 'issued',
+    voided_at: null,
+    void_reason: null,
   }
   return {
     ...b,

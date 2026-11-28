@@ -485,6 +485,11 @@ export function StudentDetailPage({ studentId }: { studentId?: string } = {}) {
             : [
                 t('students.detailArchiveLine1', { name: student.name }),
                 t('students.detailArchiveLine2'),
+                // (MR-D31): الرصيد المفتوح يبقى مستحقاً بالأرشفة — التحذير
+                // يظهر بالمبلغ صراحة، لا يتغير أي مجموع.
+                ...(balance > 0
+                  ? [t('students.detailArchiveBalanceLine', { amount: formatMoney(balance) })]
+                  : []),
                 t('students.detailArchiveLine3'),
               ]
         }

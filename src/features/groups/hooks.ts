@@ -13,6 +13,7 @@ import {
   createGroup,
   deleteGroup,
   deleteWaitlistEntry,
+  fetchActiveEnrollmentCounts,
   fetchGroup,
   fetchGroupFootprint,
   fetchGroupRoster,
@@ -43,6 +44,15 @@ export function useGroupRoster(teacherId: string | undefined, groupId: string | 
     queryKey: [SG, 'group-roster', teacherId, groupId],
     enabled: Boolean(teacherId && groupId),
     queryFn: () => fetchGroupRoster(teacherId!, groupId!),
+  })
+}
+
+/** عدّاد الطلاب النشطين لكل مجموعة (MR-D32) — لبطاقات القائمة */
+export function useActiveEnrollmentCounts(teacherId: string | undefined) {
+  return useQuery({
+    queryKey: [SG, 'groups', 'active-counts', teacherId],
+    enabled: Boolean(teacherId),
+    queryFn: () => fetchActiveEnrollmentCounts(teacherId!),
   })
 }
 

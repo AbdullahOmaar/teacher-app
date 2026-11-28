@@ -131,12 +131,25 @@ export async function generateInvoices(
   if (enrErr) throw enrErr
   const enrollments = enrData ?? []
 
-  // الفحص المسبق لمنع التكرار: فواتير الفترة القائمة
-  const { data: existing, error: exErr } = await supa
+  // الفحص المسبق لمنع التكرار: فواتير الفترة القائمة — الملغاة (0086)
+  // لا تحجب إعادة الإصدار. على قاعدة بلا عمود status بعدُ (قبل تطبيق
+  // 0086) يُعاد الفحص بلا الفلتر — فالملغاة تُعامل كقائمة (سلوك قديم
+  // آمن)، وإعادة الإصدار بعد الإلغاء تعمل فقط بعد تطبيق المهاجرة
+  // (مؤشرها الجزئي هو ما يسمح بالإدراج أصلاً).
+  const existingQuery = supa
     .from('invoices')
     .select('student_id, group_id')
     .eq('teacher_id', teacherId)
     .eq('period_month', period)
+    .neq('status', 'voided')
+  let { data: existing, error: exErr } = await existingQuery
+  if (exErr && (exErr as { code?: string }).code === 'PGRST204') {
+    ;({ data: existing, error: exErr } = await supa
+      .from('invoices')
+      .select('student_id, group_id')
+      .eq('teacher_id', teacherId)
+      .eq('period_month', period))
+  }
   if (exErr) throw exErr
   const existingKeys = new Set(
     ((existing ?? []) as { student_id: string; group_id: string }[]).map(

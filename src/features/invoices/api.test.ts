@@ -39,6 +39,11 @@ describe('payStateOf — حالة سداد الفاتورة', () => {
     expect(payStateOf({ total: 300, paid: 100, balance: 200 })).toBe('partial')
     expect(payStateOf({ total: 300, paid: 0, balance: 300 })).toBe('due')
   })
+  it('ملغاة (0086) = حالة مستقلة — ولو رصيدها صفر في الـview', () => {
+    expect(payStateOf({ total: 0, paid: 0, balance: 0, status: 'voided' })).toBe('voided')
+    expect(payStateOf({ total: 300, paid: 0, balance: 300, status: 'voided' })).toBe('voided')
+    expect(payStateOf({ total: 300, paid: 0, balance: 300, status: 'issued' })).toBe('due')
+  })
 })
 
 describe('تسميات الفترة', () => {
@@ -150,6 +155,9 @@ describe('splitArrears — تقسيم متأخرات الرئيسية (M4 — 3A
     paid: 300 - balance,
     balance,
     is_paid: balance <= 0,
+    status: 'issued',
+    voided_at: null,
+    void_reason: null,
   })
 
   it('يقسّم على حدّ الشهر: فترة الشهر الحالي مستحقة، والأقدم متأخرة', () => {
@@ -217,6 +225,9 @@ const invItem = (over: Partial<InvoiceListItem>): InvoiceListItem => ({
   paid: 0,
   balance: 300,
   is_paid: false,
+  status: 'issued',
+  voided_at: null,
+  void_reason: null,
   created_at: '2026-11-01T00:00:00Z',
   student_name: 'أحمد سمير',
   student_code: 'ST-1',
@@ -346,17 +357,27 @@ describe('filterInvoiceList — شهر ∩ حالة ∩ بحث', () => {
     }),
     invItem({ invoice_id: 'oct-partial', period_month: '2026-10-01', balance: 100, paid: 200 }),
     invItem({ invoice_id: 'sep-due', period_month: '2026-09-01', balance: 250, paid: 0 }),
+    invItem({
+      invoice_id: 'nov-voided',
+      period_month: '2026-11-01',
+      total: 0,
+      balance: 0,
+      paid: 0,
+      is_paid: true,
+      status: 'voided',
+      void_reason: 'أُصدرت بالخطأ',
+    }),
   ]
   const ids = (list: InvoiceListItem[]) => list.map((i) => i.invoice_id)
   it('شهر محدد: فواتيره فقط', () => {
     expect(
       ids(filterInvoiceList(rows, { month: '2026-11-01', status: 'all', query: '' })),
-    ).toEqual(['nov-due', 'nov-paid'])
+    ).toEqual(['nov-due', 'nov-paid', 'nov-voided'])
   })
   it('«كل الشهور»: لا قيد على الفترة', () => {
     expect(
       ids(filterInvoiceList(rows, { month: INVOICE_MONTH_ALL, status: 'all', query: '' })),
-    ).toEqual(['nov-due', 'nov-paid', 'oct-partial', 'sep-due'])
+    ).toEqual(['nov-due', 'nov-paid', 'oct-partial', 'sep-due', 'nov-voided'])
   })
   it('شهر ∩ حالة: مسددة نوفمبر فقط', () => {
     expect(
@@ -381,5 +402,13 @@ describe('filterInvoiceList — شهر ∩ حالة ∩ بحث', () => {
     expect(
       ids(filterInvoiceList(rows, { month: INVOICE_MONTH_ALL, status: 'all', query: 'أكتوبر' })),
     ).toEqual(['oct-partial'])
+  })
+  it('ملغاة (0086): رقيقتها تعزلها، ورصيدها الصفر لا يحسبها مسددة', () => {
+    expect(
+      ids(filterInvoiceList(rows, { month: INVOICE_MONTH_ALL, status: 'voided', query: '' })),
+    ).toEqual(['nov-voided'])
+    expect(
+      ids(filterInvoiceList(rows, { month: INVOICE_MONTH_ALL, status: 'paid', query: '' })),
+    ).toEqual(['nov-paid'])
   })
 })

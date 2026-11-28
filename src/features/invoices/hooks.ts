@@ -15,6 +15,7 @@ import {
   fetchTeacherDisplayName,
   fetchWhatsappTemplate,
   generateInvoices,
+  voidInvoice,
   voidPayment,
   type InvoiceListItem,
   type InvoiceMonthSession,
@@ -156,6 +157,16 @@ export function useVoidPayment(teacherId: string) {
   const invalidate = useInvalidateInvoices()
   return useMutation({
     mutationFn: (payment: PaymentRow) => voidPayment(teacherId, payment),
+    onSuccess: invalidate,
+  })
+}
+
+/** إلغاء فاتورة صادرة (MR-D29 — مهاجرة 0086) */
+export function useVoidInvoice(teacherId: string) {
+  const invalidate = useInvalidateInvoices()
+  return useMutation({
+    mutationFn: ({ invoiceId, reason }: { invoiceId: string; reason: string }) =>
+      voidInvoice(teacherId, invoiceId, reason),
     onSuccess: invalidate,
   })
 }

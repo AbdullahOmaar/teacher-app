@@ -76,6 +76,8 @@ export const groups = {
   formNameRequired: 'اسم المجموعة إلزامي',
   formDaysRequired: 'اختار يوماً واحداً على الأقل في الجدول',
   formPriceInvalid: 'السعر غير صحيح',
+  /** (MR-D30): الفاتورة الصادرة سجل ثابت — السعر الجديد للفواتير القادمة فقط */
+  formPriceFutureOnly: 'السعر الجديد يسري على الفواتير القادمة فقط — الفواتير الصادرة لا تتغير.',
   formDurationInvalid: 'المدة لازم تكون 30 دقيقة على الأقل',
   formDurationTooLong: 'مدة الحصة لازم تكون 480 دقيقة على الأكثر (8 ساعات)',
   formLinksInvalid: 'كل رابط لازم يبدأ بـ https:// أو http://',

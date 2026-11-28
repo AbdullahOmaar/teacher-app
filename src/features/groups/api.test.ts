@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EnrollmentRow, GroupRow } from '../../types/database'
-import { countByGroup, isMissingSlotsColumn, withSlotsFromLegacy } from './api'
+import { countActiveByGroup, countByGroup, isMissingSlotsColumn, withSlotsFromLegacy } from './api'
 
 const enrol = (group_id: string, student_id: string): EnrollmentRow =>
   ({
@@ -77,5 +77,25 @@ describe('withSlotsFromLegacy — إكمال صف قديم بمواعيده ال
     expect(withSlotsFromLegacy(row).slots).toEqual([
       { day: 2, start_time: '10:30', duration_minutes: 45 },
     ])
+  })
+})
+
+describe('countActiveByGroup — عدّاد النشطين فقط (MR-D32)', () => {
+  const row = (group_id: string, student_paused: boolean) => ({ group_id, student_paused })
+  it('يستثني الموقوفين من العدّ', () => {
+    const counts = countActiveByGroup([
+      row('g1', false),
+      row('g1', false),
+      row('g1', true),
+      row('g2', true),
+    ])
+    expect(counts.get('g1')).toBe(2)
+    expect(counts.has('g2')).toBe(false)
+  })
+  it('كل التسجيلات موقوفة = خريطة فارغة', () => {
+    expect(countActiveByGroup([row('g1', true)]).size).toBe(0)
+  })
+  it('قائمة فارغة = خريطة فارغة', () => {
+    expect(countActiveByGroup([]).size).toBe(0)
   })
 })

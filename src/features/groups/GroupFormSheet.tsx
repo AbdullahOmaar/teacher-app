@@ -224,6 +224,11 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
             placeholder="0"
           />
         </Field>
+        {/* (MR-D30): الفاتورة الصادرة سجل ثابت لا يعاد تسعيره — عند تغيير
+            سعر مجموعة قائمة يُقال صراحة إن الجديد للفواتير القادمة فقط */}
+        {initial != null && price.trim() !== '' && Number(price) !== initial.price && (
+          <p className="text-muted text-[13.5px] mt-0">{t('groups.formPriceFutureOnly')}</p>
+        )}
       </div>
 
       <h4 className="type-section mb-2 mt-2">{t('groups.formScheduleTitle')}</h4>

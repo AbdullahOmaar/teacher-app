@@ -5,6 +5,7 @@ export const activity = {
     /** صياغة حالة لا فعل حذف (3A-925): الدفعة «اتعكست» بدفعة سالبة وأصليتها باقية */
     payment_voided: 'دفعة اتعكست',
     invoice_created: 'إنشاء فاتورة',
+    invoice_voided: 'إلغاء فاتورة',
     invoices_generated: 'توليد فواتير',
     attendance_saved: 'تسجيل حضور',
     member_invited: 'دعوة مساعد',

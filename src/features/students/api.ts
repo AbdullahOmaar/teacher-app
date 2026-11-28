@@ -283,6 +283,8 @@ export async function setStudentPaused(
   studentId: string,
   paused: boolean,
 ): Promise<void> {
+  // الاستئناف يعيد التسجيل — فلازم كرسي شاغر في كل مجموعة (MR-D32)
+  if (!paused) await assertRestoreCapacity(teacherId, studentId)
   // اسم الطالب قبل التغيير (لقطة السجل) — فشله لا يمنع العملية نفسها
   const before = await fetchStudent(teacherId, studentId).catch(() => null)
   const { error } = await db()
@@ -308,11 +310,77 @@ export function isGroupFull(capacity: number | null, enrolledCount: number): boo
 }
 
 /**
+ * عدد الطلاب النشطين في مجموعة — الموقوف (المؤرشف) لا يشغل كرسياً
+ * (MR-D32): العدّ يضمّ تسجيلات الطلاب غير الموقوفين فقط. مساعد مشترك
+ * لحارس السعة وحارس الاستئناف وعدّادات المجموعات.
+ */
+export async function fetchActiveEnrollmentCount(teacherId: string, groupId: string): Promise<number> {
+  const { count, error } = await db()
+    .from('enrollments')
+    .select('id, students!inner(paused)', { count: 'exact', head: true })
+    .eq('teacher_id', teacherId)
+    .eq('group_id', groupId)
+    .eq('students.paused', false)
+  if (error) throw error
+  return count ?? 0
+}
+
+/** أول مجموعة ممتلئة في قائمة الاستئناف (نقي — MR-D32) */
+export function findFullGroupForRestore(
+  groups: { id: string; name: string; capacity: number | null }[],
+  activeCounts: Map<string, number>,
+): { id: string; name: string; capacity: number } | null {
+  for (const g of groups) {
+    if (g.capacity != null && (activeCounts.get(g.id) ?? 0) >= g.capacity) {
+      return { id: g.id, name: g.name, capacity: g.capacity }
+    }
+  }
+  return null
+}
+
+/**
+ * حارس الاستئناف (MR-D32): الأرشفة تحرّر كرسي الطالب فوراً — فالاستئناف
+ * يعيد التسجيل فقط إن كان في كل مجموعاته كرسي شاغر؛ مجموعة ممتلئة
+ * ترفض برسالة عربية تسمّيها. الطالب نفسه موقوف فيُستثنى من العدّ
+ * تلقائياً (العدّ يشمل النشطين فقط) — فلا حاجة لاستثنائه يدوياً.
+ */
+async function assertRestoreCapacity(teacherId: string, studentId: string): Promise<void> {
+  const enrollments = await fetchStudentEnrollments(teacherId, studentId)
+  const groupIds = [...new Set(enrollments.map((e) => e.group_id))]
+  if (groupIds.length === 0) return
+  const { data: groups, error: gErr } = await db()
+    .from('groups')
+    .select('id, name, capacity')
+    .eq('teacher_id', teacherId)
+    .in('id', groupIds)
+  if (gErr) throw gErr
+  const { data: active, error: aErr } = await db()
+    .from('enrollments')
+    .select('group_id, students!inner(paused)')
+    .eq('teacher_id', teacherId)
+    .in('group_id', groupIds)
+    .eq('students.paused', false)
+  if (aErr) throw aErr
+  const counts = new Map<string, number>()
+  for (const row of active ?? []) {
+    counts.set(row.group_id, (counts.get(row.group_id) ?? 0) + 1)
+  }
+  const full = findFullGroupForRestore(
+    (groups ?? []).map((g) => ({ id: g.id, name: g.name, capacity: g.capacity })),
+    counts,
+  )
+  if (full) {
+    throw new Error(t('students.detailUnarchiveGroupFull', { group: full.name, capacity: full.capacity }))
+  }
+}
+
+/**
  * حارس سعة المجموعة (3A-925 بند ١): أي تسجيل جديد في مجموعة وصلت سعتها
  * يُرفض برسالة عربية واضحة — قرار المالك: المنع لا قائمة الانتظار.
  * تحديث تسجيل قائم (سعر خاص/حصص مسبقة) لا يعيقه الحارس أبداً.
  * يسري على كل مسارات upsertEnrollment: نموذج التسجيل، نموذج الطالب،
  * قبول طلب الانتظار/الحجز، والاستيراد (يفشل الصف وحده برسالة واضحة).
+ * (MR-D32): العدّ نشطون فقط — طالب مؤرشف لا يشغل كرسياً.
  */
 async function assertGroupCapacity(teacherId: string, input: EnrollmentInput): Promise<void> {
   const { data: existing, error: exErr } = await db()
@@ -332,13 +400,8 @@ async function assertGroupCapacity(teacherId: string, input: EnrollmentInput): P
     .maybeSingle()
   if (gErr) throw gErr
   if (!group || group.capacity == null) return
-  const { count, error: cErr } = await db()
-    .from('enrollments')
-    .select('*', { count: 'exact', head: true })
-    .eq('teacher_id', teacherId)
-    .eq('group_id', input.group_id)
-  if (cErr) throw cErr
-  if (isGroupFull(group.capacity, count ?? 0)) {
+  const activeCount = await fetchActiveEnrollmentCount(teacherId, input.group_id)
+  if (isGroupFull(group.capacity, activeCount)) {
     throw new Error(t('students.enrollGroupFull', { capacity: group.capacity }))
   }
 }
