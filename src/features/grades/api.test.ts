@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../../i18n'
-import { fmtScore, passPctOf, pctOf, pctTone, scoreWaUrl, validateAssessmentInput, validateScoreEntries } from './api'
+import { fmtScore, parseScoreRaw, passPctOf, pctOf, pctTone, scoreWaUrl, validateAssessmentInput, validateScoreEntries } from './api'
 import type { RosterStudent } from '../attendance/api'
 
 describe('نسب الدرجات', () => {
@@ -65,6 +65,28 @@ describe('scoreWaUrl — رابط درجة واتساب (PAT-4أ)', () => {
     expect(textOf(scoreWaUrl(student, undefined, { title: 'اختبار', max_score: 0 }, 0))).toContain(
       '(0%)',
     )
+  })
+})
+
+describe('parseScoreRaw — تحليل خام حقل الدرجة (MR-D26)', () => {
+  it('فارغ = مسح صالح، ورقم عادي وعشري يمرّان', () => {
+    expect(parseScoreRaw('')).toEqual({ score: null, valid: true })
+    expect(parseScoreRaw('   ')).toEqual({ score: null, valid: true })
+    expect(parseScoreRaw('25')).toEqual({ score: 25, valid: true })
+    expect(parseScoreRaw(' 12.5 ')).toEqual({ score: 12.5, valid: true })
+    expect(parseScoreRaw('0')).toEqual({ score: 0, valid: true })
+  })
+  it('شرطة وحيدة وسالب = غير صالح (لا يُقرأ مسحاً أبداً)', () => {
+    expect(parseScoreRaw('-')).toEqual({ score: null, valid: false })
+    expect(parseScoreRaw('-5')).toEqual({ score: null, valid: false })
+    expect(parseScoreRaw('abc')).toEqual({ score: null, valid: false })
+  })
+  it('1e3 يُقرأ 1000 حرفياً — فيُرفض برسالة النهائية عند الحفظ لا بصمت', () => {
+    expect(parseScoreRaw('1e3')).toEqual({ score: 1000, valid: true })
+    expect(validateScoreEntries([{ studentId: 'a', score: 1000 }], 20)).toEqual({
+      studentId: 'a',
+      score: 1000,
+    })
   })
 })
 

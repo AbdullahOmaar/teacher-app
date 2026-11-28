@@ -504,7 +504,7 @@ export function AttendancePage() {
             </div>
           )}
 
-          {invoicesQ.data && noticeKey !== dismissedNotice && (
+          {invoicesQ.data && group?.billing_type === 'per_session_attended' && noticeKey !== dismissedNotice && (
             <div className="border border-warn/50 bg-warn/10 rounded-xl px-3 py-1.5 mb-3 text-[13.5px] flex items-center gap-2">
               <AlertTriangle size={16} className="shrink-0 text-warn-text" />
               <span className="flex-1">

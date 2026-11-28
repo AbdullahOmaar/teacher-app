@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDaysStr,
+  cairoDateStr,
   channelsStepDone,
   channelsStepVisible,
+  isSessionBeforeGroupCreation,
   kpiDelta,
   monthEndStr,
   monthStartStr,
@@ -32,6 +34,27 @@ describe('مساعدات التاريخ', () => {
     expect(monthEndStr('2026-02-10')).toBe('2026-02-28')
     expect(monthEndStr('2024-02-10')).toBe('2024-02-29') // سنة كبيسة
     expect(monthEndStr('2026-12-15')).toBe('2026-12-31')
+  })
+})
+
+describe('cairoDateStr / isSessionBeforeGroupCreation — أرضية إنشاء المجموعة (MR-D25)', () => {
+  it('cairoDateStr يحوّل لحظة UTC إلى تاريخ القاهرة', () => {
+    expect(cairoDateStr('2026-11-28T15:14:57+00:00')).toBe('2026-11-28')
+    // 23:30 UTC = 01:30 القاهرة في اليوم التالي
+    expect(cairoDateStr('2026-11-28T23:30:00+00:00')).toBe('2026-11-29')
+    // 00:30 UTC = 02:30 القاهرة في نفس اليوم
+    expect(cairoDateStr('2026-11-28T00:30:00+00:00')).toBe('2026-11-28')
+  })
+  it('حصة قبل يوم الإنشاء تُخفى، وحصة يوم الإنشاء وبعده تظهر', () => {
+    const created = '2026-11-28T15:14:57+00:00'
+    expect(isSessionBeforeGroupCreation('2026-10-02', created)).toBe(true)
+    expect(isSessionBeforeGroupCreation('2026-11-27', created)).toBe(true)
+    expect(isSessionBeforeGroupCreation('2026-11-28', created)).toBe(false)
+    expect(isSessionBeforeGroupCreation('2026-11-29', created)).toBe(false)
+  })
+  it('بلا تاريخ إنشاء لا يُخفى شيء', () => {
+    expect(isSessionBeforeGroupCreation('2020-01-01', null)).toBe(false)
+    expect(isSessionBeforeGroupCreation('2020-01-01', undefined)).toBe(false)
   })
 })
 

@@ -3,7 +3,7 @@ import { friendlyDbError } from '../../lib/supabaseErrors'
 import { db } from '../../lib/supabase'
 import { waLink } from '../../lib/format'
 import type { AttendanceRow, AttendanceStatus, StudentRow, Tables } from '../../types/database'
-import { fetchSessionsInRange, monthStartStr, type SessionWithGroup } from '../home/api'
+import { fetchSessionsInRange, isSessionBeforeGroupCreation, monthStartStr, type SessionWithGroup } from '../home/api'
 import { logActivity, logAttendanceTouch } from '../activity/api'
 import { isNetworkFailure } from './offlineQueue'
 
@@ -101,7 +101,7 @@ const ATT_COLS =
   'teacher_id, session_id, student_id, status, homework_done, starred, left_at, created_at, updated_at'
 
 type SessionJoinRow = Tables<'sessions'> & {
-  groups: { name: string; room: string | null } | null
+  groups: { name: string; room: string | null; created_at: string | null } | null
 }
 
 function withGroup(row: SessionJoinRow): SessionWithGroup {
@@ -112,19 +112,22 @@ function withGroup(row: SessionJoinRow): SessionWithGroup {
   }
 }
 
-/** حصة واحدة بمعرّفها — لروابط «سجّل الحضور/تحضير» التي تمرّر ?session= */
+/** حصة واحدة بمعرّفها — لروابط «سجّل الحضور/تحضير» التي تمرّر ?session=
+ * حصة قبل يوم إنشاء مجموعتها لا تُفتح (MR-D25 — أرضية 0070): رابط قديم
+ * لحصة وُلدت بالخطأ قبل المجموعة يعامل كأن الحصة غير موجودة. */
 export async function fetchSessionById(
   teacherId: string,
   sessionId: string,
 ): Promise<SessionWithGroup | null> {
   const { data, error } = await db()
     .from('sessions')
-    .select(`${SESSION_COLS}, groups(name, room)`)
+    .select(`${SESSION_COLS}, groups(name, room, created_at)`)
     .eq('teacher_id', teacherId)
     .eq('id', sessionId)
     .maybeSingle()
   if (error) throw error
   if (!data) return null
+  if (isSessionBeforeGroupCreation(data.session_date, data.groups?.created_at)) return null
   return withGroup(data)
 }
 

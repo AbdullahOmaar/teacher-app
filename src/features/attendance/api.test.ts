@@ -1,15 +1,37 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   arrivalMessage,
   arrivalWaUrl,
   departureMessage,
   departureWaUrl,
+  fetchSessionById,
   markAllPresentEntries,
   resolveGuardian,
   type ArrivalWaContext,
   type AttendanceValue,
   type RosterStudent,
 } from './api'
+
+const h = vi.hoisted(() => ({ row: null as unknown }))
+
+vi.mock('../../lib/supabase', () => {
+  // سلسلة استعلام وهمية لاختبار حارس fetchSessionById فقط: maybeSingle
+  // تحلّ بالصف المضبوط من الاختبار.
+  function makeChain() {
+    const chain: Record<string, unknown> = {}
+    chain.select = () => chain
+    chain.eq = () => chain
+    chain.gte = () => chain
+    chain.lte = () => chain
+    chain.order = () => chain
+    chain.maybeSingle = async () => ({ data: h.row, error: null })
+    chain.then = (resolve: (v: { data: unknown; error: null }) => void) => {
+      resolve({ data: h.row, error: null })
+    }
+    return chain
+  }
+  return { db: () => ({ from: () => makeChain() }) }
+})
 
 // اختبارات بنّائي رسائل واتساب للوصول/المغادرة (PAT-4أ): النصوص من
 // قاموس attendance حرفياً، والرقم بترتيب resolveGuardian (المرتبط ←
@@ -149,5 +171,26 @@ describe('markAllPresentEntries — «الكل حاضر» لمن لا حالة �
 
   it('قائمة فارغة = لا مدخلات', () => {
     expect(markAllPresentEntries([], valueOf)).toEqual([])
+  })
+})
+
+describe('fetchSessionById — حصة قبل إنشاء المجموعة لا تُفتح (MR-D25)', () => {
+  it('يرجع null لحصة 2 أكتوبر في مجموعة أُنشئت 28 نوفمبر', async () => {
+    h.row = {
+      id: 's1',
+      session_date: '2026-10-02',
+      groups: { name: 'TEST5', room: null, created_at: '2026-11-28T15:14:57+00:00' },
+    }
+    await expect(fetchSessionById('t1', 's1')).resolves.toBeNull()
+  })
+  it('يرجع الحصة حين تكون في عمر المجموعة', async () => {
+    h.row = {
+      id: 's2',
+      session_date: '2026-11-29',
+      groups: { name: 'TEST5', room: null, created_at: '2026-11-28T15:14:57+00:00' },
+    }
+    const res = await fetchSessionById('t1', 's2')
+    expect(res?.id).toBe('s2')
+    expect(res?.group_name).toBe('TEST5')
   })
 })

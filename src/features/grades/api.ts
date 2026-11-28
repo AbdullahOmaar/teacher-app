@@ -302,6 +302,20 @@ export interface ScoreEntry {
 }
 
 /**
+ * تحليل خام حقل الدرجة (MR-D26): '' = مسح الدرجة، رقم ≥ 0 = درجة،
+ * غير ذلك = غير صالح. يُقرأ النص حرفياً كما كُتب — لا تحويل صامت:
+ * حقل type=number كان يطهّر ضربات وسيطة ('-' و'1e') إلى '' فيُقرأ
+ * مسحاً صامتاً، و'1e3' تُبتلع إلى '3'. مع type=text يصل النص كاملاً
+ * هنا فيُرفض برسالة محددة بدل الابتلاع.
+ */
+export function parseScoreRaw(raw: string): { score: number | null; valid: boolean } {
+  const t = raw.trim()
+  if (t === '') return { score: null, valid: true }
+  const n = Number(t)
+  return Number.isFinite(n) && n >= 0 ? { score: n, valid: true } : { score: null, valid: false }
+}
+
+/**
  * تحقق نقي من درجات قبل الحفظ (3A-913): الدرجة لازم تكون رقماً محدوداً
  * بين 0 والنهائية — بلا حد أعلى كان 30/20 يتقبل ويتعرض 125%.
  * يعيد أول مدخل مخالف أو null إن كانت كلها سليمة.
