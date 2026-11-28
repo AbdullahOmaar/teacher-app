@@ -9,6 +9,9 @@ import { SettingsPage } from './SettingsPage'
 // الاختبار يثبّت أن الفهرس بطاقة بروفايل + صفوف تنقّل مجمّعة فقط — لا
 // محتوى قسم inline ولا أي عنصر قابل للتوسّع (aria-expanded) — وأن
 // الضغط على صف/بطاقة البروفايل ينقل لمسار القسم فعلاً.
+// ويغطي أيضاً نقطة دخول «إدارة المنصة» (أمر مالك 2026-11-28 —
+// 3A-950): الصف يُرسم فقط عند ثبوت صفة الأدمن عبر نفس خطاف بوابة
+// ‎/admin‎ (useIsPlatformAdmin)، ويغيب تماماً عند النفي وأثناء الفحص.
 // ============================================================================
 
 const centre = {
@@ -53,6 +56,20 @@ vi.mock('./hooks', () => ({
   useTeacherSettings: () => ({ data: null }),
 }))
 
+// حالة فحص أدمن المنصة قابلة للضبط لكل اختبار — الافتراضي «جارٍ»
+// (لا بيانات بعد) فتبقى اختبارات الفهرس الأساسية بلا صفّ الأدمن.
+const adminCheck = vi.hoisted(() => ({
+  state: { data: undefined as boolean | undefined, isPending: true },
+}))
+
+vi.mock('../platform-admin/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../platform-admin/hooks')>()
+  return {
+    ...actual,
+    useIsPlatformAdmin: () => adminCheck.state,
+  }
+})
+
 vi.mock('./EmailConfirmCard', () => ({
   EmailConfirmCard: () => null,
 }))
@@ -70,6 +87,7 @@ function renderIndex() {
       <MemoryRouter initialEntries={['/settings']}>
         <Routes>
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/admin" element={<p>لوحة أدمن المنصة المستقلة</p>} />
           <Route path="/settings/brand" element={<p>صفحة هوية السنتر المستقلة</p>} />
           <Route path="/settings/profile" element={<p>صفحة ملف المدرس المستقلة</p>} />
         </Routes>
@@ -80,6 +98,7 @@ function renderIndex() {
 
 afterEach(() => {
   cleanup()
+  adminCheck.state = { data: undefined, isPending: true }
 })
 
 describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
@@ -149,5 +168,33 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
     renderIndex()
     fireEvent.click(screen.getByRole('button', { name: /تعديل البروفايل/ }))
     expect(screen.getByText('صفحة ملف المدرس المستقلة')).toBeInTheDocument()
+  })
+})
+
+describe('SettingsPage — نقطة دخول إدارة المنصة (3A-950)', () => {
+  it('renders the «إدارة المنصة» row for a proven platform admin and navigates to /admin', () => {
+    adminCheck.state = { data: true, isPending: false }
+    renderIndex()
+
+    expect(screen.getByText('لوحة أدمن المنصة')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('إدارة المنصة'))
+    expect(screen.getByText('لوحة أدمن المنصة المستقلة')).toBeInTheDocument()
+  })
+
+  it('renders NO trace of the admin entry for a non-admin', () => {
+    adminCheck.state = { data: false, isPending: false }
+    const { container } = renderIndex()
+
+    expect(screen.queryByText('إدارة المنصة')).not.toBeInTheDocument()
+    expect(screen.queryByText('لوحة أدمن المنصة')).not.toBeInTheDocument()
+    expect(container.querySelector('a[href="/admin"], [data-path="/admin"]')).toBeNull()
+  })
+
+  it('renders NO admin entry while the admin check is still pending', () => {
+    adminCheck.state = { data: undefined, isPending: true }
+    renderIndex()
+
+    expect(screen.queryByText('إدارة المنصة')).not.toBeInTheDocument()
+    expect(screen.queryByText('لوحة أدمن المنصة')).not.toBeInTheDocument()
   })
 })
