@@ -18,7 +18,6 @@ import { Sheet } from '../../components/ui/Sheet'
 import { Chip } from '../../components/ui/form'
 import { ErrorState, ListLoadingState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { Avatar } from '../../components/ui/Avatar'
-import { ListRow } from '../../components/ui/ListRow'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { formatMoney } from '../../lib/format'
 import { canReadOperational } from '../auth/api'
@@ -26,6 +25,7 @@ import { useGroups } from '../groups/hooks'
 import { useUsageSummary } from '../platform-admin/hooks'
 import { UsageBarrier } from '../platform-admin/UsageBarrier'
 import { SG, useEnrollments, useStudentBalances, useStudents } from './hooks'
+import { studentDetailsLine } from './studentDetails'
 import { StudentDetailPage } from './StudentDetailPage'
 import { StudentsDesktopTable, type StudentTableRow } from './StudentsDesktopTable'
 import { StudentFormSheet } from './StudentFormSheet'
@@ -314,6 +314,7 @@ export function StudentsPage() {
             // يجمع invoice_balances فقط) — غيابه حالة محايدة (L1)
             const hasInvoices = balancesQ.data?.has(s.id) ?? false
             const names = groupNamesByStudent.get(s.id) ?? []
+            const details = studentDetailsLine(s.grade, names, t('students.nameSeparator'))
             const selected = paneStudentId === s.id
             return (
               <Link
@@ -322,39 +323,50 @@ export function StudentsPage() {
                 className="block no-underline text-text"
                 onClick={(e) => activateStudent(e, s.id)}
               >
-                <ListRow
-                  first={i === 0}
+                {/* قاعدة المالك (مراجعة حية 2026-11-28 — نفس روح كارت
+                    المجموعة #82 وشارة الفاتورة #76): شارة الحالة على سطر
+                    الاسم نفسه في طرفه المقابل، والتفاصيل تحت السطر بعرض
+                    الصف كاملاً. عمود ListRow الذيلي كان يضع الشارة في
+                    منتصف الصف ارتفاعاً ويزحم التفاصيل في عمود النص
+                    فتلتفّ لثلاثة أسطر — فبُني الصف هنا بمقاسات ListRow
+                    نفسها (فاصل 68px + حشوة + ارتفاع أدنى) لكن بسطر
+                    تفاصيل كامل العرض تحت سطر الاسم. */}
+                <div
                   className={`${s.paused ? 'opacity-60' : ''} ${selected ? 'lg:bg-soft' : ''}`}
-                  leading={<Avatar name={s.name} />}
-                  title={
-                    <>
-                      {s.name}
-                      {s.paused && (
-                        /* (3A-651): نفس تشريح شارة «خصم» — inline-flex
-                           بدل span inline حتى لا تنكسر الكبسولة داخل سطر
-                           الاسم */
-                        <span className="ms-2 inline-flex items-center whitespace-nowrap leading-none type-badge bg-warn-soft text-warn-text border border-warn/40 rounded-full px-2 py-1 align-middle">
-                          {t('students.badgePaused')}
-                        </span>
-                      )}
-                    </>
-                  }
-                  secondary={
-                    /* الصف والمجموعة فقط — كود الطالب أُخرج من هذا السطر
-                       حتى لا يزاحم أسماء المجموعات (يبقى في ملف الطالب
-                       والبحث به يعمل كما هو) */
-                    <>
-                      {s.grade ?? ''}
-                      {s.grade && names.length ? ' · ' : ''}
-                      {names.length ? names.join(t('students.nameSeparator')) : ''}
-                    </>
-                  }
-                  trailing={
-                    !isAssistant && balancesQ.data ? (
-                      <BalanceBadge balance={balance} hasInvoices={hasInvoices} />
-                    ) : undefined
-                  }
-                />
+                >
+                  {i !== 0 && (
+                    <div className="ms-[68px] border-t border-border" aria-hidden="true" />
+                  )}
+                  <div className="px-4 py-3 min-h-[64px]">
+                    <div className="flex items-center gap-3">
+                      <Avatar name={s.name} />
+                      <div className="flex-1 min-w-0 font-semibold text-[15px] leading-[1.6] break-words">
+                        {s.name}
+                        {s.paused && (
+                          /* (3A-651): نفس تشريح شارة «خصم» — inline-flex
+                             بدل span inline حتى لا تنكسر الكبسولة داخل سطر
+                             الاسم */
+                          <span className="ms-2 inline-flex items-center whitespace-nowrap leading-none type-badge bg-warn-soft text-warn-text border border-warn/40 rounded-full px-2 py-1 align-middle">
+                            {t('students.badgePaused')}
+                          </span>
+                        )}
+                      </div>
+                      {!isAssistant && balancesQ.data ? (
+                        <BalanceBadge balance={balance} hasInvoices={hasInvoices} />
+                      ) : null}
+                    </div>
+                    {/* الصف والمجموعة فقط — كود الطالب أُخرج من هذا السطر
+                        حتى لا يزاحم أسماء المجموعات (يبقى في ملف الطالب
+                        والبحث به يعمل كما هو)؛ والصف يُعرض مرة واحدة:
+                        لاحقة الصف داخل أسماء المجموعات تُحذف داخل هذا
+                        السطر (studentDetailsLine) */}
+                    {details !== '' && (
+                      <div className="text-muted text-[13.5px] leading-[1.7] break-words mt-1">
+                        {details}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </Link>
                 )
               })}

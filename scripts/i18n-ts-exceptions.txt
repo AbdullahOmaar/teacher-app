@@ -10,3 +10,7 @@ src/features/students/import/parseFile.ts
 # بدائل ترويسات استيراد قائمة السماح (بريد/هاتف/ملاحظة) — بيانات صيغة
 # ملفات: تُطابَق بها ترويسات ملفات Excel/CSV للمستخدمين، وليست نص عرض.
 src/features/platform-admin/excel.ts
+# أنماط عبارات الصفوف العربية (مرحلة/ترتيبي) في studentDetailsLine:
+# بيانات مطابقة تُقارَن بها أسماء مجموعات وصفوف حرة من بيانات
+# المستخدمين لحذف لاحقة الصف المكرّرة من سطر التفاصيل — ليست نص عرض.
+src/features/students/studentDetails.ts
