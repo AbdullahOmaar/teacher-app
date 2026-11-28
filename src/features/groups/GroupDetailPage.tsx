@@ -121,7 +121,11 @@ export function GroupDetailPage() {
       setDangerError(e instanceof Error ? e.message : t('groups.actionError'))
     }
   }
-  const pct = group.capacity ? Math.min(100, Math.round((roster.length / group.capacity) * 100)) : null
+  // (MR-D32): شريط السعة يعدّ الكراسي المشغولة فعلاً — طالب موقوف لا
+  // يشغل كرسياً. القائمة نفسها تعرض كل التسجيلات (والموقوف باهت بشارته)
+  // فعنوانها يبقى roster.length، أما السعة فبعدّ النشطين فقط.
+  const activeCount = roster.filter((r) => !r.student_paused).length
+  const pct = group.capacity ? Math.min(100, Math.round((activeCount / group.capacity) * 100)) : null
 
   const acceptWl = async (entry: (typeof waitlist)[number]) => {
     setWlActionError(null)
@@ -225,7 +229,7 @@ export function GroupDetailPage() {
           <div className="mt-2">
             <div className="flex justify-between text-[13.5px] text-muted mb-1">
               <span>
-                {t('groups.detailCapacity', { done: roster.length, capacity: group.capacity })}
+                {t('groups.detailCapacity', { done: activeCount, capacity: group.capacity })}
               </span>
               <span>{pct}%</span>
             </div>

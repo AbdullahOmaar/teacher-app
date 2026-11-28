@@ -1094,6 +1094,11 @@ export type Database = {
           group_id: string
           period_month: string
           created_at: string
+          // مُكتوبة يدوياً (سابقة 0074) — مرآة مهاجرة 0086 (لم تُطبَّق
+          // على قاعدة الديمو بعد، فالتوليد الآلي لا يراها)
+          status: string
+          voided_at: string | null
+          void_reason: string | null
         }
         Insert: {
           id?: string
@@ -1102,6 +1107,9 @@ export type Database = {
           group_id: string
           period_month: string
           created_at?: string
+          status?: string
+          voided_at?: string | null
+          void_reason?: string | null
         }
         Update: {
           id?: string
@@ -1110,6 +1118,9 @@ export type Database = {
           group_id?: string
           period_month?: string
           created_at?: string
+          status?: string
+          voided_at?: string | null
+          void_reason?: string | null
         }
         Relationships: [
           {
@@ -3328,6 +3339,10 @@ export type Database = {
           paid: number | null
           balance: number | null
           is_paid: boolean | null
+          // مُكتوبة يدوياً (سابقة 0074) — مرآة مهاجرة 0086
+          status: string | null
+          voided_at: string | null
+          void_reason: string | null
         }
         Relationships: []
       }
@@ -4274,6 +4289,14 @@ export type Database = {
             p_teacher_id: string
           }
           Returns: Json
+        }
+      // مُكتوبة يدوياً (سابقة 0074) — مرآة مهاجرة 0086
+      void_invoice: {
+          Args: {
+            p_invoice_id: string
+            p_reason: string
+          }
+          Returns: undefined
         }
     }
     Enums: {

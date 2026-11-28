@@ -4651,6 +4651,161 @@ def main():
                       left80f and int(left80f[0]["p"]) == 0
                       and int(left80f[0]["s"]) == 0, f"got {left80f}")
 
+        # ---------- INVOICE VOID (0086 — MR-D29) ----------
+        # ⚠️ المهاجرة 0086 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود دالة void_invoice
+        # أولاً: إن غابت يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة
+        # المتوقعة حتى البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً.
+        # الغرض: فاتورة صادرة تُلغى بلا حذف — تبقى في الدفتر بحالة
+        # 'voided' ورصيد صفر بسبب إلزامي؛ والمالك وحده يلغيها، والفاتورة
+        # عليها دفعات لا تُلغى، والملغاة تفتح إعادة الإصدار لنفس الشهر.
+        print("INVOICE VOID (0086):")
+        probe83 = sql(ref, "select count(*) as c from pg_proc "
+                           "where proname = 'void_invoice'")
+        if not probe83 or int(probe83[0]["c"]) == 0:
+            print("  SKIP 0086 live section — migration 0086 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            inv83 = None
+            inv83b = None
+            inv83c = None
+            stu83 = None
+            grp83 = None
+            try:
+                # فيتشرز: مجموعة + طالب + فاتورة إجماليها 400 (سطر واحد).
+                grp83 = sql(ref, "insert into groups (teacher_id, name, "
+                                 "start_time) values "
+                                 f"('{demo_teacher}', 'authz-0086', '10:00') "
+                                 "returning id")[0]["id"]
+                stu83 = sql(ref, "insert into students (teacher_id, name) "
+                                 f"values ('{demo_teacher}', 'authz-0086') "
+                                 "returning id")[0]["id"]
+                inv83 = sql(ref, "insert into invoices (teacher_id, "
+                                 "student_id, group_id, period_month) values "
+                                 f"('{demo_teacher}', '{stu83}', '{grp83}', "
+                                 "'2099-02-01') returning id")[0]["id"]
+                sql(ref, "insert into invoice_lines (teacher_id, invoice_id, "
+                         "description, amount) values "
+                         f"('{demo_teacher}', '{inv83}', 'authz-0086', 400)")
+                # (1) مجهول لا يلغي — والحارس يعمل عند غياب auth.uid()
+                # (نمط 0026): الفاتورة تبقى 'issued' بعده.
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/void_invoice",
+                            body={"p_invoice_id": inv83,
+                                  "p_reason": "authz-0086"})
+                check("0086 anonymous caller cannot void an invoice",
+                      s in (400, 401, 403, 404), f"got {s} {str(b)[:160]}")
+                row83a = sql(ref, "select status from invoices "
+                                   f"where id = '{inv83}'")
+                check("0086 anonymous attempt leaves the invoice issued",
+                      row83a and row83a[0]["status"] == "issued",
+                      f"got {row83a}")
+                # (2) مدرس آخر لا يلغي فاتورة الديمو.
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/void_invoice",
+                            jwt=other_jwt, body={"p_invoice_id": inv83,
+                                  "p_reason": "authz-0086"})
+                check("0086 another teacher cannot void the demo invoice",
+                      s == 400 and "not_invoice_owner" in str(b),
+                      f"got {s} {str(b)[:160]}")
+                # (3) المالك يلغي فاتورة بلا دفعات — 204 بلا محتوى.
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/void_invoice",
+                            jwt=demo_jwt, body={"p_invoice_id": inv83,
+                                  "p_reason": "authz-0086 issued by mistake"})
+                check("0086 owner voids an unpaid invoice",
+                      s == 204, f"got {s} {str(b)[:160]}")
+                row83b = sql(ref, "select status, void_reason from invoices "
+                                   f"where id = '{inv83}'")
+                check("0086 voided invoice keeps its reason on the row",
+                      row83b and row83b[0]["status"] == "voided"
+                      and row83b[0]["void_reason"] == "authz-0086 issued by mistake",
+                      f"got {row83b}")
+                # (4) الملغاة تتصفّر في الـview.
+                row83c = sql(ref, "select total, paid, balance, is_paid, "
+                                   "status from invoice_balances "
+                                   f"where invoice_id = '{inv83}'")
+                check("0086 voided invoice is zeroed in invoice_balances",
+                      row83c and float(row83c[0]["total"]) == 0
+                      and float(row83c[0]["paid"]) == 0
+                      and float(row83c[0]["balance"]) == 0
+                      and row83c[0]["is_paid"] is True
+                      and row83c[0]["status"] == "voided",
+                      f"got {row83c}")
+                # (5) إلغاء ثانٍ للملغاة يُرفض.
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/void_invoice",
+                            jwt=demo_jwt, body={"p_invoice_id": inv83,
+                                  "p_reason": "authz-0086 again"})
+                check("0086 voiding an already-voided invoice is rejected",
+                      s == 400 and "invoice_already_voided" in str(b),
+                      f"got {s} {str(b)[:160]}")
+                # (6) إعادة الإصدار بعد الإلغاء تنجح (المؤشر الجزئي).
+                inv83c = sql(ref, "insert into invoices (teacher_id, "
+                                   "student_id, group_id, period_month) values "
+                                   f"('{demo_teacher}', '{stu83}', '{grp83}', "
+                                   "'2099-02-01') returning id")[0]["id"]
+                check("0086 re-issue after void succeeds (partial unique index)",
+                      bool(inv83c), f"got {inv83c}")
+                # (7) فاتورة ثانية عليها دفعة: الإلغاء مرفوض، والسبب
+                # الفارغ مرفوض أولاً (ترتيب فحوص الدالة).
+                inv83b = sql(ref, "insert into invoices (teacher_id, "
+                                   "student_id, group_id, period_month) values "
+                                   f"('{demo_teacher}', '{stu83}', '{grp83}', "
+                                   "'2099-03-01') returning id")[0]["id"]
+                sql(ref, "insert into invoice_lines (teacher_id, invoice_id, "
+                         "description, amount) values "
+                         f"('{demo_teacher}', '{inv83b}', 'authz-0086', 400)")
+                sql(ref, "insert into payments (teacher_id, invoice_id, "
+                         "amount, receipt_no) values "
+                         f"('{demo_teacher}', '{inv83b}', 100, "
+                         "'authz-0086-001')")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/void_invoice",
+                            jwt=demo_jwt, body={"p_invoice_id": inv83b,
+                                  "p_reason": "   "})
+                check("0086 empty void reason is rejected first",
+                      s == 400 and "void_reason_required" in str(b),
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/void_invoice",
+                            jwt=demo_jwt, body={"p_invoice_id": inv83b,
+                                  "p_reason": "authz-0086"})
+                check("0086 void blocked while payments exist",
+                      s == 400 and "invoice_has_payments" in str(b),
+                      f"got {s} {str(b)[:160]}")
+                row83d = sql(ref, "select invoices.status, "
+                                   "invoice_balances.balance from invoices "
+                                   "join invoice_balances "
+                                   "on invoice_balances.invoice_id = invoices.id "
+                                   f"where invoices.id = '{inv83b}'")
+                check("0086 blocked void leaves invoice and balance untouched",
+                      row83d and row83d[0]["status"] == "issued"
+                      and float(row83d[0]["balance"]) == 300,
+                      f"got {row83d}")
+            finally:
+                for inv in (inv83, inv83b, inv83c):
+                    if inv:
+                        sql(ref, "delete from payments "
+                                 f"where invoice_id = '{inv}'")
+                        sql(ref, "delete from invoice_lines "
+                                 f"where invoice_id = '{inv}'")
+                        sql(ref, "delete from invoices "
+                                 f"where id = '{inv}'")
+                if stu83:
+                    sql(ref, "delete from students "
+                             f"where id = '{stu83}'")
+                if grp83:
+                    sql(ref, "delete from groups "
+                             f"where id = '{grp83}'")
+                left83 = sql(ref, "select "
+                                  "(select count(*) from payments "
+                                  "where receipt_no like 'authz-0086-%') as p, "
+                                  "(select count(*) from students "
+                                  "where name = 'authz-0086') as s, "
+                                  "(select count(*) from invoices "
+                                  f"where student_id = '{stu83}') as i")
+                check("0086 fixtures cleaned",
+                      left83 and int(left83[0]["p"]) == 0
+                      and int(left83[0]["s"]) == 0
+                      and int(left83[0]["i"]) == 0, f"got {left83}")
+
         # ---------- SEC-L3 (3A-383 — فرض نوع/حجم إثبات الدفع خادمياً) ----------
         # الـ bucket نفسه (0005) يفرض 5MB + jpeg/png/webp على الخادم فوق
         # سياسة الرفع؛ هذه الفحوص تثبت الفرض حياً: نوع خاطئ وحجم زائد

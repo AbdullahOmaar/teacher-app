@@ -1,5 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { t } from '../../i18n'
@@ -14,11 +14,10 @@ import { ErrorState, LoadingState, NoTeacherProfile, SignInRequired } from '../.
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { BILLING_LABELS, DAY_NAMES, formatMoney, formatTime12 } from '../../lib/format'
 import { canReadOperational } from '../auth/api'
-import { SG, useEnrollments } from '../students/hooks'
-import { countByGroup } from './api'
+import { SG } from '../students/hooks'
 import { displayAssistantName } from './assistantName'
 import { groupSlotsOf } from './slots'
-import { useGroups } from './hooks'
+import { useActiveEnrollmentCounts, useGroups } from './hooks'
 import { GroupFormSheet } from './GroupFormSheet'
 
 /**
@@ -35,15 +34,16 @@ export function GroupsPage() {
 
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
   const groupsQ = useGroups(teacherId)
-  const enrollmentsQ = useEnrollments(teacherId)
+  // (MR-D32): العدّاد نشطون فقط — طالب مؤرشف لا يشغل كرسياً
+  const countsQ = useActiveEnrollmentCounts(teacherId)
 
-  const counts = useMemo(() => countByGroup(enrollmentsQ.data ?? []), [enrollmentsQ.data])
+  const counts = countsQ.data ?? new Map<string, number>()
 
   if (teacher.status === 'loading') return <LoadingState />
   if (teacher.status === 'signed-out') return <SignInRequired />
   if (teacher.status === 'no-teacher') return <NoTeacherProfile />
-  if (groupsQ.isPending || enrollmentsQ.isPending) return <LoadingState label={t('groups.listLoading')} />
-  const error = groupsQ.error ?? enrollmentsQ.error
+  if (groupsQ.isPending || countsQ.isPending) return <LoadingState label={t('groups.listLoading')} />
+  const error = groupsQ.error ?? countsQ.error
   if (error)
     return (
       <ErrorState

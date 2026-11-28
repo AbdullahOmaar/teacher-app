@@ -36,6 +36,7 @@ import {
   useInvoiceMonthAttendance,
   useIssueInvoices,
   useTeacherDisplayName,
+  useVoidInvoice,
   useWhatsappTemplate,
 } from './hooks'
 import { t } from '../../i18n'
@@ -62,6 +63,12 @@ export function IssueInvoicesSheet({
   const [note, setNote] = useState('')
   const [result, setResult] = useState<IssueResult | null>(null)
   const issue = useIssueInvoices(teacherId)
+  // حارس الإرسال المزدوج (MR-D33 — نفس نمط PaySheet في MR-D12):
+  // نقرة ثانية سريعة (أو Enter مزدوج) قبل إعادة رسم الزر معطّلاً كانت
+  // ترسل generateInvoices مرتين؛ الثانية تجد الفاتورة صادرة وتعدّها
+  // «اتتخطى»، فتظهر نتيجة الثانية فوق نتيجة الأولى ويبدو أن النقرة
+  // نفسها لم تنشئ شيئاً.
+  const submittingRef = useRef(false)
 
   const monthLabel = month
     ? periodLabel(`${month}-01`)
@@ -94,7 +101,12 @@ export function IssueInvoicesSheet({
             <div className="font-extrabold text-[16px]">
               {result.created > 0
                 ? t('invoices.sheetIssueCreated', { count: result.created, month: monthLabel })
-                : t('invoices.sheetIssueNoneCreated')}
+                : studentId
+                  ? t('invoices.sheetIssueNoneCreatedStudent', {
+                      name: studentName ?? t('invoices.sheetStudentFallback'),
+                      month: monthLabel,
+                    })
+                  : t('invoices.sheetIssueNoneCreated')}
             </div>
             <p className="text-muted text-[13.5px] mt-1 mb-0">
               {result.skipped > 0
@@ -112,6 +124,8 @@ export function IssueInvoicesSheet({
           id="issue-form"
           onSubmit={(e) => {
             e.preventDefault()
+            if (submittingRef.current || issue.isPending) return
+            submittingRef.current = true
             issue.mutate(
               {
                 periodMonth: `${month}-01`,
@@ -119,7 +133,12 @@ export function IssueInvoicesSheet({
                 discountNote: note.trim() ? note.trim() : null,
                 studentId,
               },
-              { onSuccess: (r) => setResult(r) },
+              {
+                onSuccess: (r) => setResult(r),
+                onSettled: () => {
+                  submittingRef.current = false
+                },
+              },
             )
           }}
         >
@@ -158,6 +177,74 @@ export function IssueInvoicesSheet({
           {issue.isError && <FormError message={errText(issue.error)} />}
         </form>
       )}
+    </Sheet>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// إلغاء فاتورة صادرة — المرجع §5.1 + مهاجرة 0086 (MR-D29): لا حذف ولا
+// تعديل — الفاتورة تبقى في الدفتر بحالة 'voided' ورصيد صفر، والسبب
+// إلزامي ومسجَّل في سجل النشاط. فاتورة عليها دفعات يرفضها الخادم
+// برسالة عربية محددة (اعكس الدفعات أولاً).
+// ---------------------------------------------------------------------------
+
+export function VoidInvoiceSheet({
+  teacherId,
+  invoice,
+  onClose,
+  onDone,
+}: {
+  teacherId: string
+  invoice: InvoiceListItem
+  onClose: () => void
+  onDone: (msg: string) => void
+}) {
+  const [reason, setReason] = useState('')
+  const voidInv = useVoidInvoice(teacherId)
+
+  return (
+    <Sheet
+      open
+      title={t('invoices.detailVoidInvoiceSheetTitle')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button
+            full
+            type="submit"
+            form="void-invoice-form"
+            disabled={voidInv.isPending || !reason.trim()}
+          >
+            {voidInv.isPending ? t('invoices.detailVoidInvoiceVoiding') : t('invoices.detailVoidInvoiceConfirm')}
+          </Button>
+          <Button full variant="ghost" type="button" onClick={onClose} className="mt-2">
+            {t('invoices.cancel')}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-muted text-[13.5px] mt-0">{t('invoices.detailVoidInvoiceSheetHint')}</p>
+      <form
+        noValidate
+        id="void-invoice-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!reason.trim()) return
+          voidInv.mutate(
+            { invoiceId: invoice.invoice_id, reason: reason.trim() },
+            { onSuccess: () => onDone(t('invoices.detailVoidInvoiceSuccessToast')) },
+          )
+        }}
+      >
+        <Field label={t('invoices.detailVoidInvoiceReasonLabel')}>
+          <TextArea
+            placeholder={t('invoices.detailVoidInvoiceReasonPlaceholder')}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+        {voidInv.isError && <FormError message={errText(voidInv.error)} />}
+      </form>
     </Sheet>
   )
 }

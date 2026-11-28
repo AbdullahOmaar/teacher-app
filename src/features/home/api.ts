@@ -391,7 +391,7 @@ export async function fetchNewStudentsCount(
 export async function fetchInvoiceBalances(teacherId: string): Promise<InvoiceBalanceRow[]> {
   const { data, error } = await db()
     .from('invoice_balances')
-    .select('invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid')
+    .select('invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid, status, voided_at, void_reason')
     .eq('teacher_id', teacherId)
   if (error) throw error
   // أعمدة الـ view مولّدة nullable؛ تعريفها يضمن القيم فعلياً (COD-1)
@@ -405,6 +405,9 @@ export async function fetchInvoiceBalances(teacherId: string): Promise<InvoiceBa
     paid: Number(r.paid) || 0,
     balance: Number(r.balance) || 0,
     is_paid: Boolean(r.is_paid),
+    status: r.status ?? 'issued',
+    voided_at: r.voided_at ?? null,
+    void_reason: r.void_reason ?? null,
   }))
 }
 

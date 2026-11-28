@@ -40,10 +40,17 @@ export function periodYm(periodMonth: string): string {
 /** '2026-11-01' → 'نوفمبر 2026' — التعريف الموحّد في وحدة الجدول (3A-314) */
 export { periodLabel }
 
-/** حالة سداد مشتقة من أرقام view ‏invoice_balances (المرجع §5.2) */
-export type InvoicePayState = 'paid' | 'partial' | 'due'
+/** حالة سداد مشتقة من أرقام view ‏invoice_balances (المرجع §5.2) — الملغاة
+    (0086) حالة مستقلة: لا تُحسب مسددة ولا مستحقة، ولو صفّرها الـview */
+export type InvoicePayState = 'paid' | 'partial' | 'due' | 'voided'
 
-export function payStateOf(b: { total: number; paid: number; balance: number }): InvoicePayState {
+export function payStateOf(b: {
+  total: number
+  paid: number
+  balance: number
+  status?: string
+}): InvoicePayState {
+  if (b.status === 'voided') return 'voided'
   if (b.balance <= 0) return 'paid'
   return b.paid > 0 ? 'partial' : 'due'
 }
@@ -58,7 +65,7 @@ export function payStateOf(b: { total: number; paid: number; balance: number }):
 export const INVOICE_MONTH_ALL = 'all'
 
 /** فلتر حالة القائمة — مفاتيح رقائق صفحة الفواتير */
-export type InvoiceStatusFilter = 'all' | 'due' | 'partial' | 'paid'
+export type InvoiceStatusFilter = 'all' | 'due' | 'partial' | 'paid' | 'voided'
 
 /**
  * الشهور المميزة الموجودة فعلاً في البيانات (period_month) — الأحدث أولاً.
@@ -102,7 +109,10 @@ export function filterInvoiceList(
     if (opts.month !== INVOICE_MONTH_ALL && inv.period_month !== opts.month) return false
     if (opts.status === 'due' && !(inv.balance > 0)) return false
     if (opts.status === 'partial' && !(inv.paid > 0 && inv.balance > 0)) return false
-    if (opts.status === 'paid' && !(inv.balance <= 0)) return false
+    // المسددة تستثني الملغاة — الملغاة رصيدها صفر في الـview لكنها
+    // ليست مسددة (0086)
+    if (opts.status === 'paid' && !(inv.balance <= 0 && inv.status !== 'voided')) return false
+    if (opts.status === 'voided' && inv.status !== 'voided') return false
     if (!q) return true
     return (
       inv.student_name.toLowerCase().includes(q) ||

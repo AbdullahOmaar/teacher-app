@@ -162,8 +162,13 @@ export type PushDeliveryLogRow = Tables<'push_delivery_log'>
 export type InvoiceRow = Tables<'invoices'>
 export type InvoiceLineRow = Tables<'invoice_lines'>
 
-/** صف من view ‏invoice_balances — الإجمالي/المدفوع/المتبقي محسوب دائماً */
-export type InvoiceBalanceRow = NonNullRow<Tables<'invoice_balances'>>
+/** صف من view ‏invoice_balances — الإجمالي/المدفوع/المتبقي محسوب دائماً.
+ * (0086): ‏voided_at/void_reason قابلان للخلوّ حقاً (فاتورة صادرة بلا
+ * إلغاء) — فيُستثنيان من NonNullRow صراحةً بنمط WithFields المعتاد. */
+export type InvoiceBalanceRow = WithFields<
+  NonNullRow<Tables<'invoice_balances'>>,
+  { voided_at: string | null; void_reason: string | null }
+>
 
 /** إثبات دفع رفعه ولي الأمر من البوابة — جدول payment_proofs (migration ‏0005) */
 export type PaymentProofRow = Tables<'payment_proofs'>
@@ -306,6 +311,7 @@ export type ActivityEventType =
   | 'payment_created'
   | 'payment_voided'
   | 'invoice_created'
+  | 'invoice_voided'
   | 'invoices_generated'
   | 'attendance_saved'
   | 'member_invited'

@@ -58,10 +58,17 @@ const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'due', label: t('invoices.filterDue') },
   { key: 'partial', label: t('invoices.filterPartial') },
   { key: 'paid', label: t('invoices.filterPaid') },
+  { key: 'voided', label: t('invoices.filterVoided') },
 ]
 
 function stateBadge(inv: InvoiceListItem) {
   const state = payStateOf(inv)
+  if (state === 'voided')
+    return (
+      <span className="shrink-0 type-badge bg-soft text-muted border border-muted/30 rounded-full px-2 py-0.5">
+        {t('invoices.detailInvoiceVoidedBadge')}
+      </span>
+    )
   if (state === 'paid')
     return (
       <span className="shrink-0 type-badge bg-ok-soft text-ok-text border border-ok/30 rounded-full px-2 py-0.5">

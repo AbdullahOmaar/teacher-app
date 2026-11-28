@@ -382,3 +382,41 @@ export function countByGroup(enrollments: EnrollmentRow[]): Map<string, number> 
   for (const e of enrollments) map.set(e.group_id, (map.get(e.group_id) ?? 0) + 1)
   return map
 }
+
+/**
+ * عدّاد الطلاب النشطين لكل مجموعة (نقي — MR-D32): التسجيلات المرتبطة
+ * بطالب موقوف (مؤرشف) لا تُحسب — الكرسي يتحرّر بالأرشفة. مدخلاته
+ * صفوف تسجيل تحمل حالة إيقاف الطالب (كما يرجعها
+ * ‏fetchActiveEnrollmentCounts).
+ */
+export function countActiveByGroup(
+  rows: { group_id: string; student_paused: boolean }[],
+): Map<string, number> {
+  const map = new Map<string, number>()
+  for (const r of rows) {
+    if (r.student_paused) continue
+    map.set(r.group_id, (map.get(r.group_id) ?? 0) + 1)
+  }
+  return map
+}
+
+/**
+ * عدّاد الطلاب النشطين لكل مجموعة من الخادم (MR-D32): استعلام واحد
+ * يجلب التسجيلات مع حالة إيقاف الطالب، والعدّ النقي أعلاه يستثني
+ * الموقوفين — فبطاقات المجموعات وشريط السعة يعرضان الكراسي المشغولة
+ * فعلاً. مجموعة بلا طلاب نشطين لا تظهر في الخريطة (القارئ يستخدم
+ * ‏counts.get(id) ?? 0).
+ */
+export async function fetchActiveEnrollmentCounts(teacherId: string): Promise<Map<string, number>> {
+  const { data, error } = await db()
+    .from('enrollments')
+    .select('group_id, students!inner(paused)')
+    .eq('teacher_id', teacherId)
+  if (error) throw error
+  return countActiveByGroup(
+    (data ?? []).map((row) => ({
+      group_id: row.group_id,
+      student_paused: Boolean(row.students?.paused),
+    })),
+  )
+}

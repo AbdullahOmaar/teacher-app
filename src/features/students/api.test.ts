@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createStudentWithEnrollments,
+  findFullGroupForRestore,
   isGroupFull,
   updateStudent,
   validateStudentPhones,
@@ -229,5 +230,31 @@ describe('isGroupFull — حارس سعة المجموعة (3A-925 بند ١)', 
     expect(isGroupFull(1, 1)).toBe(true)
     expect(isGroupFull(10, 10)).toBe(true)
     expect(isGroupFull(10, 11)).toBe(true)
+  })
+})
+
+describe('findFullGroupForRestore — حارس الاستئناف (MR-D32)', () => {
+  const groups = [
+    { id: 'g1', name: 'فيزياء', capacity: 5 },
+    { id: 'g2', name: 'كيمياء', capacity: 1 },
+    { id: 'g3', name: 'أحياء', capacity: null },
+  ]
+  it('كرسي شاغر في كل المجموعات = لا حاجب', () => {
+    expect(
+      findFullGroupForRestore(groups, new Map([['g1', 2], ['g2', 0]])),
+    ).toBeNull()
+  })
+  it('مجموعة ممتلئة تُرجَع باسمها وسعتها', () => {
+    expect(
+      findFullGroupForRestore(groups, new Map([['g1', 2], ['g2', 1]])),
+    ).toEqual({ id: 'g2', name: 'كيمياء', capacity: 1 })
+  })
+  it('بلا سعة (null) لا تمتلئ أبداً مهما كبر العدد', () => {
+    expect(
+      findFullGroupForRestore(groups, new Map([['g3', 500]])),
+    ).toBeNull()
+  })
+  it('مجموعة غائبة من الخريطة تُعامل كصفر نشطين', () => {
+    expect(findFullGroupForRestore(groups, new Map())).toBeNull()
   })
 })

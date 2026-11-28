@@ -206,3 +206,39 @@ async function findPaymentByIdempotencyKey(
   return { ...data, amount: Number(data.amount) || 0 }
 }
 
+/**
+ * إلغاء فاتورة صادرة (MR-D29 — مهاجرة 0086): لا حذف ولا تعديل — الفاتورة
+ * تبقى في الدفتر بحالة 'voided' ورصيد صفر، والسبب إلزامي ومسجَّل.
+ * الخادم يرفض: فاتورة غائبة، فاتورة ملغاة أصلاً، فاتورة عليها دفعات
+ * (المدفوع > 0 — اعكس الدفعات أولاً)، سبب فارغ. رموز الرفض الخادمية
+ * تُترجم هنا لرسائل عربية محددة — لا خطأ عام أبداً.
+ */
+export async function voidInvoice(
+  teacherId: string,
+  invoiceId: string,
+  reason: string,
+): Promise<void> {
+  const { error } = await db().rpc('void_invoice', {
+    p_invoice_id: invoiceId,
+    p_reason: reason,
+  })
+  if (error) throw mapVoidInvoiceError(error)
+  void logActivity(teacherId, {
+    event_type: 'invoice_voided',
+    entity_type: 'invoice',
+    entity_id: invoiceId,
+    entity_label: null,
+    details: { reason },
+  })
+}
+
+function mapVoidInvoiceError(error: { message: string }): Error {
+  const msg = error.message ?? ''
+  if (msg.includes('invoice_has_payments')) return new Error(t('invoices.apiVoidHasPayments'))
+  if (msg.includes('invoice_already_voided')) return new Error(t('invoices.apiVoidAlreadyVoided'))
+  if (msg.includes('void_reason_required')) return new Error(t('invoices.apiVoidReasonRequired'))
+  if (msg.includes('invoice_not_found')) return new Error(t('invoices.apiVoidInvoiceNotFound'))
+  // أي رفض آخر (منها PGRST202 = الدالة غائبة لأن 0086 لم تُطبَّق بعد)
+  // يظهر كرسالة عربية ودودة — لا نص خادم خام أبداً.
+  return new Error(t('invoices.detailVoidInvoiceErrorToast'))
+}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../i18n'
-import { createPayment, paymentInputError, voidPayment } from './apiPayments'
+import { createPayment, paymentInputError, voidInvoice, voidPayment } from './apiPayments'
 import type { PaymentRow } from '../../types/database'
 
 /**
@@ -16,7 +16,9 @@ const h = vi.hoisted(() => ({
   balance: null as number | null,
   balanceError: null as unknown,
   rpcCalls: 0,
+  rpcName: null as string | null,
   rpcArgs: null as unknown,
+  rpcError: null as unknown,
   insertCalls: 0,
   insertedPayload: null as Record<string, unknown> | null,
   /** صف يرجعه بحث مفتاح عدم التكرار في أول استدعاء — null يعني لا صف */
@@ -79,10 +81,11 @@ vi.mock('../../lib/supabase', () => {
   return {
     db: () => ({
       from: (table: string) => (table === 'invoice_balances' ? balancesChain() : paymentsChain()),
-      rpc: async (_fn: string, args?: unknown) => {
+      rpc: async (name: string, args: unknown) => {
         h.rpcCalls++
-        h.rpcArgs = args ?? null
-        return { data: '2026-0001', error: null }
+        h.rpcName = name
+        h.rpcArgs = args
+        return { data: h.rpcError ? null : '2026-0001', error: h.rpcError }
       },
     }),
     supabase: {},
@@ -107,7 +110,9 @@ beforeEach(() => {
   h.balance = null
   h.balanceError = null
   h.rpcCalls = 0
+  h.rpcName = null
   h.rpcArgs = null
+  h.rpcError = null
   h.insertCalls = 0
   h.insertedPayload = null
   h.lookupRow = null
@@ -333,5 +338,45 @@ describe('voidPayment — تاريخ العكس يحمل تاريخ الأصلي
     const reversal = await voidPayment('t1', future)
     expect(h.insertedPayload?.paid_on).toBe('2099-12-31')
     expect(reversal.paid_on).toBe('2099-12-31')
+  })
+})
+
+describe('voidInvoice — إلغاء فاتورة صادرة (MR-D29 — مهاجرة 0086)', () => {
+  it('ينادي void_invoice بالفاتورة والسبب، وينجح بلا إدراج دفعات', async () => {
+    await voidInvoice('t1', 'inv1', 'أُصدرت بالخطأ')
+    expect(h.rpcCalls).toBe(1)
+    expect(h.rpcName).toBe('void_invoice')
+    expect(h.rpcArgs).toEqual({ p_invoice_id: 'inv1', p_reason: 'أُصدرت بالخطأ' })
+    expect(h.insertCalls).toBe(0)
+  })
+
+  it('فاتورة عليها دفعات تُرفض بالرسالة المحددة (اعكس الدفعات أولاً)', async () => {
+    h.rpcError = { message: 'invoice_has_payments' }
+    const err = await catchErr(voidInvoice('t1', 'inv1', 'سبب'))
+    expect((err as Error).message).toBe(t('invoices.apiVoidHasPayments'))
+  })
+
+  it('فاتورة ملغاة أصلاً تُرفض برسالتها', async () => {
+    h.rpcError = { message: 'invoice_already_voided' }
+    const err = await catchErr(voidInvoice('t1', 'inv1', 'سبب'))
+    expect((err as Error).message).toBe(t('invoices.apiVoidAlreadyVoided'))
+  })
+
+  it('سبب فارغ يُرفض برسالة إلزامية السبب', async () => {
+    h.rpcError = { message: 'void_reason_required' }
+    const err = await catchErr(voidInvoice('t1', 'inv1', '   '))
+    expect((err as Error).message).toBe(t('invoices.apiVoidReasonRequired'))
+  })
+
+  it('فاتورة غائبة تُرفض برسالة عدم الوجود', async () => {
+    h.rpcError = { message: 'invoice_not_found' }
+    const err = await catchErr(voidInvoice('t1', 'inv1', 'سبب'))
+    expect((err as Error).message).toBe(t('invoices.apiVoidInvoiceNotFound'))
+  })
+
+  it('رفض غير معروف (منها غياب الدالة قبل 0086) = رسالة ودودة لا نص خام', async () => {
+    h.rpcError = { message: 'PGRST202: Could not find the function public.void_invoice' }
+    const err = await catchErr(voidInvoice('t1', 'inv1', 'سبب'))
+    expect((err as Error).message).toBe(t('invoices.detailVoidInvoiceErrorToast'))
   })
 })
