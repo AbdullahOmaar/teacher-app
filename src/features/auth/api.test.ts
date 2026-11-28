@@ -7,6 +7,7 @@ import {
   fetchAuthUser,
   googleEnabledFromSettings,
   googleReturnErrorMessage,
+  isDemoEmail,
   isEmailUnconfirmed,
   isMissingRpcFunction,
   onboardingPrefill,
@@ -578,5 +579,22 @@ describe('استرداد واتساب — عقد العميل مع send-whatsapp
     await expect(
       verifyWhatsappRecoveryCode('+201012345678', '123456', 'NewPass123'),
     ).rejects.toThrow(t('auth.errWaRecoveryFailed'))
+  })
+})
+
+describe('isDemoEmail — تمييز الحساب التجريبي المشترك (0081)', () => {
+  it('بريد الديمو نفسه يُميَّز', () => {
+    expect(isDemoEmail('demo@teacher-app.com')).toBe(true)
+  })
+
+  it('بريد مدرس حقيقي لا يُميَّز (ولا فرق حالة الأحرف)', () => {
+    expect(isDemoEmail('owner@example.com')).toBe(false)
+    expect(isDemoEmail('Demo@teacher-app.com')).toBe(false)
+  })
+
+  it('غياب البريد لا يُميَّز', () => {
+    expect(isDemoEmail(null)).toBe(false)
+    expect(isDemoEmail(undefined)).toBe(false)
+    expect(isDemoEmail('')).toBe(false)
   })
 })

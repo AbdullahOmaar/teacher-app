@@ -5,6 +5,8 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
+import { useAuth } from '../../lib/useAuth'
+import { isDemoEmail } from '../auth/api'
 import { formatDateTimeAr } from '../../lib/format'
 import { t, type I18nKey } from '../../i18n'
 import {
@@ -37,6 +39,11 @@ function isProviderId(v: string): v is AssistantProviderId {
  * إدخال جديد يستبدل القديم، والإزالة بخطوتي تأكيد كتوكن واتساب.
  */
 export function AssistantKeyCard() {
+  const { user } = useAuth()
+  // 0081 — حساب الديمو المشترك: البطاقة كلها قراءة فقط (القفل الخادمي
+  // في المهاجرة يرفض الحفظ/الحذف أصلاً؛ التعطيل هنا يمنع المحاولة
+  // بواجهة مهذبة بدل خطأ بعد الضغط).
+  const isDemo = isDemoEmail(user?.email)
   const teacher = useCurrentTeacher()
   const qc = useQueryClient()
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : ''
@@ -154,6 +161,12 @@ export function AssistantKeyCard() {
         </p>
       )}
 
+      {isDemo && (
+        <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-4" role="note">
+          {t('settings.demoIntegrationsLocked')}
+        </p>
+      )}
+
       {formError && <FormError message={formError} />}
       {msg && (
         <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-3" role="status">
@@ -172,6 +185,7 @@ export function AssistantKeyCard() {
                 onChange={(e) => {
                   if (isProviderId(e.target.value)) setProvider(e.target.value)
                 }}
+              disabled={isDemo}
               >
                 {PROVIDER_OPTIONS.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -188,6 +202,7 @@ export function AssistantKeyCard() {
                   onChange={(e) => setBaseUrl(e.target.value)}
                   placeholder="https://…/v1"
                   autoComplete="off"
+                disabled={isDemo}
                 />
               </Field>
             )}
@@ -198,6 +213,7 @@ export function AssistantKeyCard() {
                 onChange={(e) => setModel(e.target.value)}
                 placeholder={defaultModel ?? ''}
                 autoComplete="off"
+              disabled={isDemo}
               />
             </Field>
             <p className="text-muted text-[12.5px] mt-0 mb-0">
@@ -213,6 +229,7 @@ export function AssistantKeyCard() {
                 onChange={(e) => setKeyInput(e.target.value)}
                 autoComplete="off"
                 placeholder="sk-…"
+              disabled={isDemo}
               />
             </Field>
             {!isSet && (
@@ -222,7 +239,7 @@ export function AssistantKeyCard() {
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void handleSave()} disabled={!keyInput.trim() || saving}>
+            <Button onClick={() => void handleSave()} disabled={isDemo || !keyInput.trim() || saving}>
               <Save size={18} />
               {saving ? t('assistant.keySaving') : t('assistant.keySave')}
             </Button>
@@ -230,7 +247,7 @@ export function AssistantKeyCard() {
               <Button
                 variant="ghost"
                 onClick={() => void handleRemove()}
-                disabled={removing || saving}
+                disabled={isDemo || removing || saving}
               >
                 <Trash2 size={16} />
                 {confirmRemove ? t('assistant.keyRemoveConfirm') : t('assistant.keyRemove')}

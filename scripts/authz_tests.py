@@ -452,14 +452,17 @@ def main():
                  f"'{self_uid}' and id <> '{self_uid}'")
 
         # ---------- WHATSAPP CONFIG (0026 — النموذج الاختياري per-teacher) ----------
+        # 0081 (MR-D11): بطل القسم صار other — الديمو مقفول خادمياً
+        # على التكاملات (مشغّل + حارس RPC)، فكتابات القسم تجري
+        # على other، والديمو صار هو الغريب العابر.
         print("WHATSAPP CONFIG:")
         # توكن اختبار وهمي يُولّد لكل تشغيل ولا يُطبع أبداً — الغرض إثبات
         # أنه لا يظهر في أي رد عميل وأنه يعيش في Vault فقط.
         dummy_token = "authtest-" + secrets.token_urlsafe(24)
         try:
             s, b = rest(url, anon, "POST", "/rest/v1/teacher_whatsapp_config",
-                        jwt=demo_jwt,
-                        body={"teacher_id": demo_teacher, "enabled": True,
+                        jwt=other_jwt,
+                        body={"teacher_id": other_teacher_id, "enabled": True,
                               "phone_number_id": "555000111",
                               "waba_id": "555222",
                               "template_name": "otp_code",
@@ -467,23 +470,23 @@ def main():
             check("owner creates his whatsapp config row", s in (200, 201),
                   f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_whatsapp_token",
-                        jwt=demo_jwt,
-                        body={"p_teacher_id": demo_teacher, "p_token": dummy_token})
+                        jwt=other_jwt,
+                        body={"p_teacher_id": other_teacher_id, "p_token": dummy_token})
             check("owner stores his token via the write-only RPC",
                   s in (200, 204),  # دالة void ترجع 204 من PostgREST
                   f"got {s} {str(b)[:120]}")
             vault_rows = sql(
                 ref,
                 "select count(*) as c from vault.decrypted_secrets "
-                f"where name = 'wa_token_{demo_teacher}'",
+                f"where name = 'wa_token_{other_teacher_id}'",
             )
             check("token landed in Vault under the teacher key",
                   vault_rows and int(vault_rows[0]["c"]) == 1,
                   f"got {vault_rows}")
             s, b = rest(url, anon, "GET",
                         "/rest/v1/teacher_whatsapp_config?select=*"
-                        f"&teacher_id=eq.{demo_teacher}",
-                        jwt=demo_jwt)
+                        f"&teacher_id=eq.{other_teacher_id}",
+                        jwt=other_jwt)
             check("owner reads his own config row",
                   s == 200 and isinstance(b, list) and len(b) == 1,
                   f"got {s} {str(b)[:120]}")
@@ -491,29 +494,29 @@ def main():
                   dummy_token not in json.dumps(b), "token leaked in config GET")
             s, b = rest(url, anon, "GET",
                         "/rest/v1/teacher_whatsapp_config?select=*"
-                        f"&teacher_id=eq.{demo_teacher}",
-                        jwt=other_jwt)
-            check("other teacher reads none of demo's whatsapp config",
+                        f"&teacher_id=eq.{other_teacher_id}",
+                        jwt=demo_jwt)
+            check("demo teacher reads none of other's whatsapp config",
                   s == 200 and b == [], f"got {s} {str(b)[:80]}")
             s, b = rest(url, anon, "PATCH",
-                        f"/rest/v1/teacher_whatsapp_config?teacher_id=eq.{demo_teacher}",
-                        jwt=other_jwt, body={"enabled": False})
+                        f"/rest/v1/teacher_whatsapp_config?teacher_id=eq.{other_teacher_id}",
+                        jwt=demo_jwt, body={"enabled": False})
             still = sql(
                 ref,
                 "select enabled from teacher_whatsapp_config "
-                f"where teacher_id = '{demo_teacher}'",
+                f"where teacher_id = '{other_teacher_id}'",
             )
-            check("other teacher cannot modify demo's whatsapp config",
+            check("demo teacher cannot modify other's whatsapp config",
                   still and still[0]["enabled"] is True, f"got {still}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_whatsapp_token",
-                        jwt=other_jwt,
-                        body={"p_teacher_id": demo_teacher,
+                        jwt=demo_jwt,
+                        body={"p_teacher_id": other_teacher_id,
                               "p_token": "intruder-token"})
-            check("other teacher cannot set demo's token (RPC guard)",
+            check("demo teacher cannot set other's token (RPC guard)",
                   s >= 400, f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "GET",
                         "/rest/v1/teacher_whatsapp_config?select=*"
-                        f"&teacher_id=eq.{demo_teacher}",
+                        f"&teacher_id=eq.{other_teacher_id}",
                         jwt=asst_jwt)
             check("assistant reads no whatsapp config (owner-only)",
                   s == 200 and b == [], f"got {s}")
@@ -523,13 +526,13 @@ def main():
                   f"got {s}")
             s, b = rest(url, anon, "POST",
                         "/rest/v1/rpc/resolve_whatsapp_channel_internal",
-                        body={"p_user_id": demo_uid})
+                        body={"p_user_id": other_uid})
             check("anon cannot execute the internal channel resolver",
                   s in (401, 403, 404) and dummy_token not in json.dumps(b),
                   f"got {s}")
             s, b = rest(url, anon, "POST",
                         "/rest/v1/rpc/get_teacher_whatsapp_token_internal",
-                        jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
+                        jwt=other_jwt, body={"p_teacher_id": other_teacher_id})
             check("even the owner cannot execute the token reader RPC",
                   s in (401, 403, 404) and dummy_token not in json.dumps(b),
                   f"got {s}")
@@ -537,12 +540,12 @@ def main():
             # تنظيف القسم نفسه: حذف التوكن من Vault عبر RPC المالك ثم الصف
             try:
                 rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_whatsapp_token",
-                     jwt=demo_jwt,
-                     body={"p_teacher_id": demo_teacher, "p_token": ""})
+                     jwt=other_jwt,
+                     body={"p_teacher_id": other_teacher_id, "p_token": ""})
             except Exception:
                 pass
             sql(ref, "delete from teacher_whatsapp_config "
-                     f"where teacher_id = '{demo_teacher}'")
+                     f"where teacher_id = '{other_teacher_id}'")
 
         # ---------- WHATSAPP MESSAGING (0045 — قوالب Utility + سجل الرسائل) ----------
         print("WHATSAPP MESSAGING (0045):")
@@ -738,6 +741,9 @@ def main():
                      f"where teacher_id = '{demo_teacher}'")
 
         # ---------- PROVIDER KEYS (0049 — مفتاح المزوّد BYOK) ----------
+        # 0081 (MR-D11): بطل القسم صار other — الديمو مقفول خادمياً
+        # على التكاملات؛ وعضوية asst تحت other مؤقتة حول فحص
+        # قراءة النص المشفّر فقط (تُحذف فوراً بعده).
         print("PROVIDER KEYS (0049):")
         fake_ct = "ZmFrZS1jaXBoZXJ0ZXh0LWZvci1hdXRoei10ZXN0cy0wMDE="
         fake_iv = "aXYtZm9yLWF1dGh6LXRlc3QtMDAx"
@@ -746,7 +752,7 @@ def main():
             check("anon cannot read teacher_ai_keys (no grant at all)",
                   s in (401, 403), f"got {s}")
             s, b = rest(url, anon, "GET", "/rest/v1/teacher_ai_keys?select=teacher_id",
-                        jwt=demo_jwt)
+                        jwt=other_jwt)
             check("even the owner cannot read teacher_ai_keys directly (RPC only)",
                   s in (401, 403), f"got {s}")
             s, b = rest(url, anon, "GET", "/rest/v1/teacher_ai_keys?select=teacher_id",
@@ -754,28 +760,28 @@ def main():
             check("member cannot read teacher_ai_keys directly either",
                   s in (401, 403), f"got {s}")
             s, b = rest(url, anon, "POST", "/rest/v1/teacher_ai_keys",
-                        jwt=demo_jwt,
-                        body={"teacher_id": demo_teacher, "provider": "gemini",
+                        jwt=other_jwt,
+                        body={"teacher_id": other_teacher_id, "provider": "gemini",
                               "key_ciphertext": fake_ct, "key_iv": fake_iv})
             check("owner cannot insert a key row directly",
                   s >= 400, f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_save_provider_key",
                         jwt=asst_jwt,
-                        body={"p_teacher_id": demo_teacher, "p_provider": "gemini",
+                        body={"p_teacher_id": other_teacher_id, "p_provider": "gemini",
                               "p_model": None, "p_base_url": None,
                               "p_ciphertext": fake_ct, "p_iv": fake_iv})
             check("member cannot save a provider key (owner-only)",
                   s >= 400, f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_save_provider_key",
-                        jwt=other_jwt,
-                        body={"p_teacher_id": demo_teacher, "p_provider": "gemini",
+                        jwt=demo_jwt,
+                        body={"p_teacher_id": other_teacher_id, "p_provider": "gemini",
                               "p_model": None, "p_base_url": None,
                               "p_ciphertext": fake_ct, "p_iv": fake_iv})
             check("a stranger cannot save a key for someone else's centre",
                   s >= 400, f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_save_provider_key",
-                        jwt=demo_jwt,
-                        body={"p_teacher_id": demo_teacher, "p_provider": "gemini",
+                        jwt=other_jwt,
+                        body={"p_teacher_id": other_teacher_id, "p_provider": "gemini",
                               "p_model": None, "p_base_url": None,
                               "p_ciphertext": fake_ct, "p_iv": fake_iv})
             check("owner saves a provider key via RPC (ciphertext only)",
@@ -783,42 +789,141 @@ def main():
                   and "key_ciphertext" not in str(b) and fake_ct not in str(b),
                   f"got {s} {str(b)[:160]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_provider_key_status",
-                        jwt=asst_jwt, body={"p_teacher_id": demo_teacher})
+                        jwt=asst_jwt, body={"p_teacher_id": other_teacher_id})
             check("member cannot read key status (owner-only)",
                   s >= 400, f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_provider_key_status",
-                        jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
+                        jwt=other_jwt, body={"p_teacher_id": other_teacher_id})
             check("owner key status is metadata only — never the ciphertext",
                   s == 200 and isinstance(b, dict) and b.get("is_set") is True
                   and b.get("provider") == "gemini" and fake_ct not in str(b),
                   f"got {s} {str(b)[:160]}")
+            # عضوية مؤقتة تحت other لفحص قراءة النص المشفّر فقط — asst عضو
+            # في الديمو أصلاً لا في other؛ تُحذف فوراً بعد الفحص حتى لا
+            # تلوّث أقساماً لاحقة تعتبر asst غريباً عن other.
+            sql(ref, "insert into teacher_members (teacher_id, user_id, role, "
+                     "permissions, status) values "
+                     f"('{other_teacher_id}', '{asst_uid}', 'assistant', "
+                     "'{}'::jsonb, 'active') "
+                     "on conflict (teacher_id, user_id) do nothing")
+            try:
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_read_provider_key",
+                            jwt=asst_jwt, body={"p_teacher_id": other_teacher_id})
+                check("member CAN read the ciphertext row (Edge function path — "
+                      "useless without the platform encryption key)",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("key_ciphertext") == fake_ct,
+                      f"got {s} {str(b)[:160]}")
+            finally:
+                sql(ref, "delete from teacher_members "
+                         f"where teacher_id = '{other_teacher_id}' "
+                         f"and user_id = '{asst_uid}'")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_read_provider_key",
-                        jwt=asst_jwt, body={"p_teacher_id": demo_teacher})
-            check("member CAN read the ciphertext row (Edge function path — "
-                  "useless without the platform encryption key)",
-                  s == 200 and isinstance(b, dict)
-                  and b.get("key_ciphertext") == fake_ct,
-                  f"got {s} {str(b)[:160]}")
-            s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_read_provider_key",
-                        jwt=other_jwt, body={"p_teacher_id": demo_teacher})
+                        jwt=demo_jwt, body={"p_teacher_id": other_teacher_id})
             check("a stranger cannot read the ciphertext row",
                   s >= 400, f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_delete_provider_key",
-                        jwt=asst_jwt, body={"p_teacher_id": demo_teacher})
+                        jwt=asst_jwt, body={"p_teacher_id": other_teacher_id})
             check("member cannot delete the provider key",
                   s >= 400, f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_delete_provider_key",
-                        jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
+                        jwt=other_jwt, body={"p_teacher_id": other_teacher_id})
             check("owner deletes the provider key",
                   s == 200, f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_provider_key_status",
-                        jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
+                        jwt=other_jwt, body={"p_teacher_id": other_teacher_id})
             check("status after delete reports no key",
                   s == 200 and isinstance(b, dict) and b.get("is_set") is False,
                   f"got {s} {str(b)[:120]}")
         finally:
             sql(ref, "delete from teacher_ai_keys "
+                     f"where teacher_id = '{other_teacher_id}'")
+
+        # ---------- DEMO INTEGRATION LOCK (0081 — MR-D11) ----------
+        # حساب الديمو المشترك (باسورد عامة): كتابات التكاملات مقفولة خادمياً
+        # (مشغّل على teacher_whatsapp_config / teacher_ai_keys + حارس صريح
+        # في set_teacher_whatsapp_token وassistant_save/delete_provider_key).
+        # القسم يتخطى نفسه بنعومة على أي قاعدة لم تُطبَّق عليها 0081 بعد.
+        print("DEMO INTEGRATION LOCK (0081):")
+        has_0081 = sql(ref, "select to_regproc('public.is_demo_teacher') as f")
+        if not has_0081 or not has_0081[0]["f"]:
+            print("  (0081 not applied on this DB — section skipped)")
+        else:
+            lock_ct = "bG9jay1jaXBoZXJ0ZXh0LWZvci1hdXRoei10ZXN0cy0wMDgw"
+            lock_iv = "aXYtZm9yLWF1dGh6LXRlc3QtMDA4MA=="
+            lock_token = "wa-lock-probe-" + secrets.token_urlsafe(12)
+            before_cfg = sql(
+                ref, "select count(*) as c from teacher_whatsapp_config "
                      f"where teacher_id = '{demo_teacher}'")
+            try:
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/is_demo_teacher",
+                            jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
+                check("is_demo_teacher is true for the demo teacher",
+                      s == 200 and b is True, f"got {s} {str(b)[:80]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/is_demo_teacher",
+                            jwt=other_jwt, body={"p_teacher_id": other_teacher_id})
+                check("is_demo_teacher is false for another teacher",
+                      s == 200 and b is False, f"got {s} {str(b)[:80]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/teacher_whatsapp_config",
+                            jwt=demo_jwt,
+                            body={"teacher_id": demo_teacher, "enabled": True,
+                                  "phone_number_id": "555000111",
+                                  "waba_id": "555222",
+                                  "template_name": "otp_code",
+                                  "template_language": "ar"})
+                check("demo cannot upsert a whatsapp config row (0081 trigger)",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                after_cfg = sql(
+                    ref, "select count(*) as c from teacher_whatsapp_config "
+                         f"where teacher_id = '{demo_teacher}'")
+                check("no whatsapp config row was created for demo",
+                      before_cfg and after_cfg
+                      and int(after_cfg[0]["c"]) == int(before_cfg[0]["c"]),
+                      f"got before={before_cfg} after={after_cfg}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_teacher_whatsapp_token",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher, "p_token": lock_token})
+                check("demo cannot set a whatsapp token (0081 RPC guard)",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_save_provider_key",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher, "p_provider": "gemini",
+                                  "p_model": None, "p_base_url": None,
+                                  "p_ciphertext": lock_ct, "p_iv": lock_iv})
+                check("demo cannot save a provider key (0081 RPC guard)",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/assistant_delete_provider_key",
+                            jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
+                check("demo cannot delete a provider key (0081 RPC guard)",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/teacher_whatsapp_config?select=*"
+                            f"&teacher_id=eq.{demo_teacher}",
+                            jwt=demo_jwt)
+                check("demo still reads whatsapp config (read untouched by 0081)",
+                      s == 200 and isinstance(b, list), f"got {s} {str(b)[:80]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/teacher_whatsapp_config",
+                            jwt=other_jwt,
+                            body={"teacher_id": other_teacher_id, "enabled": True,
+                                  "phone_number_id": "555000111",
+                                  "waba_id": "555222",
+                                  "template_name": "otp_code",
+                                  "template_language": "ar"})
+                check("another teacher can still upsert a whatsapp config row (control)",
+                      s in (200, 201), f"got {s} {str(b)[:120]}")
+            finally:
+                sql(ref, "delete from teacher_whatsapp_config "
+                         f"where teacher_id = '{other_teacher_id}'")
+                sql(ref, "delete from teacher_ai_keys "
+                         f"where teacher_id = '{other_teacher_id}'")
+            left_cfg = sql(ref, "select count(*) as c from teacher_whatsapp_config "
+                                 f"where teacher_id = '{other_teacher_id}'")
+            left_keys = sql(ref, "select count(*) as c from teacher_ai_keys "
+                                  f"where teacher_id = '{other_teacher_id}'")
+            check("0081 fixtures cleaned",
+                  left_cfg and int(left_cfg[0]["c"]) == 0
+                  and left_keys and int(left_keys[0]["c"]) == 0,
+                  f"got cfg={left_cfg} keys={left_keys}")
 
         # ---------- PORTAL ACCOUNTS (3A-385 — هجرات 0040/0041/0042) ----------
         print("PORTAL ACCOUNTS (3A-385):")

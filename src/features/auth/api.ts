@@ -543,6 +543,11 @@ export async function verifyWhatsappRecoveryCode(
 // ---------------------------------------------------------------------------
 
 export const DEMO_EMAIL = 'demo@teacher-app.com'
+
+/** هل هذا البريد هو الحساب التجريبي المشترك؟ (0081 — قفل التكاملات) */
+export function isDemoEmail(email: string | null | undefined): boolean {
+  return email === DEMO_EMAIL
+}
 const DEMO_PASSWORD = 'Demo123456'
 
 export async function signInDemo(): Promise<void> {

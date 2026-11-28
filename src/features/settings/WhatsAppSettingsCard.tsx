@@ -10,6 +10,7 @@ import {
   normalizeEgyptianPhone,
 } from '../../lib/phone'
 import { useUpdateOwnProfile } from '../auth/hooks'
+import { isDemoEmail } from '../auth/api'
 import { formatDateTimeAr } from '../../lib/format'
 import {
   useConfirmPhoneLink,
@@ -74,6 +75,10 @@ function logStatusOf(status: string): WhatsappMessageStatus {
  */
 export function WhatsAppSettingsCard() {
   const { user } = useAuth()
+  // 0081 — حساب الديمو المشترك: البطاقة كلها قراءة فقط (القفل الخادمي
+  // في المهاجرة يرفض الكتابة أصلاً؛ التعطيل هنا يمنع المحاولة بواجهة
+  // مهذبة بدل خطأ بعد الضغط).
+  const isDemo = isDemoEmail(user?.email)
   const teacher = useCurrentTeacher()
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : ''
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
@@ -392,6 +397,12 @@ export function WhatsAppSettingsCard() {
         </span>
       </p>
 
+      {isDemo && (
+        <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-4" role="note">
+          {t('settings.demoIntegrationsLocked')}
+        </p>
+      )}
+
       {formError && <FormError message={formError} />}
       {msg && (
         <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-3" role="status">
@@ -412,6 +423,7 @@ export function WhatsAppSettingsCard() {
                 onChange={(e) => setPhoneNumberId(e.target.value)}
                 placeholder="123456789012345"
                 autoComplete="off"
+              disabled={isDemo}
               />
             </Field>
             <Field label={t('settings.waWabaIdLabel')}>
@@ -421,6 +433,7 @@ export function WhatsAppSettingsCard() {
                 onChange={(e) => setWabaId(e.target.value)}
                 placeholder="123456789012345"
                 autoComplete="off"
+              disabled={isDemo}
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
@@ -430,6 +443,7 @@ export function WhatsAppSettingsCard() {
                   value={templateName}
                   onChange={(e) => setTemplateName(e.target.value)}
                   autoComplete="off"
+                disabled={isDemo}
                 />
               </Field>
               <Field label={t('settings.waTemplateLangLabel')}>
@@ -438,6 +452,7 @@ export function WhatsAppSettingsCard() {
                   value={templateLang}
                   onChange={(e) => setTemplateLang(e.target.value)}
                   autoComplete="off"
+                disabled={isDemo}
                 />
               </Field>
             </div>
@@ -447,6 +462,7 @@ export function WhatsAppSettingsCard() {
                 className="w-6 h-6 accent-primary"
                 checked={enabled}
                 onChange={(e) => setEnabled(e.target.checked)}
+              disabled={isDemo}
               />
               <span className="text-[14.5px] font-semibold">{t('settings.waEnabledLabel')}</span>
             </label>
@@ -462,7 +478,7 @@ export function WhatsAppSettingsCard() {
               </div>
             )}
           </div>
-          <Button onClick={handleSave} disabled={upsert.isPending} className="mb-5">
+          <Button onClick={handleSave} disabled={isDemo || upsert.isPending} className="mb-5">
             <Save size={18} />
             {upsert.isPending ? t('settings.waSaving') : t('settings.waSave')}
           </Button>
@@ -486,13 +502,14 @@ export function WhatsAppSettingsCard() {
                   onChange={(e) => setTokenInput(e.target.value)}
                   autoComplete="off"
                   placeholder="EAA…"
+                disabled={isDemo}
                 />
               </Field>
             </div>
             <Button
               variant="soft"
               onClick={handleSaveToken}
-              disabled={!tokenInput.trim() || setToken.isPending}
+              disabled={isDemo || !tokenInput.trim() || setToken.isPending}
             >
               {t('settings.waTokenSave')}
             </Button>
@@ -500,7 +517,7 @@ export function WhatsAppSettingsCard() {
               <Button
                 variant="ghost"
                 onClick={handleClearToken}
-                disabled={setToken.isPending}
+                disabled={isDemo || setToken.isPending}
               >
                 {confirmClearToken ? t('settings.waTokenClearConfirm') : t('settings.waTokenClear')}
               </Button>
@@ -513,7 +530,7 @@ export function WhatsAppSettingsCard() {
           <Button
             variant="soft"
             onClick={handleSendTest}
-            disabled={!configComplete || sendTest.isPending}
+            disabled={isDemo || !configComplete || sendTest.isPending}
             className="mb-5"
           >
             {sendTest.isPending ? t('settings.waTestSending') : t('settings.waTestSend')}
@@ -540,13 +557,14 @@ export function WhatsAppSettingsCard() {
                         onChange={(e) => setLinkPhone(e.target.value)}
                         placeholder="01xxxxxxxxx"
                         autoComplete="tel"
+                      disabled={isDemo}
                       />
                     </Field>
                   </div>
                   <Button
                     variant="soft"
                     onClick={handleRequestLink}
-                    disabled={!configComplete || requestLink.isPending}
+                    disabled={isDemo || !configComplete || requestLink.isPending}
                   >
                     {requestLink.isPending ? t('settings.waLinkSending') : t('settings.waLinkSendCode')}
                   </Button>
@@ -561,12 +579,13 @@ export function WhatsAppSettingsCard() {
                         value={linkCode}
                         onChange={(e) => setLinkCode(e.target.value)}
                         autoComplete="one-time-code"
+                      disabled={isDemo}
                       />
                     </Field>
                   </div>
                   <Button
                     onClick={handleConfirmLink}
-                    disabled={linkCode.trim().length < 4 || confirmLink.isPending}
+                    disabled={isDemo || linkCode.trim().length < 4 || confirmLink.isPending}
                   >
                     <Check size={18} />
                     {confirmLink.isPending ? t('settings.waLinkConfirming') : t('settings.waLinkConfirm')}
@@ -606,13 +625,14 @@ export function WhatsAppSettingsCard() {
                       onChange={(e) => setVerifyPhone(e.target.value)}
                       placeholder="01xxxxxxxxx"
                       autoComplete="tel"
+                    disabled={isDemo}
                     />
                   </Field>
                 </div>
                 <Button
                   variant="soft"
                   onClick={handleSaveVerifyPhone}
-                  disabled={updateOwnProfile.isPending}
+                  disabled={isDemo || updateOwnProfile.isPending}
                 >
                   {updateOwnProfile.isPending
                     ? t('settings.waVerifySaving')
@@ -649,6 +669,7 @@ export function WhatsAppSettingsCard() {
                             value={form.name}
                             onChange={(e) => setTemplateForm(def.kind, { name: e.target.value })}
                             autoComplete="off"
+                          disabled={isDemo}
                           />
                         </Field>
                         <Field label={t('settings.waMsgLangLabel')}>
@@ -657,6 +678,7 @@ export function WhatsAppSettingsCard() {
                             value={form.lang}
                             onChange={(e) => setTemplateForm(def.kind, { lang: e.target.value })}
                             autoComplete="off"
+                          disabled={isDemo}
                           />
                         </Field>
                       </div>
@@ -668,6 +690,7 @@ export function WhatsAppSettingsCard() {
                               setTemplateForm(def.kind, { status: e.target.value })
                             }
                           }}
+                        disabled={isDemo}
                         >
                           {(Object.keys(TEMPLATE_STATUS_KEYS) as WhatsappTemplateStatus[]).map(
                             (s) => (
@@ -685,7 +708,7 @@ export function WhatsAppSettingsCard() {
               <Button
                 variant="soft"
                 onClick={handleSaveTemplates}
-                disabled={upsertTemplate.isPending}
+                disabled={isDemo || upsertTemplate.isPending}
                 className="mb-5"
               >
                 {upsertTemplate.isPending ? t('settings.waMsgSaving') : t('settings.waMsgSave')}
@@ -699,6 +722,7 @@ export function WhatsAppSettingsCard() {
                       onChange={(e) => {
                         if (isWhatsappMessageKind(e.target.value)) setTestKind(e.target.value)
                       }}
+                    disabled={isDemo}
                     >
                       {WHATSAPP_TEMPLATE_CATALOG.map((def) => (
                         <option key={def.kind} value={def.kind}>
@@ -712,6 +736,7 @@ export function WhatsAppSettingsCard() {
                   variant="soft"
                   onClick={handleSendMessageTest}
                   disabled={
+                    isDemo ||
                     !configComplete ||
                     !teacherPhone ||
                     templateFormFor(templateDef(testKind)).status !== 'ready' ||
@@ -733,6 +758,7 @@ export function WhatsAppSettingsCard() {
                     className="w-6 h-6 accent-primary"
                     checked={autoSendEnabled}
                     onChange={(e) => setAutoSendEnabled(e.target.checked)}
+                  disabled={isDemo}
                   />
                   <span className="text-[14.5px] font-semibold">
                     {t('settings.waAutoEnabledLabel')}
@@ -750,6 +776,7 @@ export function WhatsAppSettingsCard() {
                     value={autoSendQuota}
                     onChange={(e) => setAutoSendQuota(e.target.value)}
                     autoComplete="off"
+                  disabled={isDemo}
                   />
                 </Field>
                 <p className="text-muted text-[12.5px] mt-0 mb-0">{t('settings.waAutoQuotaHint')}</p>
@@ -757,7 +784,7 @@ export function WhatsAppSettingsCard() {
               <Button
                 variant="soft"
                 onClick={handleSave}
-                disabled={upsert.isPending}
+                disabled={isDemo || upsert.isPending}
                 className="mb-5"
               >
                 {upsert.isPending ? t('settings.waSaving') : t('settings.waSave')}
