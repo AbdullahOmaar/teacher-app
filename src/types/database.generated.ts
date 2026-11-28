@@ -4151,6 +4151,12 @@ export type Database = {
           }
           Returns: undefined
         }
+      teacher_account_exists: {
+          Args: {
+            p_user_id: string
+          }
+          Returns: boolean
+        }
       teacher_has_personal_page: {
           Args: {
             p_teacher_id: string

@@ -202,22 +202,47 @@ export async function fetchAssessment(
  * ونجاح 30 كانت تُحفظ بصمت (النموذج كان يحذّر فقط ولا يمنع) — فتستحيل
  * كل النجاحات وتضطرب النسب. يعيد رسالة الخطأ العربية أو null.
  */
-export function validateAssessmentInput(
-  input: Pick<AssessmentInput, 'max_score' | 'pass_score'>,
-): string | null {
+/**
+ * أقصى درجة نهائية معقولة لامتحان واحد (MR-D24): العمود numeric(8,2)
+ * يقبل حتى 999999.99، فنهائية ضخمة (مثال: مليار) كانت تمرّ من التحقق
+ * ثم تفشل في القاعدة بخطأ الحفظ العام. 10000 سخية جداً لأي امتحان
+ * حقيقي وتمنع القيم العبثية قبل أي كتابة.
+ */
+export const MAX_ASSESSMENT_SCORE = 10000
+
+/** تحقق مفصّل لكل حقل — المصدر الوحيد لحقيقة صلاحية الدرجات. */
+export function validateAssessmentFields(input: Pick<AssessmentInput, 'max_score' | 'pass_score'>): {
+  maxError: string | null
+  passError: string | null
+} {
+  let maxError: string | null = null
   if (!Number.isFinite(input.max_score) || input.max_score <= 0) {
-    return t('grades.maxScoreInvalid')
+    maxError = t('grades.maxScoreInvalid')
+  } else if (input.max_score > MAX_ASSESSMENT_SCORE) {
+    maxError = t('grades.maxScoreTooLarge')
   }
+  let passError: string | null = null
   if (!Number.isFinite(input.pass_score) || input.pass_score < 0) {
-    return t('grades.passScoreInvalid')
-  }
-  if (input.pass_score > input.max_score) {
-    return t('grades.passAboveMax', {
+    passError = t('grades.passScoreInvalid')
+  } else if (
+    maxError === null &&
+    input.pass_score > input.max_score
+  ) {
+    // منع صارم لا تحذير (3A-928): نجاح فوق النهائية يُعطّل الحفظ
+    // ويظهر كخطأ حقل — كانت الصيغة القديمة تحذّر فقط وتحفظ 20/30 بصمت
+    passError = t('grades.passAboveMax', {
       pass: fmtScore(input.pass_score),
       max: fmtScore(input.max_score),
     })
   }
-  return null
+  return { maxError, passError }
+}
+
+export function validateAssessmentInput(
+  input: Pick<AssessmentInput, 'max_score' | 'pass_score'>,
+): string | null {
+  const { maxError, passError } = validateAssessmentFields(input)
+  return maxError ?? passError
 }
 
 export async function createAssessment(

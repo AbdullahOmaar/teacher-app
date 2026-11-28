@@ -73,6 +73,8 @@ export function SessionDetailSheet({
     setError(null)
     if (!moveDate) return setError(t('schedule.moveDateRequired'))
     if (!moveTime) return setError(t('schedule.moveTimeRequired'))
+    // حدّ النقل الزمني (MR-D20): النقل لماضٍ مرفوض — اليوم أو بعده فقط.
+    if (moveDate < todayStr()) return setError(t('schedule.movePastDateError'))
     if (session.kind === 'regular' && moveDate === session.session_date) {
       // المرجع §4 مودال move: النقل لنفس التاريخ مرفوض للحصة المنتظمة
       return setError(t('schedule.moveSameDateError'))
@@ -154,6 +156,7 @@ export function SessionDetailSheet({
                 <TextInput
                   type="date"
                   dir="ltr"
+                  min={todayStr()}
                   value={moveDate}
                   onChange={(e) => setMoveDate(e.target.value)}
                 />
@@ -220,7 +223,10 @@ export function ExtraSessionSheet({
   onDone,
   initialDate,
 }: ExtraSessionSheetProps) {
-  const [groupId, setGroupId] = useState(groups[0]?.id ?? '')
+  // قاعدة الأرشفة الموحدة (MR-D21): حصة إضافية فورم إنشاء — المؤرشفة
+  // لا تظهر كخيار. لا استثناء هنا (بلا تعديل على حصة قائمة).
+  const formGroups = groups.filter((g) => g.archived_at == null)
+  const [groupId, setGroupId] = useState(formGroups[0]?.id ?? '')
   const [date, setDate] = useState(() => initialDate ?? todayStr())
   const [time, setTime] = useState('15:00')
   const [duration, setDuration] = useState('60')
@@ -228,12 +234,15 @@ export function ExtraSessionSheet({
   const [error, setError] = useState<string | null>(null)
   const createMut = useCreateExtraSession(teacherId)
 
-  const selectedGroup = useMemo(() => groups.find((g) => g.id === groupId), [groups, groupId])
+  const selectedGroup = useMemo(
+    () => formGroups.find((g) => g.id === groupId),
+    [formGroups, groupId],
+  )
   const onHoliday = holidayDates.has(date)
 
   const pickGroup = (id: string) => {
     setGroupId(id)
-    const g = groups.find((x) => x.id === id)
+    const g = formGroups.find((x) => x.id === id)
     if (g) {
       setTime(shortTime(g.start_time))
       setDuration(String(g.duration_minutes))
@@ -268,7 +277,7 @@ export function ExtraSessionSheet({
       title={t('schedule.extraTitle')}
       onClose={onClose}
       footer={
-        groups.length > 0 ? (
+        formGroups.length > 0 ? (
           <div className="flex gap-2">
             <Button full onClick={save} disabled={createMut.isPending}>
               <Plus size={18} />
@@ -281,7 +290,7 @@ export function ExtraSessionSheet({
         ) : undefined
       }
     >
-      {groups.length === 0 ? (
+      {formGroups.length === 0 ? (
         <p className="text-muted text-[13.5px]">
           {t('schedule.extraNoGroups')}
         </p>
@@ -289,7 +298,7 @@ export function ExtraSessionSheet({
         <>
           <Field label={t('schedule.extraGroupLabel')}>
             <Select value={groupId} onChange={(e) => pickGroup(e.target.value)}>
-              {groups.map((g) => (
+              {formGroups.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>

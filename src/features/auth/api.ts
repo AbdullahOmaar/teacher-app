@@ -1051,11 +1051,26 @@ export async function inviteAssistant(
   assistantUserId: string,
   permissions: Record<string, boolean>,
 ): Promise<TeacherMemberRow> {
+  const assistantId = assistantUserId.trim()
+  // فحص الوجود الصريح أولاً (MR-D23 — 0084): معرّف صحيح الصيغة لمستخدم
+  // مصادقة بلا حساب مدرس كان يُقبل كعضوية شبح — القيد الخارجي وحده
+  // يثبت وجود auth.users فقط. فشل الفحص نفسه (شبكة) لا يُترجم لـ«غير
+  // موجود»: نكمل للإدراج وقيد 23503 هو الضمان الأخير.
+  let exists: boolean | null = null
+  try {
+    const { data, error: existsErr } = await db().rpc('teacher_account_exists', {
+      p_user_id: assistantId,
+    })
+    if (!existsErr) exists = data === true
+  } catch {
+    exists = null
+  }
+  if (exists === false) throw new Error(t('auth.authApiAssistantIdNotFound'))
   const { data, error } = await db()
     .from('teacher_members')
     .insert({
       teacher_id: teacherId,
-      user_id: assistantUserId.trim(),
+      user_id: assistantId,
       role: 'assistant',
       permissions,
       status: 'active',
@@ -1064,7 +1079,12 @@ export async function inviteAssistant(
     .single()
   if (error) {
     if (error.code === '23505') throw new Error(t('auth.authApiAssistantAlreadyAdded'))
-    if (error.code === '23503')
+    // 23503 صريحاً أو نص القيد الخارجي نفسه (احتياط لو وصل الخطأ
+    // بلا كود) — الرسالة المحددة لا العامة.
+    if (
+      error.code === '23503' ||
+      (error.message ?? '').includes('teacher_members_user_id_fkey')
+    )
       throw new Error(t('auth.authApiAssistantIdNotFound'))
     throw new Error(translateDbError(error))
   }

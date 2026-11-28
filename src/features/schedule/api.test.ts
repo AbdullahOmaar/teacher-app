@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { t } from '../../i18n'
+import { addDaysStr, todayStr } from '../home/api'
 import {
   addMonthsStr,
   datesBetween,
@@ -7,11 +9,13 @@ import {
   generationWindowMonths,
   monthsCovering,
   monthsToGenerate,
+  moveSession,
   parseDate,
   periodLabel,
   weekDates,
   weekStartStr,
 } from './api'
+import type { SessionRow } from '../../types/database'
 
 // اختبارات دوال التاريخ النقية في وحدة الجدول — كانت بلا أي تغطية رغم أن
 // formatDateLabel وحده مستورَد في ~10 ملفات (فجوة أغلقتها المراجعة 3A-314).
@@ -144,5 +148,116 @@ describe('monthsToGenerate — لا توليد قبل إنشاء المجموع�
   })
   it('بلا مجموعات: النافذة كما هي', () => {
     expect(monthsToGenerate([], windowMonths)).toEqual(windowMonths)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// moveSession — حدّ النقل الزمني (MR-D20): النقل لماضٍ مرفوض قبل أي
+// كتابة، وخطأ التريجر 0083 يُترجم للرسالة العربية نفسها.
+// ---------------------------------------------------------------------------
+const hMove = vi.hoisted(() => ({
+  fromCalls: [] as string[],
+  inserts: [] as Record<string, unknown>[],
+  updates: [] as Record<string, unknown>[],
+  holidayRow: null as unknown,
+  insertError: null as { code?: string; message?: string } | null,
+  updateError: null as { code?: string; message?: string } | null,
+}))
+
+vi.mock('../../lib/supabase', () => ({
+  db: () => ({
+    from: (table: string) => {
+      const chain: Record<string, unknown> = {}
+      chain.select = () => chain
+      chain.eq = () => chain
+      chain.insert = (payload: Record<string, unknown>) => {
+        hMove.fromCalls.push(`insert:${table}`)
+        hMove.inserts.push(payload)
+        return chain
+      }
+      chain.update = (payload: Record<string, unknown>) => {
+        hMove.fromCalls.push(`update:${table}`)
+        hMove.updates.push(payload)
+        return chain
+      }
+      chain.maybeSingle = () => Promise.resolve({ data: hMove.holidayRow, error: null })
+      chain.single = () =>
+        Promise.resolve({ data: { id: 'moved-1' }, error: hMove.insertError })
+      chain.then = (resolve: (v: unknown) => void) =>
+        resolve({ data: null, error: hMove.updateError })
+      return chain
+    },
+  }),
+}))
+
+function sessionFixtureMove(kind: SessionRow['kind']): SessionRow {
+  return {
+    id: 's-1',
+    teacher_id: 't-1',
+    group_id: 'g-1',
+    session_date: '2026-11-28',
+    start_time: '16:00:00',
+    duration_minutes: 90,
+    kind,
+    status: 'scheduled',
+    origin_session_id: null,
+    note: null,
+    created_at: '2026-11-01T00:00:00Z',
+    updated_at: '2026-11-01T00:00:00Z',
+  }
+}
+
+describe('moveSession — النقل لماضٍ مرفوض (MR-D20)', () => {
+  beforeEach(() => {
+    hMove.fromCalls = []
+    hMove.inserts = []
+    hMove.updates = []
+    hMove.holidayRow = null
+    hMove.insertError = null
+    hMove.updateError = null
+  })
+
+  it('تاريخ الأمس على حصة regular يُرفض برسالة محددة وبلا أي نداء للقاعدة', async () => {
+    const yesterday = addDaysStr(todayStr(), -1)
+    await expect(
+      moveSession('t-1', sessionFixtureMove('regular'), yesterday, '16:00'),
+    ).rejects.toThrow(t('schedule.movePastDateError'))
+    expect(hMove.fromCalls).toEqual([])
+  })
+
+  it('تاريخ الأمس على حصة extra يُرفض أيضاً وبلا أي نداء للقاعدة', async () => {
+    const yesterday = addDaysStr(todayStr(), -1)
+    await expect(
+      moveSession('t-1', sessionFixtureMove('extra'), yesterday, '16:00'),
+    ).rejects.toThrow(t('schedule.movePastDateError'))
+    expect(hMove.fromCalls).toEqual([])
+  })
+
+  it('تاريخ الغد على regular ينشئ نسخة moved ويلغي الأصلية', async () => {
+    const tomorrow = addDaysStr(todayStr(), 1)
+    await moveSession('t-1', sessionFixtureMove('regular'), tomorrow, '17:00')
+    expect(hMove.inserts).toHaveLength(1)
+    expect(hMove.inserts[0]).toMatchObject({
+      kind: 'moved',
+      session_date: tomorrow,
+      start_time: '17:00',
+    })
+    expect(hMove.updates).toHaveLength(1)
+    expect(hMove.updates[0]).toMatchObject({ status: 'cancelled' })
+  })
+
+  it('خطأ التريجر 0083 (إدراج مباشر لماضٍ) يُترجم للرسالة العربية نفسها', async () => {
+    const tomorrow = addDaysStr(todayStr(), 1)
+    hMove.insertError = { code: '23514', message: 'session_move_to_past' }
+    await expect(
+      moveSession('t-1', sessionFixtureMove('regular'), tomorrow, '17:00'),
+    ).rejects.toThrow(t('schedule.movePastDateError'))
+  })
+
+  it('النقل ليوم إجازة ينشئ النسخة المنقولة ملغاة', async () => {
+    const tomorrow = addDaysStr(todayStr(), 1)
+    hMove.holidayRow = { id: 'hol-1' }
+    await moveSession('t-1', sessionFixtureMove('regular'), tomorrow, '17:00')
+    expect(hMove.inserts[0]).toMatchObject({ status: 'cancelled' })
   })
 })

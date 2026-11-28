@@ -25,6 +25,7 @@ import {
   QUESTION_TYPES,
   fmtScore,
   todayStr,
+  validateAssessmentFields,
 } from './api'
 import {
   useAddQuestion,
@@ -59,7 +60,13 @@ export function AssessmentFormSheet({
 }) {
   const [title, setTitle] = useState(initial?.title ?? '')
   const [type, setType] = useState<AssessmentType>(initial?.type ?? 'exam')
-  const [groupId, setGroupId] = useState(initial?.group_id ?? groups[0]?.id ?? '')
+  // قاعدة الأرشفة الموحدة (MR-D21): المؤرشفة لا تظهر في فورم إنشاء؛
+  // وفي التعديل تبقى مجموعة التقييم الحالية خياراً حتى لو أُرشفت بعدها
+  // (نمط فورم الطالب — existingByGroup).
+  const formGroups = groups.filter(
+    (g) => g.archived_at == null || g.id === initial?.group_id,
+  )
+  const [groupId, setGroupId] = useState(initial?.group_id ?? formGroups[0]?.id ?? '')
   const [date, setDate] = useState(initial?.assess_date ?? todayStr())
   const [maxScore, setMaxScore] = useState(String(initial?.max_score ?? 20))
   const [passScore, setPassScore] = useState(String(initial?.pass_score ?? 10))
@@ -70,21 +77,16 @@ export function AssessmentFormSheet({
   const mut = initial ? update : create
   const max = parseFloat(maxScore)
   const pass = parseFloat(passScore)
-  // منع صارم لا تحذير (3A-928): نجاح فوق النهائية يُعطّل الحفظ ويظهر
-  // كخطأ حقل — كانت الصيغة القديمة تحذّر فقط وتحفظ 20/30 بصمت
-  const passAboveMax =
-    Number.isFinite(max) && Number.isFinite(pass) && pass > max
-      ? t('grades.passAboveMax', { pass: fmtScore(pass), max: fmtScore(max) })
-      : undefined
+  // التحقق مصدره الوحيد validateAssessmentFields (MR-D24): قيم غير
+  // صالحة (سالبة/صفر/ضخمة/نجاح فوق النهائية) كانت تعطل زر الحفظ بصمت
+  // بلا أي سبب ظاهر — كل حقل يعرض خطأه الخاص تحت خانته.
+  const { maxError, passError } = validateAssessmentFields({ max_score: max, pass_score: pass })
   const valid =
     title.trim().length > 0 &&
     Boolean(groupId) &&
     Boolean(date) &&
-    Number.isFinite(max) &&
-    max > 0 &&
-    Number.isFinite(pass) &&
-    pass >= 0 &&
-    pass <= max
+    maxError === null &&
+    passError === null
 
   return (
     <Sheet
@@ -142,8 +144,8 @@ export function AssessmentFormSheet({
         </Field>
         <Field label={t('grades.formGroupLabel')}>
           <Select value={groupId} onChange={(e) => setGroupId(e.target.value)} required>
-            {groups.length === 0 && <option value="">{t('grades.formNoGroups')}</option>}
-            {groups.map((g) => (
+            {formGroups.length === 0 && <option value="">{t('grades.formNoGroups')}</option>}
+            {formGroups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>
@@ -160,7 +162,7 @@ export function AssessmentFormSheet({
           />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t('grades.formMaxLabel')}>
+          <Field label={t('grades.formMaxLabel')} error={maxError ?? undefined}>
             <TextInput
               type="number"
               min="0"
@@ -171,7 +173,7 @@ export function AssessmentFormSheet({
               onChange={(e) => setMaxScore(e.target.value)}
             />
           </Field>
-          <Field label={t('grades.formPassLabel')} error={passAboveMax}>
+          <Field label={t('grades.formPassLabel')} error={passError ?? undefined}>
             <TextInput
               type="number"
               min="0"

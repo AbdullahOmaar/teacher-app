@@ -16,6 +16,7 @@ export const grades = {
   /** منع صارم (3A-928): درجة نجاح فوق النهائية لا تُحفظ أبداً */
   passAboveMax: 'درجة النجاح ({pass}) أكبر من الدرجة النهائية ({max}) — لازم تكون أقل منها أو تساويها',
   maxScoreInvalid: 'الدرجة النهائية لازم تكون رقماً أكبر من صفر',
+  maxScoreTooLarge: 'الدرجة النهائية كبيرة أوي — لازم تكون 10000 أو أقل',
   passScoreInvalid: 'درجة النجاح لازم تكون رقماً صفراً أو أكبر',
   detailSummaryLine: '{type} · {group} · {date} · النهائية {max} · النجاح {pass}',
   detailAutoSaveHint: 'الحفظ عند الخروج من الحقل',

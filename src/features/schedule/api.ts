@@ -292,12 +292,35 @@ export async function createExtraSession(
   return data
 }
 
+/**
+ * علّامة خطأ التريجر 0083 في نص خطأ PostgREST — النقل لماضٍ مرفوض
+ * خادمياً أيضاً (MR-D20): العميل يفحص أولاً، والتريجر هو الضمان
+ * الصلب لمن ينادي الـ API مباشرة. النص الخام لا يصل للمستخدم أبداً.
+ */
+const MOVE_TO_PAST_MARKER = 'session_move_to_past'
+
+function isMoveToPastError(error: unknown): boolean {
+  // خطأ PostgREST كائن عادي {code, message} لا Error — اقرأ message من
+  // أيٍّ من الشكلين، وإلا ما كان التطابق ليشتغل أبداً.
+  const raw = (error as { message?: unknown } | null)?.message
+  const msg =
+    typeof raw === 'string' ? raw : error instanceof Error ? error.message : ''
+  const code = (error as { code?: unknown } | null)?.code
+  return (
+    msg.includes(MOVE_TO_PAST_MARKER) ||
+    (code === '23514' && msg.includes('session_move_to_past'))
+  )
+}
+
 export async function moveSession(
   teacherId: string,
   session: SessionRow,
   newDate: string,
   newTime: string,
 ): Promise<void> {
+  // حدّ النقل الزمني (MR-D20): النقل لماضٍ مرفوض — اليوم أو بعده فقط.
+  // المقارنة نصية سليمة لصيغة YYYY-MM-DD.
+  if (newDate < todayStr()) throw new Error(t('schedule.movePastDateError'))
   const holiday = await isHolidayDate(teacherId, newDate)
   const targetStatus = holiday ? 'cancelled' : 'scheduled'
 
@@ -308,7 +331,10 @@ export async function moveSession(
       .update({ session_date: newDate, start_time: newTime })
       .eq('teacher_id', teacherId)
       .eq('id', session.id)
-    if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+    if (error) {
+      if (isMoveToPastError(error)) throw new Error(t('schedule.movePastDateError'))
+      throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+    }
     return
   }
 
@@ -328,7 +354,10 @@ export async function moveSession(
     })
     .select('id')
     .single()
-  if (error) throw error
+  if (error) {
+    if (isMoveToPastError(error)) throw new Error(t('schedule.movePastDateError'))
+    throw error
+  }
   const newId = data.id
 
   const { error: cancelErr } = await db()

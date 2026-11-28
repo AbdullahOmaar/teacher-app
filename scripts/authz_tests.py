@@ -4650,6 +4650,119 @@ def main():
                 check("0080 fixtures cleaned",
                       left80f and int(left80f[0]["p"]) == 0
                       and int(left80f[0]["s"]) == 0, f"got {left80f}")
+        # ---------- SESSION MOVE PAST GUARD (0083 — MR-D20 عيب زين دفعة 5ب) ----------
+        # ⚠️ الترحيل 0083 مكتوب ولم يُطبَّق على الديمو — يركب مع التجميد
+        # (القسم يتخطى نفسه حتى يُطبَّق، كأقسام 0075/0076/0078/0079).
+        print("SESSION MOVE PAST GUARD (0083):")
+        probe83 = sql(ref, "select count(*) as c from pg_trigger "
+                           "where tgname = 'trg_sessions_no_move_to_past'")
+        if not probe83 or int(probe83[0]["c"]) == 0:
+            print("  SKIP 0083 live section — migration 0083 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            grp83 = None
+            moved83 = None
+            extra83 = None
+            reg83 = None
+            try:
+                grp83 = sql(ref, "insert into groups (teacher_id, name, "
+                                 "start_time) values "
+                                 f"('{demo_teacher}', 'authz-0083', '10:00') "
+                                 "returning id")[0]["id"]
+                sess83 = sql(ref, "insert into sessions (teacher_id, group_id, "
+                                  "session_date, start_time, duration_minutes, "
+                                  "kind, status) values "
+                                  f"('{demo_teacher}', '{grp83}', '2026-12-10', "
+                                  "'10:00', 60, 'regular', 'scheduled') "
+                                  "returning id")[0]["id"]
+                try:
+                    sql(ref, "insert into sessions (teacher_id, group_id, "
+                             "session_date, start_time, duration_minutes, "
+                             "kind, status, origin_session_id) values "
+                             f"('{demo_teacher}', '{grp83}', '2020-01-01', "
+                             f"'10:00', 60, 'moved', 'scheduled', '{sess83}')")
+                    moved_rejected = False
+                    moved_detail = "insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    moved_rejected = "session_move_to_past" in str(e)
+                    moved_detail = str(e)[-160:]
+                check("0083 moved copy to a past date is rejected",
+                      moved_rejected, moved_detail)
+                extra83 = sql(ref, "insert into sessions (teacher_id, group_id, "
+                                   "session_date, start_time, duration_minutes, "
+                                   "kind, status) values "
+                                   f"('{demo_teacher}', '{grp83}', '2026-12-11', "
+                                   "'10:00', 60, 'extra', 'scheduled') "
+                                   "returning id")[0]["id"]
+                try:
+                    sql(ref, "update sessions set session_date = '2020-01-01' "
+                             f"where id = '{extra83}'")
+                    upd_rejected = False
+                    upd_detail = "update unexpectedly succeeded"
+                except RuntimeError as e:
+                    upd_rejected = "session_move_to_past" in str(e)
+                    upd_detail = str(e)[-160:]
+                check("0083 extra session date change to a past date is rejected",
+                      upd_rejected, upd_detail)
+                moved83 = sql(ref, "insert into sessions (teacher_id, group_id, "
+                                   "session_date, start_time, duration_minutes, "
+                                   "kind, status, origin_session_id) values "
+                                   f"('{demo_teacher}', '{grp83}', '2026-12-11', "
+                                   f"'10:00', 60, 'moved', 'scheduled', '{sess83}') "
+                                   "returning id")[0]["id"]
+                check("0083 moved copy to a future date passes",
+                      bool(moved83), f"got {moved83}")
+                reg83 = sql(ref, "insert into sessions (teacher_id, group_id, "
+                                 "session_date, start_time, duration_minutes, "
+                                 "kind, status) values "
+                                 f"('{demo_teacher}', '{grp83}', '2020-01-02', "
+                                 "'10:00', 60, 'regular', 'scheduled') "
+                                 "returning id")[0]["id"]
+                check("0083 regular session in the past still passes (generation)",
+                      bool(reg83), f"got {reg83}")
+            finally:
+                if grp83:
+                    sql(ref, "delete from sessions "
+                             f"where group_id = '{grp83}'")
+                    sql(ref, "delete from groups "
+                             f"where id = '{grp83}'")
+                left83 = sql(ref, "select "
+                                  "(select count(*) from sessions "
+                                  f"where group_id = '{grp83}') as s, "
+                                  "(select count(*) from groups "
+                                  f"where name = 'authz-0083') as g")
+                check("0083 fixtures cleaned",
+                      left83 and int(left83[0]["s"]) == 0
+                      and int(left83[0]["g"]) == 0, f"got {left83}")
+
+        # ---------- TEACHER ACCOUNT EXISTS (0084 — MR-D23 عيب زين دفعة 5ب) ----------
+        # ⚠️ الترحيل 0084 مكتوب ولم يُطبَّق على الديمو — يركب مع التجميد
+        # (القسم يتخطى نفسه حتى يُطبَّق، كأقسام 0075/0076/0078/0079).
+        print("TEACHER ACCOUNT EXISTS (0084):")
+        probe84 = sql(ref, "select count(*) as c from pg_proc "
+                           "where proname = 'teacher_account_exists'")
+        if not probe84 or int(probe84[0]["c"]) == 0:
+            print("  SKIP 0084 live section — migration 0084 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            s, b = rest(url, anon, "POST",
+                        "/rest/v1/rpc/teacher_account_exists",
+                        jwt=demo_jwt, body={"p_user_id": demo_teacher})
+            check("0084 RPC returns true for an existing teacher",
+                  s == 200 and b is True, f"got {s} {str(b)[:120]}")
+            fake84 = str(uuid.uuid4())
+            s, b = rest(url, anon, "POST",
+                        "/rest/v1/rpc/teacher_account_exists",
+                        jwt=demo_jwt, body={"p_user_id": fake84})
+            check("0084 RPC returns false for a random UUID",
+                  s == 200 and b is False, f"got {s} {str(b)[:120]}")
+            s, b = rest(url, anon, "POST",
+                        "/rest/v1/rpc/teacher_account_exists",
+                        body={"p_user_id": demo_teacher})
+            check("0084 RPC rejects anonymous callers",
+                  s in (401, 403, 404), f"got {s} {str(b)[:120]}")
 
         # ---------- INVOICE VOID (0086 — MR-D29) ----------
         # ⚠️ المهاجرة 0086 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
@@ -4805,7 +4918,6 @@ def main():
                       left83 and int(left83[0]["p"]) == 0
                       and int(left83[0]["s"]) == 0
                       and int(left83[0]["i"]) == 0, f"got {left83}")
-
         # ---------- SEC-L3 (3A-383 — فرض نوع/حجم إثبات الدفع خادمياً) ----------
         # الـ bucket نفسه (0005) يفرض 5MB + jpeg/png/webp على الخادم فوق
         # سياسة الرفع؛ هذه الفحوص تثبت الفرض حياً: نوع خاطئ وحجم زائد

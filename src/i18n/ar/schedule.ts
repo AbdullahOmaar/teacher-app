@@ -67,6 +67,7 @@ export const schedule = {
   moveTimeRequired: 'اختار الميعاد الجديد',
   moveSameDateError: 'النقل لازم يكون لتاريخ مختلف عن تاريخ الحصة الأصلي',
   moveSameSlotError: 'الموعد الجديد هو نفس الموعد الحالي',
+  movePastDateError: 'مينفعش تنقل حصة لتاريخ فات — اختار النهاردة أو بعده',
   moveError: 'حصلت مشكلة أثناء النقل',
   movedToast: 'اتنقلت الحصة للموعد الجديد',
   moveNoteRegular: 'الحصة الأصلية هتتعلّم ملغاة وهتتنشأ نسخة منقولة في الموعد الجديد.',
