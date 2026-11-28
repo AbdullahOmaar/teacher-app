@@ -2,53 +2,76 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  BookOpen,
   CalendarCheck2,
   ExternalLink,
   GraduationCap,
   Link2Off,
   ListVideo,
-  MonitorPlay,
-  Newspaper,
-  Star,
-  UserRound,
 } from 'lucide-react'
 import { PublicPageShell } from '../../components/PublicPageShell'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Sheet } from '../../components/ui/Sheet'
 import { SkeletonCards } from '../../components/ui/states'
-import type { IconComponent } from '../../components/ui/EmptyState'
+import { useToast } from '../../components/ui/toast'
 import { t } from '../../i18n'
+import { copyText } from '../../lib/clipboard'
+import { daysLabel } from '../../lib/format'
+import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
+import { fetchEnrolPageByProfile } from '../enrol/api'
 import {
+  buildPublicProfileUrl,
+  fetchMyProfile,
   fetchPublicProfile,
   type PublicProfile,
   type PublicProfileArticle,
   type PublicProfileLinkItem,
 } from './api'
-import { StarsRow } from './Stars'
+import { nextSessionFromDays } from './nextSession'
+import { ContentManager } from './ProfileContentPage'
+import {
+  ProfileEditSheet,
+  type ProfileEditFocus,
+} from './ProfileEditSheet'
+import { PostsManager } from './ProfilePostsPage'
+import {
+  ProfileAboutTab,
+  ProfileCoursesTab,
+  ProfileEditButton,
+  ProfileGroupsTab,
+  ProfileHeader,
+  ProfilePostsTab,
+  ProfileReviewsTab,
+  ProfileShareButton,
+  ProfileTabsNav,
+  type ProfileCourseItem,
+  type ProfileGroupItem,
+  type ProfilePostItem,
+  type ProfileRatingItem,
+  type ProfileTabId,
+} from './ProfileView'
 
 /**
  * صفحة المدرّس الشخصية العامة (3A-929 — 0074): ‎/t/:slug‎ بلا جلسة.
  *
  * المصدر الوحيد RPC ‏public_teacher_profile المقيدة — ترجع found=false
  * بنفس الشكل للمجهول والمخفي وغير المستحق فتعرض الصفحة حالة مهذبة
- * واحدة (لا تمييز يتسرب). التبويبات الأربعة المعتمدة: منشورات /
- * كورسات / كتب / عن المدرّس — والتقييمات الحقيقية ملخصها في الترويسة
- * وقائمتها في «عن المدرّس». زر الحجز بارز (ترويسة + شريط سفلي ثابت)
+ * واحدة (لا تمييز يتسرب). زر الحجز بارز (صف الأفعال + شريط سفلي ثابت)
  * ويودي لصفحة الحجز بمسار السلاج ‎/book?p=<slug>‎.
+ *
+ * التصميم موحّد مع صفحة المالك داخل التطبيق (توحيد 2026-11-29 —
+ * أمر مالك): نفس مكوّنات ProfileView ونفس التبويبات الأربع (نبذة/
+ * مجموعات/كورسات/مراجعات)، وتبويب «نبذة» سكرول واحد فيه النبذة ثم
+ * المنشورات. الفرق الوحيد سياق المشاهد:
+ * - الزائر: أفعال الحجز/المشاركة، وبيانات الـRPC العامة فقط — بلا شارة
+ *   باقة وبلا عدد طلاب وبلا سنة انضمام (لا مصدر عاماً لها فتُحذف).
+ * - المالك نفسه (جلسة + سلاجه): التعديل في المكان (كاميرا الغلاف/
+ *   الأفاتار + شيت تعديل واحد + إدارة المنشورات/المحتوى في سكرول
+ *   «نبذة») بدل أفعال الحجز — بلا أي سلسلة صفحات.
+ * الكورسات (0074) في تبويبها الخاص، والمقالات/قوائم التشغيل/الكتب
+ * بقيت قابلة للوصول كأقسام في سكرول «نبذة» تحت المنشورات.
  */
 
-type TabId = 'posts' | 'courses' | 'books' | 'about'
-
-const TABS: { id: TabId; label: string; Icon: IconComponent }[] = [
-  { id: 'posts', label: t('profile.tabPosts'), Icon: Newspaper },
-  { id: 'courses', label: t('profile.tabCourses'), Icon: MonitorPlay },
-  { id: 'books', label: t('profile.tabBooks'), Icon: BookOpen },
-  { id: 'about', label: t('profile.tabAbout'), Icon: UserRound },
-]
-
-/** نص طويل كفقرات — تقسيم أسطر فقط (markdown-lite بلا محلّل) */
 function Paragraphs({ text }: { text: string }) {
   return (
     <>
@@ -85,23 +108,171 @@ function LinkItemCard({ item }: { item: PublicProfileLinkItem }) {
   )
 }
 
-function EmptyNote({ text }: { text: string }) {
-  return (
-    <Card className="text-center py-6">
-      <p className="text-muted type-secondary mb-0">{text}</p>
-    </Card>
-  )
-}
-
 function ProfileBody({ profile }: { profile: PublicProfile }) {
-  const [tab, setTab] = useState<TabId>('posts')
+  const [tab, setTab] = useState<ProfileTabId>('about')
   const [openArticle, setOpenArticle] = useState<PublicProfileArticle | null>(null)
+  const [editFocus, setEditFocus] = useState<ProfileEditFocus>(null)
+  const [editOpen, setEditOpen] = useState(false)
+  const toast = useToast()
+
+  // المالك نفسه؟ جلسة قائمة وإحدى مدارسه/سنتراته المملوكة تحمل هذا
+  // السلاج (الاسم = السلاج منذ 0085) — عندها أفعال التعديل في المكان
+  // تحل محل أفعال الحجز. فشل القراءة = زائر (لا كسر).
+  const teacherRes = useCurrentTeacher()
+  const ownTeachers = teacherRes.status === 'ready' ? teacherRes.ownTeachers : []
+  const ownerQ = useQuery({
+    queryKey: ['public-profile-owner', profile.slug, ownTeachers.map((tRow) => tRow.id).join(',')],
+    enabled: ownTeachers.length > 0,
+    retry: false,
+    queryFn: async () => {
+      for (const tRow of ownTeachers) {
+        try {
+          const mine = await fetchMyProfile(tRow.id)
+          if (mine && mine.slug === profile.slug) return { teacher: tRow, profile: mine }
+        } catch {
+          // قراءة فاشلة لسنتر واحد لا تكسر الباقي
+        }
+      }
+      return null
+    },
+  })
+  const ownerTeacher = ownerQ.data?.teacher ?? null
+  const ownerProfile = ownerQ.data?.profile ?? null
+  const isOwner = Boolean(ownerTeacher && ownerProfile)
+
+  const openEdit = (focus: ProfileEditFocus) => {
+    setEditFocus(focus)
+    setEditOpen(true)
+  }
+
+  // مجموعات الزائر من مسار الحجز العام نفسه (enrolment_page_by_profile):
+  // أسماء + أيام + وقت — معروضة أصلاً لأي زائر يفتح صفحة الحجز، فلا
+  // توسيع تعريض. تُجلب فقط عند فتح تبويب المجموعات وعند توفر الحجز.
+  const groupsQ = useQuery({
+    queryKey: ['public-profile-groups', profile.slug],
+    enabled: tab === 'groups' && profile.bookingAvailable,
+    retry: false,
+    queryFn: async () => {
+      try {
+        return (await fetchEnrolPageByProfile(profile.slug)).groups
+      } catch {
+        return []
+      }
+    },
+  })
 
   const brand = {
     name: profile.brandName ?? profile.displayName,
     logo_url: profile.brandLogoUrl ?? profile.avatarUrl,
     accent: profile.brandAccent,
   }
+
+  const handleShare = async () => {
+    const url = buildPublicProfileUrl(window.location.origin, profile.slug)
+    try {
+      if (typeof navigator !== 'undefined' && 'share' in navigator) {
+        await navigator.share({ url })
+        return
+      }
+    } catch {
+      // إلغاء المشاركة من نافذة النظام — صمت، بلا نسخ وبلا رسالة
+      return
+    }
+    const ok = await copyText(url)
+    toast(ok ? t('profile.myShareCopied') : t('profile.myShareUnavailable'))
+  }
+
+  const numbersLine =
+    profile.ratingsCount > 0 && profile.ratingsAverage !== null
+      ? t('profile.myRatingLine', {
+          average: profile.ratingsAverage.toFixed(1),
+          count: profile.ratingsCount,
+        })
+      : null
+
+  const groupItems: ProfileGroupItem[] = (groupsQ.data ?? []).map((g) => ({
+    id: g.id,
+    name: g.name,
+    daysText: g.days.length > 0 ? daysLabel(g.days) : null,
+    // العام: لا كومة أفاتار (أسماء الطلاب ليست بيانات عامة) ولا عدد
+    // طلاب — مسار الحجز العام لا يكشف أياً منهما فتُحذف من البطاقة
+    studentCount: null,
+    avatarNames: [],
+    next: nextSessionFromDays(g.days, g.start_time),
+  }))
+
+  const courseItems: ProfileCourseItem[] = profile.courses.map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    externalUrl: item.externalUrl,
+  }))
+
+  const postItems: ProfilePostItem[] = profile.posts.map((p) => ({
+    id: p.id,
+    title: p.title,
+    body: p.body,
+    createdAt: p.createdAt,
+  }))
+
+  const ratingItems: ProfileRatingItem[] = profile.ratings.map((r) => ({
+    id: r.id,
+    stars: r.stars,
+    comment: r.comment,
+    reviewerName: r.studentName,
+    reviewerLabel:
+      r.reviewerKind === 'guardian'
+        ? t('profile.reviewByGuardian', { name: r.studentName })
+        : t('profile.reviewByStudent', { name: r.studentName }),
+    createdAt: r.createdAt,
+  }))
+
+  // أقسام محتوى 0074 في سكرول «نبذة» تحت المنشورات: مقالات (بقارئ)
+  // ثم قوائم تشغيل ثم كتب — بطاقات روابط خارجية كما كانت. الكورسات
+  // خرجت من هنا إلى تبويبها الخاص (أمر مالك 2026-11-29).
+  const contentSections = (
+    <>
+      {profile.articles.length > 0 ? (
+        <>
+          <h2 className="type-section mt-5 mb-2.5">{t('profile.articlesTitle')}</h2>
+          {profile.articles.map((article) => (
+            <Card key={article.id} className="rise-in">
+              <div className="type-section mb-1">{article.title}</div>
+              {article.description ? (
+                <p className="text-muted type-secondary mb-3">{article.description}</p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setOpenArticle(article)}
+                className="text-primary font-semibold text-[14px] cursor-pointer bg-transparent border-0 p-0"
+              >
+                {t('profile.readMore')}
+              </button>
+            </Card>
+          ))}
+        </>
+      ) : null}
+      {profile.playlists.length > 0 ? (
+        <>
+          <h2 className="type-section mt-5 mb-2.5 inline-flex items-center gap-1.5">
+            <ListVideo size={18} />
+            {t('profile.playlistsTitle')}
+          </h2>
+          {profile.playlists.map((item) => (
+            <LinkItemCard key={item.id} item={item} />
+          ))}
+        </>
+      ) : null}
+      {profile.books.length > 0 ? (
+        <>
+          <h2 className="type-section mt-5 mb-2.5">{t('profile.tabBooks')}</h2>
+          {profile.books.map((item) => (
+            <LinkItemCard key={item.id} item={item} />
+          ))}
+        </>
+      ) : null}
+    </>
+  )
 
   return (
     <PublicPageShell
@@ -111,181 +282,92 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
       subtitle={profile.headline}
       FallbackIcon={GraduationCap}
     >
-      {/* الغلاف + الهوية */}
       <div className="rise-in">
-        {profile.coverImageUrl ? (
-          <img
-            src={profile.coverImageUrl}
-            alt=""
-            className="w-full h-40 object-cover rounded-2xl border border-border mb-3"
-          />
-        ) : (
-          <div className="w-full h-24 rounded-2xl bg-soft border border-border mb-3" />
-        )}
-        <div className="flex items-start gap-3 mb-3">
-          {profile.avatarUrl ? (
-            <img
-              src={profile.avatarUrl}
-              alt=""
-              className="w-16 h-16 rounded-full object-cover border border-border shrink-0"
-            />
+        <ProfileHeader
+          coverImageUrl={profile.coverImageUrl}
+          avatarUrl={profile.avatarUrl}
+          displayName={profile.displayName}
+          planSlug={null}
+          handle={profile.slug}
+          headline={profile.headline}
+          numbersLine={numbersLine}
+          onEditCover={isOwner ? () => openEdit('cover') : undefined}
+          onEditAvatar={isOwner ? () => openEdit('avatar') : undefined}
+        >
+          {isOwner ? (
+            <>
+              <ProfileEditButton onEdit={() => openEdit(null)} />
+              <ProfileShareButton onShare={() => void handleShare()} />
+            </>
           ) : (
-            <span className="w-16 h-16 rounded-full bg-soft text-primary flex items-center justify-center shrink-0">
-              <GraduationCap size={30} />
-            </span>
+            <>
+              {profile.bookingAvailable ? (
+                <Link to={`/book?p=${encodeURIComponent(profile.slug)}`} className="flex-1">
+                  <Button full className="whitespace-nowrap">
+                    <CalendarCheck2 size={19} />
+                    {t('profile.bookNow')}
+                  </Button>
+                </Link>
+              ) : null}
+              <ProfileShareButton onShare={() => void handleShare()} />
+            </>
           )}
-          <div className="min-w-0">
-            <h1 className="type-title mb-0.5">{profile.displayName}</h1>
-            {profile.headline ? (
-              <p className="text-muted type-secondary mb-1">{profile.headline}</p>
-            ) : null}
-            {profile.ratingsCount > 0 && profile.ratingsAverage !== null ? (
-              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold">
-                <Star size={15} className="text-warn fill-warn" />
-                {t('profile.ratingSummary', {
-                  average: profile.ratingsAverage,
-                  count: profile.ratingsCount,
-                })}
-              </span>
+        </ProfileHeader>
+      </div>
+
+      <ProfileTabsNav tab={tab} onChange={setTab} />
+
+      <div className="pt-4">
+        {tab === 'about' && (
+          <div>
+            <ProfileAboutTab
+              bio={profile.bio}
+              headline={profile.headline}
+              centreName={profile.brandName}
+              joinedYear={null}
+              onEdit={isOwner ? () => openEdit('bio') : undefined}
+            />
+            {/* المنشورات في نفس سكرول «نبذة» — للمالك إدارتها في المكان */}
+            <h2 className="type-section mt-6 mb-3">{t('profile.myTabPosts')}</h2>
+            {isOwner && ownerTeacher ? (
+              <>
+                <PostsManager teacherId={ownerTeacher.id} />
+                <div className="mt-6">
+                  <ContentManager teacherId={ownerTeacher.id} />
+                </div>
+              </>
             ) : (
-              <span className="text-muted text-[13px]">
-                {t('profile.ratingSummaryNone')}
-              </span>
+              <ProfilePostsTab
+                posts={postItems}
+                teacherName={profile.displayName}
+                teacherAvatarUrl={profile.avatarUrl}
+                emptyText={t('profile.emptyPosts')}
+                extraSections={contentSections}
+              />
             )}
           </div>
-        </div>
-        {profile.bookingAvailable ? (
-          <Link to={`/book?p=${encodeURIComponent(profile.slug)}`} className="block mb-4">
-            <Button full>
-              <CalendarCheck2 size={19} />
-              {t('profile.bookNow')}
-            </Button>
-          </Link>
-        ) : null}
+        )}
+        {tab === 'groups' && (
+          <ProfileGroupsTab
+            groups={groupItems}
+            emptyText={t('profile.publicGroupsNote')}
+          />
+        )}
+        {tab === 'courses' && (
+          <ProfileCoursesTab courses={courseItems} emptyText={t('profile.emptyCourses')} />
+        )}
+        {tab === 'reviews' && (
+          <ProfileReviewsTab
+            ratings={ratingItems}
+            emptyText={t('profile.emptyRatings')}
+            averageOverride={profile.ratingsAverage}
+            countOverride={profile.ratingsCount}
+          />
+        )}
       </div>
 
-      {/* التبويبات */}
-      <div className="flex gap-1.5 mb-4 overflow-x-auto" role="tablist">
-        {TABS.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full text-[13.5px] font-semibold whitespace-nowrap cursor-pointer border transition-colors ${
-              tab === id
-                ? 'bg-primary text-on-primary border-primary'
-                : 'bg-card text-muted border-border hover:bg-soft'
-            }`}
-          >
-            <Icon size={16} />
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'posts' ? (
-        <div>
-          {profile.posts.length === 0 ? (
-            <EmptyNote text={t('profile.emptyPosts')} />
-          ) : (
-            profile.posts.map((post) => (
-              <Card key={post.id} className="rise-in">
-                <div className="type-section mb-1.5">{post.title}</div>
-                <Paragraphs text={post.body} />
-              </Card>
-            ))
-          )}
-          {profile.articles.length > 0 ? (
-            <>
-              <h2 className="type-section mt-5 mb-2.5">{t('profile.articlesTitle')}</h2>
-              {profile.articles.map((article) => (
-                <Card key={article.id} className="rise-in">
-                  <div className="type-section mb-1">{article.title}</div>
-                  {article.description ? (
-                    <p className="text-muted type-secondary mb-3">
-                      {article.description}
-                    </p>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setOpenArticle(article)}
-                    className="text-primary font-semibold text-[14px] cursor-pointer bg-transparent border-0 p-0"
-                  >
-                    {t('profile.readMore')}
-                  </button>
-                </Card>
-              ))}
-            </>
-          ) : null}
-        </div>
-      ) : null}
-
-      {tab === 'courses' ? (
-        <div>
-          {profile.courses.length === 0 ? (
-            <EmptyNote text={t('profile.emptyCourses')} />
-          ) : (
-            profile.courses.map((item) => <LinkItemCard key={item.id} item={item} />)
-          )}
-          {profile.playlists.length > 0 ? (
-            <>
-              <h2 className="type-section mt-5 mb-2.5 inline-flex items-center gap-1.5">
-                <ListVideo size={18} />
-                {t('profile.playlistsTitle')}
-              </h2>
-              {profile.playlists.map((item) => (
-                <LinkItemCard key={item.id} item={item} />
-              ))}
-            </>
-          ) : null}
-        </div>
-      ) : null}
-
-      {tab === 'books' ? (
-        <div>
-          {profile.books.length === 0 ? (
-            <EmptyNote text={t('profile.emptyBooks')} />
-          ) : (
-            profile.books.map((item) => <LinkItemCard key={item.id} item={item} />)
-          )}
-        </div>
-      ) : null}
-
-      {tab === 'about' ? (
-        <div>
-          {profile.bio ? (
-            <Card className="rise-in">
-              <Paragraphs text={profile.bio} />
-            </Card>
-          ) : (
-            <EmptyNote text={t('profile.emptyAbout')} />
-          )}
-          <h2 className="type-section mt-5 mb-2.5">{t('profile.ratingsTitle')}</h2>
-          {profile.ratings.length === 0 ? (
-            <EmptyNote text={t('profile.emptyRatings')} />
-          ) : (
-            profile.ratings.map((rating) => (
-              <Card key={rating.id} className="rise-in">
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="font-semibold text-[14px]">
-                    {rating.reviewerKind === 'guardian'
-                      ? t('profile.reviewByGuardian', { name: rating.studentName })
-                      : t('profile.reviewByStudent', { name: rating.studentName })}
-                  </span>
-                  <StarsRow stars={rating.stars} size={14} />
-                </div>
-                {rating.comment ? (
-                  <p className="text-muted type-secondary mb-0">{rating.comment}</p>
-                ) : null}
-              </Card>
-            ))
-          )}
-        </div>
-      ) : null}
-
-      {/* شريط حجز سفلي ثابت — بروز دائم لزر الحجز */}
-      {profile.bookingAvailable ? (
+      {/* شريط حجز سفلي ثابت للزائر — بروز دائم لزر الحجز */}
+      {!isOwner && profile.bookingAvailable ? (
         <div className="fixed bottom-0 inset-x-0 z-20 bg-card/95 backdrop-blur border-t border-border">
           <div className="mx-auto max-w-[640px] px-4 py-2.5">
             <Link to={`/book?p=${encodeURIComponent(profile.slug)}`} className="block">
@@ -297,7 +379,27 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
           </div>
         </div>
       ) : null}
-      {profile.bookingAvailable ? <div className="h-16" /> : null}
+      {!isOwner && profile.bookingAvailable ? <div className="h-16" /> : null}
+
+      {/* شيت التعديل الموحّد للمالك — كل الأقسام على بُعد لمسة واحدة */}
+      {isOwner && ownerTeacher && ownerProfile ? (
+        <ProfileEditSheet
+          open={editOpen}
+          onClose={() => setEditOpen(false)}
+          teacherId={ownerTeacher.id}
+          focusField={editFocus}
+          initial={{
+            displayName: ownerTeacher.display_name,
+            phone: ownerTeacher.phone,
+            avatarUrl: ownerTeacher.avatar_url,
+            handle: ownerTeacher.handle ?? ownerProfile.slug,
+            headline: ownerProfile.headline ?? '',
+            bio: ownerProfile.bio ?? '',
+            coverUrl: ownerProfile.cover_image_url ?? '',
+            isPublic: ownerProfile.is_public,
+          }}
+        />
+      ) : null}
 
       {/* قارئ المقال */}
       <Sheet

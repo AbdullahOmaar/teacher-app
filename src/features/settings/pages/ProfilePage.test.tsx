@@ -62,6 +62,30 @@ vi.mock('../../profile/hooks', () => ({
       updated_at: '2025-03-01T00:00:00Z',
     },
   }),
+  useUpsertMyProfile: () => ({ mutate: () => {}, isPending: false }),
+  useMyContent: () => ({
+    data: [
+      {
+        id: 'ct-1',
+        teacher_id: 'c-1',
+        kind: 'course',
+        title: 'كورس الجبر',
+        description: 'شرح الجبر كاملاً.',
+        body: null,
+        external_url: 'https://example.com/course',
+        is_published: true,
+        sort_order: 0,
+        created_at: '2026-11-01T00:00:00Z',
+        updated_at: '2026-11-01T00:00:00Z',
+      },
+    ],
+  }),
+  useCreateContent: () => ({ mutate: () => {}, isPending: false }),
+  useUpdateContent: () => ({ mutate: () => {}, isPending: false }),
+  useDeleteContent: () => ({ mutate: () => {}, isPending: false }),
+  useCreatePost: () => ({ mutate: () => {}, isPending: false }),
+  useUpdatePost: () => ({ mutate: () => {}, isPending: false }),
+  useDeletePost: () => ({ mutate: () => {}, isPending: false }),
   useMyRatings: () => ({
     data: [
       {
@@ -131,8 +155,8 @@ vi.mock('../../profile/hooks', () => ({
 vi.mock('../../groups/hooks', () => ({
   useGroups: () => ({
     data: [
-      { id: 'g-1', name: 'مجموعة أ', capacity: 5 },
-      { id: 'g-2', name: 'مجموعة ب', capacity: 10 },
+      { id: 'g-1', name: 'رياضيات — أولى ثانوي', capacity: 5, days: [6, 2] },
+      { id: 'g-2', name: 'مجموعة ب', capacity: 10, days: [1, 3] },
     ],
   }),
   useActiveEnrollmentCounts: () => ({ data: new Map([['g-1', 5]]) }),
@@ -143,6 +167,9 @@ vi.mock('../../students/hooks', () => ({
     data: [{ id: 's-1', name: 'أحمد', paused: false }],
   }),
   useStudentsCount: () => ({ data: 12 }),
+  useEnrollments: () => ({
+    data: [{ id: 'e-1', teacher_id: 'c-1', group_id: 'g-1', student_id: 's-1' }],
+  }),
 }))
 
 vi.mock('../../schedule/hooks', () => ({
@@ -162,6 +189,12 @@ vi.mock('../../auth/hooks', () => ({
     },
     isPending: false,
   }),
+}))
+
+vi.mock('../../auth/api', () => ({
+  checkHandleAvailability: async () => ({ available: true, reason: 'own_current' }),
+  setTeacherHandle: async (_teacherId: string, handle: string) => handle,
+  isMissingRpcFunction: () => false,
 }))
 
 vi.mock('../../auth/HandleField', () => ({
@@ -227,18 +260,27 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     expect(container.querySelector('img')).toBeNull()
   })
 
-  it('زر «تعديل الملف الشخصي» يفتح نموذج التعديل داخل الصفحة، و«إلغاء» يرجع للعرض', () => {
+  it('التعديل في المكان: كاميرا على الغلاف/الأفاتار + شيت واحد بكل الأقسام، بلا سلسلة صفحات', () => {
     renderProfile()
 
-    fireEvent.click(screen.getByRole('button', { name: /تعديل الملف الشخصي/ }))
-    // نموذج التعديل: حقل اسم المدرس بالقيمة الحالية
-    expect(screen.getByDisplayValue('مدرس تجريبي')).toBeInTheDocument()
-    // رابط إدارة محتوى الصفحة (الغلاف/النبذة/المنشورات)
-    expect(screen.getByText('إدارة محتوى الصفحة (الغلاف/النبذة/المنشورات)')).toBeInTheDocument()
+    // زر كاميرا على الغلاف نفسه وشارة كاميرا على الأفاتار
+    expect(screen.getByRole('button', { name: 'تغيير صورة الغلاف' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'تغيير الصورة الشخصية' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'إلغاء' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'مدرس تجريبي' })).toBeInTheDocument()
+    // زر «تعديل الملف الشخصي» يفتح الشيت الموحّد داخل الصفحة نفسها
+    fireEvent.click(screen.getAllByRole('button', { name: /تعديل الملف الشخصي/ })[0])
+    // كل الأقسام في شاشة واحدة: الاسم + اسم المستخدم + النبذة
+    expect(screen.getByDisplayValue('مدرس تجريبي')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('mr_test')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('نبذة تجريبية عن المدرّس.')).toBeInTheDocument()
+    expect(screen.getByText('اسم المستخدم (رابط الصفحة)')).toBeInTheDocument()
+    // لا رابط سلسلة «إدارة محتوى الصفحة» بعد اليوم
+    expect(screen.queryByText(/إدارة محتوى الصفحة/)).not.toBeInTheDocument()
+
+    // الإغلاق (Escape) يرجع للعرض
+    fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByDisplayValue('مدرس تجريبي')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'مدرس تجريبي' })).toBeInTheDocument()
   })
 
   it('تبويب «نبذة»: النبذة + «لمحة سريعة» (المادة/السنتر/سنة الانضمام)', () => {
@@ -252,13 +294,15 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     expect(screen.getByText('2025')).toBeInTheDocument()
   })
 
-  it('تبويب «المجموعات»: شبكة بطاقات بالعدد وشارة الحصة الجاية', () => {
+  it('تبويب «المجموعات»: بطاقات التصميم المعتمد (أيام + عدد + شارة الحصة الجاية)', () => {
     renderProfile()
 
     fireEvent.click(screen.getByRole('tab', { name: 'المجموعات' }))
     expect(screen.getByText('المجموعات (2)')).toBeInTheDocument()
-    expect(screen.getByText('مجموعة أ')).toBeInTheDocument()
+    expect(screen.getByText('رياضيات — أولى ثانوي')).toBeInTheDocument()
     expect(screen.getByText('مجموعة ب')).toBeInTheDocument()
+    // سطر الأيام من أيام المجموعة نفسها
+    expect(screen.getByText('الثلاثاء، السبت')).toBeInTheDocument()
     expect(screen.getByText('5 طالب')).toBeInTheDocument()
     expect(screen.getByText('0 طالب')).toBeInTheDocument()
     // الحصة الجاية لمجموعة أ فقط
@@ -268,15 +312,31 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     expect(screen.getByText('صفحة المجموعات')).toBeInTheDocument()
   })
 
-  it('تبويب «المنشورات»: المنشور المنشور فقط + بطاقة الإنشاء', () => {
+  it('المنشورات داخل سكرول «نبذة»: إدارة في المكان (منشور/مسودة + عنصر جديد)، ولا تبويب منشورات', () => {
     renderProfile()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'المنشورات' }))
-    expect(screen.getByText('اكتب إعلانًا لطلابك…')).toBeInTheDocument()
+    // لا تبويب «المنشورات» المنفصل — التبويبات: نبذة/مجموعات/كورسات/مراجعات
+    expect(screen.queryByRole('tab', { name: 'المنشورات' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'الكورسات' })).toBeInTheDocument()
+    // الإدارة في نفس السكرول الافتراضي: زر إنشاء + المنشوران بشارتيهما
+    expect(screen.getByRole('button', { name: /منشور جديد/ })).toBeInTheDocument()
     expect(screen.getByText('إعلان مهم')).toBeInTheDocument()
-    expect(screen.getByText('نص الإعلان المنشور.')).toBeInTheDocument()
-    expect(screen.queryByText('مسودة')).not.toBeInTheDocument()
-    expect(screen.queryByText('مسودة لا تظهر.')).not.toBeInTheDocument()
+    // شارة «منشور» مرتين: شارة المنشور + شارة الكورس المنشور في إدارة المحتوى
+    expect(screen.getAllByText('منشور')).toHaveLength(2)
+    // عنوان المسودة + شارة «مسودة»
+    expect(screen.getAllByText('مسودة')).toHaveLength(2)
+    // إدارة المحتوى في نفس السكرول أيضاً
+    expect(screen.getByRole('button', { name: /عنصر جديد/ })).toBeInTheDocument()
+    expect(screen.getByText('كورس الجبر')).toBeInTheDocument()
+  })
+
+  it('تبويب «الكورسات»: عناصر المحتوى من نوع كورس فقط', () => {
+    renderProfile()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'الكورسات' }))
+    expect(screen.getByText('كورس الجبر')).toBeInTheDocument()
+    expect(screen.getByText('شرح الجبر كاملاً.')).toBeInTheDocument()
+    expect(screen.getByText('افتح الرابط')).toBeInTheDocument()
   })
 
   it('تبويب «المراجعات»: بطاقة ملخص (المتوسط + التوزيع) ثم المراجعات الظاهرة فقط', () => {
