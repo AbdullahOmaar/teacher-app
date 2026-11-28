@@ -56,7 +56,7 @@ export function useIsPlatformAdmin(enabled: boolean) {
   return useQuery({
     queryKey: [PLATFORM_ADMIN, 'is-admin'],
     enabled,
-    queryFn: fetchIsPlatformAdmin,
+    queryFn: () => fetchIsPlatformAdmin(),
   })
 }
 

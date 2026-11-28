@@ -38,9 +38,22 @@ export function parsePlatformOverview(data: unknown): PlatformOverview {
   }
 }
 
+/**
+ * مهلة فحص صفة الأدمن (3A-954): بلا مهلة تبقى بوابة ‎/admin على
+ * شاشة التحميل إلى الأبد عند تعليق الباك إند — وهي الهيكل الذي
+ * قيس 27ث. 8ث ≈ ثلاثة أضعاف أسوأ زمن سليم مُقاس (1.4–2.3ث).
+ * انتهاء المهلة خطأ يصعد كأي فشل: البوابة تفشل مغلقة («مرفوض»)
+ * حسب تصميمها المصرّح، لا تعليق بلا نهاية.
+ */
+export const ADMIN_GATE_TIMEOUT_MS = 8000
+
 /** هل الحساب الحالي أدمن منصة؟ عبر RPC الفحص وحده (لا قراءة جدول) */
-export async function fetchIsPlatformAdmin(): Promise<boolean> {
-  const { data, error } = await db().rpc('my_platform_admin')
+export async function fetchIsPlatformAdmin(
+  timeoutMs: number = ADMIN_GATE_TIMEOUT_MS,
+): Promise<boolean> {
+  const { data, error } = await db()
+    .rpc('my_platform_admin')
+    .abortSignal(AbortSignal.timeout(timeoutMs))
   if (error) throw error
   return data === true
 }

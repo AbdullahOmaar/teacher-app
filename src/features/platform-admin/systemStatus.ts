@@ -23,6 +23,14 @@ import { fetchPlatformOverview } from './api'
 /** مفتاح آخر نسخة ليلية ناجحة في platform_settings — عقد آلية النسخ */
 export const LAST_BACKUP_KEY = 'last_backup_at'
 
+/**
+ * مهلة فحوص السلامة الحية (3A-954): بلا مهلة يبقى قسم «حالة النظام»
+ * في «جارٍ الفحص» إلى الأبد عند تعليق الباك إند — فحص بلا مهلة هو
+ * ما حوّل بطء الباك إند إلى هيكل 27ث. 5ث ≈ ضعفَي أسوأ زمن سليم
+ * مُقاس (‏/api/health ‏0.9–2.1ث، ‏platform_overview ‏1.5–2.5ث).
+ */
+export const HEALTH_PROBE_TIMEOUT_MS = 5000
+
 /** روابط النظام الرسمية — البرودكشن null حتى يُضبط رابطه عند الإطلاق */
 export interface SystemLinks {
   production: string | null
@@ -76,17 +84,42 @@ type FetchLike = (
 ) => Promise<{ ok: boolean }>
 
 /**
+ * سباق وعد مع مهلة: يرفض بعد المهلة إن لم يستقر الوعد. السباق
+ * نفسه يشترك في الوعدين فلا رفض غير معالَج عند استقرار المتأخر.
+ * المؤقت يُمسح عند استقرار السباق — لا مؤقتات يتيمة.
+ */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('probe timeout')), timeoutMs)
+  })
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer)
+  })
+}
+
+/**
  * فحص «التطبيق بيرد»: GET ‎/api/health بلا تخزين مؤقت. أي فشل
  * (شبكة/حالة غير ناجحة) مصيره المعلن: ok=false — القسم يعرض
  * «لا يرد» ولا يرى المستخدم خطأ خاماً أبداً.
+ * المهلة (3A-954) تحدّ الانتظار: الفحص يعود خلال timeoutMs حتى
+ * لو علّق الجلب نفسه — إشارة الإلغاء تُنهي الطلب الحي، والسباق
+ * يضمن الرجوع حتى لو تجاهل الجلبُ الإشارةَ.
  */
 export async function checkAppHealth(
   fetchFn: FetchLike = (input, init) => fetch(input, init),
   now: () => number = () => performance.now(),
+  timeoutMs: number = HEALTH_PROBE_TIMEOUT_MS,
 ): Promise<HealthProbeResult> {
   const started = now()
   try {
-    const res = await fetchFn('/api/health', { cache: 'no-store' })
+    const res = await withTimeout(
+      fetchFn('/api/health', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      }),
+      timeoutMs,
+    )
     return { ok: res.ok, latencyMs: Math.max(0, Math.round(now() - started)) }
   } catch {
     // مصير واضح: فشل الشبكة نفسه هو نتيجة الفحص — «لا يرد».
@@ -98,12 +131,15 @@ export async function checkAppHealth(
  * فحص «قاعدة البيانات بترد»: نداء platform_overview بحارس الأدمن.
  * أي خطأ (الدالة غائبة قبل بوابة التجميد، أو القاعدة لا ترد)
  * مصيره المعلن: ok=false — نفس دلالة الفحص الحي، لا خطأ خام.
+ * المهلة (3A-954) تحدّ الانتظار كما في فحص التطبيق: المسبار
+ * المُعلَّق يعود «لا يرد» خلال timeoutMs بدل انتظار بلا نهاية.
  */
 export async function checkDbHealth(
   probe: () => Promise<unknown> = fetchPlatformOverview,
+  timeoutMs: number = HEALTH_PROBE_TIMEOUT_MS,
 ): Promise<HealthProbeResult> {
   try {
-    await probe()
+    await withTimeout(probe(), timeoutMs)
     return { ok: true, latencyMs: null }
   } catch {
     // مصير واضح: فشل النداء نفسه هو نتيجة الفحص — «لا يرد».

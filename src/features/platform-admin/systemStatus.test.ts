@@ -100,6 +100,18 @@ describe('checkAppHealth — فحص التطبيق الحي لا يرمي أبد
     expect(res.ok).toBe(false)
     expect(res.latencyMs).not.toBeNull()
   })
+
+  it('جلب معلَّق = لا يرد خلال المهلة (3A-954: بلا تعليق بلا نهاية)', async () => {
+    const started = Date.now()
+    const res = await checkAppHealth(
+      () => new Promise<{ ok: boolean }>(() => {}),
+      () => performance.now(),
+      50,
+    )
+    expect(res.ok).toBe(false)
+    expect(res.latencyMs).not.toBeNull()
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
 })
 
 describe('checkDbHealth — فحص القاعدة عبر مسبار الأدمن', () => {
@@ -113,6 +125,14 @@ describe('checkDbHealth — فحص القاعدة عبر مسبار الأدمن
     await expect(
       checkDbHealth(() => Promise.reject(new Error('rpc missing'))),
     ).resolves.toEqual({ ok: false, latencyMs: null })
+  })
+
+  it('مسبار معلَّق = لا ترد خلال المهلة (3A-954: بلا تعليق بلا نهاية)', async () => {
+    const started = Date.now()
+    await expect(
+      checkDbHealth(() => new Promise(() => {}), 50),
+    ).resolves.toEqual({ ok: false, latencyMs: null })
+    expect(Date.now() - started).toBeLessThan(1000)
   })
 })
 

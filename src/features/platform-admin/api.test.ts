@@ -11,13 +11,42 @@ import { fetchIsPlatformAdmin, fetchPlatformOverview, parsePlatformOverview } fr
 const h = vi.hoisted(() => ({
   result: { data: null as unknown, error: null as unknown },
   calls: [] as string[],
+  hang: false,
 }))
 
 vi.mock('../../lib/supabase', () => ({
   db: () => ({
     rpc: (name: string) => {
       h.calls.push(name)
-      return Promise.resolve(h.result)
+      // باني شبيه PostgrestFilterBuilder: thenable + abortSignal يحترم الإشارة
+      const result: Promise<{ data: unknown; error: unknown }> = h.hang
+        ? new Promise(() => {})
+        : Promise.resolve(h.result)
+      return {
+        abortSignal: (signal: AbortSignal) => {
+          if (signal.aborted) {
+            return Promise.reject(
+              new DOMException('The operation was aborted', 'AbortError'),
+            )
+          }
+          return new Promise((resolve, reject) => {
+            signal.addEventListener(
+              'abort',
+              () => {
+                reject(
+                  new DOMException('The operation was aborted', 'AbortError'),
+                )
+              },
+              { once: true },
+            )
+            result.then(resolve, reject)
+          })
+        },
+        then: (
+          onFulfilled?: (value: { data: unknown; error: unknown }) => unknown,
+          onRejected?: (reason: unknown) => unknown,
+        ) => result.then(onFulfilled, onRejected),
+      }
     },
     from: () => {
       throw new Error('platform-admin api must never read tables directly')
@@ -28,6 +57,7 @@ vi.mock('../../lib/supabase', () => ({
 function setRpc(data: unknown, error: unknown = null) {
   h.result = { data, error }
   h.calls = []
+  h.hang = false
 }
 
 describe('fetchIsPlatformAdmin — فحص الصفة عبر RPC فقط', () => {
@@ -50,6 +80,16 @@ describe('fetchIsPlatformAdmin — فحص الصفة عبر RPC فقط', () => {
     const err = { message: 'function my_platform_admin() does not exist', code: '42883' }
     setRpc(null, err)
     await expect(fetchIsPlatformAdmin()).rejects.toBe(err)
+  })
+
+  it('نداء معلَّق = يرفض عند انتهاء المهلة (3A-954: بلا تعليق بلا نهاية)', async () => {
+    setRpc(true)
+    h.hang = true
+    const started = Date.now()
+    await expect(fetchIsPlatformAdmin(50)).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(Date.now() - started).toBeLessThan(1000)
   })
 })
 
