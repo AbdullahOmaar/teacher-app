@@ -6,7 +6,6 @@ import {
   isReservedHandle,
   isValidHandle,
   normalizeHandleInput,
-  sanitizeHandleInput,
   slugifyHandleBase,
   suggestHandles,
 } from './handle'
@@ -15,6 +14,7 @@ describe('isValidHandle — صيغة الاسم (مرآة قيد 0085)', () => {
   it('يقبل أسماء لاتينية بأرقام وشرطة سفلية ونقطة', () => {
     expect(isValidHandle('ahmed.math')).toBe(true)
     expect(isValidHandle('mr_ahmed2')).toBe(true)
+    expect(isValidHandle('a_b.c')).toBe(true)
     expect(isValidHandle('a1b')).toBe(true)
   })
 
@@ -43,13 +43,6 @@ describe('isValidHandle — صيغة الاسم (مرآة قيد 0085)', () => {
 describe('normalizeHandleInput', () => {
   it('يقصّ ويحوّل لصغير', () => {
     expect(normalizeHandleInput('  Ahmed.Math ')).toBe('ahmed.math')
-  })
-})
-
-describe('sanitizeHandleInput — تنقية حية أثناء الكتابة', () => {
-  it('ينزع الشرطات والمسافات والحروف العربية ويبقي المسموح', () => {
-    expect(sanitizeHandleInput('Ah-Med Math!')).toBe('ahmedmath')
-    expect(sanitizeHandleInput('أحمد.math_2')).toBe('.math_2')
   })
 })
 

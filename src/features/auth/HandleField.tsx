@@ -5,16 +5,15 @@ import { t } from '../../i18n'
 import {
   isReservedHandle,
   isValidHandle,
-  sanitizeHandleInput,
   type HandleAvailabilityReason,
 } from '../../lib/handle'
 import { checkHandleAvailability } from './api'
 
 // ===========================================================================
 // منتقي اسم المستخدم (0085) — حقل مشترك بين التسجيل وشاشة الإكمال:
-// إدخال مُنقّى حياً + اقتراحات جاهزة + فحص إتاحة خادمي مُبطّأ.
-// الخادم هو الحاكم الأخير عند الادعاء؛ الفحص هنا للإرشاد الفوري.
-// غياب دالة الفحص (0085 غير مطبّقة) = حالة «نائمة»: الحقل يختفي
+// إدخال كما يُكتب بلا نزع صامت (MR-D42) + اقتراحات جاهزة + فحص إتاحة
+// خادمي مُبطّأ. الخادم هو الحاكم الأخير عند الادعاء؛ الفحص هنا للإرشاد
+// الفوري. غياب دالة الفحص (0085 غير مطبّقة) = حالة «نائمة»: الحقل يختفي
 // كلياً من الأسطح (المنتقي لا يعرض حالة كاذبة أبداً).
 // ===========================================================================
 
@@ -39,7 +38,10 @@ export function useHandleAvailability(raw: string): HandleCheckState {
   const seqRef = useRef(0)
 
   useEffect(() => {
-    const handle = sanitizeHandleInput(raw)
+    // القيمة كما يراها المستخدم حرفياً — بلا قصّ ولا نزع (MR-D42):
+    // أي حرف خارج الصيغة يجعل الحالة «invalid» هنا مع الرسالة العربية،
+    // بدل أن يختفي صامتاً ويُفحص نصّ مختلف عمّا في الحقل.
+    const handle = raw
     if (!handle) {
       setState({ kind: 'idle' })
       return
@@ -141,7 +143,7 @@ export function HandleField({
             autoComplete="username"
             placeholder={t('auth.handlePlaceholder')}
             value={value}
-            onChange={(e) => onChange(sanitizeHandleInput(e.target.value))}
+            onChange={(e) => onChange(e.target.value.toLowerCase())}
             className="ps-9"
           />
           <span className="absolute top-1/2 -translate-y-1/2 end-3 pointer-events-none">

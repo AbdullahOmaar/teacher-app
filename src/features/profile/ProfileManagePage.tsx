@@ -8,7 +8,7 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useToast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { copyText } from '../../lib/clipboard'
-import { isReservedHandle, isValidHandle, sanitizeHandleInput } from '../../lib/handle'
+import { isReservedHandle, isValidHandle } from '../../lib/handle'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import {
   checkHandleAvailability,
@@ -84,11 +84,14 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
 
     // (0085) الادعاء أولاً ثم الـupsert بالاسم نفسه؛ غياب دالة الفحص
     // (قبل تطبيق 0085) = سقوط آمن على مسار السلاج القديم (0074).
-    const cleanHandle = sanitizeHandleInput(slug)
+    // القيمة المفحوصة والمُدّعاة هي القيمة المرئية في الحقل كما هي
+    // (MR-D42 — بلا تنقية صامتة): أي حرف خارج صيغة الاسم يجعل الفحص
+    // المحلي يرفضها برسالة عربية قبل أي ادعاء.
+    const typedHandle = slug
     let availability: Awaited<ReturnType<typeof checkHandleAvailability>> | null =
       null
     try {
-      availability = await checkHandleAvailability(cleanHandle)
+      availability = await checkHandleAvailability(typedHandle)
     } catch {
       // فشل شبكة عابر — الفحص لا يحكم؛ المسار القديم يحفظ كما كان
       availability = null
@@ -111,11 +114,11 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
       }
       finalSlug = legacy
     } else {
-      if (!isValidHandle(cleanHandle)) {
+      if (!isValidHandle(typedHandle)) {
         setError(t('profile.errSlugInvalid'))
         return
       }
-      if (isReservedHandle(cleanHandle)) {
+      if (isReservedHandle(typedHandle)) {
         setError(t('profile.errSlugReserved'))
         return
       }
@@ -134,7 +137,7 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
         return
       }
       try {
-        finalSlug = await setTeacherHandle(teacherId, cleanHandle)
+        finalSlug = await setTeacherHandle(teacherId, typedHandle)
       } catch (e) {
         if (isMissingRpcFunction(e as { code?: string; message?: string } | null)) {
           // الدالة اختفت بين الفحص والادعاء — رجوع للمسار القديم
@@ -196,7 +199,7 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
         <TextInput
           dir="ltr"
           value={slug}
-          onChange={(e) => setSlug(sanitizeHandleInput(e.target.value))}
+          onChange={(e) => setSlug(e.target.value.toLowerCase())}
           placeholder="mr_ahmed"
         />
       </Field>
