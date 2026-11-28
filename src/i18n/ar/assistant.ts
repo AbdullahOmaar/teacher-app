@@ -26,6 +26,7 @@ export const assistant = {
   modeDeterministic:
     'الوضع الحتمي: المساعد بيشتغل هنا بأوامر محددة وقواعد ثابتة — من غير نموذج لغوي ولا مفتاح.',
   quickTitle: 'إجراءات سريعة',
+  suggestionsTitle: 'جرّب تسأل المساعد',
   quickUnpaid: 'المتأخرات',
   quickUnpaidText: 'مين عليه متأخرات؟',
   quickAbsence: 'الغياب المتكرر',
