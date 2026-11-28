@@ -16,8 +16,22 @@
  * بعد إعادة التحميل الشافية الواحدة (الشفاء الصامت لم يأخذ)، يرفع
  * الحارس إشارة «عميل قديم» (lib/staleClient) فيعرض مكوّن UpdateAlert
  * ألرتاً ثابتاً بزر تحديث فعلي — لا خطأ خام ولا سكوت.
+ *
+ * إصلاح حلقة التحديث الحابسة (MR-D34 — لقطة المالك الحية 2026-11-28
+ * 19:55): زر التحديث القديم كان يمسح الكاشات ويلغي التسجيل ثم يتنقل
+ * لرابط كاسر للكاش فقط؛ فإذا بقيت القشرة المخدومة أقدم من
+ * version.json (انحراف نشر أثناء تزامن الحواف، أو طبقة تخزين وسيطة
+ * تخدم القشرة القديمة)، عاد الألرت بعد كل ضغطة بلا أي مخرج — حلقة
+ * مقفولة تحبس مدرّساً حقيقياً خارج تطبيقه. الإصلاح بثلاث طبقات:
+ *  ١) الزر يقود بروتوكول عامل الخدمة نفسه أولاً: update() ثم
+ *     SKIP_WAITING لعامل منتظر ثم انتظار controllerchange قبل التنقل.
+ *  ٢) عند تعذّر ذلك يبقى المسار النووي (مسح + إلغاء + تنقّل كاسر).
+ *  ٣) كل ضغطة تُسجَّل في تخزين الجلسة مربوطة بالبناء البعيد؛ فإن عاد
+ *     الحارس بعدها والبناء ما زال مختلفاً، رفع «فشل التحديث القسري»
+ *     فيعرض الألرت مخرج «المتابعة بهذه النسخة» — الحارس يحمي من
+ *     القدم، ولا يتحول أبداً إلى جدار.
  */
-import { markStaleClient } from './staleClient'
+import { markStaleClient, markUpdateFailed } from './staleClient'
 
 export type VersionAction = 'reload' | 'none'
 
@@ -38,9 +52,49 @@ export function decideVersionAction(
 /** مفتاح علامة «أعدنا التحميل لهذا الزوج» — sessionStorage يعيش عبر إعادة التحميل داخل نفس جلسة التبويب فيمنع أي حلقة */
 export const VERSION_RELOAD_MARK_KEY = 'mister.versionGuard.reloadedFor'
 
+/** مفتاح علامة «جرّبنا التحديث القسري لهذا البناء البعيد» — sessionStorage لنفس سبب العلامة أعلاه */
+export const VERSION_FORCE_MARK_KEY = 'mister.versionGuard.forceAttemptedFor'
+
 /** معرّف زوج النسخ (محلي ← بعيد) الذي تُحفظ به علامة إعادة التحميل */
 export function versionPairKey(localBuild: string, remoteBuild: string): string {
   return `${localBuild}->${remoteBuild}`
+}
+
+/**
+ * جلب ختم البناء الذي يخدمه الخادم فعلاً (version.json بـ no-store
+ * حتى لا يُقرأ ختم مخزن) — أي فشل يرجع null بلا أي أثر جانبي.
+ */
+export async function fetchRemoteBuildTime(): Promise<string | null> {
+  try {
+    const res = await fetch('/version.json', { cache: 'no-store' })
+    if (!res.ok) return null
+    const data: unknown = await res.json()
+    const remoteRaw =
+      typeof data === 'object' && data !== null
+        ? (data as { buildTime?: unknown }).buildTime
+        : undefined
+    return typeof remoteRaw === 'string' ? remoteRaw : null
+  } catch {
+    return null
+  }
+}
+
+/** تسجيل أن المستخدم ضغط «تحديث التطبيق» بينما البناء البعيد هو هذا */
+export function markForceAttempted(remoteBuild: string): void {
+  try {
+    window.sessionStorage.setItem(VERSION_FORCE_MARK_KEY, remoteBuild)
+  } catch {
+    // تخزين جلسة غير متاح: بلا علامة يبقى سلوك ما قبل MR-D34 (لا مخرج) — لا كسر للإجراء
+  }
+}
+
+/** هل سُجّلت محاولة تحديث قسرية لهذا البناء البعيد بعينه؟ */
+export function wasForceAttemptedFor(remoteBuild: string): boolean {
+  try {
+    return window.sessionStorage.getItem(VERSION_FORCE_MARK_KEY) === remoteBuild
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -52,22 +106,21 @@ export function versionPairKey(localBuild: string, remoteBuild: string): string 
  */
 export async function runVersionGuard(): Promise<void> {
   try {
-    const res = await fetch('/version.json', { cache: 'no-store' })
-    if (!res.ok) return
-    const data: unknown = await res.json()
-    const remoteRaw =
-      typeof data === 'object' && data !== null
-        ? (data as { buildTime?: unknown }).buildTime
-        : undefined
-    const remoteBuild = typeof remoteRaw === 'string' ? remoteRaw : null
-    const pair = remoteBuild ? versionPairKey(__BUILD_TIME__, remoteBuild) : ''
-    const alreadyReloaded = remoteBuild
-      ? window.sessionStorage.getItem(VERSION_RELOAD_MARK_KEY) === pair
-      : false
+    const remoteBuild = await fetchRemoteBuildTime()
+    if (!remoteBuild) return
+    const pair = versionPairKey(__BUILD_TIME__, remoteBuild)
+    const alreadyReloaded =
+      window.sessionStorage.getItem(VERSION_RELOAD_MARK_KEY) === pair
     if (decideVersionAction(__BUILD_TIME__, remoteBuild, alreadyReloaded) !== 'reload') {
       // بناء مختلف وبقينا عليه بعد إعادة التحميل الشافية لهذا الزوج:
       // الشفاء الصامت لم يأخذ — ارفع إشارة الألرت (مطلب المالك 20:06)
-      if (remoteBuild && remoteBuild !== __BUILD_TIME__ && alreadyReloaded) markStaleClient()
+      if (remoteBuild !== __BUILD_TIME__ && alreadyReloaded) {
+        markStaleClient()
+        // وإن كان المستخدم قد ضغط التحديث القسري لهذا البناء البعيد
+        // بعينه وبقي مختلفاً، فالقشرة الجديدة غير قابلة للتحصيل الآن:
+        // ارفع «فشل التحديث» فيعرض الألرت مخرج المتابعة (MR-D34)
+        if (wasForceAttemptedFor(remoteBuild)) markUpdateFailed()
+      }
       return
     }
     // العلامة قبل إعادة التحميل حتماً — وإلا صارت الحلقة ممكنة
@@ -101,15 +154,93 @@ export function cacheBustedUrl(href: string, stamp: string): string {
   return url.toString()
 }
 
+/** مهلة انتظار تفعيل عامل الخدمة الجديد قبل السقوط للمسار النووي */
+const SW_ACTIVATION_TIMEOUT_MS = 4000
+
+/** انتظار عامل يُثبَّت حتى يصل حالة «مُثبَّت» (منتظر) — null عند الفشل/المهلة */
+function waitForInstalledWorker(
+  installing: ServiceWorker,
+  timeoutMs: number,
+): Promise<ServiceWorker | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs)
+    installing.addEventListener('statechange', () => {
+      if (installing.state === 'installed') {
+        clearTimeout(timer)
+        resolve(installing)
+      } else if (installing.state === 'redundant') {
+        clearTimeout(timer)
+        resolve(null)
+      }
+    })
+  })
+}
+
+/** انتظار حدث controllerchange مرة واحدة — false عند انقضاء المهلة */
+function waitForControllerChange(timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout>
+    const onChange = () => {
+      clearTimeout(timer)
+      resolve(true)
+    }
+    timer = setTimeout(() => {
+      navigator.serviceWorker.removeEventListener('controllerchange', onChange)
+      resolve(false)
+    }, timeoutMs)
+    navigator.serviceWorker.addEventListener('controllerchange', onChange, { once: true })
+  })
+}
+
 /**
- * إجراء زر «تحديث التطبيق» في ألرت النسخة القديمة (3A-903): بضغطة
- * واحدة — مسح الكاشات وإلغاء تسجيل عمال الخدمة ثم تنقّل قسري لرابط
- * كاسر للكاش، فلا يبقى بين المستخدم وأحدث بناء أي طبقة تخزين.
+ * مسار عامل الخدمة الصحيح في زر التحديث (MR-D34): فحص تحديث صريح
+ * (update)، فإن وُجد عامل منتظر (أو قيد التثبيت) أرسلنا له
+ * SKIP_WAITING وانتظرنا controllerchange — فيحل العامل الجديد فعلياً
+ * قبل أي تنقّل. يرجع false عند: لا عامل خدمة/لا تسجيل/لا عامل جديد/
+ * فشل أو مهلة — فيسقط الزر للمسار النووي.
+ */
+export async function tryActivateWaitingServiceWorker(
+  timeoutMs: number = SW_ACTIVATION_TIMEOUT_MS,
+): Promise<boolean> {
+  if (!('serviceWorker' in navigator)) return false
+  try {
+    const registration = await navigator.serviceWorker.getRegistration()
+    if (!registration) return false
+    await registration.update()
+    let waiting = registration.waiting
+    if (!waiting && registration.installing) {
+      waiting = await waitForInstalledWorker(registration.installing, timeoutMs)
+    }
+    if (!waiting) return false
+    const changed = waitForControllerChange(timeoutMs)
+    waiting.postMessage({ type: 'SKIP_WAITING' })
+    return await changed
+  } catch {
+    return false
+  }
+}
+
+/**
+ * إجراء زر «تحديث التطبيق» في ألرت النسخة القديمة (3A-903 + MR-D34):
+ * بضغطة واحدة —
+ *  ٠) تسجيل المحاولة مربوطة بالبناء البعيد الحالي (حتى يعرف الحارس
+ *     عند عودته أن القسري جُرّب لهذا البناء بعينه فيعرض المخرج).
+ *  ١) مسار عامل الخدمة الصحيح: update + SKIP_WAITING +
+ *     controllerchange، ثم تنقّل كاسر للكاش على البناء الجديد.
+ *  ٢) عند تعذّره: المسار النووي — مسح الكاشات وإلغاء تسجيل عمال
+ *     الخدمة ثم التنقّل الكاسر، فلا يبقى بين المستخدم وأحدث بناء
+ *     أي طبقة تخزين.
  * التنقّل قابل للحقن لاختبار الإجراء بلا تنقّل فعلي.
  */
 export async function forceClientUpdate(
   navigate: (url: string) => void = (url) => window.location.replace(url),
 ): Promise<void> {
+  const remoteBuild = await fetchRemoteBuildTime()
+  if (remoteBuild) markForceAttempted(remoteBuild)
+  if (await tryActivateWaitingServiceWorker()) {
+    navigate(cacheBustedUrl(window.location.href, String(Date.now())))
+    return
+  }
   await purgeShellCaches()
   navigate(cacheBustedUrl(window.location.href, String(Date.now())))
 }

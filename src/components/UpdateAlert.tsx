@@ -2,7 +2,10 @@ import { useState, useSyncExternalStore } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { t } from '../i18n'
 import {
+  dismissStaleClient,
   getStaleClientSnapshot,
+  getStaleDismissedSnapshot,
+  getUpdateFailedSnapshot,
   subscribeStaleClient,
 } from '../lib/staleClient'
 import { forceClientUpdate } from '../lib/versionGuard'
@@ -15,6 +18,13 @@ import { Button } from './ui/Button'
  * وبلا أي زر إغلاق: يبقى ظاهراً حتى يضغط المستخدم «تحديث التطبيق»
  * فيعيد التحميل القسري لأحدث بناء، وبعدها لا تعود الإشارة أصلاً.
  *
+ * مخرج المتابعة (MR-D34): الاستثناء الوحيد لقاعدة «لا إغلاق» — إن
+ * ضغط المستخدم التحديث القسري فعلاً وبقي البناء مختلفاً (القشرة
+ * الجديدة غير قابلة للتحصيل الآن: انحراف نشر/طبقة تخزين وسيطة)،
+ * يرفع الحارس «فشل التحديث» فيظهر زر «المتابعة بهذه النسخة» فيكمل
+ * المستخدم في تطبيقه بدل الحبس خارجه. قبل أي محاولة قسرية موثّقة
+ * لا يوجد مخرج — حتى لا يُتجاوز التحديث عبثاً.
+ *
  * يُركَّب عند جذر التطبيق في App (خارج المسارات) فيظهر قبل الدخول
  * (شاشتا الدخول وإنشاء الحساب في لقطات المالك) وبعده على حد سواء.
  *
@@ -22,6 +32,7 @@ import { Button } from './ui/Button'
  * حشوة جانبية 16px، والمحتوى عمودي — صف (أيقونة + عنوان) ثم نص ثم
  * زر بعرض كامل (هدف لمس 48px) — فلا عنصر أفقياً مضغوطاً عند 375px
  * ولا تمرير أفقياً؛ والنصان قصيران بسطر واحد/سطرين على هذا العرض.
+ * وزر المتابعة (حين يظهر) زر ثانٍ بعرض كامل أسفله بنفس الهامش.
  * مكانه أسفل الشاشة فوق شريط التنقل (z-80) لأنه قرار مطلوب من
  * المستخدم الآن، بعكس التوست العابر.
  */
@@ -31,8 +42,18 @@ export function UpdateAlert() {
     getStaleClientSnapshot,
     () => false,
   )
+  const updateFailed = useSyncExternalStore(
+    subscribeStaleClient,
+    getUpdateFailedSnapshot,
+    () => false,
+  )
+  const dismissed = useSyncExternalStore(
+    subscribeStaleClient,
+    getStaleDismissedSnapshot,
+    () => false,
+  )
   const [updating, setUpdating] = useState(false)
-  if (!stale) return null
+  if (!stale || dismissed) return null
 
   const onUpdate = () => {
     setUpdating(true)
@@ -60,6 +81,11 @@ export function UpdateAlert() {
           <RefreshCw size={18} />
           {updating ? t('shell.updateAlert.updating') : t('shell.updateAlert.action')}
         </Button>
+        {updateFailed && (
+          <Button full variant="ghost" className="mt-2" onClick={dismissStaleClient}>
+            {t('shell.updateAlert.proceedAnyway')}
+          </Button>
+        )}
       </div>
     </div>
   )

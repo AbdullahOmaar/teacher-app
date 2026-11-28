@@ -44,5 +44,6 @@ export const shell = {
     body: 'حدّث دلوقتي عشان تكمل بأحدث نسخة',
     action: 'تحديث التطبيق',
     updating: 'جارٍ التحديث…',
+    proceedAnyway: 'المتابعة بهذه النسخة',
   },
 } as const

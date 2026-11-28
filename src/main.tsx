@@ -59,7 +59,10 @@ createRoot(document.getElementById('root')!).render(
  */
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    // updateViaCache: 'none' (MR-D34): فحوص تحديث العامل لا تمر بكاش
+    // HTTP أبداً — نص العامل نفسه يُجلب من الشبكة دائماً فلا عامل قديم
+    // يبقى مخفياً خلف ترويسات وسيطة
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {
       // تجاهل متعمّد: لا SW = تجربة ويب عادية
     })
   })

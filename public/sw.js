@@ -66,6 +66,18 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+/*
+ * رسالة تخطّي الانتظار من زر «تحديث التطبيق» (MR-D34): التثبيت أعلاه
+ * يستدعي skipWaiting أصلاً، لكن لو وصل عامل جديد لحالة الانتظار في
+ * أي مسار آخر، يقود الزر التفعيل صراحةً بهذه الرسالة وينتظر
+ * controllerchange قبل التنقّل — فلا تنقّل على عامل قديم أبداً.
+ */
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    void self.skipWaiting()
+  }
+})
+
 async function networkFirstNavigation(request) {
   const cache = await caches.open(CACHE_NAME)
   try {

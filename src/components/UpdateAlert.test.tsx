@@ -1,10 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UpdateAlert } from './UpdateAlert'
-import { markStaleClient, resetStaleClientForTests } from '../lib/staleClient'
+import {
+  markStaleClient,
+  markUpdateFailed,
+  resetStaleClientForTests,
+} from '../lib/staleClient'
 
 // ألرت التحديث (3A-903): يختبئ تماماً قبل رفع الإشارة، وبعدها ثابت
-// بلا أي زر إغلاق، وضغط زره يشغّل إجراء التحديث القسري مرة واحدة
+// بلا أي زر إغلاق، وضغط زره يشغّل إجراء التحديث القسري مرة واحدة.
+// استثناء MR-D34 الوحيد: بعد فشل تحديث قسري موثّق يظهر مخرج المتابعة.
 const { forceClientUpdate } = vi.hoisted(() => ({
   forceClientUpdate: vi.fn(async (): Promise<void> => {}),
 }))
@@ -54,5 +59,32 @@ describe('UpdateAlert — ألرت التحديث الثابت', () => {
     await act(async () => {
       release()
     })
+  })
+
+  it('لا مخرج متابعة قبل أي فشل تحديث موثّق — حتى مع رفع الإشارة وحدها', () => {
+    render(<UpdateAlert />)
+    act(() => markStaleClient())
+    expect(screen.queryByRole('button', { name: /المتابعة بهذه النسخة/ })).not.toBeInTheDocument()
+  })
+
+  it('بعد رفع «فشل التحديث»: يظهر زر «المتابعة بهذه النسخة» بجانب زر التحديث', () => {
+    render(<UpdateAlert />)
+    act(() => markStaleClient())
+    act(() => markUpdateFailed())
+    const buttons = screen.getAllByRole('button')
+    expect(buttons).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /المتابعة بهذه النسخة/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /تحديث التطبيق/ })).toBeInTheDocument()
+  })
+
+  it('ضغط «المتابعة بهذه النسخة» يخفي الألرت لبقية الجلسة', () => {
+    render(<UpdateAlert />)
+    act(() => markStaleClient())
+    act(() => markUpdateFailed())
+    fireEvent.click(screen.getByRole('button', { name: /المتابعة بهذه النسخة/ }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // وحتى إعادة رفع الإشارتين لا تعيده داخل نفس الجلسة
+    act(() => markStaleClient())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
