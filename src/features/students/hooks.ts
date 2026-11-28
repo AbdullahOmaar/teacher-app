@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { INVALIDATION_SETS, invalidatePrefixes, useInvalidatePrefixes } from '../../lib/invalidate'
 import type { EnrollmentInput, StudentInput } from '../../types/database'
 import {
-  createStudent,
+  createStudentWithEnrollments,
   deleteEnrollment,
   deleteStudent,
   fetchEnrollments,
@@ -14,6 +14,7 @@ import {
   setStudentPaused,
   updateStudent,
   upsertEnrollment,
+  type AtomicEnrollmentInput,
 } from './api'
 
 /** كل مفاتيح وحدة الطلاب/المجموعات تبدأ بـ 'sg' لتسهيل الإبطال الشامل */
@@ -69,19 +70,33 @@ function useInvalidateModule() {
   return useInvalidatePrefixes(INVALIDATION_SETS.students)
 }
 
-export function useCreateStudent(teacherId: string) {
+export function useUpdateStudent(teacherId: string) {
   const invalidate = useInvalidateModule()
   return useMutation({
-    mutationFn: (input: StudentInput) => createStudent(teacherId, input),
+    mutationFn: ({
+      studentId,
+      input,
+      expectedUpdatedAt,
+    }: {
+      studentId: string
+      input: StudentInput
+      expectedUpdatedAt: string
+    }) => updateStudent(teacherId, studentId, input, expectedUpdatedAt),
     onSuccess: invalidate,
   })
 }
 
-export function useUpdateStudent(teacherId: string) {
+/** إنشاء طالب + تسجيلاته ذرياً (0082 — MR-D16) */
+export function useCreateStudentWithEnrollments(teacherId: string) {
   const invalidate = useInvalidateModule()
   return useMutation({
-    mutationFn: ({ studentId, input }: { studentId: string; input: StudentInput }) =>
-      updateStudent(teacherId, studentId, input),
+    mutationFn: ({
+      input,
+      enrollments,
+    }: {
+      input: StudentInput
+      enrollments: AtomicEnrollmentInput[]
+    }) => createStudentWithEnrollments(teacherId, input, enrollments),
     onSuccess: invalidate,
   })
 }

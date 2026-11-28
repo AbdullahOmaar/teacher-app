@@ -1,18 +1,16 @@
-import { supabase } from '../../../lib/supabase'
-import type { StudentInput, StudentRow } from '../../../types/database'
-import { assertStudentsLimit, createStudent, upsertEnrollment, validateStudentPhones } from '../api'
+import type { StudentInput } from '../../../types/database'
+import { createStudentWithEnrollments } from '../api'
 import type { ClassifiedRow } from './logic'
 import { t } from '../../../i18n'
-import { friendlyDbError } from '../../../lib/supabaseErrors'
 
 /**
- * حفظ الاستيراد من الملف — يعيد استخدام مسارات وحدة الطلاب حرفياً:
- * إنشاء الطالب عبر createStudent، والتسجيل عبر upsertEnrollment
- * (نفس دوال الاستيراد النصي السريع ونموذج الطالب).
- * الاستثناء الوحيد الموثّق: إن حمل الصف كوداً غير مكرر، يُدرج الطالب
- * بنفس أعمدة createStudent + ‏public_code صراحة (الـ trigger في المخطط
- * يحترم الكود المُمرَّر ولا يولّد غيره إلا عند الفراغ) — حتى يتوافق
- * التصدير ثم الاستيراد ذهاباً وإياباً بلا فقدان أكواد.
+ * حفظ الاستيراد من الملف — إنشاء الطالب وتسجيله ذرياً عبر دالة 0082
+ * (MR-D16): فشل تسجيل الصف يُفشل الصف كله — بلا طالب يتيم بلا مجموعة
+ * (كسابقة حارس السعة/الأرشفة القديمة التي كانت تنشئ الطالب ثم ترفض
+ * تسجيله). الاستثناء الوحيد الموثّق: إن حمل الصف كوداً غير مكرر،
+ * يُمرَّر الكود للدالة صراحة (التريجر يحترم الكود المُمرَّر ولا يولّد
+ * غيره إلا عند الفراغ) — حتى يتوافق التصدير ثم الاستيراد ذهاباً
+ * وإياباً بلا فقدان أكواد.
  * فشل أي صف (إنشاء أو تسجيل) لا يوقف بقية الصفوف أبداً.
  */
 
@@ -28,30 +26,6 @@ export interface FileImportResult {
   skipped: number
   failed: number
   errors: string[]
-}
-
-const STUDENT_COLS =
-  'id, teacher_id, public_code, name, grade, school, paused, phone, guardian_name, guardian_phone, level_note, created_at, updated_at'
-
-async function createStudentWithCode(
-  teacherId: string,
-  input: StudentInput,
-  code: string,
-): Promise<StudentRow> {
-  // نفس تحقق createStudent: هذا المسار يُدرج مباشرة فيتجاوزها.
-  const phoneError = validateStudentPhones(input)
-  if (phoneError) throw new Error(phoneError)
-  if (!supabase) throw new Error(t('students.impApiSupabaseNotLinked'))
-  // نفس الفحص المسبق لحد الطلاب — خطأ ودود على أول صف بدل رفع
-  // التريجر في منتصف الاستيراد (التريجر يبقى الحارس النهائي).
-  await assertStudentsLimit(teacherId)
-  const { data, error } = await supabase
-    .from('students')
-    .insert({ teacher_id: teacherId, public_code: code, ...input })
-    .select(STUDENT_COLS)
-    .single()
-  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
-  return data
 }
 
 export async function importStudentsFromFile(
@@ -81,25 +55,23 @@ export async function importStudentsFromFile(
       paused: false,
     }
     try {
-      const student = row.code
-        ? await createStudentWithCode(teacherId, input, row.code)
-        : await createStudent(teacherId, input)
+      // ذري (0082): فشل التسجيل يُفشل الصف كله — بلا طالب يتيم.
+      await createStudentWithEnrollments(
+        teacherId,
+        input,
+        groupId
+          ? [
+              {
+                group_id: groupId,
+                price_override,
+                prepaid_sessions: null,
+              },
+            ]
+          : [],
+        row.code,
+      )
       result.created += 1
-      if (groupId) {
-        try {
-          await upsertEnrollment(teacherId, {
-            student_id: student.id,
-            group_id: groupId,
-            price_override,
-            prepaid_sessions: null,
-          })
-          result.enrolled += 1
-        } catch (err) {
-          result.errors.push(
-            t('students.impApiEnrollFailed', { name: row.name, message: err instanceof Error ? err.message : t('students.impApiUnknownError') }),
-          )
-        }
-      }
+      if (groupId) result.enrolled += 1
     } catch (err) {
       result.failed += 1
       result.errors.push(

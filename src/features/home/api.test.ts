@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   addDaysStr,
   cairoDateStr,
   channelsStepDone,
   channelsStepVisible,
+  fetchSessionsInRange,
   isSessionBeforeGroupCreation,
   kpiDelta,
   monthEndStr,
@@ -15,6 +16,35 @@ import {
   toDateStr,
   type TeacherChannels,
 } from './api'
+
+const h = vi.hoisted(() => ({
+  eqCalls: [] as [string, unknown][],
+  isCalls: [] as [string, unknown][],
+  rows: [] as unknown[],
+}))
+
+vi.mock('../../lib/supabase', () => ({
+  db: () => ({
+    from: (_table: string) => {
+      const chain: Record<string, unknown> = {}
+      chain.select = () => chain
+      chain.eq = (col: string, val: unknown) => {
+        h.eqCalls.push([col, val])
+        return chain
+      }
+      chain.is = (col: string, val: unknown) => {
+        h.isCalls.push([col, val])
+        return chain
+      }
+      chain.gte = () => chain
+      chain.lte = () => chain
+      chain.order = () => chain
+      chain.then = (resolve: (v: unknown) => void) =>
+        resolve({ data: h.rows, error: null })
+      return chain
+    },
+  }),
+}))
 
 // اختبارات مساعدات التاريخ النقية (بالتوقيت المحلي، صيغة 'YYYY-MM-DD')
 describe('مساعدات التاريخ', () => {
@@ -152,5 +182,30 @@ describe('خطوة «فعّل قنواتك» — مهمة 11 (ج9-2)', () => {
     expect(
       channelsStepDone({ ...base, whatsappAvailable: false, whatsappConfigured: true }),
     ).toBe(false)
+  })
+})
+
+describe('fetchSessionsInRange — استبعاد المجموعات المؤرشفة (MR-D17)', () => {
+  it('يستبعد حصص المجموعات المؤرشفة عند المصدر ويقيّد بالمعلم والمدى', async () => {
+    h.eqCalls = []
+    h.isCalls = []
+    h.rows = [
+      {
+        id: 's1',
+        teacher_id: 't1',
+        group_id: 'g1',
+        session_date: '2026-11-28',
+        start_time: '16:30:00',
+        duration_minutes: 90,
+        status: 'scheduled',
+        created_at: '2026-11-01T00:00:00Z',
+        groups: { name: 'مجموعة نشطة', room: null },
+      },
+    ]
+    const rows = await fetchSessionsInRange('t1', '2026-11-28', '2026-11-28')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].group_name).toBe('مجموعة نشطة')
+    expect(h.eqCalls).toContainEqual(['teacher_id', 't1'])
+    expect(h.isCalls).toContainEqual(['groups.archived_at', null])
   })
 })

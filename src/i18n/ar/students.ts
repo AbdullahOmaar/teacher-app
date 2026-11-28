@@ -98,6 +98,9 @@ export const students = {
   formNameRequired: 'اسم الطالب إلزامي',
   formPhoneError: 'موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)',
   formGuardianPhoneError: 'موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)',
+  /** تعارض تحرير متزامن (MR-D15 — دفعات زين 5): صف الطالب تغيّر منذ تحميل النموذج */
+  formConflictError:
+    'تغيّرت بيانات الطالب في تبويب آخر — أغلق النموذج وأعد فتحه لرؤية أحدث البيانات قبل الحفظ.',
   formGradePlaceholder: 'مثال: 3 ثانوي',
   formLevelNoteLabel: 'ملاحظات المستوى',
   formGroupsTitle: 'التسجيل في المجموعات',
@@ -219,9 +222,7 @@ export const students = {
   impFileNoSheet: 'الملف فاضي — مفيش أي ورقة بيانات.',
   impFileNoHeaders: 'الملف فاضي — مفيش صف ترويسات.',
   impFileTooManyRows: 'الملف فيه {count} صف — الحد الأقصى للاستيراد الواحد {max} صف. قسّمه وجرّب تاني.',
-  impApiSupabaseNotLinked: 'Supabase غير مربوط — راجع إعدادات .env',
   impApiGuardianDefault: 'ولي أمر {firstName}',
-  impApiEnrollFailed: '«{name}»: أُنشئ الطالب لكن فشل تسجيله في المجموعة — {message}',
   impApiUnknownError: 'خطأ غير معروف',
   impApiRowFailed: 'صف {row} «{name}»: {message}',
   impApiAddFailed: 'تعذّرت الإضافة',
