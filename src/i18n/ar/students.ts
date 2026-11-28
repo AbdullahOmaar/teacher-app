@@ -200,10 +200,6 @@ export const students = {
   impReasonNameEmpty: 'الاسم فارغ — الاسم إلزامي',
   impReasonPriceInvalid: 'السعر الخاص «{price}» مش رقم صالح',
   impReasonPhoneInvalid: 'موبايل الطالب «{phone}» شكله غير صالح',
-  impReasonPhoneArabicDigits:
-    'موبايل الطالب «{phone}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)',
-  impReasonGuardianPhoneArabicDigits:
-    'موبايل ولي الأمر «{phone}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)',
   impReasonPriceArabicDigits:
     'السعر الخاص «{price}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)',
   impReasonGuardianPhoneInvalid: 'موبايل ولي الأمر «{phone}» شكله غير صالح',

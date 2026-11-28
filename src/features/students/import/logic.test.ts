@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyRows, planLimitWarning, type ParsedStudentRow } from './logic'
+import { classifyRows, planLimitWarning, rowsToStudents, type ParsedStudentRow } from './logic'
 import { t } from '../../../i18n'
 
 const row = (over: Partial<ParsedStudentRow> & { rowNumber: number }): ParsedStudentRow => ({
@@ -84,24 +84,22 @@ describe('classifyRows — كشف التكرار (3A-913)', () => {
   })
 })
 
-describe('classifyRows — أرقام عربية مرفوضة (MR-D19)', () => {
-  it('موبايل طالب بأرقام عربية مشرقية ⇒ error برسالة الأرقام العربية', () => {
+describe('classifyRows — أرقام عربية في الموبايل تُقبَل وتُطبَّع (دفعة 11 — 140)', () => {
+  it('موبايل طالب بأرقام عربية مشرقية ⇒ جاهز (التطبيع للقيمة عند التحليل)', () => {
     const [c] = classifyRows(
       [row({ rowNumber: 1, name: 'أحمد', phone: '٠١٠٠١٢٣٤٥٦٧' })],
       [],
     )
-    expect(c.status).toBe('error')
-    expect(c.reason).toBe(t('students.impReasonPhoneArabicDigits', { phone: '٠١٠٠١٢٣٤٥٦٧' }))
+    expect(c.status).toBe('ready')
   })
-  it('موبايل طالب بأرقام عربية ممتدة (۰-۹) ⇒ error برسالة الأرقام العربية', () => {
+  it('موبايل طالب بأرقام عربية ممتدة (۰-۹) ⇒ جاهز', () => {
     const [c] = classifyRows(
       [row({ rowNumber: 1, name: 'أحمد', phone: '۰۱۰۰۱۲۳۴۵۶۷' })],
       [],
     )
-    expect(c.status).toBe('error')
-    expect(c.reason).toBe(t('students.impReasonPhoneArabicDigits', { phone: '۰۱۰۰۱۲۳۴۵۶۷' }))
+    expect(c.status).toBe('ready')
   })
-  it('موبايل ولي أمر بأرقام عربية ⇒ error برسالة ولي الأمر لا «جاهز»', () => {
+  it('موبايل ولي أمر بأرقام عربية ⇒ جاهز لا «جاهز» كاذباً ثم فشل عند الحفظ', () => {
     const [c] = classifyRows(
       [
         row({
@@ -113,12 +111,9 @@ describe('classifyRows — أرقام عربية مرفوضة (MR-D19)', () => {
       ],
       [],
     )
-    expect(c.status).toBe('error')
-    expect(c.reason).toBe(
-      t('students.impReasonGuardianPhoneArabicDigits', { phone: '٠١١١٢٢٢٣٣٣٤' }),
-    )
+    expect(c.status).toBe('ready')
   })
-  it('سعر خاص بأرقام عربية ⇒ error برسالة السعر', () => {
+  it('سعر خاص بأرقام عربية ⇒ error برسالة السعر (السعر بلا تطبيع أرقام)', () => {
     const [c] = classifyRows(
       [row({ rowNumber: 1, name: 'أحمد', phone: '01001234567', price_raw: '١٠٠' })],
       [],
@@ -203,6 +198,24 @@ describe('classifyRows — خلايا الصيغ (MR-D19)', () => {
       [],
     )
     expect(c.status).toBe('ready')
+  })
+})
+
+describe('rowsToStudents — تطبيع دفعة 11 عند التحليل (140/177/143)', () => {
+  const mapping = ['name', 'phone', 'guardian_phone', 'school'] as const
+  it('اسم بمسافات زيادة ⇒ مقصوص ومدمج، وموبايل عربي ⇒ لاتيني موحّد', () => {
+    const [s] = rowsToStudents(
+      [['  أحمد   محمد  ', '٠١٠١٢٣٤٥٦٧٨', '٠١١١٢٢٢٣٣٣٤', '  مدرسة   النور  ']],
+      [...mapping],
+    )
+    expect(s.name).toBe('أحمد محمد')
+    expect(s.phone).toBe('01012345678')
+    expect(s.guardian_phone).toBe('01112223334')
+    expect(s.school).toBe('مدرسة النور')
+  })
+  it('موبايل بلا صفر أول ⇒ يُستعاد صفره', () => {
+    const [s] = rowsToStudents([['أحمد', '1000000098', null, null]], [...mapping])
+    expect(s.phone).toBe('01000000098')
   })
 })
 

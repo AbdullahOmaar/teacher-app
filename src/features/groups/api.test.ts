@@ -1,6 +1,109 @@
-import { describe, expect, it } from 'vitest'
-import type { EnrollmentRow, GroupRow } from '../../types/database'
-import { countActiveByGroup, countByGroup, isMissingSlotsColumn, withSlotsFromLegacy } from './api'
+import { describe, expect, it, vi } from 'vitest'
+import type { EnrollmentRow, GroupInput, GroupRow } from '../../types/database'
+import {
+  addWaitlistEntry,
+  countActiveByGroup,
+  countByGroup,
+  createGroup,
+  isMissingSlotsColumn,
+  withSlotsFromLegacy,
+} from './api'
+
+const h = vi.hoisted(() => ({
+  insertRows: [] as unknown[],
+  singleResult: { data: null as unknown, error: null as unknown },
+}))
+
+vi.mock('../../lib/supabase', () => ({
+  db: () => ({
+    from: (_table: string) => {
+      const chain: Record<string, unknown> = {}
+      chain.select = () => chain
+      chain.eq = () => chain
+      chain.insert = (row: unknown) => {
+        h.insertRows.push(row)
+        return chain
+      }
+      chain.single = () => Promise.resolve(h.singleResult)
+      return chain
+    },
+  }),
+}))
+
+function resetMocks() {
+  h.insertRows = []
+  h.singleResult = { data: null, error: null }
+}
+
+const groupInput: GroupInput = {
+  name: 'مجموعة أ',
+  billing_type: 'monthly_fixed',
+  price: 100,
+  days: [1],
+  start_time: '16:00',
+  duration_minutes: 60,
+  slots: [{ day: 1, start_time: '16:00', duration_minutes: 60 }],
+  room: null,
+  capacity: null,
+  assistant_name: null,
+  links: [],
+}
+
+const groupRow = {
+  id: 'g1',
+  teacher_id: 't1',
+  name: 'مجموعة أ',
+  billing_type: 'monthly_fixed',
+  price: 100,
+  days: [1],
+  start_time: '16:00',
+  duration_minutes: 60,
+  slots: [{ day: 1, start_time: '16:00', duration_minutes: 60 }],
+  room: null,
+  capacity: null,
+  assistant_name: null,
+  links: [],
+  archived_at: null,
+  created_at: '2026-11-28T10:00:00Z',
+  updated_at: '2026-11-28T10:00:00Z',
+} as unknown as GroupRow
+
+describe('createGroup — تنظيف النصوص عند الحفظ (دفعة 11 — 143)', () => {
+  it('اسم بمسافات زيادة يُخزَّن مقصوصاً ومدمجاً', async () => {
+    resetMocks()
+    h.singleResult = { data: groupRow, error: null }
+    await createGroup('t1', { ...groupInput, name: '  مجموعة   أ  ', room: '  قاعة   1 ' })
+    expect(h.insertRows).toHaveLength(1)
+    expect(h.insertRows[0]).toMatchObject({ name: 'مجموعة أ', room: 'قاعة 1' })
+  })
+})
+
+describe('addWaitlistEntry — تطبيع دفعة 11 (140/177/143)', () => {
+  it('موبايل ولي أمر عربي بلا صفر يُخزَّن موحّداً والاسم منظف', async () => {
+    resetMocks()
+    h.singleResult = {
+      data: {
+        id: 'w1',
+        teacher_id: 't1',
+        group_id: 'g1',
+        name: 'ولي أمر',
+        phone: '01000000098',
+        note: null,
+        source: 'manual',
+        wants_trial: false,
+        created_at: '2026-11-28T10:00:00Z',
+      },
+      error: null,
+    }
+    await addWaitlistEntry('t1', 'g1', {
+      name: '  ولي   أمر ',
+      phone: '١٠٠٠٠٠٠٠٩٨',
+      note: null,
+    })
+    expect(h.insertRows).toHaveLength(1)
+    expect(h.insertRows[0]).toMatchObject({ name: 'ولي أمر', phone: '01000000098' })
+  })
+})
 
 const enrol = (group_id: string, student_id: string): EnrollmentRow =>
   ({

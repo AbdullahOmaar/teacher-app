@@ -1,7 +1,8 @@
 import { t } from '../../i18n'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
-import { isValidEgyptianMobile } from '../../lib/phone'
+import { isValidEgyptianMobile, normalizeStoredPhone } from '../../lib/phone'
+import { cleanText } from '../../lib/text'
 import { isMissingRpcFunction } from '../auth/api'
 import { logActivity } from '../activity/api'
 import { checkUsageLimit } from '../platform-admin/usage'
@@ -127,14 +128,37 @@ export function validateStudentPhones(
   return null
 }
 
+/**
+ * تطبيع إدخال طالب قبل أي حفظ (دفعة 11): نصوص حرة منظفة (143 — قصّ +
+ * دمج مسافات) وموبايلات بصيغة التخزين الموحدة 01xxxxxxxxx (140/177 —
+ * أرقام عربية تُحوَّل للاتينية، والصفر المفقود يُستعاد). غير الصالح
+ * يُترك خاماً ليرفضه validateStudentPhones برسالة عربية. تُستدعى من
+ * كل مسارات الحفظ الأربعة حتى لا يفلت أي مسار.
+ */
+export function normalizeStudentInput(input: StudentInput): StudentInput {
+  const cleanNullable = (v: string | null): string | null =>
+    v == null ? null : cleanText(v)
+  return {
+    ...input,
+    name: cleanText(input.name),
+    grade: cleanNullable(input.grade),
+    school: cleanNullable(input.school),
+    phone: normalizeStoredPhone(input.phone),
+    guardian_name: cleanNullable(input.guardian_name),
+    guardian_phone: normalizeStoredPhone(input.guardian_phone),
+    level_note: cleanNullable(input.level_note),
+  }
+}
+
 export async function createStudent(teacherId: string, input: StudentInput): Promise<StudentRow> {
-  const phoneError = validateStudentPhones(input)
+  const normalized = normalizeStudentInput(input)
+  const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
   // public_code لا يُرسل: الـ trigger يولّد كوداً عشوائياً من 8 أحرف
   const { data, error } = await db()
     .from('students')
-    .insert({ teacher_id: teacherId, ...input })
+    .insert({ teacher_id: teacherId, ...normalized })
     .select(STUDENT_COLS)
     .single()
   if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
@@ -204,7 +228,8 @@ export async function createStudentWithEnrollments(
   enrollments: AtomicEnrollmentInput[],
   publicCode?: string | null,
 ): Promise<StudentRow> {
-  const phoneError = validateStudentPhones(input)
+  const normalized = normalizeStudentInput(input)
+  const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
   // حمولة JSON تُبنى ككائنات حرفية طازجة (سابقة ledgerApi لـ p_lines):
@@ -212,14 +237,14 @@ export async function createStudentWithEnrollments(
   const { data, error } = await db().rpc('create_student_with_enrollments', {
     p_teacher_id: teacherId,
     p_student: {
-      name: input.name,
-      grade: input.grade,
-      school: input.school,
-      phone: input.phone,
-      guardian_name: input.guardian_name,
-      guardian_phone: input.guardian_phone,
-      level_note: input.level_note,
-      paused: input.paused,
+      name: normalized.name,
+      grade: normalized.grade,
+      school: normalized.school,
+      phone: normalized.phone,
+      guardian_name: normalized.guardian_name,
+      guardian_phone: normalized.guardian_phone,
+      level_note: normalized.level_note,
+      paused: normalized.paused,
     },
     p_enrollments: enrollments.map((e) => ({
       group_id: e.group_id,
@@ -231,8 +256,8 @@ export async function createStudentWithEnrollments(
   if (!error) return parseStudentRow(data)
   if (isMissingRpcFunction(error as { code?: string; message?: string })) {
     const student = publicCode
-      ? await createStudentWithPublicCode(teacherId, input, publicCode)
-      : await createStudent(teacherId, input)
+      ? await createStudentWithPublicCode(teacherId, normalized, publicCode)
+      : await createStudent(teacherId, normalized)
     for (const e of enrollments) {
       await upsertEnrollment(teacherId, { student_id: student.id, ...e })
     }
@@ -419,12 +444,13 @@ async function importStudentsBulkLegacy(
   input: StudentInput,
   code: string,
 ): Promise<StudentRow> {
-  const phoneError = validateStudentPhones(input)
+  const normalized = normalizeStudentInput(input)
+  const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
   const { data, error } = await db()
     .from('students')
-    .insert({ teacher_id: teacherId, public_code: code, ...input })
+    .insert({ teacher_id: teacherId, public_code: code, ...normalized })
     .select(STUDENT_COLS)
     .single()
   if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
@@ -444,11 +470,12 @@ export async function updateStudent(
   input: StudentInput,
   expectedUpdatedAt: string,
 ): Promise<StudentRow> {
-  const phoneError = validateStudentPhones(input)
+  const normalized = normalizeStudentInput(input)
+  const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   const { data, error } = await db()
     .from('students')
-    .update(input)
+    .update(normalized)
     .eq('teacher_id', teacherId)
     .eq('id', studentId)
     .eq('updated_at', expectedUpdatedAt)

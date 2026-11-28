@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isValidEgyptianMobile, normalizeEgyptianPhone } from './phone'
+import {
+  isValidEgyptianMobile,
+  normalizeEgyptianLocal,
+  normalizeEgyptianPhone,
+  normalizeStoredPhone,
+  toLatinDigits,
+} from './phone'
 
 // تطبيع أرقام الموبايل المصرية (P5-3): كل الصيغ الشائعة لصيغة E.164
 // واحدة، وأي رقم خارج بادئات الموبايل المصرية يُرفض قبل أي طلب OTP.
@@ -40,5 +46,66 @@ describe('normalizeEgyptianPhone', () => {
   it('isValidEgyptianMobile يطابق التطبيع', () => {
     expect(isValidEgyptianMobile('01012345678')).toBe(true)
     expect(isValidEgyptianMobile('01312345678')).toBe(false)
+  })
+})
+
+// تطبيع دفعة 11 (140/177): أرقام عربية تُقبل، والصفر المفقود يُستعاد
+describe('toLatinDigits', () => {
+  it('يحوّل الأرقام المشرقية والممتدة للاتينية ويترك الباقي', () => {
+    expect(toLatinDigits('٠١٢٣٤٥٦٧٨٩')).toBe('0123456789')
+    expect(toLatinDigits('۰۱۲۳۴۵۶۷۸۹')).toBe('0123456789')
+    expect(toLatinDigits('٠١٠-١٢٣٤')).toBe('010-1234')
+    expect(toLatinDigits('01012345678')).toBe('01012345678')
+    expect(toLatinDigits('')).toBe('')
+  })
+})
+
+describe('normalizeEgyptianPhone — أرقام عربية (140)', () => {
+  it('يقبل موبايلاً كاملاً بأرقام عربية مشرقية', () => {
+    expect(normalizeEgyptianPhone('٠١٠١٢٣٤٥٦٧٨')).toBe('+201012345678')
+    expect(normalizeEgyptianPhone('٠١١١٢٢٢٣٣٣٤')).toBe('+201112223334')
+  })
+  it('يقبل الأرقام الممتدة (۰-۹)', () => {
+    expect(normalizeEgyptianPhone('۰۱۰۱۲۳۴۵۶۷۸')).toBe('+201012345678')
+  })
+  it('يرفض رقماً عربياً ببادئة غير موبايلية', () => {
+    expect(normalizeEgyptianPhone('٠١٣١٢٣٤٥٦٧٨')).toBeNull()
+  })
+})
+
+describe('normalizeEgyptianLocal — صيغة التخزين الموحدة (177)', () => {
+  it('يعيد 01xxxxxxxxx لكل صيغة إدخال صالحة', () => {
+    expect(normalizeEgyptianLocal('01012345678')).toBe('01012345678')
+    expect(normalizeEgyptianLocal('+201012345678')).toBe('01012345678')
+    expect(normalizeEgyptianLocal('00201012345678')).toBe('01012345678')
+    expect(normalizeEgyptianLocal('201012345678')).toBe('01012345678')
+    expect(normalizeEgyptianLocal('010 1234 5678')).toBe('01012345678')
+  })
+  it('يستعيد الصفر المفقود لرقم وطني 10 أرقام يبدأ بـ 1', () => {
+    expect(normalizeEgyptianLocal('1000000098')).toBe('01000000098')
+    expect(normalizeEgyptianLocal('1012345678')).toBe('01012345678')
+  })
+  it('يحوّل الأرقام العربية ثم يوحّد الصيغة', () => {
+    expect(normalizeEgyptianLocal('٠١٠١٢٣٤٥٦٧٨')).toBe('01012345678')
+    expect(normalizeEgyptianLocal('١٠٠٠٠٠٠٠٩٨')).toBe('01000000098')
+  })
+  it('يرجع null لغير الصالح', () => {
+    expect(normalizeEgyptianLocal('01312345678')).toBeNull()
+    expect(normalizeEgyptianLocal('0101234567')).toBeNull()
+    expect(normalizeEgyptianLocal('xyz789')).toBeNull()
+    expect(normalizeEgyptianLocal('')).toBeNull()
+  })
+})
+
+describe('normalizeStoredPhone — سياسة الحفظ', () => {
+  it('الفارغ/الغائب يُترك كما هو', () => {
+    expect(normalizeStoredPhone(null)).toBeNull()
+    expect(normalizeStoredPhone('')).toBe('')
+    expect(normalizeStoredPhone('   ')).toBe('   ')
+  })
+  it('الصالح يُوحَّد والغير صالح يُترك خاماً ليرفضه التحقق', () => {
+    expect(normalizeStoredPhone('1000000098')).toBe('01000000098')
+    expect(normalizeStoredPhone('٠١٠١٢٣٤٥٦٧٨')).toBe('01012345678')
+    expect(normalizeStoredPhone('xyz789')).toBe('xyz789')
   })
 })

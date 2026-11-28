@@ -1,6 +1,8 @@
 import { t } from '../../i18n'
+import { normalizeStoredPhone } from '../../lib/phone'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
+import { cleanText } from '../../lib/text'
 import { logActivity } from '../activity/api'
 import { parseGroupSlots } from './slots'
 import type {
@@ -101,10 +103,14 @@ export async function fetchGroup(teacherId: string, groupId: string): Promise<Gr
  * حمولة حفظ مجموعة: المواعيد تُكتب ككائنات JSON صريحة (العمود jsonb) —
  * والمرايا القديمة (days/start_time/duration_minutes) تأتي جاهزة في
  * GroupInput مشتقة من المواعيد نفسها (slotsToMirrors عند النموذج).
+ * النصوص الحرة منظفة عند الحفظ (دفعة 11 — 143: قصّ + دمج مسافات).
  */
 function groupPayload(input: GroupInput) {
   return {
     ...input,
+    name: cleanText(input.name),
+    room: input.room == null ? null : cleanText(input.room),
+    assistant_name: input.assistant_name == null ? null : cleanText(input.assistant_name),
     slots: input.slots.map((s) => ({
       day: s.day,
       start_time: s.start_time,
@@ -211,9 +217,16 @@ export async function addWaitlistEntry(
   groupId: string,
   input: WaitlistInput,
 ): Promise<GroupWaitlistRow> {
+  // دفعة 11: اسم منظف (143) + موبايل ولي الأمر بصيغة التخزين الموحدة
+  // (140/177) — وإلا يصل createStudent لاحقاً برقم غير موحّد.
+  const normalized: WaitlistInput = {
+    name: cleanText(input.name),
+    phone: normalizeStoredPhone(input.phone),
+    note: input.note == null ? null : cleanText(input.note),
+  }
   const { data, error } = await db()
     .from('group_waitlist')
-    .insert({ teacher_id: teacherId, group_id: groupId, ...input })
+    .insert({ teacher_id: teacherId, group_id: groupId, ...normalized })
     .select(WAITLIST_COLS)
     .single()
   if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
