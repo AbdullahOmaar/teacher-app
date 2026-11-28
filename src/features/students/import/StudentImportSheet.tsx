@@ -1,13 +1,16 @@
 import { useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { FileSpreadsheet, FileText, Upload } from 'lucide-react'
 import { Sheet } from '../../../components/ui/Sheet'
 import { Button } from '../../../components/ui/Button'
 import { Field, FormError, Select } from '../../../components/ui/form'
 import type { GroupRow, StudentRow } from '../../../types/database'
+import { checkUsageLimit } from '../../platform-admin/usage'
 import {
   autoMapHeaders,
   classifyRows,
   isTemplateExampleRow,
+  planLimitWarning,
   rowsToStudents,
   IMPORT_FIELDS,
   type ClassifiedRow,
@@ -59,6 +62,17 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
 
   const importFile = useImportStudentsFile(teacherId)
 
+  // حد خطة الطلاب الفعّال (0062) للتحذير في المعاينة: null عند غياب
+  // الـ RPC ⇒ بلا تحذير أبداً (لا قيم مخترعة) — التحذير عرض فقط،
+  // والحارس الخادمي يبقى عند الحفظ صفاً صفاً.
+  const studentsLimitQ = useQuery({
+    queryKey: ['import-students-limit', teacherId],
+    queryFn: () => checkUsageLimit(teacherId, 'max_students'),
+    enabled: Boolean(teacherId),
+    retry: false,
+    staleTime: 60_000,
+  })
+
   const classified = useMemo<ClassifiedRow[]>(() => {
     if (!parsed) return []
     const rows = rowsToStudents(parsed.rawRows, mapping)
@@ -91,6 +105,14 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
   }
   const importCount = classified.filter(isIncluded).length
   const hasNameColumn = mapping.includes('name')
+
+  // تحذير حد الخطة في المعاينة — لا يحظر الاستيراد، يبيّن فقط أن
+  // جزءاً من الصفوف سيفشل عند الحفظ عند بلوغ الحد.
+  const limitCheck = studentsLimitQ.data
+  const limitWarning =
+    limitCheck == null
+      ? null
+      : planLimitWarning(limitCheck.limit, limitCheck.used, importCount)
 
   const onFileChosen = async (file: File | undefined) => {
     if (!file) return
@@ -265,6 +287,24 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
           </div>
 
           <h4 className="type-section mb-2">{t('students.importPreviewTitle')}</h4>
+          {limitWarning != null && (
+            <div
+              className="text-[13.5px] bg-warn-soft text-warn-text border border-warn/40 rounded-xl px-3 py-2 mb-3"
+              role="alert"
+            >
+              {limitWarning.kind === 'reached'
+                ? t('students.importPlanLimitReached', {
+                    used: limitWarning.used,
+                    limit: limitWarning.limit,
+                  })
+                : t('students.importPlanLimitWarning', {
+                    used: limitWarning.used,
+                    limit: limitWarning.limit,
+                    count: limitWarning.importCount,
+                    saveable: limitWarning.saveable,
+                  })}
+            </div>
+          )}
           <div className="border border-border rounded-xl overflow-auto max-h-[46vh] mb-3">
             <table className="w-full text-[13.5px] border-collapse min-w-[520px]">
               <thead className="sticky top-0 bg-soft">

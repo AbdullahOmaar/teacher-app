@@ -21,6 +21,17 @@
  *      الصف بنقرة واحدة إن كان طالباً مختلفاً فعلاً.
  * • أخطاء تمنع الحفظ: غياب الاسم، سعر خاص غير رقمي/سالب، أو موبايل
  *   موجود لكن أرقامه خارج 7–15 رقماً.
+ * • أرقام عربية مشرقية/ممتدة (٠-٩/۰-۹) مرفوضة في الحقول الرقمية
+ *   (موبايل الطالب/ولي الأمر والسعر الخاص) برسالة تسمّي المشكلة —
+ *   كانت تُقبل صامتة في موبايل ولي الأمر تحديداً: المعاينة تعلّمه
+ *   «جاهز» ثم يفشل الحفظ عند createStudent (عيب زين MR-D19).
+ * • خلية صيغة (تبدأ بـ = مثل ‎=HYPERLINK(...)‎) خطأ في أي حقل —
+ *   الصيغة ليست قيمة، فلا تُعلَّم «جاهز» أبداً (عيب زين MR-D19).
+ * • موبايل ولي الأمر يُحقَّق في المعاينة بنفس قاعدة موبايل الطالب
+ *   (7–15 رقماً بعد التطبيع) برسالة ولي الأمر — لا يُكتشف عند الحفظ فقط.
+ * • تحذير حد الخطة (planLimitWarning): يُحسب في المعاينة من حدّ
+ *   الطلاب الفعّال وعدد المستوردين — تحذير فقط لا حظر؛ الحارس
+ *   الخادمي يبقى assertStudentsLimit عند الحفظ صفاً صفاً.
  * أعمدة القالب هي نفس أسماء أعمدة تصدير الطلاب في وحدة الإعدادات
  * (settings/api ‏buildStudentsCsv) قدر الإمكان حتى يتوافق التصدير مع
  * الاستيراد ذهاباً وإياباً، + عمود اختياري «سعر خاص» للتسجيل.
@@ -247,6 +258,66 @@ function isPlausiblePhone(normalized: string): boolean {
 }
 
 /**
+ * أرقام عربية مشرقية (٠-٩ ‏U+0660–U+0669) وممتدة (۰-۹ ‏U+06F0–U+06F9):
+ * ليست أرقاماً ASCII فتُحذف صامتة عند أي تطبيع بـ \D — لذلك تُكتشف
+ * هنا صراحة قبل أي تطبيع، برسالة تسمّي المشكلة بدل «شكله غير صالح».
+ */
+const ARABIC_INDIC_RE = /[٠-٩۰-۹]/
+export function hasArabicIndicDigits(value: string): boolean {
+  return ARABIC_INDIC_RE.test(value)
+}
+
+/** خلية صيغة جدول (تبدأ بـ = بعد القصّ) — ليست قيمة مهما بدا محتواها */
+export function isFormulaCell(value: string): boolean {
+  return value.trim().startsWith('=')
+}
+
+const FIELD_LABEL = new Map<ImportField, string>(
+  IMPORT_FIELDS.map((f) => [f.field, f.label]),
+)
+
+/** أول خلية صيغة في الصف (حقل + قيمة) — null إن لم توجد */
+function findFormulaCell(row: ParsedStudentRow): { field: ImportField; value: string } | null {
+  const values: [ImportField, string | null][] = [
+    ['name', row.name],
+    ['code', row.code],
+    ['grade', row.grade],
+    ['school', row.school],
+    ['phone', row.phone],
+    ['guardian_name', row.guardian_name],
+    ['guardian_phone', row.guardian_phone],
+    ['group_name', row.group_name],
+    ['level_note', row.level_note],
+    ['price_override', row.price_raw],
+  ]
+  for (const [field, value] of values) {
+    if (value != null && value !== '' && isFormulaCell(value)) return { field, value }
+  }
+  return null
+}
+
+/**
+ * تحذير حد خطة الطلاب في المعاينة — تحذير فقط لا حظر: الحارس
+ * الخادمي (assertStudentsLimit) هو من يرفض عند الحفظ صفاً صفاً.
+ * limit ‏null = بلا حد معروف (أو RPC ‏0062 غائب) ⇒ بلا تحذير أبداً.
+ */
+export type PlanLimitWarning =
+  | { kind: 'reached'; used: number; limit: number }
+  | { kind: 'exceeds'; used: number; limit: number; importCount: number; saveable: number }
+
+export function planLimitWarning(
+  limit: number | null,
+  used: number,
+  importCount: number,
+): PlanLimitWarning | null {
+  if (limit == null || importCount <= 0) return null
+  const remaining = limit - used
+  if (remaining <= 0) return { kind: 'reached', used, limit }
+  if (importCount <= remaining) return null
+  return { kind: 'exceeds', used, limit, importCount, saveable: remaining }
+}
+
+/**
  * تصنيف كل صف: خطأ ← تكرار (قاعدة بيانات ثم داخل الملف) ← جاهز.
  * existing: طلاب المدرس الحاليون (نحتاج الاسم والكود والموبايل).
  */
@@ -270,9 +341,49 @@ export function classifyRows(
   const seenNames = new Map<string, number>()
 
   return rows.map((row) => {
+    // — خلية صيغة أولاً: الصيغة ليست قيمة — تُرفض برسالة تسمّي الحقل
+    const formula = findFormulaCell(row)
+    if (formula) {
+      return {
+        row,
+        status: 'error' as RowStatus,
+        reason: t('students.impReasonFormulaCell', {
+          field: FIELD_LABEL.get(formula.field) ?? formula.field,
+          value: formula.value,
+        }),
+        price_override: null,
+      }
+    }
     // — أخطاء بنيوية أولاً
     if (!row.name) {
       return { row, status: 'error' as RowStatus, reason: t('students.impReasonNameEmpty'), price_override: null }
+    }
+    // — أرقام عربية في الحقول الرقمية: تُرفض برسالة تسمّي المشكلة
+    // (التطبيع بـ \D كان يحذفها صامتة — فموبايل ولي الأمر بالذات كان
+    // يُعلَّم «جاهز» في المعاينة ثم يفشل عند الحفظ).
+    if (row.phone && hasArabicIndicDigits(row.phone)) {
+      return {
+        row,
+        status: 'error' as RowStatus,
+        reason: t('students.impReasonPhoneArabicDigits', { phone: row.phone }),
+        price_override: null,
+      }
+    }
+    if (row.guardian_phone && hasArabicIndicDigits(row.guardian_phone)) {
+      return {
+        row,
+        status: 'error' as RowStatus,
+        reason: t('students.impReasonGuardianPhoneArabicDigits', { phone: row.guardian_phone }),
+        price_override: null,
+      }
+    }
+    if (row.price_raw != null && row.price_raw !== '' && hasArabicIndicDigits(row.price_raw)) {
+      return {
+        row,
+        status: 'error' as RowStatus,
+        reason: t('students.impReasonPriceArabicDigits', { price: row.price_raw }),
+        price_override: null,
+      }
     }
     let price: number | null = null
     if (row.price_raw != null && row.price_raw !== '') {
@@ -294,6 +405,19 @@ export function classifyRows(
           row,
           status: 'error' as RowStatus,
           reason: t('students.impReasonPhoneInvalid', { phone: row.phone }),
+          price_override: price,
+        }
+      }
+    }
+    // — موبايل ولي الأمر بنفس قاعدة موبايل الطالب (7–15 رقماً بعد
+    // التطبيع) برسالة ولي الأمر — كان يُكتشف عند الحفظ فقط.
+    if (row.guardian_phone) {
+      const np = normalizePhone(row.guardian_phone)
+      if (!isPlausiblePhone(np)) {
+        return {
+          row,
+          status: 'error' as RowStatus,
+          reason: t('students.impReasonGuardianPhoneInvalid', { phone: row.guardian_phone }),
           price_override: price,
         }
       }
