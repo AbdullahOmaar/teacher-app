@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Resolve / verify the §6.23 totals table in docs/REFERENCE-TESTING.md
-as a strict union of three clean versions. (v2.2 — opaque rows preserved;
-same-value union; totals-row dedupe.)
+as a strict union of three clean versions. (v2.3 — opaque rows preserved;
+same-value union; totals-row dedupe; both-changed opaque rows merged by
+clause segments.)
 
   resolve --base B --main M --branch R --file F
       Repair the conflicted REFERENCE-TESTING.md (F) using the three clean
@@ -24,10 +25,17 @@ Two row classes in the §6.23 table:
     interception): NOT counted in the totals row; carried verbatim.
     Union rule: the branch's line wins if the branch changed it vs base,
     else main's line if main changed it vs base, else base's line.
-    Safety net: the repaired line must contain every «...» named clause
-    present in ANY side's line for that section (the §6.16 authz row
-    accumulates one clause per migration — losing one is a silent
-    regression, which is exactly what v1 did to §6.13-§6.17).
+    (v2.3: if BOTH sides changed the row, merge it by clause segments —
+    each side must only have ADDED «...» clauses (no removals, no other
+    edits); the merged line is the base line plus both sides' added
+    segments, and the leading `N قسماً` count becomes base + new clauses.
+    The §6.16 authz row accumulates one clause per migration, so two PRs
+    adding two migrations concurrently is the normal case — #148 run
+    46284352687 refused because main's 0090 clause and the branch's 0091
+    clause could not both survive a winner-pick.) Safety net: the
+    repaired line must contain every «...» named clause present in ANY
+    side's line for that section (a lost clause is a silent regression,
+    which is exactly what v1 did to §6.13-§6.17).
 
 v2.2 also heals a stray duplicate totals row: main (bf899d17) carries a
 second, identical totals row mid-table (between §6.17 and §6.18) — a
@@ -55,6 +63,9 @@ TOTALS_RE = re.compile(
     r"\|\s*\*\*مجموع الوحدات\*\*\s*\|\s*\*\*(\d+)[^|]*\*\*\s*\|\s*\*\*(\d+)\s*مسمّاة\s*/\s*(\d+)\s*تشغيلاً\*\*"
 )
 CLAUSE_RE = re.compile(r"«[^»]+»")
+SEG_RE = re.compile(r"، وقسم (\d{4}) «([^»]+)»(.*?)(?=، وقسم \d{4} «|\s*$)",
+                    re.S)
+COUNT_RE = re.compile(r"(\d+) قسماً")
 BLOCK_RE = re.compile(
     r"^<<<<<<<[^\n]*\n(.*?)^=======\n(.*?)^>>>>>>>[^\n]*\n",
     re.M | re.S,
@@ -140,13 +151,97 @@ def union_rows(base, main, branch):
     return out, totals
 
 
+def _cell(line):
+    parts = (line or "").split("|")
+    return parts[3] if len(parts) > 3 else ""
+
+
+def _segments(cell):
+    """Clause segments of an opaque row's cases cell.
+
+    Each segment starts at `، وقسم NNNN «NAME»` and runs to the next
+    segment or the end of the cell. Returns [(num, «NAME», full_text)].
+    """
+    return [(m.group(1), "«" + m.group(2) + "»", m.group(0))
+            for m in SEG_RE.finditer(cell)]
+
+
+def _strip_added(line, added_segments, base_count):
+    """Remove the added segments from a side's line and normalize its
+    `N قسماً` count to the base count. Returns the resulting line, or
+    None if a segment is not found verbatim."""
+    parts = line.split("|")
+    if len(parts) < 4:
+        return None
+    cell = parts[3]
+    for seg in added_segments:
+        if seg not in cell:
+            return None
+        cell = cell.replace(seg, "", 1)
+    if base_count is not None:
+        cell = COUNT_RE.sub(str(base_count) + " قسماً", cell, count=1)
+    parts[3] = cell
+    return "|".join(parts)
+
+
+def _merge_opaque(b, m, r):
+    """Merge an opaque row both sides changed, or return None to refuse.
+
+    Safe only when each side's change vs base is purely additive: it
+    added «...» clauses (and possibly bumped the leading `N قسماً`
+    count) and changed nothing else. The merged line is the base line
+    plus both sides' added clause segments (main's first, then the
+    branch's, each in line order, deduplicated by clause name), with
+    the count set to base + new clauses. Anything else returns None
+    and the caller falls back to the winner-pick (which then refuses
+    via check_opaque if a clause would be lost).
+    """
+    cb, cm, cr = clauses(b), clauses(m), clauses(r)
+    if (cb - cm) or (cb - cr):
+        return None  # a side removed/renamed a clause — not additive
+    added_m = cm - cb
+    added_r = cr - cb
+    if not added_m and not added_r:
+        return None
+    segs_m = [s for s in _segments(_cell(m)) if s[1] in added_m]
+    segs_r = [s for s in _segments(_cell(r)) if s[1] in added_r]
+    if len(segs_m) != len(added_m) or len(segs_r) != len(added_r):
+        return None  # an added clause has no parseable segment
+    bm = COUNT_RE.search(_cell(b))
+    base_count = int(bm.group(1)) if bm else None
+    if _strip_added(m, [s[2] for s in segs_m], base_count) != b:
+        return None
+    if _strip_added(r, [s[2] for s in segs_r], base_count) != b:
+        return None
+    seen, extra = set(), []
+    for s in segs_m + segs_r:
+        if s[1] not in seen:
+            seen.add(s[1])
+            extra.append(s[2])
+    parts = b.split("|")
+    cell = parts[3].rstrip() + "".join(extra) + " "
+    if base_count is not None:
+        cell = COUNT_RE.sub(str(base_count + len(seen)) + " قسماً",
+                            cell, count=1)
+    parts[3] = cell
+    return "|".join(parts)
+
+
 def union_opaque(base, main, branch):
     """Return {sec: line} plus {sec: required clauses} for opaque rows."""
     secs = sorted(set(base) | set(main) | set(branch), key=lambda s: float(s))
     out, required = {}, {}
     for sec in secs:
         b, m, r = base.get(sec), main.get(sec), branch.get(sec)
-        if r is not None and r != b:
+        if (r is not None and r != b) and (m is not None and m != b):
+            merged = _merge_opaque(b, m, r)
+            if merged is not None:
+                out[sec] = merged
+            elif r is not None:
+                out[sec] = r
+            else:
+                out[sec] = m
+        elif r is not None and r != b:
             out[sec] = r
         elif m is not None and m != b:
             out[sec] = m
