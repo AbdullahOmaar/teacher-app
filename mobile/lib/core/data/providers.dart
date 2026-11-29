@@ -25,6 +25,11 @@ import 'package:mister/features/groups/data/groups_repository.dart';
 import 'package:mister/features/groups/data/groups_repository_impl.dart';
 import 'package:mister/features/home/data/home_repository.dart';
 import 'package:mister/features/home/data/home_repository_impl.dart';
+import 'package:mister/features/portal/data/exams_repository.dart';
+import 'package:mister/features/portal/data/exams_repository_impl.dart';
+import 'package:mister/features/portal/data/portal_auth_service.dart';
+import 'package:mister/features/portal/data/portal_repository.dart';
+import 'package:mister/features/portal/data/portal_repository_impl.dart';
 import 'package:mister/features/schedule/data/schedule_repository.dart';
 import 'package:mister/features/schedule/data/schedule_repository_impl.dart';
 import 'package:mister/features/students/data/students_repository.dart';
@@ -71,6 +76,24 @@ final paymentProofsRepositoryProvider = Provider<PaymentProofsRepository>(
 
 final moneyRepositoryProvider = Provider<MoneyRepository>(
   (ref) => MoneyRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// مصادقة البوابات (F2-T5a — RPC منفصلة عن GoTrue).
+final portalAuthServiceProvider = Provider<PortalAuthService>(
+  (ref) => PortalAuthServiceImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// مخزن توكنات جلسات البوابات (flutter_secure_storage — مفتاح لكل دور).
+final portalSessionStoreProvider = Provider<PortalSessionStore>(
+  (ref) => PortalSessionStore(ref.watch(secureStorageServiceProvider)),
+);
+
+final portalRepositoryProvider = Provider<PortalRepository>(
+  (ref) => PortalRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+final examsRepositoryProvider = Provider<ExamsRepository>(
+  (ref) => ExamsRepositoryImpl(ref.watch(supabaseServiceProvider)),
 );
 
 final homeRepositoryProvider = Provider<HomeRepository>(

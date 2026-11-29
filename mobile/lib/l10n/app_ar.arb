@@ -2219,6 +2219,34 @@
   "students_imp_api_unknown_error": "خطأ غير معروف",
   "students_imp_api_row_failed": "صف {row} «{name}»: {message}",
   "students_imp_api_add_failed": "تعذّرت الإضافة",
+  "portal_login_error": "اسم المستخدم أو كلمة السر غير صحيحة",
+  "portal_claim_error": "تعذّر تفعيل الرابط — جرّب رابطًا جديدًا",
+  "portal_change_password_error": "كلمة السر الحالية غير صحيحة",
+  "portal_link_invalid_error": "الرابط غير صالح أو منتهي",
+  "portal_no_guardian_phone_error": "لا يوجد رقم هاتف لولي الأمر",
+  "portal_proof_error_section_disabled": "رفع الإثباتات معطّل من المدرس",
+  "portal_proof_error_too_many": "لديك إثباتات معلّقة كثيرة — انتظر مراجعتها",
+  "portal_proof_error_invalid_amount": "المبلغ غير صالح",
+  "portal_proof_error_invalid_method": "طريقة الدفع غير مسموح بها هنا",
+  "portal_proof_error_invalid_file_type": "نوع الملف غير مدعوم",
+  "portal_proof_error_too_large": "حجم الصورة أكبر من المسموح (5 ميجا)",
+  "portal_proof_error_upload_failed": "تعذّر رفع الصورة — حاول مرة أخرى",
+  "portal_proof_error_generic": "تعذّر إرسال الإثبات — حاول مرة أخرى",
+  "exams_api_error_max_attempts": "عدد المحاولات لا يقل عن محاولة واحدة",
+  "exams_api_error_duration": "مدة الامتحان يجب أن تكون أكبر من صفر",
+  "exams_api_error_window_order": "وقت النهاية يجب أن يكون بعد وقت البداية",
+  "exam_error_invalid": "رابط الامتحان غير صالح أو منتهي",
+  "exam_error_not_published": "الامتحان لم يُنشر بعد",
+  "exam_error_not_started": "الامتحان لم يبدأ بعد",
+  "exam_error_window_closed": "انتهت نافذة الامتحان",
+  "exam_error_too_many_attempts": "استنفدت كل محاولاتك",
+  "exam_error_code_not_found": "كود الطالب غير موجود",
+  "exam_error_not_in_group": "الطالب ليس في مجموعة هذا الامتحان",
+  "exam_error_paused": "حساب الطالب موقوف مؤقتًا",
+  "exam_error_attempt_limit": "وصلت للحد الأقصى من المحاولات",
+  "exam_error_no_questions": "الامتحان بلا أسئلة قابلة للتصحيح",
+  "exam_error_time_expired": "انتهى وقت الامتحان",
+  "exam_error_generic": "تعذّر تنفيذ العملية — حاول مرة أخرى",
   "@activity_event_payment_created": {
     "description": "مصدر الويب: activity.event.payment_created"
   },
@@ -11078,5 +11106,89 @@
   },
   "@students_imp_api_add_failed": {
     "description": "مصدر الويب: students.impApiAddFailed"
+  },
+  "@portal_login_error": {
+    "description": "F2-T5a — خطأ دخول بوابة (portal_login يعيد {error})"
+  },
+  "@portal_claim_error": {
+    "description": "F2-T5a — خطأ تفعيل رابط بوابة (claim)"
+  },
+  "@portal_change_password_error": {
+    "description": "F2-T5a — خطأ تغيير كلمة سر بوابة (القديمة غير صحيحة)"
+  },
+  "@portal_link_invalid_error": {
+    "description": "F2-T5a — رابط بوابة غير صالح/منتهٍ (overview/proofs/notifications)"
+  },
+  "@portal_no_guardian_phone_error": {
+    "description": "F2-T5a — بلا رقم هاتف لولي الأمر (ensureGuardianAndLink)"
+  },
+  "@portal_proof_error_section_disabled": {
+    "description": "F2-T5a — رفع الإثباتات معطّل (proofErrorMessage: section disabled)"
+  },
+  "@portal_proof_error_too_many": {
+    "description": "F2-T5a — إثباتات معلّقة كثيرة (proofErrorMessage)"
+  },
+  "@portal_proof_error_invalid_amount": {
+    "description": "F2-T5a — مبلغ إثبات غير صالح (proofErrorMessage)"
+  },
+  "@portal_proof_error_invalid_method": {
+    "description": "F2-T5a — طريقة دفع غير مسموح بها لإثباتات البوابة (بلا كاش)"
+  },
+  "@portal_proof_error_invalid_file_type": {
+    "description": "F2-T5a — نوع ملف إثبات غير مدعوم (proofErrorMessage)"
+  },
+  "@portal_proof_error_too_large": {
+    "description": "F2-T5a — صورة إثبات أكبر من 5MB"
+  },
+  "@portal_proof_error_upload_failed": {
+    "description": "F2-T5a — فشل رفع صورة الإثبات إلى Storage"
+  },
+  "@portal_proof_error_generic": {
+    "description": "F2-T5a — خطأ إثبات عام (proofErrorMessage)"
+  },
+  "@exams_api_error_max_attempts": {
+    "description": "F2-T5a — مصدر الويب: exams.apiErrorMaxAttempts"
+  },
+  "@exams_api_error_duration": {
+    "description": "F2-T5a — مصدر الويب: exams.apiErrorDuration"
+  },
+  "@exams_api_error_window_order": {
+    "description": "F2-T5a — مصدر الويب: exams.apiErrorWindowOrder"
+  },
+  "@exam_error_invalid": {
+    "description": "F2-T5a — رابط امتحان غير صالح/منتهٍ (examErrorInfo)"
+  },
+  "@exam_error_not_published": {
+    "description": "F2-T5a — الامتحان لم يُنشر بعد (examErrorInfo)"
+  },
+  "@exam_error_not_started": {
+    "description": "F2-T5a — الامتحان لم يبدأ بعد (examErrorInfo)"
+  },
+  "@exam_error_window_closed": {
+    "description": "F2-T5a — انتهت نافذة الامتحان (examErrorInfo)"
+  },
+  "@exam_error_too_many_attempts": {
+    "description": "F2-T5a — استنفدت المحاولات (examErrorInfo)"
+  },
+  "@exam_error_code_not_found": {
+    "description": "F2-T5a — كود الطالب غير موجود (examErrorInfo)"
+  },
+  "@exam_error_not_in_group": {
+    "description": "F2-T5a — الطالب ليس في مجموعة الامتحان (examErrorInfo)"
+  },
+  "@exam_error_paused": {
+    "description": "F2-T5a — الطالب موقوف (examErrorInfo)"
+  },
+  "@exam_error_attempt_limit": {
+    "description": "F2-T5a — وصل للحد الأقصى من المحاولات (examErrorInfo)"
+  },
+  "@exam_error_no_questions": {
+    "description": "F2-T5a — الامتحان بلا أسئلة قابلة للتصحيح (examErrorInfo)"
+  },
+  "@exam_error_time_expired": {
+    "description": "F2-T5a — انتهى وقت الامتحان (examErrorInfo)"
+  },
+  "@exam_error_generic": {
+    "description": "F2-T5a — خطأ امتحان عام (examErrorInfo)"
   }
 }

@@ -2219,6 +2219,34 @@
   "students_imp_api_unknown_error": "Unknown error",
   "students_imp_api_row_failed": "Row {row} “{name}”: {message}",
   "students_imp_api_add_failed": "Could not add",
+  "portal_login_error": "Wrong username or password",
+  "portal_claim_error": "Could not activate the link — try a new link",
+  "portal_change_password_error": "The current password is incorrect",
+  "portal_link_invalid_error": "This link is invalid or expired",
+  "portal_no_guardian_phone_error": "No phone number for the guardian",
+  "portal_proof_error_section_disabled": "Proof upload is disabled by the teacher",
+  "portal_proof_error_too_many": "You have too many pending proofs — wait for review",
+  "portal_proof_error_invalid_amount": "The amount is invalid",
+  "portal_proof_error_invalid_method": "This payment method is not allowed here",
+  "portal_proof_error_invalid_file_type": "This file type is not supported",
+  "portal_proof_error_too_large": "The image is larger than allowed (5 MB)",
+  "portal_proof_error_upload_failed": "Could not upload the image — try again",
+  "portal_proof_error_generic": "Could not send the proof — try again",
+  "exams_api_error_max_attempts": "Attempts must be at least 1",
+  "exams_api_error_duration": "Exam duration must be greater than 0",
+  "exams_api_error_window_order": "End time must be after start time",
+  "exam_error_invalid": "This exam link is invalid or expired",
+  "exam_error_not_published": "The exam is not published yet",
+  "exam_error_not_started": "The exam has not started yet",
+  "exam_error_window_closed": "The exam window has closed",
+  "exam_error_too_many_attempts": "You have used all your attempts",
+  "exam_error_code_not_found": "Student code not found",
+  "exam_error_not_in_group": "The student is not in this exam's group",
+  "exam_error_paused": "The student account is paused",
+  "exam_error_attempt_limit": "Attempt limit reached",
+  "exam_error_no_questions": "The exam has no gradable questions",
+  "exam_error_time_expired": "The exam time has expired",
+  "exam_error_generic": "Could not complete the operation — try again",
   "@activity_event_payment_created": {
     "description": "مصدر الويب: activity.event.payment_created"
   },
@@ -11078,5 +11106,89 @@
   },
   "@students_imp_api_add_failed": {
     "description": "مصدر الويب: students.impApiAddFailed"
+  },
+  "@portal_login_error": {
+    "description": "F2-T5a — portal login error (portal_login returns {error})"
+  },
+  "@portal_claim_error": {
+    "description": "F2-T5a — portal link claim error"
+  },
+  "@portal_change_password_error": {
+    "description": "F2-T5a — portal change-password error (old password wrong)"
+  },
+  "@portal_link_invalid_error": {
+    "description": "F2-T5a — invalid/expired portal link (overview/proofs/notifications)"
+  },
+  "@portal_no_guardian_phone_error": {
+    "description": "F2-T5a — no guardian phone (ensureGuardianAndLink)"
+  },
+  "@portal_proof_error_section_disabled": {
+    "description": "F2-T5a — proof upload disabled (proofErrorMessage: section disabled)"
+  },
+  "@portal_proof_error_too_many": {
+    "description": "F2-T5a — too many pending proofs (proofErrorMessage)"
+  },
+  "@portal_proof_error_invalid_amount": {
+    "description": "F2-T5a — invalid proof amount (proofErrorMessage)"
+  },
+  "@portal_proof_error_invalid_method": {
+    "description": "F2-T5a — payment method not allowed for portal proofs (no cash)"
+  },
+  "@portal_proof_error_invalid_file_type": {
+    "description": "F2-T5a — unsupported proof file type (proofErrorMessage)"
+  },
+  "@portal_proof_error_too_large": {
+    "description": "F2-T5a — proof image larger than 5MB"
+  },
+  "@portal_proof_error_upload_failed": {
+    "description": "F2-T5a — proof image upload to Storage failed"
+  },
+  "@portal_proof_error_generic": {
+    "description": "F2-T5a — generic proof error (proofErrorMessage)"
+  },
+  "@exams_api_error_max_attempts": {
+    "description": "F2-T5a — web source: exams.apiErrorMaxAttempts"
+  },
+  "@exams_api_error_duration": {
+    "description": "F2-T5a — web source: exams.apiErrorDuration"
+  },
+  "@exams_api_error_window_order": {
+    "description": "F2-T5a — web source: exams.apiErrorWindowOrder"
+  },
+  "@exam_error_invalid": {
+    "description": "F2-T5a — invalid/expired exam link (examErrorInfo)"
+  },
+  "@exam_error_not_published": {
+    "description": "F2-T5a — exam not published yet (examErrorInfo)"
+  },
+  "@exam_error_not_started": {
+    "description": "F2-T5a — exam not started yet (examErrorInfo)"
+  },
+  "@exam_error_window_closed": {
+    "description": "F2-T5a — exam window closed (examErrorInfo)"
+  },
+  "@exam_error_too_many_attempts": {
+    "description": "F2-T5a — attempts exhausted (examErrorInfo)"
+  },
+  "@exam_error_code_not_found": {
+    "description": "F2-T5a — student code not found (examErrorInfo)"
+  },
+  "@exam_error_not_in_group": {
+    "description": "F2-T5a — student not in exam group (examErrorInfo)"
+  },
+  "@exam_error_paused": {
+    "description": "F2-T5a — student paused (examErrorInfo)"
+  },
+  "@exam_error_attempt_limit": {
+    "description": "F2-T5a — attempt limit reached (examErrorInfo)"
+  },
+  "@exam_error_no_questions": {
+    "description": "F2-T5a — exam has no gradable questions (examErrorInfo)"
+  },
+  "@exam_error_time_expired": {
+    "description": "F2-T5a — exam time expired (examErrorInfo)"
+  },
+  "@exam_error_generic": {
+    "description": "F2-T5a — generic exam error (examErrorInfo)"
   }
 }
