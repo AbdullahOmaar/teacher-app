@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Resolve / verify the §6.23 totals table in docs/REFERENCE-TESTING.md
-as a strict union of three clean versions. (v2.3 — opaque rows preserved;
+as a strict union of three clean versions. (v2.4 — opaque rows preserved;
 same-value union; totals-row dedupe; both-changed opaque rows merged by
-clause segments.)
+clause segments; catalog-entry union for conflict blocks OUTSIDE §6.23.)
 
   resolve --base B --main M --branch R --file F
       Repair the conflicted REFERENCE-TESTING.md (F) using the three clean
@@ -46,11 +46,30 @@ now normalizes every totals row in the section to the union totals and
 keeps only the first one; parse fails loudly if totals rows in one
 section ever disagree.
 
+v2.4 adds a third sanctioned pattern for the catalog BODY (everything
+outside the §6.23 table): a conflict block whose two sides are purely
+`**الملف:**` catalog-entry insertions at the same anchor (the #151
+case: main's SessionPickerCard entry from #157 vs the branch's
+StudentRow entry from 3A-949, both inserted before the §6.4 heading).
+Resolution keeps main's entries first, then the branch's. The guards
+never trust the block alone: each side must parse as catalog entries
+only, with keys disjoint across sides; each side must be THE unique
+pure-insertion diff hunk against the fork point carrying exactly its
+entries (compared modulo blank lines at the edges — git and difflib
+attribute boundary blanks differently), and the two insertion points
+must coincide modulo blank lines in the fork. The blank separator
+between the two sides is read from main's own copy of the entry,
+never guessed. verify (and resolve's self-check) additionally compare
+the file's whole catalog, entry by entry, against the three-way
+expectation: an entry changed by only one side takes that side's
+text; an entry changed by both sides to different texts refuses.
+
 Anything unrecognised (unknown conflict block, inconsistent input table,
 row-sum mismatch, lost clause, conflicting opaque change) fails loudly —
 never guess.
 """
 import argparse
+import difflib
 import re
 import sys
 
@@ -70,6 +89,7 @@ BLOCK_RE = re.compile(
     r"^<<<<<<<[^\n]*\n(.*?)^=======\n(.*?)^>>>>>>>[^\n]*\n",
     re.M | re.S,
 )
+ENTRY_RE = re.compile(r"^\*\*الملف:\*\*\s*`([^`]+)`")
 
 
 def section_text(text, label):
@@ -300,6 +320,163 @@ def check_opaque(rows_opaque, required, label):
             )
 
 
+def parse_block_entries(lines):
+    """Parse one conflict-block side into [(key, [lines])], or None.
+
+    A sanctioned side consists ONLY of catalog entries: every non-blank
+    line belongs to an entry that starts with a `**الملف:**` header,
+    and entry keys are unique within the side.
+    """
+    entries = []
+    current = None
+    for line in lines:
+        m = ENTRY_RE.match(line)
+        if m:
+            current = (m.group(1), [line])
+            entries.append(current)
+        elif current is None:
+            if line.strip():
+                return None  # non-blank content before the first entry
+        else:
+            current[1].append(line)
+    if not entries:
+        return None
+    keys = [k for k, _ in entries]
+    if len(keys) != len(set(keys)):
+        return None
+    return entries
+
+
+def strip_blanks(lines):
+    i, j = 0, len(lines)
+    while i < j and not lines[i].strip():
+        i += 1
+    while j > i and not lines[j - 1].strip():
+        j -= 1
+    return lines[i:j]
+
+
+def anchor_insertion(base_lines, other_lines, side_lines, side_keys, label):
+    """Return the fork position of THE pure-insertion hunk in
+    diff(fork, other) whose inserted lines are exactly the block side's
+    entries, or raise SystemExit. Comparison ignores blank lines at
+    the edges: git hoists boundary blanks out of a conflict block as
+    context, while difflib attributes them to the insertion."""
+    sm = difflib.SequenceMatcher(a=base_lines, b=other_lines, autojunk=False)
+    found = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag != "insert":
+            continue
+        ins = other_lines[j1:j2]
+        parsed = parse_block_entries(ins)
+        if parsed is None or {k for k, _ in parsed} != side_keys:
+            continue
+        if strip_blanks(ins) != strip_blanks(side_lines):
+            continue
+        found.append(i1)
+    if len(found) != 1:
+        raise SystemExit(
+            f"catalog block: the {label} side is not one pure insertion "
+            f"of exactly its entries vs the fork (matches: {len(found)})")
+    return found[0]
+
+
+def resolve_catalog(m, text, base_text, main_text, branch_text):
+    """Resolve a conflict block OUTSIDE §6.23 as a union of catalog
+    entries, or raise SystemExit. During a rebase the HEAD side of a
+    block is the main side and the incoming side is the branch side;
+    the anchor proof verifies exactly that against the clean endpoint
+    diffs, so a swapped or replay-shifted side refuses instead of
+    misresolving."""
+    ours = m.group(1).splitlines()
+    theirs = m.group(2).splitlines()
+    eo = parse_block_entries(ours)
+    et = parse_block_entries(theirs)
+    if eo is None or et is None:
+        raise SystemExit(
+            "catalog block: a side is not purely catalog entries:\n"
+            + m.group(0)[:400])
+    ko = {k for k, _ in eo}
+    kt = {k for k, _ in et}
+    if ko & kt:
+        raise SystemExit(
+            f"catalog block: entry keys not disjoint: {sorted(ko & kt)}")
+    base_lines = base_text.splitlines()
+    p_main = anchor_insertion(base_lines, main_text.splitlines(),
+                              ours, ko, "HEAD(main)")
+    p_branch = anchor_insertion(base_lines, branch_text.splitlines(),
+                                theirs, kt, "incoming(branch)")
+    lo, hi = min(p_main, p_branch), max(p_main, p_branch)
+    if any(line.strip() for line in base_lines[lo:hi]):
+        raise SystemExit(
+            "catalog block: the two sides insert at different anchors")
+    # Separator between the sides: whatever main's own copy of the
+    # block's last HEAD entry carries after the lines git left inside
+    # the block (normally one blank line) — endpoint-derived.
+    last_key, last_lines = eo[-1]
+    expected = parse_entries_map(main_text, "main").get(last_key)
+    if expected is None or expected[:len(last_lines)] != last_lines:
+        raise SystemExit(
+            "catalog block: HEAD side's last entry does not match "
+            "main's copy of it")
+    sep = expected[len(last_lines):]
+    if any(line.strip() for line in sep):
+        raise SystemExit(
+            "catalog block: non-blank remainder inside main's entry — "
+            "refusing to guess")
+    return "\n".join(ours + sep + theirs) + "\n"
+
+
+def parse_entries_map(text, label):
+    """Map entry key -> entry lines for the catalog body (everything
+    outside the §6.23 section). An entry runs from its `**الملف:**`
+    header to the next header, the next `### ` heading, or EOF."""
+    start = text.find("### 6.23")
+    if start < 0:
+        raise SystemExit(f"{label}: §6.23 header not found")
+    end = text.find("\n### ", start)
+    body = text[:start] + ("" if end < 0 else text[end:])
+    entries = {}
+    current = None
+    for line in body.splitlines():
+        m = ENTRY_RE.match(line)
+        if m:
+            key = m.group(1)
+            if key in entries:
+                raise SystemExit(f"{label}: duplicate catalog entry {key}")
+            current = [line]
+            entries[key] = current
+        elif line.startswith("### "):
+            current = None
+        elif current is not None:
+            current.append(line)
+    return entries
+
+
+def check_catalog(base_text, main_text, branch_text, file_text, label):
+    """Refuse unless the file's catalog equals the three-way union:
+    per entry key, the side that changed it vs the fork wins; both
+    sides changing the same entry to different texts refuses."""
+    b = parse_entries_map(base_text, "base")
+    mn = parse_entries_map(main_text, "main")
+    br = parse_entries_map(branch_text, "branch")
+    expected = {}
+    for key in set(b) | set(mn) | set(br):
+        bv, mv, rv = b.get(key), mn.get(key), br.get(key)
+        if mv != bv and rv != bv and mv != rv:
+            raise SystemExit(
+                f"catalog entry {key}: both sides changed it "
+                "differently — refusing to guess")
+        exp = rv if rv != bv else mv if mv != bv else bv
+        if exp is not None:
+            expected[key] = exp
+    got = parse_entries_map(file_text, label)
+    if got != expected:
+        bad = sorted(k for k in set(got) | set(expected)
+                     if got.get(k) != expected.get(k))
+        raise SystemExit(f"{label}: catalog entries != union: {bad}")
+
+
 def dedupe_totals(text, totals):
     """Normalize every §6.23 totals row to `totals`, keeping only one.
 
@@ -332,9 +509,16 @@ def do_resolve(args):
     union, totals, uop, required = compute(args)
     main_lines, main_op, main_totals_line = parse_lines(load(args.main), "main")
     branch_lines, branch_op, branch_totals_line = parse_lines(load(args.branch), "branch")
+    base_text = load(args.base)
+    main_text = load(args.main)
+    branch_text = load(args.branch)
     text = load(args.file)
     if "<<<<<<<" not in text:
         raise SystemExit("no conflict markers in file — nothing to resolve")
+    s0 = text.find("### 6.23")
+    s1 = text.find("\n### ", s0) if s0 >= 0 else -1
+    span_end = s1 if s1 >= 0 else len(text)
+    resolved = {"totals": 0, "catalog": 0}
 
     def replacement(block_text):
         secs = sorted(
@@ -364,7 +548,14 @@ def do_resolve(args):
         return "\n".join(lines) + "\n"
 
     def repl(m):
-        return replacement(m.group(1) + m.group(2))
+        if m.end() <= s0 or m.start() >= span_end + 1:
+            resolved["catalog"] += 1
+            return resolve_catalog(m, text, base_text, main_text, branch_text)
+        if m.start() >= s0 and m.end() <= span_end + 1:
+            resolved["totals"] += 1
+            return replacement(m.group(1) + m.group(2))
+        raise SystemExit(
+            "conflict block straddles the §6.23 boundary — refusing to guess")
 
     new_text, n = BLOCK_RE.subn(repl, text)
     if n == 0:
@@ -383,9 +574,12 @@ def do_resolve(args):
         bad = {s: (rows_opaque.get(s), uop[s]) for s in uop if rows_opaque.get(s) != uop[s]}
         raise SystemExit(f"repaired opaque rows != union: {bad}")
     check_opaque(rows_opaque, required, "repaired")
+    check_catalog(base_text, main_text, branch_text, new_text, "repaired")
     with open(args.file, "w", encoding="utf-8") as f:
         f.write(new_text)
-    print(f"OK: §6.23 resolved to {totals[0]}/{totals[1]}/{totals[2]}, row-sum verified, no markers left.")
+    print(f"OK: §6.23 resolved to {totals[0]}/{totals[1]}/{totals[2]}, row-sum verified, "
+          f"{resolved['totals']} totals block(s) + {resolved['catalog']} catalog block(s) resolved, "
+          "catalog union verified, no markers left.")
 
 
 def do_verify(args):
@@ -400,7 +594,9 @@ def do_verify(args):
         bad = {s: (rows_opaque.get(s), uop[s]) for s in uop if rows_opaque.get(s) != uop[s]}
         raise SystemExit(f"file opaque rows != union: {bad}")
     check_opaque(rows_opaque, required, "file")
-    print(f"OK: §6.23 = {totals[0]}/{totals[1]}/{totals[2]}, row-sum verified.")
+    check_catalog(load(args.base), load(args.main), load(args.branch),
+                  load(args.file), "file")
+    print(f"OK: §6.23 = {totals[0]}/{totals[1]}/{totals[2]}, row-sum verified, catalog union verified.")
 
 
 def main():

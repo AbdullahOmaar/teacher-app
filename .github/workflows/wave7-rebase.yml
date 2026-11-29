@@ -27,6 +27,14 @@ name: Wave 7 rebase (temporary — delete after the wave)
 #     single-insertion-same-position pattern only; anything else stops
 #     the run (v2.3, 2026-11-29 — #148 run 46283822341: main's 0090 block
 #     vs the branch's 0091 block, both inserted at base line 5609)
+#   - catalog-entry conflicts in the REFERENCE-TESTING.md body (outside
+#     §6.23): both sides purely inserted `**الملف:**` entries at the
+#     same anchor — resolved by resolve_totals.py v2.4 as a union
+#     (main's entries first, then the branch's), guarded against the
+#     three clean versions (fork has the anchor context adjacent;
+#     each side's block must be exactly that side's insertion there);
+#     anything else stops the run (2026-11-29 — #151 run 46294126539:
+#     main's SessionPickerCard entry vs the branch's StudentRow entry)
 #   - full `npm run check` + contracts + bundle + ratelimits + faults
 #   - push only with --force-with-lease after confirming the remote head
 # Any failure stops the run loudly — no push, no silent pass.
@@ -95,7 +103,7 @@ jobs:
           echo "OLD_HASH=$(delta_hash "$FORK" "$OLD_HEAD")" >> "$GITHUB_ENV"
           git diff --stat "$FORK" "$OLD_HEAD" | tail -2
 
-      - name: Rebase onto main (docs totals + authz append auto-resolved, nothing else)
+      - name: Rebase onto main (docs totals + catalog union + authz append auto-resolved, nothing else)
         run: |
           # The initial rebase runs exactly once. The loop below only drives
           # `git rebase --continue` after a docs-totals / authz resolution — it must
