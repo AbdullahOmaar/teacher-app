@@ -31,6 +31,8 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
       l10n.settings_settings_api_logo_path_invalid,
     'settings_settings_api_digest_time_invalid' =>
       l10n.settings_settings_api_digest_time_invalid,
+    'settings_settings_api_print_font_invalid' =>
+      l10n.settings_settings_api_print_font_invalid,
     _ => l10n.common_unexpected_error,
   };
 }

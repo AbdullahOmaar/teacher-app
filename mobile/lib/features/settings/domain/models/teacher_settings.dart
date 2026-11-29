@@ -1,4 +1,4 @@
-/// موديلات الإعدادات — من كود الويب حرفيًا (عقود فيز 2 v2.0 §8-4).
+/// موديلات الإعدادات — من كود الويب حرفيًا (عقود فيز 2 v2.2 §8-4).
 ///
 /// المصادر:
 /// - `src/features/settings/apiSettings.ts` — `TeacherSettingsInput` +
@@ -15,12 +15,12 @@
 ///   (0001)، ملخص Push مفعّل 07:30 (0015)، إكسسوار الماسكوت 'none'
 ///   (0017)، مدة رابط 30 يومًا وأقسام البوابتين ظاهرة (0037).
 ///
-/// ملاحظة عقد: `SettingsRepository.update` يأخذ `TeacherSettingsInput`
-/// فقط، لكن `get` يرجع أعمدة البوابات أيضًا (نفس الصف) — فالدخل
-/// يحمل `portalAccess` اختياريًا؛ غيابه = إبقاء أعمدة البوابات كما هي
-/// (نمط `print_font`/الملخص الاختياري في الويب نفسه). والثيم في
-/// الويب `'auto'|'light'|'dark'`؛ والموديل هنا يسمّيه `SettingsTheme`
-/// (‏`auto` = ثيم النظام).
+/// ملاحظة عقد (v2.2 — بند 9): كتابة دخول البوابات منفصلة —
+/// `SettingsRepository.updatePortalAccess` تكتب الشكل كله؛ و
+/// `TeacherSettingsInput` بلا `portalAccess` (أُلغي — كان تفسيرًا
+/// غير مصرّح به)، و`update()` لا تكتب أعمدة البوابات أبدًا. والثيم
+/// في الويب `'auto'|'light'|'dark'`؛ والموديل هنا يسمّيه
+/// `SettingsTheme` (‏`auto` = ثيم النظام).
 class TeacherSettings {
   const TeacherSettings({
     required this.teacherId,
@@ -226,8 +226,9 @@ enum SettingsTheme {
 }
 
 /// دخل حفظ الإعدادات — `TeacherSettingsInput` في
-/// `apiSettings.ts` حرفيًا (+ `portalAccess` — انظر ملاحظة العقد
-/// أعلى الملف). الحقول الاختيارية: غيابها = إبقاء قيمة القاعدة.
+/// `apiSettings.ts` حرفيًا. الحقول الاختيارية: غيابها = إبقاء قيمة
+/// القاعدة. (v2.2: بلا `portalAccess` — كتابة دخول البوابات عبر
+/// `updatePortalAccess` المنفصلة.)
 class TeacherSettingsInput {
   const TeacherSettingsInput({
     required this.whatsappTemplate,
@@ -240,7 +241,6 @@ class TeacherSettingsInput {
     this.pushDailyDigestEnabled,
     this.pushDailyDigestTime,
     this.printFont,
-    this.portalAccess,
   });
 
   final String whatsappTemplate;
@@ -253,7 +253,6 @@ class TeacherSettingsInput {
   final bool? pushDailyDigestEnabled;
   final String? pushDailyDigestTime;
   final String? printFont;
-  final PortalAccessSettings? portalAccess;
 
   /// تطبيع كما في `updateTeacherSettings` قبل التحقق: القالب يُقصّ،
   /// والاسم الفارغ = null (افتراضي)، واللهجة تُقصّ وتُصغَّر، ومسار
@@ -273,7 +272,6 @@ class TeacherSettingsInput {
       pushDailyDigestEnabled: pushDailyDigestEnabled,
       pushDailyDigestTime: pushDailyDigestTime,
       printFont: printFont,
-      portalAccess: portalAccess,
     );
   }
 }

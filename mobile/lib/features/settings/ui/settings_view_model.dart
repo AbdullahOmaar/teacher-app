@@ -42,9 +42,11 @@ class SettingsFormState {
       );
 }
 
-/// فيوموديل الإعدادات الكاملة (F2-T4 — عقود v2.0 §8-4).
+/// فيوموديل الإعدادات الكاملة (F2-T4 — عقود v2.2 §8-4).
 /// الحفظ: تطبيع ثم تحقق بنفس قواعد الويب (`validateTeacherSettingsInput`)
-/// ثم `SettingsRepository.update` ثم إعادة تحميل.
+/// ثم `SettingsRepository.update` ثم إعادة تحميل. و`saveAll` يحفظ
+/// الإعدادات + دخول البوابات (عبر `updatePortalAccess` المنفصلة)
+/// في دورة حفظ واحدة — توست تأكيد واحد.
 class SettingsViewModel extends Notifier<SettingsFormState> {
   @override
   SettingsFormState build() {
@@ -80,6 +82,42 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
       }
       await ref.read(settingsRepositoryProvider).update(teacherId, input);
       final settings = await ref.read(settingsRepositoryProvider).get(teacherId);
+      state = state.copyWith(
+        saving: false,
+        settings: UiState.data(settings),
+        saved: true,
+      );
+    } on AppError catch (e) {
+      state = state.copyWith(saving: false, saveError: e.arbKey);
+    } catch (_) {
+      state = state.copyWith(
+        saving: false,
+        saveError: AppError.unknown().arbKey,
+      );
+    }
+  }
+  /// حفظ شامل (v2.2): الإعدادات عبر `update` + دخول البوابات عبر
+  /// `updatePortalAccess` المنفصلة — ثم إعادة تحميل واحدة.
+  Future<void> saveAll(
+    TeacherSettingsInput raw,
+    PortalAccessSettings access,
+  ) async {
+    state = state.copyWith(
+      saving: true,
+      clearSaveError: true,
+      saved: false,
+    );
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final input = raw.normalized();
+      final errorKey = validateTeacherSettingsInput(input, teacherId);
+      if (errorKey != null) {
+        throw AppError(kind: AppErrorKind.validation, arbKey: errorKey);
+      }
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.update(teacherId, input);
+      await repo.updatePortalAccess(teacherId, access);
+      final settings = await repo.get(teacherId);
       state = state.copyWith(
         saving: false,
         settings: UiState.data(settings),

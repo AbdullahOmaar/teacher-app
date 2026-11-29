@@ -12,9 +12,10 @@ import 'package:mister/features/settings/data/settings_repository.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/features/settings/ui/delete_account_view_model.dart';
 import 'package:mister/features/settings/ui/settings_view.dart';
+import 'package:mister/features/settings/ui/settings_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// اختبارات F2-T4 — الإعدادات الكاملة وحذف الحساب (عقود v2.0 §8-4).
+/// اختبارات F2-T4 — الإعدادات الكاملة وحذف الحساب (عقود v2.2 §8-4).
 ///
 /// الوحدات النقية + الريبو الوهمي + تدفق الحذف عبر الفيوموديل
 /// + دخان الشاشة. قاعدة البيانات الوهمية singleton مشتركة داخل
@@ -183,26 +184,60 @@ void main() {
       );
     });
 
-    test('update يحفظ أقسام البوابات مع الإعدادات', () async {
+    test('updatePortalAccess يحفظ أقسام البوابات والـttl (v2.2)', () async {
       final repo = _repo();
-      await repo.update(
+      await repo.updatePortalAccess(
         FakeDatabase.teacherId,
-        _validInput().copyWithForTest(
-          portalAccess: PortalAccessSettings(
-            ttlDays: 90,
-            guardian: {
-              for (final s in GuardianSection.values) s: s != GuardianSection.money,
-            },
-            student: {
-              for (final s in StudentSection.values) s: true,
-            },
-          ),
+        PortalAccessSettings(
+          ttlDays: 90,
+          guardian: {
+            for (final s in GuardianSection.values)
+              s: s != GuardianSection.money,
+          },
+          student: {
+            for (final s in StudentSection.values) s: true,
+          },
         ),
       );
       final after = await repo.get(FakeDatabase.teacherId);
       expect(after.portalLinkTtlDays, 90);
       expect(after.portalGuardianShowMoney, isFalse);
       expect(after.portalGuardianShowScores, isTrue);
+    });
+
+    test('updatePortalAccess يضبط ttl ‏1..365 (v2.2)', () async {
+      final repo = _repo();
+      await repo.updatePortalAccess(
+        FakeDatabase.teacherId,
+        const PortalAccessSettings(
+          ttlDays: 400,
+          guardian: {},
+          student: {},
+        ),
+      );
+      expect(
+        (await repo.get(FakeDatabase.teacherId)).portalLinkTtlDays,
+        365,
+      );
+    });
+
+    test('update لا يكتب أعمدة البوابات (v2.2 — بند 9)', () async {
+      final repo = _repo();
+      await repo.updatePortalAccess(
+        FakeDatabase.teacherId,
+        const PortalAccessSettings(
+          ttlDays: 90,
+          guardian: {},
+          student: {},
+        ),
+      );
+      await repo.update(
+        FakeDatabase.teacherId,
+        _validInput().copyWithForTest(brandName: 'سنتر الاختبار 2'),
+      );
+      final after = await repo.get(FakeDatabase.teacherId);
+      expect(after.brandName, 'سنتر الاختبار 2');
+      expect(after.portalLinkTtlDays, 90);
     });
   });
 
@@ -291,6 +326,36 @@ void main() {
       final done = container.read(deleteAccountViewModelProvider);
       expect(done.done, isTrue);
       expect(done.report?.softDeleted, isTrue);
+    });
+  });
+
+  group('فيوموديل الإعدادات — saveAll (v2.2)', () {
+    test('يحفظ الإعدادات + دخول البوابات في دورة واحدة', () async {
+      final container = ProviderContainer(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(_repo()),
+          currentTeacherIdProvider
+              .overrideWith((ref) async => FakeDatabase.teacherId),
+        ],
+      );
+      addTearDown(container.dispose);
+      final vm = container.read(settingsViewModelProvider.notifier);
+      await vm.saveAll(
+        _validInput().copyWithForTest(brandName: 'سنتر الحفظ الشامل'),
+        const PortalAccessSettings(
+          ttlDays: 45,
+          guardian: {GuardianSection.money: false},
+          student: {},
+        ),
+      );
+      final state = container.read(settingsViewModelProvider);
+      expect(state.saved, isTrue);
+      expect(state.saveError, isNull);
+      final after = await _repo().get(FakeDatabase.teacherId);
+      expect(after.brandName, 'سنتر الحفظ الشامل');
+      expect(after.portalLinkTtlDays, 45);
+      expect(after.portalGuardianShowMoney, isFalse);
+      expect(after.portalGuardianShowScores, isTrue);
     });
   });
 
@@ -415,7 +480,6 @@ extension on TeacherSettingsInput {
     String? brandLogoPath,
     String? brandAccent,
     String? pushDailyDigestTime,
-    PortalAccessSettings? portalAccess,
   }) =>
       TeacherSettingsInput(
         whatsappTemplate: whatsappTemplate ?? this.whatsappTemplate,
@@ -428,6 +492,5 @@ extension on TeacherSettingsInput {
         pushDailyDigestEnabled: pushDailyDigestEnabled,
         pushDailyDigestTime: pushDailyDigestTime ?? this.pushDailyDigestTime,
         printFont: printFont,
-        portalAccess: portalAccess ?? this.portalAccess,
       );
 }

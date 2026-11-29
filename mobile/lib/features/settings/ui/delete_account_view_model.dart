@@ -23,8 +23,8 @@ class DeleteAccountState {
   /// تقرير الحذف الناعم عند النجاح (لا رجوع فيه).
   final DeleteAccountReport? report;
 
-  /// خطأ الحذف — الـView تترجمه (مفاتيح الحذف بلا مقابل في ARB
-  /// بعد؛ انظر `deleteAccountErrorMessage` في الحوار).
+  /// خطأ الحذف — الـView تترجمه عبر `deleteAccountErrorMessage`
+  /// في الحوار (مفاتيح الحذف من ملحق v2.2).
   final AppError? error;
 
   bool get done => report != null;
@@ -44,7 +44,7 @@ class DeleteAccountState {
       );
 }
 
-/// فيوموديل حذف الحساب (F2-T4 — عقود v2.0 §8-4).
+/// فيوموديل حذف الحساب (F2-T4 — عقود v2.2 §8-4).
 /// الحذف عبر `SettingsRepository.deleteMyAccount` فقط — لا نداء
 /// Supabase هنا (الريبو هو SSOT)؛ والتحقق من التأكيد يتم في
 /// الريبو (هو من يعرف بريد الحساب من الجلسة، كما في الويب).

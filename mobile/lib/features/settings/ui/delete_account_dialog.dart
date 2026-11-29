@@ -9,35 +9,34 @@ import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/features/settings/ui/delete_account_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// ترجمة خطأ الحذف لعرضه — مفاتيح الحذف (`settings.deleteAccount*`
-/// في الويب) بلا مقابل في ARB بعد، فنصوصها هنا حرفيًا من
-/// `src/i18n/ar/settings.ts` (استثناء موثّق على نمط نصوص المساعد
-/// في F2-T3) حتى يضيفها الخط أ بمفاتيح ARB؛ وأي خطأ آخر يمرّ
-/// عبر `localizeAppError` كالمعتاد.
+/// ترجمة خطأ الحذف لعرضه — مفاتيح الحذف من ملحق v2.2؛ وأي خطأ
+/// آخر يمرّ عبر `localizeAppError` كالمعتاد.
+/// (مفتاح `settings_delete_account_password_empty` بلا مقابل في
+/// الملحق — دفاعي فقط، والحوار يمنع الإرسال بكلمة فارغة أصلًا.)
 String deleteAccountErrorMessage(AppLocalizations l10n, AppError error) {
   return switch (error.arbKey) {
     'settings_delete_account_demo_blocked' =>
-      'الحساب التجريبي العام لا يمكن حذفه.',
+      l10n.settings_delete_account_demo_blocked,
     'settings_delete_account_mismatch' =>
-      'البريد المكتوب للتأكيد لا يطابق بريد حسابك — راجعه وحاول مجددًا.',
+      l10n.settings_delete_account_mismatch,
     'settings_delete_account_already_deleted' =>
-      'الحساب ده محذوف بالفعل — لا يمكن تكرار الحذف.',
+      l10n.settings_delete_account_already_deleted,
     'settings_delete_account_no_profile' =>
-      'لا يوجد ملف مدرس مرتبط بهذا الحساب.',
+      l10n.settings_delete_account_no_profile,
     'settings_delete_account_not_authenticated' =>
-      'انتهت الجلسة — سجّل دخولك أولاً.',
+      l10n.settings_delete_account_not_authenticated,
     'settings_delete_account_bad_report' =>
-      'ردّ غير متوقع من الخادم — لم يُحذف شيء.',
+      l10n.settings_delete_account_bad_report,
     'settings_delete_account_failed' =>
-      'تعذّر حذف الحساب — بياناتك لم تتغير. حاول مجددًا.',
+      l10n.settings_delete_account_failed,
     _ => localizeAppError(l10n, error),
   };
 }
 
 /// حوار حذف الحساب — التأكيد المزدوج الإلزامي (عقود §8-4):
 /// زر مسلّح ← كتابة بريد الحساب كاملاً + كلمة السر ← تأكيد نهائي.
-/// النصوص حرفيًا من `src/i18n/ar/settings.ts` (`deleteAccount*`) —
-/// استثناء موثّق: مفاتيح الحذف بلا مقابل في ARB بعد (انظر جسم PR).
+/// النصوص من مفاتيح ARB (ملحق v2.2)؛ وتلميح النسخة الاحتياطية
+/// بلا رابط (لا شاشة نسخ احتياطي بعد — عقد v2.2 بند 11).
 /// بعد النجاح: رسالة تأكيد + انتقال لصفحة الدخول (الجلسة مقطوعة
 /// خادميًا أصلاً — كما في `DeleteAccountCard.tsx`).
 class DeleteAccountDialog extends ConsumerStatefulWidget {
@@ -76,41 +75,41 @@ class _DeleteAccountDialogState
     final viewModel = ref.read(deleteAccountViewModelProvider.notifier);
 
     return AlertDialog(
-      title: const Text('حذف الحساب'),
+      title: Text(l10n.settings_delete_account_title),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (state.done) ...[
-              const Text(
-                'تم حذف حسابك — تم تسجيل خروجك وستُمسح بياناتك نهائيًا بعد 30 يومًا.',
+              Text(
+                l10n.settings_delete_account_done,
               ),
             ] else if (!state.armed) ...[
-              const Text(
-                'حذف حسابك يوقف حساب الدخول وكل سناترك فورًا ويخفي كل بياناتك — الطلاب والمجموعات والفواتير والمدفوعات والحضور والإعدادات. البيانات نفسها تُحفظ 30 يومًا (فترة سماح للتراجع عبر إدارة المنصة) ثم تُمسح نهائيًا.',
+              Text(
+                l10n.settings_delete_account_body,
               ),
               const SizedBox(height: 12),
-              const Text(
-                'قبل الحذف: نزّل نسخة احتياطية كاملة من صفحة النسخ الاحتياطي.',
+              Text(
+                l10n.settings_delete_account_backup_hint,
               ),
             ] else ...[
-              const Text(
-                'سيتم تسجيل خروجك من كل الأجهزة فورًا ولن تستطيع الدخول مجددًا — التراجع خلال 30 يومًا يتم عبر إدارة المنصة فقط.',
+              Text(
+                l10n.settings_delete_account_armed_note,
               ),
               const SizedBox(height: 16),
               AppTextField(
-                label: 'للتأكيد: اكتب بريد حسابك بالكامل',
+                label: l10n.settings_delete_account_confirm_email_label,
                 controller: _emailController,
-                hint: 'example@mail.com',
+                hint: l10n.settings_delete_account_confirm_email_placeholder,
                 keyboardType: TextInputType.emailAddress,
                 onChanged: (_) => _onFieldChanged(),
               ),
               const SizedBox(height: 12),
               AppTextField(
-                label: 'كلمة السر الحالية (للتأكيد)',
+                label: l10n.settings_delete_account_password_label,
                 controller: _passwordController,
-                hint: 'اكتب كلمة السر',
+                hint: l10n.settings_delete_account_password_placeholder,
                 obscureText: true,
                 onChanged: (_) => _onFieldChanged(),
               ),
@@ -127,7 +126,7 @@ class _DeleteAccountDialogState
       actions: [
         if (state.done)
           AppButton(
-            label: 'العودة لتسجيل الدخول',
+            label: l10n.settings_delete_account_done_action,
             onPressed: () => context.go('/login'),
           )
         else if (!state.armed) ...[
@@ -136,7 +135,7 @@ class _DeleteAccountDialogState
             child: Text(l10n.settings_cancel),
           ),
           AppButton(
-            label: 'أريد حذف حسابي',
+            label: l10n.settings_delete_account_start,
             variant: AppButtonVariant.danger,
             onPressed: viewModel.arm,
           ),
@@ -146,7 +145,9 @@ class _DeleteAccountDialogState
             child: Text(l10n.settings_cancel),
           ),
           AppButton(
-            label: 'تأكيد حذف الحساب',
+            label: state.busy
+                ? l10n.settings_delete_account_deleting
+                : l10n.settings_delete_account_confirm,
             variant: AppButtonVariant.danger,
             loading: state.busy,
             onPressed: _canConfirm && !state.busy

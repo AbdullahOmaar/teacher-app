@@ -20,7 +20,7 @@ import 'package:mister/features/settings/ui/settings_sections.dart';
 import 'package:mister/features/settings/ui/settings_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// الإعدادات — القشرة + الإعدادات الكاملة (F2-T4 — عقود v2.0 §8-4).
+/// الإعدادات — القشرة + الإعدادات الكاملة (F2-T4 — عقود v2.2 §8-4).
 ///
 /// الأقسام: المظهر/اللغة (محليان — فيز 1) + الهوية البيضاء + واتساب/
 /// نسبة السنتر/التذكير + الملخص اليومي + دخول البوابات + الباقة
@@ -107,7 +107,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     final access = _portalAccess;
     if (loaded == null || access == null) return;
     final share = double.tryParse(_centreShare.text.trim());
-    await ref.read(settingsViewModelProvider.notifier).save(
+    // حفظ شامل (v2.2): الإعدادات عبر `update` + دخول البوابات عبر
+    // `updatePortalAccess` المنفصلة — في دورة واحدة.
+    await ref.read(settingsViewModelProvider.notifier).saveAll(
           TeacherSettingsInput(
             whatsappTemplate: _template.text,
             centerSharePercent: share ?? double.nan,
@@ -119,8 +121,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             pushDailyDigestEnabled: _digestEnabled,
             pushDailyDigestTime: _digestTime.text.trim(),
             printFont: loaded.printFont,
-            portalAccess: access,
           ),
+          access,
         );
   }
 
@@ -353,8 +355,8 @@ class _SettingsContent extends ConsumerWidget {
             children: [
               const Icon(Icons.delete_forever_outlined),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Text('حذف الحساب'),
+              Expanded(
+                child: Text(l10n.settings_delete_account_title),
               ),
               AppButton(
                 label: l10n.settings_delete,

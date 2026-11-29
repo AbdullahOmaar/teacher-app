@@ -8,13 +8,13 @@ import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// أقسام شاشة الإعدادات الكاملة (F2-T4 — عقود v2.0 §8-4).
+/// أقسام شاشة الإعدادات الكاملة (F2-T4 — عقود v2.2 §8-4).
 ///
 /// قيم الحقول حالة الـView (controllers + `setState`)؛ والفيوموديل
 /// يملك التحميل والحفظ فقط (نمط `StudentFormViewModel`).
-/// النصوص من مفاتيح ARB حيث توجد؛ ونصوص أقسام البوابات ولون اللهجة
-/// حرفيًا من الويب (`src/i18n/ar/portal.ts` + `ar/settings.ts`) —
-/// استثناء موثّق: بلا مقابل في ARB بعد (انظر جسم PR).
+/// النصوص من مفاتيح ARB — مفاتيح الحذف ودخول البوابات من ملحق
+/// v2.2؛ وشريحة مدة الرابط `'$days يوم'` بلا مفتاح جمع في الملحق
+/// (كما قبل الدلتا).
 
 /// لون اللهجة من نص `#RRGGBB` — غير الصالح = شفاف (بلا كسر).
 Color? parseAccentColor(String? raw) {
@@ -102,9 +102,7 @@ class SettingsBrandSection extends StatelessWidget {
           children: [
             Expanded(
               child: AppTextField(
-                // نص الويب حرفيًا (`settings.accentLabel`) — بلا
-                // مقابل في ARB بعد.
-                label: 'لون اللهجة (اختياري)',
+                label: l10n.settings_accent_label,
                 controller: accentController,
                 hint: '#6c5ce7',
                 onChanged: (_) => onAccentChanged(),
@@ -245,10 +243,7 @@ class SettingsDigestSection extends StatelessWidget {
 }
 
 /// إعدادات دخول البوابات (0037): مدة الرابط + أقسام ولي الأمر
-/// والطالب الظاهرة.
-/// النصوص حرفيًا من `src/i18n/ar/portal.ts` (`accessSettings*` +
-/// `secGuardian*` + `secStudent*`) — بلا مقابل في ARB بعد
-/// (استثناء موثّق — انظر جسم PR).
+/// والطالب الظاهرة. النصوص من مفاتيح ARB (ملحق v2.2).
 class SettingsPortalAccessSection extends StatelessWidget {
   const SettingsPortalAccessSection({
     required this.access,
@@ -259,30 +254,34 @@ class SettingsPortalAccessSection extends StatelessWidget {
   final PortalAccessSettings access;
   final ValueChanged<PortalAccessSettings> onChanged;
 
-  static const Map<GuardianSection, String> _guardianLabels = {
-    GuardianSection.attendance: 'الحضور وتنبيهات الوصول والمغادرة',
-    GuardianSection.scores: 'آخر الدرجات',
-    GuardianSection.notes: 'ملاحظات المدرس',
-    GuardianSection.money: 'الموقف المالي وإثباتات الدفع',
-    GuardianSection.groups: 'مواعيد المجموعات وروابطها',
-  };
+  String _guardianLabel(AppLocalizations l10n, GuardianSection section) =>
+      switch (section) {
+        GuardianSection.attendance =>
+          l10n.portal_access_sec_guardian_attendance,
+        GuardianSection.scores => l10n.portal_access_sec_guardian_scores,
+        GuardianSection.notes => l10n.portal_access_sec_guardian_notes,
+        GuardianSection.money => l10n.portal_access_sec_guardian_money,
+        GuardianSection.groups => l10n.portal_access_sec_guardian_groups,
+      };
 
-  static const Map<StudentSection, String> _studentLabels = {
-    StudentSection.schedule: 'الحصص القادمة ومواعيد المجموعات',
-    StudentSection.homework: 'الواجبات ونسبة الحضور',
-    StudentSection.grades: 'الدرجات ونتائج الامتحانات',
-    StudentSection.money: 'الموقف المالي والفواتير والدفعات',
-  };
+  String _studentLabel(AppLocalizations l10n, StudentSection section) =>
+      switch (section) {
+        StudentSection.schedule => l10n.portal_access_sec_student_schedule,
+        StudentSection.homework => l10n.portal_access_sec_student_homework,
+        StudentSection.grades => l10n.portal_access_sec_student_grades,
+        StudentSection.money => l10n.portal_access_sec_student_money,
+      };
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const PageToolBar(title: 'إعدادات دخول البوابات'),
+        PageToolBar(title: l10n.portal_access_settings_title),
         const SizedBox(height: 8),
         AppField(
-          label: 'مدة رابط البوابة الافتراضية',
+          label: l10n.portal_access_default_ttl_label,
           child: AppChipRow(
             children: [
               for (final days in ttlPresetDays)
@@ -297,11 +296,11 @@ class SettingsPortalAccessSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        const Text('اللي ولي الأمر يشوفه في بوابته'),
+        Text(l10n.portal_access_guardian_sections_title),
         const SizedBox(height: 4),
         for (final section in GuardianSection.values)
           SettingsSwitchRow(
-            title: _guardianLabels[section]!,
+            title: _guardianLabel(l10n, section),
             value: access.guardian[section] ?? true,
             onChanged: (value) => onChanged(
               access.copyWith(
@@ -310,11 +309,11 @@ class SettingsPortalAccessSection extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        const Text('اللي الطالب يشوفه في بوابته'),
+        Text(l10n.portal_access_student_sections_title),
         const SizedBox(height: 4),
         for (final section in StudentSection.values)
           SettingsSwitchRow(
-            title: _studentLabels[section]!,
+            title: _studentLabel(l10n, section),
             value: access.student[section] ?? true,
             onChanged: (value) => onChanged(
               access.copyWith(
