@@ -8,7 +8,7 @@ import {
   type GuardianContact,
   type RosterStudent,
 } from '../attendance/api'
-import { monthStartStr } from '../home/api'
+import { getHomePayload, monthStartStr, USE_HOME_PAYLOAD } from '../home/api'
 
 // ---------------------------------------------------------------------------
 // «معرّضون للفقد» (At-Risk) — Phase 5 / الخطوة 1 (خطة P5-1)
@@ -221,6 +221,23 @@ export async function fetchAtRisk(
   const supa = db()
   const currentMonth = monthStartStr(today)
 
+  // PR-04 (P-01): مسار الحمولة — شرائح قطاع الخطر من home_payload بدل
+  // الموجات التسع؛ الاشتقاق أسفل يعمل على نفس الصفوف في المسارين.
+  const payload = USE_HOME_PAYLOAD ? await getHomePayload(teacherId, isOwner) : null
+
+  let students: RosterStudent[]
+  let groupNameById: Map<string, string>
+  let sessions: SessionLite[]
+  let balRows: { invoice_id: string; student_id: string; period_month: string; balance: number }[]
+  if (payload) {
+    students = payload.atrisk.students as unknown as RosterStudent[]
+    if (students.length === 0) return []
+    groupNameById = new Map(payload.atrisk.groups.map((g) => [g.id, g.name]))
+    sessions = payload.atrisk.sessions as unknown as SessionLite[]
+    balRows = isOwner
+      ? (payload.atrisk.overdue_balances as unknown as typeof balRows)
+      : []
+  } else {
   // الجلب بموجات متوازية (3A-312 — بند ١): كانت السلسلة تسع رحلات
   // متسلسلة (طلاب ← مجموعات ← تسجيلات ← حصص ← حضور ← أرصدة ← فواتير
   // ← متابعات ← جهات اتصال) فتصل البطاقة بعد باقي الصفحة بثوانٍ مقاسة.
@@ -251,18 +268,17 @@ export async function fetchAtRisk(
       : Promise.resolve({ data: null, error: null }),
   ])
   if (studentsRes.error) throw studentsRes.error
-  const students = studentsRes.data ?? []
+  students = studentsRes.data ?? []
   if (students.length === 0) return []
-  const studentById = new Map(students.map((s) => [s.id, s]))
   if (groupsRes.error) throw groupsRes.error
-  const groupNameById = new Map(
+  groupNameById = new Map(
     ((groupsRes.data ?? []) as { id: string; name: string }[]).map((g) => [g.id, g.name]),
   )
   if (sessionsRes.error) throw sessionsRes.error
-  const sessions = sessionsRes.data ?? []
+  sessions = sessionsRes.data ?? []
   if (isOwner && balancesRes.error) throw balancesRes.error
   // أعمدة الـ view مولّدة nullable؛ تعريفها يضمن القيم فعلياً (COD-1)
-  const balRows = (balancesRes.data ?? []).flatMap((r) =>
+  balRows = (balancesRes.data ?? []).flatMap((r) =>
     r.invoice_id && r.student_id && r.period_month
       ? [
           {
@@ -274,10 +290,22 @@ export async function fetchAtRisk(
         ]
       : [],
   )
+  }
+  const studentById = new Map(students.map((s) => [s.id, s]))
 
   // الموجة ٢: التسجيلات (تحتاج معرّفات الطلاب) + علامات الحضور (تحتاج
   // معرّفات الحصص) + لحظات إنشاء الفواتير المتأخرة (تحتاج معرّفات
   // فواتير الأرصدة) — تنطلق معاً فور اكتمال الموجة ١
+  let enrRows: { student_id: string; group_id: string }[]
+  let attRows: { session_id: string; student_id: string; status: string }[]
+  let invRows: { id: string; created_at: string }[]
+  let attError: unknown = null
+  let invError: unknown = null
+  if (payload) {
+    enrRows = payload.atrisk.enrollments
+    attRows = payload.atrisk.marks as { session_id: string; student_id: string; status: string }[]
+    invRows = payload.atrisk.invoice_created
+  } else {
   const [enrRes, attRes, invRes] = await Promise.all([
     supa
       .from('enrollments')
@@ -301,8 +329,14 @@ export async function fetchAtRisk(
       : Promise.resolve({ data: null, error: null }),
   ])
   if (enrRes.error) throw enrRes.error
+  enrRows = (enrRes.data ?? []) as { student_id: string; group_id: string }[]
+  attRows = (attRes.data ?? []) as { session_id: string; student_id: string; status: string }[]
+  invRows = (invRes.data ?? []) as { id: string; created_at: string }[]
+  attError = attRes.error
+  invError = invRes.error
+  }
   const groupsByStudent = new Map<string, string[]>()
-  for (const row of (enrRes.data ?? []) as { student_id: string; group_id: string }[]) {
+  for (const row of enrRows) {
     const list = groupsByStudent.get(row.student_id) ?? []
     list.push(row.group_id)
     groupsByStudent.set(row.student_id, list)
@@ -319,9 +353,9 @@ export async function fetchAtRisk(
       sessionsByGroup.set(s.group_id, list)
     }
     if (sessions.length > 0) {
-      if (attRes.error) throw attRes.error
+      if (attError) throw attError
       const markBySessionStudent = new Map<string, string>()
-      for (const row of (attRes.data ?? []) as { session_id: string; student_id: string; status: string }[]) {
+      for (const row of attRows) {
         markBySessionStudent.set(`${row.session_id}|${row.student_id}`, row.status)
       }
       // لكل (طالب، مجموعة): سلسلة الغياب من الاشتقاق النقي absenceStreakOf
@@ -357,9 +391,9 @@ export async function fetchAtRisk(
   if (isOwner) {
     if (balRows.length > 0) {
       // لحظات إنشاء الفواتير — جزء من حساب «متى أصبحت متأخرة»
-      if (invRes.error) throw invRes.error
+      if (invError) throw invError
       const createdById = new Map(
-        ((invRes.data ?? []) as { id: string; created_at: string }[]).map((r) => [
+        invRows.map((r) => [
           r.id,
           new Date(r.created_at).getTime(),
         ]),
@@ -396,7 +430,18 @@ export async function fetchAtRisk(
   // الاتصال كانت تُجلب بعد الترشيح للظاهرين فقط فتضيف رحلة كاملة؛
   // جلبها لكل المرشحين (عددهم قليل بطبيعة الاشتقاق) وترشيحها محلياً
   // للظاهرين يعطي نفس النتيجة برحلة أقل
-  const [fuRes, contacts] = await Promise.all([
+  let fuData: { student_id: string; followed_at: string }[]
+  let contacts: Map<string, GuardianContact>
+  if (payload) {
+    fuData = payload.atrisk.followups.filter((f) => candidateIds.has(f.student_id))
+    contacts = new Map(
+      payload.atrisk.guardian_contacts.map((c) => [
+        c.student_id,
+        { name: c.name, phone: c.phone },
+      ]),
+    )
+  } else {
+  const [fuRes, fetchedContacts] = await Promise.all([
     supa
       .from('at_risk_followups')
       .select('student_id, followed_at')
@@ -406,7 +451,9 @@ export async function fetchAtRisk(
     fetchGuardianContacts(teacherId, [...candidateIds]),
   ])
   if (fuRes.error) throw fuRes.error
-  const fuData = fuRes.data
+  fuData = fuRes.data ?? []
+  contacts = fetchedContacts
+  }
   const lastFollowByStudent = new Map<string, number>()
   for (const row of (fuData ?? []) as { student_id: string; followed_at: string }[]) {
     if (!lastFollowByStudent.has(row.student_id)) {

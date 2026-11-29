@@ -3458,6 +3458,14 @@ export type Database = {
       }
     }
     Functions: {
+      // مُكتوبة يدوياً — مرآة مهاجرة 0095 (PR-04)
+      alerts_payload: {
+          Args: {
+            p_teacher_id: string
+            p_today: string
+          }
+          Returns: Json
+        }
       apply_role_template: {
           Args: {
             p_template_id: string
@@ -3683,6 +3691,14 @@ export type Database = {
       handle_availability: {
           Args: {
             p_handle: string
+          }
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0095 (PR-04)
+      home_payload: {
+          Args: {
+            p_teacher_id: string
+            p_today: string
           }
           Returns: Json
         }

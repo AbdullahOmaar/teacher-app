@@ -103,6 +103,76 @@ export function relLabel(s: { session_date: string; start_time: string; duration
 }
 
 // ---------------------------------------------------------------------------
+// حمولة الرئيسية الواحدة (PR-04 — P-01): home_payload (مهاجرة 0095) يرجع
+// كل ما تحتاجه مؤشرات الرئيسية ودلتاتها وأرصدتها وقطاع الخطر في نداء
+// واحد، والاشتقاقات العميلة نفسها تعمل على شرائحه. العلم مسار الرجوع
+// الفوري لاستعلامات العميل القديمة (خطة الرجوع في المهاجرة).
+// الكاش المشترك: كل خطافات الرئيسية تنطلق معاً عند الفتح فتتشارك نداءً
+// واحداً؛ ومهلة 5 ثوانٍ تُبقي إبطالات React Query اللاحقة طازجة.
+// قاعدة المالك: شريحة مالية لا توجد إلا في نسخة المالك من الحمولة —
+// طالبُ شريحة مالك يعيد استخدام نسخة مالك مخزّنة فقط، وإلا جلب نسخته.
+// ---------------------------------------------------------------------------
+
+export const USE_HOME_PAYLOAD = true
+
+export interface HomePayload {
+  active_students_count: number
+  month_attendance: { marked: number; attended: number }
+  any_attendance_count: number
+  whatsapp_config_count: number
+  month_payments: { collected_month: number | string; collected_today: number | string } | null
+  deltas: {
+    att_prev: { marked: number; attended: number }
+    joins_cur: number
+    joins_prev: number
+    collected_prev: number | string | null
+  }
+  invoice_balances: Record<string, unknown>[]
+  group_active_counts: Record<string, number>
+  sessions_2d_marks: SessionAttendanceMark[]
+  atrisk: {
+    students: Record<string, unknown>[]
+    groups: { id: string; name: string }[]
+    sessions: Record<string, unknown>[]
+    overdue_balances: Record<string, unknown>[]
+    enrollments: { student_id: string; group_id: string }[]
+    marks: SessionAttendanceMark[]
+    invoice_created: { id: string; created_at: string }[]
+    followups: { student_id: string; followed_at: string }[]
+    guardian_contacts: { student_id: string; name: string | null; phone: string | null }[]
+  }
+}
+
+async function fetchHomePayloadRpc(teacherId: string): Promise<HomePayload> {
+  const { data, error } = await db().rpc('home_payload', {
+    p_teacher_id: teacherId,
+    p_today: todayStr(),
+  })
+  if (error) throw error
+  return data as unknown as HomePayload
+}
+
+const HOME_PAYLOAD_TTL_MS = 5_000
+const homePayloadCache = new Map<
+  string,
+  { at: number; isOwner: boolean; promise: Promise<HomePayload> }
+>()
+
+export function getHomePayload(teacherId: string, isOwner: boolean): Promise<HomePayload> {
+  const key = `${teacherId}|${todayStr()}`
+  const cur = homePayloadCache.get(key)
+  if (cur && Date.now() - cur.at < HOME_PAYLOAD_TTL_MS && (cur.isOwner || !isOwner)) {
+    return cur.promise
+  }
+  const promise = fetchHomePayloadRpc(teacherId).catch((err) => {
+    homePayloadCache.delete(key)
+    throw err
+  })
+  homePayloadCache.set(key, { at: Date.now(), isOwner, promise })
+  return promise
+}
+
+// ---------------------------------------------------------------------------
 // الاستعلامات
 // ---------------------------------------------------------------------------
 
@@ -154,6 +224,9 @@ export async function fetchSessionsInRange(
 
 /** عدد الطلاب النشطين: students حيث paused = false */
 export async function fetchActiveStudentsCount(teacherId: string): Promise<number> {
+  if (USE_HOME_PAYLOAD) {
+    return (await getHomePayload(teacherId, false)).active_students_count
+  }
   const { count, error } = await db()
     .from('students')
     .select('id', { count: 'exact', head: true })
@@ -178,6 +251,23 @@ export async function fetchMonthlyAttendance(
   monthStart: string,
   monthEnd: string,
 ): Promise<MonthlyAttendance> {
+  if (USE_HOME_PAYLOAD) {
+    // الحمولة تحمل نافذتين فقط: الشهر الحالي ونافذة مقارنة الشهر السابق —
+    // أي مدى آخر يبقى على الاستعلام المباشر كما كان
+    const today = todayStr()
+    const win = prevMonthSameDaysWindow(today)
+    const isCurrent = monthStart === monthStartStr(today) && monthEnd === monthEndStr(today)
+    const isPrev = monthStart === win.start && monthEnd === win.end
+    if (isCurrent || isPrev) {
+      const payload = await getHomePayload(teacherId, false)
+      const slice = isCurrent ? payload.month_attendance : payload.deltas.att_prev
+      return {
+        marked: slice.marked,
+        attended: slice.attended,
+        rate: attendanceRatePct(slice.attended, slice.marked),
+      }
+    }
+  }
   const { data: sess, error: sessErr } = await db()
     .from('sessions')
     .select('id')
@@ -212,6 +302,9 @@ export async function fetchMonthlyAttendance(
  * لا بحضور الشهر الحالي وحده (M3).
  */
 export async function fetchAnyAttendanceCount(teacherId: string): Promise<number> {
+  if (USE_HOME_PAYLOAD) {
+    return (await getHomePayload(teacherId, false)).any_attendance_count
+  }
   // جدول attendance بلا عمود id (مفتاحه المركب session_id+student_id) —
   // العدّ يكون على session_id؛ اختيار 'id' كان يفشل بـ 42703 فيبقى
   // الاستعلام بلا بيانات وتتعطل بطاقة «ابدأ هنا» كلها بصمت.
@@ -258,11 +351,17 @@ export function channelsStepDone(c: TeacherChannels): boolean {
 
 /** حالة قناتي المدرس: وجود صف التهيئة + حالة المفتاح عبر دالة المساعد */
 export async function fetchTeacherChannels(teacherId: string): Promise<TeacherChannels> {
-  const { count, error } = await db()
-    .from('teacher_whatsapp_config')
-    .select('teacher_id', { count: 'exact', head: true })
-    .eq('teacher_id', teacherId)
-  if (error) throw error
+  let whatsappConfigured: boolean
+  if (USE_HOME_PAYLOAD) {
+    whatsappConfigured = (await getHomePayload(teacherId, false)).whatsapp_config_count > 0
+  } else {
+    const { count, error } = await db()
+      .from('teacher_whatsapp_config')
+      .select('teacher_id', { count: 'exact', head: true })
+      .eq('teacher_id', teacherId)
+    if (error) throw error
+    whatsappConfigured = (count ?? 0) > 0
+  }
   // حالة المفتاح تمر عبر دالة assistant-chat (الجدول بلا أي وصول عميل
   // بالتصميم — مهمة 6). إن تعذّر الوصول للدالة (درس CORS 2026-11-25:
   // البوابة مغلقة من المتصفح حتى نشر إصلاح Package 2) تبقى حالة
@@ -278,7 +377,7 @@ export async function fetchTeacherChannels(teacherId: string): Promise<TeacherCh
   return {
     whatsappAvailable: true,
     assistantKeyAvailable: true,
-    whatsappConfigured: (count ?? 0) > 0,
+    whatsappConfigured,
     assistantKeySet: keySet,
   }
 }
@@ -296,6 +395,15 @@ export async function fetchMonthPayments(
   monthEnd: string,
   today: string,
 ): Promise<MonthPayments> {
+  if (USE_HOME_PAYLOAD && monthStart === monthStartStr(today) && monthEnd === monthEndStr(today)) {
+    const mp = (await getHomePayload(teacherId, true)).month_payments
+    if (mp) {
+      return {
+        collectedMonth: Number(mp.collected_month) || 0,
+        collectedToday: Number(mp.collected_today) || 0,
+      }
+    }
+  }
   const { data, error } = await db()
     .from('payments')
     .select('amount, paid_on')
@@ -358,6 +466,13 @@ export async function fetchCollectedInRange(
   from: string,
   to: string,
 ): Promise<number> {
+  if (USE_HOME_PAYLOAD) {
+    const win = prevMonthSameDaysWindow(todayStr())
+    if (from === win.start && to === win.end) {
+      const prev = (await getHomePayload(teacherId, true)).deltas.collected_prev
+      if (prev != null) return Number(prev) || 0
+    }
+  }
   const { data, error } = await db()
     .from('payments')
     .select('amount')
@@ -377,6 +492,16 @@ export async function fetchNewStudentsCount(
   from: string,
   to: string,
 ): Promise<number> {
+  if (USE_HOME_PAYLOAD) {
+    const today = todayStr()
+    const win = prevMonthSameDaysWindow(today)
+    if (from === monthStartStr(today) && to === today) {
+      return (await getHomePayload(teacherId, false)).deltas.joins_cur
+    }
+    if (from === win.start && to === win.end) {
+      return (await getHomePayload(teacherId, false)).deltas.joins_prev
+    }
+  }
   const { count, error } = await db()
     .from('students')
     .select('id', { count: 'exact', head: true })
@@ -387,15 +512,25 @@ export async function fetchNewStudentsCount(
   return count ?? 0
 }
 
-/** كل أرصدة الفواتير من view ‏invoice_balances (محسوبة في قاعدة البيانات) */
-export async function fetchInvoiceBalances(teacherId: string): Promise<InvoiceBalanceRow[]> {
-  const { data, error } = await db()
-    .from('invoice_balances')
-    .select('invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid, status, voided_at, void_reason')
-    .eq('teacher_id', teacherId)
-  if (error) throw error
+/** صف أرصدة خام كما يخرج من الـ view أو من الحمولة — التحويل واحد للمسارين */
+interface InvoiceBalanceSource {
+  invoice_id: string | null
+  teacher_id: string | null
+  student_id: string | null
+  group_id: string | null
+  period_month: string | null
+  total: number | string | null
+  paid: number | string | null
+  balance: number | string | null
+  is_paid: boolean | null
+  status: string | null
+  voided_at: string | null
+  void_reason: string | null
+}
+
+function mapInvoiceBalanceRow(r: InvoiceBalanceSource): InvoiceBalanceRow {
   // أعمدة الـ view مولّدة nullable؛ تعريفها يضمن القيم فعلياً (COD-1)
-  return (data ?? []).map((r) => ({
+  return {
     invoice_id: r.invoice_id ?? '',
     teacher_id: r.teacher_id ?? '',
     student_id: r.student_id ?? '',
@@ -408,7 +543,21 @@ export async function fetchInvoiceBalances(teacherId: string): Promise<InvoiceBa
     status: r.status ?? 'issued',
     voided_at: r.voided_at ?? null,
     void_reason: r.void_reason ?? null,
-  }))
+  }
+}
+
+/** كل أرصدة الفواتير من view ‏invoice_balances (محسوبة في قاعدة البيانات) */
+export async function fetchInvoiceBalances(teacherId: string): Promise<InvoiceBalanceRow[]> {
+  if (USE_HOME_PAYLOAD) {
+    const rows = (await getHomePayload(teacherId, true)).invoice_balances
+    return rows.map((r) => mapInvoiceBalanceRow(r as unknown as InvoiceBalanceSource))
+  }
+  const { data, error } = await db()
+    .from('invoice_balances')
+    .select('invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid, status, voided_at, void_reason')
+    .eq('teacher_id', teacherId)
+  if (error) throw error
+  return (data ?? []).map((r) => mapInvoiceBalanceRow(r as InvoiceBalanceSource))
 }
 
 export interface SessionAttendanceMark {
@@ -448,6 +597,37 @@ export async function fetchActiveCountsByGroup(
   if (error) throw error
   for (const row of data ?? []) {
     map.set(row.group_id, (map.get(row.group_id) ?? 0) + 1)
+  }
+  return map
+}
+
+/**
+ * علامات حضور من حمولة الرئيسية (PR-04): الحمولة تحمل علامات كل حصص
+ * اليوم وغداً، وخطاف الرئيسية لا يطلب إلا حصص تلك النافذة (قائمة
+ * fetchSessionsInRange المصفّاة) — فالترشيح بالمعرّفات يعطي نفس صفوف
+ * الاستعلام المباشر، وحصة بلا علامات غائبة من المسارين معاً.
+ */
+export async function fetchPayloadAttendanceForSessions(
+  teacherId: string,
+  sessionIds: string[],
+): Promise<SessionAttendanceMark[]> {
+  if (sessionIds.length === 0) return []
+  const payload = await getHomePayload(teacherId, false)
+  const wanted = new Set(sessionIds)
+  return payload.sessions_2d_marks.filter((m) => wanted.has(m.session_id))
+}
+
+/** أعداد نشطي المجموعات من حمولة الرئيسية (PR-04) — الحمولة تحمل كل المجموعات */
+export async function fetchPayloadActiveCountsByGroup(
+  teacherId: string,
+  groupIds: string[],
+): Promise<Map<string, number>> {
+  const map = new Map<string, number>()
+  if (groupIds.length === 0) return map
+  const payload = await getHomePayload(teacherId, false)
+  for (const id of groupIds) {
+    const n = payload.group_active_counts[id]
+    if (n != null) map.set(id, n)
   }
   return map
 }

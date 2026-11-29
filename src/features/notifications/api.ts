@@ -6,6 +6,9 @@ import {
   fetchActiveCountsByGroup,
   fetchAttendanceForSessions,
   fetchSessionsInRange,
+  isSessionBeforeGroupCreation,
+  type SessionAttendanceMark,
+  type SessionWithGroup,
 } from '../home/api'
 import {
   fetchGuardianContacts,
@@ -127,6 +130,102 @@ export const SECTION_META: Record<AlertKind, { title: string }> = {
 const ABSENCE_WINDOW_DAYS = 30
 const ABSENCE_THRESHOLD = 3
 
+// ---------------------------------------------------------------------------
+// حمولة التنبيهات الواحدة (PR-04 — P-02): alerts_payload (مهاجرة 0095)
+// يرجع كل صفوف الأقسام السبعة في نداء واحد، والاشتقاق نفسه أدناه يعمل
+// عليها بلا تغيير. العلم مسار الرجوع الفوري لمسار الاستعلامات القديم.
+// ---------------------------------------------------------------------------
+
+export const USE_ALERTS_PAYLOAD = true
+
+interface AlertsPayloadSession extends SessionWithGroup {
+  group_created_at: string | null
+}
+
+export interface AlertsPayload {
+  groups: { id: string; name: string }[]
+  today_sessions: AlertsPayloadSession[]
+  group_active_counts: Record<string, number>
+  today_marks: SessionAttendanceMark[]
+  absence_counts: Record<string, number>
+  contact_students: (ContactStudent & { paused: boolean })[]
+  guardian_contacts: { student_id: string; name: string | null; phone: string | null }[]
+  prepaid_enrollments: {
+    student_id: string
+    group_id: string
+    prepaid_sessions: number
+    group_name: string | null
+    student_name: string
+    student_public_code: string
+    student_phone: string | null
+    student_guardian_name: string | null
+    student_guardian_phone: string | null
+  }[]
+  prepaid_used_counts: { student_id: string; group_id: string; n: number }[]
+  scores: {
+    student_id: string
+    score: number
+    assessment_id: string
+    assessment_title: string
+    assessment_max_score: number
+    assessment_group_id: string
+  }[]
+  student_balances: { student_id: string | null; balance: number | string }[]
+  invoice_balances_due: {
+    invoice_id: string | null
+    student_id: string | null
+    group_id: string | null
+    period_month: string | null
+    total: number | string | null
+    paid: number | string | null
+    balance: number | string | null
+  }[]
+  proof_count: number
+  last_export_at: string | null
+}
+
+async function fetchAlertsPayload(teacherId: string, today: string): Promise<AlertsPayload> {
+  const { data, error } = await db().rpc('alerts_payload', {
+    p_teacher_id: teacherId,
+    p_today: today,
+  })
+  if (error) throw error
+  return data as unknown as AlertsPayload
+}
+
+/** حصص اليوم من الحمولة — نفس مرشّح ما قبل إنشاء المجموعة في fetchSessionsInRange */
+export function payloadTodaySessions(payload: AlertsPayload): SessionWithGroup[] {
+  return payload.today_sessions
+    .filter((row) => !isSessionBeforeGroupCreation(row.session_date, row.group_created_at))
+    .map((row) => ({ ...row, group_name: row.group_name ?? '—', group_room: row.group_room ?? null }))
+}
+
+export function payloadContactStudents(
+  payload: AlertsPayload,
+  studentIds: string[],
+): Map<string, ContactStudent & { paused: boolean }> {
+  const wanted = new Set(studentIds)
+  const map = new Map<string, ContactStudent & { paused: boolean }>()
+  for (const row of payload.contact_students) {
+    if (wanted.has(row.id)) map.set(row.id, row)
+  }
+  return map
+}
+
+export function payloadGuardianContacts(
+  payload: AlertsPayload,
+  studentIds: string[],
+): Map<string, GuardianContact> {
+  const wanted = new Set(studentIds)
+  const map = new Map<string, GuardianContact>()
+  for (const row of payload.guardian_contacts) {
+    if (wanted.has(row.student_id) && !map.has(row.student_id)) {
+      map.set(row.student_id, { name: row.name, phone: row.phone })
+    }
+  }
+  return map
+}
+
 /**
  * باقي باقة طالب (§5.7): prepaid_sessions − مرات الحضور الفعلي (p/l/m)،
  * بحد أدنى صفر. تعريف حسابي مالي ثابت — موجة W4 (بحث R-7) غيّرت فقط متى
@@ -195,6 +294,14 @@ export async function fetchAlerts(
 ): Promise<AppAlert[]> {
   const supa = db()
 
+  // PR-04: الحمولة تُجلب مرة واحدة قبل الأقسام؛ وكل قسم يقرأ شرائحه
+  // منها عبر نفس نقاط الجلب أدناه — فشلها يرفض الكل كما كان أي فشل قسم.
+  const payload = USE_ALERTS_PAYLOAD ? await fetchAlertsPayload(teacherId, today) : null
+  const contactStudents = (ids: string[]) =>
+    payload ? payloadContactStudents(payload, ids) : fetchContactStudents(teacherId, ids)
+  const guardianContacts = (ids: string[]) =>
+    payload ? payloadGuardianContacts(payload, ids) : fetchGuardianContacts(teacherId, ids)
+
   // موازاة (3A-349/D5): كانت الدالة سلسلة تسلسلية من ~18 نداءً فتتأخر شارة
   // الجرس عن استقرار الرئيسية. الآن كل قسم دالة مستقلة تُطلَق بالتوازي
   // وتُجمَع النتائج بالترتيب القانوني (att ← absence ← prepaid ← fin ←
@@ -203,36 +310,45 @@ export async function fetchAlerts(
   // استعلام أسماء المجموعات يبدأ فوراً كوعد مستقل لا ينتظره إلا قسما
   // fin/grade عند الحاجة داخلياً، ويُنتظَر في التجميع النهائي أيضاً
   // ليبقى رفضه رافضاً للكل كما كان (تحفظ المراجعة 3A-349).
-  const groupNamePromise: Promise<Map<string, string>> = (async () => {
-    const groupNameById = new Map<string, string>()
-    const { data, error } = await supa
-      .from('groups')
-      .select('id, name')
-      .eq('teacher_id', teacherId)
-    if (error) throw error
-    for (const g of (data ?? []) as { id: string; name: string }[]) {
-      groupNameById.set(g.id, g.name)
-    }
-    return groupNameById
-  })()
+  const groupNamePromise: Promise<Map<string, string>> = payload
+    ? Promise.resolve(new Map(payload.groups.map((g) => [g.id, g.name])))
+    : (async () => {
+        const groupNameById = new Map<string, string>()
+        const { data, error } = await supa
+          .from('groups')
+          .select('id, name')
+          .eq('teacher_id', teacherId)
+        if (error) throw error
+        for (const g of (data ?? []) as { id: string; name: string }[]) {
+          groupNameById.set(g.id, g.name)
+        }
+        return groupNameById
+      })()
 
   // att: حصص اليوم المجدولة فيها طلاب بلا حالة حضور مسجلة (§5.7)
   async function attSection(): Promise<AppAlert[]> {
     const section: AppAlert[] = []
-    const todaySessions = (await fetchSessionsInRange(teacherId, today, today)).filter(
-      (s) => s.status === 'scheduled',
-    )
+    const todaySessions = (
+      payload ? payloadTodaySessions(payload) : await fetchSessionsInRange(teacherId, today, today)
+    ).filter((s) => s.status === 'scheduled')
     if (todaySessions.length > 0) {
-      const [counts, marks] = await Promise.all([
-        fetchActiveCountsByGroup(
-          teacherId,
-          todaySessions.map((s) => s.group_id),
-        ),
-        fetchAttendanceForSessions(
-          teacherId,
-          todaySessions.map((s) => s.id),
-        ),
-      ])
+      const [counts, marks] = payload
+        ? ([
+            new Map(
+              todaySessions.map((s) => [s.group_id, payload.group_active_counts[s.group_id] ?? 0]),
+            ),
+            payload.today_marks,
+          ] as [Map<string, number>, SessionAttendanceMark[]])
+        : await Promise.all([
+            fetchActiveCountsByGroup(
+              teacherId,
+              todaySessions.map((s) => s.group_id),
+            ),
+            fetchAttendanceForSessions(
+              teacherId,
+              todaySessions.map((s) => s.id),
+            ),
+          ])
       const markedBySession = new Map<string, number>()
       for (const m of marks) {
         if (m.status != null) markedBySession.set(m.session_id, (markedBySession.get(m.session_id) ?? 0) + 1)
@@ -258,18 +374,22 @@ export async function fetchAlerts(
   // ABSENCE_WINDOW_DAYS يوماً لطالب نشط (خطة Phase 1 خطوة 8)
   async function absenceSection(): Promise<AppAlert[]> {
     const section: AppAlert[] = []
-    const from = addDaysStr(today, -(ABSENCE_WINDOW_DAYS - 1))
-    const { data, error } = await supa
-      .from('attendance')
-      .select('student_id, sessions!inner(session_date)')
-      .eq('teacher_id', teacherId)
-      .eq('status', 'a')
-      .gte('sessions.session_date', from)
-      .lte('sessions.session_date', today)
-    if (error) throw error
     const counts = new Map<string, number>()
-    for (const row of data ?? []) {
-      counts.set(row.student_id, (counts.get(row.student_id) ?? 0) + 1)
+    if (payload) {
+      for (const [id, n] of Object.entries(payload.absence_counts)) counts.set(id, Number(n))
+    } else {
+      const from = addDaysStr(today, -(ABSENCE_WINDOW_DAYS - 1))
+      const { data, error } = await supa
+        .from('attendance')
+        .select('student_id, sessions!inner(session_date)')
+        .eq('teacher_id', teacherId)
+        .eq('status', 'a')
+        .gte('sessions.session_date', from)
+        .lte('sessions.session_date', today)
+      if (error) throw error
+      for (const row of data ?? []) {
+        counts.set(row.student_id, (counts.get(row.student_id) ?? 0) + 1)
+      }
     }
     const repeatIds = [...counts.entries()]
       .filter(([, n]) => n >= ABSENCE_THRESHOLD)
@@ -277,8 +397,8 @@ export async function fetchAlerts(
       .map(([id]) => id)
     if (repeatIds.length > 0) {
       const [students, contacts] = await Promise.all([
-        fetchContactStudents(teacherId, repeatIds),
-        fetchGuardianContacts(teacherId, repeatIds),
+        contactStudents(repeatIds),
+        guardianContacts(repeatIds),
       ])
       for (const id of repeatIds) {
         const st = students.get(id)
@@ -303,32 +423,54 @@ export async function fetchAlerts(
   // prepaid: عدّاد الباقة في المرجع §5.7 — العرض مجمّع منذ W4 (R-7)
   async function prepaidSection(): Promise<AppAlert[]> {
     const section: AppAlert[] = []
-    const { data: enr, error } = await supa
-      .from('enrollments')
-      .select(
-        'student_id, group_id, prepaid_sessions, groups(name), students!inner(name, public_code, paused, phone, guardian_name, guardian_phone)',
-      )
-      .eq('teacher_id', teacherId)
-      .not('prepaid_sessions', 'is', null)
-      .eq('students.paused', false)
-    if (error) throw error
-    // prepaid_sessions مُصفّى خادمياً بـ NOT NULL أعلاه — الـ ?? 0 حراسة
-    // نوعية فقط لقيمة لا تحدث (COD-1)
-    const rows = (enr ?? []).map((r) => ({ ...r, prepaid_sessions: r.prepaid_sessions ?? 0 }))
+    // prepaid_sessions مُصفّى خادمياً بـ NOT NULL في المسارين — الـ ?? 0
+    // حراسة نوعية فقط لقيمة لا تحدث (COD-1)
+    const rows = payload
+      ? payload.prepaid_enrollments.map((r) => ({
+          student_id: r.student_id,
+          group_id: r.group_id,
+          prepaid_sessions: r.prepaid_sessions,
+          groups: r.group_name != null ? { name: r.group_name } : null,
+          students: {
+            name: r.student_name,
+            public_code: r.student_public_code,
+            paused: false,
+            phone: r.student_phone,
+            guardian_name: r.student_guardian_name,
+            guardian_phone: r.student_guardian_phone,
+          },
+        }))
+      : await (async () => {
+          const { data: enr, error } = await supa
+            .from('enrollments')
+            .select(
+              'student_id, group_id, prepaid_sessions, groups(name), students!inner(name, public_code, paused, phone, guardian_name, guardian_phone)',
+            )
+            .eq('teacher_id', teacherId)
+            .not('prepaid_sessions', 'is', null)
+            .eq('students.paused', false)
+          if (error) throw error
+          return (enr ?? []).map((r) => ({ ...r, prepaid_sessions: r.prepaid_sessions ?? 0 }))
+        })()
     if (rows.length > 0) {
-      const { data: att, error: attErr } = await supa
-        .from('attendance')
-        .select('student_id, sessions!inner(group_id)')
-        .eq('teacher_id', teacherId)
-        .in('status', ['p', 'l', 'm'])
-      if (attErr) throw attErr
       const used = new Map<string, number>()
-      for (const row of att ?? []) {
-        const key = `${row.student_id}|${row.sessions.group_id}`
-        used.set(key, (used.get(key) ?? 0) + 1)
+      if (payload) {
+        for (const u of payload.prepaid_used_counts) {
+          used.set(`${u.student_id}|${u.group_id}`, Number(u.n))
+        }
+      } else {
+        const { data: att, error: attErr } = await supa
+          .from('attendance')
+          .select('student_id, sessions!inner(group_id)')
+          .eq('teacher_id', teacherId)
+          .in('status', ['p', 'l', 'm'])
+        if (attErr) throw attErr
+        for (const row of att ?? []) {
+          const key = `${row.student_id}|${row.sessions.group_id}`
+          used.set(key, (used.get(key) ?? 0) + 1)
+        }
       }
-      const contacts = await fetchGuardianContacts(
-        teacherId,
+      const contacts = await guardianContacts(
         rows.map((r) => r.student_id),
       )
       // W4 (R-7): باقة نفدت = تنبيه فردي عاجل؛ منطقة المتابعة (باقٍ
@@ -398,27 +540,33 @@ export async function fetchAlerts(
   async function finSection(): Promise<AppAlert[]> {
     const section: AppAlert[] = []
     if (!isOwner) return section
-    const { data: bals, error } = await supa
-      .from('student_balances')
-      .select('student_id, balance')
-      .eq('teacher_id', teacherId)
-      .gt('balance', 0)
-    if (error) throw error
-    const balRows = bals ?? []
+    const balRows = payload
+      ? payload.student_balances
+      : await (async () => {
+          const { data: bals, error } = await supa
+            .from('student_balances')
+            .select('student_id, balance')
+            .eq('teacher_id', teacherId)
+            .gt('balance', 0)
+          if (error) throw error
+          return bals ?? []
+        })()
     if (balRows.length > 0) {
       const studentIds = balRows.flatMap((b) => (b.student_id ? [b.student_id] : []))
       const [students, contacts, invData, groupNameById] = await Promise.all([
-        fetchContactStudents(teacherId, studentIds),
-        fetchGuardianContacts(teacherId, studentIds),
-        (async () => {
-          const { data, error: invErr } = await supa
-            .from('invoice_balances')
-            .select('invoice_id, student_id, group_id, period_month, total, paid, balance')
-            .eq('teacher_id', teacherId)
-            .gt('balance', 0)
-          if (invErr) throw invErr
-          return data
-        })(),
+        contactStudents(studentIds),
+        guardianContacts(studentIds),
+        payload
+          ? Promise.resolve(payload.invoice_balances_due)
+          : (async () => {
+              const { data, error: invErr } = await supa
+                .from('invoice_balances')
+                .select('invoice_id, student_id, group_id, period_month, total, paid, balance')
+                .eq('teacher_id', teacherId)
+                .gt('balance', 0)
+              if (invErr) throw invErr
+              return data
+            })(),
         groupNamePromise,
       ])
       const invoicesByStudent = new Map<string, AlertInvoiceRef[]>()
@@ -470,16 +618,30 @@ export async function fetchAlerts(
   // مع تفاصيل كل طالب منخفض ودرجته ورابط إرسالها (§5.6)
   async function gradeSection(): Promise<AppAlert[]> {
     const section: AppAlert[] = []
-    const { data, error } = await supa
-      .from('scores')
-      .select('student_id, score, assessments!inner(id, title, max_score, group_id)')
-      .eq('teacher_id', teacherId)
-    if (error) throw error
+    const scoreRows = payload
+      ? payload.scores.map((r) => ({
+          student_id: r.student_id,
+          score: r.score,
+          assessments: {
+            id: r.assessment_id,
+            title: r.assessment_title,
+            max_score: r.assessment_max_score,
+            group_id: r.assessment_group_id,
+          },
+        }))
+      : await (async () => {
+          const { data, error } = await supa
+            .from('scores')
+            .select('student_id, score, assessments!inner(id, title, max_score, group_id)')
+            .eq('teacher_id', teacherId)
+          if (error) throw error
+          return data ?? []
+        })()
     const byAssessment = new Map<
       string,
       { title: string; groupId: string; max: number; lows: { student_id: string; score: number }[] }
     >()
-    for (const row of data ?? []) {
+    for (const row of scoreRows) {
       const max = Number(row.assessments.max_score) || 0
       if (max <= 0) continue
       if ((Number(row.score) / max) * 100 < 50) {
@@ -497,8 +659,8 @@ export async function fetchAlerts(
       const groupNameById = await groupNamePromise
       const lowIds = [...new Set([...byAssessment.values()].flatMap((v) => v.lows.map((l) => l.student_id)))]
       const [students, contacts] = await Promise.all([
-        fetchContactStudents(teacherId, lowIds),
-        fetchGuardianContacts(teacherId, lowIds),
+        contactStudents(lowIds),
+        guardianContacts(lowIds),
       ])
       for (const [id, v] of byAssessment) {
         const lowStudents: AlertLowStudent[] = v.lows.map((l) => {
@@ -545,17 +707,23 @@ export async function fetchAlerts(
   async function proofSection(): Promise<AppAlert[]> {
     const section: AppAlert[] = []
     if (!isOwner) return section
-    const { count, error } = await supa
-      .from('payment_proofs')
-      .select('id', { count: 'exact', head: true })
-      .eq('teacher_id', teacherId)
-      .eq('status', 'pending')
-      .not('uploaded_at', 'is', null)
-    if (error) throw error
-    if ((count ?? 0) > 0) {
+    let count: number
+    if (payload) {
+      count = payload.proof_count
+    } else {
+      const { count: c, error } = await supa
+        .from('payment_proofs')
+        .select('id', { count: 'exact', head: true })
+        .eq('teacher_id', teacherId)
+        .eq('status', 'pending')
+        .not('uploaded_at', 'is', null)
+      if (error) throw error
+      count = c ?? 0
+    }
+    if (count > 0) {
       section.push({
         kind: 'proof',
-        text: t('notifications.alert.proofText', { count: count ?? 0 }),
+        text: t('notifications.alert.proofText', { count }),
         to: '/invoices',
         detail: t('notifications.alert.proofDetail'),
       })
@@ -567,13 +735,18 @@ export async function fetchAlerts(
   async function backupSection(): Promise<AppAlert[]> {
     const section: AppAlert[] = []
     if (!isOwner) return section
-    const { data, error } = await supa
-      .from('teacher_settings')
-      .select('last_export_at')
-      .eq('teacher_id', teacherId)
-      .maybeSingle()
-    if (error) throw error
-    const last = data?.last_export_at
+    let last: string | null | undefined
+    if (payload) {
+      last = payload.last_export_at
+    } else {
+      const { data, error } = await supa
+        .from('teacher_settings')
+        .select('last_export_at')
+        .eq('teacher_id', teacherId)
+        .maybeSingle()
+      if (error) throw error
+      last = data?.last_export_at
+    }
     const due = !last || Date.now() - new Date(last).getTime() >= 30 * 24 * 60 * 60 * 1000
     if (due) {
       // silent (R-8): معلومة P3 لا ترفع شارة الجرس
