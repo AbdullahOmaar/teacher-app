@@ -45,6 +45,7 @@ class AppTextField extends StatelessWidget {
     this.onChanged,
     this.maxLines = 1,
     this.enabled = true,
+    this.obscureText = false,
     super.key,
   });
 
@@ -57,6 +58,9 @@ class AppTextField extends StatelessWidget {
   final int maxLines;
   final bool enabled;
 
+  /// إخفاء النص (كلمات السر) — `obscureText` في `TextField`.
+  final bool obscureText;
+
   @override
   Widget build(BuildContext context) {
     return AppField(
@@ -68,6 +72,7 @@ class AppTextField extends StatelessWidget {
         onChanged: onChanged,
         maxLines: maxLines,
         enabled: enabled,
+        obscureText: obscureText,
         decoration: InputDecoration(hintText: hint),
       ),
     );
