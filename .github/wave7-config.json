@@ -1,6 +1,6 @@
 {
-  "pr_number": 153,
-  "branch": "feat/3a957-centre-picker",
-  "old_head": "37e48970b5ed5cc39ae863a06bf811cb9fa2ebe0",
-  "base_sha": "c1a465b4e17929a78f27282abe0bc5b51e223cad"
+  "pr_number": 121,
+  "branch": "fix/input-normalization-1128",
+  "old_head": "42eb9826071aa165c7c4b27b0df83e21e06c7876",
+  "base_sha": "bae0eb99ea56e8282dfe3fe36089edcaef3ccb15"
 }
