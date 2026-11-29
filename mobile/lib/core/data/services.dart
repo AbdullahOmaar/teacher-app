@@ -58,6 +58,15 @@ abstract class SupabaseService {
   /// رابط موقّع قصير لملف في bucket خاص (مثل صور إثباتات الدفع).
   Future<String> createSignedUrl(
       String bucket, String path, int expiresInSeconds,);
+
+  /// رفع بايتات ملف إلى bucket — بلا upsert (مسار موجود = خطأ يُحتمل
+  /// أن يُتسامح معه المتصل)؛ للإثباتات يولّد الخادم المسار عبر RPC.
+  Future<void> uploadBytes(
+    String bucket,
+    String path,
+    List<int> bytes,
+    String contentType,
+  );
 }
 
 /// Drift — الكاش + الطابور (§2-7).

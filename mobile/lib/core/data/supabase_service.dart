@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/supabase_error_mapper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -201,6 +203,24 @@ class SupabaseServiceImpl implements SupabaseService {
       return await client.storage
           .from(bucket)
           .createSignedUrl(path, expiresInSeconds);
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> uploadBytes(
+    String bucket,
+    String path,
+    List<int> bytes,
+    String contentType,
+  ) async {
+    try {
+      await client.storage.from(bucket).uploadBinary(
+            path,
+            Uint8List.fromList(bytes),
+            fileOptions: FileOptions(contentType: contentType, upsert: false),
+          );
     } catch (e) {
       throw mapSupabaseError(e);
     }

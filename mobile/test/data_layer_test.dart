@@ -92,11 +92,20 @@ class FakeSupabaseService implements SupabaseService {
     };
   }
 
+  /// التحديثات المسجَّلة (table, values, filters) — لفحص إبطال الروابط.
+  final List<
+      ({
+        String table,
+        Map<String, dynamic> values,
+        Map<String, Object> filters,
+      })> updates = [];
+
   @override
   Future<Map<String, dynamic>> updateRow(
       String table, Map<String, dynamic> values,
       {required Map<String, Object> filters,}) async {
     _maybeThrow();
+    updates.add((table: table, values: values, filters: filters));
     return {...values, 'id': filters['id']};
   }
 
@@ -105,18 +114,28 @@ class FakeSupabaseService implements SupabaseService {
           {required Map<String, Object> filters,}) async =>
       _maybeThrow();
 
+  /// نتائج RPC الجاهزة حسب الاسم (لاختبارات البوابات/الامتحانات).
+  final Map<String, Map<String, dynamic>> rpcResults = {};
+  final Map<String, List<Map<String, dynamic>>> rpcListResults = {};
+
+  /// خطأ يُرمى من uploadBytes فقط (لفحص تعويض فشل رفع الإثبات).
+  Object? uploadErrorToThrow;
+
   @override
   Future<Map<String, dynamic>?> rpc(
       String name, Map<String, dynamic> params,) async {
     _maybeThrow();
     rpcCalls.add((name: name, params: params));
-    return null;
+    return rpcResults[name];
   }
 
   @override
   Future<List<Map<String, dynamic>>> rpcList(
-          String name, Map<String, dynamic> params,) async =>
-      const [];
+      String name, Map<String, dynamic> params,) async {
+    _maybeThrow();
+    rpcCalls.add((name: name, params: params));
+    return rpcListResults[name] ?? const [];
+  }
 
   /// قيمة قياسية يرجعها rpcScalar في الاختبارات (مثل رقم إيصال).
   Object? scalarResult = '2026-0001';
@@ -135,6 +154,24 @@ class FakeSupabaseService implements SupabaseService {
       String bucket, String path, int expiresInSeconds,) async {
     _maybeThrow();
     return 'https://example.invalid/$bucket/$path';
+  }
+
+  /// آخر رفع مسجَّل (bucket, path, bytes, contentType) — لفحص الإثباتات.
+  ({String bucket, String path, List<int> bytes, String contentType})?
+      lastUpload;
+
+  @override
+  Future<void> uploadBytes(
+    String bucket,
+    String path,
+    List<int> bytes,
+    String contentType,
+  ) async {
+    _maybeThrow();
+    final uploadError = uploadErrorToThrow;
+    if (uploadError != null) throw uploadError;
+    lastUpload =
+        (bucket: bucket, path: path, bytes: bytes, contentType: contentType);
   }
 }
 
