@@ -3234,6 +3234,178 @@ def main():
                 check("0082 fixtures cleaned + demo state restored",
                       left and int(left[0]["st"]) == 0
                       and int(left[0]["gr"]) == 0, f"got {left}")
+        # ---------- BULK STUDENT IMPORT (0088 — عيب الأداء MR-D38 / 3A-948) ----------
+        # ⚠️ المهاجرة 0088 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود الدالة أولاً: إن
+        # غابت يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
+        # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: دالة import_students_bulk تستقبل الدفعة كلها (مقاطع 50
+        # صفاً من العميل) وتنفذها خادمياً صفاً صفاً عبر
+        # create_student_with_enrollments (0082) حرفياً — نفس الحراس
+        # (سعة/أرشفة/حد الخطة/كود مكرر) بلا منطق مكرر. صف فاشل يفشل
+        # وحده بعلامته ولا يوقف بقية الدفعة ولا يتراجع عنها (بلا تراجع
+        # جماعي). الحارس: المالك أو عضو can_manage_students فقط؛
+        # المجهول والمعلم الآخر ومساعد بلا مفتاح الإدارة كلهم مرفوضون.
+        # كل ما يُنشأ هنا يُلغى وينظَّف في finally؛ باقة الديمو نفسها
+        # لا تتغير إطلاقاً.
+        print("BULK STUDENT IMPORT (0088):")
+        fn_probe = sql(ref, "select count(*) as n from pg_proc "
+                            "where proname = 'import_students_bulk'")
+        if not fn_probe or int(fn_probe[0].get("n", 0)) == 0:
+            print("  SKIP 0088 live section — migration 0088 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            group_0088 = group_arch_0088 = None
+            try:
+                def bulk_student(name, code=None, group_id=None):
+                    return {"row_number": 1,
+                            "student": {"name": name, "grade": None,
+                                        "school": None, "phone": None,
+                                        "guardian_name": None,
+                                        "guardian_phone": None,
+                                        "level_note": None, "paused": False},
+                            "enrollments": ([{"group_id": group_id,
+                                              "price_override": None,
+                                              "prepaid_sessions": None}]
+                                            if group_id else []),
+                            "public_code": code}
+                probe_rows = [bulk_student("authz 0088 probe")]
+                probe_rows[0]["row_number"] = 1
+                rpc_body = {"p_teacher_id": demo_teacher, "p_rows": probe_rows}
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            body=rpc_body)
+                check("0088 anon cannot execute import_students_bulk",
+                      s in (401, 403), f"got {s}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=other_jwt,
+                            body=rpc_body)
+                check("0088 other teacher cannot execute import_students_bulk",
+                      s >= 400 and "forbidden" in json.dumps(b).lower(),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=asst_jwt,
+                            body=rpc_body)
+                check("0088 assistant without can_manage_students cannot execute",
+                      s >= 400 and "forbidden" in json.dumps(b).lower(),
+                      f"got {s} {str(b)[:120]}")
+                # مجموعة اختبار بسعة 1 للمسار السعيد ثم رفض الامتلاء.
+                s, b = rest(url, anon, "POST", "/rest/v1/groups",
+                            jwt=demo_jwt,
+                            body={"teacher_id": demo_teacher,
+                                  "name": "authz 0088 group",
+                                  "start_time": "16:30:00",
+                                  "capacity": 1})
+                check("0088 owner creates a capacity-1 test group",
+                      s in (200, 201) and isinstance(b, dict) and b.get("id"),
+                      f"got {s} {str(b)[:120]}")
+                group_0088 = b.get("id") if isinstance(b, dict) else None
+                # المسار السعيد: طالبان في نداء واحد — معهما الهوية والكود.
+                rows = [bulk_student("authz 0088 one", group_id=group_0088),
+                        bulk_student("authz 0088 two")]
+                rows[0]["row_number"] = 1
+                rows[1]["row_number"] = 2
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher, "p_rows": rows})
+                res = b.get("results") if isinstance(b, dict) else None
+                check("0088 owner bulk-creates 2 students in one call",
+                      s == 200 and isinstance(res, list) and len(res) == 2
+                      and all(r.get("ok") for r in res)
+                      and all(r.get("student_id") and r.get("public_code")
+                              for r in res),
+                      f"got {s} {str(b)[:160]}")
+                # المجموعة الآن ممتلئة (سعة 1): صف ممتلئ يفشل وحده
+                # وصف سليم في النداء نفسه ينجح — بلا طالب يتيم.
+                rows = [bulk_student("authz 0088 full", group_id=group_0088),
+                        bulk_student("authz 0088 spare")]
+                rows[0]["row_number"] = 1
+                rows[1]["row_number"] = 2
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher, "p_rows": rows})
+                res = b.get("results") if isinstance(b, dict) else None
+                check("0088 full-group row fails alone while the other succeeds",
+                      s == 200 and isinstance(res, list) and len(res) == 2
+                      and res[0].get("ok") is False
+                      and "group_full" in str(res[0].get("error", ""))
+                      and res[1].get("ok") is True,
+                      f"got {s} {str(b)[:160]}")
+                orphan = sql(ref, "select count(*) as n from students "
+                                  f"where teacher_id = '{demo_teacher}' "
+                                  "and name = 'authz 0088 full'")
+                check("0088 full-group rejection leaves no orphan student row",
+                      orphan and int(orphan[0].get("n", 1)) == 0, f"got {orphan}")
+                # مجموعة مؤرشفة: صفها يفشل وحده بعلامة الأرشفة.
+                s, b = rest(url, anon, "POST", "/rest/v1/groups",
+                            jwt=demo_jwt,
+                            body={"teacher_id": demo_teacher,
+                                  "name": "authz 0088 archived",
+                                  "start_time": "16:30:00"})
+                check("0088 owner creates a test group to archive",
+                      s in (200, 201) and isinstance(b, dict) and b.get("id"),
+                      f"got {s} {str(b)[:120]}")
+                group_arch_0088 = b.get("id") if isinstance(b, dict) else None
+                sql(ref, "update groups set archived_at = now() "
+                         f"where id = '{group_arch_0088}'")
+                rows = [bulk_student("authz 0088 arch", group_id=group_arch_0088)]
+                rows[0]["row_number"] = 1
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher, "p_rows": rows})
+                res = b.get("results") if isinstance(b, dict) else None
+                check("0088 archived-group row fails alone with the archive marker",
+                      s == 200 and isinstance(res, list) and len(res) == 1
+                      and res[0].get("ok") is False
+                      and "group_archived" in str(res[0].get("error", "")),
+                      f"got {s} {str(b)[:160]}")
+                # كود مكرر: الصف الثاني بالكود نفسه يفشل وحده.
+                rows = [bulk_student("authz 0088 dup-one", code="AUTHZ88DUP")]
+                rows[0]["row_number"] = 1
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher, "p_rows": rows})
+                res = b.get("results") if isinstance(b, dict) else None
+                check("0088 first use of a public code succeeds",
+                      s == 200 and isinstance(res, list) and res
+                      and res[0].get("ok") is True,
+                      f"got {s} {str(b)[:160]}")
+                rows = [bulk_student("authz 0088 dup-two", code="AUTHZ88DUP")]
+                rows[0]["row_number"] = 1
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher, "p_rows": rows})
+                res = b.get("results") if isinstance(b, dict) else None
+                check("0088 duplicate-code row fails alone with the duplicate marker",
+                      s == 200 and isinstance(res, list) and len(res) == 1
+                      and res[0].get("ok") is False
+                      and "duplicate_code" in str(res[0].get("error", "")),
+                      f"got {s} {str(b)[:160]}")
+            finally:
+                sql(ref, "delete from students "
+                         f"where teacher_id = '{demo_teacher}' "
+                         "and name like 'authz 0088%'")
+                for gid in (group_0088, group_arch_0088):
+                    if gid:
+                        sql(ref, f"delete from groups where id = '{gid}'")
+                left = sql(ref, "select (select count(*) from students "
+                                f"where teacher_id = '{demo_teacher}' "
+                                "and name like 'authz 0088%') as st, "
+                                "(select count(*) from groups "
+                                f"where teacher_id = '{demo_teacher}' "
+                                "and name like 'authz 0088%') as gr")
+                check("0088 fixtures cleaned + demo state restored",
+                      left and int(left[0]["st"]) == 0
+                      and int(left[0]["gr"]) == 0, f"got {left}")
         # ---------- ANNOUNCEMENTS + TICKETS (0065 — T17/T23 الخطوة 8) ----------
         # ⚠️ المهاجرة 0065 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
         # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند

@@ -8,6 +8,7 @@ import { checkUsageLimit } from '../platform-admin/usage'
 import type {
   EnrollmentInput,
   EnrollmentRow,
+  Json,
   StudentInput,
   StudentRow,
 } from '../../types/database'
@@ -240,12 +241,180 @@ export async function createStudentWithEnrollments(
   throw mapCreateStudentWithEnrollmentsError(error)
 }
 
+/** حجم دفعة الاستيراد الجماعي للنداء الواحد (0088): 200 طالب = 4 نداءات. */
+export const IMPORT_BULK_CHUNK_SIZE = 50
+
+/** صف واحد في دفعة الاستيراد الجماعي — نفس حمولة 0082 للصف الواحد. */
+export interface BulkImportRow {
+  rowNumber: number
+  student: StudentInput
+  enrollments: AtomicEnrollmentInput[]
+  publicCode?: string | null
+}
+
+/** نتيجة صف واحد من دالة 0088 — error علامة (marker) لا رسالة عرض. */
+export interface BulkImportRowResult {
+  row_number: number
+  ok: boolean
+  student_id: string | null
+  public_code: string | null
+  error: string | null
+}
+
+/**
+ * ترجمة علامة خطأ صف في الاستيراد الجماعي لرسالة عربية — نفس مفردات
+ * 0082 (group_full/group_archived/الهواتف/الاسم) + علامتا الدفعة
+ * (duplicate_code/limit_reached). رسالة عربية جاهزة من مسار الرجوع
+ * القديم تمرّ كما هي (لا تبدأ بأي علامة ASCII معروفة).
+ */
+export function mapBulkImportRowError(error: string | null, code?: string | null): string | null {
+  if (error == null || error === '') return null
+  if (error === 'duplicate_code') return t('students.impReasonCodeExists', { code: code ?? '' })
+  if (error.includes('limit_reached')) return t('settings.usageLimitStudentsReached')
+  if (/^(group_full|group_archived|invalid |forbidden|too_many_rows)/.test(error)) {
+    return mapCreateStudentWithEnrollmentsError({ message: error }).message
+  }
+  return error
+}
+
+function bulkRowPayload(row: BulkImportRow): Json {
+  return {
+    row_number: row.rowNumber,
+    student: {
+      name: row.student.name,
+      grade: row.student.grade,
+      school: row.student.school,
+      phone: row.student.phone,
+      guardian_name: row.student.guardian_name,
+      guardian_phone: row.student.guardian_phone,
+      level_note: row.student.level_note,
+      paused: row.student.paused,
+    },
+    enrollments: row.enrollments.map((e) => ({
+      group_id: e.group_id,
+      price_override: e.price_override,
+      prepaid_sessions: e.prepaid_sessions,
+    })),
+    public_code: row.publicCode ?? null,
+  }
+}
+
+function parseBulkResults(data: unknown): BulkImportRowResult[] {
+  if (typeof data !== 'object' || data === null) throw new Error(t('students.importErrorFallback'))
+  const results = (data as Record<string, unknown>).results
+  if (!Array.isArray(results)) throw new Error(t('students.importErrorFallback'))
+  return results.map((r) => {
+    const row = r as Record<string, unknown>
+    return {
+      row_number: typeof row.row_number === 'number' ? row.row_number : 0,
+      ok: row.ok === true,
+      student_id: typeof row.student_id === 'string' ? row.student_id : null,
+      public_code: typeof row.public_code === 'string' ? row.public_code : null,
+      error: typeof row.error === 'string' ? row.error : null,
+    }
+  })
+}
+
+/**
+ * استيراد جماعي عبر دالة 0088 (MR-D38): الدفعة كلها في نداءات RPC
+ * مقطّعة 50 صفاً — 200 طالب = 4 طلبات بدل ≈1800 في المسار القديم
+ * (أو 400 مع 0082 مطبّقة: فحص حد + RPC لكل طالب). قبل تطبيق 0088
+ * ترجع الدالة غائبة (PGRST202) فيُستخدم مسار الرجوع القديم صفاً صفاً
+ * (نفس سلوك اليوم تماماً) حتى تُطبَّق المهاجرة؛ بعدها المسار الجماعي
+ * كاملاً. الدالة كلية: كل صف مدخل له نتيجة واحدة في المخرجات مهما
+ * حدث — فشل نداء مقطّع يحوَّل لصفوف فاشلة برسالة الخطأ نفسها (لا
+ * رمي استثناء يضيّع محاسبة الصفوف).
+ */
+export async function importStudentsBulk(
+  teacherId: string,
+  rows: BulkImportRow[],
+): Promise<BulkImportRowResult[]> {
+  if (rows.length === 0) return []
+  const out: BulkImportRowResult[] = []
+  const failedChunk = (chunk: BulkImportRow[], message: string): void => {
+    for (const r of chunk) {
+      out.push({
+        row_number: r.rowNumber,
+        ok: false,
+        student_id: null,
+        public_code: null,
+        error: message,
+      })
+    }
+  }
+  for (let i = 0; i < rows.length; i += IMPORT_BULK_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + IMPORT_BULK_CHUNK_SIZE)
+    let res: { data: unknown; error: unknown }
+    try {
+      res = await db().rpc('import_students_bulk', {
+        p_teacher_id: teacherId,
+        p_rows: chunk.map(bulkRowPayload),
+      })
+    } catch (err) {
+      // فشل نقل (شبكة) — الصفوف غير محسومة: فاشلة بالرسالة، ويكمل
+      // المقطع التالي (قد ينجح إن كان العطل عابراً).
+      failedChunk(chunk, err instanceof Error ? err.message : t('students.impApiAddFailed'))
+      continue
+    }
+    if (res.error) {
+      // 0088 غائبة — قبل إنشاء أي صف (المقطع الأول حتماً) — الرجوع
+      // القديم للدفعة كلها.
+      if (i === 0 && isMissingRpcFunction(res.error as { code?: string; message?: string })) {
+        return importStudentsBulkLegacy(teacherId, rows)
+      }
+      const message =
+        res.error instanceof Error
+          ? res.error.message
+          : typeof (res.error as { message?: unknown } | null)?.message === 'string'
+            ? (res.error as { message: string }).message
+            : t('students.importErrorFallback')
+      failedChunk(chunk, message)
+      continue
+    }
+    try {
+      out.push(...parseBulkResults(res.data))
+    } catch {
+      // ردّ مشوّه — مصير المقطع مجهول: فاشل برسالة عامة، ويكمل الباقي.
+      failedChunk(chunk, t('students.importErrorFallback'))
+    }
+  }
+  return out
+}
+
+/** مسار الرجوع (0088 غائبة): صفاً صفاً كما اليوم — نفس النتائج. */
+async function importStudentsBulkLegacy(
+  teacherId: string,
+  rows: BulkImportRow[],
+): Promise<BulkImportRowResult[]> {
+  const out: BulkImportRowResult[] = []
+  for (const r of rows) {
+    try {
+      const created = await createStudentWithEnrollments(teacherId, r.student, r.enrollments, r.publicCode)
+      out.push({
+        row_number: r.rowNumber,
+        ok: true,
+        student_id: created.id,
+        public_code: created.public_code,
+        error: null,
+      })
+    } catch (err) {
+      out.push({
+        row_number: r.rowNumber,
+        ok: false,
+        student_id: null,
+        public_code: null,
+        error: err instanceof Error ? err.message : t('students.impApiAddFailed'),
+      })
+    }
+  }
+  return out
+}
+
 /**
  * إنشاء طالب بكود عام صريح (الاستيراد ذهاباً وإياباً): نفس تحقق
  * createStudent، والتريجر يحترم الكود الممرَّر ولا يولّد غيره إلا عند
  * الفراغ — حتى يتوافق التصدير ثم الاستيراد بلا فقدان أكواد.
- */
-export async function createStudentWithPublicCode(
+ */export async function createStudentWithPublicCode(
   teacherId: string,
   input: StudentInput,
   code: string,
