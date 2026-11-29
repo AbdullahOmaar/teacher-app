@@ -117,6 +117,25 @@ class FakeSupabaseService implements SupabaseService {
   Future<List<Map<String, dynamic>>> rpcList(
           String name, Map<String, dynamic> params,) async =>
       const [];
+
+  /// قيمة قياسية يرجعها rpcScalar في الاختبارات (مثل رقم إيصال).
+  Object? scalarResult = '2026-0001';
+
+  @override
+  Future<T?> rpcScalar<T>(String name, Map<String, dynamic> params) async {
+    _maybeThrow();
+    rpcCalls.add((name: name, params: params));
+    final result = scalarResult;
+    if (result is T) return result;
+    return null;
+  }
+
+  @override
+  Future<String> createSignedUrl(
+      String bucket, String path, int expiresInSeconds,) async {
+    _maybeThrow();
+    return 'https://example.invalid/$bucket/$path';
+  }
 }
 
 Map<String, dynamic> studentRow({String id = 's1', bool? paused}) => {

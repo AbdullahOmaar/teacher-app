@@ -182,4 +182,27 @@ class SupabaseServiceImpl implements SupabaseService {
       throw mapSupabaseError(e);
     }
   }
+
+  @override
+  Future<T?> rpcScalar<T>(String name, Map<String, dynamic> params) async {
+    try {
+      final result = await client.rpc<dynamic>(name, params: params);
+      if (result is T) return result;
+      return null;
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<String> createSignedUrl(
+      String bucket, String path, int expiresInSeconds,) async {
+    try {
+      return await client.storage
+          .from(bucket)
+          .createSignedUrl(path, expiresInSeconds);
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
 }
