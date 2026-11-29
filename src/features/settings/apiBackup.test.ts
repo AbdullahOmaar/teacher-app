@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseBackupJson } from './apiBackup'
+import { orderPaymentsForRestore, parseBackupJson } from './apiBackup'
 
 /** نسخة صالحة دنيا: صيغة + إصدار + قسم واحد بصف واحد */
 const validBackup = (data: Record<string, unknown>) =>
@@ -94,5 +94,38 @@ describe('parseBackupJson — التحقق من بنية النسخة قبل أ�
 
   it('teacher_settings ليست كائناً = مرفوضة', () => {
     expect(parseBackupJson(validBackup({ teacher_settings: [] })).ok).toBe(false)
+  })
+})
+
+describe('orderPaymentsForRestore — ترتيب الدفعات للاستيراد (0089)', () => {
+  it('العكسية بعد أصليتها حتى لو جاءت قبلها في النسخة', () => {
+    const rows = [
+      { id: 'rev-1', amount: -100, reverses_payment_id: 'orig-1' },
+      { id: 'orig-1', amount: 100, reverses_payment_id: null },
+    ]
+    const ordered = orderPaymentsForRestore(rows)
+    expect(ordered.map((r) => r.id)).toEqual(['orig-1', 'rev-1'])
+  })
+
+  it('الترتيب مستقر داخل كل فئة (الأصليات بترتيبها والعكسيات بترتيبها)', () => {
+    const rows = [
+      { id: 'rev-b', amount: -50, reverses_payment_id: 'orig-b' },
+      { id: 'orig-a', amount: 100, reverses_payment_id: null },
+      { id: 'rev-a', amount: -100, reverses_payment_id: 'orig-a' },
+      { id: 'orig-b', amount: 50, reverses_payment_id: null },
+    ]
+    const ordered = orderPaymentsForRestore(rows)
+    expect(ordered.map((r) => r.id)).toEqual(['orig-a', 'orig-b', 'rev-b', 'rev-a'])
+  })
+
+  it('بلا عكسيات = نفس الترتيب، ولا يعدّل المصفوفة الأصلية', () => {
+    const rows = [
+      { id: 'p1', amount: 100, reverses_payment_id: null },
+      { id: 'p2', amount: 200, reverses_payment_id: null },
+    ]
+    const ordered = orderPaymentsForRestore(rows)
+    expect(ordered.map((r) => r.id)).toEqual(['p1', 'p2'])
+    expect(ordered).not.toBe(rows)
+    expect(rows.map((r) => r.id)).toEqual(['p1', 'p2'])
   })
 })
