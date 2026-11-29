@@ -50,6 +50,14 @@ abstract class SupabaseService {
   Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params);
   Future<List<Map<String, dynamic>>> rpcList(
       String name, Map<String, dynamic> params,);
+
+  /// RPC يعيد قيمة قياسية واحدة (مثل next_receipt_no — نص الإيصال) —
+  /// rpc العادي يعيد صفًا فقط فيعيد null للقيم القياسية.
+  Future<T?> rpcScalar<T>(String name, Map<String, dynamic> params);
+
+  /// رابط موقّع قصير لملف في bucket خاص (مثل صور إثباتات الدفع).
+  Future<String> createSignedUrl(
+      String bucket, String path, int expiresInSeconds,);
 }
 
 /// Drift — الكاش + الطابور (§2-7).

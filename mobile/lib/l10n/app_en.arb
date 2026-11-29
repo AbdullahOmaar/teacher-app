@@ -1116,6 +1116,7 @@
   "invoices_api_discount_desc": "Discount ({note})",
   "invoices_api_discount_fallback": "Special discount",
   "invoices_api_error_payment_amount": "The payment amount must be greater than zero",
+  "invoices_api_error_payment_exceeds_balance": "The payment amount exceeds the remaining balance on the invoice (remaining {balance} EGP)",
   "invoices_api_receipt_label": "Receipt {receiptNo}",
   "invoices_api_error_adjustment_reason": "The adjustment reason is required",
   "invoices_api_adjustment_desc": "Session adjustment {date}",
@@ -6811,6 +6812,14 @@
   },
   "@invoices_api_error_payment_amount": {
     "description": "مصدر الويب: invoices.apiErrorPaymentAmount"
+  },
+  "@invoices_api_error_payment_exceeds_balance": {
+    "description": "مصدر الويب: invoices.apiErrorPaymentExceedsBalance",
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      }
+    }
   },
   "@invoices_api_receipt_label": {
     "description": "مصدر الويب: invoices.apiReceiptLabel",

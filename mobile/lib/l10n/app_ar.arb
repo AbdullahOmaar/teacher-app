@@ -1116,6 +1116,7 @@
   "invoices_api_discount_desc": "خصم ({note})",
   "invoices_api_discount_fallback": "خصم خاص",
   "invoices_api_error_payment_amount": "مبلغ الدفعة لازم يكون أكبر من صفر",
+  "invoices_api_error_payment_exceeds_balance": "مبلغ الدفعة أكبر من المتبقي على الفاتورة (المتبقي {balance} ج)",
   "invoices_api_receipt_label": "إيصال {receiptNo}",
   "invoices_api_error_adjustment_reason": "سبب التسوية إلزامي",
   "invoices_api_adjustment_desc": "تسوية حصة {date}",
@@ -6811,6 +6812,14 @@
   },
   "@invoices_api_error_payment_amount": {
     "description": "مصدر الويب: invoices.apiErrorPaymentAmount"
+  },
+  "@invoices_api_error_payment_exceeds_balance": {
+    "description": "مصدر الويب: invoices.apiErrorPaymentExceedsBalance",
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      }
+    }
   },
   "@invoices_api_receipt_label": {
     "description": "مصدر الويب: invoices.apiReceiptLabel",

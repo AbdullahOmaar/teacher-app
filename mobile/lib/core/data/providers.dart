@@ -15,6 +15,12 @@ import 'package:mister/features/attendance/data/attendance_repository.dart';
 import 'package:mister/features/attendance/data/attendance_repository_impl.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
 import 'package:mister/features/auth/data/teacher_repository_impl.dart';
+import 'package:mister/features/finance/data/invoices_repository.dart';
+import 'package:mister/features/finance/data/invoices_repository_impl.dart';
+import 'package:mister/features/finance/data/money_repository.dart';
+import 'package:mister/features/finance/data/money_repository_impl.dart';
+import 'package:mister/features/finance/data/payment_proofs_repository.dart';
+import 'package:mister/features/finance/data/payment_proofs_repository_impl.dart';
 import 'package:mister/features/groups/data/groups_repository.dart';
 import 'package:mister/features/groups/data/groups_repository_impl.dart';
 import 'package:mister/features/home/data/home_repository.dart';
@@ -45,6 +51,22 @@ final groupsRepositoryProvider = Provider<GroupsRepository>(
 
 final scheduleRepositoryProvider = Provider<ScheduleRepository>(
   (ref) => ScheduleRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// F2-T1 — المالية (خط أ): فواتير + إثباتات + فلوس.
+final invoicesRepositoryProvider = Provider<InvoicesRepository>(
+  (ref) => InvoicesRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+final paymentProofsRepositoryProvider = Provider<PaymentProofsRepository>(
+  (ref) => PaymentProofsRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    ref.watch(invoicesRepositoryProvider),
+  ),
+);
+
+final moneyRepositoryProvider = Provider<MoneyRepository>(
+  (ref) => MoneyRepositoryImpl(ref.watch(supabaseServiceProvider)),
 );
 
 final homeRepositoryProvider = Provider<HomeRepository>(
