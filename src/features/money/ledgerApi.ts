@@ -52,6 +52,19 @@ const SUPPLIER_COLS = 'id, teacher_id, name, phone, note, created_at, updated_at
 const PURCHASE_COLS = 'id, teacher_id, supplier_id, purchase_date, note, created_at, updated_at'
 const SALE_COLS =
   'id, teacher_id, student_id, buyer_name, sale_date, amount_paid, note, created_at, updated_at'
+// PR-09 (P-27): أعمدة صريحة بدل select('*') — العقد مكتوب فلا تتسرب
+// أعمدة مخطط جديدة للعميل بصمت، وPostgREST يتحقق من الأسماء طلباً.
+const PURCHASE_BALANCE_COLS =
+  'purchase_id, teacher_id, supplier_id, purchase_date, total, paid, remaining'
+const SALE_BALANCE_COLS = 'sale_id, teacher_id, student_id, sale_date, total, paid, remaining'
+const PURCHASE_LINE_COLS =
+  'id, teacher_id, purchase_id, description, quantity, unit_price, created_at'
+const PURCHASE_PAYMENT_COLS =
+  'id, teacher_id, purchase_id, amount, method, paid_on, note, created_at'
+const SALE_LINE_COLS = 'id, teacher_id, sale_id, description, quantity, unit_price, created_at'
+const SUPPLIER_PAYABLE_COLS = 'teacher_id, supplier_id, purchases_count, total, paid, remaining'
+const MONTHLY_FINANCE_COLS =
+  'teacher_id, month, tuition_collected, sales_total, sales_collected, purchases_total, purchases_paid, expenses, net_cash'
 
 function toBalance(row: PurchaseBalanceRow | SaleBalanceRow | undefined, fallbackTotal = 0): Balance {
   if (!row) return balanceOf(fallbackTotal, 0)
@@ -117,7 +130,7 @@ export async function fetchPurchases(teacherId: string): Promise<PurchaseListIte
       .eq('teacher_id', teacherId)
       .order('purchase_date', { ascending: false })
       .order('created_at', { ascending: false }),
-    client.from('purchase_balances').select('*').eq('teacher_id', teacherId),
+    client.from('purchase_balances').select(PURCHASE_BALANCE_COLS).eq('teacher_id', teacherId),
   ])
   if (purchasesRes.error) throw friendlyDbError(purchasesRes.error, t('money.ledgerLoadError'))
   if (balancesRes.error) throw friendlyDbError(balancesRes.error, t('money.ledgerLoadError'))
@@ -138,16 +151,16 @@ export async function fetchPurchaseDetail(purchaseId: string): Promise<PurchaseD
     client.from('purchases').select(PURCHASE_COLS).eq('id', purchaseId).single(),
     client
       .from('purchase_lines')
-      .select('*')
+      .select(PURCHASE_LINE_COLS)
       .eq('purchase_id', purchaseId)
       .order('created_at'),
     client
       .from('purchase_payments')
-      .select('*')
+      .select(PURCHASE_PAYMENT_COLS)
       .eq('purchase_id', purchaseId)
       .order('paid_on', { ascending: false })
       .order('created_at', { ascending: false }),
-    client.from('purchase_balances').select('*').eq('purchase_id', purchaseId).single(),
+    client.from('purchase_balances').select(PURCHASE_BALANCE_COLS).eq('purchase_id', purchaseId).single(),
   ])
   if (purchaseRes.error) throw friendlyDbError(purchaseRes.error, t('money.ledgerLoadError'))
   if (linesRes.error) throw friendlyDbError(linesRes.error, t('money.ledgerLoadError'))
@@ -223,7 +236,7 @@ export async function fetchSales(teacherId: string): Promise<SaleListItem[]> {
       .eq('teacher_id', teacherId)
       .order('sale_date', { ascending: false })
       .order('created_at', { ascending: false }),
-    client.from('sale_balances').select('*').eq('teacher_id', teacherId),
+    client.from('sale_balances').select(SALE_BALANCE_COLS).eq('teacher_id', teacherId),
   ])
   if (salesRes.error) throw friendlyDbError(salesRes.error, t('money.ledgerLoadError'))
   if (balancesRes.error) throw friendlyDbError(balancesRes.error, t('money.ledgerLoadError'))
@@ -242,7 +255,7 @@ export async function fetchSales(teacherId: string): Promise<SaleListItem[]> {
 export async function fetchSaleLines(saleId: string): Promise<SaleLineRow[]> {
   const { data, error } = await db()
     .from('sale_lines')
-    .select('*')
+    .select(SALE_LINE_COLS)
     .eq('sale_id', saleId)
     .order('created_at')
   if (error) throw friendlyDbError(error, t('money.ledgerLoadError'))
@@ -294,7 +307,7 @@ export async function deleteSale(saleId: string): Promise<void> {
 export async function fetchSupplierPayables(teacherId: string): Promise<SupplierPayableRow[]> {
   const { data, error } = await db()
     .from('supplier_payables')
-    .select('*')
+    .select(SUPPLIER_PAYABLE_COLS)
     .eq('teacher_id', teacherId)
     .order('remaining', { ascending: false })
   if (error) throw friendlyDbError(error, t('money.ledgerLoadError'))
@@ -306,7 +319,7 @@ export async function fetchMonthlyCentreFinance(
 ): Promise<MonthlyCentreFinanceRow[]> {
   const { data, error } = await db()
     .from('monthly_centre_finance')
-    .select('*')
+    .select(MONTHLY_FINANCE_COLS)
     .eq('teacher_id', teacherId)
     .order('month', { ascending: false })
   if (error) throw friendlyDbError(error, t('money.ledgerLoadError'))
