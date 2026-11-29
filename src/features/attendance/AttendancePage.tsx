@@ -464,6 +464,15 @@ export function AttendancePage() {
         paramMissing={Boolean(paramSessionId && paramQ.isSuccess && !paramQ.data)}
         pending={pickerPending}
         error={pickerError}
+        onRetry={() => {
+          // إعادة موجّهة لسلسلة المنتقي نفسها (نمط PAT-1): نعيد جلب
+          // الاستعلامات الفاشلة فقط — نجاح التوليد يفتح قراءة اليوم
+          // تلقائياً (dayQ معطّلة حتى genQ.isSuccess)
+          if (groupsQ.error) void groupsQ.refetch()
+          if (genQ.error) void genQ.refetch()
+          if (dayQ.error) void dayQ.refetch()
+          if (paramQ.error) void paramQ.refetch()
+        }}
         groupsEmpty={groups.length === 0}
         daySessions={daySessions}
         selected={selected}

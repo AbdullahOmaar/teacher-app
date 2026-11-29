@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeftRight, CalendarDays, CalendarPlus, CalendarX2, ChevronDown, Undo2 } from 'lucide-react'
+import { ArrowLeftRight, CalendarDays, CalendarPlus, CalendarX2, ChevronDown, RotateCcw, Undo2 } from 'lucide-react'
 import { Card } from '../../../components/ui/Card'
 import { Button } from '../../../components/ui/Button'
 import { Chip } from '../../../components/ui/form'
@@ -25,6 +25,7 @@ export function SessionPickerCard({
   paramMissing,
   pending,
   error,
+  onRetry,
   groupsEmpty,
   daySessions,
   selected,
@@ -45,6 +46,8 @@ export function SessionPickerCard({
   paramMissing: boolean
   pending: boolean
   error: Error | null
+  /** إعادة تشغيل سلسلة جلب الحصص عند خطئها — اختياري للتوافق الخلفي */
+  onRetry?: () => void
   groupsEmpty: boolean
   daySessions: SessionWithGroup[]
   selected: SessionWithGroup | null
@@ -99,9 +102,20 @@ export function SessionPickerCard({
       {pending ? (
         <Skeleton className="h-[44px] mt-3" />
       ) : error ? (
-        <p className="text-bad-text text-[13.5px] mt-2 mb-0">
-          {error instanceof Error ? error.message : t('common.unknownError')}
-        </p>
+        <div className="mt-2">
+          <p className="text-bad-text text-[13.5px] mb-0">
+            {error instanceof Error ? error.message : t('common.unknownError')}
+          </p>
+          {/* حالة الخطأ كانت طريقاً مسدوداً (MR-D57): فشل عابر في سلسلة
+              (مجموعات ← توليد ← حصص اليوم) يترك المنتقي بلا مخرج غير
+              إعادة تحميل الصفحة — زر إعادة المحاولة يعيد تشغيل السلسلة */}
+          {onRetry && (
+            <Button size="sm" variant="soft" className="mt-2" onClick={onRetry}>
+              <RotateCcw size={16} />
+              {t('common.retry')}
+            </Button>
+          )}
+        </div>
       ) : groupsEmpty ? (
         <div className="mt-2">
           <EmptyState
