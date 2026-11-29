@@ -13,7 +13,9 @@ import type { TeacherSettingsRow } from '../../types/database'
 // ===========================================================================
 // حسابات دخول البوابات الحقيقية (3A-385 — هجرات 0040/0041/0042؛ إكمال
 // المهمة 20 — هجرة 0056: دخول الطالب برقم موبايله المسجل بديلاً عن
-// الكود، والـ claim يستهلك الرابط ويفتح جلسة فوراً).
+// الكود، والـ claim يستهلك الرابط ويفتح جلسة فوراً؛ 3A-957 — هجرة
+// 0099: تعدد المطابقات عبر السناتر صار قائمة اختيار سنتر يكملها
+// portal_login_choose بنفس الاعتماد بدل خطأ التوجيه).
 //
 // نموذج الأمان كما صُمم خادمياً ولا يضعفه العميل:
 // • كلمة السر لا تُهشّ إلا في القاعدة (bcrypt داخل RPC) — العميل
@@ -112,21 +114,107 @@ export function portalPasswordProblem(password: string): 'too-short' | 'too-long
 // جهة البوابة العامة — الدخول والجلسات (anon + RPC فقط)
 // ---------------------------------------------------------------------------
 
-/** دخول باسم مستخدم وكلمة سر ← جلسة جديدة. أخطاء الخادم العامة تُرجم في الواجهة */
-export async function portalLogin(username: string, password: string): Promise<PortalLoginResult> {
+/**
+ * اختيار سنتر واحد في حمولة 0099: بيانات عرض فقط (اسم المدرس كما
+ * يظهر في صفحته العامة + اسم الطالب عند هذا السنتر لحساب الطالب) —
+ * لا تحمل أي سر، ولا تظهر إلا بعد تحقق كلمة السر خادمياً من الحساب.
+ */
+export interface PortalLoginChoice {
+  account_id: string
+  teacher_id: string
+  teacher_name: string
+  role: PortalAccountRole
+  student_name: string | null
+}
+
+/**
+ * مآلات الدخول الثلاثة (0099): جلسة فورية (مطابقة واحدة — سلوك
+ * 0041/0056 كما هو)، أو قائمة سناتر للاختيار (أكثر من مطابقة بنفس
+ * الاعتماد)، أو خطأ عام برسالة الخادم. التمييز هنا — كدالة نقية —
+ * حتى لا يبني العميل جلسة من حمولة ناقصة ولا يبتلع قائمة الاختيار
+ * كأنها خطأ.
+ */
+export type LoginOutcome =
+  | { kind: 'session'; result: PortalLoginResult }
+  | { kind: 'choices'; choices: PortalLoginChoice[] }
+  | { kind: 'error'; message: string }
+
+function isPortalLoginChoice(v: unknown): v is PortalLoginChoice {
+  const c = v as Partial<PortalLoginChoice> | null
+  return Boolean(
+    c &&
+      typeof c === 'object' &&
+      typeof c.account_id === 'string' &&
+      c.account_id &&
+      typeof c.teacher_id === 'string' &&
+      c.teacher_id &&
+      typeof c.teacher_name === 'string' &&
+      (c.role === 'student' || c.role === 'guardian') &&
+      (c.student_name === null || typeof c.student_name === 'string'),
+  )
+}
+
+export function resolveLoginOutcome(res: unknown): LoginOutcome {
+  const r = res as
+    | (Partial<PortalLoginResult> & { error?: string; needs_choice?: boolean; choices?: unknown })
+    | null
+  if (r && typeof r === 'object' && typeof r.error === 'string') {
+    return { kind: 'error', message: r.error }
+  }
+  if (r && typeof r === 'object' && r.needs_choice === true) {
+    const choices = Array.isArray(r.choices) ? r.choices.filter(isPortalLoginChoice) : []
+    // الخادم لا يرسل الاختيار إلا عند تعدد المطابقات؛ قائمة أقصر من
+    // اثنين أو فاسدة الشكل = حمولة غير متوقعة — نرجع لخطأ التوجيه
+    // المصمم القديم بدل عرض مُنتقي ناقص.
+    if (choices.length < 2) return { kind: 'error', message: 'multiple accounts match' }
+    return { kind: 'choices', choices }
+  }
+  if (r && typeof r.session_token === 'string' && r.session_token) {
+    return { kind: 'session', result: r as PortalLoginResult }
+  }
+  return { kind: 'error', message: 'unexpected response' }
+}
+
+/**
+ * بدء الدخول باسم مستخدم وكلمة سر: جلسة فورية عند مطابقة واحدة، أو
+ * قائمة سناتر للاختيار عند تعدد المطابقات (0099). فشل الاعتماد يعود
+ * داخل النطاق {error} لا كاستثناء (0043 — حتى يصمد تحديث عدّاد
+ * المحاولات)؛ يُصنَّف هنا كمآل خطأ برسالة الخادم العامة حتى تتعامل
+ * الواجهة مع كل الفشل بشكل واحد.
+ */
+export async function portalLoginStart(
+  username: string,
+  password: string,
+): Promise<LoginOutcome> {
   const { data, error } = await db().rpc('portal_login', {
     p_username: username,
     p_password: password,
   })
   if (error) throw error
-  // فشل الاعتماد يعود داخل النطاق {error} لا كاستثناء (0043 — حتى
-  // يصمد تحديث عدّاد المحاولات)؛ نحوّله هنا لاستثناء بنفس الرسالة
-  // العامة حتى تتعامل الواجهة مع كل الفشل بشكل واحد.
-  const res = data as unknown as PortalLoginResult & { error?: string }
-  if (res && typeof res === 'object' && typeof res.error === 'string') {
-    throw new Error(res.error)
-  }
-  return res
+  return resolveLoginOutcome(data)
+}
+
+/**
+ * إكمال الدخول بعد اختيار السنتر: الخادم يعيد التحقق من نفس الاعتماد
+ * ويشترط أن يكون الحساب المختار ضمن المطابقات المتحقق منها (0099)،
+ * ثم يفتح جلسته بنفس عقد نجاح الدخول العادي. أي مآل غير الجلسة =
+ * استثناء برسالة الخادم العامة.
+ */
+export async function portalLoginChoose(
+  username: string,
+  password: string,
+  accountId: string,
+): Promise<PortalLoginResult> {
+  const { data, error } = await db().rpc('portal_login_choose', {
+    p_username: username,
+    p_password: password,
+    p_account_id: accountId,
+  })
+  if (error) throw error
+  const outcome = resolveLoginOutcome(data)
+  if (outcome.kind === 'session') return outcome.result
+  if (outcome.kind === 'choices') throw new Error('multiple accounts match')
+  throw new Error(outcome.message)
 }
 
 /** طلاب جلسة قائمة — لإعادة فتح البوابة على جهاز سجّل دخوله من قبل */

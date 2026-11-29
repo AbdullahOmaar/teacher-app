@@ -1301,6 +1301,137 @@ def main():
                 check("0056 fixtures cleaned",
                       left and int(left[0]["c"]) == 0, f"got {left}")
 
+        # ---------- PORTAL CENTRE PICKER (0099 — 3A-957) ----------
+        # ⚠️ المهاجرة 0099 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة**
+        # بعد بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود دالة إكمال
+        # الاختيار أولاً: إن غابت يطبع تخطياً موثقاً (لا فشل — الغياب
+        # هو الحالة المتوقعة حتى البوابة)، وبعد التطبيق يشتغل كاملاً
+        # تلقائياً في نفس التشغيلة: طالب واحد بحسابَي بوابة عند
+        # مدرسَين بنفس اسم الدخول وكلمة السر — الدخول يعرض السنترين
+        # بلا جلسة، والاختيار يفتح جلسة السنتر المختار وحده.
+        print("PORTAL CENTRE PICKER (0099):")
+        probe98 = sql(ref, "select count(*) as c from pg_proc "
+                           "where proname = 'portal_login_choose'")
+        if not probe98 or int(probe98[0]["c"]) == 0:
+            print("  SKIP 0099 live section — migration 0099 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            pw98 = secrets.token_urlsafe(12)
+            pw98_owner = secrets.token_urlsafe(18)
+            uid98 = None
+            t98 = None
+            stu98_b = None
+            try:
+                demo_name98 = sql(
+                    ref, f"select display_name from teachers "
+                         f"where id = '{demo_teacher}'")[0]["display_name"]
+
+                # حساب الطالب عند مدرس الديمو أولاً: مطابقة واحدة
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_account_upsert",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher, "p_role": "student",
+                                  "p_target_id": demo_student, "p_password": pw98})
+                acc98_a = b.get("account_id") if isinstance(b, dict) else None
+                check("0099: owner upserts the first-centre account",
+                      s == 200 and bool(acc98_a), f"got {s} {str(b)[:120]}")
+                uname98 = sql(
+                    ref, f"select username from portal_accounts "
+                         f"where id = '{acc98_a}'")[0]["username"]
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login",
+                            body={"p_username": uname98, "p_password": pw98})
+                check("0099: a single match still logs in directly (no picker)",
+                      s == 200 and isinstance(b, dict)
+                      and bool(b.get("session_token"))
+                      and b.get("teacher_id") == demo_teacher
+                      and not b.get("needs_choice"),
+                      f"got {s} {str(b)[:120]}")
+
+                # السنتر الثاني: مدرس وطالب وحساب بوابة بنفس الاعتماد
+                uid98 = create_user_sql(ref, "authz-957@teacher-app.test",
+                                        pw98_owner)
+                sql(ref, "insert into teachers (owner_user_id, display_name) "
+                         f"values ('{uid98}', 'Authz957 Centre')")
+                t98 = sql(ref, f"select id from teachers "
+                               f"where owner_user_id = '{uid98}'")[0]["id"]
+                jwt98, _ = sign_in(url, anon, "authz-957@teacher-app.test",
+                                   pw98_owner)
+                stu98_b = sql(ref, "insert into students (teacher_id, name) "
+                                   f"values ('{t98}', 'طالب السنترين') "
+                                   "returning id")[0]["id"]
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_account_upsert",
+                            jwt=jwt98,
+                            body={"p_teacher_id": t98, "p_role": "student",
+                                  "p_target_id": stu98_b, "p_password": pw98})
+                acc98_b = b.get("account_id") if isinstance(b, dict) else None
+                check("0099: second-centre owner upserts the twin account",
+                      s == 200 and bool(acc98_b), f"got {s} {str(b)[:120]}")
+                # نفس اسم الدخول حرفياً عند السنترين (هوية الطالب الواحد
+                # عند مدرسَين — توحيد الاختيار لا توحيد البيانات)
+                sql(ref, f"update portal_accounts set username = '{uname98}' "
+                         f"where id = '{acc98_b}'")
+
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login",
+                            body={"p_username": uname98, "p_password": pw98})
+                choices98 = b.get("choices") if isinstance(b, dict) else None
+                names98 = sorted(c.get("teacher_name") for c in choices98) \
+                    if isinstance(choices98, list) else []
+                check("0099: two matches return the centre picker, no session",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("needs_choice") is True
+                      and isinstance(choices98, list) and len(choices98) == 2
+                      and names98 == sorted([demo_name98, "Authz957 Centre"])
+                      and not b.get("session_token"),
+                      f"got {s} {str(b)[:200]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login_choose",
+                            body={"p_username": uname98, "p_password": pw98,
+                                  "p_account_id": "00000000-0000-0000-0000-"
+                                                  "000000000000"})
+                check("0099: choosing an account outside the matches is generic",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("error") == "invalid credentials"
+                      and not b.get("session_token"),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login_choose",
+                            body={"p_username": uname98,
+                                  "p_password": "definitely-wrong",
+                                  "p_account_id": acc98_b})
+                check("0099: choose re-verifies the password",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("error") == "invalid credentials"
+                      and not b.get("session_token"),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login_choose",
+                            body={"p_username": uname98, "p_password": pw98,
+                                  "p_account_id": acc98_b})
+                sess98 = b.get("session_token") if isinstance(b, dict) else None
+                check("0099: choosing the second centre opens ITS session",
+                      s == 200 and bool(sess98) and isinstance(b, dict)
+                      and b.get("teacher_id") == t98
+                      and b.get("student_id") == stu98_b,
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/student_portal_overview_by_token",
+                            body={"p_token": sess98})
+                check("0099: the chosen session opens the student overview",
+                      s == 200 and isinstance(b, dict) and "sections" in b,
+                      f"got {s}")
+            finally:
+                sql(ref, "delete from portal_accounts "
+                         f"where teacher_id = '{demo_teacher}'")
+                if t98 is not None:
+                    sql(ref, "delete from portal_accounts "
+                             f"where teacher_id = '{t98}'")
+                    sql(ref, f"delete from students where teacher_id = '{t98}'")
+                    sql(ref, f"delete from teachers where id = '{t98}'")
+                if uid98 is not None:
+                    sql(ref, f"delete from auth.users where id = '{uid98}'")
+                left = sql(ref, "select count(*) as c from portal_accounts "
+                                f"where teacher_id = '{demo_teacher}'")
+                check("0099 fixtures cleaned",
+                      left and int(left[0]["c"]) == 0, f"got {left}")
+
         # ---------- GUARDIAN NOTIFICATIONS LADDER (0050 — 3A-713) ----------
         # قناة داخل البوابة (غياب + فاتورة) + سلم البدائل بسجل تسليم لكل
         # محاولة + عزل الأولياء: وليّ لا يرى إشعارات طالب غير مرتبط به.
