@@ -36,11 +36,15 @@ String deleteAccountErrorMessage(AppLocalizations l10n, AppError error) {
 /// حوار حذف الحساب — التأكيد المزدوج الإلزامي (عقود §8-4):
 /// زر مسلّح ← كتابة بريد الحساب كاملاً + كلمة السر ← تأكيد نهائي.
 /// النصوص من مفاتيح ARB (ملحق v2.2)؛ وتلميح النسخة الاحتياطية
-/// بلا رابط (لا شاشة نسخ احتياطي بعد — عقد v2.2 بند 11).
+/// يربط لشاشة `/backup` (عقد v2.3 بند 8 — الرابط يُفعَّل عند بناء
+/// الشاشة).
 /// بعد النجاح: رسالة تأكيد + انتقال لصفحة الدخول (الجلسة مقطوعة
 /// خادميًا أصلاً — كما في `DeleteAccountCard.tsx`).
 class DeleteAccountDialog extends ConsumerStatefulWidget {
-  const DeleteAccountDialog({super.key});
+  const DeleteAccountDialog({this.onOpenBackup, super.key});
+
+  /// فتح شاشة النسخ الاحتياطي من تلميح النسخة (يغلق الحوار أولًا).
+  final VoidCallback? onOpenBackup;
 
   @override
   ConsumerState<DeleteAccountDialog> createState() =>
@@ -93,6 +97,14 @@ class _DeleteAccountDialogState
               Text(
                 l10n.settings_delete_account_backup_hint,
               ),
+              if (widget.onOpenBackup != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: widget.onOpenBackup,
+                    child: Text(l10n.settings_delete_account_backup_link),
+                  ),
+                ),
             ] else ...[
               Text(
                 l10n.settings_delete_account_armed_note,

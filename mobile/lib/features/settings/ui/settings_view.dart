@@ -129,8 +129,19 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   void _showDeleteDialog() {
     showDialog<void>(
       context: context,
-      builder: (context) => const DeleteAccountDialog(),
+      builder: (context) => DeleteAccountDialog(
+        onOpenBackup: _openBackupFromDeleteDialog,
+      ),
     );
+  }
+
+  /// من تلميح النسخة في حوار الحذف: إغلاق الحوار ثم فتح `/backup`
+  /// (الدفع في microtask حتى يكتمل إغلاق الحوار أولًا).
+  void _openBackupFromDeleteDialog() {
+    Navigator.of(context).pop();
+    Future.microtask(() {
+      if (mounted) context.push('/backup');
+    });
   }
 
   @override
@@ -423,6 +434,14 @@ class _SettingsContent extends ConsumerWidget {
           title: 'ملاحظاتك لفريق مستر',
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/feedback'),
+        ),
+        // F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): صف في
+        // الإعدادات (حيث يعيش تلميح النسخة) — لا صفحة «المزيد».
+        AppListRow(
+          leading: const Icon(Icons.backup_outlined),
+          title: l10n.settings_backup,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/backup'),
         ),
       ],
     );
