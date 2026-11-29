@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
@@ -34,9 +35,13 @@ List<Override> _fakeOverrides() => [
           .overrideWith((ref) async => FakeDatabase.teacherId),
     ];
 
-Widget _harness(Widget child, {required bool dark}) {
+Widget _harness(
+  Widget child, {
+  required bool dark,
+  List<Override> extraOverrides = const [],
+}) {
   return ProviderScope(
-    overrides: _fakeOverrides(),
+    overrides: [..._fakeOverrides(), ...extraOverrides],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
@@ -66,9 +71,12 @@ Future<void> _shot(
   required bool dark,
   required int settleMs,
   Finder? capture,
+  List<Override> extraOverrides = const [],
 }) async {
   _phoneSize(tester);
-  await tester.pumpWidget(_harness(screen, dark: dark));
+  await tester.pumpWidget(
+    _harness(screen, dark: dark, extraOverrides: extraOverrides),
+  );
   await tester.pump(Duration(milliseconds: settleMs));
   await tester.pump();
   await expectLater(
@@ -78,7 +86,14 @@ Future<void> _shot(
 }
 
 void main() {
+  // مرساة زمنية ثابتة للقطات (سبت 2026-11-28 18:30 — كسابقة تثبيت
+  // طوابع النشاط في F2-T2): بذور القاعدة الوهمية تُبنى عليها قبل أول
+  // وصول للمثيل، ولقطة الجدول تتجاوز nowProvider بها، فلا تتعفّن
+  // اللقطات الذهبية مع مرور الأسابيع.
+  final pinnedNow = DateTime(2026, 11, 28, 18, 30);
+
   setUpAll(() async {
+    FakeDatabase.nowFn = () => pinnedNow;
     // بيئة الاختبار لا تحمّل خطوط pubspec تلقائيًا — حمّل IBM Plex
     // Sans Arabic صراحة حتى تُرسَم الحروف العربية لا مربعات بديلة.
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -173,6 +188,8 @@ void main() {
         dark: dark,
         settleMs: 1100,
         capture: find.byType(ScheduleView),
+        // أسبوع مثبّت (الأحد 22 — السبت 28 نوفمبر 2026) لا أسبوع التشغيل.
+        extraOverrides: [nowProvider.overrideWithValue(() => pinnedNow)],
       );
     });
 

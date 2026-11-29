@@ -1,3 +1,4 @@
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,7 +60,7 @@ class ScheduleView extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final vm = ref.read(scheduleViewModelProvider.notifier);
     final locale = Localizations.localeOf(context).toString();
-    final today = DateTime.now();
+    final today = ref.read(nowProvider)();
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 88),
       children: [

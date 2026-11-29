@@ -4,7 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/router/app_shell.dart';
 import 'package:mister/core/router/placeholder_views.dart';
+import 'package:mister/features/activity/ui/activity_view.dart';
+import 'package:mister/features/atrisk/ui/atrisk_view.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
+import 'package:mister/features/grades/ui/assessment_detail_view.dart';
+import 'package:mister/features/grades/ui/grades_list_view.dart';
+import 'package:mister/features/homework/ui/homework_view.dart';
 import 'package:mister/features/groups/ui/group_members_view.dart';
 import 'package:mister/features/groups/ui/group_waitlist_view.dart';
 import 'package:mister/features/groups/ui/groups_list_view.dart';
@@ -104,6 +109,32 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/gallery',
       builder: (context, state) => const GalleryView(),
+    ),
+    // F2-T2 — التدريس الموسّع (عقود v2.0 §8-6): خارج القشرة،
+    // والدخول إليها من قسم «التدريس» في الرئيسية (لا تبويب خامس).
+    GoRoute(
+      path: '/homework',
+      builder: (context, state) => const HomeworkView(),
+    ),
+    GoRoute(
+      path: '/grades',
+      builder: (context, state) => const GradesListView(),
+      routes: [
+        GoRoute(
+          path: ':id',
+          builder: (context, state) => AssessmentDetailView(
+            assessmentId: state.pathParameters['id']!,
+          ),
+        ),
+      ],
+    ),
+    GoRoute(
+      path: '/at-risk',
+      builder: (context, state) => const AtRiskView(),
+    ),
+    GoRoute(
+      path: '/activity',
+      builder: (context, state) => const ActivityView(),
     ),
   ],
 );
