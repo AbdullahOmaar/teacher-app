@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../i18n'
-import { fmtScore, parseScoreRaw, passPctOf, pctOf, pctTone, scoreWaUrl, validateAssessmentFields, validateAssessmentInput, validateScoreEntries } from './api'
+import { fmtScore, parseScoreRaw, passPctOf, pctOf, pctTone, questionInputError, scoreWaUrl, updateQuestion, validateAssessmentFields, validateAssessmentInput, validateQuestionInput, validateScoreEntries } from './api'
 import type { RosterStudent } from '../attendance/api'
+import type { AssessmentQuestionRow, QuestionInput } from '../../types/database'
 
 describe('نسب الدرجات', () => {
   it('pctOf يقرب للنسبة الصحيحة، وnull عند نهاية صفرية', () => {
@@ -188,5 +189,132 @@ describe('validateAssessmentFields — خطأ كل حقل على حدة (MR-D24)
       maxError: null,
       passError: null,
     })
+  })
+})
+
+describe('validateQuestionInput — قواعد نموذج السؤال (3A-952)', () => {
+  it('سؤال صالح (mcq وessay) بلا أخطاء — ودرجة 0 صالحة', () => {
+    expect(validateQuestionInput({ text: 'ما عاصمة مصر؟', points: 2 })).toEqual({})
+    expect(validateQuestionInput({ text: 'اشرح الدرس', points: 0 })).toEqual({})
+  })
+  it('نص فارغ أو مسافات فقط = خطأ حقل النص', () => {
+    expect(validateQuestionInput({ text: '', points: 1 })).toEqual({
+      text: t('grades.builderTextRequired'),
+    })
+    expect(validateQuestionInput({ text: '   ', points: 1 })).toEqual({
+      text: t('grades.builderTextRequired'),
+    })
+  })
+  it('درجة سالبة أو NaN = خطأ حقل الدرجة', () => {
+    expect(validateQuestionInput({ text: 'س؟', points: -1 })).toEqual({
+      points: t('grades.builderPointsInvalid'),
+    })
+    expect(validateQuestionInput({ text: 'س؟', points: Number.NaN })).toEqual({
+      points: t('grades.builderPointsInvalid'),
+    })
+  })
+  it('خطآن معاً يُعادان معاً — كل حقل على حدة', () => {
+    expect(validateQuestionInput({ text: '', points: -1 })).toEqual({
+      text: t('grades.builderTextRequired'),
+      points: t('grades.builderPointsInvalid'),
+    })
+  })
+})
+
+describe('questionInputError — أول خطأ حقل', () => {
+  it('بلا أخطاء = null', () => {
+    expect(questionInputError({})).toBeNull()
+  })
+  it('النص يتقدّم على الدرجة', () => {
+    expect(questionInputError({ text: 'نص', points: 'درجة' })).toBe('نص')
+    expect(questionInputError({ points: 'درجة' })).toBe('درجة')
+  })
+})
+
+// --- تعديل سؤال في مكانه (3A-952): محاكاة سلسلة postgrest لـ update ---
+const h = vi.hoisted(() => ({
+  updateCalls: 0,
+  updatePayload: null as Record<string, unknown> | null,
+  updateRow: null as Record<string, unknown> | null,
+  updateError: null as unknown,
+  eqCalls: [] as Array<[string, unknown]>,
+}))
+
+vi.mock('../../lib/supabase', () => {
+  function chain() {
+    const c: Record<string, unknown> = {}
+    c.update = (payload: Record<string, unknown>) => {
+      h.updateCalls++
+      h.updatePayload = payload
+      return c
+    }
+    c.select = () => c
+    c.eq = (col: string, val: unknown) => {
+      h.eqCalls.push([col, val])
+      return c
+    }
+    c.single = async () => ({ data: h.updateRow, error: h.updateError })
+    return c
+  }
+  return { db: () => ({ from: () => chain() }) }
+})
+
+describe('updateQuestion — تعديل في مكانه (3A-952)', () => {
+  const row = (overrides: Partial<AssessmentQuestionRow> = {}): Record<string, unknown> => ({
+    id: 'q1',
+    teacher_id: 't1',
+    assessment_id: 'a1',
+    position: 2,
+    type: 'mcq',
+    text: 'نص جديد',
+    options: ['أ', 'ب', 'ج'],
+    correct_answer: 'ب',
+    points: 3,
+    created_at: '2026-11-01T00:00:00.000Z',
+    ...overrides,
+  })
+  const validInput: QuestionInput = {
+    type: 'mcq',
+    text: 'نص جديد',
+    options: ['أ', 'ب', 'ج'],
+    correct_answer: 'ب',
+    points: 3,
+  }
+
+  beforeEach(() => {
+    h.updateCalls = 0
+    h.updatePayload = null
+    h.updateRow = row()
+    h.updateError = null
+    h.eqCalls = []
+  })
+
+  it('يحدّث الصف نفسه: نفس الـ id والـ position، والحمولة هي المدخل فقط', async () => {
+    const out = await updateQuestion('t1', 'q1', validInput)
+    expect(out.id).toBe('q1')
+    expect(out.position).toBe(2)
+    expect(out.text).toBe('نص جديد')
+    expect(out.points).toBe(3)
+    expect(out.options).toEqual(['أ', 'ب', 'ج'])
+    // الحمولة لا تحمل id ولا position ولا teacher_id — لا حذف ولا إعادة إضافة
+    expect(h.updatePayload).toEqual(validInput)
+    expect(h.eqCalls).toContainEqual(['teacher_id', 't1'])
+    expect(h.eqCalls).toContainEqual(['id', 'q1'])
+  })
+
+  it('مدخل غير صالح يُرفض قبل أي استدعاء للقاعدة', async () => {
+    await expect(
+      updateQuestion('t1', 'q1', { ...validInput, text: '   ' }),
+    ).rejects.toThrow(t('grades.builderTextRequired'))
+    await expect(
+      updateQuestion('t1', 'q1', { ...validInput, points: -2 }),
+    ).rejects.toThrow(t('grades.builderPointsInvalid'))
+    expect(h.updateCalls).toBe(0)
+  })
+
+  it('خطأ القاعدة يُرمى (بلا ابتلاع صامت)', async () => {
+    h.updateError = { code: '42501', message: 'permission denied' }
+    await expect(updateQuestion('t1', 'q1', validInput)).rejects.toThrow()
+    expect(h.updateCalls).toBe(1)
   })
 })

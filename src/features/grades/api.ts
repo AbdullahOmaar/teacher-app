@@ -468,6 +468,32 @@ export async function fetchQuestions(
   return (data ?? []).map(toQuestion)
 }
 
+export interface QuestionFieldErrors {
+  text?: string
+  points?: string
+}
+
+/**
+ * تحقق نقي من سؤال قبل أي حفظ (3A-952): نفس قواعد نموذج الإضافة —
+ * النص إلزامي، والدرجة رقم ≥ 0. يعيد أخطاء كل حقل على حدة ليعرضها
+ * النموذج تحت حقلها (نمط passAboveMax في نموذج التقييم).
+ */
+export function validateQuestionInput(
+  input: Pick<QuestionInput, 'text' | 'points'>,
+): QuestionFieldErrors {
+  const errors: QuestionFieldErrors = {}
+  if (input.text.trim().length === 0) errors.text = t('grades.builderTextRequired')
+  if (!Number.isFinite(input.points) || input.points < 0) {
+    errors.points = t('grades.builderPointsInvalid')
+  }
+  return errors
+}
+
+/** أول خطأ حقل في مدخل السؤال — للرمي من طبقة الـ API (نمط validateAssessmentInput) */
+export function questionInputError(errors: QuestionFieldErrors): string | null {
+  return errors.text ?? errors.points ?? null
+}
+
 /** إضافة سؤال في نهاية قائمة التقييم (position = عدد الأسئلة الحالي) */
 export async function addQuestion(
   teacherId: string,
@@ -475,9 +501,37 @@ export async function addQuestion(
   input: QuestionInput,
   position: number,
 ): Promise<AssessmentQuestionRow> {
+  const invalid = questionInputError(validateQuestionInput(input))
+  if (invalid) throw new Error(invalid)
   const { data, error } = await db()
     .from('assessment_questions')
     .insert({ teacher_id: teacherId, assessment_id: assessmentId, position, ...input })
+    .select(QUESTION_COLS)
+    .single()
+  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  return toQuestion(data)
+}
+
+/**
+ * تعديل سؤال في مكانه (3A-952): UPDATE على الصف نفسه — نفس الـ id
+ * ونفس الـ position؛ درجات scores (لكل تقييم لا لكل سؤال) لا تُمسّ،
+ * ولقطات عرض محاولات الامتحان الإلكتروني تظل مربوطة بنفس الـ id،
+ * فالحذف + إعادة الإضافة (التي تضيّع الربط والدرجات) ليست بديلاً.
+ * تغيير الدرجة قد يخلّ بمجموع النهائية — صفحة التفاصيل تُظهر تحذير
+ * عدم التطابق وزر المزامنة كما في الإضافة/الحذف (لا مزامنة تلقائية).
+ */
+export async function updateQuestion(
+  teacherId: string,
+  questionId: string,
+  input: QuestionInput,
+): Promise<AssessmentQuestionRow> {
+  const invalid = questionInputError(validateQuestionInput(input))
+  if (invalid) throw new Error(invalid)
+  const { data, error } = await db()
+    .from('assessment_questions')
+    .update(input)
+    .eq('teacher_id', teacherId)
+    .eq('id', questionId)
     .select(QUESTION_COLS)
     .single()
   if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))

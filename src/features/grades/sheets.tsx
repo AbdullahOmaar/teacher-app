@@ -26,6 +26,7 @@ import {
   fmtScore,
   todayStr,
   validateAssessmentFields,
+  validateQuestionInput,
 } from './api'
 import {
   useAddQuestion,
@@ -34,6 +35,7 @@ import {
   useDeleteQuestion,
   useQuestions,
   useUpdateAssessment,
+  useUpdateQuestion,
 } from './hooks'
 
 // ---------------------------------------------------------------------------
@@ -239,6 +241,7 @@ export function ExamBuilderSheet({
   const questions = useMemo(() => questionsQ.data ?? [], [questionsQ.data])
   const add = useAddQuestion(teacherId)
   const del = useDeleteQuestion(teacherId)
+  const update = useUpdateQuestion(teacherId)
   const toast = useToast()
 
   const [qType, setQType] = useState<QuestionType>('mcq')
@@ -246,10 +249,15 @@ export function ExamBuilderSheet({
   const [opts, setOpts] = useState<string[]>(['', '', '', ''])
   const [ans, setAns] = useState('')
   const [pts, setPts] = useState('1')
+  /** السؤال الجاري تعديله — null = وضع الإضافة (3A-952) */
+  const [editing, setEditing] = useState<AssessmentQuestionRow | null>(null)
 
   const totalPts = questions.reduce((s, q) => s + q.points, 0)
   const points = parseFloat(pts)
-  const valid = text.trim().length > 0 && Number.isFinite(points) && points >= 0
+  // نفس قواعد نموذج الإضافة، من مصدر واحد (validateQuestionInput) —
+  // الأخطاء تظهر تحت حقلها (نمط passAboveMax في نموذج التقييم).
+  const qErrors = validateQuestionInput({ text, points })
+  const valid = Object.keys(qErrors).length === 0
 
   const resetForm = () => {
     setText('')
@@ -258,26 +266,57 @@ export function ExamBuilderSheet({
     setPts('1')
   }
 
+  const buildInput = () => ({
+    type: qType,
+    text: text.trim(),
+    options:
+      qType === 'mcq'
+        ? opts.map((o) => o.trim()).filter((o) => o.length > 0)
+        : null,
+    correct_answer: ans.trim() ? ans.trim() : null,
+    points,
+  })
+
+  /** ملء النموذج من سؤال قائم لبدء تعديله في مكانه — نفس الـ id والـ position */
+  const startEdit = (q: AssessmentQuestionRow) => {
+    setQType(q.type)
+    setText(q.text)
+    setOpts([...(q.options ?? []), '', '', '', ''].slice(0, 4))
+    setAns(q.correct_answer ?? '')
+    setPts(String(q.points))
+    setEditing(q)
+  }
+
+  const cancelEdit = () => {
+    setEditing(null)
+    resetForm()
+  }
+
   return (
     <Sheet open title={t('grades.builderTitle', { title: assessment.title })} onClose={onClose}>
       <form noValidate
         onSubmit={(e) => {
           e.preventDefault()
           if (!valid) return
+          const input = buildInput()
+          if (editing) {
+            update.mutate(
+              { questionId: editing.id, input },
+              {
+                onSuccess: () => {
+                  resetForm()
+                  setEditing(null)
+                },
+                onError: () => toast(t('grades.builderEditError'), 'error'),
+              },
+            )
+            return
+          }
           add.mutate(
             {
               assessmentId: assessment.id,
               position: questions.length,
-              input: {
-                type: qType,
-                text: text.trim(),
-                options:
-                  qType === 'mcq'
-                    ? opts.map((o) => o.trim()).filter((o) => o.length > 0)
-                    : null,
-                correct_answer: ans.trim() ? ans.trim() : null,
-                points,
-              },
+              input,
             },
             {
               onSuccess: resetForm,
@@ -295,7 +334,7 @@ export function ExamBuilderSheet({
             ))}
           </Select>
         </Field>
-        <Field label={t('grades.builderTextLabel')}>
+        <Field label={t('grades.builderTextLabel')} error={qErrors.text}>
           <TextArea
             required
             rows={2}
@@ -331,7 +370,7 @@ export function ExamBuilderSheet({
           <Field label={qType === 'mcq' ? t('grades.builderCorrectLabel') : t('grades.builderModelLabel')}>
             <TextInput value={ans} onChange={(e) => setAns(e.target.value)} placeholder={t('grades.builderAnswerPlaceholder')} />
           </Field>
-          <Field label={t('grades.builderPointsLabel')}>
+          <Field label={t('grades.builderPointsLabel')} error={qErrors.points}>
             <TextInput
               type="number"
               min="0"
@@ -344,10 +383,18 @@ export function ExamBuilderSheet({
           </Field>
         </div>
         {add.isError && <FormError message={errText(add.error)} />}
-        <Button full type="submit" disabled={add.isPending || !valid}>
+        {update.isError && <FormError message={errText(update.error)} />}
+        <Button full type="submit" disabled={add.isPending || update.isPending || !valid}>
           <Plus size={18} />
-          {add.isPending ? t('grades.builderAdding') : t('grades.builderAddBtn')}
+          {editing
+            ? (update.isPending ? t('grades.builderSavingEdit') : t('grades.builderSaveEdit'))
+            : (add.isPending ? t('grades.builderAdding') : t('grades.builderAddBtn'))}
         </Button>
+        {editing && (
+          <Button full variant="ghost" type="button" onClick={cancelEdit} className="mt-2">
+            {t('grades.builderCancelEdit')}
+          </Button>
+        )}
       </form>
 
       <div className="mt-4 border-t border-border pt-3">
@@ -376,18 +423,28 @@ export function ExamBuilderSheet({
                     </span>
                     <span className="text-muted text-[12px] font-bold">{t('grades.builderPointsSuffix', { points: fmtScore(q.points) })}</span>
                   </div>
-                  <button
-                    type="button"
-                    className="shrink-0 text-bad-text text-[13.5px] font-semibold bg-transparent border-0 cursor-pointer"
-                    disabled={del.isPending}
-                    onClick={() =>
-                      del.mutate(q.id, {
-                        onError: () => toast(t('grades.builderDeleteError'), 'error'),
-                      })
-                    }
-                  >
-                    {t('grades.builderDelete')}
-                  </button>
+                  <div className="shrink-0 flex items-center gap-3">
+                    <button
+                      type="button"
+                      className="text-primary text-[13.5px] font-semibold bg-transparent border-0 cursor-pointer"
+                      disabled={del.isPending || update.isPending}
+                      onClick={() => startEdit(q)}
+                    >
+                      {t('grades.builderEdit')}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-bad-text text-[13.5px] font-semibold bg-transparent border-0 cursor-pointer"
+                      disabled={del.isPending}
+                      onClick={() =>
+                        del.mutate(q.id, {
+                          onError: () => toast(t('grades.builderDeleteError'), 'error'),
+                        })
+                      }
+                    >
+                      {t('grades.builderDelete')}
+                    </button>
+                  </div>
                 </div>
                 {q.type === 'mcq' && q.options && q.options.length > 0 && (
                   <div className="text-muted text-[13.5px] mt-1">
