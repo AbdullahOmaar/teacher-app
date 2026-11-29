@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mister/core/error/app_error.dart';
+import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/ui/format.dart';
-import 'package:mister/core/widgets/components.dart';
+import 'package:mister/core/widgets/app_card.dart';
+import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/analytics/domain/models/analytics.dart';
 import 'package:mister/features/analytics/ui/analytics_view_model.dart';
@@ -13,8 +16,7 @@ import 'package:mister/l10n/app_localizations.dart';
 /// لا أي حساب رصيد/حالة في العميل (قواعد عقد §8 الحاكمة): كل
 /// الأرقام أرصدة/إحصائيات واردة من الريبو كما هي؛ و«أكبر تغيّر في
 /// التحصيل» مقروء من `insights.biggestCollectionChange` لا محسوبة
-/// في الواجهة. المدخول الشهري يرجعه الريبو ضمن `months` (مجموع
-/// الشهر = الرصيد الوارد نفسه، لا حساب إضافي).
+/// في الواجهة.
 class AnalyticsView extends ConsumerStatefulWidget {
   const AnalyticsView({this.initialMonthStart, super.key});
 
@@ -78,31 +80,29 @@ class _AnalyticsViewState extends ConsumerState<AnalyticsView> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    final theme = Theme.of(context);
     final state = ref.watch(analyticsViewModelProvider(_monthStart));
+    final vm = ref.read(analyticsViewModelProvider(_monthStart).notifier);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.shell_title_analytics)),
       body: SafeArea(
-        child: state.when(
-          loading: () => const LoadingState(),
-          error: (e) => ErrorState(
-            message: e.message,
-            onRetry: () => ref
-                .read(analyticsViewModelProvider(_monthStart).notifier)
-                .load(),
-          ),
-          data: (data) => _AnalyticsContent(
-            data: data,
-            monthStart: _monthStart,
-            monthLabel: _monthLabel(l10n, _monthStart),
-            onPrevious: () => _shift(-1),
-            onNext: () => _shift(1),
-            l10n: l10n,
-            colors: colors,
-            theme: theme,
-          ),
-        ),
+        child: switch (state) {
+          UiLoading<AnalyticsData>() ||
+          UiInitial<AnalyticsData>() =>
+            const LoadingState(),
+          UiError<AnalyticsData>(:final error) => Center(
+              child: ErrorState(
+                message: localizeAppError(l10n, error),
+                onRetry: vm.load,
+              ),
+            ),
+          UiData<AnalyticsData>(:final value) => _AnalyticsContent(
+              data: value,
+              monthLabel: _monthLabel(l10n, _monthStart),
+              onPrevious: () => _shift(-1),
+              onNext: () => _shift(1),
+              monthLabelFor: (month) => _monthLabel(l10n, month),
+            ),
+        },
       ),
     );
   }
@@ -111,26 +111,23 @@ class _AnalyticsViewState extends ConsumerState<AnalyticsView> {
 class _AnalyticsContent extends StatelessWidget {
   const _AnalyticsContent({
     required this.data,
-    required this.monthStart,
     required this.monthLabel,
     required this.onPrevious,
     required this.onNext,
-    required this.l10n,
-    required this.colors,
-    required this.theme,
+    required this.monthLabelFor,
   });
 
   final AnalyticsData data;
-  final String monthStart;
   final String monthLabel;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
-  final AppLocalizations l10n;
-  final AppColors colors;
-  final ThemeData theme;
+  final String Function(String month) monthLabelFor;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final theme = Theme.of(context);
     final range = data.months.length;
     final kpis = <_Kpi>[
       _Kpi(
@@ -148,18 +145,17 @@ class _AnalyticsContent extends StatelessWidget {
         value: formatAmount(data.currentOverdue),
       ),
       _Kpi(
-        label: l10n.analytics_kpi_active_students,
+        label: l10n.analytics_kpi_active_now,
         value: '${data.activeStudents}',
       ),
     ];
-    final insights = _insightLines();
-    final hasInsights = insights.isNotEmpty;
-    final hasAnyChart = data.months.isNotEmpty;
+    final insights = _insightLines(l10n);
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 32),
       children: [
         Row(
           children: [
+            // في RTL: السهم الأيمن = الشهر السابق، والأيسر = التالي.
             IconButton(
               icon: const Icon(Icons.chevron_right),
               onPressed: onPrevious,
@@ -215,19 +211,19 @@ class _AnalyticsContent extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
-        if (hasAnyChart)
-          _BarChart(
-            rows: data.months
-                .map(
-                  (m) => _BarRowData(
-                    label: _monthLabel(l10n, m.monthStart),
-                    value: m.collected,
-                  ),
-                )
-                .toList(),
-          )
-        else
-          _EmptyChart(text: l10n.analytics_chart_no_records),
+        _chartOrEmpty(
+          context,
+          l10n,
+          rows: data.months
+              .map(
+                (m) => _BarRowData(
+                  label: monthLabelFor(m.month),
+                  value: m.collected,
+                  valueText: formatAmount(m.collected),
+                ),
+              )
+              .toList(),
+        ),
         const SizedBox(height: 24),
         PageToolBar(title: l10n.analytics_chart_attendance_title),
         Text(
@@ -235,20 +231,21 @@ class _AnalyticsContent extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
-        if (hasAnyChart)
-          _BarChart(
-            rows: data.months
-                .map(
-                  (m) => _BarRowData(
-                    label: _monthLabel(l10n, m.monthStart),
-                    value: m.attendancePct,
-                    suffix: '%',
-                  ),
-                )
-                .toList(),
-          )
-        else
-          _EmptyChart(text: l10n.analytics_chart_no_records),
+        _chartOrEmpty(
+          context,
+          l10n,
+          rows: data.months
+              .map(
+                (m) => _BarRowData(
+                  label: monthLabelFor(m.month),
+                  value: m.attendanceRate ?? 0,
+                  valueText: m.attendanceRate == null
+                      ? '—'
+                      : '${m.attendanceRate!.round()}%',
+                ),
+              )
+              .toList(),
+        ),
         const SizedBox(height: 24),
         PageToolBar(title: l10n.analytics_chart_overdue_title),
         Text(
@@ -256,19 +253,19 @@ class _AnalyticsContent extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
-        if (hasAnyChart)
-          _BarChart(
-            rows: data.months
-                .map(
-                  (m) => _BarRowData(
-                    label: _monthLabel(l10n, m.monthStart),
-                    value: m.overdue,
-                  ),
-                )
-                .toList(),
-          )
-        else
-          _EmptyChart(text: l10n.analytics_chart_no_records),
+        _chartOrEmpty(
+          context,
+          l10n,
+          rows: data.months
+              .map(
+                (m) => _BarRowData(
+                  label: monthLabelFor(m.month),
+                  value: m.overdue,
+                  valueText: formatAmount(m.overdue),
+                ),
+              )
+              .toList(),
+        ),
         const SizedBox(height: 24),
         PageToolBar(title: l10n.analytics_chart_growth_title),
         Text(
@@ -276,31 +273,33 @@ class _AnalyticsContent extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
-        if (hasAnyChart)
-          _BarChart(
-            rows: data.months
-                .map(
-                  (m) => _BarRowData(
-                    label: _monthLabel(l10n, m.monthStart),
-                    value: m.newStudents.toDouble(),
-                    suffix: ' +${m.cumulativeStudents}',
-                  ),
-                )
-                .toList(),
-          )
-        else
-          _EmptyChart(text: l10n.analytics_chart_no_records),
+        _chartOrEmpty(
+          context,
+          l10n,
+          rows: data.months
+              .map(
+                (m) => _BarRowData(
+                  label: monthLabelFor(m.month),
+                  value: m.newStudents.toDouble(),
+                  valueText: '${m.newStudents} (+${m.cumulativeStudents})',
+                ),
+              )
+              .toList(),
+        ),
         const SizedBox(height: 24),
         PageToolBar(title: l10n.analytics_insights_title),
-        if (hasInsights)
+        if (insights.isNotEmpty)
           ...insights.map(
             (line) => Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lightbulb_outline,
-                      size: 18, color: colors.primary),
+                  Icon(
+                    Icons.lightbulb_outline,
+                    size: 18,
+                    color: colors.primary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(line, style: theme.textTheme.bodyMedium),
@@ -309,22 +308,45 @@ class _AnalyticsContent extends StatelessWidget {
               ),
             ),
           )
-        else
+        else if (!data.hasAnyData) ...[
           Text(
             l10n.analytics_empty_title,
             style: theme.textTheme.bodyMedium,
           ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.analytics_empty_hint,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
       ],
     );
   }
 
-  List<String> _insightLines() {
+  Widget _chartOrEmpty(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required List<_BarRowData> rows,
+  }) {
+    if (rows.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          l10n.analytics_chart_no_records,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }
+    return _BarChart(rows: rows);
+  }
+
+  List<String> _insightLines(AppLocalizations l10n) {
     final lines = <String>[];
     final insights = data.insights;
     if (insights.topOverdueGroup != null) {
       final group = insights.topOverdueGroup!;
       lines.add(
-        '${l10n.analytics_insight_overdue_pre} ${group.groupName}'
+        '${l10n.analytics_insight_overdue_pre} ${group.name}'
         '${l10n.analytics_insight_overdue_post(formatAmount(group.amount))}',
       );
     }
@@ -336,23 +358,23 @@ class _AnalyticsContent extends StatelessWidget {
           change.pct >= 0
               ? l10n.analytics_change_up
               : l10n.analytics_change_down,
-          _monthLabel(l10n, change.fromMonth),
+          monthLabelFor(change.fromMonth),
           '${change.pct.abs()}',
-          _monthLabel(l10n, change.toMonth),
+          monthLabelFor(change.toMonth),
         ),
       );
     }
     if (insights.mostAbsentGroup != null) {
       final group = insights.mostAbsentGroup!;
-      final student = group.mostAbsentStudent == null
+      final student = insights.mostAbsentStudent == null
           ? ''
           : l10n.analytics_insight_absence_student(
-              group.mostAbsentStudent!.count,
-              group.mostAbsentStudent!.name,
+              insights.mostAbsentStudent!.absences,
+              insights.mostAbsentStudent!.name,
             );
       lines.add(
-        '${l10n.analytics_insight_absence_pre} ${group.groupName} '
-        '${l10n.analytics_insight_absence_post(group.count)}$student',
+        '${l10n.analytics_insight_absence_pre} ${group.name} '
+        '${l10n.analytics_insight_absence_post(group.absences)}$student',
       );
     }
     return lines;
@@ -369,11 +391,11 @@ class _BarRowData {
   const _BarRowData({
     required this.label,
     required this.value,
-    this.suffix,
+    required this.valueText,
   });
   final String label;
   final double value;
-  final String? suffix;
+  final String valueText;
 }
 
 class _BarChart extends StatelessWidget {
@@ -405,9 +427,8 @@ class _BarChart extends StatelessWidget {
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: FractionallySizedBox(
-                          widthFactor: max <= 0
-                              ? 0
-                              : (row.value / max).clamp(0.0, 1.0),
+                          widthFactor:
+                              max <= 0 ? 0 : (row.value / max).clamp(0.0, 1.0),
                           child: Container(
                             height: 12,
                             decoration: BoxDecoration(
@@ -420,7 +441,7 @@ class _BarChart extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      formatAmount(row.value) + (row.suffix ?? ''),
+                      row.valueText,
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -429,19 +450,6 @@ class _BarChart extends StatelessWidget {
             )
             .toList(),
       ),
-    );
-  }
-}
-
-class _EmptyChart extends StatelessWidget {
-  const _EmptyChart({required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
     );
   }
 }
