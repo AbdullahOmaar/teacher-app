@@ -259,4 +259,43 @@ class SupabaseServiceImpl implements SupabaseService {
       throw mapSupabaseError(e);
     }
   }
+
+  /// استدعاء Edge Function — `functions.invoke` يعيد `FunctionResponse`
+  /// (بيانات + رمز) على النجاح، ويرمي `FunctionException` (رمز +
+  /// تفاصيل) على أي رمز غير 2xx، و`FunctionsFetchException` (رمز 0)
+  /// على فشل النقل. هنا تُترجم الاستثناءات لنتيجة (رمز + كود) بلا رمي
+  /// على رمز HTTP — والمتصل يقرر الترجمة لمفتاح ARB.
+  @override
+  Future<FunctionInvokeResult> invokeFunction(
+    String name,
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await client.functions.invoke(name, body: body);
+      return FunctionInvokeResult(
+        data: response.data,
+        status: response.status,
+      );
+    } on FunctionException catch (e) {
+      return FunctionInvokeResult(
+        data: e.details,
+        status: e.status,
+        errorCode: _functionErrorCode(e.details),
+      );
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  /// كود الخطأ من تفاصيل الاستثناء (`{error: {code}}` — شكل الويب) —
+  /// نص غير JSON أو شكل آخر ← null (يكفي الرمز للترجمة).
+  static String? _functionErrorCode(Object? details) {
+    if (details is Map<String, dynamic>) {
+      final error = details['error'];
+      if (error is Map<String, dynamic> && error['code'] is String) {
+        return error['code'] as String;
+      }
+    }
+    return null;
+  }
 }

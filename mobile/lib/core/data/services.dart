@@ -4,6 +4,30 @@ import 'package:mister/features/schedule/domain/models/session.dart';
 /// عقود F1-T1 v1.1 (§4) — واجهات Services (عديمة الحالة).
 /// الخدمة لا تعرف موديل Domain — تُرجع صفوفًا خامًا؛ الريبو وحده يحوّلها.
 
+/// نتيجة استدعاء Edge Function — البيانات + رمز HTTP + كود الخطأ
+/// (من جسم JSON `error.code` عند الفشل)؛ النجاح (2xx) بلا كود خطأ.
+/// أخطاء النقل (بلا رد أصلًا) لا تعيد نتيجة — تُرمى AppError شبكة
+/// (مرآة `invokeAssistant` في الويب: رمز + كود، لا نص خام).
+class FunctionInvokeResult {
+  const FunctionInvokeResult({
+    required this.data,
+    required this.status,
+    this.errorCode,
+  });
+
+  /// بيانات الرد (JSON مفكوكًا) — null عند جسم فارغ.
+  final Object? data;
+
+  /// رمز HTTP كما رجع من الدالة.
+  final int status;
+
+  /// كود الخطأ من جسم الرد (`error.code`) — null عند النجاح.
+  final String? errorCode;
+
+  /// نجاح HTTP (2xx).
+  bool get isSuccess => status >= 200 && status < 300;
+}
+
 /// العميل الوحيد — نظير lib/supabase.ts. يُبنى من إعدادات البيئة (dart-define).
 /// كل أخطائه تخرج AppError بمفتاح ARB (عقود §5) — لا استثناء خام يعبر للريبو.
 abstract class SupabaseService {
@@ -66,6 +90,15 @@ abstract class SupabaseService {
     String path,
     List<int> bytes,
     String contentType,
+  );
+
+  /// استدعاء Edge Function بهوية المستدعي (JWT) — مثل
+  /// `assistant-chat`. يعيد البيانات + الرمز + كود الخطأ (عند الفشل)؛
+  /// ولا يرمي على رمز غير 2xx — المتصل يترجم (الرمز + الكود) لمفتاح
+  /// ARB. فشل النقل وحده يرمي AppError شبكة.
+  Future<FunctionInvokeResult> invokeFunction(
+    String name,
+    Map<String, dynamic> body,
   );
 }
 
