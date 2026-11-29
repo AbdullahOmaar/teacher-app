@@ -31,6 +31,14 @@ describe('normalizePhoneDigits (مرآة portal_norm_phone في 0041)', () => {
     expect(normalizePhoneDigits('123')).toBe('123')
     expect(normalizePhoneDigits('')).toBe('')
   })
+  it('أرقام عربية مشرقية/ممتدة تُحوَّل للاتينية (دفعة 11 — 140)', () => {
+    expect(normalizePhoneDigits('٠١١٣٤٣٠٩٨٠٥')).toBe('01134309805')
+    expect(normalizePhoneDigits('۰۱۱۳۴۳۰۹۸۰۵')).toBe('01134309805')
+  })
+  it('رقم وطني بلا صفر أول يُستعاد صفره (دفعة 11 — 177)', () => {
+    expect(normalizePhoneDigits('1134309805')).toBe('01134309805')
+    expect(normalizePhoneDigits('١١٣٤٣٠٩٨٠٥')).toBe('01134309805')
+  })
 })
 
 describe('normalizeStudentCode', () => {

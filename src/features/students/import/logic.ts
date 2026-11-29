@@ -38,6 +38,8 @@
  */
 
 import { t } from '../../../i18n'
+import { normalizeEgyptianLocal, toLatinDigits } from '../../../lib/phone'
+import { cleanText } from '../../../lib/text'
 
 export type ImportField =
   | 'name'
@@ -155,18 +157,19 @@ export function autoMapHeaders(headers: unknown[]): (ImportField | null)[] {
 }
 
 /**
- * تطبيع رقم هاتف: أرقام فقط + فك الصيغة الدولية المصرية + استعادة
- * الصفر الأول المفقود: Excel/CSV يحوّل خلية الموبايل الرقمية لرقم
- * فتسقط الـ 0 (0100… تصبح 100… ‏— 10 أرقام تبدأ بـ 1 = موبايل مصري
- * بلا صفره). يُستخدم للمقارنة وللتخزين معاً حتى تكون الأرقام المستوردة
- * بنفس صيغة المدخلة يدوياً.
+ * تطبيع رقم هاتف: الصيغة المحلية الموحدة 01xxxxxxxxx (دفعة 11): أرقام
+ * عربية مشرقية/ممتدة تُحوَّل للاتينية أولاً (140)، والبادئة الدولية
+ * المصرية تُفكّ، والصفر الأول المفقود يُستعاد (177 — Excel/CSV يحوّل
+ * خلية الموبايل الرقمية لرقم فتسقط الـ 0). غير الصالح كموبايل مصري
+ * يرجع أرقاماً فقط (للمقارنة) — والتحقق يرفضه لاحقاً برسالة عربية.
+ * يُستخدم للمقارنة وللتخزين معاً حتى تكون الأرقام المستوردة بنفس
+ * صيغة المدخلة يدوياً.
  */
 function normalizePhone(raw: unknown): string {
-  let d = String(raw ?? '').replace(/\D/g, '')
-  if (d.startsWith('0020')) d = '0' + d.slice(4)
-  else if (d.startsWith('20') && d.length === 12) d = '0' + d.slice(2)
-  else if (d.length === 10 && d.startsWith('1')) d = '0' + d
-  return d
+  if (raw == null) return ''
+  const local = normalizeEgyptianLocal(String(raw))
+  if (local) return local
+  return toLatinDigits(String(raw)).replace(/\D/g, '')
 }
 
 /** تطبيع كود طالب للمقارنة */
@@ -184,7 +187,8 @@ function normalizeName(raw: string): string {
 
 function cellText(v: unknown): string {
   if (v == null) return ''
-  return String(v).trim()
+  // قصّ + دمج مسافات داخلية (دفعة 11 — 143): نصوص الخلايا تُخزَّن نظيفة
+  return cleanText(String(v))
 }
 
 /** سجل طالب مُستخرج من صف واحد بعد تطبيق خريطة الأعمدة */
@@ -358,25 +362,9 @@ export function classifyRows(
     if (!row.name) {
       return { row, status: 'error' as RowStatus, reason: t('students.impReasonNameEmpty'), price_override: null }
     }
-    // — أرقام عربية في الحقول الرقمية: تُرفض برسالة تسمّي المشكلة
-    // (التطبيع بـ \D كان يحذفها صامتة — فموبايل ولي الأمر بالذات كان
-    // يُعلَّم «جاهز» في المعاينة ثم يفشل عند الحفظ).
-    if (row.phone && hasArabicIndicDigits(row.phone)) {
-      return {
-        row,
-        status: 'error' as RowStatus,
-        reason: t('students.impReasonPhoneArabicDigits', { phone: row.phone }),
-        price_override: null,
-      }
-    }
-    if (row.guardian_phone && hasArabicIndicDigits(row.guardian_phone)) {
-      return {
-        row,
-        status: 'error' as RowStatus,
-        reason: t('students.impReasonGuardianPhoneArabicDigits', { phone: row.guardian_phone }),
-        price_override: null,
-      }
-    }
+    // — أرقام عربية في السعر: تُرفض برسالة تسمّي المشكلة (السعر حقل
+    // رقمي بلا تطبيع أرقام — بخلاف الموبايلات: الأرقام العربية فيها
+    // تُقبَل وتُحوَّل للاتينية عند التحليل (دفعة 11 — 140) فلا تصل هنا).
     if (row.price_raw != null && row.price_raw !== '' && hasArabicIndicDigits(row.price_raw)) {
       return {
         row,

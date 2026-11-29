@@ -44,12 +44,25 @@ export const WHATSAPP_RECOVERY_ENABLED =
 const EG_NATIONAL_RE = /^1[0125]\d{8}$/
 
 /**
+ * تحويل الأرقام العربية المشرقية (٠-٩ U+0660–U+0669) والممتدة (۰-۹
+ * ‏U+06F0–U+06F9) إلى أرقام لاتينية — دفعة 11 (140): الأرقام العربية
+ * ليست أرقاماً ASCII فأي تطبيع بـ ‎\D كان يحذفها صامتة، فيُرفض الرقم
+ * كله بدل قبوله. التحويل هنا أولاً في كل مسار تطبيع موبايل.
+ */
+export function toLatinDigits(value: string): string {
+  return value
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+}
+
+/**
  * تطبيع رقم مصري مكتوب بأي صيغة شائعة إلى E.164 ‎(+20XXXXXXXXXX)‎:
  * يقبل 01xxxxxxxxx ‏، ‎+20…‎ ‏، 0020… ‏، 20… ‏، أو الجزء الوطني وحده،
- * مع مسافات/شرطات/أقواس. يعيد null لأي رقم غير صالح.
+ * مع مسافات/شرطات/أقواس — وأرقام عربية مشرقية أو ممتدة (140) تُحوَّل
+ * للاتينية أولاً. يعيد null لأي رقم غير صالح.
  */
 export function normalizeEgyptianPhone(raw: string): string | null {
-  let digits = raw.replace(/[\s\-()]/g, '')
+  let digits = toLatinDigits(raw).replace(/[\s\-()]/g, '')
   if (digits.startsWith('+')) digits = digits.slice(1)
   if (!/^\d+$/.test(digits)) return null
 
@@ -67,4 +80,26 @@ export function normalizeEgyptianPhone(raw: string): string | null {
 /** هل الرقم (بأي صيغة إدخال) رقم موبايل مصري صالح؟ */
 export function isValidEgyptianMobile(raw: string): boolean {
   return normalizeEgyptianPhone(raw) !== null
+}
+
+/**
+ * الصيغة المحلية الموحدة للتخزين (01xxxxxxxxx — 11 رقماً) — دفعة 11
+ * (177): تقبل كل صيغ الإدخال التي يقبلها normalizeEgyptianPhone، ومنها
+ * الجزء الوطني وحده بلا صفر أول (10 أرقام تبدأ بـ 1 — مثلاً 1000000098)
+ * فيُستعاد الصفر المفقود. تعيد null لأي رقم غير صالح.
+ */
+export function normalizeEgyptianLocal(raw: string): string | null {
+  const e164 = normalizeEgyptianPhone(raw)
+  if (!e164) return null
+  return `0${e164.slice(3)}`
+}
+
+/**
+ * تطبيع موبايل لصيغة التخزين الموحدة عند الحفظ: الفارغ يُترك كما هو
+ * (الحقل اختياري)، وغير الصالح بعد التطبيع يُترك خاماً ليرفضه التحقق
+ * برسالة عربية بدل أن يُكتب مشوّهاً (عائلة MR-D6/MR-D44).
+ */
+export function normalizeStoredPhone(raw: string | null): string | null {
+  if (raw == null || raw.trim() === '') return raw
+  return normalizeEgyptianLocal(raw) ?? raw
 }

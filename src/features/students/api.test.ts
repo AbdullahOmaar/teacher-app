@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  createStudent,
   createStudentWithEnrollments,
   fetchStudentsCount,
   findFullGroupForRestore,
   importStudentsBulk,
   isGroupFull,
   mapBulkImportRowError,
+  normalizeStudentInput,
   updateStudent,
   validateStudentPhones,
   type BulkImportRow,
@@ -194,6 +196,71 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
   })
 })
 
+describe('normalizeStudentInput — تطبيع دفعة 11 (140/177/143)', () => {
+  it('موبايل ولي أمر بأرقام عربية ⇒ لاتيني موحّد', () => {
+    const out = normalizeStudentInput({ ...input, guardian_phone: '٠١٠١٢٣٤٥٦٧٨' })
+    expect(out.guardian_phone).toBe('01012345678')
+  })
+  it('رقم بلا صفر أول (10 أرقام تبدأ بـ 1) ⇒ يُستعاد صفره', () => {
+    const out = normalizeStudentInput({ ...input, phone: '1000000098' })
+    expect(out.phone).toBe('01000000098')
+  })
+  it('نصوص بمسافات زيادة ⇒ مقصوصة ومدمجة', () => {
+    const out = normalizeStudentInput({
+      ...input,
+      name: '  أحمد   محمد  ',
+      school: 'مدرسة   النيل  الخاصة ',
+      guardian_name: '  ولي   أمر ',
+    })
+    expect(out.name).toBe('أحمد محمد')
+    expect(out.school).toBe('مدرسة النيل الخاصة')
+    expect(out.guardian_name).toBe('ولي أمر')
+  })
+  it('رقم غير صالح يُترك خاماً ليرفضه التحقق، والفارغ يُترك كما هو', () => {
+    const out = normalizeStudentInput({ ...input, phone: 'xyz789', guardian_phone: '' })
+    expect(out.phone).toBe('xyz789')
+    expect(out.guardian_phone).toBe('')
+  })
+})
+
+describe('createStudent — حفظ موحَّد (دفعة 11)', () => {
+  it('يخزّن موبايل ولي الأمر العربي لاتينياً موحّداً', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    await createStudent('t1', { ...input, guardian_phone: '٠١٠١٢٣٤٥٦٧٨' })
+    expect(h.insertRows).toHaveLength(1)
+    expect(h.insertRows[0]).toMatchObject({ guardian_phone: '01012345678' })
+  })
+  it('يخزّن رقماً بلا صفر أول بصيغة 01xxxxxxxxx', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    await createStudent('t1', { ...input, phone: '1000000098' })
+    expect(h.insertRows[0]).toMatchObject({ phone: '01000000098' })
+  })
+  it('يخزّن الاسم منظفاً من المسافات الزيادة', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    await createStudent('t1', { ...input, name: '  أحمد   محمد  ' })
+    expect(h.insertRows[0]).toMatchObject({ name: 'أحمد محمد' })
+  })
+  it('رقم غير صالح بعد التطبيع يُرفض برسالة عربية ولا يصل للقاعدة', async () => {
+    resetMocks()
+    await expect(createStudent('t1', { ...input, phone: 'xyz789' })).rejects.toThrow(
+      t('students.formPhoneError'),
+    )
+    expect(h.insertRows).toHaveLength(0)
+  })
+})
+
+describe('updateStudent — التطبيع يمر في التحديث أيضاً (دفعة 11)', () => {
+  it('موبايل غير صالح بعد التطبيع يُرفض قبل أي كتابة', async () => {
+    resetMocks()
+    await expect(
+      updateStudent('t1', 's1', { ...input, guardian_phone: 'xyz789' }, '2026-11-28T10:00:00Z'),
+    ).rejects.toThrow(t('students.formGuardianPhoneError'))
+  })
+})
+
 describe('validateStudentPhones — موبايل مصري إلزامي الصيغة (3A-913)', () => {
   it('فارغ/غائب يمر (الحقلان اختياريان)', () => {
     expect(validateStudentPhones({ phone: null, guardian_phone: null })).toBeNull()
@@ -207,6 +274,13 @@ describe('validateStudentPhones — موبايل مصري إلزامي الصي�
       validateStudentPhones({ phone: '+201001234567', guardian_phone: '01512345678' }),
     ).toBeNull()
     expect(validateStudentPhones({ phone: '012 1234 5678', guardian_phone: null })).toBeNull()
+  })
+  it('أرقام عربية مشرقية/ممتدة تمر بعد تحويلها (دفعة 11 — 140)', () => {
+    expect(validateStudentPhones({ phone: '٠١٠١٢٣٤٥٦٧٨', guardian_phone: null })).toBeNull()
+    expect(validateStudentPhones({ phone: null, guardian_phone: '۰۱۱۱۲۲۲۳۳۳۴' })).toBeNull()
+  })
+  it('رقم وطني بلا صفر أول يمر (دفعة 11 — 177)', () => {
+    expect(validateStudentPhones({ phone: '1000000098', guardian_phone: null })).toBeNull()
   })
   it('«123» مرفوض — الحالة المرصودة', () => {
     expect(validateStudentPhones({ phone: '123', guardian_phone: null })).toBe(

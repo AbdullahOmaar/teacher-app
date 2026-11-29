@@ -1,5 +1,6 @@
 import { db } from '../../lib/supabase'
 import { t } from '../../i18n'
+import { toLatinDigits } from '../../lib/phone'
 import { waLink } from '../../lib/format'
 import {
   GUARDIAN_SECTION_KEYS,
@@ -87,14 +88,20 @@ export function resolveClaimOutcome(res: unknown): ClaimOutcome {
 // ---------------------------------------------------------------------------
 
 /**
- * تطبيع هاتف لصيغة اسم الدخول المحلية — مرآة حرفية لـ portal_norm_phone
- * في 0041: أرقام فقط، والبادئة الدولية المصرية (0020 أو 20 مع 12 رقماً)
- * ترجع للصيغة المحلية التي تبدأ بـ 0.
+ * تطبيع هاتف لصيغة اسم الدخول المحلية — مرآة لـ portal_norm_phone
+ * في 0041 (أرقام فقط، والبادئة الدولية المصرية ترجع للصيغة المحلية
+ * التي تبدأ بـ 0) مع إضافتين مقصودتين في العميل (دفعة 11) حتى تطابق
+ * قيمة الدخول ما يُخزَّن بصيغة 01xxxxxxxxx الموحدة: (140) الأرقام
+ * العربية المشرقية/الممتدة تُحوَّل للاتينية أولاً، و(177) الرقم
+ * الوطني وحده بلا صفر أول (10 أرقام تبدأ بـ 1) يُستعاد صفره. الخادم
+ * (0041) لم يُحدَّث بعد بهاتين — فدخول مباشر عبر API برقم عربي أو
+ * بلا صفر يبقى بلا مطابقة حتى تُحدَّث الدالة (بند متابعة موثّق في PR).
  */
 export function normalizePhoneDigits(phone: string): string {
-  let d = phone.replace(/\D/g, '')
+  let d = toLatinDigits(phone).replace(/\D/g, '')
   if (d.startsWith('0020')) d = `0${d.slice(4)}`
   else if (d.startsWith('20') && d.length === 12) d = `0${d.slice(2)}`
+  else if (d.length === 10 && d.startsWith('1')) d = `0${d}`
   return d
 }
 
