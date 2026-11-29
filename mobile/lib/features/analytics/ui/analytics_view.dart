@@ -180,7 +180,10 @@ class _AnalyticsContent extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 1.55,
+          // ارتفاع ثابت (لا نسبة) — تسميات المؤشرات تصل لـ3 أسطر
+          // ('المتأخرات الحالية (كل الشهور)')؛ و160 تترك هامشًا
+          // لخط الاختبار البديل الأعرض من Plex.
+          mainAxisExtent: 160,
           children: kpis
               .map(
                 (kpi) => AppCard(
