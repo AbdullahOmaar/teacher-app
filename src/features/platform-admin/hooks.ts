@@ -60,12 +60,15 @@ export function useIsPlatformAdmin(enabled: boolean) {
   })
 }
 
-/** أرقام المنصة التجميعية — تُفعَّل بعد ثبوت صفة الأدمن فقط */
+/** أرقام المنصة التجميعية — تُفعَّل بعد ثبوت صفة الأدمن فقط.
+ *  ‏staleTime 5 دقائق = ‏TTL كاش الخادم (0097) — لا إعادة جلب عند
+ *  إعادة التركيب قبلها. */
 export function usePlatformOverview(enabled: boolean) {
   return useQuery({
     queryKey: [PLATFORM_ADMIN, 'overview'],
     enabled,
     queryFn: fetchPlatformOverview,
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -123,12 +126,14 @@ export function useUsageSummary(
 // مهاجراته فتعرض الأقسام حالة «قريباً» المصممة — لا خطأ خام أبداً.
 // ---------------------------------------------------------------------------
 
-/** مؤشرات المنصة (0061) — تُفعَّل بعد ثبوت صفة الأدمن فقط */
+/** مؤشرات المنصة (0061) — تُفعَّل بعد ثبوت صفة الأدمن فقط.
+ *  ‏staleTime 5 دقائق = ‏TTL كاش الخادم (0097). */
 export function usePlatformIndicators(enabled: boolean) {
   return useQuery({
     queryKey: [PLATFORM_ADMIN, 'indicators'],
     enabled,
     queryFn: fetchPlatformIndicators,
+    staleTime: 5 * 60_000,
   })
 }
 
