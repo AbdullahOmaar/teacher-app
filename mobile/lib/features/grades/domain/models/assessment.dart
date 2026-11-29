@@ -21,7 +21,8 @@ enum ScoreSource {
   static ScoreSource fromDb(String db) =>
       db == 'online_exam' ? ScoreSource.onlineExam : ScoreSource.manual;
 
-  String get dbValue => this == ScoreSource.onlineExam ? 'online_exam' : 'manual';
+  String get dbValue =>
+      this == ScoreSource.onlineExam ? 'online_exam' : 'manual';
 }
 
 /// تقييم (امتحان/واجب) فوق مجموعة — جدول assessments.
@@ -220,8 +221,9 @@ enum PctTone { ok, warn, bad, none }
 
 PctTone pctTone(int? pct, Assessment assessment) {
   if (pct == null) return PctTone.none;
-  final passPct =
-      assessment.maxScore > 0 ? assessment.passScore / assessment.maxScore * 100 : 0.0;
+  final passPct = assessment.maxScore > 0
+      ? assessment.passScore / assessment.maxScore * 100
+      : 0.0;
   if (pct >= passPct) return PctTone.ok;
   if (pct < 50) return PctTone.bad;
   return PctTone.warn;
