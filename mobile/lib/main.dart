@@ -13,7 +13,10 @@ import 'package:mister/core/router/app_router.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/core/theme/appearance_providers.dart';
 import 'package:mister/features/activity/data/fake_activity_repository.dart';
+import 'package:mister/features/analytics/data/fake_analytics_repository.dart';
+import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/atrisk/data/fake_at_risk_repository.dart';
+import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
 import 'package:mister/features/grades/data/fake_grades_repository.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/home/data/fake_home_repository.dart';
@@ -61,6 +64,13 @@ Future<void> main() async {
           atRiskRepositoryProvider.overrideWithValue(FakeAtRiskRepository()),
           activityRepositoryProvider
               .overrideWithValue(FakeActivityRepository()),
+          // F2-T3 — المؤشرات والمساعد بنفس واجهات عقد v2.0.
+          analyticsRepositoryProvider
+              .overrideWithValue(FakeAnalyticsRepository()),
+          notificationsRepositoryProvider
+              .overrideWithValue(FakeNotificationsRepository()),
+          assistantServiceProvider
+              .overrideWithValue(FakeAssistantService()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

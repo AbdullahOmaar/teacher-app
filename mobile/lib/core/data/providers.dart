@@ -35,9 +35,12 @@ import 'package:mister/features/schedule/data/schedule_repository_impl.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:mister/features/students/data/students_repository_impl.dart';
 import 'package:mister/features/activity/data/activity_repository.dart';
+import 'package:mister/features/analytics/data/analytics_repository.dart';
+import 'package:mister/features/assistant/data/assistant_service.dart';
 import 'package:mister/features/atrisk/data/at_risk_repository.dart';
 import 'package:mister/features/grades/data/grades_repository.dart';
 import 'package:mister/features/homework/data/homework_repository.dart';
+import 'package:mister/features/notifications/data/notifications_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// ربط DI المركزي (حزمة الاعتماد أ): خدمة واحدة ← ريبو SSOT لكل فيتشر.
@@ -184,4 +187,20 @@ final atRiskRepositoryProvider = Provider<AtRiskRepository>(
 
 final activityRepositoryProvider = Provider<ActivityRepository>(
   (ref) => throw UnimplementedError('ActivityRepository تُحقن في main'),
+);
+
+/// F2-T3 — المؤشرات والمساعد (عقود v2.0 §8-3): التنفيذات الحقيقية عند
+/// طبقة البيانات لاحقًا؛ تُحقن هنا (override) كما في appDatabaseProvider —
+/// وفي وضع USE_FAKE_DATA تستبدلها main بالتنفيذات الوهمية.
+final analyticsRepositoryProvider = Provider<AnalyticsRepository>(
+  (ref) => throw UnimplementedError('AnalyticsRepository تُحقن في main'),
+);
+
+final notificationsRepositoryProvider = Provider<NotificationsRepository>(
+  (ref) =>
+      throw UnimplementedError('NotificationsRepository تُحقن في main'),
+);
+
+final assistantServiceProvider = Provider<AssistantService>(
+  (ref) => throw UnimplementedError('AssistantService تُحقن في main'),
 );

@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:mister/core/router/app_shell.dart';
 import 'package:mister/core/router/placeholder_views.dart';
 import 'package:mister/features/activity/ui/activity_view.dart';
+import 'package:mister/features/analytics/ui/analytics_view.dart';
+import 'package:mister/features/assistant/ui/assistant_view.dart';
 import 'package:mister/features/atrisk/ui/atrisk_view.dart';
+import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
 import 'package:mister/features/grades/ui/assessment_detail_view.dart';
 import 'package:mister/features/grades/ui/grades_list_view.dart';
@@ -14,6 +17,7 @@ import 'package:mister/features/groups/ui/group_members_view.dart';
 import 'package:mister/features/groups/ui/group_waitlist_view.dart';
 import 'package:mister/features/groups/ui/groups_list_view.dart';
 import 'package:mister/features/home/ui/home_view.dart';
+import 'package:mister/features/notifications/ui/notifications_view.dart';
 import 'package:mister/features/schedule/ui/schedule_view.dart';
 import 'package:mister/features/settings/ui/settings_view.dart';
 import 'package:mister/features/students/ui/student_detail_view.dart';
@@ -135,6 +139,24 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/activity',
       builder: (context, state) => const ActivityView(),
+    ),
+    // F2-T3 — المؤشرات والمساعد (عقود v2.0 §8-6): خارج القشرة،
+    // والدخول إليها من الإعدادات (لا تبويب خامس).
+    GoRoute(
+      path: '/analytics',
+      builder: (context, state) => const AnalyticsView(),
+    ),
+    GoRoute(
+      path: '/notifications',
+      builder: (context, state) => const NotificationsView(),
+    ),
+    GoRoute(
+      path: '/assistant',
+      builder: (context, state) => const AssistantView(),
+    ),
+    GoRoute(
+      path: '/feedback',
+      builder: (context, state) => const FeedbackView(),
     ),
   ],
 );

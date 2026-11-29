@@ -99,6 +99,35 @@ class SettingsView extends ConsumerWidget {
             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
             onTap: () => context.push('/gallery'),
           ),
+          const Divider(),
+          // F2-T3 — خدمات المعلم: تحليلات/إشعارات/مساعد/ملاحظات.
+          // الدخول من الإعدادات (النمط القائم)؛ والقشرة 4 تبويبات.
+          AppListRow(
+            leading: const Icon(Icons.bar_chart_outlined),
+            title: l10n.shell_title_analytics,
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () => context.push('/analytics'),
+          ),
+          AppListRow(
+            leading: const Icon(Icons.notifications_outlined),
+            title: l10n.shell_title_notifications,
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () => context.push('/notifications'),
+          ),
+          AppListRow(
+            leading: const Icon(Icons.smart_toy_outlined),
+            title: l10n.settings_assistant_badge,
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () => context.push('/assistant'),
+          ),
+          AppListRow(
+            leading: const Icon(Icons.feedback_outlined),
+            // لا مفتاح feedback_* في ARB بعد — العنوان من قاموس
+            // الويب حرفيًا (feedback.pageTitle) باستثناء موثّق.
+            title: 'ملاحظاتك لفريق مستر',
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () => context.push('/feedback'),
+          ),
         ],
       ),
     );
