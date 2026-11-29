@@ -103,3 +103,16 @@ export function normalizeStoredPhone(raw: string | null): string | null {
   if (raw == null || raw.trim() === '') return raw
   return normalizeEgyptianLocal(raw) ?? raw
 }
+
+/**
+ * مدقق موبايل مصري مشترك (MR-D44/MR-D53 — التحقق من رقم الموبايل في
+ * كل مسارات الكتابة): يفوّض إلى normalizeEgyptianLocal (دفعة 11) —
+ * الأرقام العربية المشرقية (٠-٩) والممتدة (۰-۹) تُحوَّل للاتينية أولاً،
+ * وتُقبل كل صيغ الإدخال التي يقبلها normalizeEgyptianPhone (01… / +20… /
+ * ‏0020… / 20… / الجزء الوطني وحده، مع مسافات/شرطات/أقواس).
+ * يعيد الصيغة الموحدة للتخزين 01xxxxxxxxx أو null لغير الصالح —
+ * والفارغ أيضاً null (الحقل اختياري فيميّز المتصل الفارغ قبل النداء).
+ */
+export function validateEgyptianMobile(raw: string): string | null {
+  return normalizeEgyptianLocal(raw)
+}

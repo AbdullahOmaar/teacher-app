@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProfilePage } from './ProfilePage'
+import { t } from '../../../i18n'
 
 // ============================================================================
 // صفحة «ملف المدرس» الشخصية (3A-953 — نمط فيسبوك): العرض هو الافتراضي
@@ -358,5 +359,32 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     fireEvent.click(screen.getByRole('button', { name: /مشاركة/ }))
     await vi.waitFor(() => expect(h.copyCalls).toContain('http://localhost:3000/t/mr_test'))
     expect(h.toastCalls).toContain('اتنسخ رابط صفحتك.')
+  })
+
+  it('موبايل «abc» يُرفض برسالة عربية ولا يُحفظ (MR-D53)', () => {
+    renderProfile()
+
+    // الصفحة الموحّدة ترسم زر التعديل مرتين — نفس نمط اختبار «التعديل في المكان»
+    fireEvent.click(screen.getAllByRole('button', { name: /تعديل الملف الشخصي/ })[0])
+    fireEvent.change(screen.getByDisplayValue('01000000000'), {
+      target: { value: 'abc' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ' }))
+    expect(screen.getByText(t('settings.profilePhoneError'))).toBeInTheDocument()
+    expect(h.mutateCalls).toHaveLength(0)
+  })
+
+  it('موبايل صالح يمرّ للحفظ كما أُدخل', async () => {
+    renderProfile()
+
+    // الصفحة الموحّدة ترسم زر التعديل مرتين — نفس نمط اختبار «التعديل في المكان»
+    fireEvent.click(screen.getAllByRole('button', { name: /تعديل الملف الشخصي/ })[0])
+    fireEvent.change(screen.getByDisplayValue('01000000000'), {
+      target: { value: '01112223334' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ' }))
+    // الحفظ في الشيت غير متزامن (ادعاء الاسم عبر RPC قبل التحديث) — انتظار النداء
+    await vi.waitFor(() => expect(h.mutateCalls).toHaveLength(1))
+    expect(h.mutateCalls[0]).toMatchObject({ phone: '01112223334' })
   })
 })

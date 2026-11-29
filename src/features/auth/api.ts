@@ -3,6 +3,7 @@ import { markStaleClient } from '../../lib/staleClient'
 import { normalizeHandleInput } from '../../lib/handle'
 import { isSafeImageUrl } from '../../lib/imageUrl'
 import type { HandleAvailabilityReason } from '../../lib/handle'
+import { validateEgyptianMobile } from '../../lib/phone'
 import { t } from '../../i18n'
 import type { Tables, TeacherMemberRow, TeacherRow, TeacherSettingsRow } from '../../types/database'
 import { logActivity } from '../activity/api'
@@ -869,9 +870,19 @@ export async function updateOwnTeacherProfile(
   teacherId: string,
   input: { display_name: string; phone: string | null; avatar_url?: string | null },
 ): Promise<void> {
+  // موبايل الملف الشخصي لازم يكون رقماً مصرياً صحيحاً (MR-D53):
+  // كان يُقبل أي نص («abc») ويُحفظ برسالة نجاح. الفارغ مسموح (اختياري).
+  // التخزين كما أُدخل (مقصوصاً) — لا توحيد لصيغة 01… هنا عمداً: مسار
+  // تأكيد واتساب يخزّن E.164 (+20…) ومصدره هذا الحقل نفسه، فإعادة
+  // كتابته محليةً كانت ستكسر رسالة الاختبار/العرض (الدالة
+  // ‏toWhatsappRecipient تجرّد غير الأرقام فقط).
+  const phone = input.phone?.trim() || null
+  if (phone !== null && validateEgyptianMobile(phone) === null) {
+    throw new Error(t('settings.profilePhoneError'))
+  }
   const patch: { display_name: string; phone: string | null; avatar_url?: string | null } = {
     display_name: input.display_name.trim(),
-    phone: input.phone,
+    phone,
   }
   // avatar_url اختياري في النداء: لا يُمسّ إلا عندما يمرّره النموذج صراحة
   if ('avatar_url' in input) patch.avatar_url = input.avatar_url

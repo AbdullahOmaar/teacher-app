@@ -37,6 +37,7 @@ const h = vi.hoisted(() => ({
   calls: [] as { name: string; args: unknown }[],
   authCalls: [] as { args: unknown }[],
   invokeCalls: [] as { name: string; body: unknown }[],
+  updateCalls: [] as { table: string; patch: unknown }[],
   settingsTarget: {
     settingsUrl: 'https://proj.example/auth/v1/settings',
     anonKey: 'anon-key',
@@ -71,9 +72,12 @@ vi.mock('../../lib/supabase', () => ({
       },
       getUser: () => Promise.resolve(h.result),
     },
-    from: () => {
-      throw new Error('auth api test must not read tables directly')
-    },
+    from: (table: string) => ({
+      update: (patch: unknown) => {
+        h.updateCalls.push({ table, patch })
+        return { eq: () => Promise.resolve(h.result) }
+      },
+    }),
   }),
 }))
 
@@ -636,5 +640,42 @@ describe('updateOwnTeacherProfile — رفض رابط الأفاتار غير ا
         avatar_url: 'file:///etc/passwd',
       }),
     ).rejects.toThrow(t('profile.errUrlInvalid'))
+  })
+})
+
+describe('updateOwnTeacherProfile — تحقق موبايل الملف (MR-D53)', () => {
+  it('«abc» يُرفض برسالة الموبايل قبل أي كتابة', async () => {
+    h.updateCalls = []
+    await expect(
+      updateOwnTeacherProfile('t1', { display_name: 'مدرس', phone: 'abc' }),
+    ).rejects.toThrow(t('settings.profilePhoneError'))
+    expect(h.updateCalls).toHaveLength(0)
+  })
+
+  it('رقم مصري صالح يُمرَّر للتحديث كما هو', async () => {
+    h.updateCalls = []
+    setRpc(null, null)
+    await updateOwnTeacherProfile('t1', { display_name: 'مدرس', phone: '01001234567' })
+    expect(h.updateCalls).toHaveLength(1)
+    expect(h.updateCalls[0]).toEqual({
+      table: 'teachers',
+      patch: { display_name: 'مدرس', phone: '01001234567' },
+    })
+  })
+
+  it('صيغة E.164 (+20…) تُحفظ كما هي — عقد مسار تأكيد واتساب', async () => {
+    h.updateCalls = []
+    setRpc(null, null)
+    await updateOwnTeacherProfile('t1', { display_name: 'مدرس', phone: '+201001234567' })
+    expect(h.updateCalls).toHaveLength(1)
+    expect(h.updateCalls[0].patch).toMatchObject({ phone: '+201001234567' })
+  })
+
+  it('الفارغ مسموح (اختياري) ويُحفظ null', async () => {
+    h.updateCalls = []
+    setRpc(null, null)
+    await updateOwnTeacherProfile('t1', { display_name: 'مدرس', phone: null })
+    expect(h.updateCalls).toHaveLength(1)
+    expect(h.updateCalls[0].patch).toMatchObject({ phone: null })
   })
 })
