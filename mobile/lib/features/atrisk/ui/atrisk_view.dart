@@ -155,6 +155,11 @@ class AtRiskView extends ConsumerWidget {
     );
   }
 
+  /// مبلغ بلا كسور زائدة (800 لا 800.0) — كتنسيق الويب.
+  String _amountText(double amount) => amount == amount.roundToDouble()
+      ? '${amount.toInt()}'
+      : '$amount';
+
   /// نص السبب من معطياته بمفاتيح ARB — الويب يبنيه جاهزًا في
   /// buildAtRiskReasons؛ هنا الترجمة محلية بالكامل.
   String _reasonText(AppLocalizations l10n, AtRiskReason reason) {
@@ -167,7 +172,7 @@ class AtRiskView extends ConsumerWidget {
                 ? ''
                 : l10n.atrisk_page_reason_group(reason.groupName!)),
       AtRiskReasonKind.overdue => l10n.atrisk_reason_overdue(
-          l10n.format_money_amount('${reason.amount ?? 0}'),
+          l10n.format_money_amount(_amountText(reason.amount ?? 0)),
           reason.monthsSpan == null
               ? ''
               : l10n.atrisk_months_span(reason.monthsSpan!),

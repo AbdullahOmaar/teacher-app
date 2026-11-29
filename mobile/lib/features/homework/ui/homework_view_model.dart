@@ -115,10 +115,15 @@ class HomeworkViewModel extends Notifier<UiState<HomeworkData>> {
   Future<void> _loadGroup(String teacherId, List<Group> groups) async {
     final repo = ref.read(homeworkRepositoryProvider);
     final sessions = await repo.groupSessions(teacherId, _groupId!);
-    final summaries = <String, HomeworkSummary>{};
-    for (final s in sessions) {
-      summaries[s.id] = repo.summarize(await repo.marks(teacherId, s.id));
-    }
+    // ملخص كل حصة من علاماتها — تُجلَب بالتوازي (العقد لا يعرض
+    // جلبًا جماعيًا، والترتيب لا يهم لأن summarize نقي).
+    final allMarks = await Future.wait([
+      for (final s in sessions) repo.marks(teacherId, s.id),
+    ]);
+    final summaries = <String, HomeworkSummary>{
+      for (var i = 0; i < sessions.length; i++)
+        sessions[i].id: repo.summarize(allMarks[i]),
+    };
     if (sessions.isEmpty) {
       state = UiState.data(
         HomeworkData(

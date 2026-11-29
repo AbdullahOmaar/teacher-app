@@ -372,7 +372,9 @@ class FakeDatabase {
           entityType: entityType,
           entityLabel: entityLabel,
           details: details,
-          createdAt: now.subtract(Duration(hours: hoursAgo)),
+          // توقيت ثابت (لا now) — لقطات النشاط الذهبية حتمية.
+          createdAt: DateTime(2026, 11, 28, 18, 30)
+              .subtract(Duration(hours: hoursAgo)),
         );
     activityLog.addAll([
       log(
