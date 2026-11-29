@@ -129,6 +129,7 @@ export function InvoiceCard({
     >
       <ListRow
         first={first}
+        dense
         className={`${selected ? 'lg:bg-soft' : ''} ${bulkSelected ? 'bg-soft' : ''}`}
         leading={
           selectable ? (
