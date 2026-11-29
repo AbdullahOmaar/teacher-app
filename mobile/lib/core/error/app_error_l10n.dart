@@ -67,6 +67,9 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'exam_error_no_questions' => l10n.exam_error_no_questions,
     'exam_error_time_expired' => l10n.exam_error_time_expired,
     'exam_error_generic' => l10n.exam_error_generic,
+    // F2-T6 — مفاتيح أخطاء النسخ الاحتياطي والتصدير.
+    'settings_backup_create_failed' => l10n.settings_backup_create_failed,
+    'settings_export_create_failed' => l10n.settings_export_create_failed,
     _ => l10n.common_unexpected_error,
   };
 }
