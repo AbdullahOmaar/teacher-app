@@ -4348,6 +4348,12 @@ export type Database = {
           }
           Returns: undefined
         }
+      workspace_activated: {
+          Args: {
+            p_teacher_id: string
+          }
+          Returns: boolean
+        }
     }
     Enums: {
       assessment_type: "exam" | "homework"

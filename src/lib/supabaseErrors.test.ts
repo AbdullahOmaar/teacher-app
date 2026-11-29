@@ -5,6 +5,20 @@ import { errText, friendlyDbError } from './supabaseErrors'
 // فجوة 44 (المهمة 7): مسار العميل عند فشل قاعدة البيانات — الخطأ الخام
 // لا يصل للمستخدم أبداً؛ رسالة عربية صادقة بدل شاشة مكسورة أو ابتلاع صامت.
 describe('friendlyDbError — ترجمة أخطاء قاعدة البيانات لرسائل صادقة', () => {
+  it('علّامة بوابة التفعيل (0091) كـ Error = رسالة التصميم الواحدة لا الخام', () => {
+    const out = friendlyDbError(new Error('account_not_activated'), 'احتياطي')
+    expect(out.message).toBe(t('common.accountNotActivated'))
+    expect(out.message).toBe('حسابك لسه مش مفعّل — في انتظار موافقة الإدارة')
+  })
+
+  it('علّامة بوابة التفعيل ككائن PostgREST بسيط = نفس رسالة التصميم', () => {
+    const out = friendlyDbError(
+      { code: 'P0001', message: 'account_not_activated' },
+      'احتياطي',
+    )
+    expect(out.message).toBe(t('common.accountNotActivated'))
+  })
+
   it('انتهاك مفتاح خارجي (23503) عند الحذف = رسالة الحظر العربية لا الخطأ الخام', () => {
     const raw = new Error('update or delete on table "groups" violates foreign key constraint')
     const out = friendlyDbError(Object.assign(raw, { code: '23503' }), 'احتياطي')

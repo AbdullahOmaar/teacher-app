@@ -5764,6 +5764,210 @@ def main():
                          f"where user_id = '{admin90_uid}'")
                 sql(ref, "delete from auth.users "
                          f"where id in ('{admin90_uid}', '{target90_uid}')")
+
+        # ---------- ACTIVATION GATE (0091 — 3A-956، قرار مالك 2026-11-29) ----------
+        # ⚠️ المهاجرة 0091 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الديمو/الإنتاج** بقاعدة تجميد الفيز: التطبيق عند بوابة تجميد
+        # فيز 2 + QA فقط. القسم يفحص وجود دالة الحارس أولاً: إن غابت
+        # يطبع تخطياً موثقاً (لا فشل)، وبعد التطبيق يشتغل كاملاً.
+        # النموذج: مساحة غير مفعّلة — القراءة مفتوحة (تصفّح) وكل كتابة
+        # من مالكها أو عضو نشط فيها تُرفض بعلّامة 'account_not_activated'؛
+        # وبعد التفعيل تنفتح الكتابة؛ والتسجيل/حذف الحساب/مفتاح التفعيل
+        # نفسه تعمل عبر البوابة بتجاوز موقّع داخل دوالها الثلاث.
+        print("ACTIVATION GATE (0091):")
+        has_0091 = sql(ref, "select to_regproc('public.activation_gate_guard') as f")
+        if not has_0091 or not has_0091[0]["f"]:
+            print("  (0091 not applied on this DB — section skipped)")
+        else:
+            stu91 = grp91 = inv91 = None
+            try:
+                # فيكستشرز بـSQL (سياق إدارة بلا JWT = خارج البوابة
+                # بالتصميم): مساحة «other» تُعطَّل، وفيها طالب/مجموعة/
+                # فاتورة جاهزون، والمساعد عضو نشط فيها (مضيفه غير مفعّل).
+                sql(ref, "update teachers set account_activated = false "
+                         f"where id = '{other_teacher_id}'")
+                stu91 = sql(ref, "insert into students (teacher_id, name) "
+                                 "values "
+                                 f"('{other_teacher_id}', 'authz-0091') "
+                                 "returning id")[0]["id"]
+                grp91 = sql(ref, "insert into groups (teacher_id, name, "
+                                 "start_time) values "
+                                 f"('{other_teacher_id}', 'authz-0091', "
+                                 "'10:00') returning id")[0]["id"]
+                inv91 = sql(ref, "insert into invoices (teacher_id, "
+                                 "student_id, group_id, period_month) "
+                                 "values "
+                                 f"('{other_teacher_id}', '{stu91}', "
+                                 f"'{grp91}', '2099-03-01') "
+                                 "returning id")[0]["id"]
+                sql(ref, "insert into teacher_members (teacher_id, "
+                         "user_id, role, permissions, status) values "
+                         f"('{other_teacher_id}', '{asst_uid}', "
+                         "'assistant', "
+                         '\'{"can_manage_students": true}\', \'active\')')
+
+                # (1) التصفّح مفتوح: المالك غير المفعّل يقرأ طلابه.
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/students?select=id"
+                            f"&teacher_id=eq.{other_teacher_id}",
+                            jwt=other_jwt)
+                check("0091 unactivated owner still reads (browse open)",
+                      s == 200 and isinstance(b, list) and len(b) >= 1,
+                      f"got {s} {str(b)[:120]}")
+                # (2) إدراج طالب مرفوض بالعلّامة.
+                s, b = rest(url, anon, "POST", "/rest/v1/students",
+                            jwt=other_jwt,
+                            body={"teacher_id": other_teacher_id,
+                                  "name": "authz-0091 blocked"})
+                check("0091 unactivated owner cannot insert a student",
+                      s == 400 and "account_not_activated" in str(
+                          b.get("message", "") if isinstance(b, dict) else b),
+                      f"got {s} {str(b)[:160]}")
+                # (3) إدراج مجموعة مرفوض بالعلّامة.
+                s, b = rest(url, anon, "POST", "/rest/v1/groups",
+                            jwt=other_jwt,
+                            body={"teacher_id": other_teacher_id,
+                                  "name": "authz-0091 blocked",
+                                  "start_time": "10:00"})
+                check("0091 unactivated owner cannot insert a group",
+                      s == 400 and "account_not_activated" in str(
+                          b.get("message", "") if isinstance(b, dict) else b),
+                      f"got {s} {str(b)[:160]}")
+                # (4) تحديث طالب قائم مرفوض — والصف لا يتغيّر.
+                s, b = rest(url, anon, "PATCH",
+                            f"/rest/v1/students?id=eq.{stu91}",
+                            jwt=other_jwt,
+                            body={"name": "authz-0091 tampered"})
+                row91 = sql(ref, "select name from students "
+                                 f"where id = '{stu91}'")
+                check("0091 unactivated owner cannot update a student",
+                      row91 and row91[0]["name"] == "authz-0091",
+                      f"got {s} row={row91}")
+                # (5) حذف طالب مرفوض — والصف يبقى.
+                s, b = rest(url, anon, "DELETE",
+                            f"/rest/v1/students?id=eq.{stu91}",
+                            jwt=other_jwt)
+                left91 = sql(ref, "select count(*) as c from students "
+                                  f"where id = '{stu91}'")
+                check("0091 unactivated owner cannot delete a student",
+                      left91 and int(left91[0]["c"]) == 1,
+                      f"got {s} left={left91}")
+                # (6) إدراج فاتورة مرفوض بالعلّامة.
+                s, b = rest(url, anon, "POST", "/rest/v1/invoices",
+                            jwt=other_jwt,
+                            body={"teacher_id": other_teacher_id,
+                                  "student_id": stu91, "group_id": grp91,
+                                  "period_month": "2099-04-01"})
+                check("0091 unactivated owner cannot insert an invoice",
+                      s == 400 and "account_not_activated" in str(
+                          b.get("message", "") if isinstance(b, dict) else b),
+                      f"got {s} {str(b)[:160]}")
+                # (7) كتابة عبر RPC معرّفة (اسم المستخدم يحدّث teachers +
+                # سجلّه) مرفوضة بالعلّامة نفسها — البوابة ليست RLS فقط.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_teacher_handle",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": other_teacher_id,
+                                  "p_handle": "authz91_handle"})
+                check("0091 definer RPC write is gated too (set_teacher_handle)",
+                      s == 400 and "account_not_activated" in str(
+                          b.get("message", "") if isinstance(b, dict) else b),
+                      f"got {s} {str(b)[:160]}")
+                # (8) المساعد تحت مالك غير مفعّل: كتابته مرفوضة بالعلّامة
+                # (تفعيل المضيف يحكم لا حساب المساعد).
+                s, b = rest(url, anon, "POST", "/rest/v1/students",
+                            jwt=asst_jwt,
+                            body={"teacher_id": other_teacher_id,
+                                  "name": "authz-0091 asst blocked"})
+                check("0091 assistant under unactivated owner cannot write",
+                      s == 400 and "account_not_activated" in str(
+                          b.get("message", "") if isinstance(b, dict) else b),
+                      f"got {s} {str(b)[:160]}")
+                # (9) RPC حالة التفعيل: المساعد يعرف أن مضيفه غير مفعّل.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/workspace_activated",
+                            jwt=asst_jwt,
+                            body={"p_teacher_id": other_teacher_id})
+                check("0091 workspace_activated: assistant sees host unactivated",
+                      s == 200 and b is False, f"got {s} {str(b)[:120]}")
+                # (10) والمالك نفسه يقرأ حالته غير المفعّلة.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/workspace_activated",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": other_teacher_id})
+                check("0091 workspace_activated: owner sees own unactivated",
+                      s == 200 and b is False, f"got {s} {str(b)[:120]}")
+                # (11) غريب عن المساحة لا يقرأ حالتها.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/workspace_activated",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": other_teacher_id})
+                check("0091 workspace_activated rejects a stranger",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                # (12) المجهول يبقى مرفوضاً — البوابة لا تفتح شيئاً.
+                s, b = rest(url, anon, "POST", "/rest/v1/students",
+                            body={"teacher_id": other_teacher_id,
+                                  "name": "authz-0091 anon"})
+                check("0091 anon still cannot insert (gate opens nothing)",
+                      s in (401, 403), f"got {s}")
+                # (13) الدوال الثلاث العابرة للبوابة تحمل التجاوز الموقّع
+                # في تعريفها الحي (تسجيل/حذف حساب/مفتاح التفعيل).
+                defs91 = sql(ref, "select proname from pg_proc where "
+                                  "proname in "
+                                  "('create_teacher_profile_for_self', "
+                                  "'delete_my_teacher_account', "
+                                  "'platform_set_account_activated') "
+                                  "and pg_get_functiondef(oid) like "
+                                  "'%activation_gate_bypass%'")
+                check("0091 the three cross-gate RPCs carry the signed bypass",
+                      defs91 is not None and len(defs91) == 3,
+                      f"got {defs91}")
+                # (14) بعد التفعيل: الكتابة تنفتح فوراً.
+                sql(ref, "update teachers set account_activated = true "
+                         f"where id = '{other_teacher_id}'")
+                s, b = rest(url, anon, "POST", "/rest/v1/students",
+                            jwt=other_jwt,
+                            body={"teacher_id": other_teacher_id,
+                                  "name": "authz-0091 after activation"})
+                check("0091 after activation the owner writes normally",
+                      s in (200, 201), f"got {s} {str(b)[:160]}")
+                # (15) وRPC الحالة يقرأ «مفعّلة» بعد القلب.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/workspace_activated",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": other_teacher_id})
+                check("0091 workspace_activated reports activated after flip",
+                      s == 200 and b is True, f"got {s} {str(b)[:120]}")
+            finally:
+                # تنظيف كامل + إعادة مساحة other لحالتها الأصلية في
+                # الهارنس (مفعّلة) حتى يبقى خط الأساس كما كان.
+                sql(ref, "delete from invoices "
+                         f"where teacher_id = '{other_teacher_id}'")
+                sql(ref, "delete from students "
+                         f"where teacher_id = '{other_teacher_id}' "
+                         "and name like 'authz-0091%'")
+                sql(ref, "delete from groups "
+                         f"where teacher_id = '{other_teacher_id}' "
+                         "and name like 'authz-0091%'")
+                sql(ref, "delete from teacher_members "
+                         f"where teacher_id = '{other_teacher_id}' "
+                         f"and user_id = '{asst_uid}'")
+                sql(ref, "update teachers set account_activated = true "
+                         f"where id = '{other_teacher_id}'")
+            left91 = sql(ref, "select "
+                              "(select count(*) from students "
+                              f" where teacher_id = '{other_teacher_id}' "
+                              "  and name like 'authz-0091%') as s, "
+                              "(select count(*) from teacher_members "
+                              f" where teacher_id = '{other_teacher_id}' "
+                              f"  and user_id = '{asst_uid}') as m, "
+                              "(select account_activated from teachers "
+                              f" where id = '{other_teacher_id}') as a")
+            check("0091 fixtures cleaned",
+                  left91 and int(left91[0]["s"]) == 0
+                  and int(left91[0]["m"]) == 0
+                  and left91[0]["a"] in (True, 1),
+                  f"got {left91}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]

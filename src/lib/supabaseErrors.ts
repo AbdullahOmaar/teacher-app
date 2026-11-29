@@ -12,6 +12,13 @@ import { t } from '../i18n'
 export function friendlyDbError(error: unknown, fallback: string, fkMessage?: string): Error {
   const code = (error as { code?: string } | null)?.code
   const message = error instanceof Error ? error.message : ''
+  // بوابة التفعيل (0091): تريجر القاعدة يرفع 'account_not_activated' لأي
+  // كتابة في مساحة عمل غير مفعّلة — رسالة التصميم الواحدة، لا خطأ خاماً.
+  // أخطاء PostgREST كائنات بسيطة لا Error، فالعلّامة تُقرأ من الشكلين.
+  const rawMessage = (error as { message?: unknown } | null)?.message
+  if (/account_not_activated/i.test(typeof rawMessage === 'string' ? rawMessage : message)) {
+    return new Error(t('common.accountNotActivated'))
+  }
   // تريجر حد الطلاب (0062): رفع 'limit_reached:max_students' عند بلوغ
   // الحد الفعّال — يُترجم لرسالة الترقية العربية بدل الخطأ الخام.
   if (/limit_reached:max_students/i.test(message)) {
