@@ -12,8 +12,10 @@ import {
   FolderCog,
   Handshake,
   HardDriveDownload,
+  History,
   Info,
   KeyRound,
+  LifeBuoy,
   MessageCircle,
   MonitorSmartphone,
   NotebookPen,
@@ -22,6 +24,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  Upload,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -39,6 +42,7 @@ import { THEME_MODES } from './api'
 import { EmailConfirmCard } from './EmailConfirmCard'
 import { useTeacherSettings } from './hooks'
 import { useIsPlatformAdmin } from '../platform-admin/hooks'
+import { useFeedbackUnreadCount } from '../feedback/hooks'
 import { useManagedCentre } from './useManagedCentre'
 import { useDbThemeSync } from './pages/payload'
 
@@ -50,6 +54,9 @@ interface IndexRow {
   /** تلميح تحت العنوان بسطر كامل بدل قيمة بجانبه (صف السناتر — أمر مالك 3A-953) */
   hint?: string
   danger?: boolean
+  /** شارة عدّاد (بند «الدعم والملاحظات» المدمج — عدّاد غير المقروء
+   * للمالك، نفس شارة «المزيد» القديمة حرفياً) */
+  badge?: number
 }
 
 interface IndexGroup {
@@ -92,6 +99,14 @@ export function SettingsPage() {
   const adminQ = useIsPlatformAdmin(Boolean(user))
   const isPlatformAdmin = adminQ.data === true
   const [signingOut, setSigningOut] = useState(false)
+
+  // عدّاد ملاحظات غير المقروءة للمالك (مهمة 11 — 0052): شارة صفّ
+  // «الدعم والملاحظات» المدمج — حتى تطبيق 0052 يفشل الاستعلام
+  // بصمت (data بلا قيمة) فلا تظهر شارة؛ للمساعد لا شارة أصلاً
+  // (القراءة RLS مالك فقط)
+  const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
+  const unreadQ = useFeedbackUnreadCount(teacherId)
+  const unread = unreadQ.data ?? 0
 
   // مزامنة الثيم من القاعدة عند زيارة الإعدادات (3A-384) — بقيت هنا
   // كما كانت في الصفحة المجمّعة حتى لا يتغيّر توقيت المزامنة.
@@ -192,8 +207,21 @@ export function SettingsPage() {
     {
       title: t('settings.groupDataSupport'),
       rows: [
+        // بنود البيانات والدعم المنتقلة من «المزيد» (3A-955 — خطة
+        // معتمدة): استيراد الطلاب برابطه العميق نفسه، وسجل النشاط،
+        // ثم النسخ والتصدير كما كانا، ثم بند «الدعم والملاحظات»
+        // المدمج (3A-949 بند 4) — صف واحد يفتح صفحة الدعم وفيها
+        // قناة الملاحظات، بشارة غير المقروء للمالك.
+        { path: '/students?import=1', label: t('settings.moreImportStudents'), icon: Upload },
+        { path: '/activity-log', label: t('settings.moreActivity'), icon: History },
         { path: '/backup', label: t('settings.backup'), icon: HardDriveDownload },
         { path: '/export', label: t('settings.moreExport'), icon: Download },
+        {
+          path: '/support',
+          label: t('settings.supportFeedback'),
+          icon: LifeBuoy,
+          badge: unread > 0 ? unread : undefined,
+        },
         ...(isOwnerWorkspace
           ? [{ path: '/settings/errors', label: t('settings.sectionErrors'), icon: Bug }]
           : []),
@@ -237,7 +265,8 @@ function SettingsIndex({
   onNavigate: (path: string) => void
 }) {
   // تسخين حزم وجهات الفهرس عند الخمول (نمط قائمة «المزيد» — 3A-312)
-  const paths = groups.flatMap((g) => g.rows.map((r) => r.path))
+  // مفاتيح سجل الجلب المسبق بلا باراميترات (مسار الحزمة فقط)
+  const paths = groups.flatMap((g) => g.rows.map((r) => r.path.split('?')[0]))
   const pathsKey = paths.join('|')
   useEffect(() => prefetchRoutesIdle(pathsKey.split('|')), [pathsKey])
 
@@ -293,7 +322,7 @@ function SettingsIndex({
                   key={row.path}
                   type="button"
                   onClick={() => onNavigate(row.path)}
-                  onPointerDown={() => prefetchRoute(row.path)}
+                  onPointerDown={() => prefetchRoute(row.path.split('?')[0])}
                   className={`w-full flex items-center gap-3 px-4 min-h-[60px] bg-transparent border-0 cursor-pointer text-start hover:bg-soft active:bg-soft ${
                     i < group.rows.length - 1 ? 'border-b border-border' : ''
                   }`}
@@ -326,6 +355,11 @@ function SettingsIndex({
                   {row.value && (
                     <span className="text-muted text-[13.5px] shrink-0">{row.value}</span>
                   )}
+                  {row.badge !== undefined && row.badge > 0 ? (
+                    <span className="shrink-0 text-[12.5px] font-extrabold bg-warn/15 text-warn-text rounded-full px-2 py-0.5">
+                      {row.badge}
+                    </span>
+                  ) : null}
                   <ChevronLeft size={20} className="text-muted shrink-0" />
                 </button>
               )

@@ -70,6 +70,16 @@ vi.mock('../platform-admin/hooks', async (importOriginal) => {
   }
 })
 
+// حالة عدّاد الملاحظات غير المقروءة قابلة للضبط لكل اختبار —
+// الافتراضي 0 (بلا شارة)؛ اختبار الشارة يضبطها على 3.
+const unreadCheck = vi.hoisted(() => ({
+  state: { data: 0 as number | undefined },
+}))
+
+vi.mock('../feedback/hooks', () => ({
+  useFeedbackUnreadCount: () => unreadCheck.state,
+}))
+
 vi.mock('./EmailConfirmCard', () => ({
   EmailConfirmCard: () => null,
 }))
@@ -88,6 +98,7 @@ function renderIndex() {
         <Routes>
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/admin" element={<p>لوحة أدمن المنصة المستقلة</p>} />
+          <Route path="/support" element={<p>صفحة الدعم والملاحظات المدمجة</p>} />
           <Route path="/settings/brand" element={<p>صفحة هوية السنتر المستقلة</p>} />
           <Route path="/settings/profile" element={<p>صفحة ملف المدرس المستقلة</p>} />
         </Routes>
@@ -99,6 +110,7 @@ function renderIndex() {
 afterEach(() => {
   cleanup()
   adminCheck.state = { data: undefined, isPending: true }
+  unreadCheck.state = { data: 0 }
 })
 
 describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
@@ -133,8 +145,11 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
       'مفتاح مزوّد الذكاء (BYOK)',
       'صفحة الحجز العامة',
       'باقتك الحالية',
+      'استيراد طلاب من Excel',
+      'سجل النشاط',
       'النسخ الاحتياطي',
       'تصدير واستيراد',
+      'الدعم والملاحظات',
       'سجل أخطاء التطبيق',
       'حول التطبيق',
     ]) {
@@ -181,6 +196,31 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
     expect(row).toContainElement(label)
     // التلميح داخل نفس الصف وتحت العنوان — لا قيمة بجانبه
     expect(label.parentElement).toBe(hintInRow!.parentElement)
+  })
+})
+
+describe('SettingsPage — مجموعة «البيانات والدعم» بعد تنظيم «المزيد» (3A-955)', () => {
+  it('صفّ «الدعم والملاحظات» المدمج يظهر شارة عدّاد غير المقروء للمالك', () => {
+    unreadCheck.state = { data: 3 }
+    renderIndex()
+
+    const row = screen.getByRole('button', { name: /الدعم والملاحظات/ })
+    expect(row).toContainElement(screen.getByText('3'))
+  })
+
+  it('لا شارة على صفّ «الدعم والملاحظات» عندما لا توجد ملاحظات غير مقروءة', () => {
+    unreadCheck.state = { data: 0 }
+    renderIndex()
+
+    const row = screen.getByRole('button', { name: /الدعم والملاحظات/ })
+    // الشارة الوحيدة المحتملة في الصف هي العدّاد — لا رقم فيها
+    expect(row.querySelector('.bg-warn\\/15')).toBeNull()
+  })
+
+  it('ضغط صفّ «الدعم والملاحظات» ينقل لصفحة الدعم المدمجة', () => {
+    renderIndex()
+    fireEvent.click(screen.getByText('الدعم والملاحظات'))
+    expect(screen.getByText('صفحة الدعم والملاحظات المدمجة')).toBeInTheDocument()
   })
 })
 

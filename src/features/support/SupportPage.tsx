@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { LifeBuoy, MessageSquareText } from 'lucide-react'
+import { LifeBuoy, MessageSquarePlus, MessageSquareText } from 'lucide-react'
 import { t } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -25,6 +25,7 @@ import {
   useSubmitSupportTicket,
   useTicketThread,
 } from './hooks'
+import { FeedbackSection } from '../feedback/FeedbackSection'
 import { FeatureIntro } from '../newFeatures/FeatureIntro'
 
 const STATUS_BADGE: Record<TicketStatus, string> = {
@@ -52,6 +53,7 @@ export function SupportPage() {
   const [replyError, setReplyError] = useState<string | null>(null)
 
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
+  const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
   const listQ = useMyTickets(teacherId, teacher.status === 'ready')
   const threadQ = useTicketThread(
     openTicketId ?? undefined,
@@ -283,6 +285,17 @@ export function SupportPage() {
             )}
           </>
         )}
+
+        {/* قناة الملاحظات مدمجة هنا (3A-955): صفّ «الدعم والملاحظات»
+            الواحد في فهرس الإعدادات يفتح هذه الصفحة، وقسم الملاحظات
+            أسفل التذاكر هو نفس مكوّن صفحة /feedback — إرسال + قائمة
+            المالك بلا نسخة ثانية. حتى تطبيق 0065 يبقى قسم التذاكر
+            «قريباً» مصممة وقناة الملاحظات شغالة مستقلة (0052). */}
+        <h2 className="text-[15px] font-bold mt-6 mb-3 flex items-center gap-2">
+          <MessageSquarePlus size={19} className="text-primary" />
+          {t('feedback.pageTitle')}
+        </h2>
+        <FeedbackSection teacherId={teacherId} isOwner={isOwner} />
       </div>
     </PullToRefresh>
   )
