@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Check,
-  Clock,
   LogOut,
   MessageCircle,
   Star,
@@ -88,8 +87,13 @@ export function StudentRow({
                 يبقى في ملف الطالب وكارته). سطر الشارات يُركَّب
                 فقط عند وجود شارة حتى لا يبقى سطر فارغ.
                 (3A-384: شارة الانصراف وتلميح الأوفلاين انضما
-                لهذا السطر — الزر نفسه صار أيقونة بجانب النجمة) */}
-            {(v.homework_done || qItem || leftAt || (isAttended(v.status) && !online)) && (
+                لهذا السطر — الزر نفسه صار أيقونة بجانب النجمة)
+                (3A-949 بند 7: شارة «قيد الانتظار» أُزيلت من الصف
+                بقرار المالك — التسجيل ظاهر أصلاً في مبدّل الحالة
+                نفسه، وعدّاد الانتظار الجماعي باقٍ في شريط حالة
+                المزامنة أعلى الصفحة؛ شارة «فشل الحفظ» وحدها
+                تبقى لأنها خطأ يستلزم فعلاً من المستخدم) */}
+            {(v.homework_done || qItem?.failed || leftAt || (isAttended(v.status) && !online)) && (
             <div className="text-muted text-[13.5px] leading-[1.5] flex items-center gap-1.5 flex-wrap">
               {v.homework_done && (
                 <span className="inline-flex items-center gap-1 text-ok-text font-semibold">
@@ -106,12 +110,6 @@ export function StudentRow({
               {isAttended(v.status) && !leftAt && !online && (
                 <span className="text-[12px]">
                   {t('attendance.leftNeedsOnline')}
-                </span>
-              )}
-              {qItem && !qItem.failed && (
-                <span className="inline-flex items-center gap-1 text-warn-text font-semibold">
-                  <Clock size={14} />
-                  {t('attendance.rowPending')}
                 </span>
               )}
               {qItem?.failed && (

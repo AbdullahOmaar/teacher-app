@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../../i18n'
 import type { AttendanceValue, RosterStudent } from '../api'
+import type { QueuedAttendanceItem } from '../offlineQueue'
 import { StudentRow } from './StudentRow'
 
 /**
@@ -80,5 +81,68 @@ describe('StudentRow — تأكيد مسح الانصراف بخطوتين (3A-9
 
     expect(onToggleLeft.mock.calls.length).toBe(1)
     expect(screen.queryByRole('button', { name: t('attendance.undoConfirm') })).toBeNull()
+  })
+})
+
+/**
+ * إخفاء «قيد الانتظار» بعد التسجيل (3A-949 بند 7 — قرار المالك):
+ * كل تسجيل (حضور/غياب/نجمة) يمرّ بطابور المزامنة المحلي، فكانت
+ * الشارة تظهر على الصف فور التسجيل وتبقى حتى اكتمال المزامنة.
+ * القيمة المسجلة ظاهرة في مبدّل الحالة نفسه، فلا شارة انتظار على
+ * الصف بعد الآن — وشارة «فشل الحفظ» وحدها تبقى لأنها خطأ يستلزم
+ * فعلاً. عدّاد الانتظار الجماعي في شريط المزامنة لا يتغيّر.
+ */
+const queuedItem: QueuedAttendanceItem = {
+  key: 'teacher-1:session-1:student-1',
+  teacherId: 'teacher-1',
+  sessionId: 'session-1',
+  studentId: 'student-1',
+  value: presentValue,
+  queuedAt: 1730000000000,
+  attempts: 0,
+  lastError: null,
+  failed: false,
+}
+
+function renderRowWithQueue(queueItem: QueuedAttendanceItem | undefined) {
+  return render(
+    <MemoryRouter>
+      <StudentRow
+        student={student}
+        first
+        value={presentValue}
+        queueItem={queueItem}
+        leftAt={undefined}
+        flash={false}
+        cancelled={false}
+        online
+        absenceWa={null}
+        markLeftPending={false}
+        clearLeftPending={false}
+        onChangeValue={() => undefined}
+        onToggleLeft={() => undefined}
+      />
+    </MemoryRouter>,
+  )
+}
+
+describe('StudentRow — لا «قيد الانتظار» بعد التسجيل (3A-949)', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('عنصر معلّق في طابور المزامنة بعد تسجيل الحضور: لا شارة انتظار، والحالة المسجلة ظاهرة في المبدّل', () => {
+    renderRowWithQueue(queuedItem)
+
+    expect(screen.queryByText('قيد الانتظار')).toBeNull()
+    const presentRadio = screen.getByRole('radio', { name: 'حاضر' })
+    expect(presentRadio.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('عنصر فشل حفظه نهائياً: شارة «فشل الحفظ» تبقى ظاهرة', () => {
+    renderRowWithQueue({ ...queuedItem, attempts: 3, lastError: 'boom', failed: true })
+
+    expect(screen.getByText(t('attendance.rowFailed'))).toBeTruthy()
+    expect(screen.queryByText('قيد الانتظار')).toBeNull()
   })
 })
