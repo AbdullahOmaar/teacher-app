@@ -6,6 +6,8 @@ import type { AttendanceRow, AttendanceStatus, StudentRow, Tables } from '../../
 import { fetchSessionsInRange, isSessionBeforeGroupCreation, monthStartStr, type SessionWithGroup } from '../home/api'
 import { logActivity, logAttendanceTouch } from '../activity/api'
 import { isNetworkFailure } from './offlineQueue'
+import type { AttendanceValue } from './types'
+export type { AttendanceValue } from './types'
 
 export { fetchSessionsInRange }
 export type { SessionWithGroup }
@@ -61,13 +63,6 @@ export const STATUS_ACTIVE_CLASS: Record<AttendanceStatus, string> = {
 /** الحضور الفعلي (المرجع §2.4): حاضر/متأخر/تعويضية */
 export function isAttended(status: AttendanceStatus | null | undefined): boolean {
   return status === 'p' || status === 'l' || status === 'm'
-}
-
-/** قيمة حضور طالب في حصة — صف واحد في attendance يجمع الحالة + الواجب + التمييز */
-export interface AttendanceValue {
-  status: AttendanceStatus | null
-  homework_done: boolean
-  starred: boolean
 }
 
 export const EMPTY_VALUE: AttendanceValue = { status: null, homework_done: false, starred: false }
