@@ -38,7 +38,7 @@ const KIND_LABELS: Record<ProfileContentKind, string> = {
 
 const KINDS: ProfileContentKind[] = ['article', 'book', 'course', 'playlist']
 
-function ContentManager({ teacherId }: { teacherId: string }) {
+export function ContentManager({ teacherId }: { teacherId: string }) {
   const toast = useToast()
   const contentQ = useMyContent(teacherId, true)
   const create = useCreateContent(teacherId)

@@ -23,7 +23,7 @@ import { ProfileComingSoon, ProfileManageShell } from './ManageShell'
  * markdown-lite + نشر/مسودة) + حذف بتأكيد كتابة العنوان (نمط الخطر
  * الموحّد). المنشور المنشور فقط هو ما يظهر على الصفحة العامة.
  */
-function PostsManager({ teacherId }: { teacherId: string }) {
+export function PostsManager({ teacherId }: { teacherId: string }) {
   const toast = useToast()
   const postsQ = useMyPosts(teacherId, true)
   const create = useCreatePost(teacherId)
