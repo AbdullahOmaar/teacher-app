@@ -1,0 +1,38 @@
+-- 0087: hot index for the month-payments read path (perf plan P-07)
+--
+-- Evidence (Phase 1 audit, Gate 1 approved; verified live 2026-11-29):
+--   * BEFORE: `EXPLAIN (ANALYZE, BUFFERS)` on the demo DB for the home
+--     "month collected" query
+--       SELECT id, amount, paid_on FROM payments
+--       WHERE teacher_id = '<demo>' AND paid_on BETWEEN '2026-11-01' AND '2026-11-30'
+--     shows `Seq Scan on payments` (rows=38, Rows Removed by Filter: 47);
+--     with seqscan off it shows `Index Scan using payments_teacher_idx`
+--     with Index Cond on teacher_id ONLY and a Filter on paid_on that
+--     removes 39 of 77 rows. There is NO index covering (teacher_id,
+--     paid_on): the month query reads every payment of the teacher and
+--     filters by date in memory.
+--   * AFTER (this migration): the composite lets the planner range-scan
+--     Index Cond (teacher_id, paid_on) with no date filter step.
+--   * Demo counts at write time: 85 payments total (77 demo teacher,
+--     38 in Nov 2026) — tiny data, so absolute ms through the Management
+--     API are dominated by connection overhead and are NOT the metric;
+--     the metric is plan shape (Index Cond coverage) + rows removed by
+--     filter + buffers. Production-scale proof rides the freeze-gate
+--     load test.
+--
+-- Correction to the audit (P-08, verified live in the same run):
+--   * `holidays` DOES use an index for teacher lookups: the planner
+--     chose `Bitmap Index Scan on holidays_teacher_id_holiday_date_key`
+--     (unique on (teacher_id, holiday_date), teacher_id leftmost).
+--   * `guardians` seq-scans only because the table has 16 rows; the
+--     unique `guardians_teacher_id_phone_key` (teacher_id leftmost)
+--     covers teacher lookups at scale.
+--   * So NO dedicated (teacher_id) index is added for either table —
+--     it would be redundant. The audit's "no index at all" wording for
+--     P-08 is corrected here; the finding is closed as covered-by-existing.
+--
+-- Backward-compatible: pure index addition, no column/table changes,
+-- no behaviour change. Rollback: DROP INDEX IF EXISTS idx_payments_teacher_paid_on.
+
+CREATE INDEX IF NOT EXISTS idx_payments_teacher_paid_on
+  ON public.payments (teacher_id, paid_on);
