@@ -17,6 +17,7 @@ name: Wave 7 rebase (temporary — delete after the wave)
 #
 # Verification mirrors the local rebase executors exactly:
 #   - byte-identity of the src/ delta vs the reviewed old head
+#     (except the shared generated file, union-checked separately)
 #   - §6.23 strict-union totals by script row-sum (resolve_totals.py)
 #   - full `npm run check` + contracts + bundle + ratelimits + faults
 #   - push only with --force-with-lease after confirming the remote head
@@ -71,7 +72,11 @@ jobs:
           git show "$OLD_HEAD:docs/REFERENCE-TESTING.md" > /tmp/testing-branch.md
           echo "fork point: $FORK"
           delta_hash() {
-            git diff --name-only "$1" "$2" -- src/ | sort | while read -r f; do git show "$2:$f" 2>/dev/null || true; done | sha256sum | cut -d' ' -f1
+            # database.generated.ts is a shared generated file: main and the
+            # branch may both add RPC types to it, so its content legitimately
+            # differs after a clean merge. It is excluded from the content
+            # hash and checked separately by a union test in the Verify step.
+            git diff --name-only "$1" "$2" -- src/ | sed '/^src\/types\/database.generated.ts$/d' | sort | while read -r f; do git show "$2:$f" 2>/dev/null || true; done | sha256sum | cut -d' ' -f1
           }
           echo "OLD_HASH=$(delta_hash "$FORK" "$OLD_HEAD")" >> "$GITHUB_ENV"
           git diff --stat "$FORK" "$OLD_HEAD" | tail -2
@@ -110,12 +115,26 @@ jobs:
           NEW_HEAD="$(git rev-parse HEAD)"
           echo "NEW_HEAD=$NEW_HEAD" >> "$GITHUB_ENV"
           delta_hash() {
-            git diff --name-only "$1" "$2" -- src/ | sort | while read -r f; do git show "$2:$f" 2>/dev/null || true; done | sha256sum | cut -d' ' -f1
+            # See the Save step: database.generated.ts is excluded here and
+            # union-checked below.
+            git diff --name-only "$1" "$2" -- src/ | sed '/^src\/types\/database.generated.ts$/d' | sort | while read -r f; do git show "$2:$f" 2>/dev/null || true; done | sha256sum | cut -d' ' -f1
           }
           NEW_HASH="$(delta_hash origin/main HEAD)"
           echo "old src/ hash: $OLD_HASH"
           echo "new src/ hash: $NEW_HASH"
           test "$OLD_HASH" = "$NEW_HASH" || { echo "BYTE-IDENTITY FAILED"; exit 1; }
+          # Union check for the shared generated file: every line the branch
+          # added to it (vs the fork) and every line main added to it must
+          # survive in the rebased copy — a clean merge is a union, not a loss.
+          GEN_FILE="src/types/database.generated.ts"
+          if git cat-file -e "HEAD:$GEN_FILE" 2>/dev/null; then
+            git show "HEAD:$GEN_FILE" > /tmp/gen-head.txt
+            git diff "$FORK" "$OLD_HEAD" -- "$GEN_FILE" | sed -n '/^+/!d; /^+++/d; s/^+//; /^$/d; p' | sort -u > /tmp/gen-branch-added.txt
+            git diff "$FORK" origin/main -- "$GEN_FILE" | sed -n '/^+/!d; /^+++/d; s/^+//; /^$/d; p' | sort -u > /tmp/gen-main-added.txt
+            while IFS= read -r line; do grep -Fqx "$line" /tmp/gen-head.txt || { echo "MISSING from rebased $GEN_FILE (branch side): $line"; exit 1; }; done < /tmp/gen-branch-added.txt
+            while IFS= read -r line; do grep -Fqx "$line" /tmp/gen-head.txt || { echo "MISSING from rebased $GEN_FILE (main side): $line"; exit 1; }; done < /tmp/gen-main-added.txt
+            echo "generated-file union check passed ($(wc -l < /tmp/gen-branch-added.txt) branch + $(wc -l < /tmp/gen-main-added.txt) main lines present)"
+          fi
           python3 /tmp/resolve_totals.py verify --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md
           git diff --check
           git diff --stat origin/main HEAD | tail -3
