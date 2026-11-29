@@ -1,17 +1,40 @@
 import 'dart:typed_data';
 
+import 'package:mister/core/config/app_flavor.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/supabase_error_mapper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// إعدادات البيئة — من --dart-define فقط (لا أسرار في الكود).
-/// فيز 1 = مشروع الديمو؛ الانتقال للبرودكشن = تغيير القيم فقط.
+/// الفلافيور (dev/prod) يختار البيئة بالاسم من نقطة الدخول ويحرسها
+/// عبر [AppConfig.configure]؛ القيم نفسها لا تتغير أبدًا.
 class AppConfig {
   const AppConfig._();
 
-  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String supabaseAnonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY');
+  static AppFlavor _flavor = AppFlavor.prod;
+
+  /// فلافيور البناء الحالي — يُضبط من نقطة الدخول قبل أي قراءة.
+  static AppFlavor get flavor => _flavor;
+
+  static String _supabaseUrl = const String.fromEnvironment('SUPABASE_URL');
+  static String _supabaseAnonKey =
+      const String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  static String get supabaseUrl => _supabaseUrl;
+  static String get supabaseAnonKey => _supabaseAnonKey;
+
+  /// تُستدعى مرة واحدة من نقطة الدخول (main / main_dev / main_prod)
+  /// قبل الإقلاع — تضبط الفلافيور وتفرض حرس البيئة.
+  static void configure(AppFlavor flavor) {
+    final resolved = resolveFlavorConfig(
+      flavor,
+      supabaseUrl: _supabaseUrl,
+      supabaseAnonKey: _supabaseAnonKey,
+    );
+    _flavor = flavor;
+    _supabaseUrl = resolved.supabaseUrl;
+    _supabaseAnonKey = resolved.supabaseAnonKey;
+  }
 }
 
 /// العميل الوحيد — نظير lib/supabase.ts في الويب.
@@ -107,8 +130,11 @@ class SupabaseServiceImpl implements SupabaseService {
   }
 
   @override
-  Future<void> upsertRow(String table, Map<String, dynamic> values,
-      {required String onConflict,}) async {
+  Future<void> upsertRow(
+    String table,
+    Map<String, dynamic> values, {
+    required String onConflict,
+  }) async {
     try {
       await client.from(table).upsert(values, onConflict: onConflict);
     } catch (e) {
@@ -119,7 +145,9 @@ class SupabaseServiceImpl implements SupabaseService {
   /// إدخال/تحديث يعيد الصف — تُستخدم من الريبو فقط.
   @override
   Future<Map<String, dynamic>> insertRow(
-      String table, Map<String, dynamic> values,) async {
+    String table,
+    Map<String, dynamic> values,
+  ) async {
     try {
       final result = await client.from(table).insert(values).select().single();
       return result;
@@ -147,8 +175,10 @@ class SupabaseServiceImpl implements SupabaseService {
   }
 
   @override
-  Future<void> deleteRow(String table,
-      {required Map<String, Object> filters,}) async {
+  Future<void> deleteRow(
+    String table, {
+    required Map<String, Object> filters,
+  }) async {
     try {
       var query = client.from(table).delete();
       for (final entry in filters.entries) {
@@ -162,7 +192,9 @@ class SupabaseServiceImpl implements SupabaseService {
 
   @override
   Future<Map<String, dynamic>?> rpc(
-      String name, Map<String, dynamic> params,) async {
+    String name,
+    Map<String, dynamic> params,
+  ) async {
     try {
       final result = await client.rpc<dynamic>(name, params: params);
       if (result is Map<String, dynamic>) return result;
@@ -175,7 +207,9 @@ class SupabaseServiceImpl implements SupabaseService {
   /// RPC يعيد قائمة صفوف (مثل claim_teacher_invites عند الحاجة).
   @override
   Future<List<Map<String, dynamic>>> rpcList(
-      String name, Map<String, dynamic> params,) async {
+    String name,
+    Map<String, dynamic> params,
+  ) async {
     try {
       final result = await client.rpc<dynamic>(name, params: params);
       if (result is List) return result.cast<Map<String, dynamic>>();
