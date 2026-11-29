@@ -12,6 +12,7 @@ import { PermissionDeniedCard } from '../../components/ui/PermissionDeniedCard'
 import { Chip, ChipRow } from '../../components/ui/form'
 import { ErrorState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
+import { useActivationGate } from '../../hooks/useActivationGate'
 import { BILLING_LABELS, DAY_NAMES, formatMoney, formatTime12 } from '../../lib/format'
 import { canReadOperational } from '../auth/api'
 import { SG } from '../students/hooks'
@@ -30,6 +31,12 @@ export function GroupsPage() {
   const qc = useQueryClient()
   const teacher = useCurrentTeacher()
   const [formOpen, setFormOpen] = useState(false)
+  // بوابة التفعيل (0091): إنشاء مجموعة تنفيذ — حساب غير مفعّل يقف عند
+  // رسالة التصميم ولا يُفتح النموذج (والخادم يرفض الكتابة أصلاً).
+  const activation = useActivationGate()
+  const openCreateForm = () => {
+    if (activation.guard()) setFormOpen(true)
+  }
   const [filter, setFilter] = useState<GroupFilter>('active')
 
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
@@ -93,7 +100,7 @@ export function GroupsPage() {
           hint={t('groups.listEmptyHint')}
           action={
             canManageGroups
-              ? { label: t('groups.listEmptyAction'), onClick: () => setFormOpen(true) }
+              ? { label: t('groups.listEmptyAction'), onClick: openCreateForm }
               : undefined
           }
         />
@@ -193,7 +200,7 @@ export function GroupsPage() {
       )}
 
       {canManageGroups && (
-        <Fab onClick={() => setFormOpen(true)} ariaLabel={t('groups.fabAria')} label={t('groups.formCreateTitle')} />
+        <Fab onClick={openCreateForm} ariaLabel={t('groups.fabAria')} label={t('groups.formCreateTitle')} />
       )}
 
       {formOpen && (

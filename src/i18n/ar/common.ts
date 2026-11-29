@@ -51,6 +51,7 @@ export const common = {
   saveError: 'حصلت مشكلة أثناء الحفظ',
   saveBlockedByMissingLink: 'تعذّر الحفظ: سجل مرتبط غير موجود — حدّث الصفحة وحاول تاني',
   unexpectedError: 'حصل خطأ غير متوقع',
+  accountNotActivated: 'حسابك لسه مش مفعّل — في انتظار موافقة الإدارة',
   supabaseEnvMissing:
     '[تطبيق المدرس] متغيرات VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY غير موجودة — التطبيق يعمل في وضع تجريبي بلا اتصال بـ Supabase. انسخ .env.example إلى .env واملأ القيم.',
   supabaseNotConnected: 'Supabase غير مربوط — راجع إعدادات .env',

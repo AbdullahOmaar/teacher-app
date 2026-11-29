@@ -23,6 +23,7 @@ import { ErrorState, ListLoadingState, LoadingState, NoTeacherProfile, SignInReq
 import { Avatar } from '../../components/ui/Avatar'
 import { ListRow } from '../../components/ui/ListRow'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
+import { useActivationGate } from '../../hooks/useActivationGate'
 import { formatMoney } from '../../lib/format'
 import { monthStartStr, todayStr } from '../home/api'
 import {
@@ -232,6 +233,12 @@ export function InvoicesPage() {
   const [bulkRunning, setBulkRunning] = useState(false)
   const [bulkSummary, setBulkSummary] = useState<BulkPaySummary | null>(null)
   const [issueOpen, setIssueOpen] = useState(false)
+  // بوابة التفعيل (0091): إصدار فواتير تنفيذ — حساب غير مفعّل يقف عند
+  // رسالة التصميم ولا تُفتح ورقة الإصدار (والخادم يرفض الكتابة أصلاً).
+  const activation = useActivationGate()
+  const openIssue = () => {
+    if (activation.guard()) setIssueOpen(true)
+  }
   const [showOverdue, setShowOverdue] = useState(false)
   const [showCurrentDue, setShowCurrentDue] = useState(false)
   // اختيار List-Detail عند ≥1024px — تحت هذا العرض يبقى التنقل لصفحة التفاصيل
@@ -601,7 +608,7 @@ export function InvoicesPage() {
                 }
                 action={
                   invoices.length === 0
-                    ? { label: t('invoices.issueAction'), onClick: () => setIssueOpen(true), icon: ReceiptText }
+                    ? { label: t('invoices.issueAction'), onClick: openIssue, icon: ReceiptText }
                     : undefined
                 }
               />
@@ -688,7 +695,7 @@ export function InvoicesPage() {
           الوحيد حينها حتى لا يتداخلا فوق آخر القائمة */}
       {!selectMode && (
         <Fab
-          onClick={() => setIssueOpen(true)}
+          onClick={openIssue}
           ariaLabel={t('invoices.fabIssueAria', { month: currentMonthLabel })}
           label={t('invoices.issueAction')}
           icon={ReceiptText}

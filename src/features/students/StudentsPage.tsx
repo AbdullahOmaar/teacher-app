@@ -19,6 +19,7 @@ import { Chip } from '../../components/ui/form'
 import { ErrorState, ListLoadingState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { Avatar } from '../../components/ui/Avatar'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
+import { useActivationGate } from '../../hooks/useActivationGate'
 import { formatMoney } from '../../lib/format'
 import { canReadOperational } from '../auth/api'
 import { useGroups } from '../groups/hooks'
@@ -95,7 +96,11 @@ export function StudentsPage() {
   const studentsQ = useStudents(teacherId)
   const usageQ = useUsageSummary(teacherId, teacher.status === 'ready')
   const studentsAtLimit = usageQ.data?.students.atLimit === true
+  // بوابة التفعيل (0091): حساب غير مفعّل يتصفّح فقط — زر الإضافة يقف
+  // عند رسالة التصميم ولا يفتح النموذج (والخادم يرفض الكتابة أصلاً).
+  const activation = useActivationGate()
   const handleAddStudent = () => {
+    if (!activation.guard()) return
     if (studentsAtLimit) setBarrierOpen(true)
     else setFormOpen(true)
   }
