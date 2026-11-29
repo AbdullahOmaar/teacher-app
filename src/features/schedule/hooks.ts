@@ -31,7 +31,13 @@ export function useGeneration(
     queryKey: [SCHED, 'gen', teacherId, groupsKey, monthsKey],
     enabled: Boolean(teacherId && groups),
     staleTime: Infinity,
-    retry: 1,
+    // 3 محاولات (MR-D57): ردّ واحد مقطوع في المنتصف (IncompleteRead)
+    // كان يستنفد المحاولة الوحيدة فيعلّق السلسلة كلها — قراءة اليوم
+    // تظل معطّلة بانتظار نجاح التوليد فلا تستقر قائمة الحصص أبداً.
+    // إعادة المحاولة آمنة ورخيصة: ensureSessionsGenerated لا تُعلّم
+    // أي شهر مضموناً عند الخطأ فتُعاد الدعوة كاملة، وعند النجاح
+    // تُحفظ الشهور المضمونة فلا يتكرر RPC لها.
+    retry: 3,
     queryFn: async () => {
       await ensureSessionsGenerated(teacherId!, groups!, monthStarts)
       return true

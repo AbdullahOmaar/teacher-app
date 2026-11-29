@@ -37,6 +37,12 @@ const RELAY =
     : Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
 const NAV_TIMEOUT = 60_000;
 const WAIT_TIMEOUT = 45_000;
+// تسامح 04-attendance المسمّى: سلسلة (مجموعات ← توليد RPC ← قراءة حصص
+// اليوم) قد تتعثر بردّ مقطوع في المنتصف (MR-D57) فلا تستقر القائمة ولا
+// حالة الفراغ داخل 25ث. التطبيق صار يعيد محاولة التوليد (3 محاولات)،
+// وهذا الانتظار يغطي أسوأ حالة استقرار — دون أي تخفيف للفحص نفسه:
+// السيناريو ما زال يشترط ظهور قائمة الحصة أو حالة الفراغ المصممة.
+const ATTENDANCE_WAIT_TIMEOUT = 90_000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -289,7 +295,7 @@ const tests = [
             () =>
               [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'حاضر') ||
               (document.body && document.body.innerText.includes('لا توجد حصص في اليوم ده')),
-            { timeout: 25_000 },
+            { timeout: ATTENDANCE_WAIT_TIMEOUT },
           );
         } catch {
           /* جرّب اليوم التالي */
