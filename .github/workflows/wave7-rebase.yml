@@ -8,6 +8,13 @@ name: Wave 7 rebase (temporary — delete after the wave)
 # throwaway branch chore/wave7-rebase only — delete that branch after the
 # wave; nothing in this file may land on main or any PR branch.
 #
+# Trigger: a push to chore/wave7-rebase. The run parameters come from
+# .github/wave7-config.json on that branch (one PR per push — update the
+# config to dispatch the next PR). Dispatch by API does NOT work for a
+# workflow that lives only on a non-default branch (GitHub resolves the
+# workflow id against the default branch and answers 404), hence the
+# push trigger + config file.
+#
 # Verification mirrors the local rebase executors exactly:
 #   - byte-identity of the src/ delta vs the reviewed old head
 #   - §6.23 strict-union totals by script row-sum (resolve_totals.py)
@@ -16,24 +23,9 @@ name: Wave 7 rebase (temporary — delete after the wave)
 # Any failure stops the run loudly — no push, no silent pass.
 
 on:
+  push:
+    branches: [chore/wave7-rebase]
   workflow_dispatch:
-    inputs:
-      pr_number:
-        description: 'PR number to rebase'
-        required: true
-        type: string
-      branch:
-        description: 'PR branch name'
-        required: true
-        type: string
-      old_head:
-        description: 'Verified old head SHA (full)'
-        required: true
-        type: string
-      base_sha:
-        description: 'Expected main HEAD SHA (full)'
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -41,17 +33,21 @@ permissions:
 jobs:
   rebase:
     runs-on: ubuntu-latest
-    env:
-      PR_NUMBER: ${{ inputs.pr_number }}
-      BRANCH: ${{ inputs.branch }}
-      OLD_HEAD: ${{ inputs.old_head }}
-      BASE_SHA: ${{ inputs.base_sha }}
     steps:
-      - name: Check out the tool branch (holds the resolver script)
+      - name: Check out the tool branch (holds the resolver script + config)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: chore/wave7-rebase
           fetch-depth: 0
+
+      - name: Read the run config (one PR per push)
+        run: |
+          test -f .github/wave7-config.json || { echo "no .github/wave7-config.json on chore/wave7-rebase"; exit 1; }
+          echo "PR_NUMBER=$(jq -r .pr_number .github/wave7-config.json)" >> "$GITHUB_ENV"
+          echo "BRANCH=$(jq -r .branch .github/wave7-config.json)" >> "$GITHUB_ENV"
+          echo "OLD_HEAD=$(jq -r .old_head .github/wave7-config.json)" >> "$GITHUB_ENV"
+          echo "BASE_SHA=$(jq -r .base_sha .github/wave7-config.json)" >> "$GITHUB_ENV"
+          cat .github/wave7-config.json
 
       - name: Stage the resolver script outside the repo tree
         run: cp .github/scripts/resolve_totals.py /tmp/resolve_totals.py && python3 -m py_compile /tmp/resolve_totals.py
