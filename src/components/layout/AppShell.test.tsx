@@ -1,12 +1,17 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AppAlert } from '../../features/notifications/api'
 import { AppShell } from './AppShell'
 
 // ============================================================================
 // AppShell — أفاتار شريط التطبيق يفتح صفحة البروفايل الشخصية (3A-953)
 // ============================================================================
+
+// تنبيهات القشرة قابلة للضبط لكل حالة (MR-D46): الشارة تعدّ عناصر
+// التنبيهات غير الصامتة لا أنواعها
+const homeAlertsState = vi.hoisted(() => ({ data: [] as AppAlert[] }))
 
 vi.mock('../../hooks/useTheme', () => ({
   useTheme: () => ({ toggle: vi.fn() }),
@@ -30,7 +35,7 @@ vi.mock('../../hooks/useCurrentTeacher', () => ({
 }))
 
 vi.mock('../../features/home/hooks', () => ({
-  useHomeAlerts: () => ({ data: [] }),
+  useHomeAlerts: () => ({ data: homeAlertsState.data }),
 }))
 
 vi.mock('../../features/newFeatures/hooks', () => ({
@@ -114,5 +119,53 @@ describe('AppShell — أفاتار غير آمن (MR-D52)', () => {
     const img = avatar.querySelector('img')
     expect(img).not.toBeNull()
     expect(img?.getAttribute('src')).toBe('https://cdn.example.com/a.png')
+  })
+})
+
+describe('AppShell — شارة الجرس تعدّ عناصر التنبيهات (MR-D46)', () => {
+  const alert = (kind: AppAlert['kind'], silent = false): AppAlert => ({
+    kind,
+    text: 'تنبيه',
+    to: '/notifications',
+    ...(silent ? { silent: true } : {}),
+  })
+
+  // نطاق الاستعلام = حاوية هذا الـrender بالذات، لا document كله
+  // (ملاحظة: ظهرت شارة قديمة «5» داخل render سابق أثناء التشغيل —
+  // الـquery العام يلتقط أول زر جرس في الصفحة)
+  const bellBadge = (container: HTMLElement) => {
+    // زر الجرس في الشريط العلوي وحده يحمل aria-label «الإشعارات»؛
+    // نسخة الشريط الجانبي بلا aria-label (اسمها من محتواها مع العدد)
+    const bell = container.querySelector('button[aria-label="الإشعارات"]')
+    if (!bell) throw new Error('زر الجرس غير موجود')
+    return within(bell as HTMLElement)
+  }
+
+  beforeEach(() => {
+    homeAlertsState.data = []
+  })
+
+  it('الشارة تساوي عدّ عناصر الصفحة: متأخرتان + درجة منخفضة + تنبيهان آخران = 5 لا 3 أنواع', () => {
+    homeAlertsState.data = [
+      alert('fin'),
+      alert('fin'),
+      alert('grade'),
+      alert('att'),
+      alert('absence'),
+    ]
+    const { container } = renderShell()
+    expect(bellBadge(container).getByText('5')).toBeInTheDocument()
+  })
+
+  it('عنصران من النوع نفسه يُجمعان: متأخرتان = 2 لا نوع واحد', () => {
+    homeAlertsState.data = [alert('fin'), alert('fin')]
+    const { container } = renderShell()
+    expect(bellBadge(container).getByText('2')).toBeInTheDocument()
+  })
+
+  it('التنبيه الصامت لا يرفع الشارة: عنصران غير صامتين + معلومة نسخ احتياطي = 2', () => {
+    homeAlertsState.data = [alert('fin'), alert('grade'), alert('backup', true)]
+    const { container } = renderShell()
+    expect(bellBadge(container).getByText('2')).toBeInTheDocument()
   })
 })
