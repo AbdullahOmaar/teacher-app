@@ -24,14 +24,21 @@ const MORE_MENU = [
   '/money',
   '/analytics',
   '/portal-links',
+  '/announcements',
+  '/settings',
+]
+
+// وجهات انتقلت من «المزيد» لمجموعة «البيانات والدعم» في فهرس
+// الإعدادات (3A-955) — بقيت وجهات حقيقية يصلها الشريط الجانبي
+// (الديسكتوب يعرض كل الوجهات)، فتبقى في مجموعة المسارات المعروفة
+// رغم خروجها من قائمة «المزيد».
+const SETTINGS_DATA_SUPPORT = [
   '/students?import=1',
   '/activity-log',
   '/feedback',
-  '/announcements',
   '/support',
   '/backup',
   '/export',
-  '/settings',
 ]
 
 describe('navModel — تكافؤ الشريط الجانبي مع نموذجَي التنقّل القائمين', () => {
@@ -45,16 +52,15 @@ describe('navModel — تكافؤ الشريط الجانبي مع نموذجَ�
   it('كل قسم في قائمة «المزيد» له عنصر شريط بنفس المسار', () => {
     const paths = SIDE_NAV_ALL.map((i) => i.path)
     for (const path of MORE_MENU) {
-      // «استيراد الطلاب» إجراء برابط عميق لا قسم — وجهته /students موجودة
-      if (path === '/students?import=1') continue
       expect(paths).toContain(path)
     }
   })
 
-  it('لا عنصر شريط بوجهة مخترعة: كل مساراته من التبويبات أو «المزيد» أو وجهتي الجرس/الحضور', () => {
+  it('لا عنصر شريط بوجهة مخترعة: كل مساراته من التبويبات أو «المزيد» أو وجهتي الجرس/الحضور أو بنود «البيانات والدعم» في فهرس الإعدادات', () => {
     const known = new Set([
       ...BOTTOM_TABS,
       ...MORE_MENU.map((p) => p.split('?')[0]),
+      ...SETTINGS_DATA_SUPPORT.map((p) => p.split('?')[0]),
       '/attendance',
       '/notifications',
     ])
