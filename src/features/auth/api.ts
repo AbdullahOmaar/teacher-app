@@ -1,6 +1,7 @@
 import { authSettingsTarget, db } from '../../lib/supabase'
 import { markStaleClient } from '../../lib/staleClient'
 import { normalizeHandleInput } from '../../lib/handle'
+import { isSafeImageUrl } from '../../lib/imageUrl'
 import type { HandleAvailabilityReason } from '../../lib/handle'
 import { t } from '../../i18n'
 import type { Tables, TeacherMemberRow, TeacherRow, TeacherSettingsRow } from '../../types/database'
@@ -874,6 +875,16 @@ export async function updateOwnTeacherProfile(
   }
   // avatar_url اختياري في النداء: لا يُمسّ إلا عندما يمرّره النموذج صراحة
   if ('avatar_url' in input) patch.avatar_url = input.avatar_url
+  // MR-D52: رابط أفاتار غير آمن لا يُحفظ أبداً — الحارس هنا في طبقة الحفظ
+  // المشتركة فيغطّي كل مسارات التعديل (صفحة البروفايل + ورقة تعديل #124).
+  // القيمة الفارغة مسموحة (مسح الأفاتار).
+  if (
+    patch.avatar_url != null &&
+    patch.avatar_url !== '' &&
+    !isSafeImageUrl(patch.avatar_url)
+  ) {
+    throw new Error(t('profile.errUrlInvalid'))
+  }
   const { error } = await db().from('teachers').update(patch).eq('id', teacherId)
   if (error) throw new Error(translateDbError(error))
 }

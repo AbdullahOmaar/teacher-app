@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
 import { prefetchRoute } from '../../lib/routePrefetch'
+import { safeImageUrl } from '../../lib/imageUrl'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useHomeAlerts } from '../../features/home/hooks'
 import { useNewFeatures } from '../../features/newFeatures/hooks'
@@ -143,7 +144,12 @@ export function AppShell({ children }: { children?: ReactNode }) {
     teacher.status === 'ready' && teacher.teacher?.display_name
       ? teacher.teacher.display_name.trim().charAt(0)
       : t('shell.avatarFallback')
-  const avatarUrl = teacher.status === 'ready' ? teacher.teacher?.avatar_url : null
+  // MR-D52: رابط أفاتار غير آمن لا يُعرض أبداً — يسقط على null فيتولّى
+  // البديل (حرف الاسم) مكانه، هنا وفي SideNav الذي يتلقّى نفس القيمة.
+  const avatarUrl =
+    teacher.status === 'ready'
+      ? safeImageUrl(teacher.teacher?.avatar_url)
+      : null
 
   return (
     <div className="min-h-screen bg-bg text-text">

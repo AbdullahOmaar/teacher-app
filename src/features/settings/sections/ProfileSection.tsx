@@ -7,6 +7,7 @@ import type { TeacherRow } from '../../../types/database'
 import type { useUpdateOwnProfile } from '../../auth/hooks'
 import { t } from '../../../i18n'
 import { normalizeHandleInput } from '../../../lib/handle'
+import { safeImageUrl } from '../../../lib/imageUrl'
 import { invalidatePrefixes } from '../../../lib/invalidate'
 import { HandleField, type HandleCheckState } from '../../auth/HandleField'
 import { setTeacherHandle } from '../../auth/api'
@@ -99,6 +100,9 @@ export function ProfileSection({
   handleProfileSave: (e: FormEvent) => void
   updateProfile: ReturnType<typeof useUpdateOwnProfile>
 }) {
+  // MR-D52: معاينة الصورة تعرض الرابط الآمن فقط — رابط غير آمن لا
+  // يُرسم إطلاقاً (ولا معاينة له)، والحفظ يرفضه برسالة مصمّمة.
+  const previewAvatar = safeImageUrl(profileAvatar ?? managedCentre.avatar_url)
   return (
     <>
       {profileMsg && <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-3 mt-0">{profileMsg}</p>}
@@ -128,10 +132,10 @@ export function ProfileSection({
             placeholder="https://…"
           />
         </Field>
-        {(profileAvatar ?? managedCentre.avatar_url) && (
+        {previewAvatar && (
           <div className="flex items-center gap-2 mb-3">
             <img
-              src={profileAvatar ?? managedCentre.avatar_url ?? ''}
+              src={previewAvatar}
               alt={t('settings.teacherPhotoAlt')}
               className="w-10 h-10 rounded-full object-cover border border-border"
             />

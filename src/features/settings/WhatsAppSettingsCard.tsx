@@ -347,7 +347,9 @@ export function WhatsAppSettingsCard() {
   }
 
   // حفظ رقم التأكيد: نفس مسار حفظ الملف الشخصي في SettingsPage —
-  // الاسم والصورة يُحملان كما هما، والرقم وحده يتغيّر (E.164).
+  // الاسم وحده يُحمل كما هو والرقم وحده يتغيّر (E.164)؛ الأفاتار لا
+  // يُمرَّر إطلاقاً (MR-D52: تمرير قيمة مخزّنة غير آمنة كان سيكسر
+  // هذا الحفظ بعد حارس طبقة الحفظ — وتركها يعني عدم مسّها).
   const handleSaveVerifyPhone = async () => {
     setMsg(null)
     setFormError(null)
@@ -368,10 +370,6 @@ export function WhatsAppSettingsCard() {
       await updateOwnProfile.mutateAsync({
         display_name: displayName,
         phone: e164,
-        avatar_url:
-          teacher.status === 'ready'
-            ? (teacher.teacher?.avatar_url ?? null)
-            : null,
       })
       setMsg(t('settings.waVerifySavedMsg'))
     } catch (err) {
