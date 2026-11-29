@@ -15,6 +15,45 @@ String formatTimeOfDay(String hhmmss) {
   return '$hour:$minute $suffix';
 }
 
+/// اسم اليوم الكامل من مفاتيح `format_day_*` — كما في `DAY_NAMES`
+/// في الويب (`src/lib/format.ts`)؛ يختلف عن `weekdayName` (الصيغة
+/// القصيرة `schedule_weekday_*` لشبكة الجدول).
+String weekdayFullName(AppLocalizations l10n, int jsDay) => switch (jsDay) {
+      0 => l10n.format_day_sunday,
+      1 => l10n.format_day_monday,
+      2 => l10n.format_day_tuesday,
+      3 => l10n.format_day_wednesday,
+      4 => l10n.format_day_thursday,
+      5 => l10n.format_day_friday,
+      _ => l10n.format_day_saturday,
+    };
+
+/// اسم الشهر من مفاتيح `format_month_*`.
+String monthName(AppLocalizations l10n, int month) => switch (month) {
+      1 => l10n.format_month_january,
+      2 => l10n.format_month_february,
+      3 => l10n.format_month_march,
+      4 => l10n.format_month_april,
+      5 => l10n.format_month_may,
+      6 => l10n.format_month_june,
+      7 => l10n.format_month_july,
+      8 => l10n.format_month_august,
+      9 => l10n.format_month_september,
+      10 => l10n.format_month_october,
+      11 => l10n.format_month_november,
+      _ => l10n.format_month_december,
+    };
+
+/// تسمية تاريخ كاملة: «السبت 15 نوفمبر 2026» — `formatDateLabel` في
+/// الويب حرفيًا (`features/schedule/api.ts`): اسم اليوم + اليوم +
+/// اسم الشهر + السنة، بأرقام لاتينية دائمًا. تُبنى يدويًا من مفاتيح
+/// ARB (لا `DateFormat`) حتى لا تعتمد على بيانات locale ولا تتعفّن
+/// الأرقام — وتُختبَر وحدويًا بلا ويدجت.
+String formatFullDate(AppLocalizations l10n, DateTime date) {
+  return '${weekdayFullName(l10n, date.weekday % 7)} ${date.day} '
+      '${monthName(l10n, date.month)} ${date.year}';
+}
+
 /// مبلغ بلا كسور إن كان صحيحًا (400.0 → "400"، و400.5 → "400.5").
 String formatAmount(double value) {
   if (value == value.truncateToDouble()) return value.toInt().toString();

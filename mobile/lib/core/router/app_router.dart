@@ -8,6 +8,7 @@ import 'package:mister/features/activity/ui/activity_view.dart';
 import 'package:mister/features/analytics/ui/analytics_view.dart';
 import 'package:mister/features/assistant/ui/assistant_view.dart';
 import 'package:mister/features/atrisk/ui/atrisk_view.dart';
+import 'package:mister/features/backup/ui/backup_view.dart';
 import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
 import 'package:mister/features/grades/ui/assessment_detail_view.dart';
@@ -188,6 +189,12 @@ final GoRouter appRouter = GoRouter(
       path: '/exam/:token',
       builder: (context, state) =>
           ExamView(rawToken: state.pathParameters['token']!),
+    ),
+    // F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): خارج القشرة،
+    // والدخول إليها من الإعدادات (لا تبويب خامس ولا صفحة «المزيد»).
+    GoRoute(
+      path: '/backup',
+      builder: (context, state) => const BackupView(),
     ),
   ],
 );

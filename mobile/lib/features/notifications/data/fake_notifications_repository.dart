@@ -1,5 +1,6 @@
 import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/ui/format.dart';
+import 'package:mister/features/backup/domain/backup_builders.dart';
 import 'package:mister/features/notifications/data/notifications_repository.dart';
 import 'package:mister/features/notifications/domain/models/alert.dart';
 
@@ -180,14 +181,19 @@ class FakeNotificationsRepository implements NotificationsRepository {
       ),
     );
     // backup — لا نسخة احتياطية منذ ≥ 30 يومًا (مالك فقط، صامت).
-    out.add(
-      const AlertItem(
-        kind: AlertKind.backup,
-        text: 'مفيش نسخة احتياطية من أكتر من 30 يوم',
-        to: '/backup',
-        silent: true,
-      ),
-    );
+    // حي من `last_export_at` (عقد v2.3 §8-7: `backupIsDue`) — بعد
+    // تصدير ناجح من شاشة النسخ يختفي التنبيه حتى يمر 30 يومًا.
+    // البذرة بلا تصدير (null) فيظهر التنبيه كما في اللقطات.
+    if (backupIsDue(_db.teacherSettings.lastExportAt, now)) {
+      out.add(
+        const AlertItem(
+          kind: AlertKind.backup,
+          text: 'مفيش نسخة احتياطية من أكتر من 30 يوم',
+          to: '/backup',
+          silent: true,
+        ),
+      );
+    }
     return out;
   }
 }

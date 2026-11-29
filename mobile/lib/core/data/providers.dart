@@ -6,6 +6,8 @@ import 'package:mister/core/data/secure_storage_service.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/data/supabase_service.dart';
 import 'package:mister/features/auth/data/app_lock_service.dart';
+import 'package:mister/features/backup/data/backup_repository.dart';
+import 'package:mister/features/backup/data/backup_share_service.dart';
 import 'package:mister/features/push/data/push_messaging_gateway.dart';
 import 'package:mister/features/push/data/push_token_repository.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart';
@@ -212,4 +214,17 @@ final assistantServiceProvider = Provider<AssistantService>(
 /// بالتنفيذ الوهمي.
 final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => throw UnimplementedError('SettingsRepository تُحقن في main'),
+);
+
+/// F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): التنفيذ الحقيقي
+/// عند طبقة البيانات لاحقًا؛ يُحقن هنا (override) كما في
+/// appDatabaseProvider — وفي وضع USE_FAKE_DATA تستبدله main
+/// بالتنفيذ الوهمي.
+final backupRepositoryProvider = Provider<BackupRepository>(
+  (ref) => throw UnimplementedError('BackupRepository تُحقن في main'),
+);
+
+/// مشاركة ملفات التصدير عبر ورقة المشاركة الأصلية (`share_plus`).
+final backupShareServiceProvider = Provider<BackupShareService>(
+  (ref) => SharePlusBackupShareService(),
 );

@@ -16,6 +16,7 @@ import 'package:mister/features/activity/data/fake_activity_repository.dart';
 import 'package:mister/features/analytics/data/fake_analytics_repository.dart';
 import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/atrisk/data/fake_at_risk_repository.dart';
+import 'package:mister/features/backup/data/fake_backup_repository.dart';
 import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
 import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/features/grades/data/fake_grades_repository.dart';
@@ -82,6 +83,9 @@ Future<void> main() async {
               .overrideWithValue(FakePortalAuthService()),
           portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
           examsRepositoryProvider.overrideWithValue(FakeExamsRepository()),
+          // F2-T6 — النسخ الاحتياطي والتصدير بنفس واجهة عقد v2.3.
+          backupRepositoryProvider
+              .overrideWithValue(FakeBackupRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

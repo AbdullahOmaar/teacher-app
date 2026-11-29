@@ -161,6 +161,8 @@ class TeacherSettings {
     bool? portalStudentShowHomework,
     bool? portalStudentShowGrades,
     bool? portalStudentShowMoney,
+    DateTime? lastExportAt,
+    bool clearLastExportAt = false,
     String? printFont,
     DateTime? updatedAt,
   }) =>
@@ -202,7 +204,9 @@ class TeacherSettings {
             portalStudentShowGrades ?? this.portalStudentShowGrades,
         portalStudentShowMoney:
             portalStudentShowMoney ?? this.portalStudentShowMoney,
-        lastExportAt: lastExportAt,
+        lastExportAt: clearLastExportAt
+            ? null
+            : (lastExportAt ?? this.lastExportAt),
         // خط الطباعة اختياري: null في الدخل = إبقاء الحالي.
         printFont: printFont ?? this.printFont,
         createdAt: createdAt,
