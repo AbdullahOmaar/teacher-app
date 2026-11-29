@@ -70,6 +70,27 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     // F2-T6 — مفاتيح أخطاء النسخ الاحتياطي والتصدير.
     'settings_backup_create_failed' => l10n.settings_backup_create_failed,
     'settings_export_create_failed' => l10n.settings_export_create_failed,
+    // F3-T2 — مفاتيح أخطاء المساعد الشغال (عقود v3.1 §9-1) +
+    // حفظ المفتاح — بلا احتياطي عام لأي خطأ مساعد.
+    'assistant_err_disabled' => l10n.assistant_err_disabled,
+    'assistant_err_no_key' => l10n.assistant_err_no_key,
+    'assistant_err_ai_limit' => l10n.assistant_err_ai_limit,
+    'assistant_err_session' => l10n.assistant_err_session,
+    'assistant_err_forbidden' => l10n.assistant_err_forbidden,
+    'assistant_err_conflict' => l10n.assistant_err_conflict,
+    'assistant_err_provider' => l10n.assistant_err_provider,
+    'assistant_err_service' => l10n.assistant_err_service,
+    'assistant_err_network' => l10n.assistant_err_network,
+    'assistant_key_save_failed' => l10n.assistant_key_save_failed,
     _ => l10n.common_unexpected_error,
   };
+}
+
+/// ترجمة مفتاح ARB مباشرة — لرسائل الشات وأخطاء الأوامر المخزنة
+/// كمفتاح لا كـ AppError كامل (نفس جدول `localizeAppError`).
+String localizeErrorKey(AppLocalizations l10n, String arbKey) {
+  return localizeAppError(
+    l10n,
+    AppError(kind: AppErrorKind.unknown, arbKey: arbKey),
+  );
 }

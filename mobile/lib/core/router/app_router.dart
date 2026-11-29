@@ -6,6 +6,7 @@ import 'package:mister/core/router/app_shell.dart';
 import 'package:mister/core/router/placeholder_views.dart';
 import 'package:mister/features/activity/ui/activity_view.dart';
 import 'package:mister/features/analytics/ui/analytics_view.dart';
+import 'package:mister/features/assistant/ui/assistant_key_view.dart';
 import 'package:mister/features/assistant/ui/assistant_view.dart';
 import 'package:mister/features/atrisk/ui/atrisk_view.dart';
 import 'package:mister/features/backup/ui/backup_view.dart';
@@ -157,6 +158,13 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/assistant',
       builder: (context, state) => const AssistantView(),
+    ),
+    // F3-T2 — شاشة مفتاح مزوّد المساعد في الإعدادات (عقود v3.1
+    // §9-1): خارج القشرة، والدخول إليها من الإعدادات ومن بطاقة
+    // «بلا مفتاح» في الشات (لا تبويب خامس).
+    GoRoute(
+      path: '/settings/assistant-key',
+      builder: (context, state) => const AssistantKeyView(),
     ),
     GoRoute(
       path: '/feedback',
