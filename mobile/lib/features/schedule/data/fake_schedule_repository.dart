@@ -43,7 +43,7 @@ class FakeScheduleRepository implements ScheduleRepository {
     ExtraSessionInput input,
   ) async {
     await _delay();
-    final now = DateTime.now();
+    final now = FakeDatabase.nowFn();
     final session = Session(
       id: 'sess-extra-${now.microsecondsSinceEpoch}',
       teacherId: teacherId,

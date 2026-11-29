@@ -13,7 +13,7 @@ class FakeHomeRepository implements HomeRepository {
   @override
   Future<TodaySummary> today(String teacherId) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
-    final now = DateTime.now();
+    final now = FakeDatabase.nowFn();
     final todaySessions = _db
         .sessionsInRange(now, now)
         .where((s) => s.status == SessionStatus.scheduled)
