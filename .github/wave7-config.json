@@ -1,6 +1,6 @@
 {
-  "pr_number": 130,
-  "branch": "feat/admin-dashboard-1-1129",
-  "old_head": "64022b5bb65f03739f03367b48da620b168ed6ff",
-  "base_sha": "614275c2571f8e15eac5d62eb7ace9a69cf4168f"
+  "pr_number": 132,
+  "branch": "fix/bell-badge-count-1129",
+  "old_head": "a3a8f4cf57f4513261c7468ad364b516292bb942",
+  "base_sha": "bf899d172ee829087f0616e3e2c00a2526edc2cf"
 }
