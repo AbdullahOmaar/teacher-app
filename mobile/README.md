@@ -36,10 +36,14 @@ lib/
 
 ```bash
 flutter pub get
-# الديمو فقط في فيز 1 — القيم من .env (لا تُسلَّم للريبو):
-flutter run \
+# فلافيور dev = مشروع الديمو (فيز 1) — القيم عبر --dart-define فقط:
+flutter run --flavor dev -t lib/main_dev.dart \
   --dart-define=SUPABASE_URL=https://YOUR-DEMO-PROJECT.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=YOUR-DEMO-PUBLISHABLE-KEY
+# فلافيور prod = مشروع البرودكشن بقيمه (من خط النشر — لا قيم يدوية):
+# ‏flutter build apk --flavor prod -t lib/main_prod.dart --dart-define=...
+# حرس البيئة: بناء prod يشير للديمو (أو dev يشير لغير الديمو) = خطأ
+# إقلاع مقصود — البيئة تُختار بالاسم، لا تُمرَّر قيمها باليد.
 ```
 
 ## بوابة الفحص (حمراء = لا دمج)

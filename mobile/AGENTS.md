@@ -18,6 +18,19 @@
   وحزمة authz خضراء قبل الدمج.
 - البيومتري يفتح مفتاحًا محليًا لا قيمة Boolean.
 
+## الفلافيورز (dev/prod)
+
+- مدخلان رسميان: `lib/main_dev.dart` (الديمو فقط) و`lib/main_prod.dart`
+  (البرودكشن) — و`main.dart` الافتراضي = prod. البيئة تُختار بالاسم
+  (`--flavor` + ‏`-t`)، والقيم من `--dart-define` فقط كما هي دائمًا.
+- حرس البيئة في `AppConfig.configure` (الحسم النقي في
+  `core/config/app_flavor.dart`): ‏prod لا يشير للديمو أبدًا، وdev لا
+  يشير لغير الديمو — التعارض = `StateError` عند الإقلاع.
+- أندرويد (`productFlavors`): ‏dev لاحقة هوية `.dev` واسم «mister Dev»
+  على الهاتف (يُثبَّت بجانب prod بلا خلط)، وprod الهوية الحالية
+  `co.automation3a.mister` حرفيًا بلا تغيير. ‏iOS: المدخلان يعملان بـ`-t`؛
+  سكيمات Xcode الأصلية مع F2-T7 (تحتاج macOS للتحقق).
+
 ## البيانات (عقود F1-T1 — FLUTTER-CONTRACTS-v1.md)
 
 - الريبو هو الـSSOT — لا نداء Supabase من View/ViewModel.

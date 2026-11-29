@@ -6,6 +6,7 @@ import 'package:mister/core/data/app_database.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/data/secure_storage_service.dart';
 import 'package:mister/core/data/supabase_service.dart';
+import 'package:mister/core/config/app_flavor.dart';
 import 'package:mister/core/config/fake_data_flag.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
@@ -31,11 +32,16 @@ import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// نقطة الدخول — هيكل F1-T2 + إقلاع F1-T5.
+/// نقطة الدخول الافتراضية = prod (الاختيار الآمن لأي بناء بلا مدخل
+/// صريح) — للتطوير على الديمو: lib/main_dev.dart.
+Future<void> main() => bootstrap(AppFlavor.prod);
+
+/// إقلاع التطبيق لفلافيور [flavor] — هيكل F1-T2 + إقلاع F1-T5.
 /// العربية افتراضيًا (قرار منتج موثّق — الملحق أ L5) مع الإنجليزية من الإعدادات.
 /// إقلاع Supabase: PKCE + جلسة في المخزن الآمن (MASVS) — من dart-define فقط.
 /// بلا إعدادات بيئة (بناء دخاني) يُقلع التطبيق بلا عميل؛ البوابات تتحقق محليًا.
-Future<void> main() async {
+Future<void> bootstrap(AppFlavor flavor) async {
+  AppConfig.configure(flavor);
   WidgetsFlutterBinding.ensureInitialized();
   if (AppConfig.supabaseUrl.isNotEmpty) {
     await Supabase.initialize(

@@ -29,6 +29,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // فلافيورز البيئة الرسمية: dev (الديمو) / prod (البرودكشن).
+    // ‏dev بهوية منفصلة (.dev + اسم «mister Dev») حتى لا يُخلط بين بناء
+    // ديمو وبناء برودكشن على الهاتف نفسه؛ ‏prod = الهوية الحالية حرفيًا.
+    flavorDimensions += "env"
+
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "mister Dev"
+        }
+        create("prod") {
+            dimension = "env"
+            manifestPlaceholders["appLabel"] = "mister"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
