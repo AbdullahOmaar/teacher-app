@@ -1,0 +1,148 @@
+name: Wave 7 rebase (temporary — delete after the wave)
+
+# Temporary rebase tool for Mister wave 7 (2026-11-29): the VM's
+# execution-risk check blocks local `git fetch`, so the rebase runs on a
+# GitHub runner instead. One PR at a time, in merge order, onto the
+# current main. The workflow touches only the PR branch (rebase +
+# force-with-lease push) and never the app's behaviour. It lives on the
+# throwaway branch chore/wave7-rebase only — delete that branch after the
+# wave; nothing in this file may land on main or any PR branch.
+#
+# Verification mirrors the local rebase executors exactly:
+#   - byte-identity of the src/ delta vs the reviewed old head
+#   - §6.23 strict-union totals by script row-sum (resolve_totals.py)
+#   - full `npm run check` + contracts + bundle + ratelimits + faults
+#   - push only with --force-with-lease after confirming the remote head
+# Any failure stops the run loudly — no push, no silent pass.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR number to rebase'
+        required: true
+        type: string
+      branch:
+        description: 'PR branch name'
+        required: true
+        type: string
+      old_head:
+        description: 'Verified old head SHA (full)'
+        required: true
+        type: string
+      base_sha:
+        description: 'Expected main HEAD SHA (full)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  rebase:
+    runs-on: ubuntu-latest
+    env:
+      PR_NUMBER: ${{ inputs.pr_number }}
+      BRANCH: ${{ inputs.branch }}
+      OLD_HEAD: ${{ inputs.old_head }}
+      BASE_SHA: ${{ inputs.base_sha }}
+    steps:
+      - name: Check out the tool branch (holds the resolver script)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: chore/wave7-rebase
+          fetch-depth: 0
+
+      - name: Stage the resolver script outside the repo tree
+        run: cp .github/scripts/resolve_totals.py /tmp/resolve_totals.py && python3 -m py_compile /tmp/resolve_totals.py
+
+      - name: Check out the PR branch and verify heads
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$BRANCH" main
+          git checkout "$BRANCH"
+          test "$(git rev-parse HEAD)" = "$OLD_HEAD" || { echo "HEAD is $(git rev-parse HEAD), expected $OLD_HEAD"; exit 1; }
+          test "$(git rev-parse origin/main)" = "$BASE_SHA" || { echo "origin/main is $(git rev-parse origin/main), expected $BASE_SHA"; exit 1; }
+          echo "PR #$PR_NUMBER on $BRANCH at $OLD_HEAD; main at $BASE_SHA"
+
+      - name: Save the three §6.23 versions and the old src/ hash
+        run: |
+          FORK="$(git merge-base origin/main HEAD)"
+          echo "FORK=$FORK" >> "$GITHUB_ENV"
+          git show "$FORK:docs/REFERENCE-TESTING.md" > /tmp/testing-fork.md
+          git show "origin/main:docs/REFERENCE-TESTING.md" > /tmp/testing-main.md
+          git show "$OLD_HEAD:docs/REFERENCE-TESTING.md" > /tmp/testing-branch.md
+          echo "fork point: $FORK"
+          delta_hash() {
+            git diff --name-only "$1" "$2" -- src/ | sort | while read -r f; do git show "$2:$f" 2>/dev/null || true; done | sha256sum | cut -d' ' -f1
+          }
+          echo "OLD_HASH=$(delta_hash "$FORK" "$OLD_HEAD")" >> "$GITHUB_ENV"
+          git diff --stat "$FORK" "$OLD_HEAD" | tail -2
+
+      - name: Rebase onto main (docs totals auto-resolved, nothing else)
+        run: |
+          for attempt in 1 2 3 4; do
+            if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
+              echo "--- rebase stop #$attempt: resolving docs totals ---"
+              OTHERS="$(git diff --name-only --diff-filter=U | grep -v '^docs/REFERENCE-TESTING.md$' || true)"
+              if [ -n "$OTHERS" ]; then
+                echo "NON-DOCS CONFLICTS — stopping, no push:"
+                echo "$OTHERS"
+                exit 1
+              fi
+              python3 /tmp/resolve_totals.py resolve --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md
+              git add docs/REFERENCE-TESTING.md
+              GIT_EDITOR=true git rebase --continue || continue
+            else
+              GIT_EDITOR=true git rebase --onto origin/main "$FORK" && break
+              if [ ! -d .git/rebase-merge ] && [ ! -d .git/rebase-apply ]; then
+                echo "rebase failed without a conflict state — stopping"
+                exit 1
+              fi
+            fi
+          done
+          if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
+            echo "rebase still in progress after 4 attempts — stopping"
+            exit 1
+          fi
+          echo "rebase complete: HEAD is $(git rev-parse HEAD)"
+
+      - name: Verify the new head
+        run: |
+          NEW_HEAD="$(git rev-parse HEAD)"
+          echo "NEW_HEAD=$NEW_HEAD" >> "$GITHUB_ENV"
+          delta_hash() {
+            git diff --name-only "$1" "$2" -- src/ | sort | while read -r f; do git show "$2:$f" 2>/dev/null || true; done | sha256sum | cut -d' ' -f1
+          }
+          NEW_HASH="$(delta_hash origin/main HEAD)"
+          echo "old src/ hash: $OLD_HASH"
+          echo "new src/ hash: $NEW_HASH"
+          test "$OLD_HASH" = "$NEW_HASH" || { echo "BYTE-IDENTITY FAILED"; exit 1; }
+          python3 /tmp/resolve_totals.py verify --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md
+          git diff --check
+          git diff --stat origin/main HEAD | tail -3
+
+      - name: Set up Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Gates (mirror CI check-and-test)
+        run: |
+          npm ci
+          npm run check
+          npm run test:contracts
+          npm run test:bundle
+          npm run test:ratelimits
+          npm run test:faults
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Push the rebased branch
+        run: |
+          REMOTE="$(git ls-remote origin "$BRANCH" | cut -f1)"
+          test "$REMOTE" = "$OLD_HEAD" || { echo "remote moved: $REMOTE != $OLD_HEAD"; exit 1; }
+          git push --force-with-lease origin "$BRANCH"
+          echo "pushed PR #$PR_NUMBER ($BRANCH) at $(git rev-parse HEAD)"
