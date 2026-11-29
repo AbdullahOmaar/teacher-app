@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
@@ -64,8 +65,8 @@ class ScheduleViewModel extends Notifier<UiState<ScheduleData>> {
     state = const UiState.loading();
     try {
       final teacherId = await ref.read(currentTeacherIdProvider.future);
-      final weekStart =
-          _sundayOf(DateTime.now()).add(Duration(days: _weekOffset * 7));
+      final weekStart = _sundayOf(ref.read(nowProvider)())
+          .add(Duration(days: _weekOffset * 7));
       final weekEnd = weekStart.add(const Duration(days: 6));
       final scheduleRepo = ref.read(scheduleRepositoryProvider);
       final sessions =

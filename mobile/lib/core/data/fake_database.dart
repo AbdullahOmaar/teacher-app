@@ -17,6 +17,11 @@ class FakeDatabase {
 
   static const String teacherId = 'fake-teacher';
 
+  /// مرساة «الآن» لبذور القاعدة — ساعة النظام افتراضيًا فلا يتغير سلوك
+  /// التشغيل؛ اللقطات الذهبية تثبّتها قبل أول وصول للمثيل حتى لا تتعفّن
+  /// البذور المحسوبة من «الآن» (كالإجازة) مع مرور الأسابيع.
+  static DateTime Function() nowFn = DateTime.now;
+
   final List<Group> groups = [];
   final List<Student> students = [];
   final List<Enrollment> enrollments = [];
@@ -42,7 +47,7 @@ class FakeDatabase {
       '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
 
   void _seed() {
-    final now = DateTime.now();
+    final now = nowFn();
     final created = DateTime(now.year, 1, 5, 9);
 
     groups.addAll([
