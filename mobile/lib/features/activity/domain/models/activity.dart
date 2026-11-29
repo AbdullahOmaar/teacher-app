@@ -1,4 +1,4 @@
-// موديلات سجل النشاط — عقود فيز 2 v2.0 (§8-2). منقولة حرفيًا من
+// موديلات سجل النشاط — عقود فيز 2 v2.2 (§8-2). منقولة حرفيًا من
 // `src/features/activity/api.ts` و`src/types/database.ts` في الويب
 // (LOG_COLS — جدول activity_log، migration ‏0009).
 
@@ -11,6 +11,67 @@ enum ActivityActorRole {
       db == 'assistant' ? ActivityActorRole.assistant : ActivityActorRole.owner;
 
   String get dbValue => name;
+}
+
+/// أنواع أحداث السجل — قائمة قيد CHECK في المخطط حرفيًا
+/// (ActivityEventType في الويب — 21 قيمة بالترتيب نفسه).
+enum ActivityEventType {
+  paymentCreated('payment_created'),
+  paymentVoided('payment_voided'),
+  invoiceCreated('invoice_created'),
+  invoicesGenerated('invoices_generated'),
+  attendanceSaved('attendance_saved'),
+  memberInvited('member_invited'),
+  memberJoined('member_joined'),
+  memberRemoved('member_removed'),
+  memberInviteCancelled('member_invite_cancelled'),
+  memberPermissionsUpdated('member_permissions_updated'),
+  memberSuspended('member_suspended'),
+  memberReactivated('member_reactivated'),
+  proofApproved('proof_approved'),
+  proofRejected('proof_rejected'),
+  studentDeleted('student_deleted'),
+  studentArchived('student_archived'),
+  studentUnarchived('student_unarchived'),
+  groupDeleted('group_deleted'),
+  groupArchived('group_archived'),
+  groupUnarchived('group_unarchived'),
+  cashboxClosed('cashbox_closed');
+
+  const ActivityEventType(this.dbValue);
+
+  final String dbValue;
+
+  static ActivityEventType? fromDb(String db) {
+    for (final v in ActivityEventType.values) {
+      if (v.dbValue == db) return v;
+    }
+    return null;
+  }
+}
+
+/// فلاتر قراءة السجل خادميًا — ActivityFilters في الويب حرفيًا
+/// (fetchActivityLog — v2.2).
+class ActivityFilters {
+  const ActivityFilters({
+    this.eventType,
+    this.actorId,
+    this.fromDate,
+    this.toDate,
+    this.search,
+    this.limit = 200,
+  });
+
+  final ActivityEventType? eventType;
+  final String? actorId;
+
+  /// 'YYYY-MM-DD' شامل.
+  final String? fromDate;
+
+  /// 'YYYY-MM-DD' شامل.
+  final String? toDate;
+  final String? search;
+  final int limit;
 }
 
 /// صف سجل نشاط — لقطة الفاعل والكيان وقت الحدث (تبقى بعد حذف الكيان).

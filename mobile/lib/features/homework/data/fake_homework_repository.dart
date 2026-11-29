@@ -4,7 +4,7 @@ import 'package:mister/features/homework/data/homework_repository.dart';
 import 'package:mister/features/homework/domain/models/homework.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 
-/// تنفيذ وهمي لـ HomeworkRepository بنفس واجهة عقد v2.0 §8-2 حرفيًا —
+/// تنفيذ وهمي لـ HomeworkRepository بنفس واجهة عقد v2.2 §8-2 حرفيًا —
 /// لوضع تطوير الواجهة (USE_FAKE_DATA) فقط.
 /// العلامات تُولّد حتميًا من تسجيلات المجموعة وتُحفَظ في ذاكرة التنفيذ
 /// حتى ينعكس saveMark على القراءات اللاحقة داخل الجلسة.
@@ -37,10 +37,18 @@ class FakeHomeworkRepository implements HomeworkRepository {
     return sessions.take(24).toList();
   }
 
+  /// علامات مجموعة حصص دفعة واحدة (v2.2) — بترتيب sessionIds
+  /// كما يعيدها الاستعلام الواحد في الويب.
   @override
-  Future<List<HomeworkMark>> marks(String teacherId, String sessionId) async {
+  Future<List<HomeworkMark>> marks(
+    String teacherId,
+    List<String> sessionIds,
+  ) async {
     await _delay();
-    return List.of(_marksFor(sessionId));
+    if (sessionIds.isEmpty) return [];
+    return [
+      for (final sessionId in sessionIds) ..._marksFor(sessionId),
+    ];
   }
 
   @override

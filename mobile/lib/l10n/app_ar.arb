@@ -8,6 +8,8 @@
   "activity_event_member_invited": "دعوة مساعد",
   "activity_event_member_joined": "قبول دعوة مساعد",
   "activity_event_member_removed": "إزالة مساعد",
+  "activity_event_member_suspended": "إيقاف مساعد مؤقتاً",
+  "activity_event_member_reactivated": "إعادة تفعيل مساعد",
   "activity_event_member_invite_cancelled": "إلغاء دعوة مساعد",
   "activity_event_member_permissions_updated": "تعديل صلاحيات مساعد",
   "activity_event_proof_approved": "اعتماد إثبات دفع",
@@ -662,6 +664,10 @@
   "grades_detail_not_found_hint": "ممكن يكون اتحذف أو الرابط غير صحيح",
   "grades_save_scores_error": "حصلت مشكلة في حفظ الدرجات — راجع القيم وحاول تاني",
   "grades_score_must_be_number": "الدرجة لازم تكون رقماً صفر أو أكبر",
+  "grades_max_score_invalid": "الدرجة النهائية لازم تكون رقماً أكبر من صفر",
+  "grades_pass_score_invalid": "درجة النجاح لازم تكون رقماً صفراً أو أكبر",
+  "grades_pass_above_max": "درجة النجاح ({pass}) أكبر من الدرجة النهائية ({max}) — لازم تكون أقل منها أو تساويها",
+  "grades_score_above_max": "في درجة أكبر من النهائية ({max}) — صحّحها قبل الحفظ",
   "grades_detail_summary_line": "{type} · {group} · {date} · النهائية {max} · النجاح {pass}",
   "grades_detail_auto_save_hint": "الحفظ عند الخروج من الحقل",
   "grades_detail_progress": "{progress} درجة مسجلة",
@@ -1944,6 +1950,7 @@
   "shell_title_atrisk": "معرّضون للفقد",
   "shell_title_analytics": "التحليلات",
   "shell_title_homework": "متابعة الواجبات",
+  "shell_title_teaching": "التدريس",
   "shell_title_activity": "سجل النشاط",
   "shell_nav_home": "الرئيسية",
   "shell_nav_students": "الطلاب",
@@ -2235,6 +2242,12 @@
   },
   "@activity_event_member_removed": {
     "description": "مصدر الويب: activity.event.member_removed"
+  },
+  "@activity_event_member_suspended": {
+    "description": "مصدر الويب: activity.event.member_suspended"
+  },
+  "@activity_event_member_reactivated": {
+    "description": "مصدر الويب: activity.event.member_reactivated"
   },
   "@activity_event_member_invite_cancelled": {
     "description": "مصدر الويب: activity.event.member_invite_cancelled"
@@ -4783,6 +4796,31 @@
   },
   "@grades_score_must_be_number": {
     "description": "مصدر الويب: grades.scoreMustBeNumber"
+  },
+  "@grades_max_score_invalid": {
+    "description": "مصدر الويب: grades.maxScoreInvalid"
+  },
+  "@grades_pass_score_invalid": {
+    "description": "مصدر الويب: grades.passScoreInvalid"
+  },
+  "@grades_pass_above_max": {
+    "description": "مصدر الويب: grades.passAboveMax",
+    "placeholders": {
+      "pass": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@grades_score_above_max": {
+    "description": "مصدر الويب: grades.scoreAboveMax",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
   },
   "@grades_detail_summary_line": {
     "description": "مصدر الويب: grades.detailSummaryLine",
@@ -9898,6 +9936,9 @@
   },
   "@shell_title_homework": {
     "description": "مصدر الويب: shell.title.homework"
+  },
+  "@shell_title_teaching": {
+    "description": "عقد v2.2 — عنوان قسم التدريس في الرئيسية"
   },
   "@shell_title_activity": {
     "description": "مصدر الويب: shell.title.activity"

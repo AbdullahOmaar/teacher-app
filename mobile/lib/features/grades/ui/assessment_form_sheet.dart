@@ -28,8 +28,8 @@ Future<bool?> showAssessmentFormSheet(
 }
 
 /// نموذج التقييم — عنوان/مجموعة/نوع/تاريخ/نهائية/نجاح.
-/// تحقق الويب النقي (validateAssessmentInput): نهائية > 0 ونجاح بين
-/// 0 والنهائية — والواجهة تحذّر عند نجاح > نهائية قبل الحفظ.
+/// تحقق الويب (validateAssessmentInput — v2.2): نهائية > 0 ونجاح بين
+/// 0 والنهائية — والمفاتيح الدقيقة من ملحق v2.2 تُستخدم هنا.
 class AssessmentFormSheet extends ConsumerStatefulWidget {
   const AssessmentFormSheet({this.existing, this.groupName, super.key});
 
@@ -101,13 +101,15 @@ class _AssessmentFormSheetState extends ConsumerState<AssessmentFormSheet> {
     // العنوان الفارغ يمنع الحفظ بصمت — كما في الويب (canSave).
     if (_title.text.trim().isEmpty) return;
     setState(() {
-      // المفتاحان الدقيقان (grades_max_score_invalid /
-      // grades_pass_score_invalid) غائبان من ARB الموبايل — أقرب
-      // مفتاح قائم يُستخدم هنا، والفجوة مُبلَّغة باسمها.
-      _maxError =
-          (max == null || max <= 0) ? l10n.grades_score_must_be_number : null;
-      _passError =
-          (pass == null || pass < 0) ? l10n.grades_score_must_be_number : null;
+      // مفاتيح التحقق الدقيقة (v2.2): نهائية > 0 ونجاح ≥ 0 ونجاح ≤ نهائية.
+      _maxError = (max == null || max <= 0)
+          ? l10n.grades_max_score_invalid
+          : null;
+      _passError = (pass == null || pass < 0)
+          ? l10n.grades_pass_score_invalid
+          : (max != null && pass > max)
+              ? l10n.grades_pass_above_max(fmtScore(pass), fmtScore(max))
+              : null;
       _formError = null;
     });
     if (_maxError != null || _passError != null) return;
@@ -152,10 +154,6 @@ class _AssessmentFormSheetState extends ConsumerState<AssessmentFormSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final max = double.tryParse(_max.text.trim());
-    final pass = double.tryParse(_pass.text.trim());
-    final passWarn =
-        max != null && pass != null && pass > max;
     return AppSheetScaffold(
       title:
           _isEdit ? l10n.grades_form_edit_title : l10n.grades_form_create_title,
@@ -231,10 +229,6 @@ class _AssessmentFormSheetState extends ConsumerState<AssessmentFormSheet> {
               ),
             ],
           ),
-          if (passWarn) ...[
-            const SizedBox(height: 8),
-            FieldError(message: l10n.grades_form_pass_warn),
-          ],
           if (_formError != null) ...[
             const SizedBox(height: 12),
             FormError(message: _formError!),

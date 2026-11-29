@@ -220,8 +220,17 @@ class _ScoreRowState extends State<_ScoreRow> {
       return;
     }
     final value = double.tryParse(text);
-    if (value == null || value < 0 || value > widget.maxScore) {
+    // تحقق العميل (v2.2): رقم غير صالح أو سالب ← المفتاح العام؛
+    // فوق النهائية ← grades_score_above_max (مع {max}).
+    if (value == null || value < 0) {
       setState(() => _error = l10n.grades_score_must_be_number);
+      return;
+    }
+    if (value > widget.maxScore) {
+      setState(
+        () => _error =
+            l10n.grades_score_above_max(fmtScore(widget.maxScore)),
+      );
       return;
     }
     setState(() => _error = null);

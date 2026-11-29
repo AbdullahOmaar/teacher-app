@@ -26,22 +26,23 @@ class AtRiskView extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.shell_title_atrisk)),
       body: switch (state) {
-        UiLoading<AtRiskResult>() || UiInitial<AtRiskResult>() =>
+        UiLoading<List<AtRiskStudent>>() ||
+        UiInitial<List<AtRiskStudent>>() =>
           const LoadingState(),
-        UiError<AtRiskResult>(:final error) => Center(
+        UiError<List<AtRiskStudent>>(:final error) => Center(
             child: ErrorState(
               message: localizeAppError(l10n, error),
               onRetry: vm.load,
             ),
           ),
-        UiData<AtRiskResult>(:final value) => _body(context, ref, value),
+        UiData<List<AtRiskStudent>>(:final value) => _body(context, ref, value),
       },
     );
   }
 
-  Widget _body(BuildContext context, WidgetRef ref, AtRiskResult result) {
+  Widget _body(BuildContext context, WidgetRef ref, List<AtRiskStudent> students) {
     final l10n = AppLocalizations.of(context);
-    if (result.students.isEmpty) {
+    if (students.isEmpty) {
       return EmptyState(
         icon: Icons.verified_user_outlined,
         title: l10n.atrisk_page_empty_title,
@@ -54,11 +55,11 @@ class AtRiskView extends ConsumerWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 24),
         children: [
           Text(
-            l10n.atrisk_card_count(result.students.length),
+            l10n.atrisk_card_count(students.length),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
-          for (final student in result.students) ...[
+          for (final student in students) ...[
             _card(context, ref, student),
             const SizedBox(height: 12),
           ],

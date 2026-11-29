@@ -70,13 +70,15 @@ class AssessmentDetailViewModel
     }
   }
 
-  /// حفظ درجة طالب (أو مسحها عند null) — يعيد AppError عند الفشل.
+  /// حفظ درجة طالب (أو مسحها عند null) — عبر الحفظ الجماعي
+  /// (v2.2: قائمة بعنصر واحد)؛ يعيد AppError عند الفشل.
   Future<AppError?> saveScore(String studentId, double? score) async {
     try {
       final teacherId = await ref.read(currentTeacherIdProvider.future);
-      await ref.read(gradesRepositoryProvider).saveScore(
+      await ref.read(gradesRepositoryProvider).saveScores(
             teacherId,
-            ScoreInput(assessmentId: arg, studentId: studentId, score: score),
+            arg,
+            [ScoreEntry(studentId: studentId, score: score)],
           );
       await load();
       return null;

@@ -103,10 +103,11 @@ class _HomeBody extends StatelessWidget {
             const SizedBox(height: 12),
           ],
         const SizedBox(height: 8),
-        // F2-T2 — مداخل التدريس الموسّع: بطاقة بلا عنوان قسم
-        // (لا مفتاح ARB عامًا لـ«التدريس» — فجوة مُبلَّغة باسمها)،
-        // والصفوف نفسها بمفاتيح shell_title_* القائمة. لا تبويب
-        // خامس في الشريط السفلي (قاعدة المالك: لا صفحة «المزيد»).
+        // F2-T2 — مداخل التدريس الموسّع بعنوان قسم (v2.2:
+        // shell_title_teaching). لا تبويب خامس في الشريط السفلي
+        // (قاعدة المالك: لا صفحة «المزيد»).
+        PageToolBar(title: l10n.shell_title_teaching),
+        const SizedBox(height: 8),
         AppCard(
           padding: EdgeInsets.zero,
           child: Column(

@@ -11,21 +11,14 @@ import 'package:mister/features/activity/ui/activity_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// سجل النشاط (F2-T2) — قائمة زمنية للقراءة فقط (الأحدث أولًا)
-/// + تصفية محلية بالفاعل. تسمية الحدث من مفاتيح activity_event_*؛
-/// حدثان من الويب بلا مفتاح في ARB الموبايل (member_suspended /
-/// member_reactivated — فجوة مُبلَّغة) فيظهر صفّهما بلا تسمية حدث.
-class ActivityView extends ConsumerStatefulWidget {
+/// + تصفية بالفاعل خادميًا (v2.2: `list` بفلاتر ActivityFilters).
+/// تسمية الحدث من مفاتيح activity_event_* — الـ21 قيمة كلها
+/// لها مفتاح الآن (v2.2 أضاف member_suspended / member_reactivated).
+class ActivityView extends ConsumerWidget {
   const ActivityView({super.key});
 
   @override
-  ConsumerState<ActivityView> createState() => _ActivityViewState();
-}
-
-class _ActivityViewState extends ConsumerState<ActivityView> {
-  String? _actorFilter;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(activityViewModelProvider);
     final vm = ref.read(activityViewModelProvider.notifier);
@@ -40,16 +33,15 @@ class _ActivityViewState extends ConsumerState<ActivityView> {
               onRetry: vm.load,
             ),
           ),
-        UiData<ActivityData>(:final value) => _body(context, value),
+        UiData<ActivityData>(:final value) => _body(context, ref, value),
       },
     );
   }
 
-  Widget _body(BuildContext context, ActivityData data) {
+  Widget _body(BuildContext context, WidgetRef ref, ActivityData data) {
     final l10n = AppLocalizations.of(context);
-    final visible = _actorFilter == null
-        ? data.items
-        : data.items.where((i) => i.actorId == _actorFilter).toList();
+    final vm = ref.read(activityViewModelProvider.notifier);
+    final actorFilter = vm.filters.actorId;
     return Column(
       children: [
         Padding(
@@ -58,15 +50,16 @@ class _ActivityViewState extends ConsumerState<ActivityView> {
             children: [
               AppChip(
                 label: l10n.activity_page_all_actors,
-                selected: _actorFilter == null,
-                onSelected: (_) => setState(() => _actorFilter = null),
+                selected: actorFilter == null,
+                onSelected: (_) => vm.setActorFilter(null),
               ),
               for (final actor in data.actors)
                 AppChip(
                   label: actor.name,
-                  selected: _actorFilter == actor.id,
-                  onSelected: (sel) =>
-                      setState(() => _actorFilter = sel ? actor.id : null),
+                  selected: actorFilter == actor.id,
+                  onSelected: (sel) => vm.setActorFilter(
+                    sel ? actor.id : null,
+                  ),
                 ),
             ],
           ),
@@ -74,31 +67,31 @@ class _ActivityViewState extends ConsumerState<ActivityView> {
         Expanded(
           child: data.items.isEmpty
               ? EmptyState(
-                  icon: Icons.history,
-                  title: l10n.activity_page_empty_title,
-                  hint: l10n.activity_page_empty_hint,
+                  icon: actorFilter == null
+                      ? Icons.history
+                      : Icons.filter_alt_off_outlined,
+                  title: actorFilter == null
+                      ? l10n.activity_page_empty_title
+                      : l10n.activity_page_empty_filtered_title,
+                  hint: actorFilter == null
+                      ? l10n.activity_page_empty_hint
+                      : l10n.activity_page_empty_filtered_hint,
                 )
-              : visible.isEmpty
-                  ? EmptyState(
-                      icon: Icons.filter_alt_off_outlined,
-                      title: l10n.activity_page_empty_filtered_title,
-                      hint: l10n.activity_page_empty_filtered_hint,
-                    )
-                  : RefreshIndicator(
-                      onRefresh:
-                          ref.read(activityViewModelProvider.notifier).load,
-                      child: ListView(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          16,
-                          8,
-                          16,
-                          24,
-                        ),
-                        children: [
-                          for (final item in visible) _row(context, item),
-                        ],
-                      ),
+              : RefreshIndicator(
+                  onRefresh:
+                      ref.read(activityViewModelProvider.notifier).load,
+                  child: ListView(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      16,
+                      8,
+                      16,
+                      24,
                     ),
+                    children: [
+                      for (final item in data.items) _row(context, item),
+                    ],
+                  ),
+                ),
         ),
       ],
     );
@@ -129,9 +122,8 @@ class _ActivityViewState extends ConsumerState<ActivityView> {
 
   String _two(int n) => n.toString().padLeft(2, '0');
 
-  /// تسمية الحدث — 19 من 21 قيمة ActivityEventType في الويب
-  /// (types/database.ts) لها مفتاح؛ القيمتان الباقيتان
-  /// (member_suspended / member_reactivated) تعيدان null.
+  /// تسمية الحدث — الـ21 قيمة ActivityEventType في الويب
+  /// (types/database.ts) كلها لها مفتاح.
   String? _eventLabel(AppLocalizations l10n, String eventType) {
     return switch (eventType) {
       'payment_created' => l10n.activity_event_payment_created,
@@ -146,6 +138,8 @@ class _ActivityViewState extends ConsumerState<ActivityView> {
         l10n.activity_event_member_invite_cancelled,
       'member_permissions_updated' =>
         l10n.activity_event_member_permissions_updated,
+      'member_suspended' => l10n.activity_event_member_suspended,
+      'member_reactivated' => l10n.activity_event_member_reactivated,
       'proof_approved' => l10n.activity_event_proof_approved,
       'proof_rejected' => l10n.activity_event_proof_rejected,
       'student_deleted' => l10n.activity_event_student_deleted,

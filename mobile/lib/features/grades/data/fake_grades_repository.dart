@@ -2,7 +2,7 @@ import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/features/grades/data/grades_repository.dart';
 import 'package:mister/features/grades/domain/models/assessment.dart';
 
-/// تنفيذ وهمي لـ GradesRepository بنفس واجهة عقد v2.0 §8-2 حرفيًا —
+/// تنفيذ وهمي لـ GradesRepository بنفس واجهة عقد v2.2 §8-2 حرفيًا —
 /// لوضع تطوير الواجهة (USE_FAKE_DATA) فقط.
 class FakeGradesRepository implements GradesRepository {
   FakeGradesRepository([FakeDatabase? db]) : _db = db ?? FakeDatabase.instance;
@@ -115,29 +115,37 @@ class FakeGradesRepository implements GradesRepository {
     _db.assessmentQuestions.remove(assessmentId);
   }
 
+  /// حفظ جماعي (v2.2): upsert واحد لكل درجة مدخلة + حذف صفوف
+  /// الدرجات الممسوحة — كما في saveScores في الويب حرفيًا.
   @override
-  Future<void> saveScore(String teacherId, ScoreInput input) async {
+  Future<void> saveScores(
+    String teacherId,
+    String assessmentId,
+    List<ScoreEntry> entries,
+  ) async {
     await _delay();
-    _db.scores.removeWhere(
-      (s) =>
-          s.assessmentId == input.assessmentId &&
-          s.studentId == input.studentId,
-    );
-    final score = input.score;
-    if (score == null) return; // مسح الدرجة = حذف الصف (كالويب).
     final now = DateTime.now();
-    _db.scores.add(
-      Score(
-        teacherId: teacherId,
-        assessmentId: input.assessmentId,
-        studentId: input.studentId,
-        score: score,
-        // إدخال يدوي صريح من شاشة الدرجات (كالويب).
-        source: ScoreSource.manual,
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
+    for (final entry in entries) {
+      _db.scores.removeWhere(
+        (s) =>
+            s.assessmentId == assessmentId &&
+            s.studentId == entry.studentId,
+      );
+      final score = entry.score;
+      if (score == null) continue; // مسح الدرجة = حذف الصف (كالويب).
+      _db.scores.add(
+        Score(
+          teacherId: teacherId,
+          assessmentId: assessmentId,
+          studentId: entry.studentId,
+          score: score,
+          // إدخال يدوي صريح من شاشة الدرجات (كالويب).
+          source: ScoreSource.manual,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+    }
   }
 
   Assessment _find(String assessmentId) =>

@@ -136,10 +136,11 @@ class Score {
   final DateTime updatedAt;
 }
 
-/// تفاصيل تقييم — عقود §8-2 (`GradesRepository.get`).
-/// ملاحظة عقد: الويب لا يعرف نوعًا بهذا الاسم؛ التفاصيل مركّبة من
+/// تفاصيل تقييم — عقود §8-2 (`GradesRepository.get`) — v2.2 مؤكد:
+/// الويب لا يعرف نوعًا بهذا الاسم؛ التفاصيل مركّبة من
 /// fetchAssessment (التقييم + اسم مجموعته) وfetchAssessmentScores
-/// (درجاته) — وهذا الموديل يجمعهما كما هما بلا حقول إضافية.
+/// (درجاته — ScoreRow = صف جدول scores كما في `Score` هنا) —
+/// وهذا الموديل يجمعهما كما هما بلا حقول إضافية.
 class AssessmentDetail {
   const AssessmentDetail({
     required this.assessment,
@@ -184,26 +185,18 @@ class AssessmentInput {
       };
 }
 
-/// دخل حفظ درجة طالب واحد — عقود §8-2 (`saveScore`).
-/// ملاحظة عقد: الويب يحفظ جماعيًا (saveScores بقائمة ScoreEntry)؛
-/// العقد v2.0 يعرّف الحفظ مفردًا — فهذا الدخل هو ScoreEntry الويب
-/// (studentId + score) مضافًا إليه assessmentId الذي كان معاملًا منفصلًا.
-/// ‏score == null = مسح الدرجة (حذف الصف) كما في الويب حرفيًا.
-class ScoreInput {
-  const ScoreInput({
-    required this.assessmentId,
-    required this.studentId,
-    required this.score,
-  });
+/// عنصر حفظ درجة في الحفظ الجماعي — ScoreEntry في الويب حرفيًا
+/// (grades/api.ts — v2.2): طالب + درجته؛ ‏score == null = مسح الدرجة
+/// (حذف الصف). assessmentId معامل منفصل في `saveScores` لا جزء من الدخل.
+class ScoreEntry {
+  const ScoreEntry({required this.studentId, required this.score});
 
-  final String assessmentId;
   final String studentId;
 
   /// null = مسح الدرجة.
   final double? score;
 
   Map<String, dynamic> toJson() => {
-        'assessment_id': assessmentId,
         'student_id': studentId,
         'score': score,
       };

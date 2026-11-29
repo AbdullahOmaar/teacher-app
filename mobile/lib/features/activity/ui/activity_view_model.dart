@@ -12,10 +12,15 @@ class ActivityData {
   final List<ActivityActorOption> actors;
 }
 
-/// فيوموديل سجل النشاط (F2-T2) — قراءة فقط؛ العقد list() بلا
-/// معاملات تصفية (الويب يصفّي خادميًا) فالتصفية هنا محلية على
-/// الصفحة المحمّلة.
+/// فيوموديل سجل النشاط (F2-T2) — قراءة فقط؛ التصفية خادمية
+/// (v2.2: `list` بفلاتر ActivityFilters) — أي تغيير فلتر يعيد
+/// الجلب من الريبو لا من الصفحة المحمّلة.
 class ActivityViewModel extends Notifier<UiState<ActivityData>> {
+  ActivityFilters _filters = const ActivityFilters();
+
+  /// الفلاتر الحالية — لعرض حالة رقائق التصفية في الواجهة.
+  ActivityFilters get filters => _filters;
+
   @override
   UiState<ActivityData> build() {
     Future.microtask(load);
@@ -27,7 +32,7 @@ class ActivityViewModel extends Notifier<UiState<ActivityData>> {
     try {
       final teacherId = await ref.read(currentTeacherIdProvider.future);
       final repo = ref.read(activityRepositoryProvider);
-      final items = await repo.list(teacherId);
+      final items = await repo.list(teacherId, filters: _filters);
       final actors = await repo.actors(teacherId);
       state = UiState.data(ActivityData(items: items, actors: actors));
     } on AppError catch (e) {
@@ -35,6 +40,20 @@ class ActivityViewModel extends Notifier<UiState<ActivityData>> {
     } catch (_) {
       state = UiState.error(AppError.unknown());
     }
+  }
+
+  /// تصفية بالفاعل (خادميًا) — null = كل الفاعلين.
+  /// (البناء صريح هنا لأن copyWith لا يميّز «امسح» من «احتفظ».)
+  Future<void> setActorFilter(String? actorId) async {
+    _filters = ActivityFilters(
+      eventType: _filters.eventType,
+      actorId: actorId,
+      fromDate: _filters.fromDate,
+      toDate: _filters.toDate,
+      search: _filters.search,
+      limit: _filters.limit,
+    );
+    await load();
   }
 }
 

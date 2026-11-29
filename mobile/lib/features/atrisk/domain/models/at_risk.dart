@@ -1,10 +1,10 @@
-/// موديلات «معرّضون للفقد» — عقود فيز 2 v2.0 (§8-2). منقولة من
+/// موديلات «معرّضون للفقد» — عقود فيز 2 v2.2 (§8-2). منقولة من
 /// `src/features/atrisk/api.ts` في الويب (قاعدة الاشتقاق في Domain
 /// عند التنفيذ الحقيقي — هذا الموديل يحمل نتيجتها فقط).
 ///
-/// انحراف موثّق عن شكل الويب: سبب الخطر في الويب (AtRiskReason) يحمل
-/// `text` — نصًا عربيًا مُنسَّقًا مسبقًا بدوال t() وقت الاشتقاق. في
-/// الموبايل لا نصوص جاهزة في الموديلات: السبب يحمل معاملاته فقط
+/// مؤكد في v2.2: سبب الخطر في الويب (AtRiskReason) يحمل معاملاته
+/// فقط — نص الويب نفسه مشتق عميلًا من المعاملات عبر t() وقت
+/// الاشتقاق. في الموبايل: السبب يحمل معاملاته فقط
 /// (streak/groupName/monthsSpan/amount) والواجهة تُركّب النص من نفس
 /// مفاتيح ARB ‏(atrisk_reason_absence / atrisk_reason_overdue /
 /// atrisk_sessions / atrisk_months_span). الحقول نفسها من الويب حرفيًا.
@@ -42,8 +42,7 @@ class AtRiskReason {
 /// id/name/public_code/phone/guardian_name/guardian_phone) مسطّحًا هنا
 /// كما في موديلات الموبايل، + أسبابه + مفاتيح ترتيبه + جهة اتصال ولي
 /// الأمر المحلولة (GuardianContact: name/phone).
-class AtRiskStudent {
-  const AtRiskStudent({
+class AtRiskStudent {  const AtRiskStudent({
     required this.studentId,
     required this.studentName,
     required this.studentCode,
@@ -76,14 +75,4 @@ class AtRiskStudent {
   /// جهة اتصال ولي الأمر من guardians (GuardianContact في الويب).
   final String? contactName;
   final String? contactPhone;
-}
-
-/// نتيجة جلب المعرّضين — عقود §8-2 (`AtRiskRepository.fetch`).
-/// ملاحظة عقد: الويب يعيد List<AtRiskStudent> مباشرة (fetchAtRisk)؛
-/// العقد v2.0 يسمّي النوع AtRiskResult — فهذا غلاف رفيع حول القائمة
-/// نفسها بلا حقول إضافية.
-class AtRiskResult {
-  const AtRiskResult({required this.students});
-
-  final List<AtRiskStudent> students;
 }

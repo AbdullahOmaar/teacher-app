@@ -115,14 +115,19 @@ class HomeworkViewModel extends Notifier<UiState<HomeworkData>> {
   Future<void> _loadGroup(String teacherId, List<Group> groups) async {
     final repo = ref.read(homeworkRepositoryProvider);
     final sessions = await repo.groupSessions(teacherId, _groupId!);
-    // ملخص كل حصة من علاماتها — تُجلَب بالتوازي (العقد لا يعرض
-    // جلبًا جماعيًا، والترتيب لا يهم لأن summarize نقي).
-    final allMarks = await Future.wait([
-      for (final s in sessions) repo.marks(teacherId, s.id),
-    ]);
+    // ملخص كل حصة من علاماتها — جلب جماعي واحد (v2.2:
+    // marks(sessionIds)) بدل جلب كل حصة على حدة.
+    final allMarks = await repo.marks(
+      teacherId,
+      [for (final s in sessions) s.id],
+    );
+    final bySession = <String, List<HomeworkMark>>{};
+    for (final m in allMarks) {
+      (bySession[m.sessionId] ??= []).add(m);
+    }
     final summaries = <String, HomeworkSummary>{
-      for (var i = 0; i < sessions.length; i++)
-        sessions[i].id: repo.summarize(allMarks[i]),
+      for (final s in sessions)
+        s.id: repo.summarize(bySession[s.id] ?? const []),
     };
     if (sessions.isEmpty) {
       state = UiState.data(
@@ -141,7 +146,7 @@ class HomeworkViewModel extends Notifier<UiState<HomeworkData>> {
     _sessionId = _sessionId != null && sessions.any((s) => s.id == _sessionId)
         ? _sessionId
         : sessions.first.id;
-    final marks = await repo.marks(teacherId, _sessionId!);
+    final marks = bySession[_sessionId!] ?? const [];
     final students = await ref.read(studentsRepositoryProvider).list(teacherId);
     final byId = {for (final s in students) s.id: s};
     state = UiState.data(

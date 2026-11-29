@@ -8,6 +8,8 @@
   "activity_event_member_invited": "Assistant invited",
   "activity_event_member_joined": "Assistant invitation accepted",
   "activity_event_member_removed": "Assistant removed",
+  "activity_event_member_suspended": "Member suspended temporarily",
+  "activity_event_member_reactivated": "Member reactivated",
   "activity_event_member_invite_cancelled": "Assistant invitation cancelled",
   "activity_event_member_permissions_updated": "Assistant permissions updated",
   "activity_event_proof_approved": "Payment proof approved",
@@ -662,6 +664,10 @@
   "grades_detail_not_found_hint": "It may have been deleted or the link is incorrect",
   "grades_save_scores_error": "There was a problem saving the grades — check the values and try again",
   "grades_score_must_be_number": "The grade must be a number, zero or greater",
+  "grades_max_score_invalid": "Max score must be a number greater than zero",
+  "grades_pass_score_invalid": "Pass score must be a number zero or greater",
+  "grades_pass_above_max": "Pass score ({pass}) is greater than the max score ({max}) — it must be less than or equal to it",
+  "grades_score_above_max": "A score is greater than the max score ({max}) — fix it before saving",
   "grades_detail_summary_line": "{type} · {group} · {date} · Final {max} · Pass {pass}",
   "grades_detail_auto_save_hint": "Saves when you leave the field",
   "grades_detail_progress": "{progress} grades recorded",
@@ -1944,6 +1950,7 @@
   "shell_title_atrisk": "At risk of dropping out",
   "shell_title_analytics": "Analytics",
   "shell_title_homework": "Homework tracking",
+  "shell_title_teaching": "Teaching",
   "shell_title_activity": "Activity log",
   "shell_nav_home": "Home",
   "shell_nav_students": "Students",
@@ -2235,6 +2242,12 @@
   },
   "@activity_event_member_removed": {
     "description": "مصدر الويب: activity.event.member_removed"
+  },
+  "@activity_event_member_suspended": {
+    "description": "مصدر الويب: activity.event.member_suspended"
+  },
+  "@activity_event_member_reactivated": {
+    "description": "مصدر الويب: activity.event.member_reactivated"
   },
   "@activity_event_member_invite_cancelled": {
     "description": "مصدر الويب: activity.event.member_invite_cancelled"
@@ -4783,6 +4796,31 @@
   },
   "@grades_score_must_be_number": {
     "description": "مصدر الويب: grades.scoreMustBeNumber"
+  },
+  "@grades_max_score_invalid": {
+    "description": "مصدر الويب: grades.maxScoreInvalid"
+  },
+  "@grades_pass_score_invalid": {
+    "description": "مصدر الويب: grades.passScoreInvalid"
+  },
+  "@grades_pass_above_max": {
+    "description": "مصدر الويب: grades.passAboveMax",
+    "placeholders": {
+      "pass": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@grades_score_above_max": {
+    "description": "مصدر الويب: grades.scoreAboveMax",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
   },
   "@grades_detail_summary_line": {
     "description": "مصدر الويب: grades.detailSummaryLine",
@@ -9898,6 +9936,9 @@
   },
   "@shell_title_homework": {
     "description": "مصدر الويب: shell.title.homework"
+  },
+  "@shell_title_teaching": {
+    "description": "عقد v2.2 — عنوان قسم التدريس في الرئيسية"
   },
   "@shell_title_activity": {
     "description": "مصدر الويب: shell.title.activity"

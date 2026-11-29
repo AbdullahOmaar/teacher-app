@@ -2,8 +2,9 @@ import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/features/activity/data/activity_repository.dart';
 import 'package:mister/features/activity/domain/models/activity.dart';
 
-/// تنفيذ وهمي لـ ActivityRepository بنفس واجهة عقد v2.0 §8-2 حرفيًا —
-/// لوضع تطوير الواجهة (USE_FAKE_DATA) فقط.
+/// تنفيذ وهمي لـ ActivityRepository بنفس واجهة عقد v2.2 §8-2 حرفيًا —
+/// لوضع تطوير الواجهة (USE_FAKE_DATA) فقط. الفلاتر تُطبَّق هنا
+/// كما يطبّقها fetchActivityLog خادميًا في الويب.
 class FakeActivityRepository implements ActivityRepository {
   FakeActivityRepository([FakeDatabase? db])
       : _db = db ?? FakeDatabase.instance;
@@ -16,13 +17,38 @@ class FakeActivityRepository implements ActivityRepository {
   @override
   Future<List<ActivityLogItem>> list(
     String teacherId, {
-    int limit = 100,
+    ActivityFilters filters = const ActivityFilters(),
   }) async {
     await _delay();
-    final items = List.of(_db.activityLog)
+    final term = filters.search?.trim().toLowerCase();
+    final items = _db.activityLog.where((item) {
+      if (filters.eventType != null &&
+          item.eventType != filters.eventType!.dbValue) {
+        return false;
+      }
+      if (filters.actorId != null && item.actorId != filters.actorId) {
+        return false;
+      }
+      final day =
+          '${item.createdAt.year}-${item.createdAt.month.toString().padLeft(2, '0')}-${item.createdAt.day.toString().padLeft(2, '0')}';
+      if (filters.fromDate != null && day.compareTo(filters.fromDate!) < 0) {
+        return false;
+      }
+      if (filters.toDate != null && day.compareTo(filters.toDate!) > 0) {
+        return false;
+      }
+      if (term != null && term.isNotEmpty) {
+        // الويب يبحث في entity_label وactor_name (ILIKE) بعد تنظيف
+        // محارف PostgREST — هنا مطابقة جزئية بلا حساسية لحالة الأحرف.
+        final haystack =
+            '${item.entityLabel ?? ''} ${item.actorName ?? ''}'.toLowerCase();
+        if (!haystack.contains(term)) return false;
+      }
+      return true;
+    }).toList()
       // الأحدث أولًا — كالويب.
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return items.take(limit).toList();
+    return items.take(filters.limit).toList();
   }
 
   @override

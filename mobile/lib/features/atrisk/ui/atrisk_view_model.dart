@@ -5,10 +5,10 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/atrisk/domain/models/at_risk.dart';
 
 /// فيوموديل قائمة «معرّضون للفقد» (F2-T2) — مصدرها RPC الويب
-/// عبر AtRiskRepository.fetch.
-class AtRiskViewModel extends Notifier<UiState<AtRiskResult>> {
+/// عبر AtRiskRepository.fetch (القائمة مباشرة — v2.2).
+class AtRiskViewModel extends Notifier<UiState<List<AtRiskStudent>>> {
   @override
-  UiState<AtRiskResult> build() {
+  UiState<List<AtRiskStudent>> build() {
     Future.microtask(load);
     return const UiState.loading();
   }
@@ -47,6 +47,6 @@ class AtRiskViewModel extends Notifier<UiState<AtRiskResult>> {
 }
 
 final atRiskViewModelProvider =
-    NotifierProvider<AtRiskViewModel, UiState<AtRiskResult>>(
+    NotifierProvider<AtRiskViewModel, UiState<List<AtRiskStudent>>>(
   AtRiskViewModel.new,
 );
