@@ -5,7 +5,7 @@ import { Field, FormError, TextArea, TextInput } from '../../components/ui/form'
 import { Sheet } from '../../components/ui/Sheet'
 import { useToast } from '../../components/ui/toast'
 import { t } from '../../i18n'
-import { isReservedHandle, isValidHandle, sanitizeHandleInput } from '../../lib/handle'
+import { isReservedHandle, isValidHandle, normalizeHandleInput } from '../../lib/handle'
 import {
   checkHandleAvailability,
   isMissingRpcFunction,
@@ -113,7 +113,7 @@ export function ProfileEditSheet({
 
     // (0085) الادعاء أولاً ثم الـupsert بالاسم نفسه — نفس مسار
     // صفحة الإدارة: غياب دالة الفحص = سقوط آمن على مسار 0074.
-    const cleanHandle = sanitizeHandleInput(slug)
+    const cleanHandle = normalizeHandleInput(slug)
     let availability: Awaited<ReturnType<typeof checkHandleAvailability>> | null = null
     try {
       availability = await checkHandleAvailability(cleanHandle)
@@ -250,7 +250,7 @@ export function ProfileEditSheet({
         <TextInput
           dir="ltr"
           value={slug}
-          onChange={(e) => setSlug(sanitizeHandleInput(e.target.value))}
+          onChange={(e) => setSlug(e.target.value.toLowerCase())}
           placeholder="mr_ahmed"
         />
       </Field>
