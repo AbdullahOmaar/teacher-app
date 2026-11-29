@@ -1,6 +1,7 @@
 import { db } from '../../lib/supabase'
 import { t } from '../../i18n'
 import { brandLogoUrl, isValidAccent } from '../../lib/brand'
+import { isSafeImageUrl, safeImageUrl } from '../../lib/imageUrl'
 import { isMissingRpcFunction } from '../auth/api'
 import type {
   ProfileContentKind,
@@ -68,17 +69,13 @@ export function normalizeProfileSlug(raw: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/** رابط خارجي صالح: http/https فقط، بصيغة URL حقيقية، بلا فراغات */
+/**
+ * رابط خارجي صالح: http/https فقط، بصيغة URL حقيقية، بلا فراغات —
+ * يفوّض لقاعدة روابط الصور المشتركة (`isSafeImageUrl` في lib/imageUrl)
+ * حتى تبقى قاعدة واحدة لكل روابط الصور المُدخلة من المدرّس (MR-D52).
+ */
 export function isValidExternalUrl(raw: string): boolean {
-  const v = raw.trim()
-  if (v === '' || v.length > 1000 || /\s/.test(v)) return false
-  if (!/^https?:\/\//i.test(v)) return false
-  try {
-    const u = new URL(v)
-    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.')
-  } catch {
-    return false
-  }
+  return isSafeImageUrl(raw)
 }
 
 /** رابط غلاف صالح — نفس قاعدة الروابط الخارجية بسقف 500 (قيد المخطط) */
@@ -275,10 +272,12 @@ export function parsePublicProfile(data: unknown): PublicProfileResult {
   return {
     found: true,
     displayName,
-    avatarUrl: asString(teacher.avatar_url),
+    // MR-D52: رابط أفاتار/غلاف غير آمن لا يصل للعرض أبداً — يسقط على null
+    // فيتولّى كل موقع عرضٍ البديل المصمّم (أفاتار الأحرف / تدرّج الغلاف).
+    avatarUrl: safeImageUrl(asString(teacher.avatar_url)),
     headline: asString(teacher.headline),
     bio: asString(teacher.bio),
-    coverImageUrl: asString(teacher.cover_image_url),
+    coverImageUrl: safeImageUrl(asString(teacher.cover_image_url)),
     slug,
     brandName: brand ? asString(brand.name) : null,
     brandLogoUrl: brand ? brandLogoUrl(asString(brand.logo_path)) : null,
@@ -346,6 +345,17 @@ export async function upsertMyProfile(
   teacherId: string,
   input: ProfileUpsertInput,
 ): Promise<void> {
+  // MR-D52: رابط غلاف غير آمن لا يُحفظ أبداً — الحارس هنا في طبقة الحفظ
+  // المشتركة فيغطّي كل مسارات التعديل (إدارة الصفحة + ورقة تعديل #124).
+  // القيمة الفارغة مسموحة (مسح الغلاف)؛ والقيد الأقصى 500 يبقى في
+  // `isValidCoverUrl` عند النموذج.
+  if (
+    input.coverImageUrl !== null &&
+    input.coverImageUrl !== '' &&
+    !isSafeImageUrl(input.coverImageUrl)
+  ) {
+    throw new Error(t('profile.errUrlInvalid'))
+  }
   const { error } = await db()
     .from('teacher_profiles')
     .upsert(

@@ -8,6 +8,7 @@ import {
   normalizeProfileSlug,
   parseMyRating,
   parsePublicProfile,
+  upsertMyProfile,
   validateContentInput,
 } from './api'
 
@@ -243,6 +244,31 @@ describe('parsePublicProfile', () => {
     expect(serialized).not.toContain('teacher_id')
   })
 
+  it('روابط صور غير آمنة (MR-D52): تُصفَّى لـ null ولا تصل للعرض أبداً', () => {
+    const out = parsePublicProfile({
+      ...VALID_PAYLOAD,
+      teacher: {
+        ...VALID_PAYLOAD.teacher,
+        avatar_url: 'javascript:alert(1)',
+        cover_image_url: 'data:image/png;base64,AAAA',
+      },
+    })
+    expect(out.found).toBe(true)
+    if (!out.found) return
+    expect(out.avatarUrl).toBeNull()
+    expect(out.coverImageUrl).toBeNull()
+    expect(JSON.stringify(out)).not.toContain('javascript:')
+    expect(JSON.stringify(out)).not.toContain('data:image')
+  })
+
+  it('روابط صور سليمة تمرّ كما هي', () => {
+    const out = parsePublicProfile(VALID_PAYLOAD)
+    expect(out.found).toBe(true)
+    if (!out.found) return
+    expect(out.avatarUrl).toBe('https://cdn.example.com/a.png')
+    expect(out.coverImageUrl).toBe('https://cdn.example.com/c.jpg')
+  })
+
   it('found=false أو تشوّه جوهري ⇒ غير موجود', () => {
     expect(parsePublicProfile({ found: false })).toEqual({ found: false })
     expect(parsePublicProfile(null)).toEqual({ found: false })
@@ -253,8 +279,7 @@ describe('parsePublicProfile', () => {
     })
   })
 
-  it('تقييم بنوع مراجع مجهول يُقرأ كطالب ولا يرمي', () => {
-    const payload = {
+  it('تقييم بنوع مراجع مجهول يُقرأ كطالب ولا يرمي', () => {    const payload = {
       ...VALID_PAYLOAD,
       ratings: {
         count: 1,
@@ -294,5 +319,32 @@ describe('parseMyRating', () => {
     expect(parseMyRating(null)).toBeNull()
     expect(parseMyRating({})).toBeNull()
     expect(parseMyRating({ stars: '5' })).toBeNull()
+  })
+})
+
+// حفظ الغلاف (MR-D52): رابط غير آمن يُرفض برسالة مصمّمة قبل أي نداء
+// للقاعدة — فلا يُحفظ أبداً. القيمة الفارغة (مسح الغلاف) لا تصل
+// للنداء هنا لأن الحارس لا يعترضها؛ إثباتها يبقى في اختبار الواجهة.
+describe('upsertMyProfile — رفض رابط الغلاف غير الآمن (MR-D52)', () => {
+  const base = {
+    slug: 'mr-ahmed',
+    headline: null,
+    bio: null,
+    isPublic: true,
+  }
+
+  it('يرفض javascript: برسالة مصمّمة', async () => {
+    await expect(
+      upsertMyProfile('t-1', { ...base, coverImageUrl: 'javascript:alert(1)' }),
+    ).rejects.toThrow(t('profile.errUrlInvalid'))
+  })
+
+  it('يرفض data: وvbscript: أيضاً', async () => {
+    await expect(
+      upsertMyProfile('t-1', { ...base, coverImageUrl: 'data:image/png;base64,AAAA' }),
+    ).rejects.toThrow(t('profile.errUrlInvalid'))
+    await expect(
+      upsertMyProfile('t-1', { ...base, coverImageUrl: 'vbscript:msgbox(1)' }),
+    ).rejects.toThrow(t('profile.errUrlInvalid'))
   })
 })

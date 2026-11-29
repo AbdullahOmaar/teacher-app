@@ -16,6 +16,7 @@ import {
   signUpNextStep,
   signUpWithEmail,
   translateAuthError,
+  updateOwnTeacherProfile,
   validateEmailField,
   verifyWhatsappRecoveryCode,
 } from './api'
@@ -596,5 +597,44 @@ describe('isDemoEmail — تمييز الحساب التجريبي المشتر�
     expect(isDemoEmail(null)).toBe(false)
     expect(isDemoEmail(undefined)).toBe(false)
     expect(isDemoEmail('')).toBe(false)
+  })
+})
+
+// حفظ الأفاتار (MR-D52): رابط غير آمن يُرفض برسالة مصمّمة قبل أي نداء
+// للقاعدة — فلا يُحفظ أبداً. الحارس يسبق `db().from(...)` فيسري هذا
+// الاختبار رغم أن موكّ `db` في هذا الملف يرمي عند قراءة الجداول.
+describe('updateOwnTeacherProfile — رفض رابط الأفاتار غير الآمن (MR-D52)', () => {
+  it('يرفض javascript: برسالة مصمّمة', async () => {
+    await expect(
+      updateOwnTeacherProfile('t-1', {
+        display_name: 'أحمد',
+        phone: null,
+        avatar_url: 'javascript:alert(1)',
+      }),
+    ).rejects.toThrow(t('profile.errUrlInvalid'))
+  })
+
+  it('يرفض data: وvbscript: وfile: أيضاً', async () => {
+    await expect(
+      updateOwnTeacherProfile('t-1', {
+        display_name: 'أحمد',
+        phone: null,
+        avatar_url: 'data:image/png;base64,AAAA',
+      }),
+    ).rejects.toThrow(t('profile.errUrlInvalid'))
+    await expect(
+      updateOwnTeacherProfile('t-1', {
+        display_name: 'أحمد',
+        phone: null,
+        avatar_url: 'vbscript:msgbox(1)',
+      }),
+    ).rejects.toThrow(t('profile.errUrlInvalid'))
+    await expect(
+      updateOwnTeacherProfile('t-1', {
+        display_name: 'أحمد',
+        phone: null,
+        avatar_url: 'file:///etc/passwd',
+      }),
+    ).rejects.toThrow(t('profile.errUrlInvalid'))
   })
 })

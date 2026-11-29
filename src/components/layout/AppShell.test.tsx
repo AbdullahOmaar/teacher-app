@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './AppShell'
 
 // ============================================================================
@@ -12,13 +12,17 @@ vi.mock('../../hooks/useTheme', () => ({
   useTheme: () => ({ toggle: vi.fn() }),
 }))
 
+const h = vi.hoisted(() => ({
+  avatarUrl: null as string | null,
+}))
+
 vi.mock('../../hooks/useCurrentTeacher', () => ({
   useCurrentTeacher: () => ({
     status: 'ready',
     teacher: {
       id: 'c-1',
       display_name: 'مدرس تجريبي',
-      avatar_url: null,
+      avatar_url: h.avatarUrl,
     },
     ownTeachers: [],
     memberships: [],
@@ -74,6 +78,11 @@ function renderShell() {
   )
 }
 
+afterEach(() => {
+  cleanup()
+  h.avatarUrl = null
+})
+
 describe('AppShell — أفاتار شريط التطبيق (3A-953)', () => {
   it('الضغط على الأفاتار يفتح صفحة البروفايل الشخصية — لا صفحة الإعدادات', () => {
     renderShell()
@@ -83,5 +92,27 @@ describe('AppShell — أفاتار شريط التطبيق (3A-953)', () => {
     fireEvent.click(avatar)
     expect(screen.getByText('صفحة البروفايل')).toBeInTheDocument()
     expect(screen.queryByText('صفحة الإعدادات')).not.toBeInTheDocument()
+  })
+})
+
+describe('AppShell — أفاتار غير آمن (MR-D52)', () => {
+  it('رابط javascript: لا يُرسم إطلاقاً — حرف الاسم بديلاً', () => {
+    h.avatarUrl = 'javascript:alert(1)'
+    renderShell()
+
+    const avatar = screen.getByRole('button', { name: 'الملف الشخصي' })
+    // الصورة بلا alt نصي (alt="") فلا تُسأل بدور img — الاستعلام DOM مباشر
+    expect(avatar.querySelector('img')).toBeNull()
+    expect(within(avatar).getByText('م')).toBeInTheDocument()
+  })
+
+  it('رابط https سليم يُرسم كصورة', () => {
+    h.avatarUrl = 'https://cdn.example.com/a.png'
+    renderShell()
+
+    const avatar = screen.getByRole('button', { name: 'الملف الشخصي' })
+    const img = avatar.querySelector('img')
+    expect(img).not.toBeNull()
+    expect(img?.getAttribute('src')).toBe('https://cdn.example.com/a.png')
   })
 })

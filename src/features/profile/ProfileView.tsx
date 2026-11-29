@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { t } from '../../i18n'
 import { formatDateTimeAr } from '../../lib/format'
 import { groupThemeFor } from './groupTheme'
+import { safeImageUrl } from '../../lib/imageUrl'
 import { StarsRow } from './Stars'
 
 // ===========================================================================
@@ -76,13 +77,19 @@ export function ProfileHeader({
   onEditAvatar?: () => void
   children: ReactNode
 }) {
+  // حارس العرض (MR-D52): أي رابط مخزّن غير آمن (javascript:/data:/نسبي)
+  // يسقط على البديل المصمّم ولا يصل لـ <img src> أبداً — يغطي مسار
+  // المالك (قيم خام من ProfilePage) والزائر (معقّمة أصلاً عبر
+  // parsePublicProfile — فالتعقيم هنا مكرر بلا ضرر).
+  const safeCover = safeImageUrl(coverImageUrl)
+  const safeAvatar = safeImageUrl(avatarUrl)
   return (
     <>
       {/* الغلاف — صورة الغلاف الحقيقية أو تدرّج مصمّم بديلاً (بلا عمود جديد) */}
       <div className="relative">
-        {coverImageUrl ? (
+        {safeCover ? (
           <img
-            src={coverImageUrl}
+            src={safeCover}
             alt={t('profile.coverLabel')}
             className="w-full h-44 object-cover rounded-2xl"
           />
@@ -107,9 +114,9 @@ export function ProfileHeader({
       {/* الأفاتار متمركز متداخل مع أسفل الغلاف، بإطار أبيض */}
       <div className="-mt-12 flex justify-center">
         <span className="relative inline-flex">
-          {avatarUrl ? (
+          {safeAvatar ? (
             <img
-              src={avatarUrl}
+              src={safeAvatar}
               alt=""
               className="w-24 h-24 rounded-full object-cover border-4 border-white bg-card"
             />
@@ -421,6 +428,9 @@ export function ProfilePostsTab({
   renderPostActions?: (post: ProfilePostItem) => ReactNode
   extraSections?: ReactNode
 }) {
+  // حارس العرض (MR-D52) — نفس قاعدة الترويسة: أفاتار المدرّس في بطاقة
+  // الإنشاء وبطاقات المنشورات يسقط على أفاتار الأحرف عند أي قيمة غير آمنة.
+  const safeTeacherAvatar = safeImageUrl(teacherAvatarUrl)
   return (
     <div>
       {onCompose && (
@@ -429,8 +439,8 @@ export function ProfilePostsTab({
           onClick={onCompose}
           className="w-full flex items-center gap-3 bg-card border border-border rounded-2xl shadow-card p-3 mb-3 cursor-pointer text-start"
         >
-          {teacherAvatarUrl ? (
-            <img src={teacherAvatarUrl} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
+          {safeTeacherAvatar ? (
+            <img src={safeTeacherAvatar} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
           ) : (
             <Avatar name={teacherName} size={40} />
           )}
@@ -446,9 +456,9 @@ export function ProfilePostsTab({
         posts.map((post) => (
           <Card key={post.id} className="mb-3">
             <div className="flex items-center gap-2 mb-2">
-              {teacherAvatarUrl ? (
+              {safeTeacherAvatar ? (
                 <img
-                  src={teacherAvatarUrl}
+                  src={safeTeacherAvatar}
                   alt=""
                   className="w-10 h-10 rounded-full object-cover shrink-0"
                 />

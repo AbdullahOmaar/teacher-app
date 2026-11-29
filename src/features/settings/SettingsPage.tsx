@@ -31,6 +31,7 @@ import { Card } from '../../components/ui/Card'
 import { LoadingState } from '../../components/ui/states'
 import { useAuth } from '../../lib/useAuth'
 import { useTheme } from '../../hooks/useTheme'
+import { safeImageUrl } from '../../lib/imageUrl'
 import { prefetchRoute, prefetchRoutesIdle } from '../../lib/routePrefetch'
 import { DEMO_EMAIL } from '../auth/api'
 import { t } from '../../i18n'
@@ -209,7 +210,9 @@ export function SettingsPage() {
           ? {
               name: managedCentre.display_name,
               email: user?.email ?? '',
-              avatarUrl: managedCentre.avatar_url,
+              // MR-D52: رابط أفاتار غير آمن يسقط على null فيتولّى أفاتار
+              // الأحرف مكانه في بطاقة البروفايل.
+              avatarUrl: safeImageUrl(managedCentre.avatar_url),
             }
           : null
       }
