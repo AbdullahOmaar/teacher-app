@@ -229,7 +229,14 @@ export async function sendAssistantMessage(
       kind: 'proposed',
       runId: String(data.run_id ?? ''),
       tool: String(data.tool ?? ''),
-      payload: isRecord(data.payload) ? data.payload : {},
+      // الدالة ترسل معاينة الحمولة تحت preview (core.ts) — نقرأها أولاً ونرجع
+      // لـ payload توافقاً رجعياً (نفس تسامح عميل الموبايل)؛ قراءة payload فقط
+      // كانت ترجع معاينة فارغة لكل اقتراح على الويب
+      payload: isRecord(data.preview)
+        ? data.preview
+        : isRecord(data.payload)
+          ? data.payload
+          : {},
       payloadHash: String(data.payload_hash ?? ''),
       expiresAt: String(data.expires_at ?? ''),
     }
