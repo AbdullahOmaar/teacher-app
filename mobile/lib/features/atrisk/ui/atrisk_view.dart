@@ -3,14 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
+import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/widgets/app_avatar.dart';
-import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/atrisk/domain/models/at_risk.dart';
+import 'package:mister/features/atrisk/domain/whatsapp.dart';
 import 'package:mister/features/atrisk/ui/atrisk_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// قائمة «معرّضون للفقد» (F2-T2) — بطاقة لكل طالب بأسبابه المترجمة
 /// محليًا من معطياتها (الويب يبني نص السبب جاهزًا؛ الموبايل يترجم
@@ -116,44 +118,205 @@ class AtRiskView extends ConsumerWidget {
               ),
             ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: l10n.atrisk_page_followed_up_btn,
-                  onPressed: () async {
-                    final error = await ref
-                        .read(atRiskViewModelProvider.notifier)
-                        .markFollowedUp(student.studentId);
-                    if (!context.mounted) return;
-                    if (error == null) {
-                      showAppSuccessToast(
-                        context,
-                        l10n.atrisk_page_followed_up_toast,
-                      );
-                    } else {
-                      showAppToast(
-                        context,
-                        l10n.atrisk_page_follow_up_error_toast,
-                      );
-                    }
-                  },
+          _actionsRow(context, ref, student),
+        ],
+      ),
+    );
+  }
+
+  /// صف إجراءات واحد بثلاث خلايا متساوية (68px — مرآة ActionTiles
+  /// في الويب): واتساب | ملف الطالب | تمت المتابعة. الصف الأفقي
+  /// بالأزرار الكاملة قُصّت تسمياته الطويلة عند 390px في الويب،
+  /// والخلايا المكدّسة (أيقونة فوق تسمية) هي النمط الوحيد الذي
+  /// تتسع فيه التسميات كاملة بسطر واحد.
+  Widget _actionsRow(
+    BuildContext context,
+    WidgetRef ref,
+    AtRiskStudent student,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final url = _whatsAppUrl(l10n, ref, student);
+    return Row(
+      children: [
+        Expanded(
+          child: url == null
+              ? _noWhatsappCell(context)
+              : _actionCell(
+                  context,
+                  icon: Icons.message_outlined,
+                  label: l10n.atrisk_page_whatsapp_btn,
+                  background: context.appColors.ok.withValues(alpha: 0.12),
+                  foreground: context.appColors.okText,
+                  onTap: () => _openWhatsApp(context, url),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AppButton(
-                  label: l10n.atrisk_page_student_file_btn,
-                  variant: AppButtonVariant.soft,
-                  onPressed: () =>
-                      context.push('/students/${student.studentId}'),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _actionCell(
+            context,
+            icon: Icons.person_outlined,
+            label: l10n.atrisk_page_student_file_btn,
+            onTap: () => context.push('/students/${student.studentId}'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _actionCell(
+            context,
+            icon: Icons.done_all_outlined,
+            label: l10n.atrisk_page_followed_up_btn,
+            onTap: () async {
+              final error = await ref
+                  .read(atRiskViewModelProvider.notifier)
+                  .markFollowedUp(student.studentId);
+              if (!context.mounted) return;
+              if (error == null) {
+                showAppSuccessToast(
+                  context,
+                  l10n.atrisk_page_followed_up_toast,
+                );
+              } else {
+                showAppToast(
+                  context,
+                  l10n.atrisk_page_follow_up_error_toast,
+                );
+              }
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// خلية إجراء واحدة (68px): أيقونة فوق تسمية — مرآة ActionTile
+  /// في الويب. خلية واتساب خضراء دلالية (‏ok-text مضمون التباين
+  /// كما في الويب W6 — R-3)؛ والباقي بخلفية ناعمة ونص أساسي.
+  Widget _actionCell(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    Color? background,
+    Color? foreground,
+  }) {
+    final colors = context.appColors;
+    final theme = Theme.of(context);
+    final fg = foreground ?? colors.primaryDark;
+    return Material(
+      color: background ?? colors.soft,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 68,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 22, color: fg),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: fg,
+                  ),
                 ),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
+  }
+
+  /// خلية بديلة عند غياب رقم واتساب صالح — مرآة الويب حرفيًا
+  /// (نص باهت متمركز 68px بدل خلية واتساب).
+  Widget _noWhatsappCell(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    return Container(
+      height: 68,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        l10n.atrisk_page_no_whatsapp,
+        textAlign: TextAlign.center,
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall
+            ?.copyWith(color: colors.muted),
+      ),
+    );
+  }
+
+  /// رابط واتساب لطالب — مرآة `atRiskWaUrl` في الويب؛ null عند
+  /// غياب رقم صالح. اسم السنتر من الفيوموديل (‏`brand_name`)،
+  /// والافتراضي من ARB عند غيابه.
+  String? _whatsAppUrl(
+    AppLocalizations l10n,
+    WidgetRef ref,
+    AtRiskStudent student,
+  ) {
+    final centre =
+        ref.read(atRiskViewModelProvider.notifier).centreName?.trim();
+    final centreName = (centre == null || centre.isEmpty)
+        ? l10n.atrisk_api_default_centre
+        : centre;
+    final contact = resolveGuardianContact(
+      student,
+      l10n.attendance_guardian_fallback,
+    );
+    final lines = <String>[
+      l10n.atrisk_api_wa_greeting(centreName, contact.name),
+      for (final reason in student.reasons)
+        _waReasonLine(l10n, student, reason),
+      l10n.atrisk_api_wa_closing,
+    ];
+    return buildAtRiskWhatsAppUrl(
+      student: student,
+      guardianFallback: l10n.attendance_guardian_fallback,
+      message: lines.join('\n'),
+    );
+  }
+
+  /// سطر رسالة واتساب لسبب واحد — مرآة `atRiskWaUrl` في الويب.
+  String _waReasonLine(
+    AppLocalizations l10n,
+    AtRiskStudent student,
+    AtRiskReason reason,
+  ) {
+    return switch (reason.kind) {
+      AtRiskReasonKind.absence => l10n.atrisk_api_wa_absence(
+          reason.groupName ?? l10n.atrisk_api_group_fallback,
+          student.studentName,
+          l10n.atrisk_sessions(reason.streak ?? 0),
+        ),
+      AtRiskReasonKind.overdue => l10n.atrisk_api_wa_overdue(
+          l10n.format_money_amount(_amountText(reason.amount ?? 0)),
+          student.studentName,
+          l10n.atrisk_months_span(reason.monthsSpan ?? 0),
+        ),
+    };
+  }
+
+  /// فتح رابط واتساب خارج التطبيق — الفشل توست مهذب، لا خطأ خام.
+  Future<void> _openWhatsApp(BuildContext context, String url) async {
+    final launched = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && context.mounted) {
+      showAppToast(
+        context,
+        AppLocalizations.of(context).atrisk_wa_open_failed_toast,
+      );
+    }
   }
 
   /// مبلغ بلا كسور زائدة (800 لا 800.0) — كتنسيق الويب.
