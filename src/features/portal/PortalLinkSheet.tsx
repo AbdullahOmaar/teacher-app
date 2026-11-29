@@ -13,6 +13,7 @@ import {
   portalLinkWaUrl,
   tokenStatus,
 } from './api'
+import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import {
   useCreatePortalLink,
   useGuardianIdForStudent,
@@ -50,6 +51,10 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
   const settingsQ = usePortalAccessSettings(teacherId)
   const updateSettings = useUpdatePortalAccessSettings(teacherId)
   const guardianIdQ = useGuardianIdForStudent(teacherId, student.id)
+  const teacher = useCurrentTeacher()
+  // توليد الرابط للمالك فقط (guardians وguardian_access_tokens بلا أي
+  // سياسة مساعد في RLS — MR-D51): المساعد لا يرى زر التوليد أصلاً.
+  const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
   const toast = useToast()
   const [freshLink, setFreshLink] = useState<string | null>(null)
   const [freshDays, setFreshDays] = useState(PORTAL_TOKEN_TTL_DAYS)
@@ -123,37 +128,43 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
         </div>
       )}
 
-      <Button
-        full
-        disabled={!guardian.phone || createLink.isPending}
-        onClick={() => {
-          setCopied(false)
-          createLink.mutate({ student, ttlDays }, {
-            onSuccess: (res) => {
-              setFreshLink(res.link)
-              setFreshDays(ttlDays)
-              // اختيار المدة يُحفظ افتراضياً للروابط الجاية (3A-385)
-              if (settingsQ.data && settingsQ.data.ttlDays !== ttlDays) {
-                updateSettings.mutate({ ...settingsQ.data, ttlDays })
-              }
-            },
-          })
-        }}
-      >
-        {createLink.isPending ? (
-          t('portal.sheetGenerating')
-        ) : hasActive ? (
-          <>
-            <RefreshCw size={20} />
-            {t('portal.sheetRegenerateAction')}
-          </>
-        ) : (
-          <>
-            <Link2 size={20} />
-            {t('portal.sheetGenerateAction')}
-          </>
-        )}
-      </Button>
+      {isOwner ? (
+        <Button
+          full
+          disabled={!guardian.phone || createLink.isPending}
+          onClick={() => {
+            setCopied(false)
+            createLink.mutate({ student, ttlDays }, {
+              onSuccess: (res) => {
+                setFreshLink(res.link)
+                setFreshDays(ttlDays)
+                // اختيار المدة يُحفظ افتراضياً للروابط الجاية (3A-385)
+                if (settingsQ.data && settingsQ.data.ttlDays !== ttlDays) {
+                  updateSettings.mutate({ ...settingsQ.data, ttlDays })
+                }
+              },
+            })
+          }}
+        >
+          {createLink.isPending ? (
+            t('portal.sheetGenerating')
+          ) : hasActive ? (
+            <>
+              <RefreshCw size={20} />
+              {t('portal.sheetRegenerateAction')}
+            </>
+          ) : (
+            <>
+              <Link2 size={20} />
+              {t('portal.sheetGenerateAction')}
+            </>
+          )}
+        </Button>
+      ) : (
+        <p className="rounded-xl border border-border bg-soft text-muted text-[13.5px] p-3 mb-3 mt-0">
+          {t('portal.sheetOwnerOnlyNote')}
+        </p>
+      )}
       {createLink.isError && (
         <p className="text-bad-text text-[13.5px] mt-2 mb-0">
           {createLink.error instanceof Error ? createLink.error.message : t('portal.sheetGenerateError')}

@@ -7,6 +7,7 @@ import {
   buildAttMeta,
   clampTtlDays,
   createTokenLink,
+  isForbiddenDbError,
   normalizeOverviewHead,
   normalizePortalBrand,
   normalizeSections,
@@ -310,5 +311,26 @@ describe('createTokenLink — التوليد إضافي ولا يُبطل الق
       createTokenLink({ ...baseInput, table: 'student_access_tokens' }),
     ).rejects.toThrow('insert failed')
     expect(h.updates).toEqual([])
+  })
+})
+
+describe('isForbiddenDbError — كشف منع RLS (MR-D51)', () => {
+  it('كود 42501 = ممنوع', () => {
+    expect(isForbiddenDbError({ code: '42501', message: 'new row violates row-level security policy' })).toBe(true)
+  })
+
+  it('رسالة row-level security بلا كود = ممنوع', () => {
+    expect(isForbiddenDbError({ message: 'new row violates Row-Level Security policy for table "guardians"' })).toBe(true)
+  })
+
+  it('status 403 = ممنوع', () => {
+    expect(isForbiddenDbError({ status: 403, message: 'Forbidden' })).toBe(true)
+  })
+
+  it('خطأ آخر (قيد فريد/عام/فارغ) = غير ممنوع', () => {
+    expect(isForbiddenDbError({ code: '23505', message: 'duplicate key' })).toBe(false)
+    expect(isForbiddenDbError(new Error('insert failed'))).toBe(false)
+    expect(isForbiddenDbError(null)).toBe(false)
+    expect(isForbiddenDbError(undefined)).toBe(false)
   })
 })
