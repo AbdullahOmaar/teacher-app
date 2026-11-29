@@ -312,6 +312,7 @@ String? validateTeacherSettingsInput(
     return 'settings_settings_api_wa_template_empty';
   }
   if (input.centerSharePercent.isNaN ||
+      input.centerSharePercent.isInfinite ||
       input.centerSharePercent < 0 ||
       input.centerSharePercent > 100) {
     return 'settings_settings_api_centre_share_range';

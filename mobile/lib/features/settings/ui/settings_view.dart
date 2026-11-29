@@ -142,12 +142,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       final settingsState = next.settings;
       if (settingsState is UiData<TeacherSettings>) {
         final settings = settingsState.value;
+        // التعبئة فور وصول البيانات (خارج البناء — التحميل غير
+        // متزامن دائمًا) حتى لا يظهر المحتوى إطارًا بلا قسم
+        // البوابات قبل تعبئة الحقول.
         if (_populatedAt != settings.updatedAt) {
           _populatedAt = settings.updatedAt;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            setState(() => _populate(settings));
-          });
+          setState(() => _populate(settings));
         }
       }
       if (next.saved && !(prev?.saved ?? false)) {
