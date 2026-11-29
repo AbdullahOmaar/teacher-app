@@ -48,6 +48,14 @@ function json(status: number, body: Record<string, unknown>): Response {
 }
 
 // --- OAuth2 من حساب خدمة Firebase (JWT RS256 عبر WebCrypto) ---
+// PR-07 (P-10): مهلة 10ث لتبادل التوكن (نمط مرسِلات واتساب) + كاش توكن
+// على مستوى العازل: التوكن صالح ساعة وكان يُسكّ من الصفر (توقيع RSA +
+// تبادل) في كل استدعاء مهما كان عدد الأجهزة.
+
+const FCM_TIMEOUT_MS = 10_000;
+const SEND_CONCURRENCY = 10;
+
+let cachedAccessToken: { token: string; expiresAtSec: number } | null = null;
 
 function b64url(data: ArrayBuffer | Uint8Array | string): string {
   const bytes = typeof data === "string"
@@ -64,7 +72,11 @@ async function fcmAccessToken(sa: {
   client_email: string;
   private_key: string;
 }): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (cachedAccessToken && cachedAccessToken.expiresAtSec > nowSec + 60) {
+    return cachedAccessToken.token;
+  }
+  const now = nowSec;
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = b64url(JSON.stringify({
     iss: sa.client_email,
@@ -99,9 +111,14 @@ async function fcmAccessToken(sa: {
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
       assertion: jwt,
     }),
+    signal: AbortSignal.timeout(FCM_TIMEOUT_MS),
   });
   if (!resp.ok) throw new Error(`oauth2 token exchange failed: ${resp.status}`);
-  const body = await resp.json() as { access_token: string };
+  const body = await resp.json() as { access_token: string; expires_in?: number };
+  cachedAccessToken = {
+    token: body.access_token,
+    expiresAtSec: nowSec + (body.expires_in ?? 3600),
+  };
   return body.access_token;
 }
 
@@ -174,35 +191,52 @@ Deno.serve(async (req: Request) => {
   }
   const accessToken = await fcmAccessToken(sa);
 
+  // PR-07 (P-10): إرسال متوازٍ محدود (10 في المرة) بمهلة 10ث لكل طلب
+  // بدل الحلقة التسلسلية — وحذف التوكنات الميتة دفعة واحدة في النهاية.
   let sent = 0;
   let pruned = 0;
-  for (const row of tokens) {
-    const resp = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: {
-            token: row.token,
-            notification: { title, body: messageBody },
-            data: payload.data ?? {},
+  const pruneIds: string[] = [];
+  for (let i = 0; i < tokens.length; i += SEND_CONCURRENCY) {
+    const chunk = tokens.slice(i, i + SEND_CONCURRENCY);
+    const outcomes = await Promise.all(chunk.map(async (row) => {
+      try {
+        const resp = await fetch(
+          `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
+          {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              message: {
+                token: row.token,
+                notification: { title, body: messageBody },
+                data: payload.data ?? {},
+              },
+            }),
+            signal: AbortSignal.timeout(FCM_TIMEOUT_MS),
           },
-        }),
-      },
-    );
-    if (resp.ok) {
-      sent++;
-      continue;
-    }
-    const errText = await resp.text();
-    if (errText.includes("UNREGISTERED") || errText.includes("INVALID_ARGUMENT")) {
-      await supabase.from("device_push_tokens").delete().eq("id", row.id);
-      pruned++;
-    }
+        );
+        if (resp.ok) return "sent" as const;
+        const errText = await resp.text();
+        return errText.includes("UNREGISTERED") || errText.includes("INVALID_ARGUMENT")
+          ? "prune" as const
+          : "failed" as const;
+      } catch {
+        return "failed" as const; // مهلة/شبكة — ليست توكناً ميتاً، لا حذف
+      }
+    }));
+    outcomes.forEach((outcome, j) => {
+      if (outcome === "sent") sent++;
+      else if (outcome === "prune") {
+        pruned++;
+        pruneIds.push(chunk[j].id);
+      }
+    });
+  }
+  if (pruneIds.length > 0) {
+    await supabase.from("device_push_tokens").delete().in("id", pruneIds);
   }
   return json(200, { sent, pruned });
 });

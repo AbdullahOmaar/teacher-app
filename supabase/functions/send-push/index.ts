@@ -197,72 +197,93 @@ Deno.serve(async (req: Request) => {
   let failed = 0;
   const results: { id: string; status: string; http_status: number | null }[] = [];
 
-  for (const sub of subs) {
-    const logBase = {
-      subscription_id: sub.id,
-      teacher_id: sub.teacher_id,
-      endpoint_host: endpointHost(sub.endpoint),
-      title: payload.title,
-    };
-    try {
-      const res = await webpush.sendNotification(
-        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-        message,
-        { TTL: 3600 },
-      );
-      sent += 1;
-      results.push({ id: sub.id, status: "sent", http_status: res.statusCode });
-      await supabase.from("push_delivery_log").insert({
-        ...logBase,
-        status: "sent",
-        http_status: res.statusCode,
-      });
-      await supabase
-        .from("push_subscriptions")
-        .update({ last_success_at: new Date().toISOString(), failure_count: 0 })
-        .eq("id", sub.id);
-    } catch (err) {
-      const statusCode =
-        typeof (err as { statusCode?: unknown })?.statusCode === "number"
-          ? ((err as { statusCode: number }).statusCode as number)
-          : null;
-      const errText = err instanceof Error ? err.message : String(err);
-      if (statusCode === 404 || statusCode === 410) {
-        // اشتراك ميت عند خدمة الـ Push: تعطيل فوري (تنظيف) بلا حذف
-        gone += 1;
-        results.push({ id: sub.id, status: "gone", http_status: statusCode });
-        await supabase.from("push_delivery_log").insert({
-          ...logBase,
-          status: "gone",
+  // PR-07 (P-11): مهلة 10ث لكل إرسال (خيار timeout في web-push) + توازٍ
+  // محدود (10 في المرة) بدل الحلقة التسلسلية، وسجلّات الدفعة تُدرج
+  // بطلب واحد وتحديثات النجاح تُجمَّع — تحديثات «gone/failed» تبقى
+  // صفّية لأن failure_count لكل اشتراك قيمة خاصة به.
+  const PUSH_TIMEOUT_MS = 10_000;
+  const SEND_CONCURRENCY = 10;
+
+  interface Outcome {
+    sub: SubRow;
+    status: "sent" | "gone" | "failed";
+    http_status: number | null;
+    error: string | null;
+  }
+
+  for (let i = 0; i < subs.length; i += SEND_CONCURRENCY) {
+    const chunk = subs.slice(i, i + SEND_CONCURRENCY);
+    const outcomes: Outcome[] = await Promise.all(chunk.map(async (sub) => {
+      try {
+        const res = await webpush.sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          message,
+          { TTL: 3600, timeout: PUSH_TIMEOUT_MS },
+        );
+        return { sub, status: "sent" as const, http_status: res.statusCode, error: null };
+      } catch (err) {
+        const statusCode =
+          typeof (err as { statusCode?: unknown })?.statusCode === "number"
+            ? ((err as { statusCode: number }).statusCode as number)
+            : null;
+        const errText = err instanceof Error ? err.message : String(err);
+        const isGone = statusCode === 404 || statusCode === 410;
+        return {
+          sub,
+          status: isGone ? "gone" as const : "failed" as const,
           http_status: statusCode,
           error: errText.slice(0, 500),
-        });
+        };
+      }
+    }));
+
+    const nowIso = new Date().toISOString();
+    await supabase.from("push_delivery_log").insert(
+      outcomes.map((o) => ({
+        subscription_id: o.sub.id,
+        teacher_id: o.sub.teacher_id,
+        endpoint_host: endpointHost(o.sub.endpoint),
+        title: payload.title,
+        status: o.status,
+        http_status: o.http_status,
+        ...(o.error ? { error: o.error } : {}),
+      })),
+    );
+
+    const sentIds = outcomes.filter((o) => o.status === "sent").map((o) => o.sub.id);
+    if (sentIds.length > 0) {
+      await supabase
+        .from("push_subscriptions")
+        .update({ last_success_at: nowIso, failure_count: 0 })
+        .in("id", sentIds);
+    }
+
+    for (const o of outcomes) {
+      results.push({ id: o.sub.id, status: o.status, http_status: o.http_status });
+      if (o.status === "sent") {
+        sent += 1;
+      } else if (o.status === "gone") {
+        // اشتراك ميت عند خدمة الـ Push: تعطيل فوري (تنظيف) بلا حذف
+        gone += 1;
         await supabase
           .from("push_subscriptions")
           .update({
             is_active: false,
-            disabled_at: new Date().toISOString(),
-            disabled_reason: `push service returned ${statusCode}`,
-            last_failure_at: new Date().toISOString(),
-            failure_count: sub.failure_count + 1,
+            disabled_at: nowIso,
+            disabled_reason: `push service returned ${o.http_status}`,
+            last_failure_at: nowIso,
+            failure_count: o.sub.failure_count + 1,
           })
-          .eq("id", sub.id);
+          .eq("id", o.sub.id);
       } else {
         failed += 1;
-        results.push({ id: sub.id, status: "failed", http_status: statusCode });
-        await supabase.from("push_delivery_log").insert({
-          ...logBase,
-          status: "failed",
-          http_status: statusCode,
-          error: errText.slice(0, 500),
-        });
         await supabase
           .from("push_subscriptions")
           .update({
-            last_failure_at: new Date().toISOString(),
-            failure_count: sub.failure_count + 1,
+            last_failure_at: nowIso,
+            failure_count: o.sub.failure_count + 1,
           })
-          .eq("id", sub.id);
+          .eq("id", o.sub.id);
       }
     }
   }
