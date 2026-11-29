@@ -38,6 +38,15 @@ AppError mapSupabaseError(Object error) {
     return AppError.unknown();
   }
 
+  // أخطاء استدعاء Edge Function: بلا رد أصلًا (رمز 0) = شبكة؛
+  // وأي رمز غير ذلك بلا ترجمة خاصة هنا = عام — والمتصلون الذين
+  // يحتاجون الرمز/الكود (مثل المساعد) يقرؤونهما من النتيجة مباشرةً
+  // لأن `invokeFunction` لا يرمي على رمز HTTP.
+  if (error is FunctionException) {
+    if (error.status == 0) return AppError.network();
+    return AppError.unknown();
+  }
+
   // أخطاء شبكة/نقل (SocketException وغيرها من طبقة http) — بلا نص خام.
   final name = error.runtimeType.toString();
   if (name.contains('Socket') ||

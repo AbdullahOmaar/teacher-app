@@ -39,6 +39,7 @@ import 'package:mister/features/students/data/students_repository_impl.dart';
 import 'package:mister/features/activity/data/activity_repository.dart';
 import 'package:mister/features/analytics/data/analytics_repository.dart';
 import 'package:mister/features/assistant/data/assistant_service.dart';
+import 'package:mister/features/assistant/data/assistant_service_impl.dart';
 import 'package:mister/features/atrisk/data/at_risk_repository.dart';
 import 'package:mister/features/grades/data/grades_repository.dart';
 import 'package:mister/features/homework/data/homework_repository.dart';
@@ -204,8 +205,10 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>(
       throw UnimplementedError('NotificationsRepository تُحقن في main'),
 );
 
+/// F3-T1 — المساعد الشغال (خط أ): التنفيذ الحقيقي فوق خدمة Supabase
+/// الوحيدة؛ وفي وضع USE_FAKE_DATA تستبدله main بالتنفيذ الوهمي.
 final assistantServiceProvider = Provider<AssistantService>(
-  (ref) => throw UnimplementedError('AssistantService تُحقن في main'),
+  (ref) => AssistantServiceImpl(ref.watch(supabaseServiceProvider)),
 );
 
 /// F2-T4 — الإعدادات الكاملة وحذف الحساب (عقود v2.0 §8-4): التنفيذ

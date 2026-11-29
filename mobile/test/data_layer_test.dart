@@ -149,6 +149,19 @@ class FakeSupabaseService implements SupabaseService {
     return null;
   }
 
+  /// نتائج استدعاء دوال الحافة الجاهزة حسب الاسم (لاختبارات المساعد).
+  final Map<String, FunctionInvokeResult> functionResults = {};
+  final List<({String name, Map<String, dynamic> body})> functionCalls = [];
+
+  @override
+  Future<FunctionInvokeResult> invokeFunction(
+      String name, Map<String, dynamic> body,) async {
+    _maybeThrow();
+    functionCalls.add((name: name, body: body));
+    return functionResults[name] ??
+        const FunctionInvokeResult(data: <String, dynamic>{}, status: 200);
+  }
+
   @override
   Future<String> createSignedUrl(
       String bucket, String path, int expiresInSeconds,) async {
