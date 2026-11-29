@@ -1,4 +1,4 @@
-import type { AttendanceValue } from './api'
+import type { AttendanceValue } from './types'
 
 /**
  * قائمة مزامنة الحضور أوفلاين (Phase 2 — الخطوة 11): منطق نقي معزول
