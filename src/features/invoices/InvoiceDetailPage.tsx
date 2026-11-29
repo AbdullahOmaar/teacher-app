@@ -352,6 +352,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
           <Button
             variant="danger"
             size="sm"
+            type="button"
             disabled={invoice.paid > 0}
             onClick={() => setVoidInvOpen(true)}
           >
@@ -359,6 +360,13 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
           </Button>
         </Card>
       )}
+      {/* حشوة تمرير سفلية (MR-D49): زر الإلغاء آخر عنصر في الصفحة —
+          بلا حشوة يقع مركزه عند أقصى تمرير تحت زر تثبيت PWA العائم
+          (z-30، أسفل 88px) فتضيع الضغطة في التثبيت، وعند ظهوره
+          جزئياً يقع تحت الشريط السفلي فتضيع في تبويب الرئيسية —
+          وفي الحالتين لا يفتح شيت التأكيد أبداً. الحشوة ترفعه فوق
+          الاثنين عند أقصى تمرير (نفس نمط قوائم الفواتير/الطلاب) */}
+      <div aria-hidden="true" data-testid="invoice-detail-bottom-spacer" className="h-[76px]" />
 
       {voidInvOpen && teacherId && (
         <VoidInvoiceSheet
