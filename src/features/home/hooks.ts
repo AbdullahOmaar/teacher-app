@@ -12,12 +12,15 @@ import {
   fetchMonthPayments,
   fetchMonthlyAttendance,
   fetchNewStudentsCount,
+  fetchPayloadActiveCountsByGroup,
+  fetchPayloadAttendanceForSessions,
   fetchSessionsInRange,
   fetchTeacherChannels,
   monthEndStr,
   monthStartStr,
   prevMonthSameDaysWindow,
   todayStr,
+  USE_HOME_PAYLOAD,
   type MonthlyAttendance,
   type TeacherChannels,
 } from './api'
@@ -161,7 +164,10 @@ export function useAttendanceForSessions(
   return useQuery({
     queryKey: [HOME, 'session-attendance', teacherId, key],
     enabled: Boolean(teacherId) && sessionIds.length > 0,
-    queryFn: () => fetchAttendanceForSessions(teacherId!, sessionIds),
+    queryFn: () =>
+      USE_HOME_PAYLOAD
+        ? fetchPayloadAttendanceForSessions(teacherId!, sessionIds)
+        : fetchAttendanceForSessions(teacherId!, sessionIds),
   })
 }
 
@@ -170,7 +176,10 @@ export function useActiveCountsByGroup(teacherId: string | undefined, groupIds: 
   return useQuery({
     queryKey: [HOME, 'group-counts', teacherId, key],
     enabled: Boolean(teacherId) && groupIds.length > 0,
-    queryFn: () => fetchActiveCountsByGroup(teacherId!, groupIds),
+    queryFn: () =>
+      USE_HOME_PAYLOAD
+        ? fetchPayloadActiveCountsByGroup(teacherId!, groupIds)
+        : fetchActiveCountsByGroup(teacherId!, groupIds),
   })
 }
 
