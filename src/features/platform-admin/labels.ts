@@ -9,6 +9,7 @@ import {
   type LimitKey,
   type SettingKey,
 } from './entitlements'
+import type { ActivationChoice } from './dashboard'
 
 /**
  * أسماء عرض مفاتيح الباقات/الخصائص/الحدود في لوحة الأدمن — مفاتيح
@@ -25,8 +26,26 @@ export function planLabel(slug: string | null): string {
       return t('platformAdmin.planPilot')
     case 'trial':
       return t('platformAdmin.planTrial')
+    case 'free':
+      return t('platformAdmin.planFree')
+    case 'center':
+      return t('platformAdmin.planCenter')
     default:
       return t('platformAdmin.noPlan')
+  }
+}
+
+/** اسم خيار باقة التفعيل (3A-956) — تجربة البرو خيار قائم بذاته */
+export function activationChoiceLabel(choice: ActivationChoice): string {
+  switch (choice) {
+    case 'free':
+      return t('platformAdmin.planFree')
+    case 'pro':
+      return t('platformAdmin.planPro')
+    case 'center':
+      return t('platformAdmin.planCenter')
+    case 'pro_trial':
+      return t('platformAdmin.planProTrial')
   }
 }
 

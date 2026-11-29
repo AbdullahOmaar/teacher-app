@@ -3848,6 +3848,27 @@ export type Database = {
           }
           Returns: Json
         }
+      platform_activate_teacher: {
+          Args: {
+            p_teacher_id: string
+            p_plan_slug: string
+            p_trial_ends_at?: string
+            p_reason?: string
+          }
+          Returns: string
+        }
+      platform_dashboard: {
+          Args: Record<PropertyKey, never>
+          Returns: Json
+        }
+      platform_extend_trial: {
+          Args: {
+            p_teacher_id: string
+            p_days: number
+            p_reason?: string
+          }
+          Returns: string
+        }
       platform_indicators: {
           Args: Record<PropertyKey, never>
           Returns: Json

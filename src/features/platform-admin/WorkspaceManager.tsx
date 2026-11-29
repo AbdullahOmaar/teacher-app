@@ -22,12 +22,14 @@ import {
   useAccountOverrides,
   useApplyRoleTemplate,
   useEffectiveEntitlements,
+  useExtendTrial,
   useRevokeAccountOverride,
   useRoleTemplates,
   useSetAccountActivated,
   useSetAccountOverride,
   useSetSubscriptionPlan,
 } from './hooks'
+import { ActivateTeacherControl } from './ActivateTeacherControl'
 import {
   confirmationChannelLabel,
   featureKeyLabel,
@@ -78,6 +80,7 @@ export function WorkspaceManager({ workspace }: { workspace: PlatformWorkspace }
       </div>
       <ActivationBlock workspace={workspace} />
       <PlanBlock workspace={workspace} />
+      <TrialBlock workspace={workspace} />
       <EntitlementsBlock teacherId={workspace.teacherId} />
       <OverridesBlock teacherId={workspace.teacherId} />
       <TemplateApplyBlock teacherId={workspace.teacherId} />
@@ -86,14 +89,15 @@ export function WorkspaceManager({ workspace }: { workspace: PlatformWorkspace }
 }
 
 // ---------------------------------------------------------------------------
-// تفعيل/إيقاف الحساب — مفتاح البايلوت (0061)
+// تفعيل/إيقاف الحساب — التفعيل بنموذج 3A-956 (اعتماد + باقة عبر
+// ActivateTeacherControl المشترك)، والإيقاف مفتاح 0061 كما هو:
+// تأكيد + سبب، ويرجع الحساب لحالة التصفح فقط بلا مساس بأي بيانات.
 // ---------------------------------------------------------------------------
 
 function ActivationBlock({ workspace }: { workspace: PlatformWorkspace }) {
   const [confirming, setConfirming] = useState(false)
   const [reason, setReason] = useState('')
   const mutation = useSetAccountActivated()
-  const target = !workspace.accountActivated
 
   return (
     <div className="border-t border-border pt-4">
@@ -104,30 +108,27 @@ function ActivationBlock({ workspace }: { workspace: PlatformWorkspace }) {
             ? t('platformAdmin.statusActivated')
             : t('platformAdmin.statusDeactivated')}
         </span>
-        {!confirming && (
+        {workspace.accountActivated && !confirming && (
           <Button
             size="sm"
-            variant={target ? 'primary' : 'danger'}
+            variant="danger"
             onClick={() => {
               mutation.reset()
               setConfirming(true)
             }}
           >
-            {target
-              ? t('platformAdmin.activate')
-              : t('platformAdmin.deactivate')}
+            {t('platformAdmin.deactivate')}
           </Button>
         )}
       </div>
-      {confirming && (
+      {!workspace.accountActivated && (
         <div className="mt-3">
-          <Field
-            label={
-              target
-                ? t('platformAdmin.reasonActivateLabel')
-                : t('platformAdmin.reasonDeactivateLabel')
-            }
-          >
+          <ActivateTeacherControl teacherId={workspace.teacherId} />
+        </div>
+      )}
+      {workspace.accountActivated && confirming && (
+        <div className="mt-3">
+          <Field label={t('platformAdmin.reasonDeactivateLabel')}>
             <TextInput
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -139,13 +140,13 @@ function ActivationBlock({ workspace }: { workspace: PlatformWorkspace }) {
           <div className="flex gap-2">
             <Button
               size="sm"
-              variant={target ? 'primary' : 'danger'}
+              variant="danger"
               disabled={mutation.isPending}
               onClick={() =>
                 mutation.mutate(
                   {
                     teacherId: workspace.teacherId,
-                    activated: target,
+                    activated: false,
                     reason,
                   },
                   {
@@ -230,6 +231,104 @@ function PlanBlock({ workspace }: { workspace: PlatformWorkspace }) {
       >
         {t('platformAdmin.save')}
       </Button>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// تمديد الفترة التجريبية (0090) — يظهر للحسابات ذات الطابع التجريبي
+// فقط (باقة تجريبية أو حالة تجربة أو نهاية تجربة مضبوطة). التأكيد
+// خطوة صريحة، والفعل خادمي موثّق بسطر trial_extended.
+// ---------------------------------------------------------------------------
+
+function TrialBlock({ workspace }: { workspace: PlatformWorkspace }) {
+  const [confirming, setConfirming] = useState(false)
+  const [days, setDays] = useState('30')
+  const [reason, setReason] = useState('')
+  const mutation = useExtendTrial()
+
+  const trialFlavored =
+    workspace.planSlug === 'trial' ||
+    workspace.subscriptionStatus === 'trial' ||
+    workspace.trialEndsAt !== null
+  if (!trialFlavored) return null
+
+  const parsedDays = Number.parseInt(days, 10)
+  const daysValid =
+    Number.isInteger(parsedDays) && parsedDays >= 1 && parsedDays <= 365
+
+  return (
+    <div className="border-t border-border pt-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h4 className="font-semibold text-[15px]">
+          {t('platformAdmin.trialTitle')}
+        </h4>
+        {!confirming && (
+          <Button
+            size="sm"
+            onClick={() => {
+              mutation.reset()
+              setConfirming(true)
+            }}
+          >
+            {t('platformAdmin.trialExtend')}
+          </Button>
+        )}
+      </div>
+      <p className="text-muted type-secondary mt-1">
+        {t('platformAdmin.trialCurrentEnd')}:{' '}
+        {workspace.trialEndsAt
+          ? formatDate(workspace.trialEndsAt)
+          : t('platformAdmin.trialNoEnd')}
+      </p>
+      {confirming && (
+        <div className="mt-3 space-y-3">
+          <Field label={t('platformAdmin.trialDaysLabel')}>
+            <TextInput
+              type="number"
+              min={1}
+              max={365}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+            />
+          </Field>
+          <Field label={t('platformAdmin.trialReasonLabel')}>
+            <TextInput
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+          {mutation.isError && (
+            <FormError message={t('platformAdmin.actionError')} />
+          )}
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={mutation.isPending || !daysValid}
+              onClick={() =>
+                mutation.mutate(
+                  { teacherId: workspace.teacherId, days: parsedDays, reason },
+                  {
+                    onSuccess: () => {
+                      setConfirming(false)
+                      setReason('')
+                    },
+                  },
+                )
+              }
+            >
+              {t('platformAdmin.confirm')}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setConfirming(false)}
+            >
+              {t('platformAdmin.cancel')}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

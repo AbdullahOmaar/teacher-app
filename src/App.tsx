@@ -47,9 +47,29 @@ const AnnouncementsPage = lazy(() =>
     default: m.AnnouncementsPage,
   })),
 )
-const PlatformAdminPage = lazy(() =>
+const AdminLayout = lazy(() =>
+  import('./features/platform-admin/AdminLayout').then((m) => ({
+    default: m.AdminLayout,
+  })),
+)
+const AdminDashboardPage = lazy(() =>
+  import('./features/platform-admin/pages/DashboardPage').then((m) => ({
+    default: m.DashboardPage,
+  })),
+)
+const AdminTeachersPage = lazy(() =>
+  import('./features/platform-admin/pages/TeachersPage').then((m) => ({
+    default: m.TeachersPage,
+  })),
+)
+const AdminAuditLogPage = lazy(() =>
+  import('./features/platform-admin/pages/AuditLogPage').then((m) => ({
+    default: m.AuditLogPage,
+  })),
+)
+const AdminSectionsPage = lazy(() =>
   import('./features/platform-admin/PlatformAdminPage').then((m) => ({
-    default: m.PlatformAdminPage,
+    default: m.AdminSectionsPage,
   })),
 )
 const StudentsPage = lazy(() =>
@@ -403,10 +423,43 @@ export default function App() {
                 path="admin"
                 element={
                   <LazyRoute>
-                    <PlatformAdminPage />
+                    <AdminLayout />
                   </LazyRoute>
                 }
-              />
+              >
+                <Route
+                  index
+                  element={
+                    <LazyRoute>
+                      <AdminDashboardPage />
+                    </LazyRoute>
+                  }
+                />
+                <Route
+                  path="teachers"
+                  element={
+                    <LazyRoute>
+                      <AdminTeachersPage />
+                    </LazyRoute>
+                  }
+                />
+                <Route
+                  path="audit"
+                  element={
+                    <LazyRoute>
+                      <AdminAuditLogPage />
+                    </LazyRoute>
+                  }
+                />
+                <Route
+                  path="sections"
+                  element={
+                    <LazyRoute>
+                      <AdminSectionsPage />
+                    </LazyRoute>
+                  }
+                />
+              </Route>
             </Route>
             <Route element={<AppShell />}>
               <Route index element={<HomePage />} />

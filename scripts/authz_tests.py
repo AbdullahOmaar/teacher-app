@@ -5607,6 +5607,163 @@ def main():
                   left_h and left_h[0].get("handle") is None
                   and left_hist and int(left_hist[0]["c"]) == 0,
                   f"got handle={left_h} hist={left_hist}")
+
+        # ---------- ADMIN DASHBOARD + ACTIVATION (0090 — 3A-949/3A-956) ----------
+        # ⚠️ المهاجرة 0090 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة**
+        # بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند بوابة
+        # تجميد فيز 2 + QA فقط. القسم يفحص وجود دوالها وباقتيها أولاً:
+        # إن غابت يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة
+        # المتوقعة حتى البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً.
+        # الغرض: لوحة القيادة وتفعيل الحساب (اعتماد + باقة 3A-956)
+        # وتمديد التجربة — أفعال أدمن المنصة فقط، وكل فعل موثّق بسطر
+        # تدقيق في نفس العملية.
+        print("ADMIN DASHBOARD + ACTIVATION (0090):")
+        probe90 = sql(ref, "select count(*) as c from pg_proc "
+                           "where proname in ('platform_dashboard', "
+                           "'platform_activate_teacher', "
+                           "'platform_extend_trial')")
+        plans90 = sql(ref, "select count(*) as c from plans "
+                           "where slug in ('free', 'center')")
+        if (not probe90 or int(probe90[0]["c"]) < 3
+                or not plans90 or int(plans90[0]["c"]) < 2):
+            print("  SKIP 0090 live section — migration 0090 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            pw_admin90 = secrets.token_urlsafe(18)
+            pw_target90 = secrets.token_urlsafe(18)
+            admin90_uid = create_user_sql(
+                ref, "authz-admin90@teacher-app.test", pw_admin90)
+            target90_uid = create_user_sql(
+                ref, "authz-target90@teacher-app.test", pw_target90)
+            try:
+                admin90_jwt, _ = sign_in(
+                    url, anon, "authz-admin90@teacher-app.test", pw_admin90)
+                sql(ref, "insert into platform_admins (user_id, note) values "
+                         f"('{admin90_uid}', 'authz-0090 fixture')")
+                sql(ref, "insert into teachers (id, owner_user_id, "
+                         "display_name, account_activated) values "
+                         f"('{target90_uid}', '{target90_uid}', "
+                         "'authz-0090 target', false)")
+                sql(ref, "insert into subscriptions (teacher_id, plan_slug, "
+                         "status, trial_ends_at) values "
+                         f"('{target90_uid}', 'trial', 'trial', "
+                         "now() + interval '5 days')")
+                # (1) مجهول لا يقرأ اللوحة.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_dashboard", body={})
+                check("0090 anonymous caller cannot read the dashboard",
+                      s in (401, 403, 404), f"got {s}")
+                # (2) مدرس غير أدمن مرفوض من الدوال الثلاث، والحساب
+                # الهدف يبقى غير مفعّل بعد محاولاته.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_dashboard",
+                            jwt=demo_jwt, body={})
+                check("0090 a teacher cannot read the platform dashboard",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_activate_teacher",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": target90_uid,
+                                  "p_plan_slug": "pro"})
+                check("0090 a teacher cannot activate an account",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_extend_trial",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": target90_uid,
+                                  "p_days": 10})
+                check("0090 a teacher cannot extend a trial",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                row90 = sql(ref, "select account_activated from teachers "
+                                 f"where id = '{target90_uid}'")
+                check("0090 rejected attempts leave the account unactivated",
+                      row90 and row90[0]["account_activated"] is False,
+                      f"got {row90}")
+                # (3) الأدمن يقرأ اللوحة: الإجمالي يطابق العدّ المباشر
+                # والإيراد null (لا أسعار معتمدة) والنمو سلسلة.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_dashboard",
+                            jwt=admin90_jwt, body={})
+                totals90 = sql(ref, "select count(*) as c from teachers")
+                check("0090 admin dashboard totals match, revenue null",
+                      s == 200 and isinstance(b, dict)
+                      and int(b.get("teachers_total", -1))
+                      == int(totals90[0]["c"])
+                      and b.get("monthly_revenue") is None
+                      and isinstance(b.get("growth"), list),
+                      f"got {s} {str(b)[:160]}")
+                # (4) التفعيل = اعتماد + باقة في نداء واحد، وسطر
+                # تدقيق واحد يحمل الباقة.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_activate_teacher",
+                            jwt=admin90_jwt,
+                            body={"p_teacher_id": target90_uid,
+                                  "p_plan_slug": "pro",
+                                  "p_trial_ends_at": "2099-01-01T00:00:00Z",
+                                  "p_reason": "authz-0090"})
+                check("0090 admin activates with a plan in one call",
+                      s == 200, f"got {s} {str(b)[:120]}")
+                row90 = sql(ref, "select account_activated from teachers "
+                                 f"where id = '{target90_uid}'")
+                sub90 = sql(ref, "select plan_slug, status from subscriptions "
+                                 f"where teacher_id = '{target90_uid}'")
+                check("0090 activation flips flag + assigns plan as trial",
+                      row90 and row90[0]["account_activated"] is True
+                      and sub90 and sub90[0]["plan_slug"] == "pro"
+                      and sub90[0]["status"] == "trial",
+                      f"got teacher={row90} sub={sub90}")
+                aud90 = sql(ref, "select count(*) as c from platform_audit_log "
+                                 f"where target_teacher_id = '{target90_uid}' "
+                                 "and action = 'account_activated' "
+                                 "and details->>'plan_slug' = 'pro'")
+                check("0090 activation writes ONE audit row with the plan",
+                      aud90 and int(aud90[0]["c"]) == 1, f"got {aud90}")
+                # (5) تمديد التجربة يحرّك النهاية بالأيام المعطاة
+                # ويكتب سطره في سجل التدقيق.
+                prev90 = sql(ref, "select trial_ends_at from subscriptions "
+                                  f"where teacher_id = '{target90_uid}'"
+                             )[0]["trial_ends_at"]
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_extend_trial",
+                            jwt=admin90_jwt,
+                            body={"p_teacher_id": target90_uid,
+                                  "p_days": 10,
+                                  "p_reason": "authz-0090"})
+                diff90 = sql(ref, "select extract(epoch from "
+                                  "(trial_ends_at - "
+                                  f"'{prev90}'::timestamptz)) as d "
+                                  "from subscriptions "
+                                  f"where teacher_id = '{target90_uid}'")
+                check("0090 trial extension moves the end by the days",
+                      s == 200 and diff90
+                      and 863000 < float(diff90[0]["d"]) < 865000,
+                      f"got {s} diff={diff90}")
+                aud90b = sql(ref, "select count(*) as c from platform_audit_log "
+                                  f"where target_teacher_id = '{target90_uid}' "
+                                  "and action = 'trial_extended' "
+                                  "and details->>'days' = '10'")
+                check("0090 trial extension writes its audit row",
+                      aud90b and int(aud90b[0]["c"]) == 1, f"got {aud90b}")
+                # (6) تمديد بأيام صفرية يُرفض.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_extend_trial",
+                            jwt=admin90_jwt,
+                            body={"p_teacher_id": target90_uid,
+                                  "p_days": 0})
+                check("0090 zero-day extension is rejected",
+                      s == 400, f"got {s} {str(b)[:120]}")
+            finally:
+                sql(ref, "delete from platform_audit_log "
+                         f"where target_teacher_id = '{target90_uid}'")
+                sql(ref, "delete from subscriptions "
+                         f"where teacher_id = '{target90_uid}'")
+                sql(ref, "delete from teachers "
+                         f"where id = '{target90_uid}'")
+                sql(ref, "delete from platform_admins "
+                         f"where user_id = '{admin90_uid}'")
+                sql(ref, "delete from auth.users "
+                         f"where id in ('{admin90_uid}', '{target90_uid}')")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
