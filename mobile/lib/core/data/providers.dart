@@ -41,6 +41,7 @@ import 'package:mister/features/atrisk/data/at_risk_repository.dart';
 import 'package:mister/features/grades/data/grades_repository.dart';
 import 'package:mister/features/homework/data/homework_repository.dart';
 import 'package:mister/features/notifications/data/notifications_repository.dart';
+import 'package:mister/features/settings/data/settings_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// ربط DI المركزي (حزمة الاعتماد أ): خدمة واحدة ← ريبو SSOT لكل فيتشر.
@@ -203,4 +204,12 @@ final notificationsRepositoryProvider = Provider<NotificationsRepository>(
 
 final assistantServiceProvider = Provider<AssistantService>(
   (ref) => throw UnimplementedError('AssistantService تُحقن في main'),
+);
+
+/// F2-T4 — الإعدادات الكاملة وحذف الحساب (عقود v2.0 §8-4): التنفيذ
+/// الحقيقي عند طبقة البيانات لاحقًا؛ يُحقن هنا (override) كما في
+/// appDatabaseProvider — وفي وضع USE_FAKE_DATA تستبدله main
+/// بالتنفيذ الوهمي.
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => throw UnimplementedError('SettingsRepository تُحقن في main'),
 );
