@@ -18,6 +18,9 @@ import 'package:mister/features/groups/ui/group_waitlist_view.dart';
 import 'package:mister/features/groups/ui/groups_list_view.dart';
 import 'package:mister/features/home/ui/home_view.dart';
 import 'package:mister/features/notifications/ui/notifications_view.dart';
+import 'package:mister/features/portal/domain/models/portal.dart';
+import 'package:mister/features/portal/ui/exam_view.dart';
+import 'package:mister/features/portal/ui/portal_mode_view.dart';
 import 'package:mister/features/schedule/ui/schedule_view.dart';
 import 'package:mister/features/settings/ui/settings_view.dart';
 import 'package:mister/features/students/ui/student_detail_view.dart';
@@ -157,6 +160,34 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/feedback',
       builder: (context, state) => const FeedbackView(),
+    ),
+    // وضع البوابات (F2-T5b — عقود v2.1 §8-6): خارج القشرة (بلا تبويبات).
+    // شكل الرابط مرآة الويب: ولي أمر `?student=<uuid>&t=<token>`،
+    // طالب `?t=<token>`؛ ومعامل `role` الصريح يغلّب عند وجوده.
+    GoRoute(
+      path: '/portal-mode',
+      builder: (context, state) {
+        final params = state.uri.queryParameters;
+        final roleParam = params['role'];
+        final role = roleParam == 'student'
+            ? PortalAccountRole.student
+            : roleParam == 'guardian'
+                ? PortalAccountRole.guardian
+                : params['student'] != null
+                    ? PortalAccountRole.guardian
+                    : PortalAccountRole.student;
+        return PortalModeView(
+          role: role,
+          studentId: params['student'],
+          rawToken: params['t'],
+        );
+      },
+    ),
+    // أداء الامتحان (F2-T5b — عقود v2.1 §8-6): التوكن الخام في المسار.
+    GoRoute(
+      path: '/exam/:token',
+      builder: (context, state) =>
+          ExamView(rawToken: state.pathParameters['token']!),
     ),
   ],
 );

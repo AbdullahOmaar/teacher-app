@@ -67,6 +67,20 @@ class FakePortalRepository implements PortalRepository {
         invoiceTotal: null,
         invoiceBalance: null,
       ),
+      // تنبيه فاتورة: الفترة 'YYYY-MM' من الـRPC حرفيًا — العرض
+      // بتسمية الشهر (periodLabel في الويب) لا الخام.
+      const PortalNotification(
+        id: 'notif-fake-2',
+        kind: 'invoice_issued',
+        eventAt: '2026-11-01T09:00:00.000Z',
+        readAt: null,
+        sessionDate: null,
+        startTime: null,
+        groupName: 'مجموعة تجريبية',
+        invoicePeriod: '2026-11',
+        invoiceTotal: 500,
+        invoiceBalance: 300,
+      ),
     ];
   }
 
@@ -104,13 +118,43 @@ class FakePortalRepository implements PortalRepository {
         GuardianSectionKey.money: true,
         GuardianSectionKey.groups: true,
       },
-      attendanceRate: 0.92,
+      attendanceRate: 92,
       balance: 300,
       hasInvoices: true,
-      groups: [],
-      latestScores: [],
-      notes: [],
-      recentAttendance: [],
+      groups: [
+        PortalGroup(
+          name: 'مجموعة تجريبية',
+          days: [1, 3],
+          startTime: '16:00:00',
+          slots: [
+            {'day': 1, 'start_time': '16:00:00'},
+            {'day': 3, 'start_time': '16:00:00'},
+          ],
+          room: 'قاعة 1',
+          links: [],
+        ),
+      ],
+      latestScores: [
+        PortalScore(
+          title: 'اختبار الوحدة الأولى',
+          date: '2026-11-25',
+          score: 8,
+          maxScore: 10,
+        ),
+        PortalScore(
+          title: 'واجب الأسبوع',
+          date: '2026-11-27',
+          score: 9,
+          maxScore: 10,
+        ),
+      ],
+      notes: [
+        PortalNote(date: '2026-11-26', text: 'مستواه ممتاز — يراجع الدرس قبل الحصة.'),
+      ],
+      recentAttendance: [
+        PortalAttendance(date: '2026-11-28', groupName: 'مجموعة تجريبية', status: 'p'),
+        PortalAttendance(date: '2026-11-26', groupName: 'مجموعة تجريبية', status: 'a'),
+      ],
     );
   }
 
@@ -133,17 +177,96 @@ class FakePortalRepository implements PortalRepository {
         StudentSectionKey.grades: true,
         StudentSectionKey.money: true,
       },
-      attendanceRate: 0.92,
+      attendanceRate: 92,
       balance: 300,
-      groups: [],
-      upcomingSessions: [],
-      homework: [],
-      homeworkMarked: 0,
-      homeworkSubmitted: 0,
-      grades: [],
-      examResults: [],
-      invoices: [],
-      recentPayments: [],
+      groups: [
+        PortalGroup(
+          name: 'مجموعة تجريبية',
+          days: [1, 3],
+          startTime: '16:00:00',
+          slots: [
+            {'day': 1, 'start_time': '16:00:00'},
+            {'day': 3, 'start_time': '16:00:00'},
+          ],
+          room: 'قاعة 1',
+          links: [],
+        ),
+      ],
+      upcomingSessions: [
+        StudentPortalSession(
+          date: '2026-11-30',
+          startTime: '16:00:00',
+          durationMinutes: 60,
+          kind: 'regular',
+          groupName: 'مجموعة تجريبية',
+          room: 'قاعة 1',
+        ),
+      ],
+      homework: [
+        StudentPortalHomework(
+          date: '2026-11-28',
+          groupName: 'مجموعة تجريبية',
+          status: 'p',
+          homeworkDone: true,
+        ),
+        StudentPortalHomework(
+          date: '2026-11-26',
+          groupName: 'مجموعة تجريبية',
+          status: 'p',
+          homeworkDone: false,
+        ),
+      ],
+      homeworkMarked: 2,
+      homeworkSubmitted: 1,
+      grades: [
+        StudentPortalGrade(
+          title: 'اختبار الوحدة الأولى',
+          type: 'exam',
+          date: '2026-11-25',
+          score: 8,
+          maxScore: 10,
+          passScore: 5,
+          source: 'online',
+        ),
+        StudentPortalGrade(
+          title: 'واجب الأسبوع',
+          type: 'homework',
+          date: '2026-11-27',
+          score: 9,
+          maxScore: 10,
+          passScore: 5,
+          source: 'manual',
+        ),
+      ],
+      examResults: [
+        StudentPortalExamResult(
+          title: 'اختبار الوحدة الأولى',
+          attemptNo: 1,
+          score: 8,
+          maxScore: 10,
+          pct: 80,
+          submittedAt: '2026-11-25T16:20:00.000Z',
+          scorePosted: true,
+        ),
+      ],
+      invoices: [
+        StudentPortalInvoice(
+          periodMonth: '2026-11-01',
+          groupName: 'مجموعة تجريبية',
+          total: 500,
+          paid: 200,
+          balance: 300,
+          isPaid: false,
+        ),
+      ],
+      recentPayments: [
+        StudentPortalPayment(
+          amount: 200,
+          method: PaymentMethod.vodafoneCash,
+          paidOn: '2026-11-20',
+          receiptNo: 'R-0001',
+        ),
+      ],
     );
   }
 
