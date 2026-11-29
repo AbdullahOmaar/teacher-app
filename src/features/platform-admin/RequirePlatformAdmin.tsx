@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
 import { useAuth } from '../../lib/useAuth'
 import { t } from '../../i18n'
@@ -67,6 +67,7 @@ function PlatformAdminDenied() {
 export function RequirePlatformAdmin() {
   const { session, loading } = useAuth()
   const location = useLocation()
+  const navigationType = useNavigationType()
   const adminQ = useIsPlatformAdmin(Boolean(session))
   const isAdmin = adminQ.data === true
 
@@ -79,7 +80,15 @@ export function RequirePlatformAdmin() {
 
   if (gate === 'loading') return <MascotSplash />
   if (gate === 'signed-out') {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    // نفس عقد RequireAuth (3A-949 بند 6): الرئيسية بعد الدخول إلا
+    // لفتح بارد على المسار (رابط عميق) فيُعلَّم deepLink
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname, deepLink: navigationType === 'POP' }}
+      />
+    )
   }
   if (gate === 'denied') return <PlatformAdminDenied />
   return <Outlet />

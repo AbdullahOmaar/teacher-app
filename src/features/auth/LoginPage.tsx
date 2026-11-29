@@ -28,6 +28,7 @@ import {
   validateEmailField,
 } from './api'
 import { CodeEntry } from './CodeEntry'
+import { postLoginTarget } from './postLoginTarget'
 import { HandleField, type HandleCheckState } from './HandleField'
 import { suggestHandles } from '../../lib/handle'
 import { useGoogleProviderGate } from './hooks'
@@ -90,7 +91,9 @@ export function LoginPage() {
   const qc = useQueryClient()
   const location = useLocation()
   const navigate = useNavigate()
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  // وجهة ما بعد الدخول (3A-949 بند 6): الرئيسية دائماً، إلا فتحاً
+  // بارداً على رابط عميق علّمه الحارس — انظر postLoginTarget
+  const from = postLoginTarget(location.state)
 
   const [mode, setMode] = useState<Mode>('signin')
   // طريقة الدخول: البريد افتراضياً دائماً؛ الهاتف لا يظهر إلا بعلم
