@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Resolve / verify the §6.23 totals table in docs/REFERENCE-TESTING.md
-as a strict union of three clean versions. (v2.4 — opaque rows preserved;
+as a strict union of three clean versions. (v2.5 — opaque rows preserved;
 same-value union; totals-row dedupe; both-changed opaque rows merged by
-clause segments; catalog-entry union for conflict blocks OUTSIDE §6.23.)
+clause segments; catalog-entry union for conflict blocks OUTSIDE §6.23;
+same-key catalog-entry count recomputed from the merged src file;
+REFERENCE-FEATURES.md both-changed rows merged by disjoint clause spans.)
 
   resolve --base B --main M --branch R --file F
       Repair the conflicted REFERENCE-TESTING.md (F) using the three clean
@@ -64,12 +66,41 @@ the file's whole catalog, entry by entry, against the three-way
 expectation: an entry changed by only one side takes that side's
 text; an entry changed by both sides to different texts refuses.
 
+v2.5 adds a fourth sanctioned pattern: a SAME-KEY catalog entry both
+sides changed to different `(N حالة)` counts (the #121 case:
+`src/features/portal/accounts.test.ts`, fork 15 / main 22 / branch
+17). The merged count is NOT guessed from the two numbers — it is
+counted from the merged src file in the working tree (the file git
+already clean-merged): `it(`/`test(` blocks, and the arithmetic
+merged = base + (main - base) + (branch - base) must hold exactly,
+which also proves the counting method agrees with the authors' counts
+on all three sides. The three entries must be identical except the
+count, the merged file must exist and be marker-free, and any failure
+refuses loudly. check_catalog applies the same recomputation, so a
+hand-patched file with the wrong count fails verification too.
+
+v2.5 also resolves docs/REFERENCE-FEATURES.md (`resolve-features` /
+`verify-features` modes): a conflict block whose sides are table rows
+with the same keys in the same order. Per row: one side unchanged vs
+the fork takes the other side; both sides changed differently merge
+by disjoint character spans — difflib opcodes on the fork row, each
+side's edits spliced in, refused if spans overlap, if an insert lands
+inside (or on the edge of) the other side's edited span, or if two
+inserts share a position. The merged row is self-checked (exact
+length, every replacement text present) and the whole file is verified
+row by row against the three-way expectation afterwards. The #121
+case: main rewrote the «الطلاب» row's layout sentence (fork chars
+86–165) while the branch rewrote its import sentence and added the
+تطبيع الإدخال clause (fork chars 347+); the «المجموعات» row was
+unchanged on the branch, so main's version wins trivially.
+
 Anything unrecognised (unknown conflict block, inconsistent input table,
 row-sum mismatch, lost clause, conflicting opaque change) fails loudly —
 never guess.
 """
 import argparse
 import difflib
+import os
 import re
 import sys
 
@@ -90,6 +121,13 @@ BLOCK_RE = re.compile(
     re.M | re.S,
 )
 ENTRY_RE = re.compile(r"^\*\*الملف:\*\*\s*`([^`]+)`")
+# v2.5 pattern (i): the `(N حالة)` count suffix of a one-line catalog entry.
+CATALOG_COUNT_RE = re.compile(r"\(\d+ حالة\)")
+# v2.5 pattern (i): a named test block in a src test file.
+TEST_BLOCK_RE = re.compile(r"\b(?:it|test)\s*\(")
+# v2.5 pattern (ii): a data row of the REFERENCE-FEATURES.md table;
+# group(1) is the feature name (first cell).
+FEATURE_ROW_RE = re.compile(r"^\|\s*([^|]+?)\s*\|")
 
 
 def section_text(text, label):
@@ -381,7 +419,98 @@ def anchor_insertion(base_lines, other_lines, side_lines, side_keys, label):
     return found[0]
 
 
-def resolve_catalog(m, text, base_text, main_text, branch_text):
+def catalog_entry_count(line):
+    """The `(N حالة)` count of a one-line catalog entry, or None."""
+    ms = CATALOG_COUNT_RE.findall(line)
+    if len(ms) != 1:
+        return None
+    return int(re.search(r"\d+", ms[0]).group(0))
+
+
+def count_test_blocks(path):
+    """Named `it(`/`test(` blocks in a src test file. The file must
+    exist and be marker-free (it is the file git already clean-merged
+    in the working tree); anything else refuses loudly."""
+    if not os.path.isfile(path):
+        raise SystemExit(f"merged src file missing: {path}")
+    with open(path, encoding="utf-8") as f:
+        content = f.read()
+    if "<<<<<<<" in content or ">>>>>>>" in content:
+        raise SystemExit(f"merged src file {path} still has conflict markers")
+    return len(TEST_BLOCK_RE.findall(content))
+
+
+def _scenario_lines(lines):
+    return [l for l in lines if l.strip().startswith("- **السيناريو:")]
+
+
+def _line_insertions(base_lines, side_lines):
+    """Pure-insertion diff hunks of side vs base as [(index, [lines])],
+    or None. Any replace/delete (a side editing a line instead of
+    adding lines) is not a sanctioned union — return None."""
+    sm = difflib.SequenceMatcher(a=base_lines, b=side_lines, autojunk=False)
+    out = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            continue
+        if tag != "insert":
+            return None
+        if i1 == 0:
+            return None  # an insertion before the header line
+        out.append((i1, side_lines[j1:j2]))
+    return out
+
+
+def merged_catalog_entry(key, base_entry, main_entry, branch_entry, src_root):
+    """Merge a same-key catalog entry both sides changed, or None.
+
+    v2.5 pattern (i): sanctioned only when the three full entries are
+    identical except their header `(N حالة)` count and each side only
+    ADDED scenario lines (pure insertions at disjoint positions — the
+    #121 case: main appended 7 scenarios, the branch inserted 2 in the
+    middle). The merged count must satisfy a triple check: the union's
+    scenario-line count, the merged src file's test-block count (read
+    from the file git already clean-merged, never computed from the
+    two numbers alone), and the arithmetic
+    merged = base + (main - base) + (branch - base) must all agree —
+    which also proves the counting methods agree with the authors'
+    counts on all three sides. Returns the merged full entry lines,
+    or None to refuse."""
+    if not base_entry or not main_entry or not branch_entry:
+        return None
+    norm = lambda lines: [CATALOG_COUNT_RE.sub("(N حالة)", lines[0])] + lines[1:]
+    nb, nm, nr = (catalog_entry_count(e[0]) for e in
+                  (base_entry, main_entry, branch_entry))
+    if None in (nb, nm, nr):
+        return None
+    bn, mn, rn = norm(base_entry), norm(main_entry), norm(branch_entry)
+    ins_m = _line_insertions(bn, mn)
+    ins_r = _line_insertions(bn, rn)
+    if ins_m is None or ins_r is None:
+        return None
+    # Union the insertions: same index with identical lines dedupes;
+    # same index with different lines refuses (order would be a guess).
+    by_index = {}
+    for idx, lines in ins_m + ins_r:
+        if idx in by_index and by_index[idx] != lines:
+            return None
+        by_index[idx] = lines
+    merged = list(bn)
+    offset = 0
+    for idx in sorted(by_index):
+        lines = by_index[idx]
+        merged[idx + offset:idx + offset] = lines
+        offset += len(lines)
+    merged_n = len(_scenario_lines(merged))
+    blocks_n = count_test_blocks(os.path.join(src_root, key))
+    if not (merged_n == blocks_n == nb + (nm - nb) + (nr - nb)):
+        return None
+    merged[0] = CATALOG_COUNT_RE.sub(f"({merged_n} حالة)", base_entry[0],
+                                     count=1)
+    return merged
+
+
+def resolve_catalog(m, text, base_text, main_text, branch_text, src_root):
     """Resolve a conflict block OUTSIDE §6.23 as a union of catalog
     entries, or raise SystemExit. During a rebase the HEAD side of a
     block is the main side and the incoming side is the branch side;
@@ -398,6 +527,26 @@ def resolve_catalog(m, text, base_text, main_text, branch_text):
             + m.group(0)[:400])
     ko = {k for k, _ in eo}
     kt = {k for k, _ in et}
+    if len(eo) == 1 and len(et) == 1 and ko == kt:
+        # v2.5 pattern (i): the same entry changed on both sides — its
+        # count is recomputed from the merged src file. Each block side
+        # must be exactly the one header line (no scenario lines inside
+        # the block); anything else refuses.
+        key = next(iter(ko))
+        if len(strip_blanks(eo[0][1])) != 1 or len(strip_blanks(et[0][1])) != 1:
+            raise SystemExit(
+                f"catalog block: same-key entry {key} block is not a "
+                "single header line per side — refusing to guess")
+        merged = merged_catalog_entry(
+            key, parse_entries_map(base_text, "base").get(key),
+            parse_entries_map(main_text, "main").get(key),
+            parse_entries_map(branch_text, "branch").get(key), src_root)
+        if merged is None:
+            raise SystemExit(
+                f"catalog block: same-key entry {key} changed on both "
+                "sides and its count cannot be recomputed from the "
+                "merged src file — refusing to guess")
+        return merged[0] + "\n"
     if ko & kt:
         raise SystemExit(
             f"catalog block: entry keys not disjoint: {sorted(ko & kt)}")
@@ -453,10 +602,13 @@ def parse_entries_map(text, label):
     return entries
 
 
-def check_catalog(base_text, main_text, branch_text, file_text, label):
+def check_catalog(base_text, main_text, branch_text, file_text, label, src_root="."):
     """Refuse unless the file's catalog equals the three-way union:
     per entry key, the side that changed it vs the fork wins; both
-    sides changing the same entry to different texts refuses."""
+    sides changing the same entry to different texts refuses — except
+    a v2.5 pattern (i) same-key entry, whose count is recomputed from
+    the merged src file (and a hand-patched file with the wrong count
+    fails here too)."""
     b = parse_entries_map(base_text, "base")
     mn = parse_entries_map(main_text, "main")
     br = parse_entries_map(branch_text, "branch")
@@ -464,9 +616,13 @@ def check_catalog(base_text, main_text, branch_text, file_text, label):
     for key in set(b) | set(mn) | set(br):
         bv, mv, rv = b.get(key), mn.get(key), br.get(key)
         if mv != bv and rv != bv and mv != rv:
-            raise SystemExit(
-                f"catalog entry {key}: both sides changed it "
-                "differently — refusing to guess")
+            merged = merged_catalog_entry(key, bv, mv, rv, src_root)
+            if merged is None:
+                raise SystemExit(
+                    f"catalog entry {key}: both sides changed it "
+                    "differently — refusing to guess")
+            expected[key] = merged
+            continue
         exp = rv if rv != bv else mv if mv != bv else bv
         if exp is not None:
             expected[key] = exp
@@ -475,6 +631,180 @@ def check_catalog(base_text, main_text, branch_text, file_text, label):
         bad = sorted(k for k in set(got) | set(expected)
                      if got.get(k) != expected.get(k))
         raise SystemExit(f"{label}: catalog entries != union: {bad}")
+
+
+# --- v2.5 pattern (ii): REFERENCE-FEATURES.md rows ---------------------
+
+def parse_feature_rows(text, label):
+    """Data rows of the FEATURES table as ([(key, line)] in file order,
+    {key: line}). The key is the feature name (first cell). The header
+    row and the `|---|---|` separator are skipped. Refuses on
+    duplicate keys — a duplicated row is a data error, not a merge."""
+    rows, by_key = [], {}
+    for line in text.splitlines():
+        m = FEATURE_ROW_RE.match(line)
+        if not m:
+            continue
+        key = m.group(1).strip()
+        if key == "الفيتشر" or key.startswith("---"):
+            continue
+        if key in by_key:
+            raise SystemExit(f"{label}: duplicate feature row {key!r}")
+        by_key[key] = line
+        rows.append((key, line))
+    return rows, by_key
+
+
+def row_edits(fork_row, side_row):
+    """A side's non-equal difflib opcodes as (start, end, replacement)
+    on fork coordinates."""
+    sm = difflib.SequenceMatcher(a=fork_row, b=side_row, autojunk=False)
+    return [(i1, i2, side_row[j1:j2])
+            for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal"]
+
+
+def merge_feature_row(fork_row, main_row, branch_row):
+    """Merge a FEATURES row both sides changed, or None.
+
+    Sanctioned only when the two sides' edits occupy disjoint spans
+    of the fork row: no overlap, no insert landing inside (or on the
+    edge of) the other side's edited span, no two inserts at the same
+    position. The merged row is the fork row with both edit sets
+    spliced in; its length is checked exactly and every replacement
+    text must be present. Anything else returns None to refuse."""
+    em = row_edits(fork_row, main_row)
+    er = row_edits(fork_row, branch_row)
+    for s1, e1, _ in em:
+        for s2, e2, _ in er:
+            if max(s1, s2) < min(e1, e2):
+                return None  # overlapping spans
+            if s1 == e1 and s2 <= s1 <= e2:
+                return None  # main's insert inside/on edge of branch's span
+            if s2 == e2 and s1 <= s2 <= e1:
+                return None  # branch's insert inside/on edge of main's span
+    edits = sorted(em + er, key=lambda t: (t[0], t[1]))
+    out, pos = [], 0
+    for s, e, repl in edits:
+        out.append(fork_row[pos:s])
+        out.append(repl)
+        pos = e
+    out.append(fork_row[pos:])
+    merged = "".join(out)
+    if len(merged) != len(fork_row) + sum(len(r) - (e - s)
+                                          for s, e, r in edits):
+        return None
+    for _, _, repl in edits:
+        if repl and repl not in merged:
+            return None
+    return merged
+
+
+def parse_block_rows(lines, label):
+    """Parse one conflict-block side into [(key, line)] data rows, or
+    raise SystemExit. Every non-blank line must be a data row with a
+    unique key; header/separator/prose lines refuse."""
+    rows, seen = [], set()
+    for line in lines:
+        if not line.strip():
+            continue
+        m = FEATURE_ROW_RE.match(line)
+        if not m:
+            raise SystemExit(
+                f"features block: {label} side has a non-row line: "
+                f"{line[:120]!r}")
+        key = m.group(1).strip()
+        if key == "الفيتشر" or key.startswith("---") or key in seen:
+            raise SystemExit(
+                f"features block: {label} side has a bad/duplicate "
+                f"row key {key!r}")
+        seen.add(key)
+        rows.append((key, line))
+    if not rows:
+        raise SystemExit(f"features block: {label} side has no rows")
+    return rows
+
+
+def resolve_features_block(m, base_text, main_text, branch_text):
+    """Resolve one REFERENCE-FEATURES.md conflict block, or raise
+    SystemExit. Both sides must carry the same row keys in the same
+    order, each side's row must be exactly that side's clean version
+    (anchor proof), and every key must exist in the fork. Per row:
+    one side unchanged takes the other; both changed differently
+    merge by disjoint spans (v2.5 pattern (ii))."""
+    ours = m.group(1).splitlines()
+    theirs = m.group(2).splitlines()
+    _, base_rows = parse_feature_rows(base_text, "base")
+    _, main_rows = parse_feature_rows(main_text, "main")
+    _, branch_rows = parse_feature_rows(branch_text, "branch")
+    o_rows = parse_block_rows(ours, "HEAD(main)")
+    t_rows = parse_block_rows(theirs, "incoming(branch)")
+    if [k for k, _ in o_rows] != [k for k, _ in t_rows]:
+        raise SystemExit(
+            "features block: sides have different row keys/order — "
+            "refusing to guess")
+    out = []
+    for key, o_line in o_rows:
+        t_line = dict(t_rows)[key]
+        if o_line != main_rows.get(key) or t_line != branch_rows.get(key):
+            raise SystemExit(
+                f"features block: side row for {key!r} != that side's "
+                "clean version — refusing to guess")
+        b = base_rows.get(key)
+        if b is None:
+            raise SystemExit(
+                f"features block: row {key!r} not in the fork — "
+                "refusing to guess")
+        mv, rv = main_rows[key], branch_rows[key]
+        if mv == b:
+            out.append(rv)
+        elif rv == b:
+            out.append(mv)
+        elif mv == rv:
+            out.append(mv)
+        else:
+            merged = merge_feature_row(b, mv, rv)
+            if merged is None:
+                raise SystemExit(
+                    f"features block: row {key!r} changed on both sides "
+                    "in overlapping spans — refusing to guess")
+            out.append(merged)
+    return "\n".join(out) + "\n"
+
+
+def check_features(base_text, main_text, branch_text, file_text, label):
+    """Refuse unless the file's FEATURES rows equal the three-way
+    union, in main's row order. A row deleted on either side or added
+    by the branch alone is out of scope for v2.5 and refuses."""
+    b_rows, b_map = parse_feature_rows(base_text, "base")
+    m_rows, m_map = parse_feature_rows(main_text, "main")
+    r_rows, r_map = parse_feature_rows(branch_text, "branch")
+    f_rows, _ = parse_feature_rows(file_text, label)
+    if [k for k, _ in b_rows if k not in m_map or k not in r_map]:
+        raise SystemExit(
+            f"{label}: a feature row was deleted on a side — out of scope")
+    if [k for k, _ in r_rows if k not in m_map]:
+        raise SystemExit(
+            f"{label}: branch-only feature rows — out of scope")
+    expected = []
+    for key, mline in m_rows:
+        b, r = b_map.get(key), r_map.get(key)
+        if r is not None and r != b and mline != b and mline != r:
+            merged = merge_feature_row(b, mline, r)
+            if merged is None:
+                raise SystemExit(
+                    f"{label}: feature row {key!r} changed on both sides "
+                    "in overlapping spans")
+            expected.append((key, merged))
+        elif r is not None and r != b:
+            expected.append((key, r))
+        else:
+            expected.append((key, mline))
+    if [k for k, _ in f_rows] != [k for k, _ in expected]:
+        raise SystemExit(
+            f"{label}: feature row keys/order != union")
+    bad = [k for (k, fl), (_, el) in zip(f_rows, expected) if fl != el]
+    if bad:
+        raise SystemExit(f"{label}: feature rows != union: {bad}")
 
 
 def dedupe_totals(text, totals):
@@ -550,7 +880,8 @@ def do_resolve(args):
     def repl(m):
         if m.end() <= s0 or m.start() >= span_end + 1:
             resolved["catalog"] += 1
-            return resolve_catalog(m, text, base_text, main_text, branch_text)
+            return resolve_catalog(m, text, base_text, main_text, branch_text,
+                                   args.src_root)
         if m.start() >= s0 and m.end() <= span_end + 1:
             resolved["totals"] += 1
             return replacement(m.group(1) + m.group(2))
@@ -574,12 +905,44 @@ def do_resolve(args):
         bad = {s: (rows_opaque.get(s), uop[s]) for s in uop if rows_opaque.get(s) != uop[s]}
         raise SystemExit(f"repaired opaque rows != union: {bad}")
     check_opaque(rows_opaque, required, "repaired")
-    check_catalog(base_text, main_text, branch_text, new_text, "repaired")
+    check_catalog(base_text, main_text, branch_text, new_text, "repaired",
+                  args.src_root)
     with open(args.file, "w", encoding="utf-8") as f:
         f.write(new_text)
     print(f"OK: §6.23 resolved to {totals[0]}/{totals[1]}/{totals[2]}, row-sum verified, "
           f"{resolved['totals']} totals block(s) + {resolved['catalog']} catalog block(s) resolved, "
           "catalog union verified, no markers left.")
+
+
+def do_resolve_features(args):
+    base_text = load(args.base)
+    main_text = load(args.main)
+    branch_text = load(args.branch)
+    text = load(args.file)
+    if "<<<<<<<" not in text:
+        raise SystemExit("no conflict markers in file — nothing to resolve")
+
+    def repl(m):
+        return resolve_features_block(m, base_text, main_text, branch_text)
+
+    new_text, n = BLOCK_RE.subn(repl, text)
+    if n == 0:
+        raise SystemExit("no conflict block matched")
+    if "<<<<<<<" in new_text or ">>>>>>>" in new_text or "=======" in new_text:
+        raise SystemExit("conflict markers remain after repair")
+    check_features(base_text, main_text, branch_text, new_text, "repaired")
+    with open(args.file, "w", encoding="utf-8") as f:
+        f.write(new_text)
+    print(f"OK: FEATURES rows resolved ({n} block(s)), whole-file union "
+          "verified, no markers left.")
+
+
+def do_verify_features(args):
+    if "<<<<<<<" in load(args.file):
+        raise SystemExit("file still has conflict markers")
+    check_features(load(args.base), load(args.main), load(args.branch),
+                   load(args.file), "file")
+    print("OK: FEATURES rows = three-way union.")
 
 
 def do_verify(args):
@@ -595,22 +958,30 @@ def do_verify(args):
         raise SystemExit(f"file opaque rows != union: {bad}")
     check_opaque(rows_opaque, required, "file")
     check_catalog(load(args.base), load(args.main), load(args.branch),
-                  load(args.file), "file")
+                  load(args.file), "file", args.src_root)
     print(f"OK: §6.23 = {totals[0]}/{totals[1]}/{totals[2]}, row-sum verified, catalog union verified.")
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("mode", choices=["resolve", "verify"])
+    p.add_argument("mode", choices=["resolve", "verify",
+                                    "resolve-features", "verify-features"])
     p.add_argument("--base", required=True)
     p.add_argument("--main", required=True)
     p.add_argument("--branch", required=True)
     p.add_argument("--file", required=True)
+    p.add_argument("--src-root", default=".",
+                   help="root under which merged src files are read "
+                        "(v2.5 pattern (i); default: current directory)")
     args = p.parse_args()
     if args.mode == "resolve":
         do_resolve(args)
-    else:
+    elif args.mode == "verify":
         do_verify(args)
+    elif args.mode == "resolve-features":
+        do_resolve_features(args)
+    else:
+        do_verify_features(args)
 
 
 if __name__ == "__main__":

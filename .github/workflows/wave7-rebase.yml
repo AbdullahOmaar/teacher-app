@@ -35,6 +35,18 @@ name: Wave 7 rebase (temporary — delete after the wave)
 #     each side's block must be exactly that side's insertion there);
 #     anything else stops the run (2026-11-29 — #151 run 46294126539:
 #     main's SessionPickerCard entry vs the branch's StudentRow entry)
+#   - same-key catalog entries both sides changed to different
+#     `(N حالة)` counts — resolved by resolve_totals.py v2.5 from the
+#     merged src file in the working tree (test-block count, triple
+#     cross-checked: union scenario count + src count + arithmetic);
+#     anything else stops the run (2026-11-29 — #121 run 46313086898:
+#     accounts.test.ts fork 15 / main 22 / branch 17 -> merged 24)
+#   - REFERENCE-FEATURES.md row conflicts: both sides edited the same
+#     table row in disjoint character spans — resolved by
+#     resolve_totals.py v2.5 `resolve-features` (clause union, whole
+#     file verified row by row afterwards); anything else stops the
+#     run (2026-11-29 — #121 run 46313086898: «الطلاب» row, main's
+#     layout sentence vs the branch's import/normalization clauses)
 #   - full `npm run check` + contracts + bundle + ratelimits + faults
 #   - push only with --force-with-lease after confirming the remote head
 # Any failure stops the run loudly — no push, no silent pass.
@@ -79,13 +91,16 @@ jobs:
           test "$(git rev-parse origin/main)" = "$BASE_SHA" || { echo "origin/main is $(git rev-parse origin/main), expected $BASE_SHA"; exit 1; }
           echo "PR #$PR_NUMBER on $BRANCH at $OLD_HEAD; main at $BASE_SHA"
 
-      - name: Save the three §6.23 versions and the old src/ hash
+      - name: Save the three §6.23 / FEATURES versions and the old src/ hash
         run: |
           FORK="$(git merge-base origin/main HEAD)"
           echo "FORK=$FORK" >> "$GITHUB_ENV"
           git show "$FORK:docs/REFERENCE-TESTING.md" > /tmp/testing-fork.md
           git show "origin/main:docs/REFERENCE-TESTING.md" > /tmp/testing-main.md
           git show "$OLD_HEAD:docs/REFERENCE-TESTING.md" > /tmp/testing-branch.md
+          git show "$FORK:docs/REFERENCE-FEATURES.md" > /tmp/features-fork.md
+          git show "origin/main:docs/REFERENCE-FEATURES.md" > /tmp/features-main.md
+          git show "$OLD_HEAD:docs/REFERENCE-FEATURES.md" > /tmp/features-branch.md
           git show "$FORK:scripts/authz_tests.py" > /tmp/authz-fork.py
           git show "origin/main:scripts/authz_tests.py" > /tmp/authz-main.py
           git show "$OLD_HEAD:scripts/authz_tests.py" > /tmp/authz-branch.py
@@ -103,26 +118,30 @@ jobs:
           echo "OLD_HASH=$(delta_hash "$FORK" "$OLD_HEAD")" >> "$GITHUB_ENV"
           git diff --stat "$FORK" "$OLD_HEAD" | tail -2
 
-      - name: Rebase onto main (docs totals + catalog union + authz append auto-resolved, nothing else)
+      - name: Rebase onto main (docs totals + catalog union + features rows + authz append auto-resolved, nothing else)
         run: |
           # The initial rebase runs exactly once. The loop below only drives
-          # `git rebase --continue` after a docs-totals / authz resolution — it must
-          # NEVER re-run the initial rebase (a second run would replay
-          # main's own commits back onto the branch).
+          # `git rebase --continue` after a docs-totals / features / authz
+          # resolution — it must NEVER re-run the initial rebase (a second
+          # run would replay main's own commits back onto the branch).
           GIT_EDITOR=true git rebase --onto origin/main "$FORK" || true
           for attempt in 1 2 3 4; do
             if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
               echo "--- rebase stop #$attempt: resolving conflicts ---"
               CONFLICTED="$(git diff --name-only --diff-filter=U || true)"
-              OTHERS="$(echo "$CONFLICTED" | grep -v '^docs/REFERENCE-TESTING.md$' | grep -v '^scripts/authz_tests.py$' || true)"
+              OTHERS="$(echo "$CONFLICTED" | grep -v '^docs/REFERENCE-TESTING.md$' | grep -v '^docs/REFERENCE-FEATURES.md$' | grep -v '^scripts/authz_tests.py$' || true)"
               if [ -n "$OTHERS" ]; then
                 echo "NON-RESOLVABLE CONFLICTS — stopping, no push:"
                 echo "$OTHERS"
                 exit 1
               fi
               if echo "$CONFLICTED" | grep -qx 'docs/REFERENCE-TESTING.md'; then
-                python3 /tmp/resolve_totals.py resolve --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md
+                python3 /tmp/resolve_totals.py resolve --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md --src-root .
                 git add docs/REFERENCE-TESTING.md
+              fi
+              if echo "$CONFLICTED" | grep -qx 'docs/REFERENCE-FEATURES.md'; then
+                python3 /tmp/resolve_totals.py resolve-features --base /tmp/features-fork.md --main /tmp/features-main.md --branch /tmp/features-branch.md --file docs/REFERENCE-FEATURES.md
+                git add docs/REFERENCE-FEATURES.md
               fi
               if echo "$CONFLICTED" | grep -qx 'scripts/authz_tests.py'; then
                 python3 /tmp/resolve_authz.py --base /tmp/authz-fork.py --main /tmp/authz-main.py --branch /tmp/authz-branch.py --file scripts/authz_tests.py
@@ -165,7 +184,8 @@ jobs:
             while IFS= read -r line; do grep -Fqx "$line" /tmp/gen-head.txt || { echo "MISSING from rebased $GEN_FILE (main side): $line"; exit 1; }; done < /tmp/gen-main-added.txt
             echo "generated-file union check passed ($(wc -l < /tmp/gen-branch-added.txt) branch + $(wc -l < /tmp/gen-main-added.txt) main lines present)"
           fi
-          python3 /tmp/resolve_totals.py verify --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md
+          python3 /tmp/resolve_totals.py verify --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md --src-root .
+          python3 /tmp/resolve_totals.py verify-features --base /tmp/features-fork.md --main /tmp/features-main.md --branch /tmp/features-branch.md --file docs/REFERENCE-FEATURES.md
           git diff --check
           git diff --stat origin/main HEAD | tail -3
 
