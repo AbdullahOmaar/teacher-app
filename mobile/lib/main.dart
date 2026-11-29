@@ -17,6 +17,7 @@ import 'package:mister/features/analytics/data/fake_analytics_repository.dart';
 import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/atrisk/data/fake_at_risk_repository.dart';
 import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
+import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/features/grades/data/fake_grades_repository.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/home/data/fake_home_repository.dart';
@@ -71,6 +72,9 @@ Future<void> main() async {
               .overrideWithValue(FakeNotificationsRepository()),
           assistantServiceProvider
               .overrideWithValue(FakeAssistantService()),
+          // F2-T4 — الإعدادات الكاملة وحذف الحساب بنفس واجهة عقد v2.0.
+          settingsRepositoryProvider
+              .overrideWithValue(FakeSettingsRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

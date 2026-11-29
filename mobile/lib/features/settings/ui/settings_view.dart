@@ -2,25 +2,160 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/app_build_info.dart';
+import 'package:mister/core/error/app_error.dart';
+import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/appearance_providers.dart';
+import 'package:mister/core/widgets/app_button.dart';
+import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/app_chip.dart';
 import 'package:mister/core/widgets/app_logo.dart';
+import 'package:mister/core/widgets/app_toast.dart';
+import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
+import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/settings/domain/models/teacher_settings.dart';
+import 'package:mister/features/settings/ui/delete_account_dialog.dart';
+import 'package:mister/features/settings/ui/settings_sections.dart';
+import 'package:mister/features/settings/ui/settings_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// الإعدادات — سطح القشرة الأساسي في فيز 1: الهوية + سطر الإصدار من
-/// بيانات البناء (قاعدة مالك 2026-11-25) + مبدّلا المظهر واللغة
-/// + مدخل معرض المكونات (سطح تطوير F1-T3).
-/// إعدادات الحساب الكاملة في F2-T4.
-class SettingsView extends ConsumerWidget {
+/// الإعدادات — القشرة + الإعدادات الكاملة (F2-T4 — عقود v2.2 §8-4).
+///
+/// الأقسام: المظهر/اللغة (محليان — فيز 1) + الهوية البيضاء + واتساب/
+/// نسبة السنتر/التذكير + الملخص اليومي + دخول البوابات + الباقة
+/// («قريبًا») + حذف الحساب (حوار تأكيد مزدوج) + مداخل خدمات
+/// المعلّم (F2-T3) ومعرض المكونات (F1-T3).
+/// سطر الإصدار من بيانات البناء (قاعدة مالك 2026-11-25).
+/// قيم حقول النموذج حالة View (controllers)؛ والفيوموديل يملك
+/// التحميل والحفظ فقط.
+class SettingsView extends ConsumerStatefulWidget {
   const SettingsView({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsView> createState() => _SettingsViewState();
+}
+
+class _SettingsViewState extends ConsumerState<SettingsView> {
+  late final TextEditingController _brandName;
+  late final TextEditingController _accent;
+  late final TextEditingController _template;
+  late final TextEditingController _centreShare;
+  late final TextEditingController _digestTime;
+
+  int _reminderMinutes = 0;
+  bool _digestEnabled = false;
+  PortalAccessSettings? _portalAccess;
+  Color? _accentColor;
+
+  /// آخر `updatedAt` عُبّئت منه الحقول — يُعبَّأ من جديد بعد كل حفظ.
+  DateTime? _populatedAt;
+
+  TeacherSettings? _loaded;
+
+  @override
+  void initState() {
+    super.initState();
+    _brandName = TextEditingController();
+    _accent = TextEditingController();
+    _template = TextEditingController();
+    _centreShare = TextEditingController();
+    _digestTime = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _brandName.dispose();
+    _accent.dispose();
+    _template.dispose();
+    _centreShare.dispose();
+    _digestTime.dispose();
+    super.dispose();
+  }
+
+  void _populate(TeacherSettings settings) {
+    _loaded = settings;
+    _brandName.text = settings.brandName ?? '';
+    _accent.text = settings.brandAccent ?? '';
+    _template.text = settings.whatsappTemplate;
+    _centreShare.text = _formatShare(settings.centerSharePercent);
+    _digestTime.text = settings.pushDailyDigestTime;
+    _reminderMinutes = settings.reminderMinutes;
+    _digestEnabled = settings.pushDailyDigestEnabled;
+    _portalAccess = PortalAccessSettings.fromSettings(settings);
+    _accentColor = parseAccentColor(settings.brandAccent);
+  }
+
+  static String _formatShare(double value) {
+    final text = value.toStringAsFixed(2);
+    return text.endsWith('.00')
+        ? value.toInt().toString()
+        : text.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
+
+  SettingsTheme _currentTheme() {
+    final mode = ref.read(themeModeProvider);
+    return switch (mode) {
+      ThemeMode.light => SettingsTheme.light,
+      ThemeMode.dark => SettingsTheme.dark,
+      _ => SettingsTheme.auto,
+    };
+  }
+
+  Future<void> _save() async {
+    final loaded = _loaded;
+    final access = _portalAccess;
+    if (loaded == null || access == null) return;
+    final share = double.tryParse(_centreShare.text.trim());
+    // حفظ شامل (v2.2): الإعدادات عبر `update` + دخول البوابات عبر
+    // `updatePortalAccess` المنفصلة — في دورة واحدة.
+    await ref.read(settingsViewModelProvider.notifier).saveAll(
+          TeacherSettingsInput(
+            whatsappTemplate: _template.text,
+            centerSharePercent: share ?? double.nan,
+            reminderMinutes: _reminderMinutes,
+            theme: _currentTheme(),
+            brandName: _brandName.text,
+            brandLogoPath: loaded.brandLogoPath,
+            brandAccent: _accent.text,
+            pushDailyDigestEnabled: _digestEnabled,
+            pushDailyDigestTime: _digestTime.text.trim(),
+            printFont: loaded.printFont,
+          ),
+          access,
+        );
+  }
+
+  void _showDeleteDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => const DeleteAccountDialog(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+    final formState = ref.watch(settingsViewModelProvider);
+
+    ref.listen(settingsViewModelProvider, (prev, next) {
+      final settingsState = next.settings;
+      if (settingsState is UiData<TeacherSettings>) {
+        final settings = settingsState.value;
+        // التعبئة فور وصول البيانات (خارج البناء — التحميل غير
+        // متزامن دائمًا) حتى لا يظهر المحتوى إطارًا بلا قسم
+        // البوابات قبل تعبئة الحقول.
+        if (_populatedAt != settings.updatedAt) {
+          _populatedAt = settings.updatedAt;
+          setState(() => _populate(settings));
+        }
+      }
+      if (next.saved && !(prev?.saved ?? false)) {
+        showAppToast(context, l10n.settings_settings_saved);
+      }
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -31,105 +166,265 @@ class SettingsView extends ConsumerWidget {
           onPressed: () => context.pop(),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 24),
-        children: [
-          const Center(child: AppLogo(size: 56, showTitle: true)),
-          const SizedBox(height: 8),
-          Center(
-            child: Text(
-              AppBuildInfo.releaseLine,
-              style: Theme.of(context).textTheme.bodySmall,
+      body: switch (formState.settings) {
+        UiLoading<TeacherSettings>() ||
+        UiInitial<TeacherSettings>() =>
+          const LoadingState(),
+        UiError<TeacherSettings>(:final error) => Center(
+            child: ErrorState(
+              message: localizeAppError(l10n, error),
+              onRetry: () =>
+                  ref.read(settingsViewModelProvider.notifier).load(),
             ),
           ),
-          const SizedBox(height: 24),
-          PageToolBar(title: l10n.settings_theme_label),
-          const SizedBox(height: 8),
-          AppChipRow(
+        UiData<TeacherSettings>() => _SettingsContent(
+            formState: formState,
+            themeMode: themeMode,
+            locale: locale,
+            brandNameController: _brandName,
+            accentController: _accent,
+            templateController: _template,
+            centreShareController: _centreShare,
+            digestTimeController: _digestTime,
+            reminderMinutes: _reminderMinutes,
+            onReminderChanged: (value) =>
+                setState(() => _reminderMinutes = value),
+            digestEnabled: _digestEnabled,
+            onDigestEnabledChanged: (value) =>
+                setState(() => _digestEnabled = value),
+            portalAccess: _portalAccess,
+            onPortalAccessChanged: (value) =>
+                setState(() => _portalAccess = value),
+            accentColor: _accentColor,
+            onAccentChanged: () => setState(
+              () => _accentColor = parseAccentColor(_accent.text.trim()),
+            ),
+            onSave: _save,
+            onDeleteAccount: _showDeleteDialog,
+          ),
+      },
+    );
+  }
+}
+
+class _SettingsContent extends ConsumerWidget {
+  const _SettingsContent({
+    required this.formState,
+    required this.themeMode,
+    required this.locale,
+    required this.brandNameController,
+    required this.accentController,
+    required this.templateController,
+    required this.centreShareController,
+    required this.digestTimeController,
+    required this.reminderMinutes,
+    required this.onReminderChanged,
+    required this.digestEnabled,
+    required this.onDigestEnabledChanged,
+    required this.portalAccess,
+    required this.onPortalAccessChanged,
+    required this.accentColor,
+    required this.onAccentChanged,
+    required this.onSave,
+    required this.onDeleteAccount,
+  });
+
+  final SettingsFormState formState;
+  final ThemeMode themeMode;
+  final Locale locale;
+  final TextEditingController brandNameController;
+  final TextEditingController accentController;
+  final TextEditingController templateController;
+  final TextEditingController centreShareController;
+  final TextEditingController digestTimeController;
+  final int reminderMinutes;
+  final ValueChanged<int> onReminderChanged;
+  final bool digestEnabled;
+  final ValueChanged<bool> onDigestEnabledChanged;
+  final PortalAccessSettings? portalAccess;
+  final ValueChanged<PortalAccessSettings> onPortalAccessChanged;
+  final Color? accentColor;
+  final VoidCallback onAccentChanged;
+  final VoidCallback onSave;
+  final VoidCallback onDeleteAccount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final settings = (formState.settings as UiData<TeacherSettings>).value;
+    final access = portalAccess;
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 24),
+      children: [
+        const Center(child: AppLogo(size: 56, showTitle: true)),
+        const SizedBox(height: 8),
+        Center(
+          child: Text(
+            AppBuildInfo.releaseLine,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        const SizedBox(height: 24),
+        PageToolBar(title: l10n.settings_theme_label),
+        const SizedBox(height: 8),
+        AppChipRow(
+          children: [
+            AppChip(
+              label: l10n.settings_settings_api_theme_auto,
+              selected: themeMode == ThemeMode.system,
+              onSelected: (_) => ref.read(themeModeProvider.notifier).state =
+                  ThemeMode.system,
+            ),
+            AppChip(
+              label: l10n.settings_settings_api_theme_light,
+              selected: themeMode == ThemeMode.light,
+              onSelected: (_) => ref.read(themeModeProvider.notifier).state =
+                  ThemeMode.light,
+            ),
+            AppChip(
+              label: l10n.settings_settings_api_theme_dark,
+              selected: themeMode == ThemeMode.dark,
+              onSelected: (_) =>
+                  ref.read(themeModeProvider.notifier).state =
+                      ThemeMode.dark,
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        // أسماء اللغات أعلام (لا تُترجم) — العنوان نفسه بمفتاح ARB (عقود v1.2).
+        PageToolBar(
+          title: l10n.settings_language_title,
+        ),
+        const SizedBox(height: 8),
+        AppChipRow(
+          children: [
+            AppChip(
+              label: 'العربية',
+              selected: locale.languageCode == 'ar',
+              onSelected: (_) => ref.read(localeProvider.notifier).state =
+                  const Locale('ar'),
+            ),
+            AppChip(
+              label: 'English',
+              selected: locale.languageCode == 'en',
+              onSelected: (_) => ref.read(localeProvider.notifier).state =
+                  const Locale('en'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        SettingsBrandSection(
+          nameController: brandNameController,
+          accentController: accentController,
+          accentColor: accentColor,
+          onAccentChanged: onAccentChanged,
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        SettingsMoneySection(
+          templateController: templateController,
+          centreShareController: centreShareController,
+          reminderMinutes: reminderMinutes,
+          onReminderChanged: onReminderChanged,
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        SettingsDigestSection(
+          enabled: digestEnabled,
+          onEnabledChanged: onDigestEnabledChanged,
+          timeController: digestTimeController,
+          lastSentOn: settings.pushDailyDigestLastSentOn,
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        if (access != null)
+          SettingsPortalAccessSection(
+            access: access,
+            onChanged: onPortalAccessChanged,
+          ),
+        const SizedBox(height: 20),
+        const Divider(),
+        const SettingsPlanSection(),
+        const SizedBox(height: 20),
+        const Divider(),
+        PageToolBar(title: l10n.settings_section_account),
+        const SizedBox(height: 8),
+        AppCard(
+          child: Row(
             children: [
-              AppChip(
-                label: l10n.settings_settings_api_theme_auto,
-                selected: themeMode == ThemeMode.system,
-                onSelected: (_) => ref.read(themeModeProvider.notifier).state =
-                    ThemeMode.system,
+              const Icon(Icons.delete_forever_outlined),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(l10n.settings_delete_account_title),
               ),
-              AppChip(
-                label: l10n.settings_settings_api_theme_light,
-                selected: themeMode == ThemeMode.light,
-                onSelected: (_) => ref.read(themeModeProvider.notifier).state =
-                    ThemeMode.light,
-              ),
-              AppChip(
-                label: l10n.settings_settings_api_theme_dark,
-                selected: themeMode == ThemeMode.dark,
-                onSelected: (_) =>
-                    ref.read(themeModeProvider.notifier).state = ThemeMode.dark,
+              AppButton(
+                label: l10n.settings_delete,
+                variant: AppButtonVariant.danger,
+                onPressed: onDeleteAccount,
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          // أسماء اللغات أعلام (لا تُترجم) — العنوان نفسه بمفتاح ARB (عقود v1.2).
-          PageToolBar(
-            title: l10n.settings_language_title,
-          ),
-          const SizedBox(height: 8),
-          AppChipRow(
-            children: [
-              AppChip(
-                label: 'العربية',
-                selected: locale.languageCode == 'ar',
-                onSelected: (_) => ref.read(localeProvider.notifier).state =
-                    const Locale('ar'),
+        ),
+        const SizedBox(height: 20),
+        if (formState.saveError != null) ...[
+          FormError(
+            message: localizeAppError(
+              l10n,
+              AppError(
+                kind: AppErrorKind.validation,
+                arbKey: formState.saveError!,
               ),
-              AppChip(
-                label: 'English',
-                selected: locale.languageCode == 'en',
-                onSelected: (_) => ref.read(localeProvider.notifier).state =
-                    const Locale('en'),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 20),
-          const Divider(),
-          AppListRow(
-            leading: const Icon(Icons.widgets_outlined),
-            // سطح تطوير — عنوانه من مواصفة F1-T3 لا من القاموس.
-            title: 'معرض المكونات',
-            subtitle: 'F1-T3 — Component Gallery',
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () => context.push('/gallery'),
-          ),
-          const Divider(),
-          // F2-T3 — خدمات المعلم: تحليلات/إشعارات/مساعد/ملاحظات.
-          // الدخول من الإعدادات (النمط القائم)؛ والقشرة 4 تبويبات.
-          AppListRow(
-            leading: const Icon(Icons.bar_chart_outlined),
-            title: l10n.shell_title_analytics,
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () => context.push('/analytics'),
-          ),
-          AppListRow(
-            leading: const Icon(Icons.notifications_outlined),
-            title: l10n.shell_title_notifications,
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () => context.push('/notifications'),
-          ),
-          AppListRow(
-            leading: const Icon(Icons.smart_toy_outlined),
-            title: l10n.settings_assistant_badge,
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () => context.push('/assistant'),
-          ),
-          AppListRow(
-            leading: const Icon(Icons.feedback_outlined),
-            // لا مفتاح feedback_* في ARB بعد — العنوان من قاموس
-            // الويب حرفيًا (feedback.pageTitle) باستثناء موثّق.
-            title: 'ملاحظاتك لفريق مستر',
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () => context.push('/feedback'),
-          ),
+          const SizedBox(height: 12),
         ],
-      ),
+        AppButton(
+          label: l10n.settings_save_settings,
+          full: true,
+          loading: formState.saving,
+          onPressed: formState.saving ? null : onSave,
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        AppListRow(
+          leading: const Icon(Icons.widgets_outlined),
+          // سطح تطوير — عنوانه من مواصفة F1-T3 لا من القاموس.
+          title: 'معرض المكونات',
+          subtitle: 'F1-T3 — Component Gallery',
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/gallery'),
+        ),
+        const Divider(),
+        // F2-T3 — خدمات المعلم: تحليلات/إشعارات/مساعد/ملاحظات.
+        // الدخول من الإعدادات (النمط القائم)؛ والقشرة 4 تبويبات.
+        AppListRow(
+          leading: const Icon(Icons.bar_chart_outlined),
+          title: l10n.shell_title_analytics,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/analytics'),
+        ),
+        AppListRow(
+          leading: const Icon(Icons.notifications_outlined),
+          title: l10n.shell_title_notifications,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/notifications'),
+        ),
+        AppListRow(
+          leading: const Icon(Icons.smart_toy_outlined),
+          title: l10n.settings_assistant_badge,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/assistant'),
+        ),
+        AppListRow(
+          leading: const Icon(Icons.feedback_outlined),
+          // لا مفتاح feedback_* في ARB بعد — العنوان من قاموس
+          // الويب حرفيًا (feedback.pageTitle) باستثناء موثّق.
+          title: 'ملاحظاتك لفريق مستر',
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/feedback'),
+        ),
+      ],
     );
   }
 }

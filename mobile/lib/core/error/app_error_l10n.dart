@@ -13,6 +13,26 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'common_session_expired' => l10n.common_session_expired,
     'attendance_sync_failed_error' => l10n.attendance_sync_failed_error,
     'attendance_sync_pending_error' => l10n.attendance_sync_pending_error,
+    // F2-T4 — مفاتيح تحقق الإعدادات (موجودة في ARB من فيز 1،
+    // وكانت تسقط للاحتياطي العام لأن الخريطة لم تغطّها).
+    'settings_settings_api_wa_template_empty' =>
+      l10n.settings_settings_api_wa_template_empty,
+    'settings_settings_api_centre_share_range' =>
+      l10n.settings_settings_api_centre_share_range,
+    'settings_settings_api_reminder_invalid' =>
+      l10n.settings_settings_api_reminder_invalid,
+    'settings_settings_api_theme_invalid' =>
+      l10n.settings_settings_api_theme_invalid,
+    'settings_settings_api_brand_name_too_long' =>
+      l10n.settings_settings_api_brand_name_too_long,
+    'settings_settings_api_accent_invalid' =>
+      l10n.settings_settings_api_accent_invalid,
+    'settings_settings_api_logo_path_invalid' =>
+      l10n.settings_settings_api_logo_path_invalid,
+    'settings_settings_api_digest_time_invalid' =>
+      l10n.settings_settings_api_digest_time_invalid,
+    'settings_settings_api_print_font_invalid' =>
+      l10n.settings_settings_api_print_font_invalid,
     _ => l10n.common_unexpected_error,
   };
 }

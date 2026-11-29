@@ -3,6 +3,7 @@ import 'package:mister/features/atrisk/domain/models/at_risk.dart';
 import 'package:mister/features/grades/domain/models/assessment.dart';
 import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
+import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/features/students/domain/models/student.dart';
 
 /// قاعدة البيانات الوهمية المشتركة لتنفيذات Fake (وضع USE_FAKE_DATA).
@@ -38,6 +39,19 @@ class FakeDatabase {
   final List<AtRiskStudent> atRiskStudents = [];
   final List<ActivityLogItem> activityLog = [];
 
+  // F2-T4 — الإعدادات الكاملة.
+  /// بريد حساب المدرس الوهمي — يقابله `getUserEmail` في الويب؛
+  /// حذف الحساب الوهمي يقبل تأكيدًا مطابقًا له فقط (بلا حساسية
+  /// لحالة الأحرف — نفس مطابقة الخادم في `deleteAccount.ts`).
+  static const String teacherEmail = 'teacher@mister.app';
+
+  /// إعدادات المدرس الوهمية — بقيم افتراضية المهاجرات حرفيًا
+  /// (قالب 0001 + ملخص Push مفعّل 07:30 + أقسام البوابات ظاهرة).
+  late TeacherSettings teacherSettings;
+
+  /// هل حُذف الحساب الوهمي (حذف ناعم — انظر `deleteMyAccount`)؟
+  bool settingsAccountDeleted = false;
+
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   /// يوم الأسبوع بترقيم الويب: 0 = الأحد … 6 = السبت (Date.getDay).
@@ -49,6 +63,38 @@ class FakeDatabase {
   void _seed() {
     final now = nowFn();
     final created = DateTime(now.year, 1, 5, 9);
+
+    // F2-T4 — بذرة الإعدادات (قيم افتراضية المهاجرات حرفيًا).
+    teacherSettings = TeacherSettings(
+      teacherId: teacherId,
+      whatsappTemplate:
+          'أهلاً {guardian}، إيصال الطالب {name} عن {period}: المدفوع {paid} من {total}، والمتبقي {balance}. شكراً لك.',
+      centerSharePercent: 0,
+      reminderMinutes: 30,
+      theme: SettingsTheme.auto,
+      brandName: 'سنتر النور التعليمي',
+      brandLogoPath: null,
+      brandAccent: '#6c5ce7',
+      pushDailyDigestEnabled: true,
+      pushDailyDigestTime: '07:30',
+      pushDailyDigestLastSentOn: DateTime(now.year, now.month, now.day - 1, 7, 30),
+      mascotAccessory: 'none',
+      showMascot: true,
+      portalLinkTtlDays: 30,
+      portalGuardianShowAttendance: true,
+      portalGuardianShowScores: true,
+      portalGuardianShowNotes: true,
+      portalGuardianShowMoney: true,
+      portalGuardianShowGroups: true,
+      portalStudentShowSchedule: true,
+      portalStudentShowHomework: true,
+      portalStudentShowGrades: true,
+      portalStudentShowMoney: true,
+      lastExportAt: null,
+      printFont: null,
+      createdAt: created,
+      updatedAt: created,
+    );
 
     groups.addAll([
       Group(

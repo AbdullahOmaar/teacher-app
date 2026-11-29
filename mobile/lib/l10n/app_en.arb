@@ -1323,6 +1323,20 @@
   "payment_proofs_api_image_url_error": "We couldn't prepare the proof image link",
   "payment_proofs_api_already_processed": "This proof has already been reviewed — refresh the list and try again if needed",
   "payment_proofs_api_amount_error": "The approval amount must be greater than zero",
+  "portal_access_settings_title": "Portal access settings",
+  "portal_access_settings_loading": "Loading portal settings…",
+  "portal_access_default_ttl_label": "Default portal link duration",
+  "portal_access_guardian_sections_title": "What a guardian sees in their portal",
+  "portal_access_student_sections_title": "What a student sees in their portal",
+  "portal_access_sec_guardian_attendance": "Attendance and arrival/departure alerts",
+  "portal_access_sec_guardian_scores": "Latest grades",
+  "portal_access_sec_guardian_notes": "Teacher notes",
+  "portal_access_sec_guardian_money": "Money status and payment proofs",
+  "portal_access_sec_guardian_groups": "Group schedules and links",
+  "portal_access_sec_student_schedule": "Upcoming sessions and group schedules",
+  "portal_access_sec_student_homework": "Homework and attendance rate",
+  "portal_access_sec_student_grades": "Grades and exam results",
+  "portal_access_sec_student_money": "Money status, invoices and payments",
   "portal_sheet_status_active": "Active",
   "portal_sheet_status_expired": "Expired",
   "portal_sheet_status_revoked": "Revoked",
@@ -1657,6 +1671,27 @@
   "settings_logo_upload": "Upload logo",
   "settings_confirm_delete": "Yes, delete",
   "settings_delete": "Delete",
+  "settings_delete_account_title": "Delete account",
+  "settings_delete_account_body": "Deleting your account stops your login and all your centres immediately and hides all your data — students, groups, invoices, payments, attendance and settings. The data itself is kept for 30 days (a grace period for reversal via platform admin) then deleted permanently.",
+  "settings_delete_account_backup_hint": "Before deleting: download a full backup from the backup page.",
+  "settings_delete_account_backup_link": "Open the backup page",
+  "settings_delete_account_start": "I want to delete my account",
+  "settings_delete_account_confirm_email_label": "To confirm: type your account email in full",
+  "settings_delete_account_confirm_email_placeholder": "example@mail.com",
+  "settings_delete_account_password_label": "Current password (to confirm)",
+  "settings_delete_account_password_placeholder": "Type your password",
+  "settings_delete_account_armed_note": "You will be signed out of all devices immediately and will not be able to sign in again — reversal within 30 days is only possible via platform admin.",
+  "settings_delete_account_confirm": "Confirm account deletion",
+  "settings_delete_account_deleting": "Deleting your account…",
+  "settings_delete_account_done": "Your account was deleted — you have been signed out and your data will be permanently erased after 30 days.",
+  "settings_delete_account_done_action": "Back to sign-in",
+  "settings_delete_account_demo_blocked": "The public demo account cannot be deleted.",
+  "settings_delete_account_mismatch": "The email you typed for confirmation does not match your account email — check it and try again.",
+  "settings_delete_account_already_deleted": "This account is already deleted — deletion cannot be repeated.",
+  "settings_delete_account_no_profile": "No teacher profile is linked to this account.",
+  "settings_delete_account_not_authenticated": "Your session expired — sign in first.",
+  "settings_delete_account_bad_report": "Unexpected server response — nothing was deleted.",
+  "settings_delete_account_failed": "Could not delete the account — your data is unchanged. Try again.",
   "settings_brand_name_label": "Centre name / trade name (optional)",
   "settings_brand_name_placeholder": "Example: Al-Noor Educational Centre",
   "settings_accent_label": "Accent colour (optional)",
@@ -1840,6 +1875,7 @@
   "settings_settings_api_logo_format_invalid": "Choose a logo image in JPG, PNG or WebP format.",
   "settings_settings_api_logo_too_large": "The logo is too large (more than 2 MB) — choose a smaller image.",
   "settings_settings_api_logo_upload_failed_api": "We could not upload the logo — check your internet and try again.",
+  "settings_settings_api_print_font_invalid": "Print font is invalid — choose from the available list",
   "settings_settings_api_csv_students_label": "Students",
   "settings_settings_api_csv_students_hint": "All students, contact details and groups",
   "settings_settings_api_csv_invoices_label": "Invoices",
@@ -7793,6 +7829,48 @@
   "@payment_proofs_api_amount_error": {
     "description": "مصدر الويب: paymentProofs.apiAmountError"
   },
+  "@portal_access_settings_title": {
+    "description": "مصدر الويب: portal.accessSettingsTitle"
+  },
+  "@portal_access_settings_loading": {
+    "description": "مصدر الويب: portal.accessSettingsLoading"
+  },
+  "@portal_access_default_ttl_label": {
+    "description": "مصدر الويب: portal.accessSettingsTtlLabel"
+  },
+  "@portal_access_guardian_sections_title": {
+    "description": "مصدر الويب: portal.accessSettingsGuardianTitle"
+  },
+  "@portal_access_student_sections_title": {
+    "description": "مصدر الويب: portal.accessSettingsStudentTitle"
+  },
+  "@portal_access_sec_guardian_attendance": {
+    "description": "مصدر الويب: portal.secGuardianAttendance"
+  },
+  "@portal_access_sec_guardian_scores": {
+    "description": "مصدر الويب: portal.secGuardianScores"
+  },
+  "@portal_access_sec_guardian_notes": {
+    "description": "مصدر الويب: portal.secGuardianNotes"
+  },
+  "@portal_access_sec_guardian_money": {
+    "description": "مصدر الويب: portal.secGuardianMoney"
+  },
+  "@portal_access_sec_guardian_groups": {
+    "description": "مصدر الويب: portal.secGuardianGroups"
+  },
+  "@portal_access_sec_student_schedule": {
+    "description": "مصدر الويب: portal.secStudentSchedule"
+  },
+  "@portal_access_sec_student_homework": {
+    "description": "مصدر الويب: portal.secStudentHomework"
+  },
+  "@portal_access_sec_student_grades": {
+    "description": "مصدر الويب: portal.secStudentGrades"
+  },
+  "@portal_access_sec_student_money": {
+    "description": "مصدر الويب: portal.secStudentMoney"
+  },
   "@portal_sheet_status_active": {
     "description": "مصدر الويب: portal.sheetStatusActive"
   },
@@ -8957,6 +9035,69 @@
   "@settings_delete": {
     "description": "مصدر الويب: settings.delete"
   },
+  "@settings_delete_account_title": {
+    "description": "مصدر الويب: settings.deleteAccountTitle"
+  },
+  "@settings_delete_account_body": {
+    "description": "مصدر الويب: settings.deleteAccountBody"
+  },
+  "@settings_delete_account_backup_hint": {
+    "description": "مصدر الويب: settings.deleteAccountBackupHint"
+  },
+  "@settings_delete_account_backup_link": {
+    "description": "مصدر الويب: settings.deleteAccountBackupLink"
+  },
+  "@settings_delete_account_start": {
+    "description": "مصدر الويب: settings.deleteAccountStart"
+  },
+  "@settings_delete_account_confirm_email_label": {
+    "description": "مصدر الويب: settings.deleteAccountConfirmEmailLabel"
+  },
+  "@settings_delete_account_confirm_email_placeholder": {
+    "description": "مصدر الويب: settings.deleteAccountConfirmEmailPlaceholder"
+  },
+  "@settings_delete_account_password_label": {
+    "description": "مصدر الويب: settings.deleteAccountPasswordLabel"
+  },
+  "@settings_delete_account_password_placeholder": {
+    "description": "مصدر الويب: settings.deleteAccountPasswordPlaceholder"
+  },
+  "@settings_delete_account_armed_note": {
+    "description": "مصدر الويب: settings.deleteAccountArmedNote"
+  },
+  "@settings_delete_account_confirm": {
+    "description": "مصدر الويب: settings.deleteAccountConfirm"
+  },
+  "@settings_delete_account_deleting": {
+    "description": "مصدر الويب: settings.deleteAccountDeleting"
+  },
+  "@settings_delete_account_done": {
+    "description": "مصدر الويب: settings.deleteAccountDone"
+  },
+  "@settings_delete_account_done_action": {
+    "description": "مصدر الويب: settings.deleteAccountDoneAction"
+  },
+  "@settings_delete_account_demo_blocked": {
+    "description": "مصدر الويب: settings.deleteAccountDemoBlocked"
+  },
+  "@settings_delete_account_mismatch": {
+    "description": "مصدر الويب: settings.deleteAccountMismatch"
+  },
+  "@settings_delete_account_already_deleted": {
+    "description": "مصدر الويب: settings.deleteAccountAlreadyDeleted"
+  },
+  "@settings_delete_account_no_profile": {
+    "description": "مصدر الويب: settings.deleteAccountNoProfile"
+  },
+  "@settings_delete_account_not_authenticated": {
+    "description": "مصدر الويب: settings.deleteAccountNotAuthenticated"
+  },
+  "@settings_delete_account_bad_report": {
+    "description": "مصدر الويب: settings.deleteAccountBadReport"
+  },
+  "@settings_delete_account_failed": {
+    "description": "مصدر الويب: settings.deleteAccountFailed"
+  },
   "@settings_brand_name_label": {
     "description": "مصدر الويب: settings.brandNameLabel"
   },
@@ -9603,6 +9744,9 @@
   },
   "@settings_settings_api_logo_upload_failed_api": {
     "description": "مصدر الويب: settings.settingsApiLogoUploadFailedApi"
+  },
+  "@settings_settings_api_print_font_invalid": {
+    "description": "مصدر الويب: settings.printFontInvalid"
   },
   "@settings_settings_api_csv_students_label": {
     "description": "مصدر الويب: settings.settingsApiCsvStudentsLabel"
