@@ -18,6 +18,7 @@ import { Sheet } from '../../components/ui/Sheet'
 import { Chip } from '../../components/ui/form'
 import { ErrorState, ListLoadingState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { Avatar } from '../../components/ui/Avatar'
+import { ListRow } from '../../components/ui/ListRow'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useActivationGate } from '../../hooks/useActivationGate'
 import { formatMoney } from '../../lib/format'
@@ -328,24 +329,26 @@ export function StudentsPage() {
                 className="block no-underline text-text"
                 onClick={(e) => activateStudent(e, s.id)}
               >
-                {/* قاعدة المالك (مراجعة حية 2026-11-28 — نفس روح كارت
-                    المجموعة #82 وشارة الفاتورة #76): شارة الحالة على سطر
-                    الاسم نفسه في طرفه المقابل، والتفاصيل تحت السطر بعرض
-                    الصف كاملاً. عمود ListRow الذيلي كان يضع الشارة في
-                    منتصف الصف ارتفاعاً ويزحم التفاصيل في عمود النص
-                    فتلتفّ لثلاثة أسطر — فبُني الصف هنا بمقاسات ListRow
-                    نفسها (فاصل 68px + حشوة + ارتفاع أدنى) لكن بسطر
-                    تفاصيل كامل العرض تحت سطر الاسم. */}
-                <div
+                {/* كارت الطالب ببنية كارت الفاتورة نفسها (3A-949
+                    بند 8 — قرار المالك): ListRow نفسه الذي يبني
+                    InvoiceCard — الأفاتار عمود مستقل، وجنبه في عمود
+                    النص سطر الاسم وشارة الحالة في طرفه المقابل
+                    (قاعدة المراجعة الحية 2026-11-28 محفوظة: الشارة
+                    داخل سطر الاسم لا في عمود ذيلي)، وتحت الاسم سطر
+                    التفاصيل (الصف والمجموعة — المادة والأيام داخل
+                    أسماء المجموعات نفسها)، وبالنمط المضغوط dense:
+                    الحشوة مناصفة. كان الصف مبنياً يدوياً بمقاسات
+                    ListRow لكن بسطر تفاصيل كامل العرض يمتد تحت
+                    الأفاتار أيضاً — فصار الآن تحت الاسم فقط كما
+                    في كارت الفاتورة حرفياً. */}
+                <ListRow
+                  first={i === 0}
+                  dense
                   className={`${s.paused ? 'opacity-60' : ''} ${selected ? 'lg:bg-soft' : ''}`}
-                >
-                  {i !== 0 && (
-                    <div className="ms-[68px] border-t border-border" aria-hidden="true" />
-                  )}
-                  <div className="px-4 py-3 min-h-[64px]">
-                    <div className="flex items-center gap-3">
-                      <Avatar name={s.name} />
-                      <div className="flex-1 min-w-0 font-semibold text-[15px] leading-[1.6] break-words">
+                  leading={<Avatar name={s.name} />}
+                  title={
+                    <span className="flex items-center gap-2">
+                      <span className="flex-1 min-w-0 break-words">
                         {s.name}
                         {s.paused && (
                           /* (3A-651): نفس تشريح شارة «خصم» — inline-flex
@@ -355,23 +358,14 @@ export function StudentsPage() {
                             {t('students.badgePaused')}
                           </span>
                         )}
-                      </div>
+                      </span>
                       {!isAssistant && balancesQ.data ? (
                         <BalanceBadge balance={balance} hasInvoices={hasInvoices} />
                       ) : null}
-                    </div>
-                    {/* الصف والمجموعة فقط — كود الطالب أُخرج من هذا السطر
-                        حتى لا يزاحم أسماء المجموعات (يبقى في ملف الطالب
-                        والبحث به يعمل كما هو)؛ والصف يُعرض مرة واحدة:
-                        لاحقة الصف داخل أسماء المجموعات تُحذف داخل هذا
-                        السطر (studentDetailsLine) */}
-                    {details !== '' && (
-                      <div className="text-muted text-[13.5px] leading-[1.7] break-words mt-1">
-                        {details}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                    </span>
+                  }
+                  secondary={details !== '' ? details : undefined}
+                />
               </Link>
                 )
               })}

@@ -126,8 +126,11 @@ export function GroupsPage() {
           const pct = g.capacity ? Math.min(100, Math.round((cnt / g.capacity) * 100)) : null
           return (
             <Link key={g.id} to={`/groups/${g.id}`} className="block no-underline text-text lg:h-full">
+              {/* حشوة الكارت مناصفة (3A-949 بند 8): p-2 بدل p-4
+                  الافتراضية لمكوّن Card — كروت المجموعات ضمن كروت
+                  الطلاب/الفواتير التي طلب المالك تقليل حشوتها للنص */}
               <Card
-                className={`rise-in lg:h-full lg:mb-0 ${g.archived_at != null ? 'opacity-70' : ''}`}
+                className={`rise-in p-2 lg:h-full lg:mb-0 ${g.archived_at != null ? 'opacity-70' : ''}`}
                 style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
               >
                 {/* (مراجعة المالك الحية 2026-11-28 — تخطيط كارت المجموعة،
