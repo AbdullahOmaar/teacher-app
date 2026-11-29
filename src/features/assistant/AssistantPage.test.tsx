@@ -206,8 +206,11 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     const behaviors = scrollSpy.mock.calls.map(
       (c) => (c[0] as ScrollIntoViewOptions | undefined)?.behavior,
     )
+    // التثبيت الأول فوري دائماً وأي تثبيت بعده ناعم — الادعاء على نمط التسلسل
+    // لا على عدد النداءات: تحديث رسالة المستخدم والرد قد يتجمّعا في تشغيل أثر
+    // واحد (batching) فيصير النداء الوحيد «auto»، فلا يُشترط نداء أخير «smooth».
     expect(behaviors[0]).toBe('auto')
-    expect(behaviors[behaviors.length - 1]).toBe('smooth')
+    expect(behaviors.slice(1).every((b) => b === 'smooth')).toBe(true)
 
     // الاقتراحات بقت حبوباً مدمجة فوق صندوق الكتابة بنفس الشريط اللاصق
     expect(screen.queryByText('جرّب تسأل المساعد')).not.toBeInTheDocument()
