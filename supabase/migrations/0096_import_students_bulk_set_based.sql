@@ -324,9 +324,12 @@ begin
         v_admitted_codes := jsonb_set(v_admitted_codes, array[v_code], 'true'::jsonb);
       end if;
       if jsonb_typeof(v_provisional) = 'object' and v_provisional <> '{}'::jsonb then
-        select coalesce(jsonb_object_agg(k, to_jsonb(
+        -- الدمج بـ|| إلزامي: إعادة بناء الخريطة من مفاتيح v_provisional
+        -- وحدها تمسح عدّ باقي المجموعات فيسقط فحص group_full عنها بصمت
+        -- (عيب QA على #146) — المفاتيح المحدّثة تغلب والباقي يبقى.
+        select v_group_counts || coalesce(jsonb_object_agg(k, to_jsonb(
                  coalesce((v_group_counts ->> k)::int, 0) + (value::text)::int)),
-               v_group_counts)
+               '{}'::jsonb)
           into v_group_counts
           from jsonb_each_text(v_provisional) as p(k, value);
       end if;
