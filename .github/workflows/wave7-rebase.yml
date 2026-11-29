@@ -22,6 +22,11 @@ name: Wave 7 rebase (temporary — delete after the wave)
 #     so a clean auto-merge differs in content while preserving every
 #     changed line; the shared generated file is union-checked separately)
 #   - §6.23 strict-union totals by script row-sum (resolve_totals.py)
+#   - scripts/authz_tests.py append-only conflict (both sides added one
+#     section at the same anchor) resolved by resolve_authz.py — the
+#     single-insertion-same-position pattern only; anything else stops
+#     the run (v2.3, 2026-11-29 — #148 run 46283822341: main's 0090 block
+#     vs the branch's 0091 block, both inserted at base line 5609)
 #   - full `npm run check` + contracts + bundle + ratelimits + faults
 #   - push only with --force-with-lease after confirming the remote head
 # Any failure stops the run loudly — no push, no silent pass.
@@ -53,8 +58,8 @@ jobs:
           echo "BASE_SHA=$(jq -r .base_sha .github/wave7-config.json)" >> "$GITHUB_ENV"
           cat .github/wave7-config.json
 
-      - name: Stage the resolver script outside the repo tree
-        run: cp .github/scripts/resolve_totals.py /tmp/resolve_totals.py && python3 -m py_compile /tmp/resolve_totals.py
+      - name: Stage the resolver scripts outside the repo tree
+        run: cp .github/scripts/resolve_totals.py /tmp/resolve_totals.py && cp .github/scripts/resolve_authz.py /tmp/resolve_authz.py && python3 -m py_compile /tmp/resolve_totals.py /tmp/resolve_authz.py
 
       - name: Check out the PR branch and verify heads
         run: |
@@ -73,6 +78,9 @@ jobs:
           git show "$FORK:docs/REFERENCE-TESTING.md" > /tmp/testing-fork.md
           git show "origin/main:docs/REFERENCE-TESTING.md" > /tmp/testing-main.md
           git show "$OLD_HEAD:docs/REFERENCE-TESTING.md" > /tmp/testing-branch.md
+          git show "$FORK:scripts/authz_tests.py" > /tmp/authz-fork.py
+          git show "origin/main:scripts/authz_tests.py" > /tmp/authz-main.py
+          git show "$OLD_HEAD:scripts/authz_tests.py" > /tmp/authz-branch.py
           echo "fork point: $FORK"
           delta_hash() {
             # Hash the branch's src/ code CHANGES (added/removed lines),
@@ -87,24 +95,31 @@ jobs:
           echo "OLD_HASH=$(delta_hash "$FORK" "$OLD_HEAD")" >> "$GITHUB_ENV"
           git diff --stat "$FORK" "$OLD_HEAD" | tail -2
 
-      - name: Rebase onto main (docs totals auto-resolved, nothing else)
+      - name: Rebase onto main (docs totals + authz append auto-resolved, nothing else)
         run: |
           # The initial rebase runs exactly once. The loop below only drives
-          # `git rebase --continue` after a docs-totals resolution — it must
+          # `git rebase --continue` after a docs-totals / authz resolution — it must
           # NEVER re-run the initial rebase (a second run would replay
           # main's own commits back onto the branch).
           GIT_EDITOR=true git rebase --onto origin/main "$FORK" || true
           for attempt in 1 2 3 4; do
             if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
-              echo "--- rebase stop #$attempt: resolving docs totals ---"
-              OTHERS="$(git diff --name-only --diff-filter=U | grep -v '^docs/REFERENCE-TESTING.md$' || true)"
+              echo "--- rebase stop #$attempt: resolving conflicts ---"
+              CONFLICTED="$(git diff --name-only --diff-filter=U || true)"
+              OTHERS="$(echo "$CONFLICTED" | grep -v '^docs/REFERENCE-TESTING.md$' | grep -v '^scripts/authz_tests.py$' || true)"
               if [ -n "$OTHERS" ]; then
-                echo "NON-DOCS CONFLICTS — stopping, no push:"
+                echo "NON-RESOLVABLE CONFLICTS — stopping, no push:"
                 echo "$OTHERS"
                 exit 1
               fi
-              python3 /tmp/resolve_totals.py resolve --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md
-              git add docs/REFERENCE-TESTING.md
+              if echo "$CONFLICTED" | grep -qx 'docs/REFERENCE-TESTING.md'; then
+                python3 /tmp/resolve_totals.py resolve --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md
+                git add docs/REFERENCE-TESTING.md
+              fi
+              if echo "$CONFLICTED" | grep -qx 'scripts/authz_tests.py'; then
+                python3 /tmp/resolve_authz.py --base /tmp/authz-fork.py --main /tmp/authz-main.py --branch /tmp/authz-branch.py --file scripts/authz_tests.py
+                git add scripts/authz_tests.py
+              fi
               GIT_EDITOR=true git rebase --continue || true
             else
               break
