@@ -1,7 +1,7 @@
 import { t } from '../../i18n'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
-import { isValidEgyptianMobile, normalizeStoredPhone } from '../../lib/phone'
+import { normalizeStoredPhone, validateEgyptianMobile } from '../../lib/phone'
 import { cleanText } from '../../lib/text'
 import { isMissingRpcFunction } from '../auth/api'
 import { logActivity } from '../activity/api'
@@ -110,18 +110,19 @@ export async function assertStudentsLimit(teacherId: string): Promise<void> {
  * تحقق نقي من موبايلات الطالب (3A-913 — يغطي 3A-910 أيضاً): أي رقم
  * غير فارغ لازم يكون موبايلاً مصرياً صالحاً (010/011/012/015، 11 رقماً).
  * الفارغ مسموح (الحقلان اختياريان). يعيد رسالة الخطأ العربية أو null.
- * المدقق موجود في lib/phone.ts منذ P5-3 لكنه لم يُوصَّل بوحدة الطلاب أبداً.
+ * المدقق هو المشترك validateEgyptianMobile (MR-D44/MR-D53) — الأرقام
+ * العربية تُحوَّل للاتينية أولاً داخل المدقق نفسه.
  */
 export function validateStudentPhones(
   input: Pick<StudentInput, 'phone' | 'guardian_phone'>,
 ): string | null {
-  if (input.phone != null && input.phone.trim() !== '' && !isValidEgyptianMobile(input.phone)) {
+  if (input.phone != null && input.phone.trim() !== '' && validateEgyptianMobile(input.phone) === null) {
     return t('students.formPhoneError')
   }
   if (
     input.guardian_phone != null &&
     input.guardian_phone.trim() !== '' &&
-    !isValidEgyptianMobile(input.guardian_phone)
+    validateEgyptianMobile(input.guardian_phone) === null
   ) {
     return t('students.formGuardianPhoneError')
   }
@@ -148,6 +149,23 @@ export function normalizeStudentInput(input: StudentInput): StudentInput {
     guardian_phone: normalizeStoredPhone(input.guardian_phone),
     level_note: cleanNullable(input.level_note),
   }
+}
+
+/**
+ * توحيد موبايلات الطالب لصيغة التخزين الموحدة 01xxxxxxxxx (MR-D44) —
+ * وحدة مختبَرة مباشرة (اختبارات الانحدار بالإدخال المرصود): مسارات
+ * الحفظ نفسها تطبع الموبايلات عبر normalizeStudentInput (نفس التحويل
+ * حرفياً — normalizeStoredPhone يطبّق validateEgyptianMobile نفسه)،
+ * فهذه الدالة مرجع الوحدة لا نقطة استدعاء في مسارات الحفظ.
+ */
+export function normalizeStudentPhones(
+  input: Pick<StudentInput, 'phone' | 'guardian_phone'>,
+): Pick<StudentInput, 'phone' | 'guardian_phone'> {
+  const normalize = (v: string | null): string | null => {
+    if (v == null || v.trim() === '') return v
+    return validateEgyptianMobile(v) ?? v
+  }
+  return { phone: normalize(input.phone), guardian_phone: normalize(input.guardian_phone) }
 }
 
 export async function createStudent(teacherId: string, input: StudentInput): Promise<StudentRow> {

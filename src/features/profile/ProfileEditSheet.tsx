@@ -6,6 +6,7 @@ import { Sheet } from '../../components/ui/Sheet'
 import { useToast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { isReservedHandle, isValidHandle, normalizeHandleInput } from '../../lib/handle'
+import { validateEgyptianMobile } from '../../lib/phone'
 import {
   checkHandleAvailability,
   isMissingRpcFunction,
@@ -108,6 +109,16 @@ export function ProfileEditSheet({
     const coverTrimmed = cover.trim()
     if (coverTrimmed !== '' && !isValidCoverUrl(coverTrimmed)) {
       setError(t('profile.errUrlInvalid'))
+      return
+    }
+    // موبايل الملف لازم يكون رقماً مصرياً صحيحاً (MR-D53): كان يُقبل أي
+    // نص («abc») ويُحفظ برسالة نجاح. الفحص هنا فوري، ونفس القاعدة في
+    // updateOwnTeacherProfile تحرس كل المتصلين (بطاقة واتساب وغيرها).
+    // (نُقل من نموذج ProfilePage القديم أثناء ريباز #124 — الشيت هو
+    // النموذج الآن.)
+    const phoneRaw = phone.trim()
+    if (phoneRaw !== '' && validateEgyptianMobile(phoneRaw) === null) {
+      setError(t('settings.profilePhoneError'))
       return
     }
 

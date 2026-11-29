@@ -5,6 +5,7 @@ import {
   normalizeEgyptianPhone,
   normalizeStoredPhone,
   toLatinDigits,
+  validateEgyptianMobile,
 } from './phone'
 
 // تطبيع أرقام الموبايل المصرية (P5-3): كل الصيغ الشائعة لصيغة E.164
@@ -107,5 +108,44 @@ describe('normalizeStoredPhone — سياسة الحفظ', () => {
     expect(normalizeStoredPhone('1000000098')).toBe('01000000098')
     expect(normalizeStoredPhone('٠١٠١٢٣٤٥٦٧٨')).toBe('01012345678')
     expect(normalizeStoredPhone('xyz789')).toBe('xyz789')
+  })
+})
+
+// المدقق المشترك لمسارات الكتابة (MR-D44/MR-D53): يعيد الصيغة الموحدة
+// ‏01xxxxxxxxx أو null — والفارغ أيضاً null (الحقل اختياري).
+describe('validateEgyptianMobile', () => {
+  it('الصيغة المحلية تمر كما هي موحّدة', () => {
+    expect(validateEgyptianMobile('01001234567')).toBe('01001234567')
+    expect(validateEgyptianMobile('01512345678')).toBe('01512345678')
+  })
+
+  it('الصيغة الدولية +20 تتوحّد محلية', () => {
+    expect(validateEgyptianMobile('+201001234567')).toBe('01001234567')
+    expect(validateEgyptianMobile('00201001234567')).toBe('01001234567')
+  })
+
+  it('الجزء الوطني وحده يُستعاد صفره المفقود', () => {
+    expect(validateEgyptianMobile('1001234567')).toBe('01001234567')
+    expect(validateEgyptianMobile('010 1234 5678')).toBe('01012345678')
+  })
+
+  it('الأرقام العربية المشرقية تُحوَّل للاتينية أولاً', () => {
+    expect(validateEgyptianMobile('٠١٠٠١٢٣٤٥٦٧')).toBe('01001234567')
+    expect(validateEgyptianMobile('۰۱۰۰۱۲۳۴۵۶۷')).toBe('01001234567')
+  })
+
+  it('«xyz789» مرفوض — إدخال عيب MR-D44 حرفياً', () => {
+    expect(validateEgyptianMobile('xyz789')).toBeNull()
+  })
+
+  it('«abc» مرفوض — إدخال عيب MR-D53 حرفياً', () => {
+    expect(validateEgyptianMobile('abc')).toBeNull()
+  })
+
+  it('خط أرضي/أجنبي/فراغ مرفوض', () => {
+    expect(validateEgyptianMobile('0223456789')).toBeNull()
+    expect(validateEgyptianMobile('+447911123456')).toBeNull()
+    expect(validateEgyptianMobile('')).toBeNull()
+    expect(validateEgyptianMobile('   ')).toBeNull()
   })
 })

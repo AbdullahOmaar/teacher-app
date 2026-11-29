@@ -241,6 +241,8 @@ export const settings = {
   profileSaveFailed: 'تعذّر حفظ البيانات.',
   teacherNameLabel: 'اسم المدرس',
   phoneLabel: 'رقم الموبايل',
+  /** موبايل الملف الشخصي لازم يكون رقماً مصرياً صحيحاً (MR-D53) — نفس قاعدة موبايل الطالب */
+  profilePhoneError: 'رقم الموبايل لازم يكون رقم مصري صحيح (010/011/012/015)',
   avatarUrlLabel: 'رابط صورة شخصية (اختياري — يظهر في الشريط العلوي)',
   teacherPhotoAlt: 'صورة المدرس',
   photoPreview: 'معاينة الصورة الحالية',

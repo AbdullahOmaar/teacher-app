@@ -8,6 +8,7 @@ import {
   isGroupFull,
   mapBulkImportRowError,
   normalizeStudentInput,
+  normalizeStudentPhones,
   updateStudent,
   validateStudentPhones,
   type BulkImportRow,
@@ -147,6 +148,21 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
     expect(args.p_teacher_id).toBe('t1')
     expect(args.p_enrollments).toEqual(enrolments)
     expect(args.p_public_code).toBeNull()
+  })
+
+  it('الموبايلات تُخزَّن موحّدة 01… في حمولة RPC (MR-D44)', async () => {
+    resetMocks()
+    h.rpcResult = { data: studentJson, error: null }
+    const row = await createStudentWithEnrollments(
+      't1',
+      { ...input, phone: '+201001234567', guardian_phone: '٠١١١٢٢٢٣٣٣٤' },
+      enrolments,
+    )
+    expect(row.id).toBe('s1')
+    const call = h.rpcCalls.find((c) => c.name === 'create_student_with_enrollments')
+    const args = call?.args as { p_student: { phone: string; guardian_phone: string } }
+    expect(args.p_student.phone).toBe('01001234567')
+    expect(args.p_student.guardian_phone).toBe('01112223334')
   })
 
   it('مجموعة ممتلئة (group_full:30) تُترجم لرسالة السعة بالسعة', async () => {
@@ -292,6 +308,19 @@ describe('validateStudentPhones — موبايل مصري إلزامي الصي�
       t('students.formGuardianPhoneError'),
     )
   })
+  it('«xyz789» مرفوض — إدخال عيب MR-D44 حرفياً (FAIL 237)', () => {
+    expect(validateStudentPhones({ phone: 'xyz789', guardian_phone: null })).toBe(
+      t('students.formPhoneError'),
+    )
+  })
+  it('موبايل ولي الأمر «xyz789» مرفوض برسالة ولي الأمر', () => {
+    expect(validateStudentPhones({ phone: '01001234567', guardian_phone: 'xyz789' })).toBe(
+      t('students.formGuardianPhoneError'),
+    )
+  })
+  it('الأرقام العربية صالحة بعد تحويلها للاتينية (MR-D44)', () => {
+    expect(validateStudentPhones({ phone: '٠١٠٠١٢٣٤٥٦٧', guardian_phone: null })).toBeNull()
+  })
   it('بادئة أرضية/أجنبية مرفوضة', () => {
     expect(validateStudentPhones({ phone: '0223456789', guardian_phone: null })).toBe(
       t('students.formPhoneError'),
@@ -299,6 +328,29 @@ describe('validateStudentPhones — موبايل مصري إلزامي الصي�
     expect(validateStudentPhones({ phone: '+447911123456', guardian_phone: null })).toBe(
       t('students.formPhoneError'),
     )
+  })
+})
+
+describe('normalizeStudentPhones — توحيد صيغة التخزين 01… (MR-D44)', () => {
+  it('كل الصيغ الصالحة تتوحّد 01xxxxxxxxx', () => {
+    expect(
+      normalizeStudentPhones({ phone: '+201001234567', guardian_phone: '1001234567' }),
+    ).toEqual({ phone: '01001234567', guardian_phone: '01001234567' })
+    expect(
+      normalizeStudentPhones({ phone: '٠١٠٠١٢٣٤٥٦٧', guardian_phone: '011 1222 3334' }),
+    ).toEqual({ phone: '01001234567', guardian_phone: '01112223334' })
+  })
+  it('الفارغ/الغائب يبقى كما هو (الحقلان اختياريان)', () => {
+    expect(normalizeStudentPhones({ phone: null, guardian_phone: '' })).toEqual({
+      phone: null,
+      guardian_phone: '',
+    })
+  })
+  it('غير الصالح يُترك خاماً ليرفضه التحقق (لا كتابة مشوّهة)', () => {
+    expect(normalizeStudentPhones({ phone: 'xyz789', guardian_phone: null })).toEqual({
+      phone: 'xyz789',
+      guardian_phone: null,
+    })
   })
 })
 
