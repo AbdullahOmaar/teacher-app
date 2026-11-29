@@ -8,6 +8,7 @@ import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/analytics/data/fake_analytics_repository.dart';
 import 'package:mister/features/analytics/ui/analytics_view.dart';
+import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/assistant/ui/assistant_view.dart';
 import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
@@ -18,13 +19,16 @@ import 'package:mister/l10n/app_localizations.dart';
 
 /// اختبارات دخان لشاشات F2-T3 على بيانات Fake — كل شاشة تُبنى
 /// وتحمّل بياناتها المزروعة بلا أخطاء وبلا نصوص خام.
-/// المساعد سطح مطفأ مصمم: بلا حقل إدخال ولا زر إرسال.
+/// المساعد صار شاتًا شغالًا في F3-T2 (لا سطح مطفأ) — اختبار
+/// الدخان هنا يتحقق من الشات الفارغ فقط؛ والتغطية الكاملة
+/// في `test/f3t2_assistant_chat_test.dart`.
 List<Override> _fakeOverrides() => [
       studentsRepositoryProvider.overrideWithValue(FakeStudentsRepository()),
       groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
       analyticsRepositoryProvider.overrideWithValue(FakeAnalyticsRepository()),
       notificationsRepositoryProvider
           .overrideWithValue(FakeNotificationsRepository()),
+      assistantServiceProvider.overrideWithValue(FakeAssistantService()),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
     ];
@@ -102,13 +106,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('المساعد: سطح مطفأ بلا إدخال ولا إرسال', (tester) async {
+  testWidgets('المساعد: شات فارغ بإجراءات سريعة وصندوق كتابة',
+      (tester) async {
+    tester.view.physicalSize = const Size(375, 5000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(_harness(const AssistantView()));
     await _settle(tester);
-    expect(find.text('المساعد مطفأ حالياً'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.byType(ElevatedButton), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(find.text('المتأخرات'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byIcon(Icons.send), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
