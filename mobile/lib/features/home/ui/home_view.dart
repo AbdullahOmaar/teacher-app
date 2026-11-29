@@ -6,6 +6,7 @@ import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/ui/format.dart';
 import 'package:mister/core/widgets/app_card.dart';
+import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/session_card.dart';
 import 'package:mister/core/widgets/states.dart';
@@ -101,6 +102,42 @@ class _HomeBody extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+        const SizedBox(height: 8),
+        // F2-T2 — مداخل التدريس الموسّع: بطاقة بلا عنوان قسم
+        // (لا مفتاح ARB عامًا لـ«التدريس» — فجوة مُبلَّغة باسمها)،
+        // والصفوف نفسها بمفاتيح shell_title_* القائمة. لا تبويب
+        // خامس في الشريط السفلي (قاعدة المالك: لا صفحة «المزيد»).
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              AppListRow(
+                leading: const Icon(Icons.assignment_turned_in_outlined),
+                title: l10n.shell_title_homework,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => context.push('/homework'),
+              ),
+              AppListRow(
+                leading: const Icon(Icons.grading_outlined),
+                title: l10n.shell_title_grades,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => context.push('/grades'),
+              ),
+              AppListRow(
+                leading: const Icon(Icons.warning_amber_outlined),
+                title: l10n.shell_title_atrisk,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => context.push('/at-risk'),
+              ),
+              AppListRow(
+                leading: const Icon(Icons.history),
+                title: l10n.shell_title_activity,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => context.push('/activity'),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
