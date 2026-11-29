@@ -16,8 +16,11 @@ name: Wave 7 rebase (temporary — delete after the wave)
 # push trigger + config file.
 #
 # Verification mirrors the local rebase executors exactly:
-#   - byte-identity of the src/ delta vs the reviewed old head
-#     (except the shared generated file, union-checked separately)
+#   - identity of the src/ DELTA (added/removed lines) vs the reviewed
+#     old head (v2.2, 2026-11-29: the old full-content hash failed run
+#     46279811804 — main (#130) legitimately changed AppShell.tsx too,
+#     so a clean auto-merge differs in content while preserving every
+#     changed line; the shared generated file is union-checked separately)
 #   - §6.23 strict-union totals by script row-sum (resolve_totals.py)
 #   - full `npm run check` + contracts + bundle + ratelimits + faults
 #   - push only with --force-with-lease after confirming the remote head
@@ -72,11 +75,14 @@ jobs:
           git show "$OLD_HEAD:docs/REFERENCE-TESTING.md" > /tmp/testing-branch.md
           echo "fork point: $FORK"
           delta_hash() {
-            # database.generated.ts is a shared generated file: main and the
-            # branch may both add RPC types to it, so its content legitimately
-            # differs after a clean merge. It is excluded from the content
-            # hash and checked separately by a union test in the Verify step.
-            git diff --name-only "$1" "$2" -- src/ | sed '/^src\/types\/database.generated.ts$/d' | sort | while read -r f; do git show "$2:$f" 2>/dev/null || true; done | sha256sum | cut -d' ' -f1
+            # Hash the branch's src/ code CHANGES (added/removed lines),
+            # not the full file contents: main may legitimately change
+            # the same file (e.g. #130 added an admin button to
+            # AppShell.tsx while #132 changed its bell badge) — a clean
+            # auto-merge then differs in content while preserving every
+            # changed line. database.generated.ts is excluded here (its
+            # content is a union) and checked separately in Verify.
+            git diff --name-only "$1" "$2" -- src/ | sed '/^src\/types\/database.generated.ts$/d' | sort | while read -r f; do git diff --no-color "$1" "$2" -- "$f"; done | grep -E '^[+-]' | grep -vE '^(---|\+\+\+)' | sort | sha256sum | cut -d' ' -f1
           }
           echo "OLD_HASH=$(delta_hash "$FORK" "$OLD_HEAD")" >> "$GITHUB_ENV"
           git diff --stat "$FORK" "$OLD_HEAD" | tail -2
@@ -115,14 +121,15 @@ jobs:
           NEW_HEAD="$(git rev-parse HEAD)"
           echo "NEW_HEAD=$NEW_HEAD" >> "$GITHUB_ENV"
           delta_hash() {
-            # See the Save step: database.generated.ts is excluded here and
-            # union-checked below.
-            git diff --name-only "$1" "$2" -- src/ | sed '/^src\/types\/database.generated.ts$/d' | sort | while read -r f; do git show "$2:$f" 2>/dev/null || true; done | sha256sum | cut -d' ' -f1
+            # Same delta_hash as above — the function is re-declared because
+            # each step runs in a fresh shell. Compares changed lines, not
+            # file contents (see the Save step).
+            git diff --name-only "$1" "$2" -- src/ | sed '/^src\/types\/database.generated.ts$/d' | sort | while read -r f; do git diff --no-color "$1" "$2" -- "$f"; done | grep -E '^[+-]' | grep -vE '^(---|\+\+\+)' | sort | sha256sum | cut -d' ' -f1
           }
           NEW_HASH="$(delta_hash origin/main HEAD)"
           echo "old src/ hash: $OLD_HASH"
           echo "new src/ hash: $NEW_HASH"
-          test "$OLD_HASH" = "$NEW_HASH" || { echo "BYTE-IDENTITY FAILED"; exit 1; }
+          test "$OLD_HASH" = "$NEW_HASH" || { echo "SRC-DELTA MISMATCH (rebase altered the branch's code changes)"; exit 1; }
           # Union check for the shared generated file: every line the branch
           # added to it (vs the fork) and every line main added to it must
           # survive in the rebased copy — a clean merge is a union, not a loss.
