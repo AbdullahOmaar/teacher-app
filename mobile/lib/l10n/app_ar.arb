@@ -125,6 +125,7 @@
   "atrisk_api_wa_absence": "بنطمن على {name}: غاب عن {sessions} متتالية في مجموعة {group}، وحابين نتأكد إن مفيش مشكلة وإننا نقدر نساعد بأي شكل.",
   "atrisk_api_wa_overdue": "بنذكّركم إن على {name} اشتراكاً متأخراً ({span}) بمبلغ {amount} — شاكرين تعاونكم في السداد في أقرب وقت ممكن.",
   "atrisk_api_wa_closing": "شكراً لمتابعتكم، ويسعدنا دايماً تواصلكم معانا.",
+  "atrisk_wa_open_failed_toast": "تعذّر فتح واتساب — جرّب تاني",
   "attendance_date_separator": "، ",
   "attendance_session_restored": "تم استرجاع الحصة",
   "attendance_session_cancelled_toast": "تم إلغاء الحصة",
@@ -2882,6 +2883,9 @@
   },
   "@atrisk_api_wa_closing": {
     "description": "مصدر الويب: atrisk.apiWaClosing"
+  },
+  "@atrisk_wa_open_failed_toast": {
+    "description": "توست فشل فتح رابط واتساب الخارجي (F2-T6 — بلا مقابل في الويب؛ الرابط في الويب <a> مباشر)"
   },
   "@attendance_date_separator": {
     "description": "مصدر الويب: attendance.dateSeparator"
