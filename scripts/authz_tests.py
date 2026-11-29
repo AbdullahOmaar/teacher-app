@@ -5252,6 +5252,174 @@ def main():
                       left89 and int(left89[0]["p"]) == 0
                       and int(left89[0]["s"]) == 0
                       and int(left89[0]["i"]) == 0, f"got {left89}")
+
+        # ---------- DISCOUNT GUARD (0092 — MR-D43) ----------
+        # ⚠️ المهاجرة 0092 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الديمو/الإنتاج** بقاعدة تجميد الفيز: التطبيق عند بوابة تجميد
+        # فيز 2 + QA فقط. القسم يفحص وجود التريجرين أولاً: إن غاب أحدهما
+        # يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
+        # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: خصم 400 على فاتورة 300 كان يُقبل (إجمالي −100 و«مسددة»
+        # كاذبة) — الآن أي كتابة بند تُنزّل إجمالي فاتورة تحت صفر تُرفض
+        # خادمياً بالرسالة العربية، وبند خصم بمبلغ موجب (خصم سالب
+        # القيمة) يُرفض صراحة، والخصم المساوي للإجمالي (إعفاء كامل)
+        # يمر، والفحص مؤجل لنهاية المعاملة فيقيّم الحالة النهائية.
+        print("DISCOUNT GUARD (0092):")
+        probe92 = sql(ref, "select count(*) as c from pg_trigger "
+                           "where tgname in "
+                           "('trg_invoice_lines_write_guard', "
+                           "'trg_invoice_lines_total_not_negative')")
+        if not probe92 or int(probe92[0]["c"]) < 2:
+            print("  SKIP 0092 live section — migration 0092 is written but NOT "
+                  "applied (phase-freeze rule: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            inv92 = None
+            stu92 = None
+            grp92 = None
+            try:
+                # فيتشرز: مجموعة + طالب + فاتورة إجماليها 300 (سطر أساس).
+                grp92 = sql(ref, "insert into groups (teacher_id, name, "
+                                 "start_time) values "
+                                 f"('{demo_teacher}', 'authz-0092', '10:00') "
+                                 "returning id")[0]["id"]
+                stu92 = sql(ref, "insert into students (teacher_id, name) "
+                                 f"values ('{demo_teacher}', 'authz-0092') "
+                                 "returning id")[0]["id"]
+                inv92 = sql(ref, "insert into invoices (teacher_id, "
+                                 "student_id, group_id, period_month) values "
+                                 f"('{demo_teacher}', '{stu92}', '{grp92}', "
+                                 "'2099-05-01') returning id")[0]["id"]
+                sql(ref, "insert into invoice_lines (teacher_id, invoice_id, "
+                         "line_type, description, amount) values "
+                         f"('{demo_teacher}', '{inv92}', 'base', "
+                         "'authz-0092', 300)")
+                # (1) خصم 400 على فاتورة 300 → رفض بالرسالة العربية،
+                # ولا صف يُدرج والإجمالي يبقى 300 (حالة رفعت/المراجعة).
+                try:
+                    sql(ref, "insert into invoice_lines (teacher_id, "
+                             "invoice_id, line_type, description, amount) "
+                             f"values ('{demo_teacher}', '{inv92}', "
+                             "'discount', 'authz-0092-over', -400)")
+                    over_rejected = False
+                    over_detail = "insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    over_rejected = "الخصم أكبر من إجمالي الفاتورة" in str(e)
+                    over_detail = str(e)[-160:]
+                check("0092 over-total discount (400 on 300) is rejected "
+                      "server-side", over_rejected, over_detail)
+                left92 = sql(ref, "select count(*) as c, "
+                                  "coalesce(sum(amount), 0) as total "
+                                  "from invoice_lines "
+                                  f"where invoice_id = '{inv92}' "
+                                  "and line_type = 'discount'")
+                tot92 = sql(ref, "select total from invoice_balances "
+                                 f"where invoice_id = '{inv92}'")
+                check("0092 rejected discount inserts no row, total stays 300",
+                      left92 and int(left92[0]["c"]) == 0
+                      and tot92 and float(tot92[0]["total"]) == 300,
+                      f"got lines={left92} view={tot92}")
+                # (2) بند خصم بمبلغ موجب = خصم سالب القيمة → رفض صريح.
+                try:
+                    sql(ref, "insert into invoice_lines (teacher_id, "
+                             "invoice_id, line_type, description, amount) "
+                             f"values ('{demo_teacher}', '{inv92}', "
+                             "'discount', 'authz-0092-neg', 50)")
+                    neg_rejected = False
+                    neg_detail = "insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    neg_rejected = "قيمة الخصم لا يمكن أن تكون سالبة" in str(e)
+                    neg_detail = str(e)[-160:]
+                check("0092 positive discount line (negative discount) is "
+                      "rejected explicitly", neg_rejected, neg_detail)
+                # (3) خصم صالح 100 → يمر والإجمالي 200 (ضابط).
+                sql(ref, "insert into invoice_lines (teacher_id, invoice_id, "
+                         "line_type, description, amount) values "
+                         f"('{demo_teacher}', '{inv92}', 'discount', "
+                         "'authz-0092-ok', -100)")
+                tot92b = sql(ref, "select total from invoice_balances "
+                                  f"where invoice_id = '{inv92}'")
+                check("0092 valid discount (100 on 300) is allowed — total 200",
+                      tot92b and float(tot92b[0]["total"]) == 200,
+                      f"got {tot92b}")
+                # (4) خصم 200 إضافي = الإجمالي صفر تماماً → يمر (إعفاء
+                # كامل مشروع — الرفض للسالب فقط).
+                sql(ref, "insert into invoice_lines (teacher_id, invoice_id, "
+                         "line_type, description, amount) values "
+                         f"('{demo_teacher}', '{inv92}', 'discount', "
+                         "'authz-0092-waive', -200)")
+                tot92c = sql(ref, "select total from invoice_balances "
+                                  f"where invoice_id = '{inv92}'")
+                check("0092 discount equal to the total (waiver to zero) "
+                      "is allowed",
+                      tot92c and float(tot92c[0]["total"]) == 0,
+                      f"got {tot92c}")
+                # (5) جنيه واحد بعد الصفر → يُرفض والإجمالي لا ينزل
+                # تحت صفر أبداً.
+                try:
+                    sql(ref, "insert into invoice_lines (teacher_id, "
+                             "invoice_id, line_type, description, amount) "
+                             f"values ('{demo_teacher}', '{inv92}', "
+                             "'discount', 'authz-0092-past', -1)")
+                    past_rejected = False
+                    past_detail = "insert unexpectedly succeeded"
+                except RuntimeError as e:
+                    past_rejected = "الخصم أكبر من إجمالي الفاتورة" in str(e)
+                    past_detail = str(e)[-160:]
+                tot92d = sql(ref, "select total from invoice_balances "
+                                  f"where invoice_id = '{inv92}'")
+                check("0092 one pound past zero is rejected, total never "
+                      "negative",
+                      past_rejected and tot92d
+                      and float(tot92d[0]["total"]) == 0,
+                      f"rejected={past_rejected} ({past_detail}) view={tot92d}")
+                # (6) مسار التعديل: تصغير البند الأساسي تحت الخصومات
+                # القائمة (300 ← 50 مع خصومات −300) → يُرفض.
+                try:
+                    sql(ref, "update invoice_lines set amount = 50 "
+                             f"where invoice_id = '{inv92}' "
+                             "and line_type = 'base'")
+                    upd_rejected = False
+                    upd_detail = "update unexpectedly succeeded"
+                except RuntimeError as e:
+                    upd_rejected = "الخصم أكبر من إجمالي الفاتورة" in str(e)
+                    upd_detail = str(e)[-160:]
+                check("0092 shrinking the base below existing discounts "
+                      "via UPDATE is rejected", upd_rejected, upd_detail)
+                # (7) مسار الحذف: حذف البند الأساسي وحده تاركاً الخصومات
+                # → يُرفض والبند يبقى.
+                try:
+                    sql(ref, "delete from invoice_lines "
+                             f"where invoice_id = '{inv92}' "
+                             "and line_type = 'base'")
+                    del_rejected = False
+                    del_detail = "delete unexpectedly succeeded"
+                except RuntimeError as e:
+                    del_rejected = "الخصم أكبر من إجمالي الفاتورة" in str(e)
+                    del_detail = str(e)[-160:]
+                base92 = sql(ref, "select count(*) as c from invoice_lines "
+                                  f"where invoice_id = '{inv92}' "
+                                  "and line_type = 'base'")
+                check("0092 deleting the base line alone is rejected",
+                      del_rejected and base92 and int(base92[0]["c"]) == 1,
+                      f"rejected={del_rejected} ({del_detail}) base={base92}")
+            finally:
+                if inv92:
+                    sql(ref, "delete from invoice_lines "
+                             f"where invoice_id = '{inv92}'")
+                    sql(ref, "delete from invoices "
+                             f"where id = '{inv92}'")
+                if stu92:
+                    sql(ref, "delete from students "
+                             f"where id = '{stu92}'")
+                if grp92:
+                    sql(ref, "delete from groups "
+                             f"where id = '{grp92}'")
+                left92f = sql(ref, "select count(*) as c from students "
+                                   "where name = 'authz-0092'")
+                check("0092 fixtures cleaned",
+                      left92f and int(left92f[0]["c"]) == 0,
+                      f"got {left92f}")
         # ---------- SEC-L3 (3A-383 — فرض نوع/حجم إثبات الدفع خادمياً) ----------
         # الـ bucket نفسه (0005) يفرض 5MB + jpeg/png/webp على الخادم فوق
         # سياسة الرفع؛ هذه الفحوص تثبت الفرض حياً: نوع خاطئ وحجم زائد

@@ -196,6 +196,8 @@ export const invoices = {
   apiErrorPaymentAmount: 'مبلغ الدفعة لازم يكون أكبر من صفر',
   apiErrorPaymentDateFuture: 'تاريخ الدفعة مش ممكن يكون في المستقبل — اختار تاريخ النهاردة أو قبله',
   apiErrorPaymentExceedsBalance: 'مبلغ الدفعة أكبر من المتبقي على الفاتورة (المتبقي {balance} ج)',
+  apiErrorDiscountExceedsTotal: 'الخصم أكبر من إجمالي الفاتورة',
+  apiErrorDiscountNegative: 'قيمة الخصم لا يمكن أن تكون سالبة',
   apiReceiptLabel: 'إيصال {receiptNo}',
   apiErrorAdjustmentReason: 'سبب التسوية إلزامي',
   apiAdjustmentDesc: 'تسوية حصة {date}',

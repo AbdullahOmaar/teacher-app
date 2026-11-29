@@ -23,6 +23,13 @@ describe('friendlyDbError — ترجمة أخطاء قاعدة البيانات 
     expect(friendlyDbError(raw, 'احتياطي')).toBe(raw)
   })
 
+  it('رفع حارس الخصم الخادمي (0092) يصل كرسالة القاموس المصممة نفسها', () => {
+    const over = friendlyDbError(new Error('الخصم أكبر من إجمالي الفاتورة'), 'احتياطي')
+    expect(over.message).toBe(t('invoices.apiErrorDiscountExceedsTotal'))
+    const negative = friendlyDbError(new Error('قيمة الخصم لا يمكن أن تكون سالبة'), 'احتياطي')
+    expect(negative.message).toBe(t('invoices.apiErrorDiscountNegative'))
+  })
+
   it('قيمة غير Error (فشل شبكة خام من العميل) تسقط للاحتياطي الموثق', () => {
     expect(friendlyDbError('socket hangup', 'تعذر الاتصال بقاعدة البيانات').message).toBe(
       'تعذر الاتصال بقاعدة البيانات',

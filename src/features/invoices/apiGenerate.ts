@@ -25,7 +25,7 @@ import { periodYm } from './apiHelpers'
 export interface IssueOptions {
   /** أول يوم في الشهر المطلوب 'YYYY-MM-01' */
   periodMonth: string
-  /** خصم عام اختياري لكل فاتورة (ج) — يُقصّ عند قيمة البند الأساسي */
+  /** خصم عام اختياري لكل فاتورة (ج) — لا يتجاوز قيمة البند الأساسي لأي فاتورة (MR-D43) */
   discount: number
   discountNote: string | null
   /** عند التوليد من ملف طالب: يقتصر على هذا الطالب */
@@ -92,15 +92,31 @@ export function baseChargeFor(input: BaseChargeInput): BaseCharge {
   }
 }
 
-/** مبلغ الخصم الفعلي: لا يتجاوز قيمة البند الأساسي أبداً ولا ينزل تحت صفر */
-export function clampedDiscount(discount: number, baseAmount: number): number {
-  return Math.min(discount, Math.max(baseAmount, 0))
+/**
+ * خطأ خصم الإصدار (MR-D43 — نمط paymentInputError): خصم سالب القيمة
+ * مرفوض صراحة لا مُبتلع بصمت (Zain P6-2)، وخصم أكبر من البند الأساسي
+ * لفاتورة ما مرفوض بنفس رسالة الحارس الخادمي (0092) — قبل أي كتابة.
+ * كان السلوك القديم قصًّا صامتاً (clampedDiscount): خصم 400 على فاتورة
+ * 300 صار 300 بصمت فخرجت الفاتورة صفراً «ومسددة» بلا أي دفعة.
+ * المساواة للأساس مسموحة (إعفاء كامل = إجمالي صفر، لا سالب).
+ */
+export function discountInputError(discount: number, baseAmount?: number): string | null {
+  if (discount < 0) return t('invoices.apiErrorDiscountNegative')
+  if (baseAmount !== undefined && discount > baseAmount) {
+    return t('invoices.apiErrorDiscountExceedsTotal')
+  }
+  return null
 }
 
 export async function generateInvoices(
   teacherId: string,
   opts: IssueOptions,
 ): Promise<IssueResult> {
+  // حارس الخصم السالب أولاً (MR-D43): قبل أي قراءة أو كتابة — خصم
+  // سالب القيمة خطأ صريح برسالة عربية، لا يُبتلع بصمت أبداً.
+  const discountError = discountInputError(opts.discount)
+  if (discountError) throw new Error(discountError)
+
   const period = monthStartStr(opts.periodMonth)
   const periodEnd = monthEndStr(period)
   const ym = periodYm(period)
@@ -250,17 +266,19 @@ export async function generateInvoices(
     const lines: PlannedLine[] = [
       { line_type: 'base', description: baseDesc, amount: baseAmount, reason: null },
     ]
-    // الخصم العام (المرجع §5.1): بند سالب لا يتجاوز قيمة البند الأساسي أبداً
+    // الخصم العام (المرجع §5.1 + MR-D43): بند سالب لا يتجاوز قيمة
+    // البند الأساسي لهذه الفاتورة أبداً — تجاوزُه يرفض الإصدار كله
+    // برسالة «الخصم أكبر من إجمالي الفاتورة» أثناء التخطيط (قبل أي
+    // كتابة)، لا قصًّا صامتاً يُصفّر الفاتورة ويعلّمها مسددة.
     if (opts.discount > 0) {
-      const discAmt = clampedDiscount(opts.discount, baseAmount)
-      if (discAmt > 0) {
-        lines.push({
-          line_type: 'discount',
-          description: t('invoices.apiDiscountDesc', { note: opts.discountNote?.trim() ? opts.discountNote.trim() : t('invoices.apiDiscountFallback') }),
-          amount: -discAmt,
-          reason: opts.discountNote?.trim() ? opts.discountNote.trim() : null,
-        })
-      }
+      const lineError = discountInputError(opts.discount, baseAmount)
+      if (lineError) throw new Error(lineError)
+      lines.push({
+        line_type: 'discount',
+        description: t('invoices.apiDiscountDesc', { note: opts.discountNote?.trim() ? opts.discountNote.trim() : t('invoices.apiDiscountFallback') }),
+        amount: -opts.discount,
+        reason: opts.discountNote?.trim() ? opts.discountNote.trim() : null,
+      })
     }
     planned.push({ studentId: e.student_id, groupId: e.group_id, lines })
   }

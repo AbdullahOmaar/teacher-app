@@ -4,7 +4,7 @@ import {
   baseChargeFor,
   buildReceiptMessage,
   calendarSessionsInMonth,
-  clampedDiscount,
+  discountInputError,
   DEFAULT_WA_TEMPLATE,
   filterInvoiceList,
   INVOICE_MONTH_ALL,
@@ -92,12 +92,19 @@ describe('baseChargeFor — البند الأساسي للأنظمة الأرب�
   })
 })
 
-describe('clampedDiscount — قصّ الخصم عند البند الأساسي', () => {
-  it('خصم أصغر يمر كما هو، وأكبر يُقصّ، وسالب الأساس = صفر', () => {
-    expect(clampedDiscount(100, 300)).toBe(100)
-    expect(clampedDiscount(500, 300)).toBe(300)
-    expect(clampedDiscount(100, 0)).toBe(0)
-    expect(clampedDiscount(100, -50)).toBe(0)
+describe('discountInputError — حارس خصم الإصدار (MR-D43)', () => {
+  it('خصم سالب القيمة مرفوض صراحة برسالة عربية — لا يُبتلع بصمت', () => {
+    expect(discountInputError(-50)).toBe('قيمة الخصم لا يمكن أن تكون سالبة')
+    expect(discountInputError(-50, 300)).toBe('قيمة الخصم لا يمكن أن تكون سالبة')
+  })
+  it('خصم أكبر من البند الأساسي مرفوض برسالة الحارس، والمساوي له مسموح (إعفاء كامل)', () => {
+    expect(discountInputError(400, 300)).toBe('الخصم أكبر من إجمالي الفاتورة')
+    expect(discountInputError(300, 300)).toBeNull()
+  })
+  it('خصم صالح أو غائب يمر بلا خطأ', () => {
+    expect(discountInputError(100, 300)).toBeNull()
+    expect(discountInputError(0, 300)).toBeNull()
+    expect(discountInputError(100)).toBeNull()
   })
 })
 
