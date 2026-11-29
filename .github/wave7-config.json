@@ -1,6 +1,6 @@
 {
-  "pr_number": 132,
-  "branch": "fix/bell-badge-count-1129",
-  "old_head": "26bce8c0275c98f8b422b219128c97d6d82252bc",
-  "base_sha": "7f0795db3e5a17527eeda40673820444c3865025"
+  "pr_number": 148,
+  "branch": "feat/activation-gate-1129",
+  "old_head": "ac0963d18018576bdd7783e777cc126998ec95e5",
+  "base_sha": "628f83edbab336f6079de9d8b75bff9c177dcb3a"
 }
