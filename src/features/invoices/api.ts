@@ -50,7 +50,7 @@ export {
 export {
   calendarSessionsInMonth,
   baseChargeFor,
-  clampedDiscount,
+  discountInputError,
   generateInvoices,
   type IssueOptions,
   type IssueResult,

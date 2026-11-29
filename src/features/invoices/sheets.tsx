@@ -26,6 +26,7 @@ import {
   receiptWaUrl,
   newIdempotencyKey,
   paymentInputError,
+  discountInputError,
   type InvoiceListItem,
   type IssueResult,
 } from './api'
@@ -61,6 +62,7 @@ export function IssueInvoicesSheet({
   const [month, setMonth] = useState(() => todayStr().slice(0, 7))
   const [discount, setDiscount] = useState('')
   const [note, setNote] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
   const [result, setResult] = useState<IssueResult | null>(null)
   const issue = useIssueInvoices(teacherId)
   // حارس الإرسال المزدوج (MR-D33 — نفس نمط PaySheet في MR-D12):
@@ -125,11 +127,23 @@ export function IssueInvoicesSheet({
           onSubmit={(e) => {
             e.preventDefault()
             if (submittingRef.current || issue.isPending) return
+            // حارس الخصم قبل الإرسال (MR-D43): قيمة سالبة تُرفض هنا
+            // برسالة صريحة في مكانها — كانت Math.max تبتلعها بصمت
+            // فتختفي بلا أي أثر (Zain P6-2). تجاوز الخصم لقيمة فاتورة
+            // ما يرفضه generateInvoices نفسه قبل أي كتابة ويظهر هنا
+            // كخطأ إصدار بنفس الرسالة.
+            const parsedDiscount = parseFloat(discount) || 0
+            const discountError = discountInputError(parsedDiscount)
+            if (discountError) {
+              setFormError(discountError)
+              return
+            }
+            setFormError(null)
             submittingRef.current = true
             issue.mutate(
               {
                 periodMonth: `${month}-01`,
-                discount: Math.max(0, parseFloat(discount) || 0),
+                discount: parsedDiscount,
                 discountNote: note.trim() ? note.trim() : null,
                 studentId,
               },
@@ -158,7 +172,10 @@ export function IssueInvoicesSheet({
               inputMode="decimal"
               placeholder="0"
               value={discount}
-              onChange={(e) => setDiscount(e.target.value)}
+              onChange={(e) => {
+                setDiscount(e.target.value)
+                setFormError(null)
+              }}
             />
           </Field>
           <Field label={t('invoices.sheetDiscountReasonLabel')}>
@@ -174,6 +191,7 @@ export function IssueInvoicesSheet({
               : t('invoices.sheetIssueHintAll')}{' '}
             {t('invoices.sheetIssueHintAttended')}
           </p>
+          {formError && <FormError message={formError} />}
           {issue.isError && <FormError message={errText(issue.error)} />}
         </form>
       )}

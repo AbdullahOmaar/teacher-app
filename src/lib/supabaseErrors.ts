@@ -17,6 +17,16 @@ export function friendlyDbError(error: unknown, fallback: string, fkMessage?: st
   if (/limit_reached:max_students/i.test(message)) {
     return new Error(t('settings.usageLimitStudentsReached'))
   }
+  // حارس الخصم الخادمي (0092 — MR-D43): رسالتا الرفع من تريجري
+  // invoice_lines نصّهما هو نصّا مفتاحي القاموس نفسيهما بالتصميم،
+  // فتُطابَق الرسالة بقيمة المفتاح وتُعاد كمفتاح — تصل الرسالة
+  // المصممة من أي مسار كتابة (إصدار/تسوية/استعادة) بلا تغيير.
+  if (message.includes(t('invoices.apiErrorDiscountExceedsTotal'))) {
+    return new Error(t('invoices.apiErrorDiscountExceedsTotal'))
+  }
+  if (message.includes(t('invoices.apiErrorDiscountNegative'))) {
+    return new Error(t('invoices.apiErrorDiscountNegative'))
+  }
   if (code === '23503' || /foreign key|violates foreign key/i.test(message)) {
     return new Error(fkMessage ?? t('common.deleteBlockedByLinks'))
   }
