@@ -117,6 +117,13 @@ function MonthBarRow({
  * الإغلاقات السابقة — اختير قسماً داخل شاشة الفلوس لا شاشة مستقلة لأن
  * التنقل السفلي ثابت بخمس وجهات والإغلاق امتداد طبيعي لسياق الفلوس،
  * ومالك فقط كسائر المالية.
+ *
+ * تابات المحتوى الشهري (3A-949 بند 5 — الصفحة كانت طويلة): «الأرباح»
+ * (مؤشرات الشهر + نسبة السنتر + آخر 6 شهور) و«المصروفات» (مصروفات
+ * الشهر + القوالب الثابتة)، بنمط تابات التطبيق المقسّمة نفسه
+ * (role=tablist كما في شاشة الدخول). أقسام اليوم (تدقيق اليوم/
+ * الإغلاق اليومي/دفتر السنتر) تبقى فوق التابات: إيقاعها يومي
+ * مستقل عن تنقّل الشهور والتابات معاً.
  */
 export function MoneyPage() {
   const qc = useQueryClient()
@@ -132,6 +139,9 @@ export function MoneyPage() {
   const [recurringSheet, setRecurringSheet] = useState<
     { mode: 'create' } | { mode: 'edit'; template: RecurringExpenseRow } | null
   >(null)
+  // تابات المحتوى الشهري (3A-949 بند 5): «الأرباح» افتراضياً لأنها
+  // ملخص الصفحة، و«المصروفات» لقائمتها وقوالبها
+  const [tab, setTab] = useState<'profits' | 'expenses'>('profits')
   const toast = useToast()
 
   const profitQ = useMonthlyProfit(teacherId, isOwner)
@@ -264,6 +274,36 @@ export function MoneyPage() {
         </div>
       )}
 
+      {/* شريط التابات (3A-949 بند 5): نمط التاب المقسّم نفسه في
+          شاشة الدخول/البروفايل — زرّان بعرض متساوٍ وتسمية واحدة
+          قصيرة فلا التفاف عند 375px */}
+      <div className="lg:col-span-2 min-w-0">
+        <div className="flex bg-soft rounded-xl p-1 mb-3" role="tablist" aria-label={t('money.tabsLabel')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'profits'}
+            onClick={() => setTab('profits')}
+            className={`flex-1 min-h-[48px] rounded-xl border-0 cursor-pointer font-bold text-[15px] ${
+              tab === 'profits' ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
+            }`}
+          >
+            {t('money.tabProfits')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'expenses'}
+            onClick={() => setTab('expenses')}
+            className={`flex-1 min-h-[48px] rounded-xl border-0 cursor-pointer font-bold text-[15px] ${
+              tab === 'expenses' ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
+            }`}
+          >
+            {t('money.tabExpenses')}
+          </button>
+        </div>
+      </div>
+
       {pending ? (
         <div className="lg:col-span-2 min-w-0">
           <LoadingState label={t('money.loading')} />
@@ -282,6 +322,8 @@ export function MoneyPage() {
         </div>
       ) : (
         <>
+          {tab === 'profits' && (
+          <>
           {/* ملخص الفترة — من view ‏monthly_profit حرفياً */}
           <div className="grid grid-cols-3 gap-2 mb-3 rise-in lg:col-start-1 min-w-0" style={{ animationDelay: '0ms' }}>
             <Kpi value={formatMoney(summary.collected)} label={t('money.kpiCollected')} valueClass="text-ok-text" />
@@ -329,6 +371,11 @@ export function MoneyPage() {
           </Card>
           </div>
 
+          </>
+          )}
+
+          {tab === 'expenses' && (
+          <>
           {/* مصروفات الشهر المختار — العمود الرئيسي */}
           <div className="lg:col-start-1 min-w-0">
           <div className="flex items-center justify-between gap-2 mt-4 mb-2">
@@ -496,6 +543,8 @@ export function MoneyPage() {
             {t('money.recurringNote')}
           </p>
           </div>
+          </>
+          )}
         </>
       )}
 
