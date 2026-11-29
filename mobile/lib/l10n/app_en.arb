@@ -100,7 +100,6 @@
   "assistant_err_conflict": "This proposal can no longer be executed (it expired or was stopped).",
   "assistant_err_disabled": "The assistant is currently disabled by the platform.",
   "assistant_err_forbidden": "You do not have permission for this action.",
-  "assistant_err_network": "Could not reach the server — check your connection and try again.",
   "assistant_err_no_key": "You have not added a provider key yet — add one from Settings so the assistant can work.",
   "assistant_err_provider": "The provider did not respond correctly — make sure the key is valid and try again.",
   "assistant_err_service": "The assistant service is having a problem on our side right now — try again in a bit.",
