@@ -242,6 +242,12 @@ class FakeExamsRepository implements ExamsRepository {
           points: 5,
           options: ['٣', '٤', '٥'],
         ),
+        ExamPresentationQuestion(
+          id: 'q-2',
+          text: 'ما ناتج ٣ × ٣؟',
+          points: 5,
+          options: ['٦', '٩', '١٢'],
+        ),
       ],
     );
   }

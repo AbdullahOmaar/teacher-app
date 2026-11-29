@@ -33,6 +33,40 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
       l10n.settings_settings_api_digest_time_invalid,
     'settings_settings_api_print_font_invalid' =>
       l10n.settings_settings_api_print_font_invalid,
+    // البوابات والامتحانات (F2-T5a/F2-T5b — عقود v2.1 §8-5): كل خطأ
+    // عمل يُعرض بمفتاحه لا بالاحتياطي العام.
+    'portal_account_password_problem' =>
+        l10n.portal_account_password_problem,
+    'portal_login_error' => l10n.portal_login_error,
+    'portal_claim_error' => l10n.portal_claim_error,
+    'portal_change_password_error' => l10n.portal_change_password_error,
+    'portal_link_invalid_error' => l10n.portal_link_invalid_error,
+    'portal_no_guardian_phone_error' => l10n.portal_no_guardian_phone_error,
+    'portal_proof_error_section_disabled' =>
+      l10n.portal_proof_error_section_disabled,
+    'portal_proof_error_too_many' => l10n.portal_proof_error_too_many,
+    'portal_proof_error_invalid_amount' =>
+      l10n.portal_proof_error_invalid_amount,
+    'portal_proof_error_invalid_method' =>
+      l10n.portal_proof_error_invalid_method,
+    'portal_proof_error_invalid_file_type' =>
+      l10n.portal_proof_error_invalid_file_type,
+    'portal_proof_error_too_large' => l10n.portal_proof_error_too_large,
+    'portal_proof_error_upload_failed' =>
+      l10n.portal_proof_error_upload_failed,
+    'portal_proof_error_generic' => l10n.portal_proof_error_generic,
+    'exam_error_invalid' => l10n.exam_error_invalid,
+    'exam_error_not_published' => l10n.exam_error_not_published,
+    'exam_error_not_started' => l10n.exam_error_not_started,
+    'exam_error_window_closed' => l10n.exam_error_window_closed,
+    'exam_error_too_many_attempts' => l10n.exam_error_too_many_attempts,
+    'exam_error_code_not_found' => l10n.exam_error_code_not_found,
+    'exam_error_not_in_group' => l10n.exam_error_not_in_group,
+    'exam_error_paused' => l10n.exam_error_paused,
+    'exam_error_attempt_limit' => l10n.exam_error_attempt_limit,
+    'exam_error_no_questions' => l10n.exam_error_no_questions,
+    'exam_error_time_expired' => l10n.exam_error_time_expired,
+    'exam_error_generic' => l10n.exam_error_generic,
     _ => l10n.common_unexpected_error,
   };
 }

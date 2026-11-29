@@ -1,0 +1,249 @@
+// اختبارات دخان شاشات F2-T5b (الخط ب) — وضع البوابات + أداء الامتحان.
+// كلها على الـFake Repos بنفس واجهات العقود، وبلا أي خادم.
+// ملاحظة: المؤقّت الدوري في شاشة الأداء يمنع pumpAndSettle —
+// الضخ هنا بمُدد صريحة فقط.
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mister/core/data/providers.dart';
+import 'package:mister/features/auth/data/app_lock_service.dart';
+import 'package:mister/core/theme/app_theme.dart';
+import 'package:mister/features/portal/data/fake_exams_repository.dart';
+import 'package:mister/features/portal/data/fake_portal_auth_service.dart';
+import 'package:mister/features/portal/data/fake_portal_repository.dart';
+import 'package:mister/features/portal/data/portal_auth_service.dart';
+import 'package:mister/features/portal/domain/models/portal.dart';
+import 'package:mister/features/portal/ui/exam_view.dart';
+import 'package:mister/features/portal/ui/portal_mode_view.dart';
+import 'package:mister/l10n/app_localizations.dart';
+
+class _MemoryStore implements SecureKeyValueStore {
+  final Map<String, String> values = {};
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
+List<Override> _portalOverrides({_MemoryStore? store}) => [
+      portalAuthServiceProvider.overrideWithValue(FakePortalAuthService()),
+      portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
+      examsRepositoryProvider.overrideWithValue(FakeExamsRepository()),
+      portalSessionStoreProvider.overrideWithValue(
+        PortalSessionStore(store ?? _MemoryStore()),
+      ),
+    ];
+
+Widget _harness(Widget child, {List<Override>? overrides}) {
+  return ProviderScope(
+    overrides: overrides ?? _portalOverrides(),
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: AppTheme.light(),
+      home: Scaffold(body: child),
+    ),
+  );
+}
+
+void _phoneSize(WidgetTester tester) {
+  tester.view.physicalSize = const Size(375, 812);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+}
+
+/// ضخ حتى تستقر نداءات الـFake (250ms لكل نداء).
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('رابط ولي أمر كامل يعرض النظرة + بطاقة تعيين كلمة السر',
+      (tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      _harness(
+        const PortalModeView(
+          role: PortalAccountRole.guardian,
+          studentId: 'st-1',
+          rawToken: 'fake-token',
+        ),
+      ),
+    );
+    await _settle(tester);
+    expect(find.text('طالب تجريبي'), findsWidgets);
+    expect(find.text('92%'), findsOneWidget);
+    // الرصيد 300 يظهر مرتين: شارة الموقف المالي + باقي فاتورة نوفمبر.
+    expect(find.text('300'), findsWidgets);
+    // تسمية الشهر داخل سطر تنبيه الفاتورة (نص مركّب — لا Text مستقل).
+    expect(find.textContaining('نوفمبر 2026'), findsOneWidget);
+    expect(find.text('تنبيهات الوصول والمغادرة'), findsOneWidget);
+    expect(find.text('إثبات دفع'), findsOneWidget);
+    expect(find.text('مواعيد الحصص'), findsOneWidget);
+    expect(find.text('آخر الدرجات'), findsOneWidget);
+    expect(find.text('ملاحظات المدرس'), findsOneWidget);
+    expect(find.text('سجل الحضور الأخير'), findsOneWidget);
+    expect(find.text('عيّن كلمة سر لدخولك الجاي'), findsOneWidget);
+    // ملف الإثبات «قريباً» (بألف مقصورة — نص الويب حرفيًا) — بلا image_picker.
+    expect(find.text('قريباً'), findsOneWidget);
+  });
+
+  testWidgets('الدخول بحساب ولي أمر يفتح النظرة مباشرة (طالب واحد)',
+      (tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      _harness(const PortalModeView(role: PortalAccountRole.guardian)),
+    );
+    await _settle(tester);
+    expect(find.text('الدخول بحسابك'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), '01012345678');
+    await tester.enterText(find.byType(TextField).at(1), 'password123');
+    // ضخة قبل الضغط: onChanged يعيد البناء ويفعّل الزر (بلاها الزر
+    // يفضل معطّلاً والضغط لا يفعل شيئًا).
+    await tester.pump();
+    await tester.tap(find.text('دخول'));
+    await _settle(tester);
+    expect(find.text('طالب تجريبي'), findsWidgets);
+    expect(find.text('92%'), findsOneWidget);
+  });
+
+  testWidgets('جلسة محفوظة تفتح النظرة بلا بطاقة دخول', (tester) async {
+    _phoneSize(tester);
+    final store = _MemoryStore();
+    store.values['portal.session.guardian'] = 'fake-portal-session-token';
+    await tester.pumpWidget(
+      _harness(
+        const PortalModeView(role: PortalAccountRole.guardian),
+        overrides: _portalOverrides(store: store),
+      ),
+    );
+    await _settle(tester);
+    expect(find.text('الدخول بحسابك'), findsNothing);
+    expect(find.text('طالب تجريبي'), findsWidgets);
+  });
+
+  testWidgets('رابط ولي أمر بلا معرّف طالب = رسالة رابط غير مكتمل',
+      (tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      _harness(
+        const PortalModeView(
+          role: PortalAccountRole.guardian,
+          rawToken: 'fake-token',
+        ),
+      ),
+    );
+    await _settle(tester);
+    expect(find.text('الرابط غير مكتمل'), findsOneWidget);
+  });
+
+  testWidgets('رابط طالب يعرض نظرة الطالب بأقسامها', (tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      _harness(
+        const PortalModeView(
+          role: PortalAccountRole.student,
+          rawToken: 'fake-token',
+        ),
+      ),
+    );
+    await _settle(tester);
+    expect(find.text('طالب تجريبي'), findsWidgets);
+    expect(find.text('حصصي القادمة'), findsOneWidget);
+    expect(find.text('واجباتي'), findsOneWidget);
+    expect(find.text('درجاتي'), findsOneWidget);
+    expect(find.text('نتائج امتحاناتي الإلكترونية'), findsOneWidget);
+    expect(find.text('مدفوعاتي وحسابي'), findsOneWidget);
+    expect(find.text('1 من 2 حصة'), findsOneWidget);
+  });
+
+  testWidgets('تعيين كلمة سر قصيرة يرفضها التحقق العميل', (tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      _harness(
+        const PortalModeView(
+          role: PortalAccountRole.guardian,
+          studentId: 'st-1',
+          rawToken: 'fake-token',
+        ),
+      ),
+    );
+    await _settle(tester);
+    // بطاقة تعيين كلمة السر أسفل تمرير طويل — أظهرها أولًا وإلا
+    // وقع الضغط خارج نافذة العرض ولم يُرسل النموذج.
+    await tester.ensureVisible(find.byType(TextField).last);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'abc');
+    await tester.pump();
+    await tester.ensureVisible(find.text('تعيين كلمة السر'));
+    await tester.pump();
+    await tester.tap(find.text('تعيين كلمة السر'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.text('كلمة السر لازم تكون من 6 لـ 72 حرف.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('مقدمة الامتحان تعرض العنوان وكود الطالب وزر البدء معطّلاً',
+      (tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      _harness(const ExamView(rawToken: 'fake-exam-token')),
+    );
+    await _settle(tester);
+    expect(find.textContaining('اختبار تجريبي'), findsWidgets);
+    expect(find.text('ابدأ الامتحان'), findsOneWidget);
+    // الزر معطّل والكود فاضي (AppButton = FilledButton داخليًا).
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'ابدأ الامتحان'),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('تدفق الامتحان كاملاً: بدء ← إجابتان ← تسليم ← نتيجة',
+      (tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      _harness(const ExamView(rawToken: 'fake-exam-token')),
+    );
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'T-001');
+    await tester.pump();
+    await tester.tap(find.text('ابدأ الامتحان'));
+    await _settle(tester);
+    expect(find.textContaining('ما ناتج ٢ + ٢؟'), findsOneWidget);
+    expect(find.textContaining('ما ناتج ٣ × ٣؟'), findsOneWidget);
+    await tester.tap(find.text('٤'));
+    await tester.pump();
+    await tester.tap(find.text('٩'));
+    await tester.pump();
+    await tester.tap(find.text('تسليم الامتحان'));
+    await tester.pump();
+    expect(
+      find.text('تسلّم الامتحان دلوقتي؟ مش هتقدر تعدّل إجاباتك بعد التسليم.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('تسليم الامتحان').last);
+    await _settle(tester);
+    expect(find.text('نتيجتك وصلت'), findsOneWidget);
+    expect(find.text('5 من 10'), findsOneWidget);
+    expect(find.text('50%'), findsOneWidget);
+  });
+}
