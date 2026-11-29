@@ -23,7 +23,7 @@ import type { OverrideInput } from './entitlements'
 // ---------------------------------------------------------------------------
 
 /** باقات المنصة الأربع (ثابتة بقيد plans.slug في 0058) */
-export const PLAN_SLUGS = ['trial', 'basic', 'pro', 'pilot'] as const
+export const PLAN_SLUGS = ['trial', 'basic', 'pro', 'pilot', 'free', 'center'] as const
 
 export type PlanSlug = (typeof PLAN_SLUGS)[number]
 
@@ -112,6 +112,7 @@ export const AUDIT_ACTIONS = [
   'account_activated',
   'account_deactivated',
   'subscription_plan_changed',
+  'trial_extended',
   'allowlist_added',
   'allowlist_removed',
   'registration_open_changed',
@@ -177,7 +178,7 @@ function isMissingRelation(error: {
 
 /**
  * تحويل حمولة platform_indicators الخام إلى شكل العميل — مفاتيح
- * الباقات الأربع ثابتة (غياب أي مفتاح = 0)، والإيراد null قسراً.
+ * الباقات الست ثابتة (غياب أي مفتاح = 0)، والإيراد null قسراً.
  */
 export function parsePlatformIndicators(data: unknown): PlatformIndicators {
   const row = (data ?? {}) as Record<string, unknown>
@@ -193,6 +194,8 @@ export function parsePlatformIndicators(data: unknown): PlatformIndicators {
       basic: asCount(byPlan.basic),
       pro: asCount(byPlan.pro),
       pilot: asCount(byPlan.pilot),
+      free: asCount(byPlan.free),
+      center: asCount(byPlan.center),
     },
     expectedRevenue: null,
   }

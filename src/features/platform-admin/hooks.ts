@@ -44,6 +44,14 @@ import {
 } from './devices'
 import { fetchUsageSummary } from './usage'
 import { fetchLastBackupAt } from './systemStatus'
+import {
+  activateTeacher,
+  extendTrial,
+  fetchPlatformDashboard,
+  registerTeacher,
+  type ActivationChoice,
+  type RegisterTeacherInput,
+} from './dashboard'
 
 export const PLATFORM_ADMIN = 'platform-admin'
 
@@ -469,5 +477,52 @@ export function useAuditLog(
     ],
     enabled,
     queryFn: () => fetchAuditLog(input),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// لوحة القيادة + تمديد التجربة (0090 — الدفعة 1 من توسيع الأدمن):
+// التجميعات ترجع null قبل تطبيق المهاجرة فتعرض الصفحة «قريباً»
+// المصممة؛ والتمديد فعل موثّق خادمياً بسطر trial_extended.
+// ---------------------------------------------------------------------------
+
+/** تجميعات لوحة القيادة (0090) — null قبل تطبيق المهاجرة */
+export function usePlatformDashboard(enabled: boolean) {
+  return useQuery({
+    queryKey: [PLATFORM_ADMIN, 'dashboard'],
+    enabled,
+    queryFn: fetchPlatformDashboard,
+  })
+}
+
+/** تمديد فترة تجربة حساب (0090) */
+export function useExtendTrial() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: { teacherId: string; days: number; reason: string }) =>
+      extendTrial(input.teacherId, input.days, input.reason),
+    onSuccess: invalidate,
+  })
+}
+
+/** تفعيل حساب باعتماد + تعيين باقة (3A-956 — فعل واحد موثّق) */
+export function useActivateTeacher() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: {
+      teacherId: string
+      choice: ActivationChoice
+      reason: string
+    }) => activateTeacher(input.teacherId, input.choice, input.reason),
+    onSuccess: invalidate,
+  })
+}
+
+/** تسجيل مدرس جديد من اللوحة (دالة حدّية — الحساب مولود مفعّلاً) */
+export function useRegisterTeacher() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: RegisterTeacherInput) => registerTeacher(input),
+    onSuccess: invalidate,
   })
 }

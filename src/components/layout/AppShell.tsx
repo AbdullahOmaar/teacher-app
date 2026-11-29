@@ -21,6 +21,7 @@ import { Onboarding } from '../../features/auth/Onboarding'
 import { AccountDeletedScreen } from '../../features/auth/AccountDeletedScreen'
 import { useAccountDeletedAt } from '../../hooks/useAccountDeleted'
 import { AttendanceSyncBridge } from '../../features/attendance/SyncBridge'
+import { AdminBarButton } from '../../features/platform-admin/AdminBarButton'
 import { OfflineStrip } from './OfflineStrip'
 import { SideNav } from './SideNav'
 import { InstallButton } from '../InstallButton'
@@ -196,6 +197,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
                   </span>
                 )}
               </button>
+              {/* زر إدارة المنصة (3A-949): يرسم نفسه لأدمن المنصة فقط
+                  بنفس استعلام البوابة، وغائب تماماً لغيرهم */}
+              <AdminBarButton />
               <button
                 onClick={toggle}
                 className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0 text-text"

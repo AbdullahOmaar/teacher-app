@@ -20,7 +20,7 @@ import {
  */
 
 describe('parsePlatformIndicators — تحويل آمن + إيراد null قسراً', () => {
-  it('يحوّل المفاتيح ويوزّع الاشتراكات على الباقات الأربع', () => {
+  it('يحوّل المفاتيح ويوزّع الاشتراكات على الباقات الست', () => {
     const out = parsePlatformIndicators({
       teachers_total: 12,
       teachers_activated: 9,
@@ -36,7 +36,7 @@ describe('parsePlatformIndicators — تحويل آمن + إيراد null قسر
       teachersNew7d: 2,
       teachersNew30d: 5,
       studentsTotal: 340,
-      subscriptionsByPlan: { trial: 10, basic: 1, pro: 1, pilot: 0 },
+      subscriptionsByPlan: { trial: 10, basic: 1, pro: 1, pilot: 0, free: 0, center: 0 },
       expectedRevenue: null,
     })
   })
@@ -53,11 +53,13 @@ describe('parsePlatformIndicators — تحويل آمن + إيراد null قسر
       basic: 0,
       pro: 0,
       pilot: 0,
+      free: 0,
+      center: 0,
     })
     expect(
       parsePlatformIndicators({ subscriptions_by_plan: { pro: 3 } })
         .subscriptionsByPlan,
-    ).toEqual({ trial: 0, basic: 0, pro: 3, pilot: 0 })
+    ).toEqual({ trial: 0, basic: 0, pro: 3, pilot: 0, free: 0, center: 0 })
   })
 })
 

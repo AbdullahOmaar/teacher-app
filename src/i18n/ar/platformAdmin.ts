@@ -325,6 +325,58 @@ export const platformAdmin = {
   deviceOsLinux: 'لينكس',
   deviceOsChromeos: 'كروم أو إس',
 
+  // تنقّل منطقة الأدمن (3A-949 — الدفعة 1: صفحات مستقلة لا أقسام مكدّسة)
+  navDashboard: 'لوحة القيادة',
+  navTeachers: 'المدرسون',
+  navAudit: 'سجل التدقيق',
+  navSections: 'أقسام اللوحة',
+
+  // لوحة القيادة (0090 — الدفعة 1)
+  kpiActiveSubscriptions: 'اشتراكات نشطة',
+  kpiMonthlyRevenue: 'الإيراد الشهري',
+  momVs: 'عن الشهر الماضي',
+  momNew: 'بداية النمو — لا جديد الشهر الماضي',
+  momFlat: 'لا تغيير عن الشهر الماضي',
+  momNewThisMonth: 'جديد هذا الشهر',
+  growthTitle: 'نمو تسجيلات المدرسين — آخر ٣٠ يوم',
+  growthTotalNow: 'إجمالي المدرسين اليوم: {count}',
+  growthEmpty: 'لا توجد تسجيلات في آخر ٣٠ يوم لسه.',
+  pendingTitle: 'طلبات تفعيل معلّقة',
+  pendingEmpty: 'لا توجد طلبات تفعيل معلّقة — كل الحسابات مفعّلة.',
+  activateShort: 'تفعيل',
+  latestTitle: 'أحدث المسجلين',
+  latestEmpty: 'لا توجد حسابات مسجلة لسه.',
+  registeredOn: 'سجّل في',
+
+  // صفحة المدرسين (الدفعة 1 — بحث فوق قائمة مساحات العمل)
+  teachersSearchPlaceholder: 'ابحث بالاسم أو اسم المستخدم أو الإيميل…',
+  teachersNoMatch: 'لا توجد حسابات مطابقة للبحث.',
+
+  // تمديد الفترة التجريبية (0090 — فعل أدمن موثّق)
+  trialTitle: 'تمديد الفترة التجريبية',
+  trialCurrentEnd: 'نهاية التجربة الحالية',
+  trialNoEnd: 'بلا نهاية محددة',
+  trialDaysLabel: 'مدة التمديد (أيام)',
+  trialExtend: 'تمديد التجربة',
+  trialReasonLabel: 'سبب التمديد (اختياري — بيتحفظ في سجل تدقيق المنصة)',
+  auditActionTrialExtended: 'تمديد تجربة',
+
+  // التفعيل = اعتماد + باقة (3A-956) + تسجيل مدرس من اللوحة
+  planFree: 'مجاني',
+  planCenter: 'سنتر',
+  planProTrial: 'تجربة برو — ٣٠ يوم',
+  activationPlanLabel: 'باقة التفعيل',
+  registerTeacher: 'تسجيل مدرس',
+  registerNameLabel: 'اسم المدرس',
+  registerEmailLabel: 'الإيميل (بيانات الدخول)',
+  registerPhoneLabel: 'الموبايل (اختياري)',
+  registerPasswordLabel: 'كلمة المرور (٨ أحرف على الأقل)',
+  registerSubmit: 'إنشاء الحساب وتفعيله',
+  registerDone: 'اتسجل الحساب واتفعّل بباقته — يقدر يدخل وينفّذ من دلوقتي.',
+  registerEmailExists: 'الإيميل ده مسجل قبل كده — جرّب إيميل تاني.',
+  registerError: 'تعذّر إنشاء الحساب — راجع البيانات وحاول تاني.',
+  registerInvalid: 'راجع البيانات: الاسم والإيميل وكلمة مرور ٨ أحرف على الأقل.',
+
   // ملحوظة: مفاتيح التحقق بخطوتين (0067) حُذفت مع إزالة شرط 2FA من
   // بوابة الأدمن بقرار مالك 2026-11-28 — لا مفاتيح ميتة في القاموس.
 }

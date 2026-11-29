@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   GraduationCap,
   MessageCircle,
-  ShieldCheck,
   Smartphone,
   Sparkles,
   TrendingUp,
@@ -89,7 +88,6 @@ import {
   isTemplateEntitlementsEmpty,
   type RoleTemplate,
 } from './templates'
-import { WorkspaceManager } from './WorkspaceManager'
 import { deviceLabelText, hasUntrustedDevice } from './devices'
 import {
   CONFIRMATION_CHANNELS,
@@ -101,54 +99,41 @@ import {
 } from './entitlements'
 
 /**
- * لوحة أدمن المنصة (مهمة 17 — الأساس 0055 + اللوحة الكاملة 0061،
- * الخطوة 7 + سجل التدقيق 0066، الخطوة 6 + الإعلانات والتذاكر
- * 0065، الخطوة 8): نظرة عامة ومؤشرات تجميعية + مساحات عمل
- * بإجراءات إدارة (تفعيل/باقة/تجاوزات) + قائمة سماح وقلب قفل
- * التسجيل + سجل تدقيق المنصة + إعلانات المنصة وتذاكر الدعم +
- * قسم واتساب نائم بحالة «قريباً» مصممة + قسم «حالة النظام»
- * (3A-933: روابط رسمية وفحوص سلامة حية وآخر نسخة ليلية). الصفحة لا تُرسم إلا
- * خلف RequirePlatformAdmin، وكل RPC بحارس أدمن خادمي — الدفاع
- * مزدوج (بوابة + قاعدة).
- * «قريباً» مصممة — لا خطأ خام أبداً؛ والإيراد المتوقع «—» حتى
- * اعتماد الأسعار (قرار مالك م1) — لا رقم مخترع.
+ * أقسام لوحة أدمن المنصة (مهمة 17 — الأساس 0055 + اللوحة الكاملة
+ * 0061 + سجل التدقيق 0066 + الإعلانات والتذاكر 0065 + حالة النظام
+ * 3A-933): الأقسام تعيش هنا وتُركَّب في صفحات منطقة الأدمن
+ * (AdminLayout) — لوحة القيادة ومساحات العمل وسجل التدقيق صفحات
+ * مستقلة تستورد أقسامها من هنا، وباقي الأقسام في صفحة «أقسام
+ * اللوحة». الصفحات لا تُرسم إلا خلف RequirePlatformAdmin، وكل RPC
+ * بحارس أدمن خادمي — الدفاع مزدوج (بوابة + قاعدة).
+ * «قريباً» مصممة — لا خطأ خام أبداً؛ والإيراد «—» حتى اعتماد
+ * الأسعار (قرار مالك م1) — لا رقم مخترع.
  */
-export function PlatformAdminPage() {
+/**
+ * صفحة «أقسام اللوحة» (3A-949 — الدفعة 1 من توسيع الأدمن): ما تبقّى
+ * من الصفحة المكدّسة القديمة بعد انتقال لوحة القيادة ومساحات العمل
+ * وسجل التدقيق إلى صفحاتها المستقلة — نظرة عامة ومؤشرات وحالة نظام
+ * وقوالب وقائمة سماح وأجهزة وإعلانات وتذاكر وExcel وواتساب النائم.
+ * كل قسم ينتقل إلى صفحته مع دفعته دون إعادة تصميم الهيكل.
+ */
+export function AdminSectionsPage() {
   return (
-    <div className="min-h-screen bg-bg text-text">
-      {/* لوحة الأدمن عند الديسكتوب (3A-930): حاوية أوسع وأقسام في
-          شبكة عمودين عند xl — الأقسام كثيفة البيانات (مساحات العمل
-          والتذاكر وسجل التدقيق والمؤشرات) بعرض كامل، والباقي
-          أزواجاً؛ على الموبايل تبقى مكدّسة بمسافاتها كما هي */}
-      <div className="mx-auto max-w-3xl lg:max-w-6xl px-4 py-6 space-y-6 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start">
-        <header className="flex items-center gap-3 xl:col-span-2">
-          <span className="w-11 h-11 rounded-full bg-card shadow-card flex items-center justify-center text-primary">
-            <ShieldCheck size={22} />
-          </span>
-          <div>
-            <h1 className="type-title">{t('platformAdmin.pageTitle')}</h1>
-            <p className="text-muted type-secondary">{t('platformAdmin.intro')}</p>
-          </div>
-        </header>
+    <div className="space-y-6 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start xl:space-y-0">
+      <div className="xl:col-span-2 min-w-0"><NewDeviceBanner /></div>
+      <div className="xl:col-span-2 min-w-0"><OverviewSection /></div>
+      <div className="min-w-0"><SystemStatusSection /></div>
+      <div className="xl:col-span-2 min-w-0"><IndicatorsSection /></div>
+      <div className="min-w-0"><TemplatesSection /></div>
+      <div className="min-w-0"><AllowlistSection /></div>
+      <div className="min-w-0"><DevicesSection /></div>
+      <div className="min-w-0"><AnnouncementsSection /></div>
+      <div className="xl:col-span-2 min-w-0"><TicketsSection /></div>
+      <div className="min-w-0"><ExcelSection /></div>
+      <div className="min-w-0"><WhatsappSection /></div>
 
-        <div className="xl:col-span-2 min-w-0"><NewDeviceBanner /></div>
-        <div className="xl:col-span-2 min-w-0"><OverviewSection /></div>
-        <div className="min-w-0"><SystemStatusSection /></div>
-        <div className="xl:col-span-2 min-w-0"><IndicatorsSection /></div>
-        <div className="xl:col-span-2 min-w-0"><WorkspacesSection /></div>
-        <div className="min-w-0"><TemplatesSection /></div>
-        <div className="min-w-0"><AllowlistSection /></div>
-        <div className="min-w-0"><DevicesSection /></div>
-        <div className="min-w-0"><AnnouncementsSection /></div>
-        <div className="xl:col-span-2 min-w-0"><TicketsSection /></div>
-        <div className="xl:col-span-2 min-w-0"><AuditLogSection /></div>
-        <div className="min-w-0"><ExcelSection /></div>
-        <div className="min-w-0"><WhatsappSection /></div>
-
-        <Card className="xl:col-span-2">
-          <p className="text-muted type-secondary">{t('platformAdmin.foundationNote')}</p>
-        </Card>
-      </div>
+      <Card className="xl:col-span-2">
+        <p className="text-muted type-secondary">{t('platformAdmin.foundationNote')}</p>
+      </Card>
     </div>
   )
 }
@@ -270,59 +255,11 @@ function IndicatorsSection() {
 }
 
 // ---------------------------------------------------------------------------
-// مساحات العمل (0061) — قائمة + إدارة مساحة مختارة
+// مساحات العمل (0061) — صفّ مساحة واحد؛ القائمة والبحث والإدارة في
+// صفحة المدرسين (pages/TeachersPage) منذ الدفعة 1 (3A-949)
 // ---------------------------------------------------------------------------
 
-function WorkspacesSection() {
-  const workspacesQ = usePlatformWorkspaces(true)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const state = panelSectionState({
-    pending: workspacesQ.isPending,
-    failed: workspacesQ.isError,
-    missing: workspacesQ.data === null,
-  })
-  const workspaces = workspacesQ.data ?? []
-  const selected =
-    workspaces.find((w) => w.teacherId === selectedId) ?? null
-
-  return (
-    <PanelSection
-      title={t('platformAdmin.workspacesTitle')}
-      state={state}
-      onRetry={() => void workspacesQ.refetch()}
-    >
-      {workspaces.length === 0 ? (
-        <Card>
-          <p className="text-muted type-secondary mb-0">
-            {t('platformAdmin.workspacesEmpty')}
-          </p>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          <div className="space-y-2">
-            {workspaces.map((w) => (
-              <WorkspaceRow
-                key={w.teacherId}
-                workspace={w}
-                selected={w.teacherId === selectedId}
-                onSelect={() =>
-                  setSelectedId(
-                    w.teacherId === selectedId ? null : w.teacherId,
-                  )
-                }
-              />
-            ))}
-          </div>
-          {selected && (
-            <WorkspaceManager key={selected.teacherId} workspace={selected} />
-          )}
-        </div>
-      )}
-    </PanelSection>
-  )
-}
-
-function WorkspaceRow({
+export function WorkspaceRow({
   workspace: w,
   selected,
   onSelect,
@@ -1140,6 +1077,8 @@ function auditActionLabel(action: string): string {
       return t('platformAdmin.auditActionAccountDeactivated')
     case 'subscription_plan_changed':
       return t('platformAdmin.auditActionSubscriptionPlanChanged')
+    case 'trial_extended':
+      return t('platformAdmin.auditActionTrialExtended')
     case 'allowlist_added':
       return t('platformAdmin.auditActionAllowlistAdded')
     case 'allowlist_removed':
@@ -1151,7 +1090,7 @@ function auditActionLabel(action: string): string {
   }
 }
 
-function AuditLogSection() {
+export function AuditLogSection() {
   const [teacherId, setTeacherId] = useState('')
   const [action, setAction] = useState('')
   const [limit, setLimit] = useState(20)
