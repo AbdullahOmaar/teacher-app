@@ -6,6 +6,8 @@ import {
   normalizeStudentCode,
   portalPasswordProblem,
   resolveClaimOutcome,
+  resolveLoginOutcome,
+  type PortalLoginChoice,
 } from './accounts'
 
 // اختبارات وحدة حسابات البوابات (3A-385) — الدوال النقية فقط؛ مسارات
@@ -120,5 +122,81 @@ describe('resolveClaimOutcome (شكلا الـ claim: 0056 بجلسة / 0044 ب�
       username: 'FQSSG6P7',
     })
     expect(resolveClaimOutcome(null)).toEqual({ kind: 'legacy', username: '' })
+  })
+})
+
+describe('resolveLoginOutcome (مآلات الدخول: جلسة / اختيار سنتر 0099 / خطأ)', () => {
+  const sessionRes = {
+    session_token: 'tok-123',
+    username: 'FQSSG6P7',
+    role: 'student',
+    teacher_id: 't1',
+    student_id: 's1',
+    students: [],
+  }
+  const choiceA: PortalLoginChoice = {
+    account_id: 'acc-1',
+    teacher_id: 't1',
+    teacher_name: 'مستر أحمد',
+    role: 'student',
+    student_name: 'يوسف علي',
+  }
+  const choiceB: PortalLoginChoice = {
+    account_id: 'acc-2',
+    teacher_id: 't2',
+    teacher_name: 'مس سارة',
+    role: 'student',
+    student_name: 'يوسف علي',
+  }
+
+  it('حمولة جلسة كاملة ← session بنفس النتيجة', () => {
+    expect(resolveLoginOutcome(sessionRes)).toEqual({ kind: 'session', result: sessionRes })
+  })
+
+  it('حمولة {error} ← error بنفس رسالة الخادم العامة', () => {
+    expect(resolveLoginOutcome({ error: 'invalid credentials' })).toEqual({
+      kind: 'error',
+      message: 'invalid credentials',
+    })
+  })
+
+  it('needs_choice باختيارَي طالب سليمين ← choices كما هي', () => {
+    expect(resolveLoginOutcome({ needs_choice: true, choices: [choiceA, choiceB] })).toEqual({
+      kind: 'choices',
+      choices: [choiceA, choiceB],
+    })
+  })
+
+  it('needs_choice بخليط طالب وولي أمر (student_name = null) ← choices', () => {
+    const guardianChoice: PortalLoginChoice = { ...choiceB, role: 'guardian', student_name: null }
+    expect(resolveLoginOutcome({ needs_choice: true, choices: [choiceA, guardianChoice] })).toEqual({
+      kind: 'choices',
+      choices: [choiceA, guardianChoice],
+    })
+  })
+
+  it('needs_choice باختيار واحد فقط ← خطأ التوجيه المصمم (مُنتقي ناقص مرفوض)', () => {
+    expect(resolveLoginOutcome({ needs_choice: true, choices: [choiceA] })).toEqual({
+      kind: 'error',
+      message: 'multiple accounts match',
+    })
+  })
+
+  it('needs_choice بعناصر فاسدة الشكل تُرشَّح — والباقي أقل من اثنين ← خطأ التوجيه', () => {
+    expect(
+      resolveLoginOutcome({
+        needs_choice: true,
+        choices: [choiceA, { account_id: 'acc-x' }, 'garbage', null],
+      }),
+    ).toEqual({ kind: 'error', message: 'multiple accounts match' })
+  })
+
+  it('حمولة فارغة أو بلا توكن جلسة ← خطأ عام unexpected response', () => {
+    expect(resolveLoginOutcome(null)).toEqual({ kind: 'error', message: 'unexpected response' })
+    expect(resolveLoginOutcome({})).toEqual({ kind: 'error', message: 'unexpected response' })
+    expect(resolveLoginOutcome({ ...sessionRes, session_token: '' })).toEqual({
+      kind: 'error',
+      message: 'unexpected response',
+    })
   })
 })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, KeyRound, LogIn, LogOut, MessageCircle, UserX, UserCheck } from 'lucide-react'
+import { Building2, Check, ChevronLeft, KeyRound, LogIn, LogOut, MessageCircle, UserX, UserCheck } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Chip, ChipRow, Field, FormError, TextInput } from '../../components/ui/form'
 import { useToast } from '../../components/ui/toast'
@@ -10,11 +10,13 @@ import {
   clearPortalSessionToken,
   portalChangePassword,
   portalCredentialsWaUrl,
-  portalLogin,
+  portalLoginChoose,
+  portalLoginStart,
   portalLogout,
   portalPasswordProblem,
   savePortalSessionToken,
   type PortalAccountRole,
+  type PortalLoginChoice,
   type PortalLoginResult,
 } from './accounts'
 import {
@@ -270,6 +272,8 @@ export function PortalAccountBlock({
 // ---------------------------------------------------------------------------
 // جهة البوابة العامة: نموذج الدخول الحقيقي (اسم دخول + كلمة سر).
 // النجاح يحفظ توكن الجلسة على هذا المتصفح ويُعلم الصفحة بالنتيجة.
+// عند تعدد المطابقات عبر السناتر (0099) يعرض النموذج مُنتقي السنتر
+// بدل خطأ التوجيه، والاختيار يكمل الدخول بنفس الاعتماد.
 // ---------------------------------------------------------------------------
 
 export function PortalLoginForm({
@@ -287,6 +291,82 @@ export function PortalLoginForm({
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // قائمة السناتر عند تعدد المطابقات (0099): بيانات الدخول تبقى في
+  // حالة النموذج (ذاكرة المكوّن فقط — لا تُحفظ في أي تخزين) حتى
+  // يكمل الاختيار الدخول بنفس الاعتماد.
+  const [choices, setChoices] = useState<PortalLoginChoice[] | null>(null)
+  const [choosingId, setChoosingId] = useState<string | null>(null)
+
+  const showError = (message: string) => {
+    if (message.includes('invalid credentials')) setError(t('portal.loginInvalidError'))
+    else if (message.includes('multiple accounts match')) setError(t('portal.loginMultipleError'))
+    else setError(t('portal.loginGenericError'))
+  }
+
+  const completeLogin = (res: PortalLoginResult) => {
+    savePortalSessionToken(role, res.session_token)
+    onLoggedIn(res)
+  }
+
+  if (choices) {
+    return (
+      <div>
+        <div className="font-bold text-[15px] mb-1 flex items-center gap-2">
+          <Building2 size={20} className="text-primary" /> {t('portal.loginChooseCentreTitle')}
+        </div>
+        <p className="text-muted text-[13.5px] mt-0">{t('portal.loginChooseCentreHint')}</p>
+        <div className="flex flex-col gap-2 mt-3">
+          {choices.map((choice) => (
+            <button
+              key={choice.account_id}
+              type="button"
+              disabled={choosingId !== null}
+              onClick={() => {
+                if (choosingId) return
+                setChoosingId(choice.account_id)
+                setError(null)
+                portalLoginChoose(username.trim(), password, choice.account_id)
+                  .then(completeLogin)
+                  .catch((err: unknown) => {
+                    // فشل الإكمال يرجع لنموذج الدخول بالرسالة المترجمة
+                    // نفسها — الاعتماد قد يكون تغيّر أو الحساب تعطّل.
+                    setChoices(null)
+                    showError(err instanceof Error ? err.message : String(err ?? ''))
+                  })
+                  .finally(() => setChoosingId(null))
+              }}
+              className="w-full text-start rounded-xl border p-3 flex items-center gap-2 disabled:opacity-60"
+            >
+              <span className="flex-1">
+                <span className="block font-bold text-[14px]">{choice.teacher_name}</span>
+                {choice.student_name && (
+                  <span className="block text-muted text-[12px] mt-0.5">
+                    {t('portal.loginChooseStudentName', { name: choice.student_name })}
+                  </span>
+                )}
+              </span>
+              {choosingId === choice.account_id ? (
+                <span className="text-muted text-[12px]">{t('portal.loginLoggingIn')}</span>
+              ) : (
+                <ChevronLeft size={18} className="text-muted" />
+              )}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          disabled={choosingId !== null}
+          onClick={() => {
+            setChoices(null)
+            setError(null)
+          }}
+          className="mt-3 text-[13px] text-primary font-semibold disabled:opacity-60"
+        >
+          {t('portal.loginChooseBack')}
+        </button>
+      </div>
+    )
+  }
 
   return (
     <form noValidate
@@ -295,16 +375,14 @@ export function PortalLoginForm({
         if (pending) return
         setPending(true)
         setError(null)
-        portalLogin(username.trim(), password)
-          .then((res) => {
-            savePortalSessionToken(role, res.session_token)
-            onLoggedIn(res)
+        portalLoginStart(username.trim(), password)
+          .then((outcome) => {
+            if (outcome.kind === 'session') completeLogin(outcome.result)
+            else if (outcome.kind === 'choices') setChoices(outcome.choices)
+            else showError(outcome.message)
           })
           .catch((err: unknown) => {
-            const msg = err instanceof Error ? err.message : String(err ?? '')
-            if (msg.includes('invalid credentials')) setError(t('portal.loginInvalidError'))
-            else if (msg.includes('multiple accounts match')) setError(t('portal.loginMultipleError'))
-            else setError(t('portal.loginGenericError'))
+            showError(err instanceof Error ? err.message : String(err ?? ''))
           })
           .finally(() => setPending(false))
       }}

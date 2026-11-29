@@ -4018,6 +4018,14 @@ export type Database = {
           }
           Returns: Json
         }
+      portal_login_choose: {
+          Args: {
+            p_username: string
+            p_password: string
+            p_account_id: string
+          }
+          Returns: Json
+        }
       portal_logout: {
           Args: {
             p_session_token: string
