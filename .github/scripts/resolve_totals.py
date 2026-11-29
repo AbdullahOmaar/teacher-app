@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Resolve / verify the §6.23 totals table in docs/REFERENCE-TESTING.md
-as a strict union of three clean versions. (v2 — opaque rows preserved.)
+as a strict union of three clean versions. (v2.2 — opaque rows preserved;
+same-value union; totals-row dedupe.)
 
   resolve --base B --main M --branch R --file F
       Repair the conflicted REFERENCE-TESTING.md (F) using the three clean
@@ -10,8 +11,14 @@ as a strict union of three clean versions. (v2 — opaque rows preserved.)
 
 Two row classes in the §6.23 table:
   * counted rows — labels starting with "وحدات" (§6.1-§6.12, §6.24):
-    parsed into (files, named, runs); union rule per section:
-    new = main + (branch - base); totals row = sum of counted rows.
+    parsed into (files, named, runs); union rule per section, per
+    component: if the branch and main AGREE on a component, that is the
+    SAME change (the branch synced its table to main) — take it once;
+    otherwise new = main + (branch - base). Totals row = sum of counted
+    rows. (v2.2: v2 added (branch - base) blindly and double-counted a
+    synced component — §6.6 79 and §6.12 120/153 on both sides became
+    81 and 121/154, totals 903/936 instead of 900/933 — which is what
+    broke the #132 rebase run 46277307392.)
   * opaque rows — any other §6.N row (§6.13-§6.18: contracts, rate
     limits, fault injection, live authz, live account deletion, mail
     interception): NOT counted in the totals row; carried verbatim.
@@ -21,6 +28,15 @@ Two row classes in the §6.23 table:
     present in ANY side's line for that section (the §6.16 authz row
     accumulates one clause per migration — losing one is a silent
     regression, which is exactly what v1 did to §6.13-§6.17).
+
+v2.2 also heals a stray duplicate totals row: main (bf899d17) carries a
+second, identical totals row mid-table (between §6.17 and §6.18) — a
+resolver artifact from the #130 merge. It sits outside any conflict
+block, so it keeps main's values while the counted rows move to the
+union, and the repaired file then fails its own row-sum check. resolve
+now normalizes every totals row in the section to the union totals and
+keeps only the first one; parse fails loudly if totals rows in one
+section ever disagree.
 
 Anything unrecognised (unknown conflict block, inconsistent input table,
 row-sum mismatch, lost clause, conflicting opaque change) fails loudly —
@@ -55,7 +71,7 @@ def section_text(text, label):
 def parse_section(text, label):
     """Return (counted {sec: (files, named, runs)}, opaque {sec: line}, totals)."""
     sec = section_text(text, label)
-    rows, opaque, totals = {}, {}, None
+    rows, opaque, totals_seen = {}, {}, []
     for line in sec.splitlines():
         m = ROW_RE.match(line)
         if m:
@@ -69,11 +85,14 @@ def parse_section(text, label):
             continue
         m3 = TOTALS_RE.match(line)
         if m3:
-            totals = tuple(int(g) for g in m3.groups())
+            totals_seen.append(tuple(int(g) for g in m3.groups()))
     if not rows:
         raise SystemExit(f"{label}: no §6.23 counted rows parsed")
-    if totals is None:
+    if not totals_seen:
         raise SystemExit(f"{label}: no §6.23 totals row parsed")
+    if len(set(totals_seen)) > 1:
+        raise SystemExit(f"{label}: conflicting totals rows {sorted(set(totals_seen))}")
+    totals = totals_seen[-1]
     s = tuple(sum(v[i] for v in rows.values()) for i in range(3))
     if s != totals:
         raise SystemExit(f"{label}: row-sum {s} != totals row {totals} (input inconsistent)")
@@ -109,7 +128,14 @@ def union_rows(base, main, branch):
         b = base.get(sec, (0, 0, 0))
         m = main.get(sec, (0, 0, 0))
         r = branch.get(sec, (0, 0, 0))
-        out[sec] = tuple(m[i] + (r[i] - b[i]) for i in range(3))
+        # v2.2: per component, if the branch and main agree, that is the
+        # SAME change (the branch synced its table to main) — take it
+        # once. Adding (branch - base) on top of main would double-count
+        # it (broke #132: §6.6 79 and §6.12 120/153 on both sides became
+        # 81 and 121/154). Otherwise new = main + (branch - base).
+        out[sec] = tuple(
+            m[i] if r[i] == m[i] else m[i] + (r[i] - b[i]) for i in range(3)
+        )
     totals = tuple(sum(v[i] for v in out.values()) for i in range(3))
     return out, totals
 
@@ -179,6 +205,34 @@ def check_opaque(rows_opaque, required, label):
             )
 
 
+def dedupe_totals(text, totals):
+    """Normalize every §6.23 totals row to `totals`, keeping only one.
+
+    A stray duplicate totals row can sit outside any conflict block (it
+    then keeps main's values while the counted rows move to the union)
+    — normalize the first occurrence to the union totals and drop the
+    rest, so the repaired table has exactly one totals row.
+    """
+    start = text.find("### 6.23")
+    if start < 0:
+        raise SystemExit("no §6.23 header in repaired file")
+    end = text.find("\n### ", start)
+    sec = text[start:] if end < 0 else text[start:end]
+    out_lines, seen = [], False
+    for line in sec.split("\n"):
+        if TOTALS_RE.match(line):
+            if seen:
+                continue  # stray duplicate: drop it
+            out_lines.append(sub_totals(line, *totals))
+            seen = True
+            continue
+        out_lines.append(line)
+    if not seen:
+        raise SystemExit("no totals row in repaired section")
+    new_sec = "\n".join(out_lines)
+    return text[:start] + new_sec + ("" if end < 0 else text[end:])
+
+
 def do_resolve(args):
     union, totals, uop, required = compute(args)
     main_lines, main_op, main_totals_line = parse_lines(load(args.main), "main")
@@ -222,6 +276,8 @@ def do_resolve(args):
         raise SystemExit("no conflict block matched")
     if "<<<<<<<" in new_text or ">>>>>>>" in new_text or "=======" in new_text:
         raise SystemExit("conflict markers remain after repair")
+    # v2.2: heal a stray duplicate totals row (see dedupe_totals).
+    new_text = dedupe_totals(new_text, totals)
     # Verify the repaired file against the computed union (counted + opaque).
     rows, rows_opaque, tot = parse_section(new_text, "repaired")
     if rows != union:
