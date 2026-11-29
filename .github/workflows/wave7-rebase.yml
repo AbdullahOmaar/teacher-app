@@ -78,6 +78,11 @@ jobs:
 
       - name: Rebase onto main (docs totals auto-resolved, nothing else)
         run: |
+          # The initial rebase runs exactly once. The loop below only drives
+          # `git rebase --continue` after a docs-totals resolution — it must
+          # NEVER re-run the initial rebase (a second run would replay
+          # main's own commits back onto the branch).
+          GIT_EDITOR=true git rebase --onto origin/main "$FORK" || true
           for attempt in 1 2 3 4; do
             if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
               echo "--- rebase stop #$attempt: resolving docs totals ---"
@@ -89,13 +94,9 @@ jobs:
               fi
               python3 /tmp/resolve_totals.py resolve --base /tmp/testing-fork.md --main /tmp/testing-main.md --branch /tmp/testing-branch.md --file docs/REFERENCE-TESTING.md
               git add docs/REFERENCE-TESTING.md
-              GIT_EDITOR=true git rebase --continue || continue
+              GIT_EDITOR=true git rebase --continue || true
             else
-              GIT_EDITOR=true git rebase --onto origin/main "$FORK" && break
-              if [ ! -d .git/rebase-merge ] && [ ! -d .git/rebase-apply ]; then
-                echo "rebase failed without a conflict state — stopping"
-                exit 1
-              fi
+              break
             fi
           done
           if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
