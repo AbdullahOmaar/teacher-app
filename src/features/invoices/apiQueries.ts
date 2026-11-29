@@ -43,11 +43,20 @@ function toBalance(row: Record<string, unknown>): InvoiceBalanceRow {
   }
 }
 
-async function fetchBalancesByInvoice(teacherId: string): Promise<Map<string, InvoiceBalanceRow>> {
-  const { data, error } = await db()
+async function fetchBalancesByInvoice(
+  teacherId: string,
+  scope?: { invoiceId?: string; studentId?: string },
+): Promise<Map<string, InvoiceBalanceRow>> {
+  // PR-09 (P-15): النطاق — فاتورة واحدة/طالب واحد لا يحتاجان خريطة
+  // أرصدة المدرس كلها. القائمة الكاملة وحدها تبقى بلا نطاق لأن صفحة
+  // الفواتير ترقّم وتبحث عميلاً فوق المجموعة كلها بتصميمها الحالي.
+  let query = db()
     .from('invoice_balances')
     .select(BALANCE_COLS)
     .eq('teacher_id', teacherId)
+  if (scope?.invoiceId) query = query.eq('invoice_id', scope.invoiceId)
+  if (scope?.studentId) query = query.eq('student_id', scope.studentId)
+  const { data, error } = await query
   if (error) throw error
   const map = new Map<string, InvoiceBalanceRow>()
   for (const row of data ?? []) {
@@ -118,7 +127,7 @@ export async function fetchInvoice(
     .maybeSingle()
   if (error) throw error
   if (!data) return null
-  const balances = await fetchBalancesByInvoice(teacherId)
+  const balances = await fetchBalancesByInvoice(teacherId, { invoiceId })
   return toListItem(data, balances)
 }
 
@@ -135,7 +144,7 @@ export async function fetchStudentInvoices(
     .order('period_month', { ascending: false })
     .order('created_at', { ascending: false })
   if (error) throw error
-  const balances = await fetchBalancesByInvoice(teacherId)
+  const balances = await fetchBalancesByInvoice(teacherId, { studentId })
   return (data ?? []).map((r) => toListItem(r, balances))
 }
 
