@@ -51,6 +51,7 @@ import 'package:mister/features/atrisk/data/at_risk_repository.dart';
 import 'package:mister/features/grades/data/grades_repository.dart';
 import 'package:mister/features/homework/data/homework_repository.dart';
 import 'package:mister/features/notifications/data/notifications_repository.dart';
+import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/settings/data/settings_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -238,6 +239,15 @@ final backupRepositoryProvider = Provider<BackupRepository>(
     ref.watch(supabaseServiceProvider),
     lookupAppLocalizations(ref.watch(localeProvider)),
   ),
+);
+
+/// F3-T5 — الاستحقاق (عقود §9-10 — F3-T11): واجهة مصغّرة مؤقتة
+/// (`myEntitlements` فقط — بانر القفل + شارة الباقة)؛ F3-T11 يبني
+/// الواجهة الكاملة ويستبدل هذا الملف. في وضع USE_FAKE_DATA
+/// تستبدله main بالوهمي (الديمو مستحق حيًا بعد قرار مدير #163 —
+/// تجاوز `personal_page` — فبانر القفل مخفي افتراضيًا).
+final planRepositoryProvider = Provider<PlanRepository>(
+  (ref) => throw UnimplementedError('PlanRepository تُحقن في main (F3-T11)'),
 );
 
 /// مشاركة ملفات التصدير عبر ورقة المشاركة الأصلية (`share_plus`).

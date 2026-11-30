@@ -104,6 +104,19 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'assistant_err_service' => l10n.assistant_err_service,
     'assistant_err_network' => l10n.assistant_err_network,
     'assistant_key_save_failed' => l10n.assistant_key_save_failed,
+    // F3-T5 — مفاتيح تحقق الصفحة العامة (عقود v3.3 §9-3): كل خطأ
+    // تحقق/حفظ يُعرض بمفتاحه لا بالاحتياطي العام (درس F2-T4).
+    'profile_err_slug_invalid' => l10n.profile_err_slug_invalid,
+    'profile_err_slug_taken' => l10n.profile_err_slug_taken,
+    'profile_err_slug_reserved' => l10n.profile_err_slug_reserved,
+    'profile_err_url_invalid' => l10n.profile_err_url_invalid,
+    'profile_err_title_required' => l10n.profile_err_title_required,
+    'profile_err_body_required' => l10n.profile_err_body_required,
+    'profile_err_save_generic' => l10n.profile_err_save_generic,
+    // F3-T5 — غياب مخطط الملف العام (تعيين PGRST202/42883 +
+    // PGRST205/42P01 في طبقة البيانات — F3-T4): يُعرض نص «قريبًا»
+    // المصمم لا خطأ خام.
+    'common_schema_missing' => l10n.common_schema_missing,
     _ => l10n.common_unexpected_error,
   };
 }

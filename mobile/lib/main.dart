@@ -24,6 +24,7 @@ import 'package:mister/features/grades/data/fake_grades_repository.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/home/data/fake_home_repository.dart';
 import 'package:mister/features/homework/data/fake_homework_repository.dart';
+import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/portal/data/fake_exams_repository.dart';
 import 'package:mister/features/portal/data/fake_portal_auth_service.dart';
 import 'package:mister/features/portal/data/fake_portal_repository.dart';
@@ -98,6 +99,9 @@ Future<void> bootstrap(AppFlavor flavor) async {
           profileRepositoryProvider
               .overrideWithValue(FakeProfileRepository()),
           handleServiceProvider.overrideWithValue(FakeHandleService()),
+          // F3-T5 — الاستحقاق المؤقت (F3-T11 — قرار مدير #162؛
+          // الديمو مستحق حيًا بعد قرار #163).
+          planRepositoryProvider.overrideWithValue(FakePlanRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

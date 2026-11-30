@@ -23,6 +23,10 @@ import 'package:mister/features/notifications/ui/notifications_view.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/ui/exam_view.dart';
 import 'package:mister/features/portal/ui/portal_mode_view.dart';
+import 'package:mister/features/profile/ui/profile_content_view.dart';
+import 'package:mister/features/profile/ui/profile_manage_view.dart';
+import 'package:mister/features/profile/ui/profile_posts_view.dart';
+import 'package:mister/features/profile/ui/profile_ratings_view.dart';
 import 'package:mister/features/schedule/ui/schedule_view.dart';
 import 'package:mister/features/settings/ui/settings_view.dart';
 import 'package:mister/features/students/ui/student_detail_view.dart';
@@ -203,6 +207,25 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/backup',
       builder: (context, state) => const BackupView(),
+    ),
+    // F3-T5 — إدارة الصفحة العامة (عقود v3.3 §9-3): خارج القشرة،
+    // والدخول من الإعدادات (بطاقة الويب `ProfileSettingsCard` —
+    // نفس انحراف #142 الموثّق: بلا صفحة «المزيد»).
+    GoRoute(
+      path: '/profile-page',
+      builder: (context, state) => const ProfileManageView(),
+    ),
+    GoRoute(
+      path: '/profile-page/posts',
+      builder: (context, state) => const ProfilePostsView(),
+    ),
+    GoRoute(
+      path: '/profile-page/content',
+      builder: (context, state) => const ProfileContentView(),
+    ),
+    GoRoute(
+      path: '/profile-page/ratings',
+      builder: (context, state) => const ProfileRatingsView(),
     ),
   ],
 );

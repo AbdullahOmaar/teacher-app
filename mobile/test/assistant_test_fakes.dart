@@ -7,14 +7,19 @@ import 'package:mister/features/auth/domain/models/teacher.dart';
 /// وهمي TeacherRepository لاختبارات شاشة مفتاح المساعد — مساحة
 /// عمل واحدة بمالك قابل للضبط (افتراضيًا `owner-uid`).
 class FakeTeacherRepository implements TeacherRepository {
-  FakeTeacherRepository({this.ownerUserId = 'owner-uid'});
+  FakeTeacherRepository({this.ownerUserId = 'owner-uid', this.handle});
 
   final String ownerUserId;
+
+  /// الاسم العام (0085) — null = لم يُدَّعَ بعد (F3-T5: يُمرَّر
+  /// `me_tagryby` لمطابقة صف الديمو الحي).
+  final String? handle;
 
   Teacher get workspace => Teacher(
         id: 'fake-teacher',
         ownerUserId: ownerUserId,
         displayName: 'مدرّس تجريبي',
+        handle: handle,
         createdAt: DateTime(2026, 11, 28),
         updatedAt: DateTime(2026, 11, 28),
       );
