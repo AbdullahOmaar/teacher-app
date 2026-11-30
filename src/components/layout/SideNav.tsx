@@ -10,8 +10,15 @@ import {
   SIDE_NAV_SECTIONS,
   SIDE_NAV_SYSTEM,
   sideActiveKey,
+  withFeatureStates,
   type SideNavItem,
+  type StatefulSideNavItem,
 } from './navModel'
+import type {
+  FeatureStateMap,
+  UnlockPlanMap,
+} from '../../lib/features/registry'
+import { PlanBadge } from '../../lib/features/PlanBadge'
 
 /**
  * الشريط الجانبي للديسكتوب (3A-930): سطح التنقّل الكامل عند
@@ -27,6 +34,8 @@ export function SideNav({
   displayName,
   avatarUrl,
   avatarLetter,
+  featureStates,
+  unlockPlans,
 }: {
   teacherId: string | undefined
   /** عدد أنواع التنبيهات النشطة — نفس رقم شارة الجرس في الشريط العلوي */
@@ -34,6 +43,13 @@ export function SideNav({
   displayName: string | null | undefined
   avatarUrl: string | null | undefined
   avatarLetter: string
+  /**
+   * حالات الفيتشرز المحسومة (0100): عند غيابها (قبل أول حلّ) يُرسم
+   * النموذج كما هو حرفياً — صفر تغيير سلوك؛ وعند حضورها تُخفى
+   * العناصر المخفية وتُوسم المقفولة بشارة باقتها.
+   */
+  featureStates?: FeatureStateMap
+  unlockPlans?: UnlockPlanMap
 }) {
   const location = useLocation()
   const navigate = useNavigate()
@@ -46,11 +62,12 @@ export function SideNav({
   const unreadQ = useFeedbackUnreadCount(teacherId)
   const feedbackUnread = unreadQ.data ?? 0
 
-  const renderItem = (item: SideNavItem) => {
+  const renderItem = (item: SideNavItem | StatefulSideNavItem) => {
     const Icon = item.icon
     const active = activeKey === item.key
     const badgeCount =
       item.badge === 'alerts' ? alertsCount : item.badge === 'feedback' ? feedbackUnread : 0
+    const locked = 'featureState' in item && item.featureState === 'plan_locked'
     return (
       <button
         key={item.key}
@@ -67,6 +84,7 @@ export function SideNav({
       >
         <Icon size={22} className="shrink-0" fill={active ? 'currentColor' : 'none'} />
         <span className="flex-1 truncate">{item.label}</span>
+        {locked && <PlanBadge plan={item.unlockPlan} />}
         {badgeCount > 0 && (
           <span
             className={`shrink-0 min-w-[20px] h-5 px-1 rounded-full type-badge flex items-center justify-center ${
@@ -82,12 +100,18 @@ export function SideNav({
     )
   }
 
-  const renderGroup = (title: string, items: SideNavItem[]) => (
-    <div className="mt-4">
-      <div className="px-3 mb-1 type-badge text-muted">{title}</div>
-      <div className="flex flex-col gap-0.5">{items.map(renderItem)}</div>
-    </div>
-  )
+  const renderGroup = (title: string, items: SideNavItem[]) => {
+    const visible = featureStates
+      ? withFeatureStates(items, featureStates, unlockPlans)
+      : items
+    if (visible.length === 0) return null
+    return (
+      <div className="mt-4">
+        <div className="px-3 mb-1 type-badge text-muted">{title}</div>
+        <div className="flex flex-col gap-0.5">{visible.map(renderItem)}</div>
+      </div>
+    )
+  }
 
   return (
     <aside

@@ -5,12 +5,19 @@ import {
   ChevronRight,
   Home,
   LayoutGrid,
+  Lock,
   Moon,
   ReceiptText,
   Sun,
   Users,
   type LucideIcon,
 } from 'lucide-react'
+import { useFeatureStates } from '../../lib/features/states'
+import {
+  featureKeyForNavKey,
+  featureKeyForPath,
+} from '../../lib/features/registry'
+import { FeatureGate } from '../../lib/features/FeatureGate'
 import { useTheme } from '../../hooks/useTheme'
 import { prefetchRoute } from '../../lib/routePrefetch'
 import { safeImageUrl } from '../../lib/imageUrl'
@@ -112,6 +119,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
   // متى كان الحساب معلّماً محذوفاً — فوق أي حالة حلّ هوية أخرى.
   const deletedAt = useAccountDeletedAt()
   const { screen, tab } = resolveRoute(location.pathname)
+  // حارس مسار الفيتشر (0100): مفتاح الفيتشر الحارس للمسار الحالي من
+  // سجل الفيتشرز — null لمسار بلا حارس (المزيد/الإعدادات الأساسية…)
+  const routeFeature = featureKeyForPath(location.pathname)
   const isRoot = TAB_ROOTS.has(screen)
   // طبقة الديسكتوب (3A-930): فوق 1024px تتسع كل الشاشات لحاوية
   // 1200px واحدة (كانت الطلاب/الفواتير فقط عند 1180px بنمط
@@ -120,6 +130,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const containerCls = 'max-w-[640px] lg:max-w-[1200px]'
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
+  // حالات الفيتشرز المحسومة (0100): نفس استعلام الاستحقاقات القائم —
+  // قبل حلّها (أو قبل 0100) كل شيء «شغالة» فلا يتغيّر أي عنصر تنقّل.
+  const feat = useFeatureStates(teacherId, isOwner)
   // شارة التنبيهات: نفس استعلام وكاش بطاقة تنبيهات الرئيسية وشاشة
   // الإشعارات (useHomeAlerts → fetchAlerts بنفس مفتاح [HOME,'alerts',…])
   // — لا مصدر موازٍ، فالعدد هنا يطابق الشاشتين دائماً.
@@ -164,6 +177,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
         displayName={teacher.status === 'ready' ? teacher.teacher?.display_name : null}
         avatarUrl={avatarUrl}
         avatarLetter={avatarLetter}
+        featureStates={feat.states}
+        unlockPlans={feat.unlockPlans}
       />
       <div className="lg:ps-[264px]">
       {/* الشريط العلوي — لاصق، أزراره أهداف لمس ≥48px (بحث §5) */}
@@ -249,8 +264,16 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <LoadingState />
           ) : teacher.status === 'no-teacher' ? (
             <Onboarding />
+          ) : children ? (
+            // محتوى صريح (بوابة 404) — لا حارس فيتشر عليه: مساره لم
+            // يطابق أي مسار مسجّل أصلاً فلا فيتشر تحرسه
+            children
+          ) : routeFeature ? (
+            <FeatureGate feature={routeFeature}>
+              <Outlet />
+            </FeatureGate>
           ) : (
-            (children ?? <Outlet />)
+            <Outlet />
           )}
         </div>
       </main>
@@ -267,6 +290,12 @@ export function AppShell({ children }: { children?: ReactNode }) {
           {TABS.map((item) => {
             const active = tab === item.key
             const Icon = item.icon
+            // حالة الفيتشر للتبويب (0100): المخفي يغيب من الشريط،
+            // والمقفول بباقة يحمل شارة قفل مصغّرة فوق أيقونته —
+            // و«المزيد» ليست فيتشر فتبقى دائماً.
+            const fkey = featureKeyForNavKey(item.key)
+            const fstate = fkey ? feat.states[fkey] : 'working'
+            if (fstate === 'hidden') return null
             return (
               <button
                 key={item.key}
@@ -283,6 +312,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
                   }`}
                 >
                   <Icon size={24} fill={active ? 'currentColor' : 'none'} />
+                  {fstate === 'plan_locked' && (
+                    <span className="absolute -top-1 end-1 w-4 h-4 rounded-full bg-warn/15 text-warn-text flex items-center justify-center">
+                      <Lock size={10} />
+                    </span>
+                  )}
                   {item.key === 'more' && hasUnseenFeatures && (
                     <span className="absolute top-0.5 end-2 w-2.5 h-2.5 rounded-full bg-primary" />
                   )}

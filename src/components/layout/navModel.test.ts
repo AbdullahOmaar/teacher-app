@@ -5,7 +5,9 @@ import {
   SIDE_NAV_SECTIONS,
   SIDE_NAV_SYSTEM,
   sideActiveKey,
+  withFeatureStates,
 } from './navModel'
+import { parseFeatureStates } from '../../lib/features/states'
 
 /**
  * تكافؤ نموذج تنقّل الديسكتوب (3A-930): الشريط الجانبي ليس نموذجاً
@@ -109,5 +111,51 @@ describe('sideActiveKey — نسبة الشاشات الفرعية لأقسام�
     expect(sideActiveKey('/at-risk')).toBe('home')
     expect(sideActiveKey('/more')).toBe('more')
     expect(sideActiveKey('/something-unknown')).toBe('home')
+  })
+})
+
+describe('withFeatureStates — تصفية التنقّل بحالات الفيتشرز (0100)', () => {
+  const allWorking = parseFeatureStates(null).states
+
+  it('بلا مصفوفة: النموذج كامل وكل عناصره شغالة (صفر تغيير سلوك)', () => {
+    const out = withFeatureStates(SIDE_NAV_ALL, allWorking)
+    expect(out).toHaveLength(SIDE_NAV_ALL.length)
+    expect(out.every((i) => i.featureState === 'working')).toBe(true)
+    expect(out.every((i) => i.unlockPlan === null)).toBe(true)
+  })
+
+  it('مخفية: العنصر يغيب من النموذج نهائياً', () => {
+    const states = { ...allWorking, money: 'hidden' as const }
+    const out = withFeatureStates(SIDE_NAV_SECTIONS, states)
+    expect(out.map((i) => i.key)).not.toContain('money')
+    expect(out).toHaveLength(SIDE_NAV_SECTIONS.length - 1)
+  })
+
+  it('مقفولة بباقة: العنصر يبقى موسوماً بحالته وباقة فتحه', () => {
+    const states = { ...allWorking, ai_assistant: 'plan_locked' as const }
+    const out = withFeatureStates(
+      SIDE_NAV_SECTIONS,
+      states,
+      parseFeatureStates(null).unlockPlans,
+    )
+    const assistant = out.find((i) => i.key === 'assistant')
+    expect(assistant?.featureState).toBe('plan_locked')
+    const withPlan = withFeatureStates(SIDE_NAV_SECTIONS, states, {
+      ai_assistant: 'pro',
+    })
+    expect(withPlan.find((i) => i.key === 'assistant')?.unlockPlan).toBe('pro')
+  })
+
+  it('عنصر بلا مفتاح فيتشر (الإعدادات) يبقى شغّالاً دائماً', () => {
+    const states = {
+      ...allWorking,
+      home: 'hidden' as const,
+      students: 'hidden' as const,
+    }
+    const out = withFeatureStates(SIDE_NAV_SYSTEM, states)
+    expect(out.map((i) => i.key)).toContain('settings')
+    expect(
+      out.find((i) => i.key === 'settings')?.featureState,
+    ).toBe('working')
   })
 })

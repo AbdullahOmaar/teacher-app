@@ -191,6 +191,43 @@ describe('parseEffectiveEntitlements — تحويل حمولة RPC بأمان', 
     expect(out?.confirmation).toEqual({ required: true, channel: 'whatsapp' })
   })
 
+  it('يمرّر حقلَي states وunlock_plans (0100) كما هما لمحوّل الحالات', () => {
+    const out = parseEffectiveEntitlements({
+      teacher_id: 't-1',
+      plan_slug: 'trial',
+      status: 'active',
+      trial_ends_at: null,
+      limits: { max_students: 50, max_messages_month: 500, max_storage_mb: 500, max_team_members: 1, max_ai_messages_month: 100 },
+      features: {},
+      states: { ai_assistant: 'hidden', money: 'plan_locked' },
+      unlock_plans: { money: 'pro' },
+      overrides_applied: [],
+    })
+    expect(out?.states).toEqual({
+      ai_assistant: 'hidden',
+      money: 'plan_locked',
+    })
+    expect(out?.unlock_plans).toEqual({ money: 'pro' })
+  })
+
+  it('قيم states/unlock_plans المشوّهة تُسقَط والمفاتيح تُمرَّر كما هي', () => {
+    const out = parseEffectiveEntitlements({
+      teacher_id: 't-1',
+      plan_slug: 'trial',
+      status: 'active',
+      trial_ends_at: null,
+      limits: { max_students: 50, max_messages_month: 500, max_storage_mb: 500, max_team_members: 1, max_ai_messages_month: 100 },
+      features: {},
+      states: { money: 42, nope: 'hidden', students: 'hidden' },
+      unlock_plans: { money: '', students: 'pro' },
+      overrides_applied: [],
+    })
+    // القيم غير النصية والسلاج الفارغ يُسقَطان هنا؛ وتصفية المفاتيح
+    // الغريبة (nope) مهمة محوّل states.ts لا هذا المحوّل.
+    expect(out?.states).toEqual({ nope: 'hidden', students: 'hidden' })
+    expect(out?.unlock_plans).toEqual({ students: 'pro' })
+  })
+
   it('حمولة بلا settings (الشكل القديم قبل 0063) تسقط إلى فارغة بلا كسر', () => {
     const out = parseEffectiveEntitlements({
       teacher_id: 't-1',

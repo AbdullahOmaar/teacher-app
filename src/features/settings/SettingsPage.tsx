@@ -42,6 +42,9 @@ import { THEME_MODES } from './api'
 import { EmailConfirmCard } from './EmailConfirmCard'
 import { useTeacherSettings } from './hooks'
 import { useIsPlatformAdmin } from '../platform-admin/hooks'
+import { useFeatureStates } from '../../lib/features/states'
+import { PlanBadge } from '../../lib/features/PlanBadge'
+import type { PageFeatureKey } from '../../lib/features/registry'
 import { useFeedbackUnreadCount } from '../feedback/hooks'
 import { useManagedCentre } from './useManagedCentre'
 import { useDbThemeSync } from './pages/payload'
@@ -57,6 +60,11 @@ interface IndexRow {
   /** شارة عدّاد (بند «الدعم والملاحظات» المدمج — عدّاد غير المقروء
    * للمالك، نفس شارة «المزيد» القديمة حرفياً) */
   badge?: number
+  /** مفتاح فيتشر السجل (0100) — صفّها يخضع لحالة الفيتشر المحسومة */
+  feature?: PageFeatureKey
+  /** الفيتشر مقفولة بباقة: الصف يبقى ظاهراً بشارة الباقة التي تفتحها */
+  locked?: boolean
+  lockedPlan?: string | null
 }
 
 interface IndexGroup {
@@ -107,6 +115,10 @@ export function SettingsPage() {
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
   const unreadQ = useFeedbackUnreadCount(teacherId)
   const unread = unreadQ.data ?? 0
+  // حالات الفيتشرز (0100): صفوف الفهرس المرتبطة بمفاتيح السجل —
+  // المخفي يغيب من الفهرس والمقفول بباقة يبقى بشارته. نفس استعلام
+  // الاستحقاقات القائم؛ قبل حلّها كل شيء «شغالة» كما هو اليوم.
+  const feat = useFeatureStates(teacherId, isOwnerWorkspace)
 
   // مزامنة الثيم من القاعدة عند زيارة الإعدادات (3A-384) — بقيت هنا
   // كما كانت في الصفحة المجمّعة حتى لا يتغيّر توقيت المزامنة.
@@ -145,7 +157,7 @@ export function SettingsPage() {
         ...(ownTeachers.length > 0 || memberships.length > 0
           ? [
               {
-                path: '/settings/centres',
+                path: '/settings/centres', feature: 'multi_centre' as const,
                 label: t('settings.sectionCentres'),
                 icon: FolderCog,
                 hint: activeCentreName,
@@ -153,7 +165,7 @@ export function SettingsPage() {
             ]
           : []),
         ...(ownTeacher && isOwnerWorkspace
-          ? [{ path: '/settings/team', label: t('settings.sectionTeam'), icon: Handshake }]
+          ? [{ path: '/settings/team', label: t('settings.sectionTeam'), icon: Handshake, feature: 'team_accounts' as const }]
           : []),
         ...(isOwnerWorkspace && user?.email !== DEMO_EMAIL
           ? [
@@ -196,9 +208,9 @@ export function SettingsPage() {
         { path: '/settings/push', label: t('settings.pushTitle'), icon: Bell },
         ...(isOwnerWorkspace
           ? [
-              { path: '/settings/whatsapp', label: t('settings.waTitle'), icon: MessageCircle },
+              { path: '/settings/whatsapp', label: t('settings.waTitle'), icon: MessageCircle, feature: 'whatsapp_settings' as const },
               { path: '/settings/assistant-key', label: t('assistant.keyTitle'), icon: KeyRound },
-              { path: '/settings/booking-link', label: t('settings.sectionEnrol'), icon: CalendarCheck2 },
+              { path: '/settings/booking-link', label: t('settings.sectionEnrol'), icon: CalendarCheck2, feature: 'booking_page' as const },
               { path: '/settings/plan', label: t('settings.sectionPlan'), icon: Crown },
             ]
           : []),
@@ -212,12 +224,13 @@ export function SettingsPage() {
         // ثم النسخ والتصدير كما كانا، ثم بند «الدعم والملاحظات»
         // المدمج (3A-949 بند 4) — صف واحد يفتح صفحة الدعم وفيها
         // قناة الملاحظات، بشارة غير المقروء للمالك.
-        { path: '/students?import=1', label: t('settings.moreImportStudents'), icon: Upload },
-        { path: '/activity-log', label: t('settings.moreActivity'), icon: History },
-        { path: '/backup', label: t('settings.backup'), icon: HardDriveDownload },
-        { path: '/export', label: t('settings.moreExport'), icon: Download },
+        { path: '/students?import=1', label: t('settings.moreImportStudents'), icon: Upload, feature: 'students' as const },
+        { path: '/activity-log', label: t('settings.moreActivity'), icon: History, feature: 'activity_log' as const },
+        { path: '/backup', label: t('settings.backup'), icon: HardDriveDownload, feature: 'backup' as const },
+        { path: '/export', label: t('settings.moreExport'), icon: Download, feature: 'export' as const },
         {
           path: '/support',
+          feature: 'support' as const,
           label: t('settings.supportFeedback'),
           icon: LifeBuoy,
           badge: unread > 0 ? unread : undefined,
@@ -230,9 +243,33 @@ export function SettingsPage() {
     },
   ].filter((g) => g.rows.length > 0)
 
+  // تطبيق حالات الفيتشرز على الصفوف المرتبطة بالسجل (0100):
+  // المخفي يُحذف من الفهرس والمقفول بباقة يُوسم بشارته — ومجموعة
+  // فرغت كل صفوفها تختفي معها
+  const visibleGroups = groups
+    .map((g) => ({
+      ...g,
+      rows: g.rows.flatMap((row) => {
+        if (!row.feature) return [row]
+        const state = feat.states[row.feature]
+        if (state === 'hidden') return []
+        if (state === 'plan_locked') {
+          return [
+            {
+              ...row,
+              locked: true,
+              lockedPlan: feat.unlockPlans[row.feature] ?? null,
+            },
+          ]
+        }
+        return [row]
+      }),
+    }))
+    .filter((g) => g.rows.length > 0)
+
   return (
     <SettingsIndex
-      groups={groups}
+      groups={visibleGroups}
       profile={
         managedCentre
           ? {
@@ -360,6 +397,7 @@ function SettingsIndex({
                       {row.badge}
                     </span>
                   ) : null}
+                  {row.locked ? <PlanBadge plan={row.lockedPlan} /> : null}
                   <ChevronLeft size={20} className="text-muted shrink-0" />
                 </button>
               )

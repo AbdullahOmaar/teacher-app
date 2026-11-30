@@ -146,6 +146,14 @@ export interface EffectiveEntitlements {
   /** إعدادات التأكيد الإلزامي المشتقة (تصحيح المالك 17:19) — افتراضياً مقفولة */
   confirmation: ConfirmationSettings
   overridesApplied: string[]
+  /**
+   * حالات الفيتشرز الثلاثية (0100) — نصوص حرفية من الخادم كما هي؛
+   * يتحقق منها محوّل states.ts (مفاتيح خارج السجل تُسقَط هناك).
+   * غائبة قبل تطبيق 0100.
+   */
+  states?: Record<string, string>
+  /** سلاج أرخص خطة تفتح كل فيتشر مقفول (0100) — شقيق states */
+  unlock_plans?: Record<string, string>
 }
 
 const ENTITLEMENT_STATUSES = ['active', 'trial', 'past_due', 'cancelled'] as const
@@ -233,6 +241,24 @@ function parseFeatures(data: unknown): Partial<Record<FeatureKey, boolean>> {
   return out
 }
 
+/**
+ * خريطة نصوص حرفية من حمولة RPC — تُمرَّر كما هي لمحوّل states.ts
+ * (هو من يتحقق من القيم والمفاتيح)؛ تُسقَط القيم غير النصية
+ * والسلاجات الفارغة فقط. undefined عند غياب الحقل أو تشوّهه —
+ * فيُحذف الحقل من الكائن المحلَّل (نفس نمط settings قبل 0063).
+ */
+function parseStringMap(data: unknown): Record<string, string> | undefined {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    return undefined
+  }
+  const row = data as Record<string, unknown>
+  const out: Record<string, string> = {}
+  for (const [key, value] of Object.entries(row)) {
+    if (typeof value === 'string' && value !== '') out[key] = value
+  }
+  return out
+}
+
 function parseSettings(data: unknown): Partial<Record<SettingKey, string>> {
   const out: Partial<Record<SettingKey, string>> = {}
   if (typeof data !== 'object' || data === null) return out
@@ -275,6 +301,11 @@ export function parseEffectiveEntitlements(
     : []
   const features = parseFeatures(row.features)
   const settings = parseSettings(row.settings)
+  // 0100: حقلا states وunlock_plans يُمرَّران كما هما لمحوّل states.ts
+  // (بلا تحقق هنا — الطبقات تمنع استيراد states.ts من هذا الملف)؛
+  // غيابهما قبل التطبيق يبقي الكائن المحلَّل كما كان حرفياً.
+  const states = parseStringMap(row.states)
+  const unlockPlans = parseStringMap(row.unlock_plans)
   return {
     teacherId: row.teacher_id,
     planSlug: row.plan_slug,
@@ -289,6 +320,8 @@ export function parseEffectiveEntitlements(
     verification: resolveVerificationSettings(features),
     confirmation: resolveConfirmationSettings(features, settings),
     overridesApplied: applied,
+    ...(states !== undefined ? { states } : {}),
+    ...(unlockPlans !== undefined ? { unlock_plans: unlockPlans } : {}),
   }
 }
 
