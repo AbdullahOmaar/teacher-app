@@ -7,8 +7,9 @@ begin;
 -- المشكلة: 0100 كرّر المفتاحين القصيرين جنب الطويلين 'ai_assistant' /
 -- 'team_accounts' في 7 أماكن، بينما العميل (PAGE_FEATURE_KEYS في
 -- src/features/platform-admin/plans.ts — و src/lib/features/registry.ts)
--- يعرف الـ25 مفتاحاً الطويلة فقط. النتيجة: حالات منبعثة بمفاتيح ميتة
--- لا يقرأها أحد.
+-- يعرف الـ25 مفتاحاً الطويلة فقط (مفاتيح الصفحات؛ والقوائم تحمل معها
+-- 7 مفاتيح نظام — فالحالات بعد الإصلاح 32 مفتاحاً). النتيجة: حالات
+-- منبعثة بمفاتيح ميتة لا يقرأها أحد.
 --
 -- الإصلاح (بلا تعديل 0100): حذف المفتاحين من القوائم السبعة —
 -- (1) قيد feature_states، (2–3) قيدا account_overrides v5 ← v6،
@@ -31,7 +32,7 @@ delete from public.feature_states where feature_key in ('assistant', 'team');
 -- ---------------------------------------------------------------------------
 -- 2) قيد مفاتيح feature_states — إسقاط بالتعريف (نمط 0100 §3 حرفياً:
 --    'assistant' بلفظها المستقل لا تطابق 'ai_assistant' — فاصلة الاقتباس
---    قبلها تميّزها) ثم إعادة بالقائمة المصححة (25 مفتاحاً)
+--    قبلها تميّزها) ثم إعادة بالقائمة المصححة (32 مفتاحاً)
 -- ---------------------------------------------------------------------------
 do $$
 declare
@@ -92,7 +93,8 @@ alter table public.account_overrides
     'backup', 'feedback', 'support', 'multi_centre',
     'whatsapp_settings',
     'max_students', 'max_messages_month', 'max_storage_mb',
-    'max_team_members', 'max_ai_messages_month'));
+    'max_team_members', 'max_ai_messages_month',
+    'confirmation_channel'));  -- مفتاح فرع الإعدادات (kind='setting') — باقٍ من v5: القائمة 38 = 40 − القصيرين
 
 alter table public.account_overrides
   drop constraint if exists account_overrides_kind_key_check_v5;
@@ -532,10 +534,10 @@ grant execute on function public.effective_entitlements(uuid) to authenticated;
 commit;
 
 -- ============================================================================
--- نهاية 0101 — محاذاة مفاتيح الفيتشرز مع العميل (25 مفتاحاً) |
+-- نهاية 0101 — محاذاة مفاتيح الفيتشرز مع العميل (32 مفتاحاً) |
 -- قيود: feature_states + account_overrides v6 | دوال: set_plan_features /
 -- set_feature_state / validate_role_template_entitlements /
 -- effective_entitlements (بلا تغيير سلوك — الحالات المنبعثة هي
--- الـ25 مفتاحاً بالظبط).
+-- الـ32 مفتاحاً بالظبط).
 -- ترتيب التطبيق بعد 0100.
 -- ============================================================================
