@@ -12746,5 +12746,89 @@
   },
   "@settings_team_owner_only_body": {
     "description": "مصدر الويب: settings.subOwnerOnlyBody"
+  },
+  "settings_section_plan": "باقتك الحالية",
+  "@settings_section_plan": {
+    "description": "مصدر الويب: settings.sectionPlan"
+  },
+  "settings_plan_card_title": "باقتك الحالية",
+  "@settings_plan_card_title": {
+    "description": "مصدر الويب: settings.planCardTitle"
+  },
+  "settings_plan_card_intro": "باقة مساحة العمل دي وحدود استخدامها واستهلاكك الحالي منها. الترقية وتغيير الباقة بيتم من إدارة المنصة — ولما توصل لحد بيظهر لك تنبيه ترقية هنا.",
+  "@settings_plan_card_intro": {
+    "description": "مصدر الويب: settings.planCardIntro"
+  },
+  "settings_plan_unit_mb": "م.ب",
+  "@settings_plan_unit_mb": {
+    "description": "مصدر الويب: settings.planUnitMb"
+  },
+  "settings_plan_limit_students": "الطلاب",
+  "@settings_plan_limit_students": {
+    "description": "مصدر الويب: settings.planLimitStudents"
+  },
+  "settings_plan_limit_messages": "رسائل الشهر",
+  "@settings_plan_limit_messages": {
+    "description": "مصدر الويب: settings.planLimitMessages"
+  },
+  "settings_plan_limit_storage": "التخزين",
+  "@settings_plan_limit_storage": {
+    "description": "مصدر الويب: settings.planLimitStorage"
+  },
+  "settings_plan_limit_team": "أعضاء الفريق",
+  "@settings_plan_limit_team": {
+    "description": "مصدر الويب: settings.planLimitTeam"
+  },
+  "settings_plan_limit_ai": "رسائل الذكاء شهرياً",
+  "@settings_plan_limit_ai": {
+    "description": "مصدر الويب: settings.planLimitAi"
+  },
+  "settings_plan_unlimited": "غير محدود",
+  "@settings_plan_unlimited": {
+    "description": "مصدر الويب: settings.planUnlimited"
+  },
+  "settings_plan_trial_ends": "التجربة تنتهي",
+  "@settings_plan_trial_ends": {
+    "description": "مصدر الويب: settings.planTrialEnds"
+  },
+  "settings_plan_status_active": "مفعّلة",
+  "@settings_plan_status_active": {
+    "description": "مصدر الويب: settings.planStatusActive"
+  },
+  "settings_plan_status_trial": "تجريبية",
+  "@settings_plan_status_trial": {
+    "description": "مصدر الويب: settings.planStatusTrial"
+  },
+  "settings_plan_status_past_due": "متأخرة",
+  "@settings_plan_status_past_due": {
+    "description": "مصدر الويب: settings.planStatusPastDue"
+  },
+  "settings_plan_status_cancelled": "ملغاة",
+  "@settings_plan_status_cancelled": {
+    "description": "مصدر الويب: settings.planStatusCancelled"
+  },
+  "settings_plan_pilot_badge": "باقة الطيار",
+  "@settings_plan_pilot_badge": {
+    "description": "مصدر الويب: settings.planPilotBadge"
+  },
+  "settings_plan_override_note": "تفعيل خاص من إدارة المنصة على حسابك — حدود أو خصائص إضافية فوق باقتك.",
+  "@settings_plan_override_note": {
+    "description": "مصدر الويب: settings.planOverrideNote"
+  },
+  "settings_plan_usage_reached": "وصلت للحد في بند أو أكثر — للترقية تواصل مع إدارة المنصة.",
+  "@settings_plan_usage_reached": {
+    "description": "مصدر الويب: settings.planUsageReached"
+  },
+  "settings_plan_no_plan": "بلا اشتراك",
+  "@settings_plan_no_plan": {
+    "description": "مصدر الويب: platformAdmin.noPlan"
+  },
+  "settings_plan_owner_only_title": "للمالك فقط",
+  "@settings_plan_owner_only_title": {
+    "description": "مصدر الويب: settings.subOwnerOnlyTitle — فرع غير المالك على شاشة الباقة (QA #186 حاجب 2)"
+  },
+  "settings_plan_owner_only_body": "الصفحة دي من إعدادات المالك، وبتظهر لمالك السنتر بس.",
+  "@settings_plan_owner_only_body": {
+    "description": "مصدر الويب: settings.subOwnerOnlyBody — فرع غير المالك على شاشة الباقة (QA #186 حاجب 2)"
   }
 }

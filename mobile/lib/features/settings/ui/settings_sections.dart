@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mister/core/theme/app_colors.dart';
-import 'package:mister/core/widgets/app_badge.dart';
-import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/app_chip.dart';
 import 'package:mister/core/widgets/app_text_field.dart';
+import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -329,23 +329,20 @@ class SettingsPortalAccessSection extends StatelessWidget {
 /// الباقة والاستحقاق — بلا عقد في §8-4 (لا `PlanRepository`)،
 /// فالسطح حالة «قريبًا» مصممة حتى ينشر الخط أ عقدها؛ لا رقم مخترع
 /// ولا باقة مفترضة.
+/// صف دخول شاشة الباقة — F3-T12 (§9-10): البطاقة القديمة
+/// «الباقة والاستحقاق» (نص خام + شارة «قريبًا») استُبدلت بصف
+/// دخول لشاشة الباقة الحقيقية (مرآة `SubscriptionCard`).
 class SettingsPlanSection extends StatelessWidget {
   const SettingsPlanSection({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AppCard(
-      child: Row(
-        children: [
-          const Icon(Icons.workspace_premium_outlined),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Text('الباقة والاستحقاق'),
-          ),
-          AppBadge(label: l10n.students_detail_coming_soon_title),
-        ],
-      ),
+    return AppListRow(
+      leading: const Icon(Icons.workspace_premium_outlined),
+      title: l10n.settings_section_plan,
+      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+      onTap: () => context.push('/settings/plan'),
     );
   }
 }

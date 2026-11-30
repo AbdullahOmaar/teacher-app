@@ -31,31 +31,55 @@ abstract interface class PlanRepository {
 /// تُظهر بانر القفل حتى يُعاد القلب بقرار مدير (Q-1).
 /// الاختبارات تمرّر `personalPage: false` لالتقاط مسار القفل.
 class FakePlanRepository implements PlanRepository {
-  FakePlanRepository({this.personalPage = true, this.planSlug});
+  FakePlanRepository({
+    this.personalPage = true,
+    this.planSlug,
+    this.subscription,
+    this.usage,
+    this.overridesApplied = const [],
+  });
 
   final bool personalPage;
   final String? planSlug;
 
-  @override
-  Future<Subscription?> mySubscription(String teacherId) async => null;
+  /// اشتراك ثابت للاختبارات/اللقطات — null = بلا باقة (حالة «لا
+  /// باقة» المصممة)؛ الافتراضي يحافظ على سلوك الوهمي القائم
+  /// (الاستحقاق فقط، بلا اشتراك ولا استخدام).
+  final Subscription? subscription;
+
+  /// ملخص استخدام ثابت — null = بلا ملخص (الحدود وحدها تُعرض).
+  final UsageSummary? usage;
+
+  /// تجاوزات نشطة ثابتة — غير فارغة ⇒ سطر «تفعيل خاص».
+  final List<String> overridesApplied;
 
   @override
-  Future<EffectiveEntitlements?> myEntitlements(String teacherId) async =>
-      EffectiveEntitlements(
-        teacherId: teacherId,
-        planSlug: planSlug,
-        status: 'trial',
-        limits: const PlanLimits(),
-        features: {'personal_page': personalPage},
-        settings: const {},
-        verification: const {},
-        confirmation: const {},
-        overridesApplied: const [],
-        states: const {},
-        unlockPlans: const {},
-        statesAvailable: false,
-      );
+  Future<Subscription?> mySubscription(String teacherId) async =>
+      subscription;
 
   @override
-  Future<UsageSummary?> usageSummary(String teacherId) async => null;
+  Future<EffectiveEntitlements?> myEntitlements(String teacherId) async {
+    // عند وجود اشتراك ثابت تعكس الاستحقاقات حدوده وحالته (مرآة
+    // الاشتراك التجريبي الحي: الحدود الفعّالة = حدود الباقة)؛ وإلا
+    // السلوك القائم (استحقاق بلا حدود).
+    final sub = subscription;
+    return EffectiveEntitlements(
+      teacherId: teacherId,
+      planSlug: sub?.planSlug ?? planSlug,
+      status: sub?.status ?? 'trial',
+      trialEndsAt: sub?.trialEndsAt,
+      limits: sub?.limits ?? const PlanLimits(),
+      features: {'personal_page': personalPage},
+      settings: const {},
+      verification: const {},
+      confirmation: const {},
+      overridesApplied: overridesApplied,
+      states: const {},
+      unlockPlans: const {},
+      statesAvailable: false,
+    );
+  }
+
+  @override
+  Future<UsageSummary?> usageSummary(String teacherId) async => usage;
 }

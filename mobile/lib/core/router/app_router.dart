@@ -21,6 +21,7 @@ import 'package:mister/features/groups/ui/group_waitlist_view.dart';
 import 'package:mister/features/groups/ui/groups_list_view.dart';
 import 'package:mister/features/home/ui/home_view.dart';
 import 'package:mister/features/notifications/ui/notifications_view.dart';
+import 'package:mister/features/plan/ui/plan_view.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/ui/exam_view.dart';
 import 'package:mister/features/portal/ui/portal_mode_view.dart';
@@ -31,6 +32,7 @@ import 'package:mister/features/profile/ui/profile_ratings_view.dart';
 import 'package:mister/features/schedule/ui/schedule_view.dart';
 import 'package:mister/features/support/ui/announcements_view.dart';
 import 'package:mister/features/support/ui/support_view.dart';
+import 'package:mister/features/settings/ui/centres_view.dart';
 import 'package:mister/features/settings/ui/settings_view.dart';
 import 'package:mister/features/students/ui/student_detail_view.dart';
 import 'package:mister/features/students/ui/students_list_view.dart';
@@ -253,6 +255,17 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/profile-page/ratings',
       builder: (context, state) => const ProfileRatingsView(),
+    ),
+    // F3-T12 — شاشة الباقة (§9-10) + شاشة المراكز (§9-9):
+    // خارج القشرة، والدخول من الإعدادات (لا تبويب خامس
+    // ولا صفحة «المزيد»).
+    GoRoute(
+      path: '/settings/plan',
+      builder: (context, state) => const PlanView(),
+    ),
+    GoRoute(
+      path: '/settings/centres',
+      builder: (context, state) => const CentresView(),
     ),
   ],
 );

@@ -23,12 +23,18 @@ class HomeView extends ConsumerWidget {
     final vm = ref.read(homeViewModelProvider.notifier);
     return switch (state) {
       UiLoading<HomeData>() || UiInitial<HomeData>() => const LoadingState(),
-      UiError<HomeData>(:final error) => Center(
-          child: ErrorState(
-            message: localizeAppError(AppLocalizations.of(context), error),
-            onRetry: vm.load,
-          ),
-        ),
+      UiError<HomeData>(:final error) => error.kind == AppErrorKind.noTeacher
+          // F3-T12 (§9-9): حالة «بلا مدرّس» مصممة بدل شاشة خطأ
+          // عامة — الرئيسية هي شاشة الدخول بعد تسجيل الدخول،
+          // فنافذة السماح 45ث تنتهي هنا (عبر
+          // `currentTeacherIdProvider`).
+          ? const Center(child: NoTeacherProfile())
+          : Center(
+              child: ErrorState(
+                message: localizeAppError(AppLocalizations.of(context), error),
+                onRetry: vm.load,
+              ),
+            ),
       UiData<HomeData>(:final value) => RefreshIndicator(
           onRefresh: vm.load,
           child: _HomeBody(data: value),
