@@ -4,6 +4,7 @@ import {
   fetchAssistantGroups,
   fetchAssistantPermissions,
   fetchAssistantStatus,
+  sendAssistantMessage,
   statusErrorKind,
 } from './apiAssistant'
 
@@ -201,5 +202,53 @@ describe('statusErrorKind', () => {
     expect(statusErrorKind(new Error('boom'))).toBe('service')
     expect(statusErrorKind(null)).toBe('service')
     expect(statusErrorKind(undefined)).toBe('service')
+  })
+})
+
+describe('sendAssistantMessage — proposed payload resolution (preview/payload)', () => {
+  it('resolves the proposal payload from the preview key the function actually sends', async () => {
+    setInvoke({
+      status: 'proposed',
+      run_id: 'run-1',
+      tool: 'add_student',
+      payload_hash: 'hash-1',
+      expires_at: '2026-11-30T02:00:00Z',
+      preview: { name: 'طالب تجريبي', group_id: 'g-1' },
+    })
+    const reply = await sendAssistantMessage('t-1', 'أضف طالب', [])
+    if (reply.kind !== 'proposed') throw new Error('expected a proposed reply')
+    expect(reply.payload).toEqual({ name: 'طالب تجريبي', group_id: 'g-1' })
+    expect(reply.payloadHash).toBe('hash-1')
+    expect(reply.runId).toBe('run-1')
+    expect(reply.tool).toBe('add_student')
+    expect(h.calls).toEqual(['message'])
+  })
+
+  it('still resolves the payload from the legacy payload key (back-compat)', async () => {
+    setInvoke({
+      status: 'proposed',
+      run_id: 'run-2',
+      tool: 'add_student',
+      payload_hash: 'hash-2',
+      expires_at: '2026-11-30T02:00:00Z',
+      payload: { name: 'طالب قديم' },
+    })
+    const reply = await sendAssistantMessage('t-1', 'أضف طالب', [])
+    if (reply.kind !== 'proposed') throw new Error('expected a proposed reply')
+    expect(reply.payload).toEqual({ name: 'طالب قديم' })
+    expect(reply.payloadHash).toBe('hash-2')
+  })
+
+  it('yields an empty payload when the response carries neither key (designed empty behavior)', async () => {
+    setInvoke({
+      status: 'proposed',
+      run_id: 'run-3',
+      tool: 'add_student',
+      payload_hash: 'hash-3',
+      expires_at: '2026-11-30T02:00:00Z',
+    })
+    const reply = await sendAssistantMessage('t-1', 'أضف طالب', [])
+    if (reply.kind !== 'proposed') throw new Error('expected a proposed reply')
+    expect(reply.payload).toEqual({})
   })
 })
