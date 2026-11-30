@@ -5,6 +5,7 @@ import { Card } from '../../components/ui/Card'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { t } from '../../i18n'
 import { useEffectiveEntitlements } from '../platform-admin/hooks'
+import { parseFeatureStates } from '../../lib/features/states'
 
 /**
  * بطاقة دخول «الصفحة الشخصية العامة» في الإعدادات (0074 — 3A-929):
@@ -20,7 +21,11 @@ export function ProfileSettingsCard() {
   const entQ = useEffectiveEntitlements(teacherId, isOwner)
 
   if (!isOwner || !teacherId || entQ.data == null) return null
-  const entitled = entQ.data.features.personal_page === true
+  // الحسم الموحّد (0100): مخفية = البطاقة غائبة كلياً (طبقة عرض)،
+  // ومقفولة بباقة = شارة القفل القائمة، وشغالة = مستحق كما كان.
+  const personalState = parseFeatureStates(entQ.data).states.personal_page
+  if (personalState === 'hidden') return null
+  const entitled = personalState === 'working'
 
   return (
     <Card>

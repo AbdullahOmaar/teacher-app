@@ -1,6 +1,9 @@
-import { Crown } from 'lucide-react'
+import { Check, Crown, Lock } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
+import { FEATURE_LIST } from '../../lib/features/registry'
+import { parseFeatureStates } from '../../lib/features/states'
+import { PlanBadge } from '../../lib/features/PlanBadge'
 import {
   useEffectiveEntitlements,
   useSubscription,
@@ -36,6 +39,16 @@ export function SubscriptionCard() {
   const sub = subQ.data
   if (!sub) return null
   const usage = usageQ.data ?? null
+  // حالات الفيتشرز المحسومة (0100): تُقرأ من نفس حمولة الاستحقاقات
+  // المجلوبة أعلاه (لا نداء إضافي) — قسم المزايا لا يُرسم إلا عندما
+  // تحمل الحمولة حقل states فعلياً (0100 مطبّقة)؛ قبلها البطاقة كما
+  // هي حرفياً، والمخفي من المزايا لا يُذكر أصلاً (طبقة عرض فقط).
+  const parsedFeatures = parseFeatureStates(entQ.data)
+  const visibleFeatures = parsedFeatures.statesAvailable
+    ? FEATURE_LIST.filter(
+        (def) => parsedFeatures.states[def.key] !== 'hidden',
+      )
+    : []
   const anyAtLimit =
     usage !== null &&
     [
@@ -162,6 +175,38 @@ export function SubscriptionCard() {
         <p className="text-primary text-[13.5px] font-semibold mt-3 mb-0">
           {t('settings.planOverrideNote')}
         </p>
+      )}
+
+      {parsedFeatures.statesAvailable && (
+        <div className="mt-4">
+          <div className="type-section mb-1">
+            {t('planFeatures.cardFeaturesTitle')}
+          </div>
+          <p className="text-muted text-[13.5px] mb-2">
+            {t('planFeatures.cardFeaturesIntro')}
+          </p>
+          <ul className="flex flex-col gap-1.5 mb-0 ps-0 list-none">
+            {visibleFeatures.map((def) => {
+              const state = parsedFeatures.states[def.key]
+              return (
+                <li
+                  key={def.key}
+                  className="flex items-center gap-2 text-[14px]"
+                >
+                  {state === 'working' ? (
+                    <Check size={16} className="text-primary shrink-0" />
+                  ) : (
+                    <Lock size={16} className="text-warn-text shrink-0" />
+                  )}
+                  <span className="flex-1">{t(def.labelKey)}</span>
+                  {state === 'plan_locked' && (
+                    <PlanBadge plan={parsedFeatures.unlockPlans[def.key]} />
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       )}
     </Card>
   )

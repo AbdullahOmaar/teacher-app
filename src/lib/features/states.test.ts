@@ -22,32 +22,41 @@ describe('isFeatureState', () => {
 describe('parseFeatureStates', () => {
   it('يقرأ الحالات وخطط الفتح من حمولة كاملة', () => {
     const parsed = parseFeatureStates({
-      states: { assistant: 'hidden', analytics: 'plan_locked' },
+      states: { ai_assistant: 'hidden', analytics: 'plan_locked' },
       unlock_plans: { analytics: 'pro' },
     })
-    expect(parsed.states).toEqual({
-      assistant: 'hidden',
-      analytics: 'plan_locked',
-    })
+    expect(parsed.states.ai_assistant).toBe('hidden')
+    expect(parsed.states.analytics).toBe('plan_locked')
+    expect(parsed.states.students).toBe('working')
     expect(parsed.unlockPlans).toEqual({ analytics: 'pro' })
+    expect(parsed.statesAvailable).toBe(true)
+    expect(parsed.resolved).toBe(true)
   })
 
   it('يسقط القيم المشوّهة ويبقي السليم', () => {
     const parsed = parseFeatureStates({
-      states: { assistant: 'off', analytics: 7, students: 'hidden' },
+      states: { ai_assistant: 'off', analytics: 7, students: 'hidden' },
       unlock_plans: { analytics: '', students: 42, money: 'center' },
     })
-    expect(parsed.states).toEqual({ students: 'hidden' })
+    expect(parsed.states.students).toBe('hidden')
+    expect(parsed.states.ai_assistant).toBe('working')
+    expect(parsed.states.analytics).toBe('working')
     expect(parsed.unlockPlans).toEqual({ money: 'center' })
   })
 
-  it('حمولة غائبة أو ليست كائناً ترجع خرائط فارغة', () => {
-    expect(parseFeatureStates(null)).toEqual({
-      states: {},
-      unlockPlans: {},
-    })
-    expect(parseFeatureStates('x')).toEqual({ states: {}, unlockPlans: {} })
-    expect(parseFeatureStates({})).toEqual({ states: {}, unlockPlans: {} })
+  it('حمولة غائبة أو ليست كائناً ترجع خريطة مكتملة شغالة بلا حقل حالات', () => {
+    for (const input of [null, 'x']) {
+      const parsed = parseFeatureStates(input)
+      expect(parsed.states.students).toBe('working')
+      expect(parsed.unlockPlans).toEqual({})
+      expect(parsed.statesAvailable).toBe(false)
+      expect(parsed.resolved).toBe(false)
+    }
+    const empty = parseFeatureStates({})
+    expect(empty.states.students).toBe('working')
+    expect(empty.unlockPlans).toEqual({})
+    expect(empty.statesAvailable).toBe(false)
+    expect(empty.resolved).toBe(true)
   })
 })
 

@@ -22,6 +22,12 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { t } from '../../i18n'
+import { featureKeyForNavKey } from '../../lib/features/registry'
+import type {
+  FeatureState,
+  FeatureStateMap,
+  UnlockPlanMap,
+} from '../../lib/features/registry'
 
 /**
  * نموذج تنقّل طبقة الديسكتوب (3A-930): عناصر الشريط الجانبي عند
@@ -92,6 +98,38 @@ export const SIDE_NAV_ALL: SideNavItem[] = [
   ...SIDE_NAV_SECTIONS,
   ...SIDE_NAV_SYSTEM,
 ]
+
+/** عنصر تنقّل بعد تطبيق حالات الفيتشرز: حالته المحسومة + باقة فتحه */
+export interface StatefulSideNavItem extends SideNavItem {
+  featureState: FeatureState
+  unlockPlan: string | null
+}
+
+/**
+ * تصفية نموذج التنقّل بحالات الفيتشرز المحسومة (0100 — خطوة 2):
+ * «مخفية» تُحذف من النموذج نهائياً، و«مقفولة بخطة» تبقى موسومة
+ * بشارتها، و«شغالة» كما هي. عنصر بلا مفتاح فيتشر (الإعدادات) يبقى
+ * شغّالاً دائماً. دالة خالصة — الشريط الجانبي وقائمة «المزيد»
+ * والتبويبات تستهلكها فتتفق الأسطح الثلاثة تلقائياً.
+ */
+export function withFeatureStates(
+  items: SideNavItem[],
+  states: FeatureStateMap,
+  unlockPlans: UnlockPlanMap = {},
+): StatefulSideNavItem[] {
+  const out: StatefulSideNavItem[] = []
+  for (const item of items) {
+    const key = featureKeyForNavKey(item.key)
+    const state = key ? states[key] : 'working'
+    if (state === 'hidden') continue
+    out.push({
+      ...item,
+      featureState: state,
+      unlockPlan: key ? (unlockPlans[key] ?? null) : null,
+    })
+  }
+  return out
+}
 
 /**
  * مفتاح عنصر الشريط النشط من المسار — قواعد بادئات موازية لـ

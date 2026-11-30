@@ -11,6 +11,7 @@ import {
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { t } from '../../i18n'
 import { useEffectiveEntitlements } from '../platform-admin/hooks'
+import { parseFeatureStates } from '../../lib/features/states'
 
 /**
  * قشرة شاشات إدارة الصفحة الشخصية الأربع (0074): تحلّ الهوية (مالك
@@ -55,7 +56,13 @@ export function ProfileManageShell({
     )
   }
 
-  const entitled = entQ.data?.features.personal_page === true
+  // الاستحقاق عبر الحسم الموحّد (0100): الحالة المحسومة للصفحة
+  // الشخصية من سجل الفيتشرز — قبل 0100 يشتقّها المحوّل من قيمة
+  // features.personal_page الفعّالة نفسها، وغياب الحمولة أصلاً
+  // (الدالة غائبة) يبقى «غير مستحق» كما كان حرفياً.
+  const entitled = entQ.data
+    ? parseFeatureStates(entQ.data).states.personal_page === 'working'
+    : false
 
   return (
     <div>

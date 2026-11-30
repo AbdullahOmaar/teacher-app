@@ -21,6 +21,9 @@ import { t } from '../../i18n'
 import { useNewFeatures } from '../newFeatures/hooks'
 import { NewBadge } from '../newFeatures/NewBadge'
 import { featureForPath } from '../newFeatures/registry'
+import { featureKeyForPath } from '../../lib/features/registry'
+import { useFeatureStates } from '../../lib/features/states'
+import { PlanBadge } from '../../lib/features/PlanBadge'
 
 /**
  * قائمة «المزيد» — 10 صفوف شغل يومي فقط (3A-955، خطة معتمدة
@@ -48,6 +51,15 @@ export function MorePage() {
   const navigate = useNavigate()
   const teacher = useCurrentTeacher()
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
+  const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
+  // حالات الفيتشرز (0100): صف مخفي يغيب من القائمة، وصف مقفول
+  // بباقة يبقى ظاهراً بشارة باقته (فتحه يعرض صفحة القفل المصممة
+  // من حارس المسار). قبل حلّ الحالات كل شيء «شغالة» كما هو اليوم.
+  const feat = useFeatureStates(teacherId, isOwner)
+  const visibleMenu = MENU.map((item) => {
+    const key = featureKeyForPath(item.path)
+    return { item, state: key ? feat.states[key] : ('working' as const), key }
+  }).filter(({ state }) => state !== 'hidden')
   // شارات نظام «جديد» (المهمة 24): صف خاصية مسجلة غير مشاهَدة يحمل
   // الشارة حتى أول فتح لها — الحالة من useNewFeatures (فشل جلبها =
   // لا شارات، انظر hooks.ts)
@@ -57,10 +69,15 @@ export function MorePage() {
   // 1207ms للتحليلات)؛ الآن تُسخَّن الحزم تسلسلياً أثناء وقوف المستخدم
   // على هذه الصفحة، وبدء لمس أي صف يُسخّن وجهته فوراً احتياطاً
   // مفاتيح سجل الجلب المسبق بلا باراميترات (مسار الحزمة فقط)
-  useEffect(() => prefetchRoutesIdle(MENU.map((m) => m.path.split('?')[0])), [])
+  // قائمة الوجهات الظاهرة فقط — صف مخفي لا تُسخَّن وجهته أصلاً
+  const visiblePathsKey = visibleMenu.map(({ item }) => item.path).join('|')
+  useEffect(
+    () => prefetchRoutesIdle(visiblePathsKey.split('|').map((p) => p.split('?')[0])),
+    [visiblePathsKey],
+  )
   return (
     <Card className="p-0 overflow-hidden">
-      {MENU.map((item, i) => {
+      {visibleMenu.map(({ item, state, key }, i) => {
         const Icon = item.icon
         const newDef = featureForPath(item.path)
         return (
@@ -70,13 +87,16 @@ export function MorePage() {
             onPointerDown={() => prefetchRoute(item.path.split('?')[0])}
             style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             className={`rise-in w-full flex items-center gap-3 px-4 min-h-[64px] bg-transparent border-0 cursor-pointer text-text text-start hover:bg-soft active:bg-soft ${
-              i < MENU.length - 1 ? 'border-b border-border' : ''
+              i < visibleMenu.length - 1 ? 'border-b border-border' : ''
             }`}
           >
             <span className="w-10 h-10 rounded-xl bg-soft text-primary flex items-center justify-center shrink-0">
               <Icon size={24} />
             </span>
             <span className="flex-1 font-semibold text-[15px]">{item.label}</span>
+            {state === 'plan_locked' && key ? (
+              <PlanBadge plan={feat.unlockPlans[key]} />
+            ) : null}
             {newDef && isUnseen(newDef.id) ? <NewBadge /> : null}
             <ChevronLeft size={20} className="text-muted" />
           </button>

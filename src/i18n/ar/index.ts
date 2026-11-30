@@ -25,6 +25,7 @@ import { paymentProofs } from './paymentProofs'
 import { assistant } from './assistant'
 import { feedback } from './feedback'
 import { platformAdmin } from './platformAdmin'
+import { planFeatures } from './planFeatures'
 import { support } from './support'
 import { errorLog } from './errorLog'
 import { format } from './format'
@@ -65,6 +66,7 @@ export const ar = {
   assistant,
   feedback,
   platformAdmin,
+  planFeatures,
   support,
   errorLog,
   format,
