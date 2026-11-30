@@ -1,16 +1,39 @@
+import 'dart:async';
+
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/auth/data/app_lock_service.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
 import 'package:mister/features/auth/domain/models/teacher.dart';
+import 'package:mister/features/auth/domain/workspace_selection.dart';
 
 /// تنفيذ TeacherRepository — أعمدة الويب حرفيًا (features/auth/api.ts).
 /// مساحات العمل = سناتر يملكها المستخدم + سناتر هو عضو نشط فيها (0016).
-/// الاختيار الحالي حالة محلية (تُحفظ آمنًا في F1-T5) — الافتراضي أول مالك.
+/// الافتراضي قاعدة `pickActiveTeacher` (§9-9 v3.4 — سيناريو 46)؛
+/// الاختيار يُحفظ آمنًا (مفتاح الويب `'teacher-app-active-teacher'`
+/// حرفيًا) + حدث تغيير مساحة عمل؛ وبلا مساحة عمل ⇒ حالة
+/// «no-teacher» المصممة (`AppErrorKind.noTeacher`) لا خطأ عامًا.
+/// نافذة السماح 45ث للحساب الجديد (useCurrentTeacher) تخص طبقة
+/// العرض — الريبو يقرأ مرة واحدة ويرد فورًا؛ والفيوموديل يعيد
+/// المحاولة داخل النافذة (F3-T12).
 class TeacherRepositoryImpl implements TeacherRepository {
-  TeacherRepositoryImpl(this._service);
+  TeacherRepositoryImpl(this._service, {SecureKeyValueStore? store})
+      : _store = store;
 
   final SupabaseService _service;
+
+  /// مخزن الاختيار الآمن — null = ذاكرة فقط (الاختبارات)؛
+  /// الإنتاج يمرّر `secureStorageServiceProvider` (providers.dart).
+  final SecureKeyValueStore? _store;
+
   String? _currentTeacherId;
+  final _workspaceChangedController = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get workspaceChanged => _workspaceChangedController.stream;
+
+  /// مفتاح الاختيار المحفوظ — حرفيًا من `src/lib/activeTeacher.ts`.
+  static const String _activeTeacherKey = 'teacher-app-active-teacher';
 
   /// أعمدة الويب حرفيًا (features/auth/api.ts — TEACHER_COLS):
   /// القاعدة + `handle` (0085 — آخر عمود كما في الويب).
@@ -46,22 +69,32 @@ class TeacherRepositoryImpl implements TeacherRepository {
     return uid;
   }
 
-  @override
-  Future<List<Teacher>> listWorkspaces() async {
+  /// الاستعلامات الثلاثة للقوائم: المملوكة (`owner_user_id = uid`
+  /// مرتبة `created_at` تصاعديًا) + العضويات النشطة
+  /// (`user_id = uid` و`status = 'active'` مرتبة `created_at`
+  /// تصاعديًا) + صفوف المدرّسين للعضويات (غير المملوكة).
+  Future<
+      ({
+        List<Teacher> owned,
+        List<TeacherMember> memberships,
+        List<Teacher> memberTeachers,
+      })> _fetchWorkspaces() async {
     final uid = _uid;
-    final owned = await _withHandleColumns(
+    final ownedRows = await _withHandleColumns(
       (columns) => _service.select('teachers',
           columns: columns, filters: {'owner_user_id': uid},),
     );
-    final memberships = await _service.select('teacher_members',
+    final membershipRows = await _service.select('teacher_members',
         columns: memberCols, filters: {'user_id': uid, 'status': 'active'},);
+    final memberships = membershipRows.map(TeacherMember.fromJson).toList();
+    final owned = ownedRows.map(Teacher.fromJson).toList();
     final memberTeacherIds = memberships
-        .map((m) => m['teacher_id'] as String)
+        .map((m) => m.teacherId)
         .toSet()
-      ..removeWhere((id) => owned.any((t) => t['id'] == id));
-    final memberTeachers = <Map<String, dynamic>>[];
+      ..removeWhere((id) => owned.any((t) => t.id == id));
+    final memberTeachers = <Teacher>[];
     if (memberTeacherIds.isNotEmpty) {
-      memberTeachers.addAll(await _withHandleColumns(
+      final rows = await _withHandleColumns(
         (columns) => _service.selectIn(
           'teachers',
           columns: columns,
@@ -69,25 +102,65 @@ class TeacherRepositoryImpl implements TeacherRepository {
           inColumn: 'id',
           inValues: memberTeacherIds.toList(),
         ),
-      ),);
+      );
+      memberTeachers.addAll(rows.map(Teacher.fromJson));
     }
-    return [...owned, ...memberTeachers].map(Teacher.fromJson).toList();
+    return (
+      owned: owned,
+      memberships: memberships,
+      memberTeachers: memberTeachers,
+    );
+  }
+
+  /// الاختيار المحفوظ (ذاكرة ثم مخزن آمن) — null = بلا اختيار بعد.
+  Future<String?> _savedTeacherId() async {
+    _currentTeacherId ??= await _store?.read(_activeTeacherKey);
+    return _currentTeacherId;
+  }
+
+  /// المدرّس النشط + قائمة المملوكة — الاختيار المشترك بين
+  /// `currentWorkspace` و`managedCentre`.
+  Future<({Teacher? active, List<Teacher> owned})> _activeAndOwned() async {
+    final uid = _uid;
+    final data = await _fetchWorkspaces();
+    final active = pickActiveTeacher(
+      owned: data.owned,
+      memberTeachers: data.memberTeachers,
+      memberships: data.memberships,
+      userId: uid,
+      savedTeacherId: await _savedTeacherId(),
+    );
+    return (active: active, owned: data.owned);
+  }
+
+  @override
+  Future<List<Teacher>> listWorkspaces() async {
+    final data = await _fetchWorkspaces();
+    return [...data.owned, ...data.memberTeachers];
   }
 
   @override
   Future<Teacher> currentWorkspace() async {
-    final workspaces = await listWorkspaces();
-    if (workspaces.isEmpty) {
-      throw AppError.unknown();
-    }
-    final chosen = _currentTeacherId;
-    return workspaces.firstWhere((t) => t.id == chosen,
-        orElse: () => workspaces.first,);
+    final active = (await _activeAndOwned()).active;
+    if (active == null) throw AppError.noTeacher();
+    return active;
   }
 
   @override
   Future<void> switchWorkspace(String teacherId) async {
     _currentTeacherId = teacherId;
+    await _store?.write(_activeTeacherKey, teacherId);
+    _workspaceChangedController.add(teacherId);
+  }
+
+  @override
+  Future<Teacher?> managedCentre() async {
+    final result = await _activeAndOwned();
+    return pickManagedCentre(
+      activeTeacher: result.active,
+      owned: result.owned,
+      userId: _uid,
+    );
   }
 
   @override
@@ -99,7 +172,20 @@ class TeacherRepositoryImpl implements TeacherRepository {
 
   @override
   Future<void> createAccountProfile({required String displayName}) async {
-    await _service.insertRow(
+    // مرآة `createCentre` (api.ts:909): insert في teachers ثم
+    // upsert صف teacher_settings بتجاهل التكرار. إعادة المحاولة
+    // بتسامح 0073 لا تنطبق هنا: `insertRow` لا ينتقي أعمدة صريحة
+    // (`.select()` بلا أعمدة) فمسار PGRST204 الذي يعيد الويب
+    // محاولته لا ينشأ أصلًا؛ والتسامح يعيش في `_withHandleColumns`
+    // على جانب القراءة.
+    final row = await _service.insertRow(
         'teachers', {'owner_user_id': _uid, 'display_name': displayName},);
+    final teacherId = row['id'];
+    if (teacherId is! String) throw AppError.unknown();
+    await _service.upsertRow(
+      'teacher_settings',
+      {'teacher_id': teacherId},
+      onConflict: 'teacher_id',
+    );
   }
 }

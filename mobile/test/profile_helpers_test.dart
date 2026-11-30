@@ -279,12 +279,14 @@ void main() {
   // المحدد؛ فلا تعيين رسائل في طبقة الواجهة بعد الآن.
 
   test('buildPublicProfileUrl — نفس قاعدة الويب', () {
+    // الأصل هنا قيمة اختبارية عشوائية — أصل الديمو الموثّق
+    // (أصل الإنتاج غير موثّق — بلا قيمة مثبّتة في الكود).
     expect(
       buildPublicProfileUrl(
-        'https://teacher-app-prod.vercel.app',
+        'https://teacher-app-prod.pages.dev',
         'me_tagryby',
       ),
-      'https://teacher-app-prod.vercel.app/t/me_tagryby',
+      'https://teacher-app-prod.pages.dev/t/me_tagryby',
     );
   });
 }

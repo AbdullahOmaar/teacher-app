@@ -99,8 +99,8 @@ Future<void> bootstrap(AppFlavor flavor) async {
           profileRepositoryProvider
               .overrideWithValue(FakeProfileRepository()),
           handleServiceProvider.overrideWithValue(FakeHandleService()),
-          // F3-T5 — الاستحقاق المؤقت (F3-T11 — قرار مدير #162؛
-          // الديمو مستحق حيًا بعد قرار #163).
+          // F3-T5 — الاستحقاق (F3-T11 — قرار مدير #162؛ الوهمي
+          // للوضع الوهمي فقط — الحالة المستحقة افتراضيًا).
           planRepositoryProvider.overrideWithValue(FakePlanRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),

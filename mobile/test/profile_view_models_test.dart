@@ -4,6 +4,7 @@ import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
+import 'package:mister/core/data/supabase_service.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/profile/data/handle_service.dart';
@@ -20,7 +21,10 @@ import 'profile_test_fakes.dart';
 
 /// اختبارات F3-T5 — الفيوموديلات على الوهميات الحتمية
 /// (بذور الديمو الحية: صف `me_tagryby` + منشوران + 0 محتوى +
-/// 0 تقييمات؛ الديمو مستحق بعد قرار مدير #163).
+/// 0 تقييمات؛ الوهمي `FakePlanRepository` يحاكي الحالة المستحقة —
+/// قلب #163 اختفى حيًا، فالديمو الحي مقفول حتى قرار Q-1).
+/// أصل الويب في الاختبارات هو أصل الديمو الموثّق (بلا dart-define
+/// في `flutter test` — يُثبَّت عبر `AppConfig.webOriginForTest`).
 final _anchor = DateTime(2026, 11, 28, 18, 30);
 
 List<Override> _overrides({
@@ -51,8 +55,15 @@ Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 600));
 
 void main() {
+  setUpAll(() {
+    AppConfig.webOriginForTest = 'https://teacher-app-prod.pages.dev';
+  });
+  tearDownAll(() {
+    AppConfig.webOriginForTest = '';
+  });
+
   group('ProfileManageViewModel', () {
-    test('تحميل: مالك + مستحق (قرار #163) + الاسم والرابط', () async {
+    test('تحميل: مالك + مستحق + الاسم والرابط', () async {
       final container = ProviderContainer(overrides: _overrides());
       addTearDown(container.dispose);
       container.read(profileManageViewModelProvider.notifier);
@@ -63,11 +74,27 @@ void main() {
       expect(state.displayHandle, 'me_tagryby');
       expect(
         state.publicUrl,
-        'https://teacher-app-prod.vercel.app/t/me_tagryby',
+        'https://teacher-app-prod.pages.dev/t/me_tagryby',
       );
+      expect(state.slugHintUrl, state.publicUrl);
       expect(state.data!.entitlements?.personalPage, isTrue);
       expect(state.data!.profile?.slug, 'me_tagryby');
       expect(state.data!.studentsCount, greaterThan(0));
+    });
+
+    test('بلا أصل مهيأ: الرابط null والتلميح مسار بلا رابط مكسور', () async {
+      AppConfig.webOriginForTest = '';
+      try {
+        final container = ProviderContainer(overrides: _overrides());
+        addTearDown(container.dispose);
+        container.read(profileManageViewModelProvider.notifier);
+        await _settle();
+        final state = container.read(profileManageViewModelProvider);
+        expect(state.publicUrl, isNull);
+        expect(state.slugHintUrl, '/t/me_tagryby');
+      } finally {
+        AppConfig.webOriginForTest = 'https://teacher-app-prod.pages.dev';
+      }
     });
 
     test('قفل: بانر ظاهر عندما الاستحقاق false', () async {
