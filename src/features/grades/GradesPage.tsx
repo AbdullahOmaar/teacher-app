@@ -11,19 +11,45 @@ import { Fab } from '../../components/ui/Fab'
 import { Chip, ChipRow } from '../../components/ui/form'
 import { ErrorState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
-import { formatDateLabel } from '../schedule/api'
+import { formatDateLabel, MONTH_NAMES } from '../schedule/api'
 import { useGroups } from '../groups/hooks'
 import { SG } from '../students/hooks'
 import { ASSESSMENT_TYPE_LABELS, type AssessmentListItem } from './api'
 import { GRADES, useAssessments } from './hooks'
 import { AssessmentFormSheet } from './sheets'
 
+/**
+ * عنوان البطاقة سطرين (توجيه مالك 2026-11-30): العناوين تُكتب في حقل
+ * title الواحد باصطلاح «النوع/الشهر — عنوان الامتحان نفسه»
+ * («امتحان نوفمبر — الشغل والطاقة»، وأحياناً بلا فاصل: «امتحان نوفمبر
+ * الشامل»). الفصل عرضي فقط — البيانات والحقل لا يتغيران:
+ *   ١) اسم شهر داخل العنوان ← الفصل بعده مباشرة.
+ *   ٢) وإلا فاصل صريح « — » ← الفصل عنده («واجب — قوانين نيوتن»).
+ *   ٣) وإلا العنوان كله سطر واحد كما هو.
+ */
+const MONTH_RE = new RegExp(MONTH_NAMES.join('|'))
+
+function splitAssessmentTitle(title: string): { head: string; rest: string | null } {
+  const clean = title.trim()
+  const m = MONTH_RE.exec(clean)
+  const cut = m ? m.index + m[0].length : clean.indexOf(' — ')
+  if (cut <= 0) return { head: clean, rest: null }
+  const rest = clean.slice(m ? cut : cut + 3).replace(/^[\s—–:-]+/, '')
+  return rest ? { head: clean.slice(0, cut), rest } : { head: clean, rest: null }
+}
+
 function AssessmentCard({ item, index }: { item: AssessmentListItem; index: number }) {
+  // عنوان البطاقة سطرين (توجيه مالك 2026-11-30): النوع/الشهر سطر أول،
+  // وعنوان الامتحان نفسه سطر ثانٍ تحته — وشارة المتوسط مكانها كما هي.
+  const title = splitAssessmentTitle(item.title)
   return (
     <Link to={`/assessments/${item.id}`} className="block no-underline text-text lg:h-full">
       <Card className="rise-in lg:h-full lg:mb-0" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
         <div className="flex items-start justify-between gap-2">
-          <div className="font-bold text-[15px]">{item.title}</div>
+          <div className="min-w-0">
+            <div className="font-bold text-[15px]">{title.head}</div>
+            {title.rest && <div className="font-bold text-[15px]">{title.rest}</div>}
+          </div>
           {item.avg_pct != null && (
             <span className="shrink-0 text-[12px] font-bold bg-soft text-primary border border-primary/25 rounded-full px-2 py-0.5">
               {t('grades.cardAvg', { pct: item.avg_pct })}
@@ -54,7 +80,8 @@ function AssessmentCard({ item, index }: { item: AssessmentListItem; index: numb
 /**
  * الامتحانات والدرجات (المواصفات §3.10): زر «+ امتحان أو واجب»، رقائق
  * فلترة بالمجموعة (عند وجود أكثر من مجموعة)، وبطاقة لكل تقييم من جدول
- * assessments فعلياً: العنوان، النوع والمجموعة والتاريخ وعدد الأسئلة،
+ * assessments فعلياً: العنوان سطرين (النوع/الشهر ثم عنوان الامتحان نفسه)،
+ * النوع والمجموعة والتاريخ وعدد الأسئلة،
  * متوسط النسب % وعدد الدرجات المسجلة من scores. الأحدث أولاً، والضغط
  * يفتح تفاصيل التقييم (إدخال الدرجات وبنك الأسئلة وورقة الامتحان).
  */
