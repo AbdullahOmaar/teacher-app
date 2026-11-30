@@ -14,6 +14,7 @@ import 'package:mister/features/assistant/ui/assistant_proposal_view.dart';
 import 'package:mister/features/assistant/ui/assistant_quick_actions_view.dart';
 import 'package:mister/features/assistant/ui/assistant_read_view.dart';
 import 'package:mister/features/assistant/ui/assistant_view_model.dart';
+import 'package:mister/features/new_features/ui/feature_intro_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// شات المساعد النظيف (F3-T2 — عقود v3.1 §9-1) — يستبدل سطح
@@ -281,6 +282,9 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
     final isEmpty = state.messages.isEmpty;
     return Column(
       children: [
+        // F3-T8 — بطاقة تعريف «ما الجديد» للمساعد الحتمي (مرآة
+        // `FeatureIntro featureId="assistant-deterministic"` في الويب).
+        const FeatureIntro(featureId: 'assistant-deterministic'),
         Expanded(
           child: isEmpty
               ? ListView(

@@ -28,6 +28,8 @@ import 'package:mister/features/profile/ui/profile_manage_view.dart';
 import 'package:mister/features/profile/ui/profile_posts_view.dart';
 import 'package:mister/features/profile/ui/profile_ratings_view.dart';
 import 'package:mister/features/schedule/ui/schedule_view.dart';
+import 'package:mister/features/support/ui/announcements_view.dart';
+import 'package:mister/features/support/ui/support_view.dart';
 import 'package:mister/features/settings/ui/settings_view.dart';
 import 'package:mister/features/students/ui/student_detail_view.dart';
 import 'package:mister/features/students/ui/students_list_view.dart';
@@ -173,6 +175,17 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/feedback',
       builder: (context, state) => const FeedbackView(),
+    ),
+    // F3-T8 — إعلانات المنصة والدعم (عقود v3.0 §9-5): خارج القشرة،
+    // والدخول من الإعدادات (نفس انحراف #142 الموثّق: الويب يدخل
+    // من قائمة «المزيد» — والموبايل بلا صفحة «المزيد»).
+    GoRoute(
+      path: '/announcements',
+      builder: (context, state) => const AnnouncementsView(),
+    ),
+    GoRoute(
+      path: '/support',
+      builder: (context, state) => const SupportView(),
     ),
     // وضع البوابات (F2-T5b — عقود v2.1 §8-6): خارج القشرة (بلا تبويبات).
     // شكل الرابط مرآة الويب: ولي أمر `?student=<uuid>&t=<token>`،

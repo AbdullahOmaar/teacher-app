@@ -14,6 +14,8 @@ import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/new_features/ui/new_badge_view.dart';
+import 'package:mister/features/new_features/ui/new_features_view_model.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/features/settings/ui/delete_account_dialog.dart';
 import 'package:mister/features/settings/ui/settings_sections.dart';
@@ -264,6 +266,11 @@ class _SettingsContent extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final settings = (formState.settings as UiData<TeacherSettings>).value;
     final access = portalAccess;
+    // F3-T8 — شارات «جديد» على مداخل الخصائص غير المشاهَدة
+    // (مرآة `NewBadge` في قائمة «المزيد» بالويب)؛ null = حالة
+    // «شوهدت» غير معروفة بعد ⇒ بلا شارات (رهن الويب).
+    final seenIds = ref.watch(newFeaturesViewModelProvider);
+    bool unseen(String id) => seenIds != null && !seenIds.contains(id);
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 24),
       children: [
@@ -424,8 +431,46 @@ class _SettingsContent extends ConsumerWidget {
         AppListRow(
           leading: const Icon(Icons.smart_toy_outlined),
           title: l10n.settings_assistant_badge,
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (unseen('assistant-deterministic')) const NewBadge(),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_ios, size: 16),
+            ],
+          ),
           onTap: () => context.push('/assistant'),
+        ),
+        // F3-T8 — إعلانات المنصة والدعم (عقود v3.0 §9-5): صفان في
+        // الإعدادات مرآة مدخلي قائمة «المزيد» في الويب
+        // (`settings.moreAnnouncements` / `settings.moreSupport`) —
+        // بلا صفحة «المزيد» على الموبايل. الشارة «جديد» تظهر حتى
+        // تُختم الخاصية مشاهَدة من بطاقة التعريف داخل الصفحة.
+        AppListRow(
+          leading: const Icon(Icons.campaign_outlined),
+          title: l10n.support_announcements_title,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (unseen('platform-announcements')) const NewBadge(),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_ios, size: 16),
+            ],
+          ),
+          onTap: () => context.push('/announcements'),
+        ),
+        AppListRow(
+          leading: const Icon(Icons.support_agent_outlined),
+          title: l10n.support_tickets_title,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (unseen('support-tickets')) const NewBadge(),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_ios, size: 16),
+            ],
+          ),
+          onTap: () => context.push('/support'),
         ),
         // قرار مدير #180 (أمر مالك ~06:08 — شاشة مفاتيح BYOK مخفية
         // في v1 زي الويب): صف مفتاح المزوّد مخفي من الإعدادات —

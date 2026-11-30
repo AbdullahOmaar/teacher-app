@@ -18,6 +18,7 @@ import 'package:mister/features/analytics/data/fake_analytics_repository.dart';
 import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/atrisk/data/fake_at_risk_repository.dart';
 import 'package:mister/features/backup/data/fake_backup_repository.dart';
+import 'package:mister/features/new_features/data/fake_new_features_service.dart';
 import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
 import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/features/grades/data/fake_grades_repository.dart';
@@ -32,6 +33,7 @@ import 'package:mister/features/profile/data/fake_handle_service.dart';
 import 'package:mister/features/profile/data/fake_profile_repository.dart';
 import 'package:mister/features/schedule/data/fake_schedule_repository.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
+import 'package:mister/features/support/data/fake_support_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -102,6 +104,11 @@ Future<void> bootstrap(AppFlavor flavor) async {
           // F3-T5 — الاستحقاق (F3-T11 — قرار مدير #162؛ الوهمي
           // للوضع الوهمي فقط — الحالة المستحقة افتراضيًا).
           planRepositoryProvider.overrideWithValue(FakePlanRepository()),
+          // F3-T8 — الدعم و«ما الجديد» بنفس واجهتي عقد v3.0 §9-5.
+          supportRepositoryProvider
+              .overrideWithValue(FakeSupportRepository()),
+          newFeaturesServiceProvider
+              .overrideWithValue(FakeNewFeaturesService()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],
