@@ -490,6 +490,7 @@ export const settings = {
   moreGroups: 'المجموعات',
   moreGrades: 'الامتحانات والدرجات',
   moreHomework: 'متابعة الواجبات',
+  moreQuran: 'الحفظ والقرآن',
   moreMoney: 'المصروفات والأرباح',
   moreAnalytics: 'التحليلات',
   morePortal: 'بوابة ولي الأمر',

@@ -1,5 +1,6 @@
 import {
   Bell,
+  BookOpen,
   BookOpenCheck,
   CalendarDays,
   ChartColumn,
@@ -64,6 +65,7 @@ export const SIDE_NAV_SECTIONS: SideNavItem[] = [
   { key: 'groups', path: '/groups', icon: UsersRound, label: t('settings.moreGroups') },
   { key: 'grades', path: '/grades', icon: NotebookPen, label: t('settings.moreGrades') },
   { key: 'homework', path: '/homework', icon: BookOpenCheck, label: t('settings.moreHomework') },
+  { key: 'quran', path: '/quran', icon: BookOpen, label: t('settings.moreQuran') },
   { key: 'assistant', path: '/assistant', icon: Sparkles, label: t('settings.moreAssistant') },
   { key: 'money', path: '/money', icon: Landmark, label: t('settings.moreMoney') },
   { key: 'analytics', path: '/analytics', icon: ChartColumn, label: t('settings.moreAnalytics') },
@@ -150,6 +152,7 @@ export function sideActiveKey(pathname: string): string {
   if (pathname.startsWith('/money')) return 'money'
   if (pathname.startsWith('/analytics')) return 'analytics'
   if (pathname.startsWith('/homework')) return 'homework'
+  if (pathname.startsWith('/quran')) return 'quran'
   if (pathname.startsWith('/assistant')) return 'assistant'
   if (pathname.startsWith('/feedback')) return 'feedback'
   if (pathname.startsWith('/announcements')) return 'announcements'

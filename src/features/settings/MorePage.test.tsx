@@ -6,7 +6,8 @@ import { MorePage } from './MorePage'
 
 // ============================================================================
 // قائمة «المزيد» (3A-955 — خطة معتمدة 2026-11-29): 10 صفوف شغل يومي
-// فقط — بنود البيانات والدعم (استيراد/سجل نشاط/نسخ احتياطي/تصدير/
+// + صفّ «الحفظ والقرآن» (قرار مالك 2026-11-30 — صفحة «قريبًا»
+// مصممة) — بنود البيانات والدعم (استيراد/سجل نشاط/نسخ احتياطي/تصدير/
 // دعم وملاحظات) انتقلت لمجموعة «البيانات والدعم» في فهرس الإعدادات.
 // الاختبار يثبّت القائمة النهائية حرفياً + أن الضغط ينقل فعلاً.
 // ============================================================================
@@ -42,6 +43,7 @@ function renderMore() {
         <Routes>
           <Route path="/more" element={<MorePage />} />
           <Route path="/groups" element={<p>صفحة المجموعات المستقلة</p>} />
+          <Route path="/quran" element={<p>صفحة الحفظ والقرآن المستقلة</p>} />
           <Route path="/settings" element={<p>فهرس الإعدادات المستقل</p>} />
         </Routes>
       </MemoryRouter>
@@ -56,6 +58,7 @@ const KEPT_ROWS = [
   'المجموعات',
   'الامتحانات والدرجات',
   'متابعة الواجبات',
+  'الحفظ والقرآن',
   'المساعد الذكي',
   'المصروفات والأرباح',
   'التحليلات',
@@ -74,7 +77,7 @@ const MOVED_ROWS = [
 ]
 
 describe('MorePage — تنظيم «المزيد» (3A-955)', () => {
-  it('renders exactly the 10 daily-work rows and none of the moved data/support rows', () => {
+  it('renders exactly the 11 rows (10 daily-work + quran) and none of the moved data/support rows', () => {
     renderMore()
 
     for (const row of KEPT_ROWS) {
@@ -92,6 +95,12 @@ describe('MorePage — تنظيم «المزيد» (3A-955)', () => {
     renderMore()
     fireEvent.click(screen.getByText('المجموعات'))
     expect(screen.getByText('صفحة المجموعات المستقلة')).toBeInTheDocument()
+  })
+
+  it('the quran row navigates to the standalone quran page', () => {
+    renderMore()
+    fireEvent.click(screen.getByText('الحفظ والقرآن'))
+    expect(screen.getByText('صفحة الحفظ والقرآن المستقلة')).toBeInTheDocument()
   })
 
   it('the settings row navigates to the settings index', () => {

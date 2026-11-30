@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { prefetchRoute, prefetchRoutesIdle } from '../../lib/routePrefetch'
 import {
+  BookOpen,
   BookOpenCheck,
   CalendarDays,
   ChartColumn,
@@ -26,8 +27,9 @@ import { useFeatureStates } from '../../lib/features/states'
 import { PlanBadge } from '../../lib/features/PlanBadge'
 
 /**
- * قائمة «المزيد» — 10 صفوف شغل يومي فقط (3A-955، خطة معتمدة
- * 2026-11-29): بنود البيانات والدعم (استيراد/سجل نشاط/نسخ
+ * قائمة «المزيد» — 10 صفوف شغل يومي (3A-955، خطة معتمدة
+ * 2026-11-29) + صفّ «الحفظ والقرآن» (قرار مالك 2026-11-30 —
+ * صفحة «قريبًا» مصممة): بنود البيانات والدعم (استيراد/سجل نشاط/نسخ
  * احتياطي/تصدير/دعم وملاحظات) انتقلت لمجموعة «البيانات والدعم»
  * في فهرس الإعدادات؛ فهرس الإعدادات نفسه آخر صف هنا.
  */
@@ -36,6 +38,7 @@ const MENU: { icon: LucideIcon; label: string; path: string }[] = [
   { icon: Users, label: t('settings.moreGroups'), path: '/groups' },
   { icon: NotebookPen, label: t('settings.moreGrades'), path: '/grades' },
   { icon: BookOpenCheck, label: t('settings.moreHomework'), path: '/homework' },
+  { icon: BookOpen, label: t('settings.moreQuran'), path: '/quran' },
   { icon: Sparkles, label: t('settings.moreAssistant'), path: '/assistant' },
   { icon: Landmark, label: t('settings.moreMoney'), path: '/money' },
   { icon: ChartColumn, label: t('settings.moreAnalytics'), path: '/analytics' },
