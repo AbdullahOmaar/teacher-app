@@ -72,7 +72,15 @@ Future<void> _shot(
 }
 
 void main() {
+  // مرساة «الآن» — سبت 2026-11-28 18:30 (نفس مرساة لقطات F3-T2):
+  // بذور التقييمات محسوبة من `FakeDatabase.nowFn` (التاريخ −1/−2/−6/−10
+  // أيام) فبدون التثبيت تنزاح تواريخ النهاية يومًا كل يوم — في
+  // 2026-11-30 انزاحت +يوم عن الذهبيتين الملتقطتين 2026-11-29
+  // (فرق 0.09% ‏~261px في رقم اليوم فقط)؛ التثبيت يجعل اللقطة حتمية.
+  final pinnedNow = DateTime(2026, 11, 28, 18, 30);
+
   setUpAll(() async {
+    FakeDatabase.nowFn = () => pinnedNow;
     TestWidgetsFlutterBinding.ensureInitialized();
     final loader = FontLoader('IBM Plex Sans Arabic');
     for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
