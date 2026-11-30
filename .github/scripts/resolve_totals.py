@@ -94,9 +94,21 @@ case: main rewrote the «الطلاب» row's layout sentence (fork chars
 تطبيع الإدخال clause (fork chars 347+); the «المجموعات» row was
 unchanged on the branch, so main's version wins trivially.
 
-Anything unrecognised (unknown conflict block, inconsistent input table,
-row-sum mismatch, lost clause, conflicting opaque change) fails loudly —
-never guess.
+v2.5.1 (verify-only): `check_features` admits branch-only FEATURES rows
+when main added NO rows (main's key set == base's) — the #161 case: the
+branch added one new row (plan-feature defaults + feature states) while
+main only edited three existing rows, so git auto-merged the file with
+no conflict and v2.5's verifier refused a correct merge as "out of
+scope". Each branch-only row is expected verbatim, inserted immediately
+after the nearest preceding row already in the expected order (a shared
+row, or a previously inserted branch-only row — so adjacent new rows
+keep branch order). Rows added on BOTH sides still refuse loudly: their
+relative order is genuinely ambiguous. `resolve_features_block` is
+unchanged: a branch-only row inside an actual conflict block still
+refuses (that case needs a block-level ordering rule, not a verifier
+tweak). Anything unrecognised (unknown conflict block, inconsistent
+input table, row-sum mismatch, lost clause, conflicting opaque change)
+fails loudly — never guess.
 """
 import argparse
 import difflib
@@ -773,8 +785,13 @@ def resolve_features_block(m, base_text, main_text, branch_text):
 
 def check_features(base_text, main_text, branch_text, file_text, label):
     """Refuse unless the file's FEATURES rows equal the three-way
-    union, in main's row order. A row deleted on either side or added
-    by the branch alone is out of scope for v2.5 and refuses."""
+    union, in main's row order. A row deleted on either side refuses.
+    v2.5.1: a row added by the branch alone is admitted ONLY when main
+    added no rows — it is expected verbatim, inserted immediately after
+    the nearest preceding row already in the expected order (shared row
+    or previously inserted branch-only row, so adjacent new rows keep
+    branch order). Rows added on both sides refuse: their relative
+    order is genuinely ambiguous."""
     b_rows, b_map = parse_feature_rows(base_text, "base")
     m_rows, m_map = parse_feature_rows(main_text, "main")
     r_rows, r_map = parse_feature_rows(branch_text, "branch")
@@ -782,9 +799,10 @@ def check_features(base_text, main_text, branch_text, file_text, label):
     if [k for k, _ in b_rows if k not in m_map or k not in r_map]:
         raise SystemExit(
             f"{label}: a feature row was deleted on a side — out of scope")
-    if [k for k, _ in r_rows if k not in m_map]:
+    branch_only = [k for k, _ in r_rows if k not in m_map]
+    if branch_only and [k for k, _ in m_rows if k not in b_map]:
         raise SystemExit(
-            f"{label}: branch-only feature rows — out of scope")
+            f"{label}: rows added on both sides — out of scope")
     expected = []
     for key, mline in m_rows:
         b, r = b_map.get(key), r_map.get(key)
@@ -799,6 +817,19 @@ def check_features(base_text, main_text, branch_text, file_text, label):
             expected.append((key, r))
         else:
             expected.append((key, mline))
+    for idx, (key, line) in enumerate(r_rows):
+        if key in m_map:
+            continue
+        prev = None
+        for pk, _ in reversed(r_rows[:idx]):
+            if any(k == pk for k, _ in expected):
+                prev = pk
+                break
+        if prev is None:
+            expected.insert(0, (key, line))
+        else:
+            i = next(j for j, (k, _) in enumerate(expected) if k == prev)
+            expected.insert(i + 1, (key, line))
     if [k for k, _ in f_rows] != [k for k, _ in expected]:
         raise SystemExit(
             f"{label}: feature row keys/order != union")
