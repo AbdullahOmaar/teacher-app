@@ -3,7 +3,7 @@
 # (Doffy on the cream background, 512x512, fully opaque).
 #   Android: adaptive icon — foreground = icon-512, background = brand #4F46E5.
 #   iOS:     AppIcon in all sizes from icon-512.
-#   Name: «مستر» / Mister (labels unchanged: Android "mister", iOS "Mister").
+#   Name: «مستر» (labels: Android prod "مستر" / dev "مستر Dev", iOS "مستر").
 # Regenerate with: dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
