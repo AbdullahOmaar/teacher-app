@@ -427,14 +427,10 @@ class _SettingsContent extends ConsumerWidget {
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/assistant'),
         ),
-        // F3-T2 — مفتاح مزوّد المساعد (عقود v3.1 §9-1): صف في
-        // الإعدادات بجانب صف المساعد — الشاشة نفسها مالك فقط.
-        AppListRow(
-          leading: const Icon(Icons.key_outlined),
-          title: l10n.assistant_key_title,
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-          onTap: () => context.push('/settings/assistant-key'),
-        ),
+        // قرار مدير #180 (أمر مالك ~06:08 — شاشة مفاتيح BYOK مخفية
+        // في v1 زي الويب): صف مفتاح المزوّد مخفي من الإعدادات —
+        // إخفاء عرض بس؛ الشاشة (/settings/assistant-key) والمسار
+        // والطبقة يفضلوا زي ما هم، بلا حذف.
         AppListRow(
           leading: const Icon(Icons.feedback_outlined),
           // لا مفتاح feedback_* في ARB بعد — العنوان من قاموس

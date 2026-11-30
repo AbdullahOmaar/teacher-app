@@ -263,12 +263,13 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
       );
     }
     if (!status.chatReady) {
+      // قرار مدير #180 (أمر مالك ~06:08 — شاشة مفاتيح BYOK مخفية
+      // في v1): بطاقة «بلا مفتاح» بلا زر إجراء — الشاشة نفسها
+      // (/settings/assistant-key) باقية، بس بلا مدخل تنقّل في v1.
       return _StatusCard(
         icon: Icons.key_outlined,
         title: l10n.assistant_no_key_title,
         body: l10n.assistant_no_key_body,
-        actionLabel: l10n.assistant_no_key_cta,
-        onAction: () => context.push('/settings/assistant-key'),
       );
     }
     return _chat(context, state);

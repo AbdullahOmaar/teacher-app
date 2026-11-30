@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/data/providers.dart';
@@ -569,7 +568,7 @@ void main() {
       expect(find.byType(TextField), findsNothing);
     });
 
-    testWidgets('no-key status: card + CTA navigates to key screen',
+    testWidgets('no-key status: card without CTA (key screen hidden)',
         (tester) async {
       _tallViewport(tester);
       final service = FakeAssistantService(
@@ -582,47 +581,14 @@ void main() {
           plannerMode: AssistantPlannerMode.provider,
         ),
       );
-      final router = GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (_, __) => const AssistantView(),
-          ),
-          GoRoute(
-            path: '/settings/assistant-key',
-            builder: (_, __) => const AssistantKeyView(),
-          ),
-        ],
-      );
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            assistantServiceProvider.overrideWithValue(service),
-            teacherRepositoryProvider
-                .overrideWithValue(FakeTeacherRepository()),
-            authGatewayProvider.overrideWithValue(FakeAuthGateway()),
-            currentTeacherIdProvider
-                .overrideWith((ref) async => FakeDatabase.teacherId),
-          ],
-          child: MaterialApp.router(
-            theme: AppTheme.light(),
-            locale: const Locale('ar'),
-            supportedLocales: const [Locale('ar'), Locale('en')],
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            routerConfig: router,
-          ),
-        ),
+        _harness(const AssistantView(), service: service),
       );
       await _settle(tester);
+      // قرار مدير #180 (شاشة مفاتيح BYOK مخفية في v1): البطاقة
+      // تظهر بلا زر إجراء — بلا مدخل تنقّل لشاشة المفاتيح.
       expect(find.text('لسه ما أضفتش مفتاح مزوّد'), findsOneWidget);
-      await tester.tap(find.text('أضف مفتاحك من الإعدادات'));
-      await _settle(tester);
-      expect(find.text('مفتاح مزوّد الذكاء (BYOK)'), findsOneWidget);
+      expect(find.text('أضف مفتاحك من الإعدادات'), findsNothing);
     });
 
     testWidgets('session error: designed card + login CTA',
