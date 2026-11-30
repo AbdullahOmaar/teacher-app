@@ -17,7 +17,6 @@ import 'package:mister/features/backup/data/fake_backup_repository.dart';
 import 'package:mister/features/backup/domain/backup_builders.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
 import 'package:mister/features/backup/domain/models/backup_import.dart';
-import 'package:mister/features/backup/ui/backup_restore_card.dart';
 import 'package:mister/features/backup/ui/backup_view.dart';
 import 'package:mister/features/backup/ui/backup_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
