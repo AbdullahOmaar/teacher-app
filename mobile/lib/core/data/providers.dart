@@ -53,8 +53,13 @@ import 'package:mister/features/homework/data/homework_repository.dart';
 import 'package:mister/features/notifications/data/notifications_repository.dart';
 import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/plan/data/plan_repository_impl.dart';
+import 'package:mister/features/new_features/data/new_features_service.dart';
+import 'package:mister/features/new_features/data/new_features_service_impl.dart';
 import 'package:mister/features/settings/data/settings_repository.dart';
+import 'package:mister/features/support/data/support_repository.dart';
+import 'package:mister/features/support/data/support_repository_impl.dart';
 import 'package:mister/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// ربط DI المركزي (حزمة الاعتماد أ): خدمة واحدة ← ريبو SSOT لكل فيتشر.
@@ -274,6 +279,21 @@ final profileRepositoryProvider = Provider<ProfileRepository>(
 
 final handleServiceProvider = Provider<HandleService>(
   (ref) => HandleServiceImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// F3-T8 — الدعم وإعلانات المنصة (عقود v3.0 §9-5 — خط ب كاملًا):
+/// التنفيذ الحقيقي فوق خدمة Supabase الوحيدة (القراءات تعيد null
+/// عند غياب 0065 ⇒ «قريبًا» مصممة)؛ وفي وضع USE_FAKE_DATA
+/// تستبدله main بالتنفيذ الوهمي.
+final supportRepositoryProvider = Provider<SupportRepository>(
+  (ref) => SupportRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// F3-T8 — «ما الجديد» (عقود v3.0 §9-5): حالة «شوهدت» في تفضيل
+/// جهاز (SharedPreferences) — ليست جلسة ولا خادم. في وضع
+/// USE_FAKE_DATA تستبدله main بالتنفيذ الوهمي.
+final newFeaturesServiceProvider = Provider<NewFeaturesService>(
+  (ref) => NewFeaturesServiceImpl(SharedPreferences.getInstance()),
 );
 
 /// تنسيق حفظ الملف العام (§6 من تحضير F3-T4 — غلاف → فحص → ادعاء
