@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './lib/AuthProvider'
 import { setErrorReporterTeacher } from './lib/errorReporter'
@@ -150,9 +150,6 @@ const PortalManagePage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
-const SettingsAccountPage = lazy(() =>
-  import('./features/settings/pages/AccountPage').then((m) => ({ default: m.AccountPage })),
-)
 const SettingsProfilePage = lazy(() =>
   import('./features/settings/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 )
@@ -284,7 +281,6 @@ registerRouteLoaders({
   '/money/ledger': () => import('./features/money/pages/LedgerPage'),
   '/notifications': () => import('./features/notifications/NotificationsPage'),
   '/settings': () => import('./features/settings/SettingsPage'),
-  '/settings/account': () => import('./features/settings/pages/AccountPage'),
   '/settings/profile': () => import('./features/settings/pages/ProfilePage'),
   '/settings/app': () => import('./features/settings/pages/AppSettingsPage'),
   '/settings/brand': () => import('./features/settings/pages/BrandPage'),
@@ -699,13 +695,12 @@ export default function App() {
               />
               {/* أقسام الإعدادات صفحات مستقلة (حكم المالك 2026-11-28 —
                   MR-D28): كل قسم بمساره تحت /settings، بلا أكورديون */}
+              {/* قسم «حسابي» أُلغي (أمر مالك 2026-11-30): محتواه كان
+                  مكرراً أو منقولاً للصفحة الشخصية — الرابط العميق القديم
+                  يحوّل لفهرس الإعدادات بدل صفحة ميتة */}
               <Route
                 path="settings/account"
-                element={
-                  <LazyRoute>
-                    <SettingsAccountPage />
-                  </LazyRoute>
-                }
+                element={<Navigate to="/settings" replace />}
               />
               <Route
                 path="settings/profile"

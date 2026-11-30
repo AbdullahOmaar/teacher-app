@@ -131,10 +131,8 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
 
     // صفوف التنقّل لكل الوجهات القائمة
     for (const row of [
-      'حسابي',
       'السناتر ومساحات العمل',
       'فريق العمل (المساعدون)',
-      'حذف الحساب',
       'إعدادات التطبيق',
       'هوية السنتر',
       'الماسكوت دُفّي',
@@ -161,6 +159,12 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
 
     // تسجيل الخروج باقٍ في أسفل الفهرس كما كان
     expect(screen.getByRole('button', { name: 'تسجيل الخروج' })).toBeInTheDocument()
+
+    // صفّا «حسابي» و«حذف الحساب» أُلغيا من الفهرس (أمر مالك 2026-11-30):
+    // «حسابي» حُذف نهائياً (محتواه مكرر أو منقول للصفحة الشخصية) ودخول
+    // «حذف الحساب» انتقل لأسفل الصفحة الشخصية — لا صفّ لأيٍّ منهما هنا
+    expect(screen.queryByText('حسابي')).not.toBeInTheDocument()
+    expect(screen.queryByText('حذف الحساب')).not.toBeInTheDocument()
   })
 
   it('renders NO section content inline and NO expandable element', () => {

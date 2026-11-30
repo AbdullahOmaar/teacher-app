@@ -23,9 +23,7 @@ import {
   Printer,
   ShieldCheck,
   SlidersHorizontal,
-  Trash2,
   Upload,
-  UserRound,
   type LucideIcon,
 } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
@@ -36,7 +34,6 @@ import { useAuth } from '../../lib/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 import { safeImageUrl } from '../../lib/imageUrl'
 import { prefetchRoute, prefetchRoutesIdle } from '../../lib/routePrefetch'
-import { DEMO_EMAIL } from '../auth/api'
 import { t } from '../../i18n'
 import { THEME_MODES } from './api'
 import { EmailConfirmCard } from './EmailConfirmCard'
@@ -153,7 +150,6 @@ export function SettingsPage() {
     {
       title: t('settings.groupAccountTeam'),
       rows: [
-        { path: '/settings/account', label: t('settings.sectionAccount'), icon: UserRound },
         ...(ownTeachers.length > 0 || memberships.length > 0
           ? [
               {
@@ -166,16 +162,6 @@ export function SettingsPage() {
           : []),
         ...(ownTeacher && isOwnerWorkspace
           ? [{ path: '/settings/team', label: t('settings.sectionTeam'), icon: Handshake, feature: 'team_accounts' as const }]
-          : []),
-        ...(isOwnerWorkspace && user?.email !== DEMO_EMAIL
-          ? [
-              {
-                path: '/settings/delete-account',
-                label: t('settings.deleteAccountTitle'),
-                icon: Trash2,
-                danger: true,
-              },
-            ]
           : []),
       ],
     },

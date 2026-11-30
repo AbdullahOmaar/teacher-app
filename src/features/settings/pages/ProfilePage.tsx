@@ -8,6 +8,8 @@ import { copyText } from '../../../lib/clipboard'
 import { daysLabel } from '../../../lib/format'
 import { SettingsSubPage } from '../SettingsSubPage'
 import { useManagedCentre } from '../useManagedCentre'
+import { AccountIdCard } from '../AccountIdCard'
+import { DeleteAccountEntry } from '../DeleteAccountEntry'
 import { useActiveEnrollmentCounts, useGroups } from '../../groups/hooks'
 import { useEnrollments, useStudents, useStudentsCount } from '../../students/hooks'
 import { useScheduleSessions } from '../../schedule/hooks'
@@ -223,6 +225,10 @@ export function ProfilePage() {
         <ProfileShareButton onShare={() => void handleShare()} />
       </ProfileHeader>
 
+      {/* معرّف الحساب — منقول من قسم «حسابي» الملغي (أمر مالك
+          2026-11-30): البند الفريد الوحيد فيه، فمكانه سطح الهوية هنا */}
+      <AccountIdCard />
+
       <ProfileTabsNav tab={tab} onChange={setTab} />
 
       <div className="pt-4">
@@ -257,6 +263,10 @@ export function ProfilePage() {
           <ProfileReviewsTab ratings={ratingItems} emptyText={t('profile.myEmptyReviews')} />
         )}
       </div>
+
+      {/* حذف الحساب — آخر عنصر في الصفحة ومنفصل بصرياً (أمر مالك
+          2026-11-30): الدخول من هنا بدل صفّ مكشوف في فهرس الإعدادات */}
+      <DeleteAccountEntry />
 
       <ProfileEditSheet
         open={editOpen}
