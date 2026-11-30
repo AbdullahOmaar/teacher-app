@@ -215,11 +215,30 @@ export async function fetchTokenRows<Row>(
   return (data ?? []) as unknown as Row[]
 }
 
+/**
+ * مهلة إلغاء رابط (MR-D66): بلا مهلة يبقى زر «إلغاء الرابط» معطّلاً
+ * إلى الأبد عند تعليق الشبكة/القاعدة — الطفرة لا تنتهي أبداً فلا يظهر
+ * توست الخطأ المصمّم ولا يعود الزر قابلاً للضغط (بلاغ سند الحي
+ * 06:06 — اتكرر مرتين على البناء الحي 506c57fe). 8ث = سابقة
+ * ADMIN_GATE_TIMEOUT_MS نفسها؛ الإلغاء الصحي قيس 196ms والقراءات
+ * البطيئة السليمة حتى ~4.5ث. انتهاء المهلة خطأ يصعد كأي فشل فيصله
+ * توست «حصلت مشكلة في إلغاء الرابط — حاول تاني» ويعود الزر للعمل؛
+ * وإعادة المحاولة آمنة لأن التحديث محروس بـ revoked_at IS NULL
+ * (صف ملغي أصلاً = نجاح بلا تغيير).
+ */
+export const REVOKE_TOKEN_TIMEOUT_MS = 8000
+
 /** إلغاء رابط (revoked_at) — لا حذف: سجل التوكن يبقى للتدقيق */
-export async function revokeTokenRow(table: TokenTable, teacherId: string, tokenId: string): Promise<void> {
+export async function revokeTokenRow(
+  table: TokenTable,
+  teacherId: string,
+  tokenId: string,
+  timeoutMs: number = REVOKE_TOKEN_TIMEOUT_MS,
+): Promise<void> {
   const { error } = await db()
     .from(table)
     .update({ revoked_at: new Date().toISOString() })
+    .abortSignal(AbortSignal.timeout(timeoutMs))
     .eq('teacher_id', teacherId)
     .eq('id', tokenId)
     .is('revoked_at', null)

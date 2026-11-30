@@ -12,6 +12,8 @@ import {
   normalizePortalBrand,
   normalizeSections,
   num,
+  REVOKE_TOKEN_TIMEOUT_MS,
+  revokeTokenRow,
   tokenExpiresAt,
   tokenStatusOf,
 } from './tokenLifecycle'
@@ -26,6 +28,11 @@ const h = vi.hoisted(() => ({
   inserts: [] as { table: string; row: Record<string, unknown> }[],
   updates: [] as { table: string }[],
   insertError: null as unknown,
+  updateRow: null as Record<string, unknown> | null,
+  filters: [] as [string, unknown][],
+  signal: null as AbortSignal | null,
+  hang: false,
+  updateError: null as unknown,
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -35,11 +42,40 @@ vi.mock('../../lib/supabase', () => ({
         h.inserts.push({ table, row })
         return Promise.resolve({ error: h.insertError })
       },
-      update: () => {
+      update: (row: Record<string, unknown>) => {
         h.updates.push({ table })
+        h.updateRow = row
         const chain: Record<string, unknown> = {}
-        chain.eq = () => chain
-        chain.is = () => Promise.resolve({ error: null })
+        chain.abortSignal = (signal: AbortSignal) => {
+          h.signal = signal
+          return chain
+        }
+        chain.eq = (col: string, val: unknown) => {
+          h.filters.push([col, val])
+          return chain
+        }
+        chain.is = (col: string, val: unknown) => {
+          h.filters.push([col, `is:${String(val)}`])
+          if (h.signal?.aborted) {
+            return Promise.reject(
+              new DOMException('The operation was aborted', 'AbortError'),
+            )
+          }
+          if (h.hang) {
+            return new Promise((_resolve, reject) => {
+              h.signal?.addEventListener(
+                'abort',
+                () => {
+                  reject(
+                    new DOMException('The operation was aborted', 'AbortError'),
+                  )
+                },
+                { once: true },
+              )
+            })
+          }
+          return Promise.resolve({ error: h.updateError })
+        }
         return chain
       },
     }),
@@ -311,6 +347,53 @@ describe('createTokenLink — التوليد إضافي ولا يُبطل الق
       createTokenLink({ ...baseInput, table: 'student_access_tokens' }),
     ).rejects.toThrow('insert failed')
     expect(h.updates).toEqual([])
+  })
+})
+
+describe('revokeTokenRow — إلغاء رابط بمهلة (MR-D66)', () => {
+  beforeEach(() => {
+    h.updates = []
+    h.updateRow = null
+    h.filters = []
+    h.signal = null
+    h.hang = false
+    h.updateError = null
+  })
+
+  it('المهلة الافتراضية 8ث — سابقة ADMIN_GATE_TIMEOUT_MS', () => {
+    expect(REVOKE_TOKEN_TIMEOUT_MS).toBe(8000)
+  })
+
+  it('يحدّث revoked_at للتوكن الصحيح وحده (مدرّس + معرّف + غير ملغي بعد)', async () => {
+    const before = Date.now()
+    await revokeTokenRow('guardian_access_tokens', 'teacher-1', 'tok-1')
+    const after = Date.now()
+
+    expect(h.updates).toEqual([{ table: 'guardian_access_tokens' }])
+    const revokedAt = new Date(h.updateRow?.revoked_at as string).getTime()
+    expect(revokedAt).toBeGreaterThanOrEqual(before)
+    expect(revokedAt).toBeLessThanOrEqual(after)
+    expect(h.filters).toContainEqual(['teacher_id', 'teacher-1'])
+    expect(h.filters).toContainEqual(['id', 'tok-1'])
+    expect(h.filters).toContainEqual(['revoked_at', 'is:null'])
+    expect(h.signal).toBeInstanceOf(AbortSignal)
+    expect(h.signal?.aborted).toBe(false)
+  })
+
+  it('نداء معلَّق = يرفض عند انتهاء المهلة (بلا تعليق بلا نهاية)', async () => {
+    h.hang = true
+    const started = Date.now()
+    await expect(
+      revokeTokenRow('student_access_tokens', 'teacher-1', 'tok-2', 50),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
+
+  it('خطأ القاعدة يصعد كما هو (لا ابتلاع ولا افتراض إلغاء)', async () => {
+    h.updateError = new Error('update failed')
+    await expect(
+      revokeTokenRow('guardian_access_tokens', 'teacher-1', 'tok-3'),
+    ).rejects.toThrow('update failed')
   })
 })
 
