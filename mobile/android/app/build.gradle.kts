@@ -30,7 +30,7 @@ android {
     }
 
     // فلافيورز البيئة الرسمية: dev (الديمو) / prod (البرودكشن).
-    // ‏dev بهوية منفصلة (.dev + اسم «mister Dev») حتى لا يُخلط بين بناء
+    // ‏dev بهوية منفصلة (.dev + اسم «مستر Dev») حتى لا يُخلط بين بناء
     // ديمو وبناء برودكشن على الهاتف نفسه؛ ‏prod = الهوية الحالية حرفيًا.
     flavorDimensions += "env"
 
@@ -39,11 +39,11 @@ android {
             dimension = "env"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
-            manifestPlaceholders["appLabel"] = "mister Dev"
+            manifestPlaceholders["appLabel"] = "مستر Dev"
         }
         create("prod") {
             dimension = "env"
-            manifestPlaceholders["appLabel"] = "mister"
+            manifestPlaceholders["appLabel"] = "مستر"
         }
     }
 

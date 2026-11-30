@@ -1,0 +1,19 @@
+# F2-T6 — Native splash, mirror of the web boot-splash
+# (index.html #boot-splash: #f7f8fc light / #0e1120 dark).
+# Image = doffy mascot + the name «مستر», composed from the web assets by
+# tool/build_splash_image.py (regenerate the image first if assets change).
+# The version line stays on the Flutter splash after boot (AppBuildInfo)
+# — it is NOT part of the native splash.
+# Regenerate with: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#f7f8fc"
+  color_dark: "#0e1120"
+  image: tool/brand/splash.png
+  image_dark: tool/brand/splash_dark.png
+  android: true
+  ios: true
+  android_12:
+    image: tool/brand/splash.png
+    image_dark: tool/brand/splash_dark.png
+    color: "#f7f8fc"
+    color_dark: "#0e1120"
