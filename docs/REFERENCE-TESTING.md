@@ -1082,31 +1082,59 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 
 ### 6.8 المساعد الذكي (assistant)
 
-**الملف:** `src/features/assistant/apiAssistant.test.ts` — الحالة: أوتوماتيك (19 حالة)
+**الملف:** `src/features/assistant/apiAssistant.test.ts` — الحالة: أوتوماتيك (23 حالة — عدّ صارم بالقراءة الفعلية 2026-11-30؛ القائمة هنا كاملة بكل الحالات)
 
 - **السيناريو:** «maps 503 to the honest disabled message» (AssistantError) — **الخطوات:** بناء خطأ مساعد بحالة 503 — **المتوقع:** رسالة «المطفأ» الصادقة لا الخام.
 - **السيناريو:** «maps a missing provider key to the no-key message» — **الخطوات:** خطأ غياب مفتاح المزوّد — **المتوقع:** رسالة غياب المفتاح.
+- **السيناريو:** «maps 429 limit_reached to the AI-limit message» — **الخطوات:** خطأ 429 برمز حد رسائل الذكاء — **المتوقع:** رسالة الوصول لحد الشهر.
 - **السيناريو:** «maps 403 to the forbidden message» — **الخطوات:** خطأ 403 — **المتوقع:** رسالة عدم الصلاحية.
-- **السيناريو:** «falls back to the generic message for unknown failures» — **الخطوات:** فشل غير معروف — **المتوقع:** الرسالة العامة الآمنة.
-- **السيناريو:** «classifies a 503 status error as disabled» (statusErrorKind) — **الخطوات:** تصنيف خطأ 503 — **المتوقع:** نوع disabled.
-- **السيناريو:** «classifies a context-less failure (status 0, e.g. blocked CORS preflight) as network» — **الخطوات:** خطأ حالة 0 (نمط فشل preflight) — **المتوقع:** نوع network — هذا التصنيف هو ما جعل حالة «مطفأ حاليًا» ممكنة بدل الخطأ العام.
-- **السيناريو:** «classifies other failures as generic» — **الخطوات:** حالات أخرى — **المتوقع:** generic.
+- **السيناريو:** «maps 401 to the session-ended message (sign in again)» — **الخطوات:** خطأ 401 — **المتوقع:** رسالة انتهاء الجلسة وإعادة الدخول.
+- **السيناريو:** «maps a context-less failure (status 0) to the network message» (AssistantError) — **الخطوات:** فشل وصول بلا رد (حالة 0) — **المتوقع:** رسالة الشبكة المحددة.
+- **السيناريو:** «maps function-side 5xx (coded or not) to the assistant-service message — never a generic one» — **الخطوات:** أخطاء 5xx من الدالة برمز أو بلاه — **المتوقع:** رسالة عطل خدمة المساعد المحددة دائماً — لا رسالة عامة في أي فشل (الرسالة العامة حُذفت من المنظومة).
+- **السيناريو:** «returns byok when the teacher key is the active one» (fetchAssistantStatus — key_source) — **الخطوات:** رد حالة مصدره مفتاح المدرّس — **المتوقع:** `key_source=byok`.
+- **السيناريو:** «returns platform when the platform key is the active one» — **الخطوات:** رد حالة مصدره مفتاح المنصة — **المتوقع:** `key_source=platform`.
+- **السيناريو:** «returns null key_source for an unknown value (never invents one)» — **الخطوات:** قيمة مصدر غير معروفة — **المتوقع:** null — لا مصدر مخترع.
 - **السيناريو:** «deterministic mode → needs_key false + planner_mode deterministic» (3A-924) — **الخطوات:** حالة دالة بوضع حتمي وبلا أي مفتاح — **المتوقع:** `needs_key=false` حتى يفتح العميل المحادثة بلا بطاقة مفتاح.
 - **السيناريو:** «absent needs_key/planner_mode (older function deploy) → safe defaults» — **الخطوات:** رد حالة من نشر دالة أقدم بلا الحقلين — **المتوقع:** `needs_key=true` و`planner_mode=provider` (السلوك القديم آمن).
 - **السيناريو:** «fetchAssistantGroups maps rows to id/name pairs» — **الخطوات:** صفوف مجموعات من قراءة خفيفة — **المتوقع:** أزواج معرّف/اسم لمنتقي الإجراءات السريعة.
+- **السيناريو:** «returns the three groups as published by the function» (fetchAssistantPermissions) — **الخطوات:** رد صلاحيات بمجموعات القراءة/التنفيذ/التأكيد — **المتوقع:** المجموعات الثلاث تُحلّ كما نشرتها الدالة حرفياً.
+- **السيناريو:** «drops malformed entries instead of breaking the render» — **الخطوات:** مداخل فاسدة الشكل داخل رد الصلاحيات — **المتوقع:** الفاسد يُسقَط والعرض لا ينكسر.
+- **السيناريو:** «classifies a 503 status error as disabled» (statusErrorKind) — **الخطوات:** تصنيف خطأ 503 — **المتوقع:** نوع disabled.
+- **السيناريو:** «classifies a 401 status error as session (sign in again)» — **الخطوات:** تصنيف خطأ 401 — **المتوقع:** نوع session.
+- **السيناريو:** «classifies a context-less failure (status 0, e.g. blocked CORS preflight) as network» — **الخطوات:** خطأ حالة 0 (نمط فشل preflight) — **المتوقع:** نوع network — هذا التصنيف هو ما جعل حالة «مطفأ حاليًا» ممكنة بدل الخطأ العام.
+- **السيناريو:** «classifies function-side 5xx as service» — **الخطوات:** تصنيف أخطاء 5xx من الدالة — **المتوقع:** نوع service.
+- **السيناريو:** «classifies any other failure as service — never a generic kind» — **الخطوات:** أي فشل آخر غير مصنّف — **المتوقع:** نوع service دائماً — لا نوع «عام» في المنظومة.
 - **السيناريو:** «resolves the proposal payload from the preview key the function actually sends» (sendAssistantMessage) — **الخطوات:** ردّ اقتراح من الدالة بحمولته تحت مفتاح `preview` (عقد الدالة الفعلي في core.ts) — **المتوقع:** العميل يحلّ الحمولة كاملة لعرض المعاينة (قبل الإصلاح كان يقرأ `payload` فقط فرجعت المعاينة فارغة لكل اقتراح على الويب — تناقض أكّده حكم QA على #159).
 - **السيناريو:** «still resolves the payload from the legacy payload key (back-compat)» — **الخطوات:** ردّ اقتراح بمفتاح `payload` القديم — **المتوقع:** الحمولة تُحلّ كما هي (توافق رجعي).
 - **السيناريو:** «yields an empty payload when the response carries neither key (designed empty behavior)» — **الخطوات:** ردّ اقتراح بلا أيٍّ من المفتاحين — **المتوقع:** حمولة فارغة مصممة بلا كسر ولا خطأ خام.
 
 **محاكاة الدالة (`scripts/simulate-assistant.mjs` — تشغيل محلي على نفس `core.ts` الإنتاجي):** قسم «DETERMINISTIC PLANNER (3A-924)» — 31 فحصاً: التطبيع العربي، كل نية منمّطة (5 قراءات + إجراءان عربيان + نحو حرفي ثابت)، توضيحا الغموض/غياب الاسم بالقوائم، الرد المصمم للمجهول، حالتا `needs_key`، رفض 403 لعضو بلا صلاحية مال، ودورة اقتراح ← تأكيد تنفّذ مرة واحدة. قسم «AI GATE — PLATFORM KEY ALLOWLIST» (بوابة تجربة ذكاء المنصة — أمر مالك 2026-11-30) — 13 فحصاً: تحليل قائمة السماح (`parseAiTeacherIds`/`isAiTeacherAllowed` — 3)، مدرج + مفتاح منصة مضبوط → مخطط المزوّد يجيب، فشل المزوّد → رجوع حتمي داخل نفس الطلب (قراءة منفّذة + رد مصمم للنص الحر — 2)، غير مدرج/قائمة فارغة/مفتاح منصة غائب → حتمي حرفي والمزوّد لا يُستدعى أبداً (3)، الحالة: `planner_mode=provider` + `needs_key=true` + `key_source=platform` للمدرج فقط، وحتمي لغير المدرج وبلا مفتاح (3)، وحد رسائل الذكاء يسبق البوابة (429 قبل أي نداء مزوّد). المحاكاة كاملة: 97 فحصاً.
 
-**الملف:** `src/features/assistant/AssistantPage.test.tsx` — الحالة: أوتوماتيك (5 حالات — تجربة المحادثة 3A-949؛ الملف يحمل أيضاً حالات سطح أخطاء الحالة الأربع)
+**الملف:** `src/features/assistant/AssistantPage.test.tsx` — الحالة: أوتوماتيك (18 حالة — 5 تجربة المحادثة 3A-949 + 4 سطح أخطاء الحالة + 5 إعادة التصميم 2026-11-30 + 4 الخطوات الموجّهة؛ عدّ صارم بالقراءة الفعلية)
 
-- **السيناريو:** «empty chat: suggestion cards above a sticky pinned composer, no scroll pin yet» — **الخطوات:** فتح المحادثة جاهزة بلا رسائل — **المتوقع:** بطاقات الاقتراحات السبع بعناوينها وسطر السؤال الجاهز، وصندوق الإدخال داخل شريط لاصق (`sticky` بإزاحة شريط التبويبات والمنطقة الآمنة)، ولا تثبيت تمرير قبل أي رسالة.
-- **السيناريو:** «sending pins the view (first pin instant, then smooth) and suggestions become pills» — **الخطوات:** الضغط على بطاقة «المتأخرات» ووصول الرد — **المتوقع:** أول تثبيت تمرير فوري (`auto`) ثم ناعم (`smooth`)، والاقتراحات تتحول لحبوب مدمجة بعنوان «إجراءات سريعة» فوق الصندوق في الشريط اللاصق نفسه.
+- **السيناريو:** «empty chat: small content-width suggestion pills in the thread, a bare sticky composer, no scroll pin yet» — **الخطوات:** فتح المحادثة جاهزة بلا رسائل — **المتوقع:** الاقتراحات السبع حبوباً صغيرة مدوّرة بعرض محتواها (أيقونة + نص قصير، `rounded-full` بلا `w-full`) في منطقة المحادثة وبرّه الملحّن، وصندوق الإدخال داخل شريط لاصق (`sticky` بإزاحة شريط التبويبات والمنطقة الآمنة)، ولا تثبيت تمرير قبل أي رسالة.
+- **السيناريو:** «sending pins the view (first pin instant, then smooth) and the home suggestions disappear» — **الخطوات:** الضغط على حبة «المتأخرات» ووصول الرد — **المتوقع:** أول تثبيت تمرير فوري (`auto`) ثم ناعم (`smooth`)، والتحية والاقتراحات تختفي نهائياً مع أول رسالة (بيت حالة الفراغ بس).
 - **السيناريو:** «typing + Enter sends through the same pinned composer and pins the view» — **الخطوات:** كتابة سؤال حر والضغط Enter — **المتوقع:** الإرسال بنفس مسار المحادثة والحجج نفسها، وتثبيت التمرير بعد الرد.
-- **السيناريو:** «a picker suggestion card opens the group picker panel (same flow as before)» — **الخطوات:** الضغط على بطاقة «واجب مجموعة» — **المتوقع:** لوحة اختيار المجموعة تفتح (وبلا مجموعات: رسالتها الصادقة) ولا إرسال.
-- **السيناريو:** «the add-student suggestion card prefills the composer instead of sending» — **الخطوات:** الضغط على بطاقة «إضافة طالب» — **المتوقع:** قالب «أضف طالب » في صندوق الكتابة ولا إرسال.
+- **السيناريو:** «a picker suggestion line opens the guided group step (same send flow as before)» — **الخطوات:** الضغط على «واجب مجموعة» بلا مجموعات مسجلة — **المتوقع:** خطوة اختيار المجموعة الموجّهة تفتح برسالتها الصادقة ولا إرسال.
+- **السيناريو:** «the add-student suggestion card prefills the composer instead of sending» — **الخطوات:** الضغط على «إضافة طالب» — **المتوقع:** قالب «أضف طالب » في صندوق الكتابة ولا إرسال.
+- **السيناريو:** «permissions matrix stays folded behind a disclosure until opened, then shows all three groups verbatim» (إعادة التصميم 2026-11-30) — **الخطوات:** فتح الصفحة بمصفوفة منشورة ثم ضغط صف الكشف — **المتوقع:** قبل الفتح لا محتوى مصفوفة ولا فقرة تعريف في الصفحة و`aria-expanded=false`؛ بعد الفتح المجموعات الثلاث كاملة بحرفيتها وفقرة التعريف جوّه الكشف.
+- **السيناريو:** «a collection read renders inside a simple bubble (title + total + method lines), not a Card» (إعادة التصميم) — **الخطوات:** إرسال «تحصيل الشهر» ووصول رد `collection_summary` منظم — **المتوقع:** العنوان والإجمالي وأسطر الطرق جوّه فقاعة مساعد بسيطة (`rounded-2xl` بلا `shadow-card` ولا حشوة بطاقة) بنفس مفاتيح العرض.
+- **السيناريو:** «every message carries its sender avatar (teacher photo/initials + assistant icon)» (إعادة التصميم) — **الخطوات:** إرسال رسالة حرة ووصول الرد — **المتوقع:** أفاتار المدرّس جنب رسالته وأفاتار المساعد جنب رده (`msg-avatar-user`/`msg-avatar-assistant`).
+- **السيناريو:** «an unknown read tool renders designed label:value lines — never raw JSON» (إعادة التصميم) — **الخطوات:** وصول رد قراءة بأداة غير معروفة الشكل — **المتوقع:** عنوان «نتيجة القراءة» + أسطر «تسمية: قيمة» من مداخل النتيجة، ولا عنصر `<pre>` ولا أي JSON خام في الصفحة.
+- **السيناريو:** «a confirmed proposal executes and its bubble collapses to a single status line» (إعادة التصميم) — **الخطوات:** وصول اقتراح إضافة طالب ثم ضغط «تأكيد التنفيذ» — **المتوقع:** التأكيد يُستدعى بنفس البصمة، وبعد التنفيذ تختفي فقاعة الاقتراح بأزرارها ويبقى سطر حالة «اتنفذ بنجاح.» (والرسالة النصية المرافقة كما هي).
+- **السيناريو:** «opening a group action shows one question per step with the unified progress indicator on top» (الخطوات الموجّهة 2026-11-30) — **الخطوات:** الضغط على «واجب مجموعة» مع مجموعة مسجلة — **المتوقع:** مؤشر التقدّم الموحّد أعلى الخطوة («الخطوة 2 من 2» + مقطعان: منجز وحالي)، سؤال «اختار المجموعة:» واحد، الاختيارات حبوب بعرض محتواها، وباقي الاقتراحات مخفية لحد الحسم، ولا إرسال بعد.
+- **السيناريو:** «choosing a group advances the step into the same patterned send and closes the flow» (الخطوات الموجّهة) — **الخطوات:** اختيار «مجموعة السبت» من الخطوة — **المتوقع:** الإرسال المنمّط نفسه («واجب مجموعة السبت») والرد يعرض، والخطوة تُقفل والمحادثة بدأت فلا اقتراحات ترجع.
+- **السيناريو:** «the cancel line leaves the step without sending and brings the suggestions back» (الخطوات الموجّهة) — **الخطوات:** فتح خطوة «حصص مجموعة» ثم ضغط «إلغاء» — **المتوقع:** الخطوة تُقفل بلا إرسال والاقتراحات ترجع (لسه في بيت الفراغ).
+- **السيناريو:** «the generate step ends by prefilling the composer (write path stays a proposal flow)» (الخطوات الموجّهة) — **الخطوات:** خطوة «توليد حصص» واختيار المجموعة — **المتوقع:** قالب «ولّد حصص مجموعة السبت الشهر ده» في صندوق الكتابة والخطوة تُقفل بلا إرسال (الكتابة لسه اقتراحاً عند الإرسال).
+
+**الملف:** `src/features/assistant/aiUsage.test.ts` — الحالة: أوتوماتيك (6 حالات — عدّ صارم بالقراءة الفعلية 2026-11-30؛ الملف كان موجوداً على القرص بلا سطر في هذا القسم)
+
+- **السيناريو:** «parses limit and used from a well-formed entry» (parseAiUsageEntry) — **الخطوات:** مدخل استخدام سليم الشكل — **المتوقع:** الحد والمستخدم يُحلّان كما هما.
+- **السيناريو:** «treats a null limit as unlimited» — **الخطوات:** حد null — **المتوقع:** بلا حد (unlimited).
+- **السيناريو:** «falls back to unlimited/zero for malformed values instead of crashing» — **الخطوات:** قيم فاسدة الشكل — **المتوقع:** افتراضي آمن (بلا حد/صفر) بلا كسر.
+- **السيناريو:** «returns only the ai_messages_month entry» (fetchAiUsage) — **الخطوات:** قراءة ملخص استخدام متعدد المداخل — **المتوقع:** مدخل رسائل الذكاء الشهرية فقط.
+- **السيناريو:** «returns null when the RPC is missing (pre-freeze — the line hides)» — **الخطوات:** غياب دالة الملخص (ما قبل التجميد) — **المتوقع:** null فيختفي سطر الاستخدام — بلا قيمة مخترعة.
+- **السيناريو:** «rethrows any other error instead of hiding it» — **الخطوات:** خطأ آخر في القراءة — **المتوقع:** يُعاد رميه ولا يُبتلع.
 
 ### 6.9 البوابات (portal)
 
@@ -2047,13 +2075,13 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 | وحدات امتحانات/درجات/واجبات (§6.5) | 3 | 35 | أوتوماتيك — CI |
 | وحدات المال (§6.6) | 5 | 79 | أوتوماتيك — CI |
 | وحدات رئيسية/تحليلات/معرّضون/إشعارات (§6.7) | 6 | 63 | أوتوماتيك — CI |
-| وحدات المساعد (§6.8) | 1 | 24 | أوتوماتيك — CI |
+| وحدات المساعد (§6.8) | 3 | 47 | أوتوماتيك — CI |
 | وحدات البوابات (§6.9) | 9 | 95 | أوتوماتيك — CI |
 | وحدات الإعدادات (§6.10) | 7 | 58 | أوتوماتيك — CI |
 | وحدات أدمن المنصة (§6.11) | 12 | 133 | أوتوماتيك — CI |
 | وحدات lib + i18n (§6.12) | 20 | 221 مسمّاة + 33 صف it.each = 254 تشغيلاً | أوتوماتيك — CI |
 | وحدات نظام «جديد» (§6.24) | 2 | 10 | أوتوماتيك — CI |
-| **مجموع الوحدات** | **104 ملفاً** | **1112 مسمّاة / 1145 تشغيلاً** | |
+| **مجموع الوحدات** | **106 ملفاً** | **1135 مسمّاة / 1168 تشغيلاً** | |
 | عقود الدوال الحدّية (§6.13) | 1 | 51 سيناريو (220 فحصاً) | أوتوماتيك — CI |
 | حدود المعدّل (§6.14) | 1 | 12 فحصاً | أوتوماتيك — CI |
 | حقن الأعطال (§6.15) | 1 | 9 سيناريوهات | أوتوماتيك — CI |
