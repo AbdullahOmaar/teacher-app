@@ -12,6 +12,7 @@ import {
 import { t } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { PlanTierBadge } from '../../components/ui/PlanTierBadge'
 import {
   Chip,
   ChipRow,
@@ -278,6 +279,9 @@ export function WorkspaceRow({
     <Card className="flex items-center justify-between gap-3 flex-wrap">
       <div className="text-[14px]">
         <span className="font-bold">{w.displayName}</span>{' '}
+        {/* شارة دوفي المصغّرة بجانب الاسم (تجربة مالك 2026-11-30) —
+            سنتر/برو فقط، ونص «الباقة» القائم تحتها يبقى هو التسمية */}
+        <PlanTierBadge planSlug={w.planSlug} />{' '}
         {w.handle ? (
           <span className="text-muted" dir="ltr">
             @{w.handle}

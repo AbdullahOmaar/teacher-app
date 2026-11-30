@@ -173,3 +173,61 @@ describe('ProfileHeader — ضغط الصورة/الغلاف للمالك يفت
     expect(container.querySelectorAll('.cursor-pointer')).toHaveLength(0)
   })
 })
+
+describe('ProfileView — شارات وصور دوفي للباقات (تجربة مالك 2026-11-30)', () => {
+  function imgSrcs(container: HTMLElement): string[] {
+    return [...container.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '')
+  }
+
+  it('سنتر بلا صورة شخصية ← صورة الجولد الافتراضية + شارة الجولد بجانب الاسم', () => {
+    const { container } = render(
+      <ProfileHeader {...headerProps} planSlug="center" coverImageUrl={null} avatarUrl={null}>
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    const srcs = imgSrcs(container)
+    expect(srcs.some((s) => s.includes('doffy-gold-avatar'))).toBe(true)
+    expect(srcs.some((s) => s.includes('doffy-gold-badge'))).toBe(true)
+  })
+
+  it('برو بلا صورة شخصية ← صورة البرو الافتراضية + شارة البرو بجانب الاسم', () => {
+    const { container } = render(
+      <ProfileHeader {...headerProps} planSlug="pro" coverImageUrl={null} avatarUrl={null}>
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    const srcs = imgSrcs(container)
+    expect(srcs.some((s) => s.includes('doffy-pro-avatar'))).toBe(true)
+    expect(srcs.some((s) => s.includes('doffy-pro-badge'))).toBe(true)
+  })
+
+  it('مجاني بلا صورة شخصية ← أيقونة دوفي الأصلية صورةً افتراضية وبلا شارة', () => {
+    const { container } = render(
+      <ProfileHeader {...headerProps} planSlug="free" coverImageUrl={null} avatarUrl={null}>
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    const srcs = imgSrcs(container)
+    expect(srcs).toHaveLength(1)
+    expect(srcs[0]).toContain('icon')
+    expect(srcs[0]).not.toContain('doffy-gold')
+    expect(srcs[0]).not.toContain('doffy-pro')
+  })
+
+  it('صورة شخصية حقيقية تعلو الافتراضية دائماً (برو + https) — والشارة تبقى', () => {
+    const { container } = render(
+      <ProfileHeader
+        {...headerProps}
+        planSlug="pro"
+        coverImageUrl={null}
+        avatarUrl="https://example.com/avatar.jpg"
+      >
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    const srcs = imgSrcs(container)
+    expect(srcs).toContain('https://example.com/avatar.jpg')
+    expect(srcs.some((s) => s.includes('doffy-pro-avatar'))).toBe(false)
+    expect(srcs.some((s) => s.includes('doffy-pro-badge'))).toBe(true)
+  })
+})
