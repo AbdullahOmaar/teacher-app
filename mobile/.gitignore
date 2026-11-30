@@ -21,3 +21,6 @@ build/
 # Generated (يُعاد توليده في CI)
 lib/l10n/app_localizations*.dart
 lib/l10n/app_localizations_*.dart
+
+# Golden-test failure artifacts — تُولَّد محليًا عند فشل لقطة، لا تُحفظ.
+test/failures/

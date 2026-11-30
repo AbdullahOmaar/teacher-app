@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,7 +103,22 @@ void main() {
 
   setUpAll(() async {
     FakeDatabase.nowFn = () => pinnedNow;
+    // بيئة الاختبار لا تحمّل خطوط pubspec تلقائيًا — حمّل IBM Plex
+    // Sans Arabic صراحة حتى تُرسَم الحروف العربية لا مربعات بديلة
+    // (نفس هارنس screenshots_test.dart — بدونه اللقطات توفو).
     TestWidgetsFlutterBinding.ensureInitialized();
+    final loader = FontLoader('IBM Plex Sans Arabic');
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      loader.addFont(
+        rootBundle.load('assets/fonts/IBMPlexSansArabic-$weight.ttf'),
+      );
+    }
+    await loader.load();
+    // أيقونات Material خط أيضًا — تُحمَّل من حزمة الأصول حتى لا تظهر
+    // كمربعات بديلة في اللقطات.
+    final iconsLoader = FontLoader('MaterialIcons');
+    iconsLoader.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await iconsLoader.load();
   });
 
   group('F3-T5 — إدارة الصفحة العامة', () {
