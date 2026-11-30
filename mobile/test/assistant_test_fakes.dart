@@ -37,12 +37,16 @@ class FakeTeacherRepository implements TeacherRepository {
 }
 
 /// وهمي AuthGateway لاختبارات شاشة مفتاح المساعد — معرّف
-/// المستخدم الحالي قابل للضبط (افتراضيًا `owner-uid` = المالك).
+/// المستخدم الحالي قابل للضبط (افتراضيًا `owner-uid` = المالك)،
+/// والبريد قابل للضبط لكشف الديمو (افتراضيًا null = غير ديمو).
 class FakeAuthGateway implements AuthGateway {
-  FakeAuthGateway({this.currentUserId = 'owner-uid'});
+  FakeAuthGateway({this.currentUserId = 'owner-uid', this.currentUserEmail});
 
   @override
   final String? currentUserId;
+
+  @override
+  final String? currentUserEmail;
 
   @override
   Future<void> signInWithPassword({

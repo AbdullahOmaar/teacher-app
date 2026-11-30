@@ -49,6 +49,9 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   String? get currentUserId => signedIn ? 'user-1' : null;
+
+  @override
+  String? get currentUserEmail => null;
 }
 
 /// خدمة Supabase وهمية مختصرة — F1-T5 يحتاج rpc فقط هنا.
