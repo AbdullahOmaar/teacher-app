@@ -61,6 +61,30 @@ abstract class SupabaseService {
     required List<Object> inValues,
   });
 
+  /// قراءة صفحة واحدة مرتبة بعمود يختاره المتصل — لبنة التصفح
+  /// (`fetchPaged` في الويب: 1000 صف/صفحة بلا حد PostgREST
+  /// الافتراضي). `from`/`to` فهرسا الصفوف (شاملان) بعد الترتيب.
+  Future<List<Map<String, dynamic>>> selectPaged(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required String orderColumn,
+    required int from,
+    required int to,
+  });
+
+  /// حذف بفلاتر مساواة + «ضمن قائمة» على عمود + حد أدنى (gte) على
+  /// عمود — لتنظيف التنبيهات المولَّدة أثناء الاستيراد نفسه
+  /// (`guardian_notifications`: `in(session_id)` + `gte(created_at)`).
+  Future<void> deleteRange(
+    String table, {
+    required Map<String, Object> filters,
+    required String inColumn,
+    required List<Object> inValues,
+    required String rangeColumn,
+    required Object rangeFrom,
+  });
+
   /// إدخال أو تحديث عند التعارض (idempotent) — لمزامنة الحضور.
   Future<void> upsertRow(String table, Map<String, dynamic> values,
       {required String onConflict,});
