@@ -165,6 +165,47 @@ class SupabaseServiceImpl implements SupabaseService {
     }
   }
 
+  /// عدّ دقيق بلا صفوف — `count()` طلب HEAD (مرآة `count: 'exact',
+  /// head: true` في الويب)؛ RLS تطبَّق كما في القراءة.
+  @override
+  Future<int> countExact(
+    String table, {
+    required Map<String, Object> filters,
+  }) async {
+    try {
+      var query = client.from(table).count();
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      return await query;
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  /// قراءة «الأحدث أولًا» بحد أقصى — `order(desc).limit(n)` حرفيًا.
+  @override
+  Future<List<Map<String, dynamic>>> selectDesc(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required String orderColumn,
+    required int limit,
+  }) async {
+    try {
+      var query = client.from(table).select(columns);
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      final result = await query
+          .order(orderColumn, ascending: false)
+          .limit(limit);
+      return (result as List).cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
   @override
   Future<void> deleteRange(
     String table, {

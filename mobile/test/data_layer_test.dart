@@ -116,6 +116,32 @@ class FakeSupabaseService implements SupabaseService {
     return rows.sublist(from, end + 1);
   }
 
+  @override
+  Future<int> countExact(
+    String table, {
+    required Map<String, Object> filters,
+  }) async {
+    _maybeThrow();
+    return _filtered(table, filters).length;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> selectDesc(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required String orderColumn,
+    required int limit,
+  }) async {
+    _maybeThrow();
+    final rows = _filtered(table, filters);
+    rows.sort(
+      (a, b) => (b[orderColumn]?.toString() ?? '')
+          .compareTo(a[orderColumn]?.toString() ?? ''),
+    );
+    return rows.take(limit).toList();
+  }
+
   /// الحذوفات بنطاق المسجَّلة (table, filters, inColumn, inValues,
   /// rangeColumn, rangeFrom) — لفحص تنظيف التنبيهات في الاستيراد.
   final List<
@@ -166,7 +192,12 @@ class FakeSupabaseService implements SupabaseService {
       {required String onConflict,}) async {
     _maybeThrow();
     inserts.add((table: table, values: values));
+    lastUpsertOnConflict = onConflict;
   }
+
+  /// آخر قيمة `onConflict` في upsert — لفحص إبطال الرابط القديم
+  /// عند التوليد (upsert على `teacher_id` — F3-T9).
+  String? lastUpsertOnConflict;
 
   @override
   Future<Map<String, dynamic>> insertRow(

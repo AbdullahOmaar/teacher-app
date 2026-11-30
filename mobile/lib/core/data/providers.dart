@@ -48,6 +48,11 @@ import 'package:mister/features/analytics/data/analytics_repository.dart';
 import 'package:mister/features/assistant/data/assistant_service.dart';
 import 'package:mister/features/assistant/data/assistant_service_impl.dart';
 import 'package:mister/features/atrisk/data/at_risk_repository.dart';
+import 'package:mister/features/enrol/data/enrol_repository.dart';
+import 'package:mister/features/enrol/data/enrol_repository_impl.dart';
+import 'package:mister/features/enrol/data/enrol_share_service.dart';
+import 'package:mister/features/feedback/data/teacher_feedback_repository.dart';
+import 'package:mister/features/feedback/data/teacher_feedback_repository_impl.dart';
 import 'package:mister/features/grades/data/grades_repository.dart';
 import 'package:mister/features/homework/data/homework_repository.dart';
 import 'package:mister/features/notifications/data/notifications_repository.dart';
@@ -257,6 +262,26 @@ final backupRepositoryProvider = Provider<BackupRepository>(
 /// اختفاء قلب #163، فبانر القفل ظاهر حتى قرار Q-1).
 final planRepositoryProvider = Provider<PlanRepository>(
   (ref) => PlanRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// F3-T9 — الملاحظات الواردة (عقود v3.0 §9-6 — خط ب): التنفيذ
+/// الحقيقي فوق خدمة Supabase الوحيدة؛ وفي وضع USE_FAKE_DATA
+/// تستبدله main بالتنفيذ الوهمي.
+final teacherFeedbackRepositoryProvider =
+    Provider<TeacherFeedbackRepository>(
+  (ref) => TeacherFeedbackRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// F3-T9 — رابط التسجيل/الحجز (عقود v3.0 §9-7 — خط ب): التنفيذ
+/// الحقيقي فوق خدمة Supabase الوحيدة؛ وفي وضع USE_FAKE_DATA
+/// تستبدله main بالتنفيذ الوهمي.
+final enrolRepositoryProvider = Provider<EnrolRepository>(
+  (ref) => EnrolRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// مشاركة نص رابط الحجز عبر ورقة المشاركة الأصلية (`share_plus`).
+final enrolShareServiceProvider = Provider<EnrolShareService>(
+  (ref) => SharePlusEnrolShareService(),
 );
 
 /// مشاركة ملفات التصدير عبر ورقة المشاركة الأصلية (`share_plus`).

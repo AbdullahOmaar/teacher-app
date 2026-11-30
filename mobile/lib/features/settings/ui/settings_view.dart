@@ -5,6 +5,7 @@ import 'package:mister/app_build_info.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/appearance_providers.dart';
+import 'package:mister/core/widgets/app_badge.dart';
 import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/app_chip.dart';
@@ -14,6 +15,7 @@ import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/feedback/ui/feedback_view_model.dart';
 import 'package:mister/features/new_features/ui/new_badge_view.dart';
 import 'package:mister/features/new_features/ui/new_features_view_model.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
@@ -265,6 +267,10 @@ class _SettingsContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final settings = (formState.settings as UiData<TeacherSettings>).value;
+    // F3-T9 — شارة غير المقروء على صف الملاحظات (مرآة شارة
+    // `SideNav.tsx` في الويب): المراقبة هنا تحمّل القائمة +
+    // العدّاد مرة واحدة عند فتح الإعدادات.
+    final feedbackState = ref.watch(feedbackViewModelProvider);
     final access = portalAccess;
     // F3-T8 — شارات «جديد» على مداخل الخصائص غير المشاهَدة
     // (مرآة `NewBadge` في قائمة «المزيد» بالويب)؛ null = حالة
@@ -476,13 +482,37 @@ class _SettingsContent extends ConsumerWidget {
         // في v1 زي الويب): صف مفتاح المزوّد مخفي من الإعدادات —
         // إخفاء عرض بس؛ الشاشة (/settings/assistant-key) والمسار
         // والطبقة يفضلوا زي ما هم، بلا حذف.
+        // F3-T9 — الملاحظات الواردة (عقود v3.0 §9-6): شارة غير
+        // المقروء على الصف (مرآة `SideNav.tsx` في الويب — بلا
+        // صفحة «المزيد»).
         AppListRow(
           leading: const Icon(Icons.feedback_outlined),
-          // لا مفتاح feedback_* في ARB بعد — العنوان من قاموس
-          // الويب حرفيًا (feedback.pageTitle) باستثناء موثّق.
-          title: 'ملاحظاتك لفريق مستر',
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          title: l10n.feedback_page_title,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (feedbackState.isOwner && feedbackState.unreadCount > 0)
+                AppBadge(
+                  label: l10n.feedback_unread_title(
+                    feedbackState.unreadCount,
+                  ),
+                  tone: AppBadgeTone.primary,
+                ),
+              if (feedbackState.isOwner && feedbackState.unreadCount > 0)
+                const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_ios, size: 16),
+            ],
+          ),
           onTap: () => context.push('/feedback'),
+        ),
+        // F3-T9 — رابط التسجيل/الحجز (عقود v3.0 §9-7): صف في
+        // الإعدادات مرآة بطاقة الويب `EnrolLinkCard` (تعيش في
+        // الإعدادات هناك — بلا صفحة «المزيد»).
+        AppListRow(
+          leading: const Icon(Icons.link_outlined),
+          title: l10n.enrol_card_title,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/enrol'),
         ),
         // F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): صف في
         // الإعدادات (حيث يعيش تلميح النسخة) — لا صفحة «المزيد».

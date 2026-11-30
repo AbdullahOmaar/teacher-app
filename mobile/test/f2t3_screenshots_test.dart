@@ -9,20 +9,21 @@ import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/analytics/data/fake_analytics_repository.dart';
 import 'package:mister/features/analytics/ui/analytics_view.dart';
-import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
 import 'package:mister/features/notifications/ui/notifications_view.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// لقطات F2-T3 الثلاث من الودجت الحقيقية على بيانات Fake —
+/// لقطات F2-T3 من الودجت الحقيقية على بيانات Fake —
 /// ‏375px × فاتح/داكن، عربي RTL (نفس هارنس لقطات فيز 1/F2-T2).
 /// التوليد: `flutter test --update-goldens test/f2t3_screenshots_test.dart`
 /// التحليلات بشهر مثبّت '2026-11-01'؛ والتنبيهات على مرساة
 /// ‏`FakeDatabase.nowFn` (سبت 2026-11-28 18:30) فلا تتعفّن.
 /// لقطة المساعد حُذفت هنا — الشات صار في F3-T2 بلقطاته الخاصة
 /// (`test/f3t2_screenshots_test.dart`: فارغ + اقتراح + مفتاح).
+/// لقطة الملاحظات حُذفت هنا — الشاشة صارت حقيقية في F3-T9
+/// بلقطاتها الخاصة (`test/f3t9_screenshots_test.dart`).
 List<Override> _fakeOverrides() => [
       studentsRepositoryProvider.overrideWithValue(FakeStudentsRepository()),
       groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
@@ -107,16 +108,6 @@ void main() {
         const NotificationsView(),
         dark: dark,
         settleMs: 1500,
-      );
-    });
-
-    testWidgets('لقطة الملاحظات F2 ($suffix)', (tester) async {
-      await _shot(
-        tester,
-        'f2_feedback_$suffix',
-        const FeedbackView(),
-        dark: dark,
-        settleMs: 600,
       );
     });
   }
