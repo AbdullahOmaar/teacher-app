@@ -32,6 +32,13 @@
         if (localStorage.getItem('teacher-app-show-mascot') === '0') {
           document.documentElement.dataset.mascot = 'off'
         }
+        // لغة العرض (MR-D65): نفس منطق الثيم — ضبط lang/dir قبل أول
+        // رسم من مفتاح i18n/locale نفسه حتى لا يومض الاتجاه الخاطئ
+        // على أي سطح (سبلاش/دخول/بوابات) عند لغة إنجليزية محفوظة.
+        if (localStorage.getItem('teacher-app-locale') === 'en') {
+          document.documentElement.lang = 'en'
+          document.documentElement.dir = 'ltr'
+        }
       } catch (e) {
         /* بلا وصول للتخزين: يبقى الافتراضي الفاتح من CSS */
       }

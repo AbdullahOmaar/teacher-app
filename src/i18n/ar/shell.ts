@@ -5,6 +5,7 @@ export const shell = {
   back: 'رجوع',
   notifications: 'الإشعارات',
   toggleTheme: 'تبديل المظهر',
+  toggleLanguage: 'تبديل اللغة',
   profile: 'الملف الشخصي',
   title: {
     home: 'الرئيسية',

@@ -8,10 +8,15 @@
  * وأي توحيد شامل للأرقام قرار مرحلة مستقل لا تغيير صامت هنا.
  */
 
-const pluralRules = new Intl.PluralRules('ar-EG')
+import { getLocale, type Locale } from './locale'
 
-/** فئة جمع CLDR لعدد — zero/one/two/few/many/other */
+const pluralRulesByLocale: Record<Locale, Intl.PluralRules> = {
+  ar: new Intl.PluralRules('ar-EG'),
+  en: new Intl.PluralRules('en'),
+}
+
+/** فئة جمع CLDR لعدد بلغة العرض النشطة — zero/one/two/few/many/other */
 export function pluralCategory(count: number): Intl.LDMLPluralRule {
-  return pluralRules.select(count)
+  return pluralRulesByLocale[getLocale()].select(count)
 }
 

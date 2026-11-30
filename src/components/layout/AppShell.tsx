@@ -4,6 +4,7 @@ import {
   Bell,
   ChevronRight,
   Home,
+  Languages,
   LayoutGrid,
   Lock,
   Moon,
@@ -19,6 +20,7 @@ import {
 } from '../../lib/features/registry'
 import { FeatureGate } from '../../lib/features/FeatureGate'
 import { useTheme } from '../../hooks/useTheme'
+import { useLocale } from '../../hooks/useLocale'
 import { prefetchRoute } from '../../lib/routePrefetch'
 import { safeImageUrl } from '../../lib/imageUrl'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
@@ -114,6 +116,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
   const { toggle } = useTheme()
+  const { toggle: toggleLanguage } = useLocale()
   const teacher = useCurrentTeacher()
   // حذف ناعم (0075 — F1): شاشة الحذف المصممة تحل محل المحتوى كله
   // متى كان الحساب معلّماً محذوفاً — فوق أي حالة حلّ هوية أخرى.
@@ -215,6 +218,15 @@ export function AppShell({ children }: { children?: ReactNode }) {
               {/* زر إدارة المنصة (3A-949): يرسم نفسه لأدمن المنصة فقط
                   بنفس استعلام البوابة، وغائب تماماً لغيرهم */}
               <AdminBarButton />
+              {/* تبديل اللغة (MR-D65): بجانب تبديل المظهر والحساب —
+                  مكانه الطبيعي في مجموعة الشريط العلوي نفسها */}
+              <button
+                onClick={toggleLanguage}
+                className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0 text-text"
+                aria-label={t('shell.toggleLanguage')}
+              >
+                <Languages size={24} />
+              </button>
               <button
                 onClick={toggle}
                 className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0 text-text"
