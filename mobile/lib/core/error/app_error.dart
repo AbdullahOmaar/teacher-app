@@ -38,6 +38,11 @@ class AppError implements Exception {
       );
 
   /// التعيين من كود Postgres — عقود §5-2.
+  /// F3-T4 — غياب المخطط (0074/0085 غير مطبّقة بعد) إشارة صريحة
+  /// `common_schema_missing` بدل الخطأ العام: دالة RPC غائبة
+  /// (PGRST202/42883 — كاشف isMissingRpcFunction في الويب) أو جدول
+  /// غائب (PGRST205/42P01) — المتصل يعرض حالة «قريبًا» المصممة أو
+  /// يسقط للمسار القديم. أي كود آخر غير معروف يبقى خطأ عامًا.
   factory AppError.fromPostgresCode(String code) {
     return switch (code) {
       '23503' => const AppError(
@@ -51,6 +56,10 @@ class AppError implements Exception {
       '42501' => const AppError(
           kind: AppErrorKind.permission,
           arbKey: 'common_no_permission',
+        ),
+      'PGRST202' || '42883' || 'PGRST205' || '42P01' => const AppError(
+          kind: AppErrorKind.unknown,
+          arbKey: 'common_schema_missing',
         ),
       _ => AppError.unknown(),
     };

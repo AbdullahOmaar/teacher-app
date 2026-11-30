@@ -10,6 +10,7 @@ class Teacher {
     required this.displayName,
     this.avatarUrl,
     this.phone,
+    this.handle,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -20,6 +21,7 @@ class Teacher {
         displayName: json['display_name'] as String,
         avatarUrl: json['avatar_url'] as String?,
         phone: json['phone'] as String?,
+        handle: json['handle'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
         updatedAt: DateTime.parse(json['updated_at'] as String),
       );
@@ -30,6 +32,10 @@ class Teacher {
   final String displayName;
   final String? avatarUrl;
   final String? phone;
+
+  /// اسم المستخدم العام (0085 — مرآة `teachers.handle` في الويب).
+  /// null = بلا اسم مُدّعى بعد، أو قبل تطبيق 0085.
+  final String? handle;
   final DateTime createdAt;
   final DateTime updatedAt;
 }
