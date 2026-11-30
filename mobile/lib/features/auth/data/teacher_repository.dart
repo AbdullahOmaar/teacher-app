@@ -12,8 +12,10 @@ abstract class TeacherRepository {
   Future<void> switchWorkspace(String teacherId);
   Future<List<TeacherMember>> listMembers(String teacherId);
 
-  /// إكمال أول جلسة.
-  Future<void> createAccountProfile({required String displayName});
+  /// إكمال أول جلسة — مرآة `createCentre` في الويب (`api.ts:909`):
+  /// ترجع السنتر المُنشأ حتى ينتقل إليه المتصل فورًا (مرآة
+  /// `CentresPage` — الإنشاء الناجح ⇒ تبديل فوري للسنتر الجديد).
+  Future<Teacher> createAccountProfile({required String displayName});
 
   /// حدث تغيير مساحة العمل (مرآة `teacher-workspace-changed` في
   /// الويب) — يُبث معرّف السنتر الجديد عند كل `switchWorkspace`

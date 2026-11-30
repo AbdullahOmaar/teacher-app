@@ -12746,5 +12746,89 @@
   },
   "@settings_team_owner_only_body": {
     "description": "مصدر الويب: settings.subOwnerOnlyBody"
+  },
+  "settings_section_plan": "Your current plan",
+  "@settings_section_plan": {
+    "description": "web source: settings.sectionPlan"
+  },
+  "settings_plan_card_title": "Your current plan",
+  "@settings_plan_card_title": {
+    "description": "web source: settings.planCardTitle"
+  },
+  "settings_plan_card_intro": "The plan for this workspace, its usage limits, and your current usage of them. Upgrades and plan changes are done from the platform administration — and when you reach a limit you will see an upgrade notice here.",
+  "@settings_plan_card_intro": {
+    "description": "web source: settings.planCardIntro"
+  },
+  "settings_plan_unit_mb": "MB",
+  "@settings_plan_unit_mb": {
+    "description": "web source: settings.planUnitMb"
+  },
+  "settings_plan_limit_students": "Students",
+  "@settings_plan_limit_students": {
+    "description": "web source: settings.planLimitStudents"
+  },
+  "settings_plan_limit_messages": "Messages this month",
+  "@settings_plan_limit_messages": {
+    "description": "web source: settings.planLimitMessages"
+  },
+  "settings_plan_limit_storage": "Storage",
+  "@settings_plan_limit_storage": {
+    "description": "web source: settings.planLimitStorage"
+  },
+  "settings_plan_limit_team": "Team members",
+  "@settings_plan_limit_team": {
+    "description": "web source: settings.planLimitTeam"
+  },
+  "settings_plan_limit_ai": "AI messages per month",
+  "@settings_plan_limit_ai": {
+    "description": "web source: settings.planLimitAi"
+  },
+  "settings_plan_unlimited": "Unlimited",
+  "@settings_plan_unlimited": {
+    "description": "web source: settings.planUnlimited"
+  },
+  "settings_plan_trial_ends": "Trial ends",
+  "@settings_plan_trial_ends": {
+    "description": "web source: settings.planTrialEnds"
+  },
+  "settings_plan_status_active": "Active",
+  "@settings_plan_status_active": {
+    "description": "web source: settings.planStatusActive"
+  },
+  "settings_plan_status_trial": "Trial",
+  "@settings_plan_status_trial": {
+    "description": "web source: settings.planStatusTrial"
+  },
+  "settings_plan_status_past_due": "Past due",
+  "@settings_plan_status_past_due": {
+    "description": "web source: settings.planStatusPastDue"
+  },
+  "settings_plan_status_cancelled": "Cancelled",
+  "@settings_plan_status_cancelled": {
+    "description": "web source: settings.planStatusCancelled"
+  },
+  "settings_plan_pilot_badge": "Pilot plan",
+  "@settings_plan_pilot_badge": {
+    "description": "web source: settings.planPilotBadge"
+  },
+  "settings_plan_override_note": "A special activation from the platform administration on your account — extra limits or features on top of your plan.",
+  "@settings_plan_override_note": {
+    "description": "web source: settings.planOverrideNote"
+  },
+  "settings_plan_usage_reached": "You reached the limit on one or more items — to upgrade, contact the platform administration.",
+  "@settings_plan_usage_reached": {
+    "description": "web source: settings.planUsageReached"
+  },
+  "settings_plan_no_plan": "No subscription",
+  "@settings_plan_no_plan": {
+    "description": "web source: platformAdmin.noPlan"
+  },
+  "settings_plan_owner_only_title": "Owner only",
+  "@settings_plan_owner_only_title": {
+    "description": "web source: settings.subOwnerOnlyTitle — non-owner branch on the plan screen (QA #186 blocker 2)"
+  },
+  "settings_plan_owner_only_body": "This page is part of the owner's settings, and is only shown to the centre owner.",
+  "@settings_plan_owner_only_body": {
+    "description": "web source: settings.subOwnerOnlyBody — non-owner branch on the plan screen (QA #186 blocker 2)"
   }
 }

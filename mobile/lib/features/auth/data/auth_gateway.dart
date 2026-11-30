@@ -23,6 +23,12 @@ abstract class AuthGateway {
   /// بريد المستخدم الحالي من جلسة Auth (null = لا جلسة) — لكشف
   /// حساب الديمو (`isDemoEmail`)؛ نظير `user.email` في الويب.
   String? get currentUserEmail;
+
+  /// تاريخ إنشاء حساب المستخدم الحالي (null = لا جلسة/بلا
+  /// تاريخ) — لنافذة سماح الحساب الجديد 45ث (§9-9 v3.4 —
+  /// `useCurrentTeacher` يقرأ `user.created_at`)؛ نظير
+  /// `user.created_at` في الويب.
+  DateTime? get currentUserCreatedAt;
 }
 
 /// تنفيذ Supabase — نظير features/auth/api.ts في الويب (GoTrue، PKCE).
@@ -67,4 +73,11 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   String? get currentUserEmail => _auth.currentUser?.email;
+
+  @override
+  DateTime? get currentUserCreatedAt {
+    final raw = _auth.currentUser?.createdAt;
+    if (raw == null) return null;
+    return DateTime.tryParse(raw);
+  }
 }

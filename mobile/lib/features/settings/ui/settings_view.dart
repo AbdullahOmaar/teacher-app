@@ -546,6 +546,16 @@ class _SettingsContent extends ConsumerWidget {
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/settings/team'),
         ),
+        // F3-T12 — المراكز (عقود v3.4 §9-9): صف في الإعدادات
+        // (لا تبويب خامس ولا صفحة «المزيد»). مدخل الباقة يعيش وحده
+        // في منطقة الأقسام عبر `SettingsPlanSection` — بلا صف ثانٍ
+        // هنا (QA #186 حاجب 1: التكرار السابق حُذف).
+        AppListRow(
+          leading: const Icon(Icons.groups_outlined),
+          title: l10n.settings_section_centres,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/settings/centres'),
+        ),
       ],
     );
   }

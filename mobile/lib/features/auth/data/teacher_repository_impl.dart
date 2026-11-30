@@ -171,7 +171,7 @@ class TeacherRepositoryImpl implements TeacherRepository {
   }
 
   @override
-  Future<void> createAccountProfile({required String displayName}) async {
+  Future<Teacher> createAccountProfile({required String displayName}) async {
     // مرآة `createCentre` (api.ts:909): insert في teachers ثم
     // upsert صف teacher_settings بتجاهل التكرار. إعادة المحاولة
     // بتسامح 0073 لا تنطبق هنا: `insertRow` لا ينتقي أعمدة صريحة
@@ -187,5 +187,6 @@ class TeacherRepositoryImpl implements TeacherRepository {
       {'teacher_id': teacherId},
       onConflict: 'teacher_id',
     );
+    return Teacher.fromJson(row);
   }
 }

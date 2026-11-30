@@ -383,8 +383,11 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
       // ListView يبني الظاهر فقط — تمرير حتى تظهر الأقسام السفلية.
       await scrollTo(tester, find.text('إعدادات دخول البوابات'));
       expect(find.text('إعدادات دخول البوابات'), findsOneWidget);
-      await scrollTo(tester, find.text('الباقة والاستحقاق'));
-      expect(find.text('الباقة والاستحقاق'), findsOneWidget);
+      // F3-T12: البطاقة القديمة «الباقة والاستحقاق» (نص خام +
+      // شارة «قريبًا») بقت صف دخول لشاشة الباقة بعنوان العقد
+      // `settings_section_plan` («باقتك الحالية»).
+      await scrollTo(tester, find.text('باقتك الحالية'));
+      expect(find.text('باقتك الحالية'), findsOneWidget);
       await scrollTo(tester, find.text('حذف الحساب'));
       expect(find.text('حذف الحساب'), findsOneWidget);
 
@@ -393,6 +396,22 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
       await tester.pump(const Duration(milliseconds: 1500));
       await tester.pump();
       expect(find.text('تم حفظ الإعدادات'), findsOneWidget);
+    });
+
+    testWidgets('مدخل الباقة يظهر مرة واحدة — بلا تكرار (QA #186 حاجب 1)',
+        (tester) async {
+      // نافذة طويلة حتى تُبنى القائمة كلها دفعة واحدة: الـListView
+      // كسول، فـfindsOneWidget بعد تمرير جزئي لا يرى النسخة الثانية
+      // تحت الطيّ — وده سبب مرور الحاجب من الـCI.
+      tester.view.physicalSize = const Size(375, 5000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      FakeDatabase.instance.settingsAccountDeleted = false;
+      await tester.pumpWidget(_harness(const SettingsView()));
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump();
+      expect(find.text('باقتك الحالية'), findsOneWidget);
+      expect(find.text('السناتر ومساحات العمل'), findsOneWidget);
     });
 
     testWidgets('حوار الحذف: تسليح ثم عدم مطابقة ثم نجاح', (tester) async {
