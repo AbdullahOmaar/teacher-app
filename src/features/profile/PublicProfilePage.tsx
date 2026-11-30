@@ -325,7 +325,6 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
               headline={profile.headline}
               centreName={profile.brandName}
               joinedYear={null}
-              onEdit={isOwner ? () => openEdit('bio') : undefined}
             />
             {/* المنشورات في نفس سكرول «نبذة» — للمالك إدارتها في المكان */}
             <h2 className="type-section mt-6 mb-3">{t('profile.myTabPosts')}</h2>

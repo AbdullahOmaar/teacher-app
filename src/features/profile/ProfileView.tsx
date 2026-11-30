@@ -202,14 +202,11 @@ export function ProfileAboutTab({
   headline,
   centreName,
   joinedYear,
-  onEdit,
 }: {
   bio: string | null
   headline: string | null
   centreName: string | null
   joinedYear: number | null
-  /** سياق المالك: قلم بجانب «لمحة سريعة» يفتح تعديل بيانات الصفحة من مكانها */
-  onEdit?: () => void
 }) {
   const rows: { icon: typeof BookOpen; label: string; value: string }[] = []
   if (headline) rows.push({ icon: BookOpen, label: t('profile.mySubject'), value: headline })
@@ -223,15 +220,9 @@ export function ProfileAboutTab({
       <p className="mt-0 mb-4 whitespace-pre-wrap text-[15px] leading-relaxed">
         {bio ?? t('profile.emptyAbout')}
       </p>
-      <div className="flex items-center justify-between mb-2">
-        <h2 className="text-[15px] font-bold m-0">{t('profile.myAtAGlance')}</h2>
-        {onEdit && (
-          <Button variant="ghost" size="sm" onClick={onEdit}>
-            <Pencil size={15} />
-            {t('profile.myEditProfile')}
-          </Button>
-        )}
-      </div>
+      {/* زر تعديل واحد فقط في الصفحة كلها: زر الترويسة بجانب «مشاركة»
+          (أمر مالك 2026-11-30 — أُزيل المكرّر الذي كان بجانب «لمحة سريعة») */}
+      <h2 className="text-[15px] font-bold m-0 mb-2">{t('profile.myAtAGlance')}</h2>
       <Card className="p-0 overflow-hidden">
         {rows.map((row, i) => {
           const Icon = row.icon

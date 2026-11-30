@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { DangerConfirmSheet } from '../../components/ui/DangerConfirmSheet'
@@ -114,30 +114,46 @@ export function PostsManager({ teacherId }: { teacherId: string }) {
       ) : (
         postsQ.data.map((post) => (
           <Card key={post.id}>
+            {/* أفعال البطاقة أيقونات صغيرة في ركنها العلوي (نمط فيسبوك —
+                أمر مالك 2026-11-30): نفس الأفعال الثلاثة ونفس المعالجات
+                والتأكيدات، بلا صف أزرار كبيرة أسفل البطاقة */}
             <div className="flex items-start justify-between gap-2 mb-1">
               <div className="type-section">{post.title}</div>
-              <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5 shrink-0">
-                {post.is_published ? t('profile.publishedChip') : t('profile.draftChip')}
-              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5 shrink-0">
+                  {post.is_published ? t('profile.publishedChip') : t('profile.draftChip')}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t('profile.editAction')}
+                  onClick={() => openEdit(post)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-primary hover:bg-soft cursor-pointer bg-transparent border-0"
+                >
+                  <Pencil size={17} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={
+                    post.is_published ? t('profile.unpublishAction') : t('profile.publishAction')
+                  }
+                  onClick={() => togglePublish(post)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-muted hover:bg-soft cursor-pointer bg-transparent border-0"
+                >
+                  {post.is_published ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t('profile.deleteAction')}
+                  onClick={() => setDeleting(post)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-bad-text hover:bg-bad-soft cursor-pointer bg-transparent border-0"
+                >
+                  <Trash2 size={17} />
+                </button>
+              </div>
             </div>
-            <p className="text-muted type-secondary mb-3 line-clamp-3 whitespace-pre-line">
+            <p className="text-muted type-secondary mb-0 line-clamp-3 whitespace-pre-line">
               {post.body}
             </p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="soft" size="sm" onClick={() => openEdit(post)}>
-                <Pencil size={15} />
-                {t('profile.editAction')}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => togglePublish(post)}>
-                {post.is_published
-                  ? t('profile.unpublishAction')
-                  : t('profile.publishAction')}
-              </Button>
-              <Button variant="danger" size="sm" onClick={() => setDeleting(post)}>
-                <Trash2 size={15} />
-                {t('profile.deleteAction')}
-              </Button>
-            </div>
           </Card>
         ))
       )}
