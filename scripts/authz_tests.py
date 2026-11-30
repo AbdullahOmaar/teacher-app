@@ -6099,6 +6099,339 @@ def main():
                   and int(left91[0]["m"]) == 0
                   and left91[0]["a"] in (True, 1),
                   f"got {left91}")
+
+        # ---------- PLAN FEATURES + FEATURE STATES (0100) ----------
+        # ⚠️ المهاجرة 0100 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود الجدول أولاً: إن
+        # غاب يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
+        # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: ترتيب الحسم كاملاً (حالة عالمية > استثناء حساب > حالة
+        # خطة > افتراضي working) + عزل الخطط (إخفاء عن خطة لا يمس أخرى)
+        # + الإخفاء عرض فقط (بيانات المعلم سليمة أثناء الإخفاء) + كتابة
+        # تجاوز فعلي بمفتاح سجل جديد booking_page (درس 0069: الفحص
+        # القرائي وحده كان سيُفوّت كسر قيود المفاتيح). كل ما يُكتب هنا
+        # يُستعاد/يُنظَّف في finally: قيم الخطط المحفوظة قبل القسم
+        # تُرجع حرفياً، واشتراك other يُرجع لحالته، والصفوف العالمية
+        # تُحذف، والأدمن المؤقت يُحذف.
+        print("PLAN FEATURES + FEATURE STATES (0100):")
+        pf_probe = sql(ref, "select to_regclass('public.feature_states') as t")
+        if not pf_probe or not pf_probe[0].get("t"):
+            print("  SKIP 0100 live section — migration 0100 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            def pf_json(v):
+                if isinstance(v, str):
+                    try:
+                        return json.loads(v)
+                    except Exception:
+                        return {}
+                return v or {}
+
+            def pf_states(jwt, tid):
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/effective_entitlements",
+                            jwt=jwt, body={"p_teacher_id": tid})
+                if s == 200 and isinstance(b, dict):
+                    return b
+                return {}
+
+            saved_plans = sql(ref, "select slug, features, limits from plans "
+                                   "where slug in ('trial', 'pro')")
+            saved_map = {r["slug"]: r for r in (saved_plans or [])}
+            trial_f0 = pf_json((saved_map.get("trial") or {}).get("features"))
+            trial_l0 = pf_json((saved_map.get("trial") or {}).get("limits"))
+            pro_f0 = pf_json((saved_map.get("pro") or {}).get("features"))
+            pro_l0 = pf_json((saved_map.get("pro") or {}).get("limits"))
+            other_sub0 = sql(ref, "select plan_slug, status from subscriptions "
+                                  f"where teacher_id = '{other_teacher_id}'")
+            other_had_sub = bool(other_sub0)
+            _, stu_before = rest(url, anon, "GET",
+                                 "/rest/v1/students?select=id",
+                                 jwt=demo_jwt)
+            stu_before_n = len(stu_before) if isinstance(stu_before, list) else -1
+            pw_pf_admin = secrets.token_urlsafe(18)
+            pf_admin_uid = create_user_sql(
+                ref, "authz-pf-admin@teacher-app.test", pw_pf_admin)
+            try:
+                pf_admin_jwt, _ = sign_in(
+                    url, anon, "authz-pf-admin@teacher-app.test", pw_pf_admin)
+                sql(ref, "insert into platform_admins (user_id, note) values "
+                         f"('{pf_admin_uid}', 'authz plan-features fixture')")
+                # (1-4) الكتابة للأدمن فقط: معلم مرفوض في الثلاثة،
+                # ومجهول مرفوض أيضاً.
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
+                            jwt=demo_jwt,
+                            body={"p_plan_slug": "trial",
+                                  "p_features": {"assistant": "hidden"},
+                                  "p_reason": "authz spoof"})
+                check("0100 a teacher cannot set plan features",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_limits",
+                            jwt=demo_jwt,
+                            body={"p_plan_slug": "trial",
+                                  "p_limits": {"max_students": 1},
+                                  "p_reason": "authz spoof"})
+                check("0100 a teacher cannot set plan limits",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_feature_state",
+                            jwt=demo_jwt,
+                            body={"p_feature_key": "students",
+                                  "p_state": "hidden",
+                                  "p_reason": "authz spoof"})
+                check("0100 a teacher cannot set a global feature state",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
+                            body={"p_plan_slug": "trial",
+                                  "p_features": {"assistant": "hidden"},
+                                  "p_reason": "authz anon"})
+                check("0100 anon cannot set plan features",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                # (5) المعلم لا يقرأ جدول الحالات العالمية مباشرة أبداً.
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/feature_states?select=feature_key",
+                            jwt=demo_jwt)
+                check("0100 a teacher reads NO global state rows directly",
+                      s == 200 and b == [], f"got {s} {str(b)[:80]}")
+                # (6-7) الأدمن يضبط حالات خطة الديمو (trial): المساعد
+                # مخفي والتحليلات مقفولة بالخطة — والحسم يظهر في states.
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
+                            jwt=pf_admin_jwt,
+                            body={"p_plan_slug": "trial",
+                                  "p_features": {"assistant": "hidden",
+                                                 "analytics": "plan_locked"},
+                                  "p_reason": "authz fixture"})
+                check("0100 admin sets plan features on trial",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("assistant") == "hidden",
+                      f"got {s} {str(b)[:120]}")
+                ent = pf_states(demo_jwt, demo_teacher)
+                st = ent.get("states") or {}
+                check("0100 plan states resolve for the demo teacher",
+                      st.get("assistant") == "hidden"
+                      and st.get("analytics") == "plan_locked"
+                      and st.get("students") == "working",
+                      f"got {str(st)[:160]}")
+                # (8-9) عزل الخطط: other على pro يرى المساعد شغالاً
+                # بينما الديمو (trial) مخفي عنه.
+                sql(ref, "insert into subscriptions "
+                         "(teacher_id, plan_slug, status) values "
+                         f"('{other_teacher_id}', 'pro', 'active') "
+                         "on conflict (teacher_id) do update "
+                         "set plan_slug = 'pro', status = 'active'")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
+                            jwt=pf_admin_jwt,
+                            body={"p_plan_slug": "pro",
+                                  "p_features": {"assistant": "working"},
+                                  "p_reason": "authz fixture"})
+                check("0100 admin sets plan features on pro",
+                      s == 200, f"got {s} {str(b)[:120]}")
+                ent_o = pf_states(other_jwt, other_teacher_id)
+                st_o = ent_o.get("states") or {}
+                st_d = (pf_states(demo_jwt, demo_teacher).get("states")
+                        or {})
+                check("0100 per-plan isolation: pro working, trial hidden",
+                      st_o.get("assistant") == "working"
+                      and st_d.get("assistant") == "hidden",
+                      f"got pro={st_o.get('assistant')} "
+                      f"trial={st_d.get('assistant')}")
+                # (10-11) الحالة العالمية تهزم الجميع.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_feature_state",
+                            jwt=pf_admin_jwt,
+                            body={"p_feature_key": "students",
+                                  "p_state": "hidden",
+                                  "p_reason": "authz fixture"})
+                check("0100 admin sets a global hidden state",
+                      s == 200 and b == "hidden",
+                      f"got {s} {str(b)[:120]}")
+                st_d = (pf_states(demo_jwt, demo_teacher).get("states")
+                        or {})
+                st_o = (pf_states(other_jwt, other_teacher_id).get("states")
+                        or {})
+                check("0100 global hidden beats both plans",
+                      st_d.get("students") == "hidden"
+                      and st_o.get("students") == "hidden",
+                      f"got demo={st_d.get('students')} "
+                      f"other={st_o.get('students')}")
+                # (12) الإخفاء عرض فقط: بيانات الديمو كما هي تماماً.
+                _, stu_after = rest(url, anon, "GET",
+                                    "/rest/v1/students?select=id",
+                                    jwt=demo_jwt)
+                stu_after_n = (len(stu_after)
+                               if isinstance(stu_after, list) else -1)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/my_subscription",
+                            jwt=demo_jwt, body={})
+                check("0100 data intact while hidden (students + subscription)",
+                      stu_before_n >= 0 and stu_after_n == stu_before_n
+                      and s == 200,
+                      f"got before={stu_before_n} after={stu_after_n} "
+                      f"sub={s}")
+                # (13-15) الاستثناء لا يهزم العالمي، ويهزم الخطة بعد
+                # رفع العالمي: true يفتح ثم false يقفل بالخطة.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_account_override",
+                            jwt=pf_admin_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_kind": "feature",
+                                  "p_key": "students",
+                                  "p_value": True,
+                                  "p_reason": "authz fixture"})
+                check("0100 admin writes a students=true exception",
+                      s == 200 and bool(b), f"got {s} {str(b)[:120]}")
+                st_d = (pf_states(demo_jwt, demo_teacher).get("states")
+                        or {})
+                check("0100 global hidden beats the exception",
+                      st_d.get("students") == "hidden",
+                      f"got {st_d.get('students')}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_feature_state",
+                            jwt=pf_admin_jwt,
+                            body={"p_feature_key": "students",
+                                  "p_state": "working",
+                                  "p_reason": "authz fixture"})
+                check("0100 admin clears the global state (working)",
+                      s == 200 and b == "working",
+                      f"got {s} {str(b)[:120]}")
+                st_d = (pf_states(demo_jwt, demo_teacher).get("states")
+                        or {})
+                check("0100 after clearing, the exception opens the feature",
+                      st_d.get("students") == "working",
+                      f"got {st_d.get('students')}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_account_override",
+                            jwt=pf_admin_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_kind": "feature",
+                                  "p_key": "students",
+                                  "p_value": False,
+                                  "p_reason": "authz fixture"})
+                check("0100 admin flips the exception to false",
+                      s == 200 and bool(b), f"got {s} {str(b)[:120]}")
+                st_d = (pf_states(demo_jwt, demo_teacher).get("states")
+                        or {})
+                check("0100 exception false resolves plan_locked",
+                      st_d.get("students") == "plan_locked",
+                      f"got {st_d.get('students')}")
+                # (16) كتابة تجاوز بمفتاح سجل جديد فعلياً (درس 0069):
+                # booking_page لم يكن في قائمة v4 — الكتابة نفسها هي
+                # الفحص، لا القراءة.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_account_override",
+                            jwt=pf_admin_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_kind": "feature",
+                                  "p_key": "booking_page",
+                                  "p_value": False,
+                                  "p_reason": "authz fixture"})
+                bk_id = b if isinstance(b, str) and b else None
+                check("0100 admin WRITES an override with the new key booking_page",
+                      s == 200 and bk_id, f"got {s} {str(b)[:120]}")
+                st_d = (pf_states(demo_jwt, demo_teacher).get("states")
+                        or {})
+                check("0100 the new-key override resolves plan_locked",
+                      st_d.get("booking_page") == "plan_locked",
+                      f"got {st_d.get('booking_page')}")
+                # (17) المشوّه مرفوض: قيمة بوليانية في خريطة حالات،
+                # مفتاح مجهول، وحالة عالمية مجهولة.
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
+                            jwt=pf_admin_jwt,
+                            body={"p_plan_slug": "trial",
+                                  "p_features": {"assistant": True},
+                                  "p_reason": "authz bad shape"})
+                check("0100 boolean plan-feature value is rejected",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
+                            jwt=pf_admin_jwt,
+                            body={"p_plan_slug": "trial",
+                                  "p_features": {"nope_key": "hidden"},
+                                  "p_reason": "authz bad key"})
+                check("0100 unknown plan-feature key is rejected",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_feature_state",
+                            jwt=pf_admin_jwt,
+                            body={"p_feature_key": "students",
+                                  "p_state": "off",
+                                  "p_reason": "authz bad state"})
+                check("0100 unknown global state is rejected",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                # (18) حدود الخطة عبر RPC تنعكس في الاستحقاقات.
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_limits",
+                            jwt=pf_admin_jwt,
+                            body={"p_plan_slug": "trial",
+                                  "p_limits": {"max_students": 60},
+                                  "p_reason": "authz fixture"})
+                check("0100 admin sets plan limits on trial",
+                      s == 200 and isinstance(b, dict)
+                      and int(b.get("max_students", -1)) == 60,
+                      f"got {s} {str(b)[:120]}")
+                ent = pf_states(demo_jwt, demo_teacher)
+                check("0100 the new plan limit reaches entitlements",
+                      int((ent.get("limits") or {}).get("max_students", -1))
+                      == 60,
+                      f"got {str(ent.get('limits'))[:120]}")
+                # (19) التدقيق: الأفعال الثلاثة الجديدة مسجلة للأدمن.
+                audit = sql(ref, "select action, count(*) as c "
+                                 "from platform_audit_log "
+                                 f"where admin_user_id = '{pf_admin_uid}' "
+                                 "and action in ('plan_features_set', "
+                                 "'plan_limits_set', 'feature_state_set') "
+                                 "group by action order by action")
+                acts = {r["action"]: int(r["c"]) for r in (audit or [])}
+                check("0100 all three writes left audit rows",
+                      acts.get("plan_features_set", 0) >= 1
+                      and acts.get("plan_limits_set", 0) >= 1
+                      and acts.get("feature_state_set", 0) >= 1,
+                      f"got {acts}")
+            finally:
+                # استعادة كاملة: قيم الخطط المحفوظة حرفياً، اشتراك
+                # other لحالته، حذف الصفوف العالمية والتجاوزات وسجل
+                # تدقيق الأدمن المؤقت، ثم حذف الأدمن نفسه.
+                def pf_lit(obj):
+                    return "'" + json.dumps(obj).replace("'", "''") + "'::jsonb"
+
+                sql(ref, "update plans set "
+                         f"features = {pf_lit(trial_f0)}, "
+                         f"limits = {pf_lit(trial_l0)} "
+                         "where slug = 'trial'")
+                sql(ref, "update plans set "
+                         f"features = {pf_lit(pro_f0)}, "
+                         f"limits = {pf_lit(pro_l0)} "
+                         "where slug = 'pro'")
+                if other_had_sub:
+                    r0 = other_sub0[0]
+                    sql(ref, "update subscriptions set "
+                             f"plan_slug = '{r0['plan_slug']}', "
+                             f"status = '{r0['status']}' "
+                             f"where teacher_id = '{other_teacher_id}'")
+                else:
+                    sql(ref, "delete from subscriptions "
+                             f"where teacher_id = '{other_teacher_id}'")
+                sql(ref, "delete from feature_states")
+                sql(ref, "delete from account_overrides "
+                         f"where teacher_id in ('{demo_teacher}', "
+                         f"'{other_teacher_id}')")
+                sql(ref, "delete from platform_audit_log "
+                         f"where admin_user_id = '{pf_admin_uid}'")
+                sql(ref, "delete from auth.users "
+                         f"where id = '{pf_admin_uid}'")
+                left = sql(ref, "select "
+                                "(select count(*) from feature_states) as fs, "
+                                "(select count(*) from account_overrides "
+                                f" where teacher_id = '{demo_teacher}') as ov, "
+                                "(select features from plans "
+                                " where slug = 'trial') as tf, "
+                                "(select count(*) from platform_admins "
+                                f" where user_id = '{pf_admin_uid}') as pa")
+                check("0100 fixtures cleaned",
+                      left and int(left[0]["fs"]) == 0
+                      and int(left[0]["ov"]) == 0
+                      and pf_json(left[0]["tf"]) == trial_f0
+                      and int(left[0]["pa"]) == 0,
+                      f"got {left}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
