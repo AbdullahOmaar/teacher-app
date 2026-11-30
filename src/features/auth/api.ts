@@ -901,6 +901,25 @@ export async function updateOwnTeacherProfile(
 }
 
 /**
+ * حفظ الصورة الشخصية وحدها فور رفعها (حفظ تلقائي بلا خطوة حفظ منفصلة —
+ * نمط فيسبوك): تحديث avatar_url فقط بنفس حارس MR-D52 — رابط غير آمن لا
+ * يُحفظ أبداً، والقيمة الفارغة مسموحة (إزالة الصورة).
+ */
+export async function updateOwnAvatarUrl(
+  teacherId: string,
+  avatarUrl: string | null,
+): Promise<void> {
+  if (avatarUrl !== null && avatarUrl !== '' && !isSafeImageUrl(avatarUrl)) {
+    throw new Error(t('profile.errUrlInvalid'))
+  }
+  const { error } = await db()
+    .from('teachers')
+    .update({ avatar_url: avatarUrl })
+    .eq('id', teacherId)
+  if (error) throw new Error(translateDbError(error))
+}
+
+/**
  * إنشاء سنتر إضافي لنفس الحساب (0016): صف teachers جديد بهوية مستقلة
  * (id افتراضي من القاعدة) وowner_user_id = المستخدم الحالي — سياسة
  * teachers_self_insert تشترط ذلك حرفياً. يُنشأ له صف إعدادات افتراضي

@@ -1,5 +1,6 @@
-import { cleanup, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { t } from '../../i18n'
 import { ProfileHeader, ProfilePostsTab } from './ProfileView'
 
 // ===========================================================================
@@ -87,5 +88,88 @@ describe('ProfileView — حارس روابط الصور (MR-D52)', () => {
     )
     const srcs = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))
     expect(srcs).toEqual(['https://example.com/cover.jpg', 'https://example.com/avatar.jpg'])
+  })
+
+  it('روابط تخزين التطبيق (brand-logos) ← تُرسم كما هي (الصور المرفوعة)', () => {
+    const cover =
+      'https://proj.example/storage/v1/object/public/brand-logos/t-1/cover.jpg'
+    const avatar =
+      'https://proj.example/storage/v1/object/public/brand-logos/t-1/avatar.png'
+    const { container } = render(
+      <ProfileHeader {...headerProps} coverImageUrl={cover} avatarUrl={avatar}>
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    const srcs = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+    expect(srcs).toEqual([cover, avatar])
+  })
+})
+
+describe('ProfileHeader — ضغط الصورة/الغلاف للمالك يفتح الرفع', () => {
+  it('ضغط صورة الغلاف نفسها يستدعي فعل تغيير الغلاف مرة واحدة', () => {
+    const onEditCover = vi.fn()
+    const { container } = render(
+      <ProfileHeader
+        {...headerProps}
+        coverImageUrl="https://example.com/cover.jpg"
+        avatarUrl={null}
+        onEditCover={onEditCover}
+      >
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    const img = container.querySelector('img')
+    if (!img) throw new Error('no cover img')
+    fireEvent.click(img)
+    expect(onEditCover).toHaveBeenCalledTimes(1)
+  })
+
+  it('ضغط الصورة الشخصية نفسها يستدعي فعل تغيير الصورة مرة واحدة', () => {
+    const onEditAvatar = vi.fn()
+    const { container } = render(
+      <ProfileHeader
+        {...headerProps}
+        coverImageUrl={null}
+        avatarUrl="https://example.com/avatar.jpg"
+        onEditAvatar={onEditAvatar}
+      >
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    const img = container.querySelector('img')
+    if (!img) throw new Error('no avatar img')
+    fireEvent.click(img)
+    expect(onEditAvatar).toHaveBeenCalledTimes(1)
+  })
+
+  it('زر الكاميرا يستدعي الفعل مرة واحدة فقط (لا ازدواج مع ضغط الصورة)', () => {
+    const onEditCover = vi.fn()
+    render(
+      <ProfileHeader
+        {...headerProps}
+        coverImageUrl="https://example.com/cover.jpg"
+        avatarUrl={null}
+        onEditCover={onEditCover}
+      >
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: t('profile.myChangeCover') }))
+    expect(onEditCover).toHaveBeenCalledTimes(1)
+  })
+
+  it('الزائر (بلا أفعال تعديل): لا أزرار كاميرا ولا ضغط يفعل شيئاً', () => {
+    const { container } = render(
+      <ProfileHeader
+        {...headerProps}
+        coverImageUrl="https://example.com/cover.jpg"
+        avatarUrl="https://example.com/avatar.jpg"
+      >
+        <span>أفعال</span>
+      </ProfileHeader>,
+    )
+    expect(screen.queryByRole('button', { name: t('profile.myChangeCover') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('profile.myChangePhoto') })).toBeNull()
+    expect(container.querySelectorAll('.cursor-pointer')).toHaveLength(0)
   })
 })

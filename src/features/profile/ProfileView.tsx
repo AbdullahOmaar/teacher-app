@@ -85,8 +85,13 @@ export function ProfileHeader({
   const safeAvatar = safeImageUrl(avatarUrl)
   return (
     <>
-      {/* الغلاف — صورة الغلاف الحقيقية أو تدرّج مصمّم بديلاً (بلا عمود جديد) */}
-      <div className="relative">
+      {/* الغلاف — صورة الغلاف الحقيقية أو تدرّج مصمّم بديلاً (بلا عمود جديد).
+          للمالك: ضغط الغلاف نفسه يفتح رفع صورة جديدة (زر الكاميرا يبقى
+          المسار المتاح بلوحة المفاتيح/قارئ الشاشة لنفس الفعل) */}
+      <div
+        className={`relative${onEditCover ? ' cursor-pointer' : ''}`}
+        onClick={onEditCover}
+      >
         {safeCover ? (
           <img
             src={safeCover}
@@ -103,7 +108,10 @@ export function ProfileHeader({
           <button
             type="button"
             aria-label={t('profile.myChangeCover')}
-            onClick={onEditCover}
+            onClick={(e) => {
+              e.stopPropagation()
+              onEditCover()
+            }}
             className="absolute bottom-3 end-3 w-9 h-9 rounded-full bg-card border border-border shadow-card flex items-center justify-center text-primary cursor-pointer"
           >
             <Camera size={18} />
@@ -111,9 +119,13 @@ export function ProfileHeader({
         )}
       </div>
 
-      {/* الأفاتار متمركز متداخل مع أسفل الغلاف، بإطار أبيض */}
+      {/* الأفاتار متمركز متداخل مع أسفل الغلاف، بإطار أبيض — للمالك:
+          ضغط الصورة نفسها يفتح رفع صورة جديدة (شارة الكاميرا لنفس الفعل) */}
       <div className="-mt-12 flex justify-center">
-        <span className="relative inline-flex">
+        <span
+          className={`relative inline-flex${onEditAvatar ? ' cursor-pointer' : ''}`}
+          onClick={onEditAvatar}
+        >
           {safeAvatar ? (
             <img
               src={safeAvatar}
@@ -129,7 +141,10 @@ export function ProfileHeader({
             <button
               type="button"
               aria-label={t('profile.myChangePhoto')}
-              onClick={onEditAvatar}
+              onClick={(e) => {
+                e.stopPropagation()
+                onEditAvatar()
+              }}
               className="absolute bottom-0 end-0 w-8 h-8 rounded-full bg-card border-2 border-white shadow-card flex items-center justify-center text-primary cursor-pointer"
             >
               <Camera size={15} />

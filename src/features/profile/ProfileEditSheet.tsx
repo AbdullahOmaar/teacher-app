@@ -17,11 +17,15 @@ import {
   buildPublicProfileUrl,
   isProfileSchemaMissing,
   isSlugTakenByOther,
-  isValidCoverUrl,
   isValidProfileSlug,
   normalizeProfileSlug,
 } from './api'
 import { useUpsertMyProfile } from './hooks'
+import { ProfileImageField } from './ProfileImageField'
+import {
+  useProfileImageUpload,
+  type SavedProfileValues,
+} from './useProfileImageUpload'
 
 /** الحقل الذي يبدأ مركّزاً عند فتح الشيت من زر كاميرا/قلم مكاني */
 export type ProfileEditFocus = 'cover' | 'avatar' | 'bio' | null
@@ -59,16 +63,21 @@ export function ProfileEditSheet({
   teacherId,
   initial,
   focusField,
+  savedProfile,
 }: {
   open: boolean
   onClose: () => void
   teacherId: string
   initial: ProfileEditInitial
   focusField: ProfileEditFocus
+  /** صف الصفحة المحفوظ حالياً — لحفظ الغلاف تلقائياً فور رفعه؛ null = لا صف بعد */
+  savedProfile: SavedProfileValues | null
 }) {
   const toast = useToast()
   const updateOwn = useUpdateOwnProfile(teacherId)
   const upsert = useUpsertMyProfile(teacherId)
+  // رفع الصورتين + حفظ تلقائي فور نجاح الرفع (بلا خطوة حفظ منفصلة)
+  const imageUpload = useProfileImageUpload(teacherId, savedProfile)
 
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -107,10 +116,8 @@ export function ProfileEditSheet({
       return
     }
     const coverTrimmed = cover.trim()
-    if (coverTrimmed !== '' && !isValidCoverUrl(coverTrimmed)) {
-      setError(t('profile.errUrlInvalid'))
-      return
-    }
+    // لا فحص رابط للغلاف بعد اليوم: القيمة تأتي من رفع ملف أو من قيمة
+    // محفوظة قائمة، وحارس upsertMyProfile (MR-D52) يبقى الحكم الأخير.
     // موبايل الملف لازم يكون رقماً مصرياً صحيحاً (MR-D53): كان يُقبل أي
     // نص («abc») ويُحفظ برسالة نجاح. الفحص هنا فوري، ونفس القاعدة في
     // updateOwnTeacherProfile تحرس كل المتصلين (بطاقة واتساب وغيرها).
@@ -247,15 +254,22 @@ export function ProfileEditSheet({
         />
       </Field>
 
-      <Field label={t('settings.avatarUrlLabel')}>
-        <TextInput
-          dir="ltr"
-          value={avatarUrl}
-          autoFocus={focusField === 'avatar'}
-          onChange={(e) => setAvatarUrl(e.target.value)}
-          placeholder="https://…"
-        />
-      </Field>
+      <ProfileImageField
+        kind="avatar"
+        label={t('settings.avatarUrlLabel')}
+        value={avatarUrl || null}
+        uploading={imageUpload.pending === 'avatar'}
+        error={imageUpload.error?.kind === 'avatar' ? imageUpload.error.message : null}
+        autoFocus={focusField === 'avatar'}
+        onPick={(file) =>
+          void imageUpload.upload('avatar', file, avatarUrl || null, (url) =>
+            setAvatarUrl(url),
+          )
+        }
+        onRemove={() =>
+          void imageUpload.remove('avatar', avatarUrl || null, () => setAvatarUrl(''))
+        }
+      />
 
       <Field label={t('profile.slugLabel')}>
         <TextInput
@@ -289,16 +303,21 @@ export function ProfileEditSheet({
         />
       </Field>
 
-      <Field label={t('profile.coverLabel')}>
-        <TextInput
-          dir="ltr"
-          value={cover}
-          autoFocus={focusField === 'cover'}
-          onChange={(e) => setCover(e.target.value)}
-          placeholder="https://…"
-        />
-      </Field>
-      <p className="text-muted text-[12.5px] mt-1 mb-4">{t('profile.coverHint')}</p>
+      <ProfileImageField
+        kind="cover"
+        label={t('profile.coverLabel')}
+        hint={t('profile.coverHint')}
+        value={cover || null}
+        uploading={imageUpload.pending === 'cover'}
+        error={imageUpload.error?.kind === 'cover' ? imageUpload.error.message : null}
+        autoFocus={focusField === 'cover'}
+        onPick={(file) =>
+          void imageUpload.upload('cover', file, cover || null, (url) => setCover(url))
+        }
+        onRemove={() =>
+          void imageUpload.remove('cover', cover || null, () => setCover(''))
+        }
+      />
 
       <label className="flex items-center justify-between gap-3 mt-2 mb-4 cursor-pointer">
         <span>

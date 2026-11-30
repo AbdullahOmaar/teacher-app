@@ -1,6 +1,12 @@
 import { db } from '../../lib/supabase'
 import { t } from '../../i18n'
-import { brandLogoUrl, isValidAccent } from '../../lib/brand'
+import {
+  BRAND_BUCKET,
+  BRAND_LOGO_MAX_BYTES,
+  BRAND_LOGO_MIME_EXT,
+  brandLogoUrl,
+  isValidAccent,
+} from '../../lib/brand'
 import { isSafeImageUrl, safeImageUrl } from '../../lib/imageUrl'
 import { isMissingRpcFunction } from '../auth/api'
 import type {
@@ -371,6 +377,85 @@ export async function upsertMyProfile(
       { onConflict: 'teacher_id' },
     )
   if (error) throw error
+}
+
+// ---------------------------------------------------------------------------
+// رفع صورتَي الملف (الشخصية + الغلاف) — أمر المالك 2026-11-30 «بلاش
+// اللينكات»: اختيار ملف من الجهاز بدل لصق رابط خارجي. نفس bucket الشعار
+// (brand-logos — migration ‏0008): قراءة عامة، وسياسات الكتابة تسمح للمالك
+// بأي مسار يبدأ بـ uid — فالمسار «<teacher_id>/avatar.<ext>» و
+// «<teacher_id>/cover.<ext>» داخل السياسات القائمة بلا bucket ولا مهاجرة
+// جديدة. نفس قيود الشعار المفروضة خادمياً (JPG/PNG/WebP + حد 2MB) ونفس
+// أسلوب رسائل الخطأ المصممة بصياغة «صورة». الرابط الناتج يُحفظ في نفس
+// الحقول القائمة (teachers.avatar_url / teacher_profiles.cover_image_url)
+// فالعرض لا يتغير إطلاقاً — والروابط الخارجية القديمة تبقى كما هي وتُعرض
+// كالمعتاد (لا ترحيل بيانات ولا إعادة رفع قسرية).
+// ---------------------------------------------------------------------------
+
+export type ProfileImageKind = 'avatar' | 'cover'
+
+/** تحقق نقي من ملف صورة مختار — رسالة خطأ مصممة أو null (نفس قيود الشعار) */
+export function validateProfileImageFile(file: { type: string; size: number }): string | null {
+  if (!BRAND_LOGO_MIME_EXT[file.type]) return t('profile.imgFormatInvalid')
+  if (file.size > BRAND_LOGO_MAX_BYTES) return t('profile.imgTooLarge')
+  return null
+}
+
+/**
+ * مسار التخزين من رابط عام خاص بنا (bucket ‏brand-logos) — null لو الرابط
+ * خارجي (روابط قديمة) فلا يُحذف من التخزين شيء ليس لنا أبداً.
+ */
+export function profileImageStoragePath(url: string | null | undefined): string | null {
+  if (!url) return null
+  const marker = `/storage/v1/object/public/${BRAND_BUCKET}/`
+  const idx = url.indexOf(marker)
+  if (idx < 0) return null
+  const path = url.slice(idx + marker.length).split(/[?#]/)[0]
+  if (!path) return null
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    // رابط مشوّه الترميز — مصير واضح: لا مسار، فلا حذف
+    return null
+  }
+}
+
+/** رفع صورة ملف إلى التخزين — يعيد الرابط العام الجاهز للحفظ في حقل الصورة */
+export async function uploadProfileImage(
+  teacherId: string,
+  kind: ProfileImageKind,
+  file: File,
+  currentUrl: string | null,
+): Promise<string> {
+  const invalid = validateProfileImageFile(file)
+  if (invalid) throw new Error(invalid)
+  const ext = BRAND_LOGO_MIME_EXT[file.type] as string
+  const path = `${teacherId}/${kind}.${ext}`
+  const supa = db()
+  const { error } = await supa.storage
+    .from(BRAND_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: true })
+  if (error) throw new Error(t('profile.imgUploadFailed'))
+  // استبدال بامتداد مختلف: حذف الملف القديم أفضل جهد حتى لا تتراكم
+  // يتامى في مجلد المدرّس — فشله لا يلغي نجاح الرفع (نمط شعار الهوية).
+  const oldPath = profileImageStoragePath(currentUrl)
+  if (oldPath && oldPath !== path) await removeStoragePathQuietly(oldPath)
+  const { data } = supa.storage.from(BRAND_BUCKET).getPublicUrl(path)
+  return data.publicUrl
+}
+
+/** حذف مسار تخزين أفضل جهد — الفشل لا يكسر العملية الأصلية أبداً */
+async function removeStoragePathQuietly(path: string): Promise<void> {
+  await db().storage.from(BRAND_BUCKET).remove([path]).then(
+    () => {},
+    () => {},
+  )
+}
+
+/** حذف ملف صورة مرفوع عندنا من التخزين (أفضل جهد — الروابط الخارجية لا تُمس) */
+export async function removeUploadedProfileImage(currentUrl: string | null): Promise<void> {
+  const path = profileImageStoragePath(currentUrl)
+  if (path) await removeStoragePathQuietly(path)
 }
 
 /** هل السلاج محجوز لمدرّس آخر؟ (فحص ودود قبل الحفظ — القيد هو الحاكم) */

@@ -209,7 +209,7 @@ export const settings = {
   teacherNameLabel: "Teacher name",
   phoneLabel: "Mobile number",
   profilePhoneError: "The mobile number must be a valid Egyptian number (010/011/012/015)",
-  avatarUrlLabel: "Profile photo URL (optional — appears in the top bar)",
+  avatarUrlLabel: "Profile photo (optional — appears in the top bar)",
   teacherPhotoAlt: "Teacher photo",
   photoPreview: "Preview of the current photo",
   save: "Save",
