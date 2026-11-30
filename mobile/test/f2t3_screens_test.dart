@@ -10,12 +10,15 @@ import 'package:mister/features/analytics/data/fake_analytics_repository.dart';
 import 'package:mister/features/analytics/ui/analytics_view.dart';
 import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/assistant/ui/assistant_view.dart';
+import 'package:mister/features/feedback/data/fake_teacher_feedback_repository.dart';
 import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
 import 'package:mister/features/notifications/ui/notifications_view.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
+
+import 'assistant_test_fakes.dart';
 
 /// اختبارات دخان لشاشات F2-T3 على بيانات Fake — كل شاشة تُبنى
 /// وتحمّل بياناتها المزروعة بلا أخطاء وبلا نصوص خام.
@@ -29,6 +32,12 @@ List<Override> _fakeOverrides() => [
       notificationsRepositoryProvider
           .overrideWithValue(FakeNotificationsRepository()),
       assistantServiceProvider.overrideWithValue(FakeAssistantService()),
+      // F3-T9 — الملاحظات صارت شاشة حقيقية (لا حالة «قريبًا»):
+      // الريبو + مساحة العمل + البوابة لفحص الملكية.
+      teacherFeedbackRepositoryProvider
+          .overrideWithValue(FakeTeacherFeedbackRepository()),
+      teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
+      authGatewayProvider.overrideWithValue(FakeAuthGateway()),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
     ];
@@ -119,11 +128,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('الملاحظات: حالة «قريبًا» تظهر', (tester) async {
+  testWidgets('الملاحظات: القائمة الحقيقية تظهر (F3-T9)',
+      (tester) async {
     await tester.pumpWidget(_harness(const FeedbackView()));
     await _settle(tester);
     expect(find.text('ملاحظاتك لفريق مستر'), findsOneWidget);
-    expect(find.text('قريباً'), findsOneWidget);
+    expect(find.text('ملاحظات الحساب'), findsOneWidget);
+    expect(find.text('رابط الحجز لا يفتح من بعض الهواتف.'), findsOneWidget);
+    expect(find.text('1 غير مقروءة'), findsOneWidget);
+    expect(find.text('قريباً'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

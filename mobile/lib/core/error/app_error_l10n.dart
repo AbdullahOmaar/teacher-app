@@ -117,6 +117,15 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     // PGRST205/42P01 في طبقة البيانات — F3-T4): يُعرض نص «قريبًا»
     // المصمم لا خطأ خام.
     'common_schema_missing' => l10n.common_schema_missing,
+    // F3-T9 — مفاتيح أخطاء الملاحظات الواردة + رابط التسجيل
+    // (عقود v3.0 §9-6/§9-7): تُعرض بمفتاحها لا بالاحتياطي العام.
+    'feedback_list_error' => l10n.feedback_list_error,
+    'feedback_status_error' => l10n.feedback_status_error,
+    // F3-T9 — خطأ الإرسال (عقود v3.8 §9-6): كما في القائمة/الحالة.
+    'feedback_send_error' => l10n.feedback_send_error,
+    'enrol_card_create_error' => l10n.enrol_card_create_error,
+    'enrol_card_toggle_error' => l10n.enrol_card_toggle_error,
+    'enrol_no_origin' => l10n.enrol_no_origin,
     _ => l10n.common_unexpected_error,
   };
 }

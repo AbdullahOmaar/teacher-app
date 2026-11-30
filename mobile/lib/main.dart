@@ -18,6 +18,8 @@ import 'package:mister/features/analytics/data/fake_analytics_repository.dart';
 import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/atrisk/data/fake_at_risk_repository.dart';
 import 'package:mister/features/backup/data/fake_backup_repository.dart';
+import 'package:mister/features/enrol/data/fake_enrol_repository.dart';
+import 'package:mister/features/feedback/data/fake_teacher_feedback_repository.dart';
 import 'package:mister/features/new_features/data/fake_new_features_service.dart';
 import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
 import 'package:mister/features/settings/data/fake_settings_repository.dart';
@@ -109,6 +111,11 @@ Future<void> bootstrap(AppFlavor flavor) async {
               .overrideWithValue(FakeSupportRepository()),
           newFeaturesServiceProvider
               .overrideWithValue(FakeNewFeaturesService()),
+          // F3-T9 — الملاحظات الواردة + رابط التسجيل بنفس واجهتي
+          // عقد v3.0 §9-6/§9-7.
+          teacherFeedbackRepositoryProvider
+              .overrideWithValue(FakeTeacherFeedbackRepository()),
+          enrolRepositoryProvider.overrideWithValue(FakeEnrolRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

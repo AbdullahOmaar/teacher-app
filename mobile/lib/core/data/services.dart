@@ -73,6 +73,23 @@ abstract class SupabaseService {
     required int to,
   });
 
+  /// عدّ دقيق بلا صفوف (HEAD + count=exact — مرآة `count: 'exact',
+  /// head: true` في الويب) — لعدّاد غير المقروء بلا جلب الصفوف.
+  Future<int> countExact(
+    String table, {
+    required Map<String, Object> filters,
+  });
+
+  /// قراءة مرتبة تنازليًا بعمود يختاره المتصل + حد أقصى — لقوائم
+  /// «الأحدث أولًا» (الملاحظات: 100 صف كما في الويب).
+  Future<List<Map<String, dynamic>>> selectDesc(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required String orderColumn,
+    required int limit,
+  });
+
   /// حذف بفلاتر مساواة + «ضمن قائمة» على عمود + حد أدنى (gte) على
   /// عمود — لتنظيف التنبيهات المولَّدة أثناء الاستيراد نفسه
   /// (`guardian_notifications`: `in(session_id)` + `gte(created_at)`).

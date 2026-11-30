@@ -10,6 +10,7 @@ import 'package:mister/features/assistant/ui/assistant_key_view.dart';
 import 'package:mister/features/assistant/ui/assistant_view.dart';
 import 'package:mister/features/atrisk/ui/atrisk_view.dart';
 import 'package:mister/features/backup/ui/backup_view.dart';
+import 'package:mister/features/enrol/ui/enrol_view.dart';
 import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
 import 'package:mister/features/grades/ui/assessment_detail_view.dart';
@@ -186,6 +187,12 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/support',
       builder: (context, state) => const SupportView(),
+    ),
+    // F3-T9 — إدارة رابط التسجيل/الحجز (عقود v3.0 §9-7): خارج
+    // القشرة، والدخول إليها من الإعدادات (لا تبويب خامس).
+    GoRoute(
+      path: '/enrol',
+      builder: (context, state) => const EnrolView(),
     ),
     // وضع البوابات (F2-T5b — عقود v2.1 §8-6): خارج القشرة (بلا تبويبات).
     // شكل الرابط مرآة الويب: ولي أمر `?student=<uuid>&t=<token>`،
