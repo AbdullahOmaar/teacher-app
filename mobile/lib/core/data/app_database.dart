@@ -1,9 +1,9 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+
+import 'package:mister/core/data/database_executor.dart'
+    if (dart.library.io) 'package:mister/core/data/database_executor_io.dart'
+    if (dart.library.js_interop)
+      'package:mister/core/data/database_executor_web.dart';
 
 part 'app_database.g.dart';
 
@@ -43,11 +43,11 @@ class AttendanceQueueItems extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
-  /// قاعدة الجهاز الفعلية (ملف في مجلد مستندات التطبيق).
+  /// قاعدة الجهاز الفعلية — المنفّذ حسب المنصة (ملف أصلي على
+  /// الموبايل، ‏wasm + ‏IndexedDB على الويب — انظر
+  /// `database_executor.dart`).
   static Future<AppDatabase> openOnDevice() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'mister_cache.sqlite'));
-    return AppDatabase(NativeDatabase.createInBackground(file));
+    return AppDatabase(await createDatabaseExecutor());
   }
 
   @override

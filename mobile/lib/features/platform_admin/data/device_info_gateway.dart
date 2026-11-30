@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:mister/core/platform/platform_checks.dart';
 import 'package:mister/features/auth/data/app_lock_service.dart';
 import 'package:mister/features/platform_admin/domain/models/platform_admin_enums.dart';
 
@@ -27,7 +27,7 @@ class DeviceInfoPlusGateway implements DeviceInfoGateway {
 
   @override
   Future<DeviceInfoData> info() async {
-    if (Platform.isAndroid) {
+    if (isAndroid) {
       final android = await _plugin.androidInfo;
       return (
         model: android.model,
@@ -35,7 +35,7 @@ class DeviceInfoPlusGateway implements DeviceInfoGateway {
         os: DeviceOs.android,
       );
     }
-    if (Platform.isIOS) {
+    if (isIOS) {
       final ios = await _plugin.iosInfo;
       return (
         model: ios.model,

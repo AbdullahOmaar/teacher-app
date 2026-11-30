@@ -1,7 +1,6 @@
-import 'dart:io' show Platform;
-
 import 'package:mister/core/config/feature_flags.dart';
 import 'package:mister/core/data/services.dart';
+import 'package:mister/core/platform/platform_checks.dart';
 import 'package:mister/features/push/data/push_messaging_gateway.dart';
 
 /// تسجيل توكن جهاز المستخدم في device_push_tokens (مهاجرة 0077).
@@ -21,8 +20,8 @@ class PushTokenRepository {
   static const String table = 'device_push_tokens';
 
   String? get _platform {
-    if (Platform.isAndroid) return 'android';
-    if (Platform.isIOS) return 'ios';
+    if (isAndroid) return 'android';
+    if (isIOS) return 'ios';
     return null;
   }
 
