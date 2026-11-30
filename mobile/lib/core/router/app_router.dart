@@ -34,6 +34,7 @@ import 'package:mister/features/support/ui/support_view.dart';
 import 'package:mister/features/settings/ui/settings_view.dart';
 import 'package:mister/features/students/ui/student_detail_view.dart';
 import 'package:mister/features/students/ui/students_list_view.dart';
+import 'package:mister/features/team/ui/team_view.dart';
 import 'package:mister/main.dart';
 
 /// جدول التنقّل — عقود F1-T1 v1.1 (§6). المسارات مطابقة لأسماء موديولز الويب.
@@ -172,6 +173,12 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/settings/assistant-key',
       builder: (context, state) => const AssistantKeyView(),
+    ),
+    // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): خارج القشرة،
+    // والدخول إليها من الإعدادات (لا تبويب خامس).
+    GoRoute(
+      path: '/settings/team',
+      builder: (context, state) => const TeamView(),
     ),
     GoRoute(
       path: '/feedback',

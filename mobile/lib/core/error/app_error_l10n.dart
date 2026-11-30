@@ -113,6 +113,29 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'profile_err_title_required' => l10n.profile_err_title_required,
     'profile_err_body_required' => l10n.profile_err_body_required,
     'profile_err_save_generic' => l10n.profile_err_save_generic,
+    // F3-T10 — مفاتيح أخطاء الفريق (عقود v3.6 §9-8): ترميها
+    // `TeamRepositoryImpl` عند تعيين 23503/23505 والفحوصات
+    // الودودة — تُعرض بمفتاحها لا بالاحتياطي العام (درس F2-T4).
+    'auth_auth_api_assistant_id_not_found' =>
+        l10n.auth_auth_api_assistant_id_not_found,
+    'auth_auth_api_assistant_already_added' =>
+        l10n.auth_auth_api_assistant_already_added,
+    'auth_auth_api_invite_email_invalid' =>
+        l10n.auth_auth_api_invite_email_invalid,
+    'auth_auth_api_assistant_already_member' =>
+        l10n.auth_auth_api_assistant_already_member,
+    'auth_auth_api_invite_pending_long' =>
+        l10n.auth_auth_api_invite_pending_long,
+    'auth_auth_api_invite_pending_short' =>
+        l10n.auth_auth_api_invite_pending_short,
+    // الفحوصات الودودة قبل الإرسال في شاشة الفريق — مفاتيح بلا
+    // بارامترات تُعرض بمفتاحها (نمط مفاتيح تحقق الإعدادات أعلاه).
+    // `settings_team_limit_reached` مستثناة عمدًا: لها بارامتر
+    // `{limit}` فتُحلّ في الـView نفسها من الحدّ المحمّل.
+    'settings_email_invite_invalid' => l10n.settings_email_invite_invalid,
+    'settings_email_invite_own' => l10n.settings_email_invite_own,
+    'settings_invite_invalid_id' => l10n.settings_invite_invalid_id,
+    'settings_invite_own_id' => l10n.settings_invite_own_id,
     // F3-T5 — غياب مخطط الملف العام (تعيين PGRST202/42883 +
     // PGRST205/42P01 في طبقة البيانات — F3-T4): يُعرض نص «قريبًا»
     // المصمم لا خطأ خام.

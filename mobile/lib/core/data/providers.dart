@@ -44,6 +44,7 @@ import 'package:mister/features/schedule/data/schedule_repository_impl.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:mister/features/students/data/students_repository_impl.dart';
 import 'package:mister/features/activity/data/activity_repository.dart';
+import 'package:mister/features/activity/data/activity_writer.dart';
 import 'package:mister/features/analytics/data/analytics_repository.dart';
 import 'package:mister/features/assistant/data/assistant_service.dart';
 import 'package:mister/features/assistant/data/assistant_service_impl.dart';
@@ -63,6 +64,8 @@ import 'package:mister/features/new_features/data/new_features_service_impl.dart
 import 'package:mister/features/settings/data/settings_repository.dart';
 import 'package:mister/features/support/data/support_repository.dart';
 import 'package:mister/features/support/data/support_repository_impl.dart';
+import 'package:mister/features/team/data/team_repository.dart';
+import 'package:mister/features/team/data/team_repository_impl.dart';
 import 'package:mister/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -319,6 +322,27 @@ final supportRepositoryProvider = Provider<SupportRepository>(
 /// USE_FAKE_DATA تستبدله main بالتنفيذ الوهمي.
 final newFeaturesServiceProvider = Provider<NewFeaturesService>(
   (ref) => NewFeaturesServiceImpl(SharedPreferences.getInstance()),
+);
+
+/// F3-T10 — كاتب سجل النشاط (عقود v3.6 §9-8): مساعد مشترك صغير
+/// في طبقة البيانات (نار-وانسى، لا يرمي أبدًا)؛ تستخدمه طفرات
+/// الفريق، وأي ريبو لاحق يحتاج تسجيل أحداث.
+final activityWriterProvider = Provider<ActivityWriter>(
+  (ref) => ActivityWriterImpl(
+    ref.watch(supabaseServiceProvider),
+    ref.watch(authGatewayProvider),
+  ),
+);
+
+/// F3-T10 — إدارة الفريق (عقود v3.6 §9-8): التنفيذ الحقيقي فوق
+/// خدمة Supabase الوحيدة + `PlanRepository` للحدود + كاتب النشاط؛
+/// وفي وضع USE_FAKE_DATA تستبدله main بالتنفيذ الوهمي.
+final teamRepositoryProvider = Provider<TeamRepository>(
+  (ref) => TeamRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    ref.watch(planRepositoryProvider),
+    ref.watch(activityWriterProvider),
+  ),
 );
 
 /// تنسيق حفظ الملف العام (§6 من تحضير F3-T4 — غلاف → فحص → ادعاء

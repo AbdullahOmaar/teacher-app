@@ -68,6 +68,53 @@ class MemberPermissions {
   final bool canViewMoney;
 
   /// من jsonb ‏permissions — المفاتيح حرفية من الويب (features/auth/api.ts).
+  ///
+  /// إلى jsonb ‏permissions — نفس المفاتيح الخمسة (F3-T10: كتابات
+  /// الفريق ترسل الخريطة كاملة كما يفعل الويب).
+  Map<String, dynamic> toJson() => {
+        'can_take_attendance': canTakeAttendance,
+        'can_manage_students': canManageStudents,
+        'can_manage_groups': canManageGroups,
+        'can_manage_grades': canManageGrades,
+        'can_view_money': canViewMoney,
+      };
+
+  /// الصلاحيات الافتراضية للمساعد (ASSISTANT_DEFAULT_PERMISSIONS
+  /// في الويب): الأربعة الأولى مفعّلة، والمالية محجوبة.
+  static const defaults = MemberPermissions(
+    canTakeAttendance: true,
+    canManageStudents: true,
+    canManageGroups: true,
+    canManageGrades: true,
+  );
+
+  MemberPermissions copyWith({
+    bool? canTakeAttendance,
+    bool? canManageStudents,
+    bool? canManageGroups,
+    bool? canManageGrades,
+    bool? canViewMoney,
+  }) =>
+      MemberPermissions(
+        canTakeAttendance: canTakeAttendance ?? this.canTakeAttendance,
+        canManageStudents: canManageStudents ?? this.canManageStudents,
+        canManageGroups: canManageGroups ?? this.canManageGroups,
+        canManageGrades: canManageGrades ?? this.canManageGrades,
+        canViewMoney: canViewMoney ?? this.canViewMoney,
+      );
+
+  /// تبديل صلاحية واحدة بالمفتاح الحرفي من الويب — لشرائح
+  /// الصلاحيات (`PermChips`).
+  MemberPermissions toggled(String key) => switch (key) {
+        'can_take_attendance' =>
+          copyWith(canTakeAttendance: !canTakeAttendance),
+        'can_manage_students' =>
+          copyWith(canManageStudents: !canManageStudents),
+        'can_manage_groups' => copyWith(canManageGroups: !canManageGroups),
+        'can_manage_grades' => copyWith(canManageGrades: !canManageGrades),
+        // المالية مقفلة دائمًا (محجوبة في قاعدة البيانات) — بلا تبديل.
+        _ => this,
+      };
 }
 
 class TeacherMember {

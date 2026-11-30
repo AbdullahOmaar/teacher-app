@@ -288,6 +288,23 @@ class SupabaseServiceImpl implements SupabaseService {
   }
 
   @override
+  Future<void> deleteRowIsNull(
+    String table, {
+    required Map<String, Object> filters,
+    required String nullColumn,
+  }) async {
+    try {
+      var query = client.from(table).delete();
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      await query.isFilter(nullColumn, null);
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
   Future<Map<String, dynamic>?> rpc(
     String name,
     Map<String, dynamic> params,

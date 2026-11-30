@@ -613,9 +613,9 @@
   "exams_api_status_draft": "Draft — not published",
   "exams_api_status_published": "Published — students can join",
   "exams_api_status_closed": "Closed — no new entries",
-  "exams_api_error_max_attempts": "The attempt limit must be at least 1",
-  "exams_api_error_duration": "The exam duration must be greater than zero — or leave it blank for an exam with no timer",
-  "exams_api_error_window_order": "The end of the availability window must be after its start",
+  "exams_api_error_max_attempts": "Attempts must be at least 1",
+  "exams_api_error_duration": "Exam duration must be greater than 0",
+  "exams_api_error_window_order": "End time must be after start time",
   "exams_api_error_delete": "There was a problem while deleting",
   "exams_api_err_invalid_title": "Invalid exam link",
   "exams_api_err_invalid_hint": "This link has expired or been cancelled. Ask your teacher for the new exam link.",
@@ -1415,7 +1415,20 @@
   "portal_page_notif_empty": "No alerts yet — as soon as the teacher records the student's arrival at or departure from a session, it will appear here.",
   "portal_page_notif_session_line": "{date} · at {time}",
   "portal_page_notif_invoice_line": "Invoice {period} · Total {total} · Remaining {balance}",
-  "@portal_page_notif_invoice_line": {"description": "Web source: portal.pageNotifInvoiceLine", "placeholders": {"period": {"type": "String"}, "total": {"type": "String"}, "balance": {"type": "String"}}},
+  "@portal_page_notif_invoice_line": {
+    "description": "Web source: portal.pageNotifInvoiceLine",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
   "portal_page_notif_unread_aria": "Unread",
   "portal_page_notif_mark_read_error_toast": "Something went wrong while marking the notifications — try again",
   "portal_page_notif_marking": "Marking…",
@@ -1471,11 +1484,17 @@
   "portal_api_notif_arrived": "Arrived",
   "portal_api_notif_left": "Left",
   "portal_api_notif_absence": "Absent",
-  "@portal_api_notif_absence": {"description": "Web source: portal.apiNotifAbsence"},
+  "@portal_api_notif_absence": {
+    "description": "Web source: portal.apiNotifAbsence"
+  },
   "portal_api_notif_fallback": "Notification",
-  "@portal_api_notif_fallback": {"description": "Web source: portal.apiNotifFallback"},
+  "@portal_api_notif_fallback": {
+    "description": "Web source: portal.apiNotifFallback"
+  },
   "portal_api_notif_invoice": "New invoice",
-  "@portal_api_notif_invoice": {"description": "Web source: portal.apiNotifInvoice"},
+  "@portal_api_notif_invoice": {
+    "description": "Web source: portal.apiNotifInvoice"
+  },
   "portal_api_att_present": "Present",
   "portal_api_att_absent": "Absent",
   "portal_api_att_late": "Late",
@@ -2292,9 +2311,6 @@
   "portal_proof_error_too_large": "The image is larger than allowed (5 MB)",
   "portal_proof_error_upload_failed": "Could not upload the image — try again",
   "portal_proof_error_generic": "Could not send the proof — try again",
-  "exams_api_error_max_attempts": "Attempts must be at least 1",
-  "exams_api_error_duration": "Exam duration must be greater than 0",
-  "exams_api_error_window_order": "End time must be after start time",
   "exam_error_invalid": "This exam link is invalid or expired",
   "exam_error_not_published": "The exam is not published yet",
   "exam_error_not_started": "The exam has not started yet",
@@ -2313,7 +2329,9 @@
   "portal_login_username_guardian_placeholder": "01xxxxxxxxx",
   "portal_login_username_code": "Mobile number or student code",
   "portal_login_username_code_placeholder": "01xxxxxxxxx or the code in your file with the teacher",
-  "@portal_login_username_code_placeholder": {"description": "Web source: studentPortal.loginUsernamePlaceholder"},
+  "@portal_login_username_code_placeholder": {
+    "description": "Web source: studentPortal.loginUsernamePlaceholder"
+  },
   "portal_login_password": "Password",
   "portal_login_submit": "Sign in",
   "portal_login_logging_in": "Signing in…",
@@ -2324,7 +2342,14 @@
   "portal_claim_saving": "Setting…",
   "portal_claim_done_title": "Done!",
   "portal_claim_done": "Your username is {username} — keep it with the password you chose for your next sign-in.",
-  "@portal_claim_done": {"description": "Web source: portal.claimDone", "placeholders": {"username": {"type": "String"}}},
+  "@portal_claim_done": {
+    "description": "Web source: portal.claimDone",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "portal_claim_link_done": "And the link you opened is now closed — your next sign-in is here with your username and password.",
   "portal_claim_link_still_valid": "And the link you opened still works — your next sign-in is here with your username and password.",
   "portal_claim_login_name_hint_guardian": "Your username is the mobile number your teacher registered for you — that is what you type with your password next time.",
@@ -4727,13 +4752,13 @@
     "description": "مصدر الويب: exams.apiStatusClosed"
   },
   "@exams_api_error_max_attempts": {
-    "description": "مصدر الويب: exams.apiErrorMaxAttempts"
+    "description": "F2-T5a — web source: exams.apiErrorMaxAttempts"
   },
   "@exams_api_error_duration": {
-    "description": "مصدر الويب: exams.apiErrorDuration"
+    "description": "F2-T5a — web source: exams.apiErrorDuration"
   },
   "@exams_api_error_window_order": {
-    "description": "مصدر الويب: exams.apiErrorWindowOrder"
+    "description": "F2-T5a — web source: exams.apiErrorWindowOrder"
   },
   "@exams_api_error_delete": {
     "description": "مصدر الويب: exams.apiErrorDelete"
@@ -11361,15 +11386,6 @@
   "@portal_proof_error_generic": {
     "description": "F2-T5a — generic proof error (proofErrorMessage)"
   },
-  "@exams_api_error_max_attempts": {
-    "description": "F2-T5a — web source: exams.apiErrorMaxAttempts"
-  },
-  "@exams_api_error_duration": {
-    "description": "F2-T5a — web source: exams.apiErrorDuration"
-  },
-  "@exams_api_error_window_order": {
-    "description": "F2-T5a — web source: exams.apiErrorWindowOrder"
-  },
   "@exam_error_invalid": {
     "description": "F2-T5a — invalid/expired exam link (examErrorInfo)"
   },
@@ -11407,559 +11423,1328 @@
     "description": "F2-T5a — generic exam error (examErrorInfo)"
   },
   "assistant_title": "Smart Assistant",
-  "@assistant_title": {"description": "web source: assistant.title (F3-T2)"},
+  "@assistant_title": {
+    "description": "web source: assistant.title (F3-T2)"
+  },
   "assistant_intro": "Ask about your centre’s data or request an action — reads run right away, and any write is shown to you first and only runs after your confirmation.",
-  "@assistant_intro": {"description": "web source: assistant.intro (F3-T2)"},
+  "@assistant_intro": {
+    "description": "web source: assistant.intro (F3-T2)"
+  },
   "assistant_empty_state": "Try: “Who has unpaid fees?” or “Who was absent a lot?” or “How much did I collect since the start of the month?” — or ask to add a student, mark homework, or generate a month of sessions.",
-  "@assistant_empty_state": {"description": "web source: assistant.emptyState (F3-T2)"},
+  "@assistant_empty_state": {
+    "description": "web source: assistant.emptyState (F3-T2)"
+  },
   "assistant_input_placeholder": "Type your request here…",
-  "@assistant_input_placeholder": {"description": "web source: assistant.inputPlaceholder (F3-T2)"},
+  "@assistant_input_placeholder": {
+    "description": "web source: assistant.inputPlaceholder (F3-T2)"
+  },
   "assistant_send": "Send",
-  "@assistant_send": {"description": "web source: assistant.send (F3-T2)"},
+  "@assistant_send": {
+    "description": "web source: assistant.send (F3-T2)"
+  },
   "assistant_sending": "Working…",
-  "@assistant_sending": {"description": "web source: assistant.sending (F3-T2)"},
+  "@assistant_sending": {
+    "description": "web source: assistant.sending (F3-T2)"
+  },
   "assistant_stop": "Stop",
-  "@assistant_stop": {"description": "web source: assistant.stop (F3-T2)"},
+  "@assistant_stop": {
+    "description": "web source: assistant.stop (F3-T2)"
+  },
   "assistant_stopped_msg": "Stopped — nothing was done.",
-  "@assistant_stopped_msg": {"description": "web source: assistant.stoppedMsg (F3-T2)"},
+  "@assistant_stopped_msg": {
+    "description": "web source: assistant.stoppedMsg (F3-T2)"
+  },
   "assistant_you_label": "You",
-  "@assistant_you_label": {"description": "web source: assistant.youLabel (F3-T2)"},
+  "@assistant_you_label": {
+    "description": "web source: assistant.youLabel (F3-T2)"
+  },
   "assistant_assistant_label": "Assistant",
-  "@assistant_assistant_label": {"description": "web source: assistant.assistantLabel (F3-T2)"},
+  "@assistant_assistant_label": {
+    "description": "web source: assistant.assistantLabel (F3-T2)"
+  },
   "assistant_disabled_title": "Assistant is currently off",
-  "@assistant_disabled_title": {"description": "web source: assistant.disabledTitle (F3-T2)"},
+  "@assistant_disabled_title": {
+    "description": "web source: assistant.disabledTitle (F3-T2)"
+  },
   "assistant_disabled_body": "The smart assistant is not enabled for this centre yet. Once enabled, you will be able to ask it and act from here.",
-  "@assistant_disabled_body": {"description": "web source: assistant.disabledBody (F3-T2)"},
+  "@assistant_disabled_body": {
+    "description": "web source: assistant.disabledBody (F3-T2)"
+  },
   "assistant_no_key_title": "No provider key added yet",
-  "@assistant_no_key_title": {"description": "web source: assistant.noKeyTitle (F3-T2)"},
+  "@assistant_no_key_title": {
+    "description": "web source: assistant.noKeyTitle (F3-T2)"
+  },
   "assistant_no_key_body": "The assistant runs on an AI provider key — your own key from Settings, or the platform key when enabled for this centre. Add your key and it will start right away.",
-  "@assistant_no_key_body": {"description": "web source: assistant.noKeyBody (F3-T2)"},
+  "@assistant_no_key_body": {
+    "description": "web source: assistant.noKeyBody (F3-T2)"
+  },
   "assistant_no_key_cta": "Add your key from Settings",
-  "@assistant_no_key_cta": {"description": "web source: assistant.noKeyCta (F3-T2)"},
+  "@assistant_no_key_cta": {
+    "description": "web source: assistant.noKeyCta (F3-T2)"
+  },
   "assistant_loading_status": "Checking the assistant status…",
-  "@assistant_loading_status": {"description": "web source: assistant.loadingStatus (F3-T2)"},
+  "@assistant_loading_status": {
+    "description": "web source: assistant.loadingStatus (F3-T2)"
+  },
   "assistant_quick_title": "Quick actions",
-  "@assistant_quick_title": {"description": "web source: assistant.quickTitle (F3-T2)"},
+  "@assistant_quick_title": {
+    "description": "web source: assistant.quickTitle (F3-T2)"
+  },
   "assistant_suggestions_title": "Try asking the assistant",
-  "@assistant_suggestions_title": {"description": "web source: assistant.suggestionsTitle (F3-T2)"},
+  "@assistant_suggestions_title": {
+    "description": "web source: assistant.suggestionsTitle (F3-T2)"
+  },
   "assistant_quick_unpaid": "Unpaid fees",
-  "@assistant_quick_unpaid": {"description": "web source: assistant.quickUnpaid (F3-T2)"},
+  "@assistant_quick_unpaid": {
+    "description": "web source: assistant.quickUnpaid (F3-T2)"
+  },
   "assistant_quick_unpaid_text": "Who has unpaid fees?",
-  "@assistant_quick_unpaid_text": {"description": "web source: assistant.quickUnpaidText (F3-T2)"},
+  "@assistant_quick_unpaid_text": {
+    "description": "web source: assistant.quickUnpaidText (F3-T2)"
+  },
   "assistant_quick_absence": "Repeated absence",
-  "@assistant_quick_absence": {"description": "web source: assistant.quickAbsence (F3-T2)"},
+  "@assistant_quick_absence": {
+    "description": "web source: assistant.quickAbsence (F3-T2)"
+  },
   "assistant_quick_absence_text": "Who was absent a lot?",
-  "@assistant_quick_absence_text": {"description": "web source: assistant.quickAbsenceText (F3-T2)"},
+  "@assistant_quick_absence_text": {
+    "description": "web source: assistant.quickAbsenceText (F3-T2)"
+  },
   "assistant_quick_collection": "This month’s collection",
-  "@assistant_quick_collection": {"description": "web source: assistant.quickCollection (F3-T2)"},
+  "@assistant_quick_collection": {
+    "description": "web source: assistant.quickCollection (F3-T2)"
+  },
   "assistant_quick_collection_text": "How much did I collect this month?",
-  "@assistant_quick_collection_text": {"description": "web source: assistant.quickCollectionText (F3-T2)"},
+  "@assistant_quick_collection_text": {
+    "description": "web source: assistant.quickCollectionText (F3-T2)"
+  },
   "assistant_quick_homework": "Group homework",
-  "@assistant_quick_homework": {"description": "web source: assistant.quickHomework (F3-T2)"},
+  "@assistant_quick_homework": {
+    "description": "web source: assistant.quickHomework (F3-T2)"
+  },
   "assistant_quick_homework_text": "Homework for {name}",
-  "@assistant_quick_homework_text": {"description": "web source: assistant.quickHomeworkText (F3-T2)", "placeholders": {"name": {"type": "String"}}},
+  "@assistant_quick_homework_text": {
+    "description": "web source: assistant.quickHomeworkText (F3-T2)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_quick_sessions": "Group sessions",
-  "@assistant_quick_sessions": {"description": "web source: assistant.quickSessions (F3-T2)"},
+  "@assistant_quick_sessions": {
+    "description": "web source: assistant.quickSessions (F3-T2)"
+  },
   "assistant_quick_sessions_text": "Sessions for {name} this month",
-  "@assistant_quick_sessions_text": {"description": "web source: assistant.quickSessionsText (F3-T2)", "placeholders": {"name": {"type": "String"}}},
+  "@assistant_quick_sessions_text": {
+    "description": "web source: assistant.quickSessionsText (F3-T2)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_quick_generate": "Generate sessions",
-  "@assistant_quick_generate": {"description": "web source: assistant.quickGenerate (F3-T2)"},
+  "@assistant_quick_generate": {
+    "description": "web source: assistant.quickGenerate (F3-T2)"
+  },
   "assistant_quick_generate_text": "Generate sessions for {name} this month",
-  "@assistant_quick_generate_text": {"description": "web source: assistant.quickGenerateText (F3-T2)", "placeholders": {"name": {"type": "String"}}},
+  "@assistant_quick_generate_text": {
+    "description": "web source: assistant.quickGenerateText (F3-T2)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_quick_add_student": "Add a student",
-  "@assistant_quick_add_student": {"description": "web source: assistant.quickAddStudent (F3-T2)"},
+  "@assistant_quick_add_student": {
+    "description": "web source: assistant.quickAddStudent (F3-T2)"
+  },
   "assistant_quick_add_student_prefix": "Add student ",
-  "@assistant_quick_add_student_prefix": {"description": "web source: assistant.quickAddStudentPrefix (F3-T2)"},
+  "@assistant_quick_add_student_prefix": {
+    "description": "web source: assistant.quickAddStudentPrefix (F3-T2)"
+  },
   "assistant_quick_pick_group": "Pick a group:",
-  "@assistant_quick_pick_group": {"description": "web source: assistant.quickPickGroup (F3-T2)"},
+  "@assistant_quick_pick_group": {
+    "description": "web source: assistant.quickPickGroup (F3-T2)"
+  },
   "assistant_quick_no_groups": "No groups registered yet.",
-  "@assistant_quick_no_groups": {"description": "web source: assistant.quickNoGroups (F3-T2)"},
+  "@assistant_quick_no_groups": {
+    "description": "web source: assistant.quickNoGroups (F3-T2)"
+  },
   "assistant_ai_usage_line": "AI messages this month: {used} of {limit}",
-  "@assistant_ai_usage_line": {"description": "web source: assistant.aiUsageLine (F3-T2)", "placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}},
+  "@assistant_ai_usage_line": {
+    "description": "web source: assistant.aiUsageLine (F3-T2)",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_ai_usage_unlimited": "AI messages this month: {used} (no limit)",
-  "@assistant_ai_usage_unlimited": {"description": "web source: assistant.aiUsageUnlimited (F3-T2)", "placeholders": {"used": {"type": "int"}}},
+  "@assistant_ai_usage_unlimited": {
+    "description": "web source: assistant.aiUsageUnlimited (F3-T2)",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_ai_usage_at_limit": "You reached this month’s AI message limit.",
-  "@assistant_ai_usage_at_limit": {"description": "web source: assistant.aiUsageAtLimit (F3-T2)"},
+  "@assistant_ai_usage_at_limit": {
+    "description": "web source: assistant.aiUsageAtLimit (F3-T2)"
+  },
   "assistant_matrix_title": "Assistant permissions — as published",
-  "@assistant_matrix_title": {"description": "web source: assistant.matrixTitle (F3-T2)"},
+  "@assistant_matrix_title": {
+    "description": "web source: assistant.matrixTitle (F3-T2)"
+  },
   "assistant_matrix_intro": "The assistant only works on your centre’s data, and everything it does is published here: what it reads, what it runs on its own, and what needs your confirmation first.",
-  "@assistant_matrix_intro": {"description": "web source: assistant.matrixIntro (F3-T2)"},
+  "@assistant_matrix_intro": {
+    "description": "web source: assistant.matrixIntro (F3-T2)"
+  },
   "assistant_matrix_reads": "Reads",
-  "@assistant_matrix_reads": {"description": "web source: assistant.matrixReads (F3-T2)"},
+  "@assistant_matrix_reads": {
+    "description": "web source: assistant.matrixReads (F3-T2)"
+  },
   "assistant_matrix_direct": "Runs on its own",
-  "@assistant_matrix_direct": {"description": "web source: assistant.matrixDirect (F3-T2)"},
+  "@assistant_matrix_direct": {
+    "description": "web source: assistant.matrixDirect (F3-T2)"
+  },
   "assistant_matrix_direct_note": "The five reads above run directly and are answered right away — no confirmation needed.",
-  "@assistant_matrix_direct_note": {"description": "web source: assistant.matrixDirectNote (F3-T2)"},
+  "@assistant_matrix_direct_note": {
+    "description": "web source: assistant.matrixDirectNote (F3-T2)"
+  },
   "assistant_matrix_confirm": "Needs your confirmation",
-  "@assistant_matrix_confirm": {"description": "web source: assistant.matrixConfirm (F3-T2)"},
+  "@assistant_matrix_confirm": {
+    "description": "web source: assistant.matrixConfirm (F3-T2)"
+  },
   "assistant_matrix_empty": "No permissions published yet.",
-  "@assistant_matrix_empty": {"description": "web source: assistant.matrixEmpty (F3-T2)"},
+  "@assistant_matrix_empty": {
+    "description": "web source: assistant.matrixEmpty (F3-T2)"
+  },
   "assistant_read_unpaid_title": "Current unpaid fees",
-  "@assistant_read_unpaid_title": {"description": "web source: assistant.readUnpaidTitle (F3-T2)"},
+  "@assistant_read_unpaid_title": {
+    "description": "web source: assistant.readUnpaidTitle (F3-T2)"
+  },
   "assistant_read_unpaid_total": "Total: {amount} — across {count} students",
-  "@assistant_read_unpaid_total": {"description": "web source: assistant.readUnpaidTotal (F3-T2)", "placeholders": {"amount": {"type": "String"}, "count": {"type": "int"}}},
+  "@assistant_read_unpaid_total": {
+    "description": "web source: assistant.readUnpaidTotal (F3-T2)",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_unpaid_line": "{name}: {amount}",
-  "@assistant_read_unpaid_line": {"description": "web source: assistant.readUnpaidLine (F3-T2)", "placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "@assistant_read_unpaid_line": {
+    "description": "web source: assistant.readUnpaidLine (F3-T2)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_unpaid_overdue": " ({amount} of it overdue)",
-  "@assistant_read_unpaid_overdue": {"description": "web source: assistant.readUnpaidOverdue (F3-T2)", "placeholders": {"amount": {"type": "String"}}},
+  "@assistant_read_unpaid_overdue": {
+    "description": "web source: assistant.readUnpaidOverdue (F3-T2)",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_absence_title": "Repeated absence",
-  "@assistant_read_absence_title": {"description": "web source: assistant.readAbsenceTitle (F3-T2)"},
+  "@assistant_read_absence_title": {
+    "description": "web source: assistant.readAbsenceTitle (F3-T2)"
+  },
   "assistant_read_absence_total": "Total absences: {count}",
-  "@assistant_read_absence_total": {"description": "web source: assistant.readAbsenceTotal (F3-T2)", "placeholders": {"count": {"type": "int"}}},
+  "@assistant_read_absence_total": {
+    "description": "web source: assistant.readAbsenceTotal (F3-T2)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_absence_line": "{name}: absent {count} times",
-  "@assistant_read_absence_line": {"description": "web source: assistant.readAbsenceLine (F3-T2)", "placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}},
+  "@assistant_read_absence_line": {
+    "description": "web source: assistant.readAbsenceLine (F3-T2)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_absence_empty": "No student passed the absence limit.",
-  "@assistant_read_absence_empty": {"description": "web source: assistant.readAbsenceEmpty (F3-T2)"},
+  "@assistant_read_absence_empty": {
+    "description": "web source: assistant.readAbsenceEmpty (F3-T2)"
+  },
   "assistant_read_collection_title": "Collection in the period",
-  "@assistant_read_collection_title": {"description": "web source: assistant.readCollectionTitle (F3-T2)"},
+  "@assistant_read_collection_title": {
+    "description": "web source: assistant.readCollectionTitle (F3-T2)"
+  },
   "assistant_read_collection_total": "Total: {amount} from {count} payments",
-  "@assistant_read_collection_total": {"description": "web source: assistant.readCollectionTotal (F3-T2)", "placeholders": {"amount": {"type": "String"}, "count": {"type": "int"}}},
+  "@assistant_read_collection_total": {
+    "description": "web source: assistant.readCollectionTotal (F3-T2)",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_collection_method": "{method}: {amount}",
-  "@assistant_read_collection_method": {"description": "web source: assistant.readCollectionMethod (F3-T2)", "placeholders": {"method": {"type": "String"}, "amount": {"type": "String"}}},
+  "@assistant_read_collection_method": {
+    "description": "web source: assistant.readCollectionMethod (F3-T2)",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_homework_title": "Homework for the last session ({date})",
-  "@assistant_read_homework_title": {"description": "web source: assistant.readHomeworkTitle (F3-T2)", "placeholders": {"date": {"type": "String"}}},
+  "@assistant_read_homework_title": {
+    "description": "web source: assistant.readHomeworkTitle (F3-T2)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_homework_summary": "{attended} attended — {submitted} submitted — {pending} left",
-  "@assistant_read_homework_summary": {"description": "web source: assistant.readHomeworkSummary (F3-T2)", "placeholders": {"attended": {"type": "int"}, "submitted": {"type": "int"}, "pending": {"type": "int"}}},
+  "@assistant_read_homework_summary": {
+    "description": "web source: assistant.readHomeworkSummary (F3-T2)",
+    "placeholders": {
+      "attended": {
+        "type": "int"
+      },
+      "submitted": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_homework_pending": "Not submitted yet: {names}",
-  "@assistant_read_homework_pending": {"description": "web source: assistant.readHomeworkPending (F3-T2)", "placeholders": {"names": {"type": "String"}}},
+  "@assistant_read_homework_pending": {
+    "description": "web source: assistant.readHomeworkPending (F3-T2)",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_homework_no_session": "This group has no sessions yet.",
-  "@assistant_read_homework_no_session": {"description": "web source: assistant.readHomeworkNoSession (F3-T2)"},
+  "@assistant_read_homework_no_session": {
+    "description": "web source: assistant.readHomeworkNoSession (F3-T2)"
+  },
   "assistant_read_sessions_title": "Sessions in {month}",
-  "@assistant_read_sessions_title": {"description": "web source: assistant.readSessionsTitle (F3-T2)", "placeholders": {"month": {"type": "String"}}},
+  "@assistant_read_sessions_title": {
+    "description": "web source: assistant.readSessionsTitle (F3-T2)",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_sessions_count": "Sessions count: {count}",
-  "@assistant_read_sessions_count": {"description": "web source: assistant.readSessionsCount (F3-T2)", "placeholders": {"count": {"type": "int"}}},
+  "@assistant_read_sessions_count": {
+    "description": "web source: assistant.readSessionsCount (F3-T2)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_sessions_line": "{date} — {time}",
-  "@assistant_read_sessions_line": {"description": "web source: assistant.readSessionsLine (F3-T2)", "placeholders": {"date": {"type": "String"}, "time": {"type": "String"}}},
+  "@assistant_read_sessions_line": {
+    "description": "web source: assistant.readSessionsLine (F3-T2)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_method_cash": "Cash",
-  "@assistant_method_cash": {"description": "web source: assistant.methodCash (F3-T2)"},
+  "@assistant_method_cash": {
+    "description": "web source: assistant.methodCash (F3-T2)"
+  },
   "assistant_method_instapay": "InstaPay",
-  "@assistant_method_instapay": {"description": "web source: assistant.methodInstapay (F3-T2)"},
+  "@assistant_method_instapay": {
+    "description": "web source: assistant.methodInstapay (F3-T2)"
+  },
   "assistant_method_wallet": "Wallet",
-  "@assistant_method_wallet": {"description": "web source: assistant.methodWallet (F3-T2)"},
+  "@assistant_method_wallet": {
+    "description": "web source: assistant.methodWallet (F3-T2)"
+  },
   "assistant_method_card": "Card",
-  "@assistant_method_card": {"description": "web source: assistant.methodCard (F3-T2)"},
+  "@assistant_method_card": {
+    "description": "web source: assistant.methodCard (F3-T2)"
+  },
   "assistant_method_other": "Other",
-  "@assistant_method_other": {"description": "web source: assistant.methodOther (F3-T2)"},
+  "@assistant_method_other": {
+    "description": "web source: assistant.methodOther (F3-T2)"
+  },
   "assistant_proposal_title": "Proposed action — only runs after your confirmation",
-  "@assistant_proposal_title": {"description": "web source: assistant.proposalTitle (F3-T2)"},
+  "@assistant_proposal_title": {
+    "description": "web source: assistant.proposalTitle (F3-T2)"
+  },
   "assistant_proposal_add_student": "Add a new student to the centre",
-  "@assistant_proposal_add_student": {"description": "web source: assistant.proposalAddStudent (F3-T2)"},
+  "@assistant_proposal_add_student": {
+    "description": "web source: assistant.proposalAddStudent (F3-T2)"
+  },
   "assistant_proposal_set_homework_done": "Mark homework: “Submitted”",
-  "@assistant_proposal_set_homework_done": {"description": "web source: assistant.proposalSetHomeworkDone (F3-T2)"},
+  "@assistant_proposal_set_homework_done": {
+    "description": "web source: assistant.proposalSetHomeworkDone (F3-T2)"
+  },
   "assistant_proposal_set_homework_missing": "Mark homework: “Not submitted”",
-  "@assistant_proposal_set_homework_missing": {"description": "web source: assistant.proposalSetHomeworkMissing (F3-T2)"},
+  "@assistant_proposal_set_homework_missing": {
+    "description": "web source: assistant.proposalSetHomeworkMissing (F3-T2)"
+  },
   "assistant_proposal_generate_sessions": "Generate sessions for {month}",
-  "@assistant_proposal_generate_sessions": {"description": "web source: assistant.proposalGenerateSessions (F3-T2)", "placeholders": {"month": {"type": "String"}}},
+  "@assistant_proposal_generate_sessions": {
+    "description": "web source: assistant.proposalGenerateSessions (F3-T2)",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_field_name": "Name",
-  "@assistant_field_name": {"description": "web source: assistant.fieldName (F3-T2)"},
+  "@assistant_field_name": {
+    "description": "web source: assistant.fieldName (F3-T2)"
+  },
   "assistant_field_group": "Group",
-  "@assistant_field_group": {"description": "web source: assistant.fieldGroup (F3-T2)"},
+  "@assistant_field_group": {
+    "description": "web source: assistant.fieldGroup (F3-T2)"
+  },
   "assistant_field_phone": "Phone",
-  "@assistant_field_phone": {"description": "web source: assistant.fieldPhone (F3-T2)"},
+  "@assistant_field_phone": {
+    "description": "web source: assistant.fieldPhone (F3-T2)"
+  },
   "assistant_field_grade": "Grade",
-  "@assistant_field_grade": {"description": "web source: assistant.fieldGrade (F3-T2)"},
+  "@assistant_field_grade": {
+    "description": "web source: assistant.fieldGrade (F3-T2)"
+  },
   "assistant_field_student": "Student",
-  "@assistant_field_student": {"description": "web source: assistant.fieldStudent (F3-T2)"},
+  "@assistant_field_student": {
+    "description": "web source: assistant.fieldStudent (F3-T2)"
+  },
   "assistant_field_session": "Session",
-  "@assistant_field_session": {"description": "web source: assistant.fieldSession (F3-T2)"},
+  "@assistant_field_session": {
+    "description": "web source: assistant.fieldSession (F3-T2)"
+  },
   "assistant_field_month": "Month",
-  "@assistant_field_month": {"description": "web source: assistant.fieldMonth (F3-T2)"},
+  "@assistant_field_month": {
+    "description": "web source: assistant.fieldMonth (F3-T2)"
+  },
   "assistant_confirm": "Confirm and run",
-  "@assistant_confirm": {"description": "web source: assistant.confirm (F3-T2)"},
+  "@assistant_confirm": {
+    "description": "web source: assistant.confirm (F3-T2)"
+  },
   "assistant_confirming": "Running…",
-  "@assistant_confirming": {"description": "web source: assistant.confirming (F3-T2)"},
+  "@assistant_confirming": {
+    "description": "web source: assistant.confirming (F3-T2)"
+  },
   "assistant_cancel": "Cancel",
-  "@assistant_cancel": {"description": "web source: assistant.cancel (F3-T2)"},
+  "@assistant_cancel": {
+    "description": "web source: assistant.cancel (F3-T2)"
+  },
   "assistant_executed_msg": "Done successfully.",
-  "@assistant_executed_msg": {"description": "web source: assistant.executedMsg (F3-T2)"},
+  "@assistant_executed_msg": {
+    "description": "web source: assistant.executedMsg (F3-T2)"
+  },
   "assistant_executed_created": "Done — {count} new sessions created.",
-  "@assistant_executed_created": {"description": "web source: assistant.executedCreated (F3-T2)", "placeholders": {"count": {"type": "int"}}},
+  "@assistant_executed_created": {
+    "description": "web source: assistant.executedCreated (F3-T2)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_cancelled_msg": "Proposal cancelled — nothing was done.",
-  "@assistant_cancelled_msg": {"description": "web source: assistant.cancelledMsg (F3-T2)"},
+  "@assistant_cancelled_msg": {
+    "description": "web source: assistant.cancelledMsg (F3-T2)"
+  },
   "assistant_failed_msg": "The run did not finish — the proposal is closed, please ask again.",
-  "@assistant_failed_msg": {"description": "web source: assistant.failedMsg (F3-T2)"},
+  "@assistant_failed_msg": {
+    "description": "web source: assistant.failedMsg (F3-T2)"
+  },
   "assistant_proposal_expires": "Proposal valid until {time}",
-  "@assistant_proposal_expires": {"description": "web source: assistant.proposalExpires (F3-T2)", "placeholders": {"time": {"type": "String"}}},
+  "@assistant_proposal_expires": {
+    "description": "web source: assistant.proposalExpires (F3-T2)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_err_session_cta": "Sign in again",
-  "@assistant_err_session_cta": {"description": "web source: assistant.errSessionCta (F3-T2)"},
+  "@assistant_err_session_cta": {
+    "description": "web source: assistant.errSessionCta (F3-T2)"
+  },
   "assistant_err_network": "Could not reach the server — check your connection and try again.",
-  "@assistant_err_network": {"description": "web source: assistant.errNetwork (F3-T2)"},
+  "@assistant_err_network": {
+    "description": "web source: assistant.errNetwork (F3-T2)"
+  },
   "assistant_key_title": "AI provider key (BYOK)",
-  "@assistant_key_title": {"description": "web source: assistant.keyTitle (F3-T2)"},
+  "@assistant_key_title": {
+    "description": "web source: assistant.keyTitle (F3-T2)"
+  },
   "assistant_key_intro": "The smart assistant runs on your own key with the AI provider you choose — on your own account. The key is stored encrypted on the server and never shown again after saving. (A central platform key is coming — enabling it is a platform decision.)",
-  "@assistant_key_intro": {"description": "web source: assistant.keyIntro (F3-T2)"},
+  "@assistant_key_intro": {
+    "description": "web source: assistant.keyIntro (F3-T2)"
+  },
   "assistant_key_status_label": "Status",
-  "@assistant_key_status_label": {"description": "web source: assistant.keyStatusLabel (F3-T2)"},
+  "@assistant_key_status_label": {
+    "description": "web source: assistant.keyStatusLabel (F3-T2)"
+  },
   "assistant_key_status_set": "Saved — the assistant can run on your key",
-  "@assistant_key_status_set": {"description": "web source: assistant.keyStatusSet (F3-T2)"},
+  "@assistant_key_status_set": {
+    "description": "web source: assistant.keyStatusSet (F3-T2)"
+  },
   "assistant_key_status_unset": "Not saved — the assistant is paused until you add a key",
-  "@assistant_key_status_unset": {"description": "web source: assistant.keyStatusUnset (F3-T2)"},
+  "@assistant_key_status_unset": {
+    "description": "web source: assistant.keyStatusUnset (F3-T2)"
+  },
   "assistant_key_saved_at": "Saved on {date}",
-  "@assistant_key_saved_at": {"description": "web source: assistant.keySavedAt (F3-T2)", "placeholders": {"date": {"type": "String"}}},
+  "@assistant_key_saved_at": {
+    "description": "web source: assistant.keySavedAt (F3-T2)",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_key_provider_label": "Provider",
-  "@assistant_key_provider_label": {"description": "web source: assistant.keyProviderLabel (F3-T2)"},
+  "@assistant_key_provider_label": {
+    "description": "web source: assistant.keyProviderLabel (F3-T2)"
+  },
   "assistant_key_provider_openai": "OpenAI",
-  "@assistant_key_provider_openai": {"description": "web source: assistant.keyProviderOpenai (F3-T2)"},
+  "@assistant_key_provider_openai": {
+    "description": "web source: assistant.keyProviderOpenai (F3-T2)"
+  },
   "assistant_key_provider_anthropic": "Anthropic (Claude)",
-  "@assistant_key_provider_anthropic": {"description": "web source: assistant.keyProviderAnthropic (F3-T2)"},
+  "@assistant_key_provider_anthropic": {
+    "description": "web source: assistant.keyProviderAnthropic (F3-T2)"
+  },
   "assistant_key_provider_gemini": "Google Gemini",
-  "@assistant_key_provider_gemini": {"description": "web source: assistant.keyProviderGemini (F3-T2)"},
+  "@assistant_key_provider_gemini": {
+    "description": "web source: assistant.keyProviderGemini (F3-T2)"
+  },
   "assistant_key_provider_compatible": "OpenAI-compatible (custom URL)",
-  "@assistant_key_provider_compatible": {"description": "web source: assistant.keyProviderCompatible (F3-T2)"},
+  "@assistant_key_provider_compatible": {
+    "description": "web source: assistant.keyProviderCompatible (F3-T2)"
+  },
   "assistant_key_model_label": "Model (optional)",
-  "@assistant_key_model_label": {"description": "web source: assistant.keyModelLabel (F3-T2)"},
+  "@assistant_key_model_label": {
+    "description": "web source: assistant.keyModelLabel (F3-T2)"
+  },
   "assistant_key_model_hint": "Leave empty to use the default: {model}",
-  "@assistant_key_model_hint": {"description": "web source: assistant.keyModelHint (F3-T2)", "placeholders": {"model": {"type": "String"}}},
+  "@assistant_key_model_hint": {
+    "description": "web source: assistant.keyModelHint (F3-T2)",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_key_model_required_hint": "This provider needs a model name.",
-  "@assistant_key_model_required_hint": {"description": "web source: assistant.keyModelRequiredHint (F3-T2)"},
+  "@assistant_key_model_required_hint": {
+    "description": "web source: assistant.keyModelRequiredHint (F3-T2)"
+  },
   "assistant_key_base_url_label": "Service URL (Base URL)",
-  "@assistant_key_base_url_label": {"description": "web source: assistant.keyBaseUrlLabel (F3-T2)"},
+  "@assistant_key_base_url_label": {
+    "description": "web source: assistant.keyBaseUrlLabel (F3-T2)"
+  },
   "assistant_key_value_label": "API key",
-  "@assistant_key_value_label": {"description": "web source: assistant.keyValueLabel (F3-T2)"},
+  "@assistant_key_value_label": {
+    "description": "web source: assistant.keyValueLabel (F3-T2)"
+  },
   "assistant_key_write_only_note": "Write-only — it never shows again after saving, and a new key replaces the old one.",
-  "@assistant_key_write_only_note": {"description": "web source: assistant.keyWriteOnlyNote (F3-T2)"},
+  "@assistant_key_write_only_note": {
+    "description": "web source: assistant.keyWriteOnlyNote (F3-T2)"
+  },
   "assistant_key_save": "Save key",
-  "@assistant_key_save": {"description": "web source: assistant.keySave (F3-T2)"},
+  "@assistant_key_save": {
+    "description": "web source: assistant.keySave (F3-T2)"
+  },
   "assistant_key_saving": "Saving…",
-  "@assistant_key_saving": {"description": "web source: assistant.keySaving (F3-T2)"},
+  "@assistant_key_saving": {
+    "description": "web source: assistant.keySaving (F3-T2)"
+  },
   "assistant_key_saved_msg": "Key saved encrypted.",
-  "@assistant_key_saved_msg": {"description": "web source: assistant.keySavedMsg (F3-T2)"},
+  "@assistant_key_saved_msg": {
+    "description": "web source: assistant.keySavedMsg (F3-T2)"
+  },
   "assistant_key_remove": "Remove key",
-  "@assistant_key_remove": {"description": "web source: assistant.keyRemove (F3-T2)"},
+  "@assistant_key_remove": {
+    "description": "web source: assistant.keyRemove (F3-T2)"
+  },
   "assistant_key_remove_confirm": "Sure? Tap again to remove",
-  "@assistant_key_remove_confirm": {"description": "web source: assistant.keyRemoveConfirm (F3-T2)"},
+  "@assistant_key_remove_confirm": {
+    "description": "web source: assistant.keyRemoveConfirm (F3-T2)"
+  },
   "assistant_key_removed_msg": "Key removed — the assistant will pause until you add a new key.",
-  "@assistant_key_removed_msg": {"description": "web source: assistant.keyRemovedMsg (F3-T2)"},
+  "@assistant_key_removed_msg": {
+    "description": "web source: assistant.keyRemovedMsg (F3-T2)"
+  },
   "assistant_key_loading": "Loading…",
-  "@assistant_key_loading": {"description": "web source: assistant.keyLoading (F3-T2)"},
+  "@assistant_key_loading": {
+    "description": "web source: assistant.keyLoading (F3-T2)"
+  },
   "profile_card_title": "My public teacher page",
-  "@profile_card_title": {"description": "web source: profile.cardTitle (F3-T5)"},
+  "@profile_card_title": {
+    "description": "web source: profile.cardTitle (F3-T5)"
+  },
   "profile_card_hint": "A public page showing your posts, courses, books and student ratings, with a direct booking button.",
-  "@profile_card_hint": {"description": "web source: profile.cardHint (F3-T5)"},
+  "@profile_card_hint": {
+    "description": "web source: profile.cardHint (F3-T5)"
+  },
   "profile_manage_title": "My personal page",
-  "@profile_manage_title": {"description": "web source: profile.manageTitle (F3-T5)"},
+  "@profile_manage_title": {
+    "description": "web source: profile.manageTitle (F3-T5)"
+  },
   "profile_owner_only_title": "Page management is for the owner only",
-  "@profile_owner_only_title": {"description": "web source: profile.ownerOnlyTitle (F3-T5)"},
+  "@profile_owner_only_title": {
+    "description": "web source: profile.ownerOnlyTitle (F3-T5)"
+  },
   "profile_owner_only_body": "Only the account owner manages the teacher personal page — assistants cannot edit it.",
-  "@profile_owner_only_body": {"description": "web source: profile.ownerOnlyBody (F3-T5)"},
+  "@profile_owner_only_body": {
+    "description": "web source: profile.ownerOnlyBody (F3-T5)"
+  },
   "profile_coming_soon_title": "Coming soon",
-  "@profile_coming_soon_title": {"description": "web source: profile.comingSoonTitle (F3-T5)"},
+  "@profile_coming_soon_title": {
+    "description": "web source: profile.comingSoonTitle (F3-T5)"
+  },
   "profile_coming_soon_hint": "The personal page is not enabled on the platform yet — it will be available soon without you needing to do anything.",
-  "@profile_coming_soon_hint": {"description": "web source: profile.comingSoonHint (F3-T5)"},
+  "@profile_coming_soon_hint": {
+    "description": "web source: profile.comingSoonHint (F3-T5)"
+  },
   "profile_slug_label": "Username (page link)",
-  "@profile_slug_label": {"description": "web source: profile.slugLabel (F3-T5)"},
+  "@profile_slug_label": {
+    "description": "web source: profile.slugLabel (F3-T5)"
+  },
   "profile_slug_hint": "Your username is your page link itself: {url} — small English letters, digits, dots and underscores, 3 to 30 characters.",
-  "@profile_slug_hint": {"description": "web source: profile.slugHint (F3-T5)"},
+  "@profile_slug_hint": {
+    "description": "web source: profile.slugHint (F3-T5)"
+  },
   "profile_headline_label": "Short headline",
-  "@profile_headline_label": {"description": "web source: profile.headlineLabel (F3-T5)"},
+  "@profile_headline_label": {
+    "description": "web source: profile.headlineLabel (F3-T5)"
+  },
   "profile_headline_placeholder": "Example: High-school mathematics teacher",
-  "@profile_headline_placeholder": {"description": "web source: profile.headlinePlaceholder (F3-T5)"},
+  "@profile_headline_placeholder": {
+    "description": "web source: profile.headlinePlaceholder (F3-T5)"
+  },
   "profile_bio_label": "About the teacher",
-  "@profile_bio_label": {"description": "web source: profile.bioLabel (F3-T5)"},
+  "@profile_bio_label": {
+    "description": "web source: profile.bioLabel (F3-T5)"
+  },
   "profile_bio_placeholder": "Write about yourself: your experience, your style, and the results your students achieve.",
-  "@profile_bio_placeholder": {"description": "web source: profile.bioPlaceholder (F3-T5)"},
+  "@profile_bio_placeholder": {
+    "description": "web source: profile.bioPlaceholder (F3-T5)"
+  },
   "profile_cover_label": "Cover image link (optional)",
-  "@profile_cover_label": {"description": "web source: profile.coverLabel (F3-T5)"},
+  "@profile_cover_label": {
+    "description": "web source: profile.coverLabel (F3-T5)"
+  },
   "profile_cover_hint": "An external image link (https) — images are not uploaded here.",
-  "@profile_cover_hint": {"description": "web source: profile.coverHint (F3-T5)"},
+  "@profile_cover_hint": {
+    "description": "web source: profile.coverHint (F3-T5)"
+  },
   "profile_is_public_label": "Show the page publicly",
-  "@profile_is_public_label": {"description": "web source: profile.isPublicLabel (F3-T5)"},
+  "@profile_is_public_label": {
+    "description": "web source: profile.isPublicLabel (F3-T5)"
+  },
   "profile_is_public_hint": "When enabled, anyone with the link can view the page. Activation only works if the plan is enabled for your account.",
-  "@profile_is_public_hint": {"description": "web source: profile.isPublicHint (F3-T5)"},
+  "@profile_is_public_hint": {
+    "description": "web source: profile.isPublicHint (F3-T5)"
+  },
   "profile_view_page": "Preview the public page",
-  "@profile_view_page": {"description": "web source: profile.viewPage (F3-T5)"},
+  "@profile_view_page": {
+    "description": "web source: profile.viewPage (F3-T5)"
+  },
   "profile_saved_toast": "Changes saved",
-  "@profile_saved_toast": {"description": "web source: profile.savedToast (F3-T5)"},
+  "@profile_saved_toast": {
+    "description": "web source: profile.savedToast (F3-T5)"
+  },
   "profile_copy_link": "Copy page link",
-  "@profile_copy_link": {"description": "web source: profile.copyLink (F3-T5)"},
+  "@profile_copy_link": {
+    "description": "web source: profile.copyLink (F3-T5)"
+  },
   "profile_link_copied": "Page link copied",
-  "@profile_link_copied": {"description": "web source: profile.linkCopied (F3-T5)"},
+  "@profile_link_copied": {
+    "description": "web source: profile.linkCopied (F3-T5)"
+  },
   "profile_share": "Share",
-  "@profile_share": {"description": "web source: profile.myShare (F3-T5)"},
+  "@profile_share": {
+    "description": "web source: profile.myShare (F3-T5)"
+  },
   "profile_section_profile": "Page details and visibility",
-  "@profile_section_profile": {"description": "web source: profile.sectionProfile (F3-T5)"},
+  "@profile_section_profile": {
+    "description": "web source: profile.sectionProfile (F3-T5)"
+  },
   "profile_section_posts": "Posts",
-  "@profile_section_posts": {"description": "web source: profile.sectionPosts (F3-T5)"},
+  "@profile_section_posts": {
+    "description": "web source: profile.sectionPosts (F3-T5)"
+  },
   "profile_section_content": "Content (articles, books and courses)",
-  "@profile_section_content": {"description": "web source: profile.sectionContent (F3-T5)"},
+  "@profile_section_content": {
+    "description": "web source: profile.sectionContent (F3-T5)"
+  },
   "profile_section_ratings": "Incoming ratings",
-  "@profile_section_ratings": {"description": "web source: profile.sectionRatings (F3-T5)"},
+  "@profile_section_ratings": {
+    "description": "web source: profile.sectionRatings (F3-T5)"
+  },
   "profile_posts_manage_title": "Page posts",
-  "@profile_posts_manage_title": {"description": "web source: profile.postsManageTitle (F3-T5)"},
+  "@profile_posts_manage_title": {
+    "description": "web source: profile.postsManageTitle (F3-T5)"
+  },
   "profile_new_post": "New post",
-  "@profile_new_post": {"description": "web source: profile.newPost (F3-T5)"},
+  "@profile_new_post": {
+    "description": "web source: profile.newPost (F3-T5)"
+  },
   "profile_edit_post": "Edit post",
-  "@profile_edit_post": {"description": "web source: profile.editPost (F3-T5)"},
+  "@profile_edit_post": {
+    "description": "web source: profile.editPost (F3-T5)"
+  },
   "profile_post_title_label": "Post title",
-  "@profile_post_title_label": {"description": "web source: profile.postTitleLabel (F3-T5)"},
+  "@profile_post_title_label": {
+    "description": "web source: profile.postTitleLabel (F3-T5)"
+  },
   "profile_post_body_label": "Post text",
-  "@profile_post_body_label": {"description": "web source: profile.postBodyLabel (F3-T5)"},
+  "@profile_post_body_label": {
+    "description": "web source: profile.postBodyLabel (F3-T5)"
+  },
   "profile_published_chip": "Published",
-  "@profile_published_chip": {"description": "web source: profile.publishedChip (F3-T5)"},
+  "@profile_published_chip": {
+    "description": "web source: profile.publishedChip (F3-T5)"
+  },
   "profile_draft_chip": "Draft",
-  "@profile_draft_chip": {"description": "web source: profile.draftChip (F3-T5)"},
+  "@profile_draft_chip": {
+    "description": "web source: profile.draftChip (F3-T5)"
+  },
   "profile_publish_action": "Publish",
-  "@profile_publish_action": {"description": "web source: profile.publishAction (F3-T5)"},
+  "@profile_publish_action": {
+    "description": "web source: profile.publishAction (F3-T5)"
+  },
   "profile_unpublish_action": "Unpublish",
-  "@profile_unpublish_action": {"description": "web source: profile.unpublishAction (F3-T5)"},
+  "@profile_unpublish_action": {
+    "description": "web source: profile.unpublishAction (F3-T5)"
+  },
   "profile_delete_action": "Delete",
-  "@profile_delete_action": {"description": "web source: profile.deleteAction (F3-T5)"},
+  "@profile_delete_action": {
+    "description": "web source: profile.deleteAction (F3-T5)"
+  },
   "profile_edit_action": "Edit",
-  "@profile_edit_action": {"description": "web source: profile.editAction (F3-T5)"},
+  "@profile_edit_action": {
+    "description": "web source: profile.editAction (F3-T5)"
+  },
   "profile_cancel_action": "Cancel",
-  "@profile_cancel_action": {"description": "web source: profile.cancelAction (F3-T5)"},
+  "@profile_cancel_action": {
+    "description": "web source: profile.cancelAction (F3-T5)"
+  },
   "profile_save_action": "Save",
-  "@profile_save_action": {"description": "web source: profile.saveAction (F3-T5)"},
+  "@profile_save_action": {
+    "description": "web source: profile.saveAction (F3-T5)"
+  },
   "profile_delete_post_confirm_title": "Delete the post?",
-  "@profile_delete_post_confirm_title": {"description": "web source: profile.deletePostConfirmTitle (F3-T5)"},
+  "@profile_delete_post_confirm_title": {
+    "description": "web source: profile.deletePostConfirmTitle (F3-T5)"
+  },
   "profile_delete_post_confirm_body": "The post will be permanently deleted from your page and cannot be restored.",
-  "@profile_delete_post_confirm_body": {"description": "web source: profile.deletePostConfirmBody (F3-T5)"},
+  "@profile_delete_post_confirm_body": {
+    "description": "web source: profile.deletePostConfirmBody (F3-T5)"
+  },
   "profile_empty_manage_posts": "No posts yet — write your first post to appear on your public page.",
-  "@profile_empty_manage_posts": {"description": "web source: profile.emptyManagePosts (F3-T5)"},
+  "@profile_empty_manage_posts": {
+    "description": "web source: profile.emptyManagePosts (F3-T5)"
+  },
   "profile_content_manage_title": "Page content",
-  "@profile_content_manage_title": {"description": "web source: profile.contentManageTitle (F3-T5)"},
+  "@profile_content_manage_title": {
+    "description": "web source: profile.contentManageTitle (F3-T5)"
+  },
   "profile_new_content": "New item",
-  "@profile_new_content": {"description": "web source: profile.newContent (F3-T5)"},
+  "@profile_new_content": {
+    "description": "web source: profile.newContent (F3-T5)"
+  },
   "profile_edit_content": "Edit item",
-  "@profile_edit_content": {"description": "web source: profile.editContent (F3-T5)"},
+  "@profile_edit_content": {
+    "description": "web source: profile.editContent (F3-T5)"
+  },
   "profile_kind_label": "Content type",
-  "@profile_kind_label": {"description": "web source: profile.kindLabel (F3-T5)"},
+  "@profile_kind_label": {
+    "description": "web source: profile.kindLabel (F3-T5)"
+  },
   "profile_kind_article": "Article",
-  "@profile_kind_article": {"description": "web source: profile.kindArticle (F3-T5)"},
+  "@profile_kind_article": {
+    "description": "web source: profile.kindArticle (F3-T5)"
+  },
   "profile_kind_book": "Book (PDF link)",
-  "@profile_kind_book": {"description": "web source: profile.kindBook (F3-T5)"},
+  "@profile_kind_book": {
+    "description": "web source: profile.kindBook (F3-T5)"
+  },
   "profile_kind_course": "Course (external link)",
-  "@profile_kind_course": {"description": "web source: profile.kindCourse (F3-T5)"},
+  "@profile_kind_course": {
+    "description": "web source: profile.kindCourse (F3-T5)"
+  },
   "profile_kind_playlist": "Playlist (external link)",
-  "@profile_kind_playlist": {"description": "web source: profile.kindPlaylist (F3-T5)"},
+  "@profile_kind_playlist": {
+    "description": "web source: profile.kindPlaylist (F3-T5)"
+  },
   "profile_content_title_label": "Title",
-  "@profile_content_title_label": {"description": "web source: profile.contentTitleLabel (F3-T5)"},
+  "@profile_content_title_label": {
+    "description": "web source: profile.contentTitleLabel (F3-T5)"
+  },
   "profile_content_desc_label": "Short description (optional)",
-  "@profile_content_desc_label": {"description": "web source: profile.contentDescLabel (F3-T5)"},
+  "@profile_content_desc_label": {
+    "description": "web source: profile.contentDescLabel (F3-T5)"
+  },
   "profile_content_body_label": "Article text",
-  "@profile_content_body_label": {"description": "web source: profile.contentBodyLabel (F3-T5)"},
+  "@profile_content_body_label": {
+    "description": "web source: profile.contentBodyLabel (F3-T5)"
+  },
   "profile_content_url_label": "External link",
-  "@profile_content_url_label": {"description": "web source: profile.contentUrlLabel (F3-T5)"},
+  "@profile_content_url_label": {
+    "description": "web source: profile.contentUrlLabel (F3-T5)"
+  },
   "profile_content_url_hint": "Books, courses and playlists are external links only — no file uploads here.",
-  "@profile_content_url_hint": {"description": "web source: profile.contentUrlHint (F3-T5)"},
+  "@profile_content_url_hint": {
+    "description": "web source: profile.contentUrlHint (F3-T5)"
+  },
   "profile_delete_content_confirm_title": "Delete the item?",
-  "@profile_delete_content_confirm_title": {"description": "web source: profile.deleteContentConfirmTitle (F3-T5)"},
+  "@profile_delete_content_confirm_title": {
+    "description": "web source: profile.deleteContentConfirmTitle (F3-T5)"
+  },
   "profile_delete_content_confirm_body": "The item will be permanently deleted from your page and cannot be restored.",
-  "@profile_delete_content_confirm_body": {"description": "web source: profile.deleteContentConfirmBody (F3-T5)"},
+  "@profile_delete_content_confirm_body": {
+    "description": "web source: profile.deleteContentConfirmBody (F3-T5)"
+  },
   "profile_empty_manage_content": "No content yet — add an article or a book or course link.",
-  "@profile_empty_manage_content": {"description": "web source: profile.emptyManageContent (F3-T5)"},
+  "@profile_empty_manage_content": {
+    "description": "web source: profile.emptyManageContent (F3-T5)"
+  },
   "profile_ratings_manage_title": "Page ratings",
-  "@profile_ratings_manage_title": {"description": "web source: profile.ratingsManageTitle (F3-T5)"},
+  "@profile_ratings_manage_title": {
+    "description": "web source: profile.ratingsManageTitle (F3-T5)"
+  },
   "profile_ratings_manage_hint": "Ratings come only from real students and guardians linked to you. You can hide a rating from the public page, but you cannot edit or delete it.",
-  "@profile_ratings_manage_hint": {"description": "web source: profile.ratingsManageHint (F3-T5)"},
+  "@profile_ratings_manage_hint": {
+    "description": "web source: profile.ratingsManageHint (F3-T5)"
+  },
   "profile_hidden_chip": "Hidden",
-  "@profile_hidden_chip": {"description": "web source: profile.hiddenChip (F3-T5)"},
+  "@profile_hidden_chip": {
+    "description": "web source: profile.hiddenChip (F3-T5)"
+  },
   "profile_empty_manage_ratings": "No incoming ratings yet.",
-  "@profile_empty_manage_ratings": {"description": "web source: profile.emptyManageRatings (F3-T5)"},
+  "@profile_empty_manage_ratings": {
+    "description": "web source: profile.emptyManageRatings (F3-T5)"
+  },
   "profile_from_guardian": "Guardian of {name}",
-  "@profile_from_guardian": {"description": "web source: profile.fromGuardian (F3-T5)"},
+  "@profile_from_guardian": {
+    "description": "web source: profile.fromGuardian (F3-T5)"
+  },
   "profile_from_student": "Student {name}",
-  "@profile_from_student": {"description": "web source: profile.fromStudent (F3-T5)"},
+  "@profile_from_student": {
+    "description": "web source: profile.fromStudent (F3-T5)"
+  },
   "profile_card_locked_hint": "The personal page is a «Pro» plan feature — activate it from the platform administration to create your page.",
-  "@profile_card_locked_hint": {"description": "web source: profile.cardLockedHint (F3-T5)"},
+  "@profile_card_locked_hint": {
+    "description": "web source: profile.cardLockedHint (F3-T5)"
+  },
   "profile_pro_badge": "Pro",
-  "@profile_pro_badge": {"description": "web source: profile.proBadge (F3-T5)"},
+  "@profile_pro_badge": {
+    "description": "web source: profile.proBadge (F3-T5)"
+  },
   "profile_locked_title": "The personal page is locked on your plan",
-  "@profile_locked_title": {"description": "web source: profile.lockedTitle (F3-T5)"},
+  "@profile_locked_title": {
+    "description": "web source: profile.lockedTitle (F3-T5)"
+  },
   "profile_locked_hint": "The public personal page is a «Pro» plan feature. You can prepare your content from here, and public visibility starts as soon as the plan is activated for your account from the platform administration.",
-  "@profile_locked_hint": {"description": "web source: profile.lockedHint (F3-T5)"},
+  "@profile_locked_hint": {
+    "description": "web source: profile.lockedHint (F3-T5)"
+  },
   "profile_hide_action": "Hide from the page",
-  "@profile_hide_action": {"description": "web source: profile.hideAction (F3-T5)"},
+  "@profile_hide_action": {
+    "description": "web source: profile.hideAction (F3-T5)"
+  },
   "profile_show_action": "Show on the page",
-  "@profile_show_action": {"description": "web source: profile.showAction (F3-T5)"},
+  "@profile_show_action": {
+    "description": "web source: profile.showAction (F3-T5)"
+  },
   "profile_share_copied": "Your page link was copied.",
-  "@profile_share_copied": {"description": "web source: profile.myShareCopied (F3-T5)"},
+  "@profile_share_copied": {
+    "description": "web source: profile.myShareCopied (F3-T5)"
+  },
   "profile_at_a_glance": "At a glance",
-  "@profile_at_a_glance": {"description": "web source: profile.myAtAGlance (F3-T5)"},
+  "@profile_at_a_glance": {
+    "description": "web source: profile.myAtAGlance (F3-T5)"
+  },
   "profile_subject": "Subject",
-  "@profile_subject": {"description": "web source: profile.mySubject (F3-T5)"},
+  "@profile_subject": {
+    "description": "web source: profile.mySubject (F3-T5)"
+  },
   "profile_centre": "Centre",
-  "@profile_centre": {"description": "web source: profile.myCentre (F3-T5)"},
+  "@profile_centre": {
+    "description": "web source: profile.myCentre (F3-T5)"
+  },
   "profile_joined_year": "Joined year",
-  "@profile_joined_year": {"description": "web source: profile.myJoinedYear (F3-T5)"},
+  "@profile_joined_year": {
+    "description": "web source: profile.myJoinedYear (F3-T5)"
+  },
   "profile_students_line": "{count} students",
-  "@profile_students_line": {"description": "web source: profile.myStudentsLine (F3-T5)"},
+  "@profile_students_line": {
+    "description": "web source: profile.myStudentsLine (F3-T5)"
+  },
   "profile_rating_line": "{average} out of {count} reviews",
-  "@profile_rating_line": {"description": "web source: profile.myRatingLine (F3-T5)"},
+  "@profile_rating_line": {
+    "description": "web source: profile.myRatingLine (F3-T5)"
+  },
   "profile_no_ratings_yet": "No ratings yet",
-  "@profile_no_ratings_yet": {"description": "web source: profile.myNoRatingsYet (F3-T5)"},
+  "@profile_no_ratings_yet": {
+    "description": "web source: profile.myNoRatingsYet (F3-T5)"
+  },
   "profile_plan_free": "Free",
-  "@profile_plan_free": {"description": "web source: profile.myPlanFree (F3-T5)"},
+  "@profile_plan_free": {
+    "description": "web source: profile.myPlanFree (F3-T5)"
+  },
   "profile_plan_pro": "Pro",
-  "@profile_plan_pro": {"description": "web source: profile.myPlanPro (F3-T5)"},
+  "@profile_plan_pro": {
+    "description": "web source: profile.myPlanPro (F3-T5)"
+  },
   "profile_plan_center": "Centre",
-  "@profile_plan_center": {"description": "web source: profile.myPlanCenter (F3-T5)"},
+  "@profile_plan_center": {
+    "description": "web source: profile.myPlanCenter (F3-T5)"
+  },
   "support_announcements_title": "Platform announcements",
-  "@support_announcements_title": {"description": "web source: support.announcementsTitle (F3-T8)"},
+  "@support_announcements_title": {
+    "description": "web source: support.announcementsTitle (F3-T8)"
+  },
   "support_announcements_intro": "Updates and maintenance news from the platform team show up here as soon as they land.",
-  "@support_announcements_intro": {"description": "web source: support.announcementsIntro (F3-T8)"},
+  "@support_announcements_intro": {
+    "description": "web source: support.announcementsIntro (F3-T8)"
+  },
   "support_announcements_empty": "No platform announcements yet.",
-  "@support_announcements_empty": {"description": "web source: support.announcementsEmpty (F3-T8)"},
+  "@support_announcements_empty": {
+    "description": "web source: support.announcementsEmpty (F3-T8)"
+  },
   "support_announcements_coming_soon_title": "Platform announcements coming soon",
-  "@support_announcements_coming_soon_title": {"description": "web source: support.announcementsComingSoonTitle (F3-T8)"},
+  "@support_announcements_coming_soon_title": {
+    "description": "web source: support.announcementsComingSoonTitle (F3-T8)"
+  },
   "support_announcements_coming_soon_hint": "The platform announcements section is not enabled yet — it will show up here once it is.",
-  "@support_announcements_coming_soon_hint": {"description": "web source: support.announcementsComingSoonHint (F3-T8)"},
+  "@support_announcements_coming_soon_hint": {
+    "description": "web source: support.announcementsComingSoonHint (F3-T8)"
+  },
   "support_announcements_load_error": "Could not load the platform announcements — try again.",
-  "@support_announcements_load_error": {"description": "web source: support.announcementsLoadError (F3-T8)"},
+  "@support_announcements_load_error": {
+    "description": "web source: support.announcementsLoadError (F3-T8)"
+  },
   "support_announcement_kind_update": "Update",
-  "@support_announcement_kind_update": {"description": "web source: support.announcementKindUpdate (F3-T8)"},
+  "@support_announcement_kind_update": {
+    "description": "web source: support.announcementKindUpdate (F3-T8)"
+  },
   "support_announcement_kind_maintenance": "Maintenance",
-  "@support_announcement_kind_maintenance": {"description": "web source: support.announcementKindMaintenance (F3-T8)"},
+  "@support_announcement_kind_maintenance": {
+    "description": "web source: support.announcementKindMaintenance (F3-T8)"
+  },
   "support_announcement_kind_general": "General",
-  "@support_announcement_kind_general": {"description": "web source: support.announcementKindGeneral (F3-T8)"},
+  "@support_announcement_kind_general": {
+    "description": "web source: support.announcementKindGeneral (F3-T8)"
+  },
   "support_scheduled_label": "Scheduled",
-  "@support_scheduled_label": {"description": "web source: support.scheduledLabel (F3-T8)"},
+  "@support_scheduled_label": {
+    "description": "web source: support.scheduledLabel (F3-T8)"
+  },
   "support_tickets_title": "Support",
-  "@support_tickets_title": {"description": "web source: support.ticketsTitle (F3-T8)"},
+  "@support_tickets_title": {
+    "description": "web source: support.ticketsTitle (F3-T8)"
+  },
   "support_tickets_intro": "Got a problem or a question? Open a ticket here, and the platform team’s reply comes back inside the same ticket.",
-  "@support_tickets_intro": {"description": "web source: support.ticketsIntro (F3-T8)"},
+  "@support_tickets_intro": {
+    "description": "web source: support.ticketsIntro (F3-T8)"
+  },
   "support_tickets_coming_soon_title": "Support coming soon",
-  "@support_tickets_coming_soon_title": {"description": "web source: support.ticketsComingSoonTitle (F3-T8)"},
+  "@support_tickets_coming_soon_title": {
+    "description": "web source: support.ticketsComingSoonTitle (F3-T8)"
+  },
   "support_tickets_coming_soon_hint": "The support section is not enabled yet — it will show up here once it is.",
-  "@support_tickets_coming_soon_hint": {"description": "web source: support.ticketsComingSoonHint (F3-T8)"},
+  "@support_tickets_coming_soon_hint": {
+    "description": "web source: support.ticketsComingSoonHint (F3-T8)"
+  },
   "support_tickets_load_error": "Could not load your tickets — try again.",
-  "@support_tickets_load_error": {"description": "web source: support.ticketsLoadError (F3-T8)"},
+  "@support_tickets_load_error": {
+    "description": "web source: support.ticketsLoadError (F3-T8)"
+  },
   "support_tickets_empty": "No tickets yet.",
-  "@support_tickets_empty": {"description": "web source: support.ticketsEmpty (F3-T8)"},
+  "@support_tickets_empty": {
+    "description": "web source: support.ticketsEmpty (F3-T8)"
+  },
   "support_tickets_empty_hint": "The first ticket you open will show up here with its status and replies.",
-  "@support_tickets_empty_hint": {"description": "web source: support.ticketsEmptyHint (F3-T8)"},
+  "@support_tickets_empty_hint": {
+    "description": "web source: support.ticketsEmptyHint (F3-T8)"
+  },
   "support_new_ticket_title": "Open a new ticket",
-  "@support_new_ticket_title": {"description": "web source: support.newTicketTitle (F3-T8)"},
+  "@support_new_ticket_title": {
+    "description": "web source: support.newTicketTitle (F3-T8)"
+  },
   "support_subject_label": "Ticket subject",
-  "@support_subject_label": {"description": "web source: support.subjectLabel (F3-T8)"},
+  "@support_subject_label": {
+    "description": "web source: support.subjectLabel (F3-T8)"
+  },
   "support_subject_placeholder": "Example: a problem recording attendance",
-  "@support_subject_placeholder": {"description": "web source: support.subjectPlaceholder (F3-T8)"},
+  "@support_subject_placeholder": {
+    "description": "web source: support.subjectPlaceholder (F3-T8)"
+  },
   "support_body_label": "Describe the problem",
-  "@support_body_label": {"description": "web source: support.bodyLabel (F3-T8)"},
+  "@support_body_label": {
+    "description": "web source: support.bodyLabel (F3-T8)"
+  },
   "support_body_placeholder": "Write the details of the problem here…",
-  "@support_body_placeholder": {"description": "web source: support.bodyPlaceholder (F3-T8)"},
+  "@support_body_placeholder": {
+    "description": "web source: support.bodyPlaceholder (F3-T8)"
+  },
   "support_send_ticket": "Send ticket",
-  "@support_send_ticket": {"description": "web source: support.sendTicket (F3-T8)"},
+  "@support_send_ticket": {
+    "description": "web source: support.sendTicket (F3-T8)"
+  },
   "support_ticket_sent_toast": "Your ticket reached the platform team — we will reply to you here.",
-  "@support_ticket_sent_toast": {"description": "web source: support.ticketSentToast (F3-T8)"},
+  "@support_ticket_sent_toast": {
+    "description": "web source: support.ticketSentToast (F3-T8)"
+  },
   "support_ticket_send_error": "Could not send the ticket — try again.",
-  "@support_ticket_send_error": {"description": "web source: support.ticketSendError (F3-T8)"},
+  "@support_ticket_send_error": {
+    "description": "web source: support.ticketSendError (F3-T8)"
+  },
   "support_subject_required": "Write a ticket subject first.",
-  "@support_subject_required": {"description": "web source: support.subjectRequired (F3-T8)"},
+  "@support_subject_required": {
+    "description": "web source: support.subjectRequired (F3-T8)"
+  },
   "support_body_required": "Write the problem details first.",
-  "@support_body_required": {"description": "web source: support.bodyRequired (F3-T8)"},
+  "@support_body_required": {
+    "description": "web source: support.bodyRequired (F3-T8)"
+  },
   "support_ticket_status_new": "New",
-  "@support_ticket_status_new": {"description": "web source: support.ticketStatusNew (F3-T8)"},
+  "@support_ticket_status_new": {
+    "description": "web source: support.ticketStatusNew (F3-T8)"
+  },
   "support_ticket_status_in_progress": "In progress",
-  "@support_ticket_status_in_progress": {"description": "web source: support.ticketStatusInProgress (F3-T8)"},
+  "@support_ticket_status_in_progress": {
+    "description": "web source: support.ticketStatusInProgress (F3-T8)"
+  },
   "support_ticket_status_waiting_teacher": "Waiting for your reply",
-  "@support_ticket_status_waiting_teacher": {"description": "web source: support.ticketStatusWaitingTeacher (F3-T8)"},
+  "@support_ticket_status_waiting_teacher": {
+    "description": "web source: support.ticketStatusWaitingTeacher (F3-T8)"
+  },
   "support_ticket_status_closed": "Closed",
-  "@support_ticket_status_closed": {"description": "web source: support.ticketStatusClosed (F3-T8)"},
+  "@support_ticket_status_closed": {
+    "description": "web source: support.ticketStatusClosed (F3-T8)"
+  },
   "support_ticket_closed_note": "This ticket is closed — if the problem is still there, open a new ticket.",
-  "@support_ticket_closed_note": {"description": "web source: support.ticketClosedNote (F3-T8)"},
+  "@support_ticket_closed_note": {
+    "description": "web source: support.ticketClosedNote (F3-T8)"
+  },
   "support_ticket_not_found": "This ticket no longer exists — it may have been deleted.",
-  "@support_ticket_not_found": {"description": "Thread-without-ticket state (mobile) — no literal web counterpart (F3-T8)"},
+  "@support_ticket_not_found": {
+    "description": "Thread-without-ticket state (mobile) — no literal web counterpart (F3-T8)"
+  },
   "support_reply_label": "Write your reply",
-  "@support_reply_label": {"description": "web source: support.replyLabel (F3-T8)"},
+  "@support_reply_label": {
+    "description": "web source: support.replyLabel (F3-T8)"
+  },
   "support_reply_placeholder": "Write your reply here…",
-  "@support_reply_placeholder": {"description": "web source: support.replyPlaceholder (F3-T8)"},
+  "@support_reply_placeholder": {
+    "description": "web source: support.replyPlaceholder (F3-T8)"
+  },
   "support_send_reply": "Send reply",
-  "@support_send_reply": {"description": "web source: support.sendReply (F3-T8)"},
+  "@support_send_reply": {
+    "description": "web source: support.sendReply (F3-T8)"
+  },
   "support_reply_sent_toast": "Your reply was sent.",
-  "@support_reply_sent_toast": {"description": "web source: support.replySentToast (F3-T8)"},
+  "@support_reply_sent_toast": {
+    "description": "web source: support.replySentToast (F3-T8)"
+  },
   "support_reply_error": "Could not send the reply — try again.",
-  "@support_reply_error": {"description": "web source: support.replyError (F3-T8)"},
+  "@support_reply_error": {
+    "description": "web source: support.replyError (F3-T8)"
+  },
   "support_reply_required": "Write the reply first.",
-  "@support_reply_required": {"description": "web source: support.replyRequired (F3-T8)"},
+  "@support_reply_required": {
+    "description": "web source: support.replyRequired (F3-T8)"
+  },
   "support_author_you": "You",
-  "@support_author_you": {"description": "web source: support.authorYou (F3-T8)"},
+  "@support_author_you": {
+    "description": "web source: support.authorYou (F3-T8)"
+  },
   "support_author_admin": "Platform team",
-  "@support_author_admin": {"description": "web source: support.authorAdmin (F3-T8)"},
+  "@support_author_admin": {
+    "description": "web source: support.authorAdmin (F3-T8)"
+  },
   "support_messages_count": "{count, plural, zero{{count} messages} one{1 message} two{2 messages} few{{count} messages} many{{count} messages} other{{count} messages}}",
-  "@support_messages_count": {"description": "web source: support.messagesCount (F3-T8)", "placeholders": {"count": {"type": "int"}}},
+  "@support_messages_count": {
+    "description": "web source: support.messagesCount (F3-T8)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "support_last_reply_label": "Last reply",
-  "@support_last_reply_label": {"description": "web source: support.lastReplyLabel (F3-T8)"},
+  "@support_last_reply_label": {
+    "description": "web source: support.lastReplyLabel (F3-T8)"
+  },
   "whatsnew_badge": "New",
-  "@whatsnew_badge": {"description": "web source: whatsNew.badge (F3-T8)"},
+  "@whatsnew_badge": {
+    "description": "web source: whatsNew.badge (F3-T8)"
+  },
   "whatsnew_intro_kicker": "New feature",
-  "@whatsnew_intro_kicker": {"description": "web source: whatsNew.introKicker (F3-T8)"},
+  "@whatsnew_intro_kicker": {
+    "description": "web source: whatsNew.introKicker (F3-T8)"
+  },
   "whatsnew_dismiss": "Got it — try it now",
-  "@whatsnew_dismiss": {"description": "web source: whatsNew.dismiss (F3-T8)"},
+  "@whatsnew_dismiss": {
+    "description": "web source: whatsNew.dismiss (F3-T8)"
+  },
   "whatsnew_assistant_title": "The smart assistant now answers without a key",
-  "@whatsnew_assistant_title": {"description": "web source: whatsNew.assistantTitle (F3-T8)"},
+  "@whatsnew_assistant_title": {
+    "description": "web source: whatsNew.assistantTitle (F3-T8)"
+  },
   "whatsnew_assistant_body": "The assistant now works with ready-made commands straight from your centre’s data — overdue, absences, summaries — without any AI key. Try the quick actions inside.",
-  "@whatsnew_assistant_body": {"description": "web source: whatsNew.assistantBody (F3-T8)"},
+  "@whatsnew_assistant_body": {
+    "description": "web source: whatsNew.assistantBody (F3-T8)"
+  },
   "whatsnew_announcements_title": "Platform announcements",
-  "@whatsnew_announcements_title": {"description": "web source: whatsNew.announcementsTitle (F3-T8)"},
+  "@whatsnew_announcements_title": {
+    "description": "web source: whatsNew.announcementsTitle (F3-T8)"
+  },
   "whatsnew_announcements_body": "A new page where the Mister team’s important announcements reach you — updates, dates, and alerts — without getting lost in chat.",
-  "@whatsnew_announcements_body": {"description": "web source: whatsNew.announcementsBody (F3-T8)"},
+  "@whatsnew_announcements_body": {
+    "description": "web source: whatsNew.announcementsBody (F3-T8)"
+  },
   "whatsnew_support_title": "Support from inside the app",
-  "@whatsnew_support_title": {"description": "web source: whatsNew.supportTitle (F3-T8)"},
+  "@whatsnew_support_title": {
+    "description": "web source: whatsNew.supportTitle (F3-T8)"
+  },
   "whatsnew_support_body": "Hit a problem? Open a support ticket here and our reply will reach you inside your own account — no calls, no lost messages.",
-  "@whatsnew_support_body": {"description": "web source: whatsNew.supportBody (F3-T8)"},
+  "@whatsnew_support_body": {
+    "description": "web source: whatsNew.supportBody (F3-T8)"
+  },
   "whatsnew_feedback_title": "Your feedback now reaches us directly",
-  "@whatsnew_feedback_title": {"description": "web source: whatsNew.feedbackTitle (F3-T8)"},
+  "@whatsnew_feedback_title": {
+    "description": "web source: whatsNew.feedbackTitle (F3-T8)"
+  },
   "whatsnew_feedback_body": "A new channel for your notes and suggestions to the Mister team from inside the app — write and send, and we read and follow up on every note.",
-  "@whatsnew_feedback_body": {"description": "web source: whatsNew.feedbackBody (F3-T8)"},
+  "@whatsnew_feedback_body": {
+    "description": "web source: whatsNew.feedbackBody (F3-T8)"
+  },
   "feedback_page_title": "Your feedback to the Mister team",
-  "@feedback_page_title": {"description": "web source: feedback.pageTitle"},
+  "@feedback_page_title": {
+    "description": "web source: feedback.pageTitle"
+  },
   "feedback_intro": "Your feedback reaches the Mister team directly from here — a suggestion, a problem you faced, or a kind word. Write it and send it; we'll read it and follow up.",
-  "@feedback_intro": {"description": "web source: feedback.intro"},
+  "@feedback_intro": {
+    "description": "web source: feedback.intro"
+  },
   "feedback_compose_title": "Write a new feedback",
-  "@feedback_compose_title": {"description": "web source: feedback.composeTitle"},
+  "@feedback_compose_title": {
+    "description": "web source: feedback.composeTitle"
+  },
   "feedback_kind_suggestion": "Suggestion",
-  "@feedback_kind_suggestion": {"description": "web source: feedback.kindSuggestion"},
+  "@feedback_kind_suggestion": {
+    "description": "web source: feedback.kindSuggestion"
+  },
   "feedback_kind_problem": "Problem",
-  "@feedback_kind_problem": {"description": "web source: feedback.kindProblem"},
+  "@feedback_kind_problem": {
+    "description": "web source: feedback.kindProblem"
+  },
   "feedback_kind_praise": "Praise",
-  "@feedback_kind_praise": {"description": "web source: feedback.kindPraise"},
+  "@feedback_kind_praise": {
+    "description": "web source: feedback.kindPraise"
+  },
   "feedback_kind_other": "Other",
-  "@feedback_kind_other": {"description": "web source: feedback.kindOther"},
+  "@feedback_kind_other": {
+    "description": "web source: feedback.kindOther"
+  },
   "feedback_body_label": "Feedback text",
-  "@feedback_body_label": {"description": "web source: feedback.bodyLabel"},
+  "@feedback_body_label": {
+    "description": "web source: feedback.bodyLabel"
+  },
   "feedback_body_placeholder": "Write your feedback here…",
-  "@feedback_body_placeholder": {"description": "web source: feedback.bodyPlaceholder"},
+  "@feedback_body_placeholder": {
+    "description": "web source: feedback.bodyPlaceholder"
+  },
   "feedback_send": "Send feedback",
-  "@feedback_send": {"description": "web source: feedback.send"},
+  "@feedback_send": {
+    "description": "web source: feedback.send"
+  },
   "feedback_sent_toast": "Your feedback reached us — thank you",
-  "@feedback_sent_toast": {"description": "web source: feedback.sentToast"},
+  "@feedback_sent_toast": {
+    "description": "web source: feedback.sentToast"
+  },
   "feedback_send_error": "Couldn't send the feedback — try again.",
-  "@feedback_send_error": {"description": "web source: feedback.sendError"},
+  "@feedback_send_error": {
+    "description": "web source: feedback.sendError"
+  },
   "feedback_body_required": "Write the feedback text first.",
-  "@feedback_body_required": {"description": "web source: feedback.bodyRequired"},
+  "@feedback_body_required": {
+    "description": "web source: feedback.bodyRequired"
+  },
   "feedback_list_title": "Account feedback",
-  "@feedback_list_title": {"description": "web source: feedback.listTitle"},
+  "@feedback_list_title": {
+    "description": "web source: feedback.listTitle"
+  },
   "feedback_list_error": "Couldn't load the account feedback — check your connection and try again.",
-  "@feedback_list_error": {"description": "web source: feedback.listError"},
+  "@feedback_list_error": {
+    "description": "web source: feedback.listError"
+  },
   "feedback_list_owner_only": "Only the center owner sees the account feedback list — your feedback was sent and received.",
-  "@feedback_list_owner_only": {"description": "web source: feedback.listOwnerOnly"},
+  "@feedback_list_owner_only": {
+    "description": "web source: feedback.listOwnerOnly"
+  },
   "feedback_empty_title": "No feedback yet",
-  "@feedback_empty_title": {"description": "web source: feedback.emptyTitle"},
+  "@feedback_empty_title": {
+    "description": "web source: feedback.emptyTitle"
+  },
   "feedback_empty_hint": "The first feedback sent from the account will appear here with its status.",
-  "@feedback_empty_hint": {"description": "web source: feedback.emptyHint"},
+  "@feedback_empty_hint": {
+    "description": "web source: feedback.emptyHint"
+  },
   "feedback_status_new": "New",
-  "@feedback_status_new": {"description": "web source: feedback.statusNew"},
+  "@feedback_status_new": {
+    "description": "web source: feedback.statusNew"
+  },
   "feedback_status_read": "Read",
-  "@feedback_status_read": {"description": "web source: feedback.statusRead"},
+  "@feedback_status_read": {
+    "description": "web source: feedback.statusRead"
+  },
   "feedback_status_closed": "Closed",
-  "@feedback_status_closed": {"description": "web source: feedback.statusClosed"},
+  "@feedback_status_closed": {
+    "description": "web source: feedback.statusClosed"
+  },
   "feedback_mark_read": "Mark as read",
-  "@feedback_mark_read": {"description": "web source: feedback.markRead"},
+  "@feedback_mark_read": {
+    "description": "web source: feedback.markRead"
+  },
   "feedback_close_item": "Close feedback",
-  "@feedback_close_item": {"description": "web source: feedback.closeItem"},
+  "@feedback_close_item": {
+    "description": "web source: feedback.closeItem"
+  },
   "feedback_status_error": "Couldn't update the feedback status — try again.",
-  "@feedback_status_error": {"description": "web source: feedback.statusError"},
+  "@feedback_status_error": {
+    "description": "web source: feedback.statusError"
+  },
   "feedback_author_you": "You",
-  "@feedback_author_you": {"description": "web source: feedback.authorYou"},
+  "@feedback_author_you": {
+    "description": "web source: feedback.authorYou"
+  },
   "feedback_author_member": "Team member",
-  "@feedback_author_member": {"description": "web source: feedback.authorMember"},
+  "@feedback_author_member": {
+    "description": "web source: feedback.authorMember"
+  },
   "feedback_unread_title": "{count} unread",
-  "@feedback_unread_title": {"description": "web source: feedback.unreadTitle", "placeholders": {"count": {"type": "int"}}},
+  "@feedback_unread_title": {
+    "description": "web source: feedback.unreadTitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "enrol_no_origin": "The public booking link isn't available in this build — the web origin isn't configured.",
-  "@enrol_no_origin": {"description": "F3-T9: no web origin configured (prod has no value until confirmed) — designed state"},
+  "@enrol_no_origin": {
+    "description": "F3-T9: no web origin configured (prod has no value until confirmed) — designed state"
+  },
   "enrol_card_centre_link_note": "The same link opens your center's public profile page (identity, groups and their schedules), and its button takes the visitor to the booking page:",
-  "@enrol_card_centre_link_note": {"description": "web source: enrol.cardCentreLinkNote"},
+  "@enrol_card_centre_link_note": {
+    "description": "web source: enrol.cardCentreLinkNote"
+  },
   "enrol_card_copy_centre_link": "Copy centre page link",
-  "@enrol_card_copy_centre_link": {"description": "web source: enrol.cardCopyCentreLink"}
+  "@enrol_card_copy_centre_link": {
+    "description": "web source: enrol.cardCopyCentreLink"
+  },
+  "settings_perm_money_locked_note": "The “View money” permission is locked — it is hidden in the database and cannot be granted to an assistant.",
+  "settings_cancel_invite_failed_toast": "There was a problem cancelling the invitation — try again",
+  "settings_remove_member_failed_toast": "There was a problem removing the member — try again",
+  "settings_team_limit_line": "Team members: {used} of {limit}",
+  "settings_team_limit_reached": "You have reached the maximum team members for your plan ({limit}) — to add a new member, remove or suspend one, or ask the platform admin for a higher limit.",
+  "settings_suspend_member": "Suspend member temporarily",
+  "settings_confirm_suspend_member": "Yes, suspend temporarily",
+  "settings_reactivate_member": "Reactivate member",
+  "settings_suspend_member_failed_toast": "There was a problem suspending the member — try again",
+  "settings_reactivate_member_failed_toast": "There was a problem reactivating the member — try again",
+  "settings_team_owner_only_title": "Owner only",
+  "settings_team_owner_only_body": "This page is part of the owner’s settings and is only shown to the centre’s owner.",
+  "@settings_perm_money_locked_note": {
+    "description": "مصدر الويب: settings.permMoneyLockedNote"
+  },
+  "@settings_cancel_invite_failed_toast": {
+    "description": "مصدر الويب: settings.cancelInviteFailedToast"
+  },
+  "@settings_remove_member_failed_toast": {
+    "description": "مصدر الويب: settings.removeMemberFailedToast"
+  },
+  "@settings_team_limit_line": {
+    "description": "مصدر الويب: settings.teamLimitLine",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "@settings_team_limit_reached": {
+    "description": "مصدر الويب: settings.teamLimitReached",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@settings_suspend_member": {
+    "description": "مصدر الويب: settings.suspendMember"
+  },
+  "@settings_confirm_suspend_member": {
+    "description": "مصدر الويب: settings.confirmSuspendMember"
+  },
+  "@settings_reactivate_member": {
+    "description": "مصدر الويب: settings.reactivateMember"
+  },
+  "@settings_suspend_member_failed_toast": {
+    "description": "مصدر الويب: settings.suspendMemberFailedToast"
+  },
+  "@settings_reactivate_member_failed_toast": {
+    "description": "مصدر الويب: settings.reactivateMemberFailedToast"
+  },
+  "@settings_team_owner_only_title": {
+    "description": "مصدر الويب: settings.subOwnerOnlyTitle"
+  },
+  "@settings_team_owner_only_body": {
+    "description": "مصدر الويب: settings.subOwnerOnlyBody"
+  }
 }
