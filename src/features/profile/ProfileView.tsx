@@ -3,10 +3,12 @@ import { BookOpen, Building2, CalendarDays, Camera, ExternalLink, ImagePlus, Pen
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { PlanTierBadge } from '../../components/ui/PlanTierBadge'
 import { t } from '../../i18n'
 import { formatDateTimeAr } from '../../lib/format'
 import { groupThemeFor } from './groupTheme'
 import { safeImageUrl } from '../../lib/imageUrl'
+import { planTierAvatarSrc, planTierFor } from '../../lib/planTier'
 import { StarsRow } from './Stars'
 
 // ===========================================================================
@@ -50,6 +52,12 @@ export function PlanBadge({ planSlug }: { planSlug: string | null | undefined })
  * للزائر). شارة الباقة تُحذف عندما لا يوجد مصدر لها في السياق
  * (planSlug = null — كما في العرض العام).
  *
+ * تجربة مالك 2026-11-30 (شارات دوفي للباقات — lib/planTier): بجانب
+ * شارة النص شارة دوفي مصغّرة لباقتَي سنتر/برو، وعند غياب الصورة
+ * الشخصية تُعرض صورة دوفي الافتراضية لمستوى الباقة (المجاني =
+ * الأيقونة الأصلية) بدل أفاتار الأحرف — كلاهما مشروط بوجود مصدر
+ * باقة في السياق، فالعرض العام (planSlug = null) لا يتغيّر.
+ *
  * سياق المالك فقط (عند تمرير onEditCover/onEditAvatar): زر كاميرا
  * على الغلاف نفسه وشارة كاميرا على الأفاتار — التعديل من مكانه
  * مباشرة بلا أي تنقّل (أمر مالك 2026-11-29).
@@ -83,6 +91,11 @@ export function ProfileHeader({
   // parsePublicProfile — فالتعقيم هنا مكرر بلا ضرر).
   const safeCover = safeImageUrl(coverImageUrl)
   const safeAvatar = safeImageUrl(avatarUrl)
+  // صورة دوفي الافتراضية بحسب الباقة (تجربة مالك 2026-11-30): عند غياب
+  // الصورة الشخصية (أو سقوطها بحارس MR-D52) تُعرض صورة مستوى الباقة
+  // بدل أفاتار الأحرف — وبلا مصدر باقة (planSlug = null، كالعرض العام)
+  // يبقى أفاتار الأحرف كما هو: لا مستوى يُخترع بلا مصدر.
+  const tier = planTierFor(planSlug)
   return (
     <>
       {/* الغلاف — صورة الغلاف الحقيقية أو تدرّج مصمّم بديلاً (بلا عمود جديد).
@@ -132,6 +145,12 @@ export function ProfileHeader({
               alt=""
               className="w-24 h-24 rounded-full object-cover border-4 border-white bg-card"
             />
+          ) : tier ? (
+            <img
+              src={planTierAvatarSrc(tier)}
+              alt=""
+              className="w-24 h-24 rounded-full object-cover border-4 border-white bg-card"
+            />
           ) : (
             <span className="w-24 h-24 rounded-full border-4 border-white overflow-hidden flex items-center justify-center bg-card">
               <Avatar name={displayName} size={88} />
@@ -153,10 +172,11 @@ export function ProfileHeader({
         </span>
       </div>
 
-      {/* الاسم + شارة الباقة، ثم @handle، ثم سطر المادة، ثم سطر الأرقام */}
+      {/* الاسم + شارة الباقة + شارة دوفي المصغّرة، ثم @handle، ثم سطر المادة، ثم سطر الأرقام */}
       <div className="mt-2 flex items-center justify-center gap-2 px-2">
         <h1 className="text-[22px] font-bold text-center m-0">{displayName}</h1>
         <PlanBadge planSlug={planSlug} />
+        <PlanTierBadge planSlug={planSlug} />
       </div>
       {handle && (
         <p className="text-muted text-center text-[14px] mt-1 mb-0" dir="ltr">

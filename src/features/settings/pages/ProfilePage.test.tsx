@@ -258,7 +258,15 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     expect(screen.queryByText('اسم المدرس')).not.toBeInTheDocument()
     // الغلاف البديل متدرّج (بلا صورة غلاف)
     expect(container.querySelector('.bg-gradient-to-b')).not.toBeNull()
-    expect(container.querySelector('img')).toBeNull()
+    // بلا صورة شخصية مخزّنة: الصور الوحيدة هي صورة دوفي البرو
+    // الافتراضية + شارتها بجانب الاسم (تجربة مالك 2026-11-30)
+    const imgSrcs = [...container.querySelectorAll('img')].map(
+      (img) => img.getAttribute('src') ?? '',
+    )
+    expect(imgSrcs.length).toBeGreaterThan(0)
+    expect(imgSrcs.every((s) => s.includes('doffy-pro-'))).toBe(true)
+    expect(imgSrcs.some((s) => s.includes('doffy-pro-avatar'))).toBe(true)
+    expect(imgSrcs.some((s) => s.includes('doffy-pro-badge'))).toBe(true)
   })
 
   it('التعديل في المكان: كاميرا على الغلاف/الأفاتار + شيت واحد بكل الأقسام، بلا سلسلة صفحات', () => {
