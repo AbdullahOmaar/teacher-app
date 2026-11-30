@@ -16,6 +16,7 @@ import { useScheduleSessions } from '../../schedule/hooks'
 import { todayStr } from '../../schedule/api'
 import { buildPublicProfileUrl } from '../../profile/api'
 import { useMyContent, useMyProfile, useMyRatings } from '../../profile/hooks'
+import { useHeaderImageUpload } from '../../profile/useProfileImageUpload'
 import { ContentManager } from '../../profile/ProfileContentPage'
 import {
   ProfileEditSheet,
@@ -109,6 +110,30 @@ export function ProfilePage() {
     }
     return map
   }, [enrollmentsQ.data, studentsQ.data])
+
+  // ضغط صورة/غلاف الترويسة = رفع ملف جديد + حفظ تلقائي فور نجاح الرفع.
+  // غلاف بلا صفحة محفوظة بعد يفتح ورقة التعديل مركّزة على الغلاف (إنشاء
+  // الصفحة يبقى فعل حفظ النموذج كما هو — لا صف يُنشأ من ضغطة ترويسة).
+  // (قبل أي return مبكر: الهوكات لا تُستدعى شرطياً)
+  const headerUpload = useHeaderImageUpload({
+    teacherId: managedCentreId,
+    savedProfile: profileQ.data
+      ? {
+          slug: profileQ.data.slug,
+          headline: profileQ.data.headline,
+          bio: profileQ.data.bio,
+          isPublic: profileQ.data.is_public,
+        }
+      : null,
+    avatarUrl: managedCentre?.avatar_url ?? null,
+    coverUrl: profileQ.data?.cover_image_url ?? null,
+    onSuccess: () => toast(t('profile.savedToast')),
+    onError: (message) => toast(message),
+    onCoverNeedsSheet: () => {
+      setEditFocus('cover')
+      setEditOpen(true)
+    },
+  })
 
   if (teacher.status === 'loading') return <LoadingState />
   if (teacher.status !== 'ready') return <LoadingState label={t('settings.preparing')} />
@@ -218,12 +243,13 @@ export function ProfilePage() {
         handle={handle}
         headline={headline}
         numbersLine={numbersParts.length > 0 ? numbersParts.join(' · ') : null}
-        onEditCover={() => openEdit('cover')}
-        onEditAvatar={() => openEdit('avatar')}
+        onEditCover={() => headerUpload.pick('cover')}
+        onEditAvatar={() => headerUpload.pick('avatar')}
       >
         <ProfileEditButton onEdit={() => openEdit(null)} />
         <ProfileShareButton onShare={() => void handleShare()} />
       </ProfileHeader>
+      {headerUpload.inputs}
 
       {/* معرّف الحساب — منقول من قسم «حسابي» الملغي (أمر مالك
           2026-11-30): البند الفريد الوحيد فيه، فمكانه سطح الهوية هنا */}
@@ -283,6 +309,16 @@ export function ProfilePage() {
           coverUrl: profile?.cover_image_url ?? '',
           isPublic: profile?.is_public ?? false,
         }}
+        savedProfile={
+          profile
+            ? {
+                slug: profile.slug,
+                headline: profile.headline,
+                bio: profile.bio,
+                isPublic: profile.is_public,
+              }
+            : null
+        }
       />
     </div>
   )

@@ -28,6 +28,7 @@ import {
   type PublicProfileLinkItem,
 } from './api'
 import { nextSessionFromDays } from './nextSession'
+import { useHeaderImageUpload } from './useProfileImageUpload'
 import { ContentManager } from './ProfileContentPage'
 import {
   ProfileEditSheet,
@@ -144,6 +145,27 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
     setEditFocus(focus)
     setEditOpen(true)
   }
+
+  // ضغط صورة/غلاف المالك في الترويسة = رفع ملف جديد + حفظ تلقائي فور
+  // نجاح الرفع (بلا فتح الشيت) — الأخطاء رسائل مصممة عبر التوست.
+  const headerUpload = useHeaderImageUpload({
+    teacherId: ownerTeacher?.id ?? '',
+    savedProfile: ownerProfile
+      ? {
+          slug: ownerProfile.slug,
+          headline: ownerProfile.headline,
+          bio: ownerProfile.bio,
+          isPublic: ownerProfile.is_public,
+        }
+      : null,
+    avatarUrl: profile.avatarUrl,
+    coverUrl: profile.coverImageUrl,
+    onSuccess: () => toast(t('profile.savedToast')),
+    onError: (message) => toast(message),
+    // غلاف بلا صف محفوظ بعد: الورقة مركّزة على الغلاف بدل رفعٍ ينجح
+    // زيفاً ويُرمى رابطه (نفس نمط صفحة الإعدادات حرفياً)
+    onCoverNeedsSheet: () => openEdit('cover'),
+  })
 
   // مجموعات الزائر من مسار الحجز العام نفسه (enrolment_page_by_profile):
   // أسماء + أيام + وقت — معروضة أصلاً لأي زائر يفتح صفحة الحجز، فلا
@@ -291,8 +313,8 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
           handle={profile.slug}
           headline={profile.headline}
           numbersLine={numbersLine}
-          onEditCover={isOwner ? () => openEdit('cover') : undefined}
-          onEditAvatar={isOwner ? () => openEdit('avatar') : undefined}
+          onEditCover={isOwner ? () => headerUpload.pick('cover') : undefined}
+          onEditAvatar={isOwner ? () => headerUpload.pick('avatar') : undefined}
         >
           {isOwner ? (
             <>
@@ -313,6 +335,7 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
             </>
           )}
         </ProfileHeader>
+        {isOwner ? headerUpload.inputs : null}
       </div>
 
       <ProfileTabsNav tab={tab} onChange={setTab} />
@@ -395,6 +418,12 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
             headline: ownerProfile.headline ?? '',
             bio: ownerProfile.bio ?? '',
             coverUrl: ownerProfile.cover_image_url ?? '',
+            isPublic: ownerProfile.is_public,
+          }}
+          savedProfile={{
+            slug: ownerProfile.slug,
+            headline: ownerProfile.headline,
+            bio: ownerProfile.bio,
             isPublic: ownerProfile.is_public,
           }}
         />

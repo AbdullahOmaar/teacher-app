@@ -19,12 +19,13 @@ import {
   buildPublicProfileUrl,
   isProfileSchemaMissing,
   isSlugTakenByOther,
-  isValidCoverUrl,
   isValidProfileSlug,
   normalizeProfileSlug,
 } from './api'
 import { useMyProfile, useUpsertMyProfile } from './hooks'
 import { ProfileComingSoon, ProfileManageShell } from './ManageShell'
+import { ProfileImageField } from './ProfileImageField'
+import { useProfileImageUpload } from './useProfileImageUpload'
 
 /**
  * شاشة «بيانات الصفحة والظهور» (0074 + 0085): حقل الاسم هو محرّر
@@ -48,6 +49,20 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
   const [isPublic, setIsPublic] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [hydrated, setHydrated] = useState(false)
+
+  // رفع الغلاف + حفظ تلقائي فور نجاح الرفع (بقيم الصف المحفوظة) — بلا
+  // صف محفوظ يبقى الرابط في حالة النموذج وحفظ النموذج هو ما يحفظه.
+  const coverUpload = useProfileImageUpload(
+    teacherId,
+    profileQ.data
+      ? {
+          slug: profileQ.data.slug,
+          headline: profileQ.data.headline,
+          bio: profileQ.data.bio,
+          isPublic: profileQ.data.is_public,
+        }
+      : null,
+  )
 
   // تهيئة الحقول من الصف المحمّل مرة واحدة (ضبط حالة أثناء التصيير —
   // نمط DangerConfirmSheet)؛ بعدها الحقول ملك المستخدم حتى الحفظ
@@ -77,10 +92,8 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
   const onSave = async () => {
     setError(null)
     const coverTrimmed = cover.trim()
-    if (coverTrimmed !== '' && !isValidCoverUrl(coverTrimmed)) {
-      setError(t('profile.errUrlInvalid'))
-      return
-    }
+    // لا فحص رابط للغلاف: القيمة من رفع ملف أو قيمة محفوظة قائمة،
+    // وحارس upsertMyProfile (MR-D52) يبقى الحكم الأخير.
 
     // (0085) الادعاء أولاً ثم الـupsert بالاسم نفسه؛ غياب دالة الفحص
     // (قبل تطبيق 0085) = سقوط آمن على مسار السلاج القديم (0074).
@@ -226,15 +239,20 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
         />
       </Field>
 
-      <Field label={t('profile.coverLabel')}>
-        <TextInput
-          dir="ltr"
-          value={cover}
-          onChange={(e) => setCover(e.target.value)}
-          placeholder="https://…"
-        />
-      </Field>
-      <p className="text-muted text-[12.5px] mt-1 mb-4">{t('profile.coverHint')}</p>
+      <ProfileImageField
+        kind="cover"
+        label={t('profile.coverLabel')}
+        hint={t('profile.coverHint')}
+        value={cover || null}
+        uploading={coverUpload.pending === 'cover'}
+        error={coverUpload.error?.kind === 'cover' ? coverUpload.error.message : null}
+        onPick={(file) =>
+          void coverUpload.upload('cover', file, cover || null, (url) => setCover(url))
+        }
+        onRemove={() =>
+          void coverUpload.remove('cover', cover || null, () => setCover(''))
+        }
+      />
 
       <label className="flex items-center justify-between gap-3 mt-2 mb-4 cursor-pointer">
         <span>

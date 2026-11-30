@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -54,7 +54,10 @@ const teacherRow = {
   updated_at: '2026-11-28T00:00:00Z',
 }
 
-const h = vi.hoisted(() => ({ owner: false }))
+const h = vi.hoisted(() => ({
+  owner: false,
+  headerArgs: null as { onCoverNeedsSheet?: () => void } | null,
+}))
 
 vi.mock('./api', () => ({
   fetchPublicProfile: async () => publicProfile,
@@ -141,6 +144,22 @@ vi.mock('../../components/ui/toast', () => ({
   useToast: () => () => {},
 }))
 
+// هوك رفع الترويسة مُستبدل هنا لالتقاط وسائطه: اختبار التمرير يتحقق أن
+// الصفحة العامة تمرّر onCoverNeedsSheet (غيابه = نجاح كاذب للغلاف بلا صف)
+vi.mock('./useProfileImageUpload', () => ({
+  useHeaderImageUpload: (args: { onCoverNeedsSheet?: () => void }) => {
+    h.headerArgs = args
+    return { pick: () => {}, inputs: null, pending: null }
+  },
+  useProfileImageUpload: () => ({
+    pending: null,
+    error: null,
+    upload: async () => {},
+    remove: async () => {},
+    clearError: () => {},
+  }),
+}))
+
 function renderPublic() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -157,6 +176,7 @@ function renderPublic() {
 afterEach(() => {
   cleanup()
   h.owner = false
+  h.headerArgs = null
 })
 
 describe('PublicProfilePage — الصفحة العامة الموحّدة', () => {
@@ -244,5 +264,19 @@ describe('PublicProfilePage — الصفحة العامة الموحّدة', () 
     expect(await screen.findByRole('button', { name: /منشور جديد/ })).toBeInTheDocument()
     expect(screen.getByText('إعلان مهم')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /عنصر جديد/ })).toBeInTheDocument()
+  })
+
+  it('المالك: تمرير onCoverNeedsSheet للهوك — استدعاؤه يفتح ورقة التعديل مركّزة على الغلاف (إصلاح النجاح الكاذب)', async () => {
+    h.owner = true
+    renderPublic()
+
+    expect((await screen.findAllByRole('button', { name: /تعديل الملف الشخصي/ })).length).toBeGreaterThan(0)
+    // التمرير موجود: غيابه كان يعني غلافاً يُرفع ويُرمى رابطه بتوست «تم الحفظ»
+    expect(h.headerArgs?.onCoverNeedsSheet).toBeTypeOf('function')
+    await act(async () => {
+      h.headerArgs?.onCoverNeedsSheet?.()
+    })
+    // الورقة انفتحت على حقل الغلاف — الرفع يصير داخلها لا من الترويسة
+    expect(await screen.findByText('صورة الغلاف (اختياري)')).toBeInTheDocument()
   })
 })
