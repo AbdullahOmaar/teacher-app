@@ -47,6 +47,14 @@ export interface AssistantEnv {
    * مفتاح أصلاً — الوضع الحتمي لا يحتاج مفتاحاً.
    */
   ASSISTANT_PLANNER?: string
+  /**
+   * قائمة سماح مسار ذكاء المنصة (اسم فقط — يُمرَّر من index.ts):
+   * معرّفات مدرّسين مفصولة بفواصل من ASSISTANT_AI_TEACHER_IDS. تُقرأ
+   * في الوضع الحتمي فقط: المدرّس المدرج + مفتاح منصة مضبوط = مخطط
+   * المزوّد له وحده مع رجوع حتمي عند أي فشل (GatedAiPlanner)؛
+   * وغيابها/فراغها = لا أحد — السلوك الحالي حرفياً للجميع.
+   */
+  ASSISTANT_AI_TEACHER_IDS?: string
 }
 
 export type AssistantRole = 'owner' | 'assistant'
@@ -434,6 +442,76 @@ export function resolvePlatformKeyConfig(env: PlatformKeyEnv): ProviderKeyConfig
     base_url: env.baseUrl ?? null,
     api_key: apiKey,
     source: 'platform',
+  }
+}
+
+// ----------------------------------------------------------------------------
+// بوابة مسار ذكاء المنصة (تجربة الديمو — أمر مالك 2026-11-30 ~02:48):
+// في الوضع الحتمي الإنتاجي، مدرّسو قائمة السماح وحدهم قد تُخدم رسائلهم
+// بمخطط المزوّد بمفتاح المنصة المركزي، وأي فشل في مسار المزوّد يرجع
+// بنفس الطلب إلى المخطط الحتمي — فلا تنكسر محادثة أبداً ولا يتغيّر
+// سلوك أي مدرّس آخر. البوابة تُركَّب في index.ts في الوضع الحتمي فقط؛
+// أوضاع المزوّد/الاختبار كما هي بلا بوابة.
+// ----------------------------------------------------------------------------
+
+/** تحليل قائمة السماح من قيمة البيئة: فواصل ومسافات، والفارغ = لا أحد */
+export function parseAiTeacherIds(raw?: string): Set<string> {
+  const out = new Set<string>()
+  for (const part of (raw ?? '').split(',')) {
+    const id = part.trim()
+    if (id) out.add(id)
+  }
+  return out
+}
+
+/** هل هذا المدرّس مدرج في قائمة سماح مسار ذكاء المنصة؟ */
+export function isAiTeacherAllowed(teacherId: string, env: AssistantEnv): boolean {
+  return parseAiTeacherIds(env.ASSISTANT_AI_TEACHER_IDS).has(teacherId)
+}
+
+export interface GatedAiPlannerDeps {
+  /** مخطط المزوّد الحقيقي (يُحلّ BYOK أولاً ثم مفتاح المنصة) */
+  primary: AssistantPlanner
+  /** المخطط الحتمي الإنتاجي — المسار الافتراضي والاحتياطي معاً */
+  fallback: AssistantPlanner
+  /** بوابة القائمة: هل يخدم مسارُ الذكاء هذا المدرّس؟ */
+  isAllowed: (teacherId: string) => boolean
+  /** هل مفتاح المنصة مضبوط؟ (وجود فقط — القيمة لا تصل هنا أبداً) */
+  platformConfigured: () => boolean
+  /** تسجيل آمن عند الرجوع (بلا أسرار ولا تفاصيل داخلية) — اختياري */
+  log?: (msg: string) => void
+}
+
+/**
+ * مخطط مُبوَّب: للمدرّس المدرج + مفتاح منصة مضبوط يجرّب مخطط المزوّد
+ * أولاً، وأي خطأ منه (مفتاح غائب، خطأ مزوّد/شبكة/مهلة، بروتوكول) يرجع
+ * بنفس الطلب إلى المخطط الحتمي فيُجاب المدرّس دائماً. لغير المدرج —
+ * أو بلا مفتاح منصة مضبوط — يذهب الطلب للحتمي مباشرة ولا يُستدعى
+ * المزوّد إطلاقاً.
+ */
+export class GatedAiPlanner implements AssistantPlanner {
+  private deps: GatedAiPlannerDeps
+  constructor(deps: GatedAiPlannerDeps) {
+    this.deps = deps
+  }
+
+  async plan(input: PlanInput): Promise<PlannedStep> {
+    if (!this.deps.isAllowed(input.teacherId) || !this.deps.platformConfigured()) {
+      return this.deps.fallback.plan(input)
+    }
+    try {
+      return await this.deps.primary.plan(input)
+    } catch (e) {
+      // رسائل PlannerError معقّمة بنيوياً (بلا مفاتيح) فيُسجَّل كودها
+      // فقط؛ وأي خطأ آخر يُلخَّص باسم فئته — لا تفاصيل داخلية في
+      // السجل، والرجوع الحتمي هو السلوك لا الخطأ.
+      this.deps.log?.(
+        `assistant AI path failed, deterministic fallback: ${
+          e instanceof PlannerError ? e.code : 'unexpected_error'
+        }`,
+      )
+      return this.deps.fallback.plan(input)
+    }
   }
 }
 
@@ -1621,6 +1699,14 @@ export async function handleAssistantChat(
       model: null,
     }
     const deterministicMode = env.ASSISTANT_PLANNER === 'deterministic'
+    // بوابة تجربة ذكاء المنصة: مدرّس مدرج في القائمة + مفتاح منصة
+    // مضبوط = مساره الفعلي هو المزوّد (برجوع حتمي عند الفشل)، فحالته
+    // تُبلِّغ planner_mode=provider وneeds_key=true — ومفتاحه موجود
+    // أصلاً: has_key=true من platform.configured وkey_source=platform.
+    // غير المدرج — أو بلا مفتاح منصة — يبقى في الوضع الحتمي حرفياً.
+    const aiActive =
+      deterministicMode && platform.configured && isAiTeacherAllowed(teacherId, env)
+    const effectiveDeterministic = deterministicMode && !aiActive
     return json(200, {
       status: 'ok',
       enabled: env.ASSISTANT_ENABLED === 'true',
@@ -1630,8 +1716,8 @@ export async function handleAssistantChat(
       // الوضع الحتمي (3A-924) لا يحتاج مفتاحاً أصلاً: العميل يعرض
       // المحادثة بلا بطاقة «أضف مفتاحك». نشر أقدم بلا الحقل = يحتاج
       // مفتاحاً (الافتراض الآمن في العميل).
-      needs_key: !deterministicMode,
-      planner_mode: deterministicMode
+      needs_key: !effectiveDeterministic,
+      planner_mode: effectiveDeterministic
         ? 'deterministic'
         : env.ASSISTANT_PLANNER === 'test'
           ? 'test'

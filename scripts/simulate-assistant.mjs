@@ -21,13 +21,18 @@
 // توليد حصص لا يتكرر). والمخطط الحتمي الإنتاجي (3A-924): تطبيع عربي،
 // نيّات منمّطة للقراءات الخمس والإجراءات (اقتراح ← تأكيد)، توضيحات
 // الغموض بالقوائم، رد مصمم للإدخال غير المفهوم، وحالة needs_key=false
-// في الوضع الحتمي.
+// في الوضع الحتمي. وبوابة تجربة ذكاء المنصة (أمر مالك 2026-11-30):
+// قائمة سماح بمفتاح المنصة — المدرج يُخدم بالمزوّد، وفشل المزوّد يرجع
+// حتمياً في نفس الطلب، وغير المدرج/القائمة الفارغة/غياب المفتاح =
+// حتمي حرفي والمزوّد لا يُستدعى، والحالة تُبلِّغ provider للمدرج فقط،
+// وحد الذكاء يسبق البوابة.
 //
 // التشغيل: node scripts/simulate-assistant.mjs
 // ============================================================================
 import {
   DeterministicPlanner,
   DeterministicTestPlanner,
+  GatedAiPlanner,
   PlannerError,
   ProviderPlanner,
   buildPermissionMatrix,
@@ -38,7 +43,9 @@ import {
   extractAddedStudentName,
   handleAssistantChat,
   hashPayload,
+  isAiTeacherAllowed,
   normalizeArabicText,
+  parseAiTeacherIds,
   resolvePlatformKeyConfig,
 } from '../supabase/functions/assistant-chat/core.ts'
 
@@ -984,6 +991,160 @@ console.log('DETERMINISTIC PLANNER (3A-924):')
     addConfirm.status === 200 && world.insertedStudents.length === 1
       && world.insertedStudents[0].name === 'كريم سامي',
     JSON.stringify(world.insertedStudents))
+}
+
+// --- بوابة تجربة ذكاء المنصة (قائمة سماح — أمر مالك 2026-11-30) ----------------
+console.log('AI GATE — PLATFORM KEY ALLOWLIST:')
+{
+  const { world, deps } = makeWorld()
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW,
+  })
+  const OTHER_TEACHER = '55555555-5555-4555-8555-555555555555'
+  const AI_ENV = {
+    ASSISTANT_ENABLED: 'true',
+    ASSISTANT_PLANNER: 'deterministic',
+    ASSISTANT_AI_TEACHER_IDS: TEACHER,
+  }
+
+  // تحليل القائمة: فواصل ومسافات تُقصّ، والفارغ/الغائب = لا أحد
+  check('parseAiTeacherIds: trims, splits, drops empties',
+    [...parseAiTeacherIds(` ${TEACHER} , ${OTHER_TEACHER} ,, `)].join('|')
+      === `${TEACHER}|${OTHER_TEACHER}`)
+  check('parseAiTeacherIds: empty/absent → empty set',
+    parseAiTeacherIds('').size === 0 && parseAiTeacherIds(undefined).size === 0
+      && parseAiTeacherIds(' , ').size === 0)
+  check('isAiTeacherAllowed reads the env list',
+    isAiTeacherAllowed(TEACHER, { ASSISTANT_AI_TEACHER_IDS: TEACHER }) === true
+      && isAiTeacherAllowed(OTHER_TEACHER, { ASSISTANT_AI_TEACHER_IDS: TEACHER }) === false
+      && isAiTeacherAllowed(TEACHER, {}) === false)
+
+  // مخططا مزوّد وهميان: ناجح يعدّ نداءاته، وفاشل يرمي خطأ مزوّد معقّماً
+  let okCalls = 0
+  const providerOk = {
+    plan: async () => { okCalls++; return { type: 'answer', text: 'AI-ANSWER-TEXT' } },
+  }
+  let failCalls = 0
+  const providerFail = {
+    plan: async () => {
+      failCalls++
+      throw new PlannerError('provider error (HTTP 500): boom', 'provider_error', 502)
+    },
+  }
+  const platDeps = {
+    ...deps,
+    platformKeyStatus: () => ({ configured: true, provider: 'gemini', model: 'gemini-3.1-flash-lite' }),
+  }
+  const gated = (primary, configured = true) => new GatedAiPlanner({
+    primary,
+    fallback: det,
+    isAllowed: (t) => parseAiTeacherIds(AI_ENV.ASSISTANT_AI_TEACHER_IDS).has(t),
+    platformConfigured: () => configured,
+  })
+
+  // (أ) مدرج + مفتاح منصة مضبوط → مسار المزوّد هو من يجيب
+  const aiMsg = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'سؤال حر تماماً' }),
+    AI_ENV, platDeps, gated(providerOk), quiet)
+  const aiBody = await aiMsg.json()
+  check('allowlisted + platform key → provider path answers',
+    aiMsg.status === 200 && aiBody.status === 'answered' && aiBody.tool === 'assistant_answer'
+      && aiBody.result.text === 'AI-ANSWER-TEXT' && okCalls === 1,
+    JSON.stringify(aiBody).slice(0, 200))
+
+  // (ب) فشل المزوّد → رجوع حتمي داخل نفس الطلب: قراءة منمّطة تُنفَّذ
+  const fbMsg = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'unpaid' }),
+    AI_ENV, platDeps, gated(providerFail), quiet)
+  const fbBody = await fbMsg.json()
+  check('provider failure → deterministic fallback answers the same request',
+    fbMsg.status === 200 && fbBody.status === 'answered' && fbBody.tool === 'unpaid_students'
+      && failCalls === 1, JSON.stringify(fbBody).slice(0, 200))
+  // وفشله مع رسالة حرة → الرد الحتمي المصمم، لا خطأ خام أبداً
+  const fbFree = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'كلام حر لا يفهمه الحتمي' }),
+    AI_ENV, platDeps, gated(providerFail), quiet)
+  const fbFreeBody = await fbFree.json()
+  check('provider failure on free text → designed deterministic fallback text',
+    fbFree.status === 200 && fbFreeBody.tool === 'assistant_answer'
+      && fbFreeBody.result.text.includes('مش فاهم الصياغة دي') && failCalls === 2,
+    JSON.stringify(fbFreeBody).slice(0, 200))
+
+  // (ج) غير مدرج + مفتاح مضبوط → حتمي حرفياً والمزوّد لا يُستدعى إطلاقاً
+  const beforeC = okCalls
+  const otherMsg = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: OTHER_TEACHER, message: 'unpaid' }),
+    AI_ENV, platDeps, gated(providerOk), quiet)
+  const otherBody = await otherMsg.json()
+  check('non-allowlisted → deterministic path, provider never called',
+    otherMsg.status === 200 && otherBody.tool === 'unpaid_students' && okCalls === beforeC,
+    JSON.stringify(otherBody).slice(0, 200))
+
+  // (د) قائمة فارغة → الجميع حتمي والمزوّد لا يُستدعى
+  const gatedNone = new GatedAiPlanner({
+    primary: providerOk,
+    fallback: det,
+    isAllowed: (t) => parseAiTeacherIds('').has(t),
+    platformConfigured: () => true,
+  })
+  const beforeD = okCalls
+  const noneMsg = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'unpaid' }),
+    { ASSISTANT_ENABLED: 'true', ASSISTANT_PLANNER: 'deterministic' }, platDeps, gatedNone, quiet)
+  const noneBody = await noneMsg.json()
+  check('empty allowlist → deterministic for everyone, provider never called',
+    noneMsg.status === 200 && noneBody.tool === 'unpaid_students' && okCalls === beforeD,
+    JSON.stringify(noneBody).slice(0, 200))
+
+  // مدرج لكن مفتاح المنصة غير مضبوط → حتمي والمزوّد لا يُستدعى
+  const beforeE = okCalls
+  const noKeyMsg = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'unpaid' }),
+    AI_ENV, deps, gated(providerOk, false), quiet)
+  const noKeyBody = await noKeyMsg.json()
+  check('allowlisted but platform key not configured → deterministic, provider never called',
+    noKeyMsg.status === 200 && noKeyBody.tool === 'unpaid_students' && okCalls === beforeE,
+    JSON.stringify(noKeyBody).slice(0, 200))
+
+  // الحالة: المدرج + مفتاح → provider/platform؛ غيره يبقى حتمياً حرفياً
+  const stAi = await handleAssistantChat(
+    req('owner-token', { action: 'status', teacher_id: TEACHER }),
+    AI_ENV, platDeps, gated(providerOk), quiet)
+  const stAiBody = await stAi.json()
+  check('status: allowlisted + platform key → planner_mode provider, needs_key true, source platform',
+    stAi.status === 200 && stAiBody.planner_mode === 'provider' && stAiBody.needs_key === true
+      && stAiBody.has_key === true && stAiBody.key_source === 'platform'
+      && stAiBody.provider === 'gemini', JSON.stringify(stAiBody).slice(0, 200))
+  const stOther = await handleAssistantChat(
+    req('owner-token', { action: 'status', teacher_id: OTHER_TEACHER }),
+    AI_ENV, platDeps, gated(providerOk), quiet)
+  const stOtherBody = await stOther.json()
+  check('status: non-allowlisted → deterministic + needs_key false (unchanged)',
+    stOther.status === 200 && stOtherBody.planner_mode === 'deterministic'
+      && stOtherBody.needs_key === false, JSON.stringify(stOtherBody).slice(0, 200))
+  const stNoKey = await handleAssistantChat(
+    req('owner-token', { action: 'status', teacher_id: TEACHER }),
+    AI_ENV, deps, gated(providerOk, false), quiet)
+  const stNoKeyBody = await stNoKey.json()
+  check('status: allowlisted but no platform key → deterministic (unchanged)',
+    stNoKey.status === 200 && stNoKeyBody.planner_mode === 'deterministic'
+      && stNoKeyBody.needs_key === false && stNoKeyBody.has_key === false,
+    JSON.stringify(stNoKeyBody).slice(0, 200))
+
+  // حد رسائل الذكاء يسبق البوابة: تجاوز الحد → 429 والمزوّد لا يُستدعى
+  const limitedDeps = {
+    ...platDeps,
+    checkAiLimit: async () => ({ allowed: false, limit: 100, used: 100 }),
+  }
+  const beforeF = okCalls
+  const limited = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'سؤال حر' }),
+    AI_ENV, limitedDeps, gated(providerOk), quiet)
+  const limitedBody = await limited.json()
+  check('AI limit reached → 429 before the gate, provider never called',
+    limited.status === 429 && limitedBody.error.code === 'limit_reached' && okCalls === beforeF,
+    JSON.stringify(limitedBody).slice(0, 200))
 }
 
 console.log(failures === 0 ? '\nALL SIMULATION CHECKS PASSED' : `\n${failures} SIMULATION CHECK(S) FAILED`)
