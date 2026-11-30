@@ -9,6 +9,11 @@ import {
   type LimitKey,
   type SettingKey,
 } from './entitlements'
+import {
+  PAGE_FEATURE_KEYS,
+  type FeatureStateValue,
+  type PageFeatureKey,
+} from './plans'
 import type { ActivationChoice } from './dashboard'
 
 /**
@@ -74,6 +79,74 @@ export function featureKeyLabel(key: FeatureKey): string {
   }
 }
 
+/** اسم عرض مفتاح سجل صفحة/فيتشر (0100 — خطة §3.1) */
+export function pageFeatureKeyLabel(key: PageFeatureKey): string {
+  switch (key) {
+    case 'home':
+      return t('platformAdmin.pageFeatureHome')
+    case 'attendance':
+      return t('platformAdmin.pageFeatureAttendance')
+    case 'students':
+      return t('platformAdmin.pageFeatureStudents')
+    case 'groups':
+      return t('platformAdmin.pageFeatureGroups')
+    case 'schedule':
+      return t('platformAdmin.pageFeatureSchedule')
+    case 'homework':
+      return t('platformAdmin.pageFeatureHomework')
+    case 'grades':
+      return t('platformAdmin.pageFeatureGrades')
+    case 'invoices':
+      return t('platformAdmin.pageFeatureInvoices')
+    case 'money':
+      return t('platformAdmin.pageFeatureMoney')
+    case 'analytics':
+      return t('platformAdmin.pageFeatureAnalytics')
+    case 'at_risk':
+      return t('platformAdmin.pageFeatureAtRisk')
+    case 'activity_log':
+      return t('platformAdmin.pageFeatureActivityLog')
+    case 'ai_assistant':
+      return t('platformAdmin.pageFeatureAssistant')
+    case 'portal_links':
+      return t('platformAdmin.pageFeaturePortalLinks')
+    case 'notifications':
+      return t('platformAdmin.pageFeatureNotifications')
+    case 'announcements':
+      return t('platformAdmin.pageFeatureAnnouncements')
+    case 'personal_page':
+      return t('platformAdmin.featurePersonalPage')
+    case 'booking_page':
+      return t('platformAdmin.pageFeatureBookingPage')
+    case 'export':
+      return t('platformAdmin.pageFeatureExport')
+    case 'backup':
+      return t('platformAdmin.pageFeatureBackup')
+    case 'feedback':
+      return t('platformAdmin.pageFeatureFeedback')
+    case 'support':
+      return t('platformAdmin.pageFeatureSupport')
+    case 'team_accounts':
+      return t('platformAdmin.pageFeatureTeam')
+    case 'multi_centre':
+      return t('platformAdmin.pageFeatureMultiCentre')
+    case 'whatsapp_settings':
+      return t('platformAdmin.pageFeatureWhatsappSettings')
+  }
+}
+
+/** اسم عرض حالة فيتشر ثلاثية (0100) */
+export function featureStateLabel(state: FeatureStateValue): string {
+  switch (state) {
+    case 'working':
+      return t('platformAdmin.planStateWorking')
+    case 'plan_locked':
+      return t('platformAdmin.planStatePlanLocked')
+    case 'hidden':
+      return t('platformAdmin.planStateHidden')
+  }
+}
+
 /** اسم عرض مفتاح إعداد (0063 — النوع 'setting') */
 export function settingKeyLabel(key: SettingKey): string {
   switch (key) {
@@ -122,9 +195,14 @@ export function overrideKeyLabel(
   key: string,
 ): string {
   if (kind === 'feature') {
-    return (FEATURE_KEYS as readonly string[]).includes(key)
-      ? featureKeyLabel(key as FeatureKey)
-      : key
+    if ((FEATURE_KEYS as readonly string[]).includes(key)) {
+      return featureKeyLabel(key as FeatureKey)
+    }
+    // مفاتيح سجل الصفحات (0100) تجاوزات فردية مشروعة بنفس النوع
+    if ((PAGE_FEATURE_KEYS as readonly string[]).includes(key)) {
+      return pageFeatureKeyLabel(key as PageFeatureKey)
+    }
+    return key
   }
   if (kind === 'setting') {
     return (SETTING_KEYS as readonly string[]).includes(key)

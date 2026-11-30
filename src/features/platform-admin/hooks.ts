@@ -52,6 +52,16 @@ import {
   type ActivationChoice,
   type RegisterTeacherInput,
 } from './dashboard'
+import {
+  fetchGlobalFeatureStates,
+  fetchPlansAdmin,
+  setFeatureState,
+  setPlanFeatures,
+  setPlanLimits,
+  type FeatureStateValue,
+  type PageFeatureKey,
+} from './plans'
+import type { PlanLimits } from './subscription'
 
 export const PLATFORM_ADMIN = 'platform-admin'
 
@@ -528,6 +538,70 @@ export function useRegisterTeacher() {
   const invalidate = useInvalidatePanel()
   return useMutation({
     mutationFn: (input: RegisterTeacherInput) => registerTeacher(input),
+    onSuccess: invalidate,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// كتالوج الخطط وحالات الفيتشرز (0100 — مسار ب): تعريفات الخطط
+// وحالاتها العالمية تُقرأ null قبل تطبيق المهاجرة فتعرض الصفحة
+// «قريباً» المصممة؛ والأفعال الثلاثة عبر RPCs موثّقة بسطور تدقيقها
+// (plan_features_set / feature_state_set) — بلا مسار كتابة ثانٍ.
+// ---------------------------------------------------------------------------
+
+/** تعريفات الخطط + مشتركو كل خطة — null قبل تطبيق 0100 */
+export function usePlans(enabled: boolean) {
+  return useQuery({
+    queryKey: [PLATFORM_ADMIN, 'plans'],
+    enabled,
+    queryFn: fetchPlansAdmin,
+  })
+}
+
+/** صفوف الحالات العالمية الصريحة — null قبل تطبيق 0100 */
+export function useFeatureStatesAdmin(enabled: boolean) {
+  return useQuery({
+    queryKey: [PLATFORM_ADMIN, 'feature-states'],
+    enabled,
+    queryFn: fetchGlobalFeatureStates,
+  })
+}
+
+/** استبدال حالات فيتشرز خطة كاملة (0100) */
+export function useSetPlanFeatures() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: {
+      planSlug: string
+      features: Partial<Record<PageFeatureKey, FeatureStateValue>>
+      reason: string
+    }) => setPlanFeatures(input),
+    onSuccess: invalidate,
+  })
+}
+
+/** استبدال حدود خطة كاملة (0100) */
+export function useSetPlanLimits() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: {
+      planSlug: string
+      limits: PlanLimits
+      reason: string
+    }) => setPlanLimits(input),
+    onSuccess: invalidate,
+  })
+}
+
+/** ضبط حالة عالمية لفيتشر واحد (0100) — الحفظ الجماعي حلقة نداءات */
+export function useSetFeatureState() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: {
+      featureKey: PageFeatureKey
+      state: FeatureStateValue
+      reason: string
+    }) => setFeatureState(input),
     onSuccess: invalidate,
   })
 }

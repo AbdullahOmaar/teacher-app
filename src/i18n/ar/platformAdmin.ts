@@ -377,6 +377,56 @@ export const platformAdmin = {
   registerError: 'تعذّر إنشاء الحساب — راجع البيانات وحاول تاني.',
   registerInvalid: 'راجع البيانات: الاسم والإيميل وكلمة مرور ٨ أحرف على الأقل.',
 
+  // كتالوج الخطط وحالات الفيتشرز (0100 — مسار ب: واجهة الأدمن)
+  navPlans: 'الخطط والفيتشرز',
+  plansTitle: 'الخطط والفيتشرز',
+  plansIntro:
+    'تعريف كل باقة: حالات فيتشرزها وحدودها — التعديل هنا يسري على كل مشتركي الباقة دفعة واحدة، وكل تعديل بيتسجل في سجل التدقيق بسبب إلزامي.',
+  planSubscribersCount: 'المشتركون: {count}',
+  planSubscribersUnknown: 'المشتركون: —',
+  planFeaturesTitle: 'حالات الفيتشرز في الباقة',
+  planFeaturesHint:
+    'حالة كل فيتشر لمشتركي الباقة دي: شغالة، أو مقفولة بالباقة (بتظهر للمدرس بشارة الباقة وشرح الترقية)، أو مخفية خالص عن الباقة دي بس.',
+  planFeaturesSave: 'حفظ حالات الفيتشرز',
+  planLimitsTitle: 'حدود الباقة',
+  planLimitsHint: 'اترك الحقل فاضياً = بلا حد.',
+  planLimitsSave: 'حفظ الحدود',
+  planEditSaved: 'اتحفظ التعديل واتسجل في سجل التدقيق.',
+  planReasonRequired: 'السبب إلزامي — التعديل بلا سبب لا يُحفظ.',
+  planStateWorking: 'شغالة',
+  planStatePlanLocked: 'مقفولة بالباقة',
+  planStateHidden: 'مخفية',
+  globalStatesTitle: 'حالات الفيتشرز العامة',
+  globalStatesHint:
+    'حالة عامة هنا تسري على كل الحسابات وتغلب الباقة والاستثناءات الفردية: مقفولة = مقفولة على الجميع، ومخفية = غائبة عن الجميع. «شغالة» تعني لا قيد عام على الفيتشر.',
+  globalStatesSave: 'حفظ الحالات العامة',
+
+  // أسماء مفاتيح سجل الصفحات/الفيتشرز (0100 — خطة §3.1)
+  pageFeatureHome: 'الرئيسية',
+  pageFeatureAttendance: 'الحضور',
+  pageFeatureStudents: 'الطلاب',
+  pageFeatureGroups: 'المجموعات',
+  pageFeatureSchedule: 'الجدول والحصص',
+  pageFeatureHomework: 'الواجبات',
+  pageFeatureGrades: 'الدرجات والتقييمات',
+  pageFeatureInvoices: 'الفواتير',
+  pageFeatureMoney: 'الخزينة والمصروفات',
+  pageFeatureAnalytics: 'التحليلات',
+  pageFeatureAtRisk: 'الطلاب المعرّضون للخطر',
+  pageFeatureActivityLog: 'سجل النشاط',
+  pageFeatureAssistant: 'المساعد الذكي',
+  pageFeaturePortalLinks: 'روابط البوابات',
+  pageFeatureNotifications: 'الإشعارات',
+  pageFeatureAnnouncements: 'إعلانات المنصة',
+  pageFeatureBookingPage: 'صفحة الحجز',
+  pageFeatureExport: 'التصدير',
+  pageFeatureBackup: 'النسخ الاحتياطي',
+  pageFeatureFeedback: 'الملاحظات',
+  pageFeatureSupport: 'الدعم',
+  pageFeatureTeam: 'حسابات الفريق',
+  pageFeatureMultiCentre: 'تعدد السناتر',
+  pageFeatureWhatsappSettings: 'إعدادات واتساب',
+
   // ملحوظة: مفاتيح التحقق بخطوتين (0067) حُذفت مع إزالة شرط 2FA من
   // بوابة الأدمن بقرار مالك 2026-11-28 — لا مفاتيح ميتة في القاموس.
 }

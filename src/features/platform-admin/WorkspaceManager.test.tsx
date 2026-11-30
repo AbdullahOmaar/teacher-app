@@ -81,6 +81,23 @@ describe('WorkspaceManager — بوابات الأفعال حسب حالة ال�
   })
 })
 
+describe('WorkspaceManager — التجاوزات: مفاتيح سجل الصفحات (0100)', () => {
+  it('قائمة مفاتيح الخصائص تضم مفاتيح الصفحات بجانب القدرات القائمة', () => {
+    render(<WorkspaceManager workspace={workspace({})} />)
+    const select = screen.getByLabelText('المفتاح') as HTMLSelectElement
+    const values = Array.from(select.options).map((o) => o.value)
+    // قدرات قائمة (0059)
+    expect(values).toContain('whatsapp_auto')
+    expect(values).toContain('personal_page')
+    // مفاتيح سجل الصفحات (0100 — خطة §3.1)
+    expect(values).toContain('ai_assistant')
+    expect(values).toContain('home')
+    expect(values).toContain('whatsapp_settings')
+    // مفتاح الصفحة الشخصية موجود مرة واحدة (قدرة قائمة لا تُضاعف)
+    expect(values.filter((v) => v === 'personal_page')).toHaveLength(1)
+  })
+})
+
 describe('ActivateTeacherControl — التفعيل اعتماد + باقة (3A-956)', () => {
   it('الزر يفتح مختار الباقة بالأربعة خيارات، والتأكيد يرسل الخيار', () => {
     activateMutate.mockClear()

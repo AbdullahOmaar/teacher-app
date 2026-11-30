@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { LayoutDashboard, LayoutGrid, ScrollText, ShieldCheck, Users } from 'lucide-react'
+import { Layers, LayoutDashboard, LayoutGrid, ScrollText, ShieldCheck, Users } from 'lucide-react'
 import { t, type I18nKey } from '../../i18n'
 
 /**
@@ -19,6 +19,7 @@ const NAV_ITEMS: {
 }[] = [
   { to: '/admin', end: true, icon: LayoutDashboard, labelKey: 'platformAdmin.navDashboard' },
   { to: '/admin/teachers', end: false, icon: Users, labelKey: 'platformAdmin.navTeachers' },
+  { to: '/admin/plans', end: false, icon: Layers, labelKey: 'platformAdmin.navPlans' },
   { to: '/admin/audit', end: false, icon: ScrollText, labelKey: 'platformAdmin.navAudit' },
   { to: '/admin/sections', end: false, icon: LayoutGrid, labelKey: 'platformAdmin.navSections' },
 ]
