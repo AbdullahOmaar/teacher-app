@@ -120,7 +120,11 @@ void main() {
     test('linked guardian → token row hashed, expires in future', () async {
       final service = FakeSupabaseService();
       service.tables['guardian_students'] = [
-        {'guardian_id': 'gdn-1'},
+        {
+          'teacher_id': 't-1',
+          'student_id': 'st-1',
+          'guardian_id': 'gdn-1',
+        },
       ];
       final repo = PortalRepositoryImpl(service);
       final created = await repo.createGuardianToken('t-1', 'st-1');
@@ -141,6 +145,7 @@ void main() {
       service.tables['students'] = [
         {
           'id': 'st-1',
+          'teacher_id': 't-1',
           'name': 'طالب',
           'guardian_name': null,
           'guardian_phone': null,
@@ -166,6 +171,7 @@ void main() {
       service.tables['students'] = [
         {
           'id': 'st-1',
+          'teacher_id': 't-1',
           'name': 'أحمد محمد',
           'guardian_name': null,
           'guardian_phone': '01012345678',

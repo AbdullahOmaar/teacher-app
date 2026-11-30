@@ -202,12 +202,31 @@ void main() {
     test('daySummary: نقدي/إلكتروني/عكسيات/صافي كما في الويب', () async {
       final service = FakeSupabaseService();
       service.tables['payments'] = [
-        {'amount': 200, 'method': 'cash'},
-        {'amount': 300, 'method': 'vodafone_cash'},
-        {'amount': -200, 'method': 'cash'},
+        {
+          'teacher_id': 't1',
+          'amount': 200,
+          'method': 'cash',
+          'paid_on': '2026-11-28',
+        },
+        {
+          'teacher_id': 't1',
+          'amount': 300,
+          'method': 'vodafone_cash',
+          'paid_on': '2026-11-28',
+        },
+        {
+          'teacher_id': 't1',
+          'amount': -200,
+          'method': 'cash',
+          'paid_on': '2026-11-28',
+        },
       ];
       service.tables['expenses'] = [
-        {'amount': 150},
+        {
+          'teacher_id': 't1',
+          'amount': 150,
+          'expense_date': '2026-11-28',
+        },
       ];
       final repo = MoneyRepositoryImpl(service);
       final summary = await repo.daySummary('t1', '2026-11-28');
