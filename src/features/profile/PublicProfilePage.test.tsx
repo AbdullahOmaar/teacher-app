@@ -229,7 +229,9 @@ describe('PublicProfilePage — الصفحة العامة الموحّدة', () 
     h.owner = true
     renderPublic()
 
-    expect((await screen.findAllByRole('button', { name: /تعديل الملف الشخصي/ })).length).toBeGreaterThan(0)
+    // زر «تعديل الملف الشخصي» واحد فقط (الترويسة — المكرّر بجانب
+    // «لمحة سريعة» أُزيل بأمر مالك 2026-11-30) + كاميرات، ولا حجز
+    expect(await screen.findAllByRole('button', { name: /تعديل الملف الشخصي/ })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'تغيير صورة الغلاف' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'تغيير الصورة الشخصية' })).toBeInTheDocument()
     expect(screen.queryByText('احجز مكانك')).not.toBeInTheDocument()

@@ -53,8 +53,8 @@ function addDaysStr(date: string, days: number): string {
  * وسنة الانضمام من created_at.
  *
  * التعديل في المكان (أمر مالك 2026-11-29): زر كاميرا على الغلاف
- * وشارة كاميرا على الأفاتار وقلم بجانب «لمحة سريعة» وزر «تعديل
- * الملف الشخصي» — كلها تفتح شيت تعديل واحداً فيه كل الأقسام،
+ * وشارة كاميرا على الأفاتار وزر «تعديل الملف الشخصي» في الترويسة
+ * — كلها تفتح شيت تعديل واحداً فيه كل الأقسام،
  * والمنشورات والمحتوى يُداران من سكرول «نبذة» نفسه (PostsManager/
  * ContentManager — نفس مكوّنات صفحات الإدارة). لا سلسلة صفحات.
  *
@@ -233,7 +233,6 @@ export function ProfilePage() {
               headline={headline}
               centreName={centre.display_name}
               joinedYear={joinedYear}
-              onEdit={() => openEdit('bio')}
             />
             {/* المنشورات والمحتوى في نفس سكرول «نبذة» — إدارة في المكان */}
             <h2 className="text-[15px] font-bold mt-6 mb-3">{t('profile.myTabPosts')}</h2>

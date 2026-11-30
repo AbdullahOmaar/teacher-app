@@ -268,7 +268,10 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     expect(screen.getByRole('button', { name: 'تغيير صورة الغلاف' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'تغيير الصورة الشخصية' })).toBeInTheDocument()
 
-    // زر «تعديل الملف الشخصي» يفتح الشيت الموحّد داخل الصفحة نفسها
+    // زر «تعديل الملف الشخصي» واحد فقط في الصفحة كلها — في الترويسة
+    // بجانب «مشاركة» (أمر مالك 2026-11-30: أُزيل المكرّر بجانب «لمحة سريعة»)
+    expect(screen.getAllByRole('button', { name: /تعديل الملف الشخصي/ })).toHaveLength(1)
+    // وهو يفتح الشيت الموحّد داخل الصفحة نفسها
     fireEvent.click(screen.getAllByRole('button', { name: /تعديل الملف الشخصي/ })[0])
     // كل الأقسام في شاشة واحدة: الاسم + اسم المستخدم + النبذة
     expect(screen.getByDisplayValue('مدرس تجريبي')).toBeInTheDocument()
@@ -364,7 +367,7 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
   it('موبايل «abc» يُرفض برسالة عربية ولا يُحفظ (MR-D53)', () => {
     renderProfile()
 
-    // الصفحة الموحّدة ترسم زر التعديل مرتين — نفس نمط اختبار «التعديل في المكان»
+    // زر التعديل واحد فقط في الترويسة — نفس نمط اختبار «التعديل في المكان»
     fireEvent.click(screen.getAllByRole('button', { name: /تعديل الملف الشخصي/ })[0])
     fireEvent.change(screen.getByDisplayValue('01000000000'), {
       target: { value: 'abc' },
@@ -377,7 +380,7 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
   it('موبايل صالح يمرّ للحفظ كما أُدخل', async () => {
     renderProfile()
 
-    // الصفحة الموحّدة ترسم زر التعديل مرتين — نفس نمط اختبار «التعديل في المكان»
+    // زر التعديل واحد فقط في الترويسة — نفس نمط اختبار «التعديل في المكان»
     fireEvent.click(screen.getAllByRole('button', { name: /تعديل الملف الشخصي/ })[0])
     fireEvent.change(screen.getByDisplayValue('01000000000'), {
       target: { value: '01112223334' },
