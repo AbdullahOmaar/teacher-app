@@ -1,8 +1,10 @@
 import 'package:mister/features/backup/domain/models/backup.dart';
+import 'package:mister/features/backup/domain/models/backup_import.dart';
 
 /// واجهة النسخ الاحتياطي والتصدير — عقد فيز 2 v2.3 §8-7 حرفيًا
 /// (الثلاث طرق الأولى نص العقد؛ والطريقتان الأخيرتان إضافتان
-/// موثقتان أدناه — لا ينص عليهما العقد حرفيًا لكنه يطلبهما).
+/// موثقتان أدناه — لا ينص عليهما العقد حرفيًا لكنه يطلبهما) +
+/// الاستيراد — عقد فيز 3 v3.2 §9-2 (إضافة على §8-7).
 ///
 /// ملاحظات التنفيذ الحقيقي (Supabase — عند طبقة البيانات لاحقًا
 /// كما في باقي ريبو فيز 2):
@@ -43,4 +45,11 @@ abstract class BackupRepository {
   /// كانت ورقة المشاركة وصلت للمستخدم أم أُلغيت — واللمس على
   /// البناء وحده كان سيطفئ تنبيه الـ30 يومًا بلا ملف في يد المستخدم.
   Future<void> touchLastExportAt(String teacherId);
+
+  /// استيراد نسخة JSON (عقود فيز 3 v3.2 §9-2 — إضافة على §8-7):
+  /// يعيد التحقق من النص داخليًا (`parseBackupJson`) ثم يستورد
+  /// بالإضافة فقط — الصفوف الموجودة بنفس الهوية تُتخطى، لا حذف ولا
+  /// استبدال؛ والإعدادات تُدمج بمسارها الخاص. ملف غير صالح ←
+  /// `AppError` بمفتاح التحقق (`settings_settings_api_backup_*`).
+  Future<BackupImportReport> importJson(String teacherId, String jsonText);
 }

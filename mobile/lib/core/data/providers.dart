@@ -6,6 +6,7 @@ import 'package:mister/core/data/secure_storage_service.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/data/supabase_service.dart';
 import 'package:mister/features/auth/data/app_lock_service.dart';
+import 'package:mister/features/backup/data/backup_file_picker.dart';
 import 'package:mister/features/backup/data/backup_repository.dart';
 import 'package:mister/features/backup/data/backup_share_service.dart';
 import 'package:mister/features/push/data/push_messaging_gateway.dart';
@@ -230,4 +231,10 @@ final backupRepositoryProvider = Provider<BackupRepository>(
 /// مشاركة ملفات التصدير عبر ورقة المشاركة الأصلية (`share_plus`).
 final backupShareServiceProvider = Provider<BackupShareService>(
   (ref) => SharePlusBackupShareService(),
+);
+
+/// اختيار ملف النسخة (F3-T3) — قابل للاستبدال في اختبارات الويدجت
+/// عبر `overrideWithValue`.
+final backupFilePickerProvider = Provider<BackupFilePicker>(
+  (ref) => FilePickerBackupFilePicker(),
 );

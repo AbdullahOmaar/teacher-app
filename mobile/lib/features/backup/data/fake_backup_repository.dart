@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:mister/core/data/fake_database.dart';
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/backup/data/backup_repository.dart';
 import 'package:mister/features/backup/domain/backup_builders.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
+import 'package:mister/features/backup/domain/models/backup_import.dart';
 import 'package:mister/l10n/app_localizations_ar.dart';
 
 /// التنفيذ الوهمي (وضع USE_FAKE_DATA) — نفس واجهة عقد v2.3.
@@ -102,4 +106,87 @@ class FakeBackupRepository implements BackupRepository {
       lastExportAt: FakeDatabase.nowFn(),
     );
   }
+
+  @override
+  Future<BackupImportReport> importJson(
+    String teacherId,
+    String jsonText,
+  ) async {
+    // يعيد التحقق داخليًا كما في العقد — ملف غير صالح ← AppError
+    // بمفتاح التحقق الأول (نفس ما يفعله التنفيذ الحقيقي).
+    final validation = parseBackupJson(jsonText);
+    if (!validation.ok) {
+      throw AppError(
+        kind: AppErrorKind.validation,
+        arbKey: validation.errors.first.arbKey,
+      );
+    }
+    // محاكاة الاستيراد على البذور الحالية فقط — بلا كتابة في
+    // FakeDatabase (الكتابة الحقيقية في `BackupRepositoryImpl` عند
+    // الخط أ): الصف الموجود بنفس الهوية يُتخطى، والجديد يُحسب
+    // مستورَدًا؛ فاستيراد نسخة صدّرها الـFake نفسه = كل شيء متخطى
+    // (اختبار الذهاب والإياب). الجداول الـ28 كلها في التقرير كما في
+    // الويب (الواجهة تعرض النشط فقط).
+    final data =
+        (jsonDecode(jsonText) as Map<String, dynamic>)['data']
+            as Map<String, dynamic>;
+    final tables = <TableImportResult>[];
+    var totalImported = 0;
+    var totalSkipped = 0;
+    for (final spec in backupTables) {
+      final raw = data[spec.key];
+      final rows = raw is List ? raw : const <Object?>[];
+      final existing = _existingKeys(spec.key);
+      var imported = 0;
+      var skipped = 0;
+      for (final row in rows) {
+        if (row is Map<String, dynamic> &&
+            existing.contains(_rowPk(spec.key, row))) {
+          skipped++;
+        } else {
+          imported++;
+        }
+      }
+      tables.add(
+        TableImportResult(
+          key: spec.key,
+          imported: imported,
+          skipped: skipped,
+          failed: 0,
+        ),
+      );
+      totalImported += imported;
+      totalSkipped += skipped;
+    }
+    return BackupImportReport(
+      tables: tables,
+      totalImported: totalImported,
+      totalSkipped: totalSkipped,
+      totalFailed: 0,
+      settingsUpdated: validation.hasSettings,
+      errorSamples: const [],
+    );
+  }
+
+  /// هويات الصفوف الموجودة في بذور الـFake لجدول ما — للجداول
+  /// المزروعة فقط (الثمانية)؛ الباقي فارغ في الـFake فكل صفه جديد.
+  Set<String> _existingKeys(String tableKey) => switch (tableKey) {
+    'groups' => _db.groups.map((g) => g.id).toSet(),
+    'students' => _db.students.map((s) => s.id).toSet(),
+    'group_waitlist' => _db.waitlist.map((w) => w.id).toSet(),
+    'enrollments' => _db.enrollments.map((e) => e.id).toSet(),
+    'holidays' => _db.holidays.map((h) => h.id).toSet(),
+    'assessments' => _db.assessments.map((a) => a.id).toSet(),
+    'scores' =>
+      _db.scores.map((s) => '${s.assessmentId}|${s.studentId}').toSet(),
+    'activity_log' => _db.activityLog.map((a) => a.id).toSet(),
+    _ => const <String>{},
+  };
+
+  /// مفتاح الصف داخل نطاق المدرس (مرآة `pkKeyOf` في الويب — للدرجات
+  /// المفتاح المركّب `assessment_id|student_id`؛ والباقي `id`).
+  String _rowPk(String tableKey, Map<String, dynamic> row) =>
+      tableKey == 'scores'
+          ? '${row['assessment_id']}|${row['student_id']}'
+          : row['id']?.toString() ?? '';
 }
