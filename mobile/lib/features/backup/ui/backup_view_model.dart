@@ -3,7 +3,9 @@ import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/backup/data/backup_share_service.dart';
+import 'package:mister/features/backup/domain/backup_builders.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
+import 'package:mister/features/backup/domain/models/backup_import.dart';
 
 /// نظرة عامة للشاشة: الدور + آخر تصدير.
 class BackupOverview {
@@ -44,6 +46,13 @@ class BackupState {
     this.success,
     this.errorKey,
     this.errorKind,
+    this.restoreValidation,
+    this.restoreText = '',
+    this.restoreFromOther = false,
+    this.restoreConfirming = false,
+    this.restoreBusy = false,
+    this.restoreReport,
+    this.restoreErrorKey,
   });
 
   /// النظرة العامة (أو خطأ تحميل inline).
@@ -65,6 +74,31 @@ class BackupState {
   /// (الخطأ يظهر داخل بطاقته كما في الويب).
   final CsvKind? errorKind;
 
+  // --- الاستعادة (F3-T3) — مرآة `useImportBackup` في الويب: ---
+  /// نتيجة التحقق الجاف من الملف/الملصوق (null = لم يُفحص بعد).
+  final BackupValidation? restoreValidation;
+
+  /// النص الملصوق/المختار حاليًا (حقل اللصق نفسه مملوك للبطاقة
+  /// عبر `TextEditingController` — هنا قيمة العرض فقط).
+  final String restoreText;
+
+  /// هل النسخة من حساب تاني؟ (معلوماتية فقط — ليست خطأ، تصحيح v3.2.)
+  final bool restoreFromOther;
+
+  /// تأكيد صريح مسلَّح (الضغطة الأولى تفعّل زر الخطر).
+  final bool restoreConfirming;
+
+  /// استيراد جارٍ.
+  final bool restoreBusy;
+
+  /// تقرير الاستيراد بعد النجاح (null = لم يُستورد بعد).
+  final BackupImportReport? restoreReport;
+
+  /// مفتاح ARB لخطأ الاستيراد الكلي — الـView تترجمه عبر
+  /// `localizeAppError` (فشل التحقق داخل `importJson` أو فشل
+  /// التنفيذ الكلي `settings_import_failed`).
+  final String? restoreErrorKey;
+
   BackupState copyWith({
     UiState<BackupOverview>? overview,
     bool? busy,
@@ -76,6 +110,16 @@ class BackupState {
     bool clearErrorKey = false,
     CsvKind? errorKind,
     bool clearErrorKind = false,
+    BackupValidation? restoreValidation,
+    bool clearRestoreValidation = false,
+    String? restoreText,
+    bool? restoreFromOther,
+    bool? restoreConfirming,
+    bool? restoreBusy,
+    BackupImportReport? restoreReport,
+    bool clearRestoreReport = false,
+    String? restoreErrorKey,
+    bool clearRestoreErrorKey = false,
   }) =>
       BackupState(
         overview: overview ?? this.overview,
@@ -84,6 +128,19 @@ class BackupState {
         success: clearSuccess ? null : (success ?? this.success),
         errorKey: clearErrorKey ? null : (errorKey ?? this.errorKey),
         errorKind: clearErrorKind ? null : (errorKind ?? this.errorKind),
+        restoreValidation: clearRestoreValidation
+            ? null
+            : (restoreValidation ?? this.restoreValidation),
+        restoreText: restoreText ?? this.restoreText,
+        restoreFromOther: restoreFromOther ?? this.restoreFromOther,
+        restoreConfirming: restoreConfirming ?? this.restoreConfirming,
+        restoreBusy: restoreBusy ?? this.restoreBusy,
+        restoreReport: clearRestoreReport
+            ? null
+            : (restoreReport ?? this.restoreReport),
+        restoreErrorKey: clearRestoreErrorKey
+            ? null
+            : (restoreErrorKey ?? this.restoreErrorKey),
       );
 }
 
@@ -123,7 +180,7 @@ class BackupViewModel extends Notifier<BackupState> {
 
   /// تنزيل النسخة JSON الكاملة ومشاركتها.
   Future<void> downloadJson() async {
-    if (state.busy) return;
+    if (state.busy || state.restoreBusy) return;
     state = state.copyWith(
       busy: true,
       clearBusyKind: true,
@@ -176,7 +233,7 @@ class BackupViewModel extends Notifier<BackupState> {
   /// (`CsvDownload` في عقد §8-7)؛ والفيوموديل ينسّق المشاركة
   /// واللمس وإعادة التحميل فقط.
   Future<void> exportCsv(CsvKind kind) async {
-    if (state.busy) return;
+    if (state.busy || state.restoreBusy) return;
     state = state.copyWith(
       busy: true,
       busyKind: kind,
@@ -232,6 +289,110 @@ class BackupViewModel extends Notifier<BackupState> {
         errorKey: AppError.unknown().arbKey,
         errorKind: kind,
       );
+    }
+  }
+
+  // --- الاستعادة (F3-T3) ---
+
+  /// اختيار ملف من الجهاز والتحقق منه — مرآة اختيار الملف في
+  /// `BackupPage.tsx` (بطاقة الاستعادة): أي إدخال جديد يمسح
+  /// التقرير والتأكيد وخطأ الاستيراد.
+  Future<void> pickRestoreFile() async {
+    if (state.restoreBusy || state.busy) return;
+    final text = await ref.read(backupFilePickerProvider).pickJsonText();
+    if (text == null) return; // ألغى المستخدم — بلا تغيير.
+    final teacherId = await ref.read(currentTeacherIdProvider.future);
+    _applyRestoreInput(text, teacherId);
+  }
+
+  /// التحقق من النص الملصوق — مرآة زر «التحقق من النسخة الملصوقة»
+  /// في الويب: أي إدخال جديد يمسح التقرير والتأكيد وخطأ الاستيراد.
+  Future<void> checkPastedRestore(String text) async {
+    if (state.restoreBusy || state.busy) return;
+    final teacherId = await ref.read(currentTeacherIdProvider.future);
+    _applyRestoreInput(text, teacherId);
+  }
+
+  void _applyRestoreInput(String text, String teacherId) {
+    final validation = parseBackupJson(text);
+    state = state.copyWith(
+      restoreValidation: validation,
+      restoreText: text,
+      restoreFromOther:
+          validation.ok &&
+          validation.sourceTeacherId != null &&
+          validation.sourceTeacherId != teacherId,
+      restoreConfirming: false,
+      clearRestoreReport: true,
+      clearRestoreErrorKey: true,
+    );
+  }
+
+  /// الضغطة الأولى على زر الاستيراد — تسليح التأكيد الصريح
+  /// (مرآة زر الخطر المزدوج في الويب: «استيراد النسخة» ←
+  /// «أيوه، استورد دلوقتي»).
+  void armRestoreConfirm() {
+    if (state.restoreValidation?.ok != true || state.restoreBusy) return;
+    state = state.copyWith(restoreConfirming: true);
+  }
+
+  /// إلغاء التأكيد المسلَّح.
+  void disarmRestoreConfirm() {
+    state = state.copyWith(restoreConfirming: false);
+  }
+
+  /// تنفيذ الاستيراد بعد التأكيد — مرآة `useImportBackup`:
+  /// فشل كلي ← `settings_import_failed` (عقود §8)؛ نجاح ← تقرير
+  /// + مسح التحقق/التأكيد/اللصق + إبطال كل موفّري الريبو (مرآة
+  /// `qc.invalidateQueries()` — كل شاشة تتحدث تلقائيًا).
+  Future<void> importBackup() async {
+    final validation = state.restoreValidation;
+    if (validation?.ok != true || state.restoreBusy || state.busy) {
+      return;
+    }
+    state = state.copyWith(restoreBusy: true, clearRestoreErrorKey: true);
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final report = await ref
+          .read(backupRepositoryProvider)
+          .importJson(teacherId, state.restoreText);
+      state = state.copyWith(
+        restoreReport: report,
+        clearRestoreValidation: true,
+        restoreText: '',
+        restoreFromOther: false,
+        restoreConfirming: false,
+      );
+      // إبطال كل موفّري الريبو — مرآة `qc.invalidateQueries()`.
+      ref.invalidate(studentsRepositoryProvider);
+      ref.invalidate(groupsRepositoryProvider);
+      ref.invalidate(scheduleRepositoryProvider);
+      ref.invalidate(attendanceRepositoryProvider);
+      ref.invalidate(invoicesRepositoryProvider);
+      ref.invalidate(moneyRepositoryProvider);
+      ref.invalidate(paymentProofsRepositoryProvider);
+      ref.invalidate(homeworkRepositoryProvider);
+      ref.invalidate(gradesRepositoryProvider);
+      ref.invalidate(atRiskRepositoryProvider);
+      ref.invalidate(activityRepositoryProvider);
+      ref.invalidate(homeRepositoryProvider);
+      ref.invalidate(settingsRepositoryProvider);
+      ref.invalidate(backupRepositoryProvider);
+    } on AppError catch (e) {
+      // فشل التحقق داخل `importJson` يحمل مفتاحه مباشرة؛ أما فشل
+      // التنفيذ الكلي (شبكة/خادم) فيُعرض بمفتاح الاستيراد العام
+      // كما في الويب (`onError` → `settings_import_failed`).
+      state = state.copyWith(
+        restoreErrorKey: e.arbKey.startsWith(
+          'settings_settings_api_backup_',
+        )
+            ? e.arbKey
+            : 'settings_import_failed',
+      );
+    } catch (_) {
+      state = state.copyWith(restoreErrorKey: 'settings_import_failed');
+    } finally {
+      state = state.copyWith(restoreBusy: false);
     }
   }
 

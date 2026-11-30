@@ -12,19 +12,20 @@ import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/backup/domain/backup_builders.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
+import 'package:mister/features/backup/ui/backup_restore_card.dart';
 import 'package:mister/features/backup/ui/backup_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// شاشة النسخ الاحتياطي `/backup` — عقود فيز 2 v2.3 (F2-T6).
+/// شاشة النسخ الاحتياطي `/backup` — عقود فيز 2 v2.3 (F2-T6) +
+/// عقود فيز 3 v3.2 §9-2 (F3-T3).
 ///
 /// مرآة `BackupPage.tsx` + `ExportPage.tsx` (بطاقة CSV) في الويب:
 /// بطاقة الحالة (آخر تصدير + تنبيه ≥ 30 يومًا) + بطاقة عمل النسخة
 /// (فقرة المحتوى المدمجة + ملاحظة الإثباتات + زر التنزيل) + بطاقة
-/// تصدير CSV (الأنواع الستة).
+/// تصدير CSV (الأنواع الستة) + بطاقة الاستعادة (F3-T3).
 ///
-/// النطاق: تصدير وتنزيل فقط — لا قسم استعادة هنا إطلاقًا (الاستيراد
-/// مؤجل لقرار مدير/مالك). والمسار في الإعدادات لا في «المزيد» —
-/// التطبيق بلا صفحة «المزيد» أصلًا (الملحق أ: 4 تبويبات فقط).
+/// والمسار في الإعدادات لا في «المزيد» — التطبيق بلا صفحة «المزيد»
+/// أصلًا (الملحق أ: 4 تبويبات فقط).
 class BackupView extends ConsumerWidget {
   const BackupView({super.key});
 
@@ -73,9 +74,12 @@ class BackupView extends ConsumerWidget {
             state: state,
             lastExportAt: value.lastExportAt,
             due: backupIsDue(value.lastExportAt, ref.read(nowProvider)()),
-            onDownloadJson: state.busy ? null : notifier.downloadJson,
-            onExportCsv:
-                state.busy ? null : (kind) => notifier.exportCsv(kind),
+            onDownloadJson: state.busy || state.restoreBusy
+                ? null
+                : notifier.downloadJson,
+            onExportCsv: state.busy || state.restoreBusy
+                ? null
+                : (kind) => notifier.exportCsv(kind),
             kindIcon: _kindIcon,
           ),
       },
@@ -332,6 +336,10 @@ class _BackupContent extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          // بطاقة الاستعادة — `BackupPage` (F3-T3 — عقود v3.2 §9-2):
+          // اختيار ملف أو لصق + تحقق + ملخص + تأكيد + تقرير.
+          const BackupRestoreCard(),
         ],
       ),
     );

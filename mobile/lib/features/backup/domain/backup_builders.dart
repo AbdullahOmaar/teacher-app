@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:mister/core/ui/format.dart';
 import 'package:mister/features/activity/domain/models/activity.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
+import 'package:mister/features/backup/domain/models/backup_import.dart';
 import 'package:mister/features/grades/domain/models/assessment.dart';
 import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
@@ -451,4 +452,131 @@ List<List<Object?>> scoresCsvRows({
         f.max > 0 ? ((f.score / f.max) * 100).round() : '',
       ],
   ];
+}
+
+// ---------------------------------------------------------------------------
+// التحقق من بنية النسخة — `parseBackupJson` في الويب حرفيًا
+// (`apiBackup.ts` — عقود v3.2 §9-2)
+// ---------------------------------------------------------------------------
+
+/// تحقق جاف من نص نسخة قبل أي كتابة (قراءة فقط — لا لمس للقاعدة).
+/// الأخطاء مفاتيح ARB (`settings_settings_api_backup_*` — §8 في
+/// تحضير F3-T3) تُحلّ عند العرض؛ بلا نص خام.
+///
+/// ملحوظة نطاق: هذه الدالة النقية هي السطح المشترك الذي يستدعيه
+/// الفيوموديل لملخص ما قبل الاستيراد ويعيد `importJson` التحقق به
+/// داخليًا (عقد §9-2) — فهي هنا لأن الواجهة لا تُبنى بلا تحقق؛
+/// والتنفيذ الحقيقي للاستيراد (`BackupRepositoryImpl`) عند الخط أ
+/// يعيد استخدامها حرفيًا (بلا تنفيذ Supabase في هذه الدالة).
+BackupValidation parseBackupJson(String text) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(text);
+  } catch (_) {
+    return const BackupValidation.invalid([
+      BackupValidationError('settings_settings_api_backup_not_json'),
+    ]);
+  }
+  if (decoded is! Map<String, dynamic>) {
+    return const BackupValidation.invalid([
+      BackupValidationError('settings_settings_api_backup_bad_structure'),
+    ]);
+  }
+  final root = decoded;
+  // نسخ التطبيق المرجعي القديم (`state`/`extras`) تُرفض برسالة
+  // واضحة بدل تخمين تحويل.
+  if (root.containsKey('state') || root.containsKey('extras')) {
+    return const BackupValidation.invalid([
+      BackupValidationError('settings_settings_api_backup_legacy_format'),
+    ]);
+  }
+  if (root['format'] != backupFormat) {
+    return const BackupValidation.invalid([
+      BackupValidationError('settings_settings_api_backup_unknown_format'),
+    ]);
+  }
+  final versionRaw = root['version'];
+  // العدد الصحيح فقط (1.0 مقبولة كما في `Number.isInteger` في الويب).
+  if (versionRaw is! num ||
+      versionRaw != versionRaw.truncateToDouble() ||
+      versionRaw < 1) {
+    return const BackupValidation.invalid([
+      BackupValidationError('settings_settings_api_backup_version_missing'),
+    ]);
+  }
+  final version = versionRaw.toInt();
+  if (version > backupVersion) {
+    return BackupValidation.invalid([
+      BackupValidationError(
+        'settings_settings_api_backup_version_too_new',
+        version: version,
+        supported: backupVersion,
+      ),
+    ]);
+  }
+  final data = root['data'];
+  if (data is! Map<String, dynamic>) {
+    return const BackupValidation.invalid([
+      BackupValidationError('settings_settings_api_backup_data_missing'),
+    ]);
+  }
+  // أخطاء الأقسام تُجمع كلها (بلا توقف عند أول خطأ) كما في الويب.
+  final errors = <BackupValidationError>[];
+  final counts = <String, int>{};
+  for (final spec in backupTables) {
+    final v = data[spec.key];
+    if (v == null) {
+      counts[spec.key] = 0;
+      continue;
+    }
+    if (v is! List) {
+      errors.add(
+        BackupValidationError(
+          'settings_settings_api_backup_section_not_list',
+          tableKey: spec.key,
+        ),
+      );
+      continue;
+    }
+    if (v.any((r) => r is! Map<String, dynamic>)) {
+      errors.add(
+        BackupValidationError(
+          'settings_settings_api_backup_section_bad_rows',
+          tableKey: spec.key,
+        ),
+      );
+      continue;
+    }
+    counts[spec.key] = v.length;
+  }
+  final rawSettings = data['teacher_settings'];
+  var hasSettings = false;
+  if (rawSettings != null) {
+    if (rawSettings is! Map<String, dynamic>) {
+      errors.add(
+        const BackupValidationError(
+          'settings_settings_api_backup_settings_invalid',
+        ),
+      );
+    } else {
+      hasSettings = true;
+    }
+  }
+  if (errors.isNotEmpty) return BackupValidation.invalid(errors);
+  final totalRows = counts.values.fold<int>(0, (a, b) => a + b);
+  if (totalRows == 0 && !hasSettings) {
+    return const BackupValidation.invalid([
+      BackupValidationError('settings_settings_api_backup_empty'),
+    ]);
+  }
+  final exportedRaw = root['exported_at'];
+  return BackupValidation.valid(
+    version: version,
+    exportedAt:
+        exportedRaw is String ? DateTime.tryParse(exportedRaw) : null,
+    sourceTeacherId:
+        root['teacher_id'] is String ? root['teacher_id'] as String : null,
+    counts: counts,
+    hasSettings: hasSettings,
+  );
 }

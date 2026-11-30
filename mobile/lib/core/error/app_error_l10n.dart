@@ -69,6 +69,28 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'exam_error_generic' => l10n.exam_error_generic,
     // F2-T6 — مفاتيح أخطاء النسخ الاحتياطي والتصدير.
     'settings_backup_create_failed' => l10n.settings_backup_create_failed,
+    // مفاتيح تحقق النسخ (F3-T3 — بلا بارامترات؛ الثلاثة ذات البارامترات
+    // تُحلّ في `localizeBackupValidationError`): كانت تسقط للاحتياطي
+    // العام لأن الخريطة لم تغطّها (درس F2-T4).
+    'settings_settings_api_backup_not_json' =>
+      l10n.settings_settings_api_backup_not_json,
+    'settings_settings_api_backup_bad_structure' =>
+      l10n.settings_settings_api_backup_bad_structure,
+    'settings_settings_api_backup_legacy_format' =>
+      l10n.settings_settings_api_backup_legacy_format,
+    'settings_settings_api_backup_unknown_format' =>
+      l10n.settings_settings_api_backup_unknown_format,
+    'settings_settings_api_backup_version_missing' =>
+      l10n.settings_settings_api_backup_version_missing,
+    'settings_settings_api_backup_data_missing' =>
+      l10n.settings_settings_api_backup_data_missing,
+    'settings_settings_api_backup_settings_invalid' =>
+      l10n.settings_settings_api_backup_settings_invalid,
+    'settings_settings_api_backup_empty' =>
+      l10n.settings_settings_api_backup_empty,
+    // فشل الاستيراد الكلي (F3-T3 — عقود §8): مفتاح `importJson`
+    // عند فشل التنفيذ لا التحقق.
+    'settings_import_failed' => l10n.settings_import_failed,
     'settings_export_create_failed' => l10n.settings_export_create_failed,
     // F3-T2 — مفاتيح أخطاء المساعد الشغال (عقود v3.1 §9-1) +
     // حفظ المفتاح — بلا احتياطي عام لأي خطأ مساعد.
