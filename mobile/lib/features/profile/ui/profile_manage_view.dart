@@ -283,7 +283,7 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
                     _buildLockBanner(context),
                   ],
                   const SizedBox(height: 12),
-                  _buildFormCard(context, state, vm, publicUrl),
+                  _buildFormCard(context, state, vm),
                   const SizedBox(height: 12),
                   _buildSectionsCard(context, data),
                   const SizedBox(height: 12),
@@ -442,7 +442,6 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
     BuildContext context,
     ProfileManageState state,
     ProfileManageViewModel vm,
-    String? publicUrl,
   ) {
     final l10n = AppLocalizations.of(context);
     return AppCard(
@@ -454,7 +453,7 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
           AppTextField(
             label: l10n.profile_slug_label,
             controller: _handle,
-            hint: l10n.profile_slug_hint(publicUrl ?? kPublicSiteOrigin),
+            hint: l10n.profile_slug_hint(state.slugHintUrl),
             onChanged: vm.setHandle,
           ),
           const SizedBox(height: 12),

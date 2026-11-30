@@ -9,6 +9,7 @@ enum AppErrorKind {
   conflict,
   validation,
   sync,
+  noTeacher,
   unknown,
 }
 
@@ -35,6 +36,16 @@ class AppError implements Exception {
 
   factory AppError.unknown() => const AppError(
         kind: AppErrorKind.unknown,
+        arbKey: 'common_unexpected_error',
+      );
+
+  /// حالة «بلا مدرّس» المصممة (§9-9 v3.4) — لا مساحة عمل قائمة
+  /// بعد (لا مملوكة ولا عضوية نشطة): الواجهة تعرض شاشة إنشاء
+  /// الحساب، لا خطأ عامًا. بلا مفتاح ARB جديد: نوع الخطأ (`kind`)
+  /// هو الإشارة التي تتفرع عليها الواجهة (F3-T12)؛ والمفتاح
+  /// الاحتياطي هو العام القائم.
+  factory AppError.noTeacher() => const AppError(
+        kind: AppErrorKind.noTeacher,
         arbKey: 'common_unexpected_error',
       );
 

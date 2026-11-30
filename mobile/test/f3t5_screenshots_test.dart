@@ -7,6 +7,7 @@ import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
+import 'package:mister/core/data/supabase_service.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/profile/data/fake_profile_repository.dart';
@@ -103,6 +104,10 @@ void main() {
 
   setUpAll(() async {
     FakeDatabase.nowFn = () => pinnedNow;
+    // أصل الويب في الاختبارات هو أصل الديمو الموثّق (بلا dart-define
+    // في `flutter test` — يُثبَّت عبر `AppConfig.webOriginForTest`)
+    // حتى يرسم تلميح السلاج الرابط الكامل كما في بناء dev.
+    AppConfig.webOriginForTest = 'https://teacher-app-prod.pages.dev';
     // بيئة الاختبار لا تحمّل خطوط pubspec تلقائيًا — حمّل IBM Plex
     // Sans Arabic صراحة حتى تُرسَم الحروف العربية لا مربعات بديلة
     // (نفس هارنس screenshots_test.dart — بدونه اللقطات توفو).
@@ -119,6 +124,10 @@ void main() {
     final iconsLoader = FontLoader('MaterialIcons');
     iconsLoader.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await iconsLoader.load();
+  });
+
+  tearDownAll(() {
+    AppConfig.webOriginForTest = '';
   });
 
   group('F3-T5 — إدارة الصفحة العامة', () {

@@ -28,6 +28,12 @@ class FakeTeacherRepository implements TeacherRepository {
   Future<Teacher> currentWorkspace() async => workspace;
 
   @override
+  Stream<String> get workspaceChanged => const Stream.empty();
+
+  @override
+  Future<Teacher?> managedCentre() async => workspace;
+
+  @override
   Future<List<Teacher>> listWorkspaces() async => [workspace];
 
   @override

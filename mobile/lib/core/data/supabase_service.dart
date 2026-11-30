@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:mister/core/config/app_flavor.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/supabase_error_mapper.dart';
@@ -23,6 +22,19 @@ class AppConfig {
   static String get supabaseUrl => _supabaseUrl;
   static String get supabaseAnonKey => _supabaseAnonKey;
 
+  static String _webOrigin = const String.fromEnvironment('WEB_ORIGIN');
+
+  /// أصل موقع الويب العام (روابط الصفحة العامة) — من `--dart-define`
+  /// فقط، بلا قيمة افتراضية في الكود. الفارغ = «بلا أصل مهيأ»:
+  /// الروابط (مشاركة/فتح) غير متاحة بحالة مصممة — مش خطأ إقلاع.
+  /// dev = أصل الديمو الموثّق حيًا (`teacher-app-prod.pages.dev`)؛
+  /// prod = بلا قيمة حتى تأكيد المدير/المالك لأصل الإنتاج.
+  static String get webOrigin => _webOrigin;
+
+  /// اختبارات فقط: يثبّت أصل الويب (بلا dart-define في `flutter test`).
+  @visibleForTesting
+  static set webOriginForTest(String value) => _webOrigin = value;
+
   /// تُستدعى مرة واحدة من نقطة الدخول (main / main_dev / main_prod)
   /// قبل الإقلاع — تضبط الفلافيور وتفرض حرس البيئة.
   static void configure(AppFlavor flavor) {
@@ -30,10 +42,12 @@ class AppConfig {
       flavor,
       supabaseUrl: _supabaseUrl,
       supabaseAnonKey: _supabaseAnonKey,
+      webOrigin: _webOrigin,
     );
     _flavor = flavor;
     _supabaseUrl = resolved.supabaseUrl;
     _supabaseAnonKey = resolved.supabaseAnonKey;
+    _webOrigin = resolved.webOrigin;
   }
 }
 

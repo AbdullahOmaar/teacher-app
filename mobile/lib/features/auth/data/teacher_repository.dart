@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:mister/features/auth/domain/models/teacher.dart';
 
 /// عقود F1-T1 v1.1 (§3) — واجهة TeacherRepository.
+/// دلتا §9-9 (v3.4 — F3-T11): حفظ التبديل آمنًا + حدث تغيير
+/// مساحة عمل + اشتقاق السنتر المُدار + حالة «no-teacher» المصممة.
 abstract class TeacherRepository {
   /// سناتر المدرّس (0016).
   Future<List<Teacher>> listWorkspaces();
@@ -10,4 +14,14 @@ abstract class TeacherRepository {
 
   /// إكمال أول جلسة.
   Future<void> createAccountProfile({required String displayName});
+
+  /// حدث تغيير مساحة العمل (مرآة `teacher-workspace-changed` في
+  /// الويب) — يُبث معرّف السنتر الجديد عند كل `switchWorkspace`
+  /// ناجح؛ الواجهة تُبطل `currentTeacherIdProvider` عليه (F3-T12).
+  Stream<String> get workspaceChanged;
+
+  /// السنتر المُدار للكتابة في الإعدادات (§9-9 v3.4 — مرآة
+  /// `useManagedCentre`): النشط إن كان مالكًا، وإلا المملوك
+  /// الأساسي؛ null ⇒ بلا سنتر مُدار (`managedCentreId = ''`).
+  Future<Teacher?> managedCentre();
 }

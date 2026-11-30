@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/providers.dart';
+import 'package:mister/core/data/supabase_service.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/domain/models/teacher.dart';
 import 'package:mister/features/plan/data/plan_repository.dart';
@@ -11,12 +12,6 @@ import 'package:mister/features/profile/data/profile_repository.dart';
 import 'package:mister/features/profile/data/profile_validators.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:share_plus/share_plus.dart';
-
-/// أصل روابط الصفحة العامة — المرجع الوحيد المُوثّق للإنتاج
-/// (`docs/REFERENCE-RELEASES.md:36`): `teacher-app-prod.vercel.app`.
-/// بلا أصل ديمو موثّق — يحتاج قرار خط أ/مدير: `WEB_ORIGIN` عبر
-/// dart-define أم ثابت (فجوة موثّقة باسمها في جسم PR ‏F3-T5).
-const String kPublicSiteOrigin = 'https://teacher-app-prod.vercel.app';
 
 /// بيانات شاشة إدارة الصفحة العامة بعد التحميل.
 class ProfileManageData {
@@ -38,7 +33,7 @@ class ProfileManageData {
   /// كل التقييمات (بما فيها المخفي) — المتوسط يُحسب محليًا من
   /// الظاهرة فقط لسطر الأرقام (مرآة صفحة المالك في الويب).
   final List<TeacherRating> ratings;
-  final Entitlements? entitlements;
+  final EffectiveEntitlements? entitlements;
 
   /// متوسط التقييمات الظاهرة بصيغة رقم عشري واحد، أو null بلا
   /// تقييمات ظاهرة.
@@ -112,11 +107,27 @@ class ProfileManageState {
     return data?.profile?.slug ?? '';
   }
 
-  /// رابط الصفحة العامة الكامل، أو null بلا اسم.
+  /// رابط الصفحة العامة الكامل، أو null بلا اسم أو بلا أصل مهيأ
+  /// (`WEB_ORIGIN` فارغ = «بلا أصل مهيأ» — الروابط غير متاحة
+  /// بحالة مصممة، مش خطأ إقلاع).
   String? get publicUrl {
     final name = displayHandle;
-    if (name.isEmpty) return null;
-    return buildPublicProfileUrl(kPublicSiteOrigin, name);
+    final origin = AppConfig.webOrigin;
+    if (name.isEmpty || origin.isEmpty) return null;
+    return buildPublicProfileUrl(origin, name);
+  }
+
+  /// مثال الرابط في تلميح حقل الاسم: الرابط الكامل إن وُجد؛ وإلا
+  /// الأصل وحده (بلا اسم بعد)؛ وإلا المسار `/t/<name>` (بلا أصل
+  /// مهيأ)؛ وإلا فارغ. بلا رابط مكسور أبدًا.
+  String get slugHintUrl {
+    final url = publicUrl;
+    if (url != null) return url;
+    final origin = AppConfig.webOrigin;
+    if (origin.isNotEmpty) return origin;
+    final name = displayHandle;
+    if (name.isNotEmpty) return '/t/$name';
+    return '';
   }
 
   /// شارة الباقة من `planSlug`: `pro` ذهبية / `center` زرقاء /
@@ -168,7 +179,7 @@ class ProfileManageState {
 /// فيوموديل شاشة إدارة الصفحة العامة (F3-T5 — عقود v3.3 §9-3).
 ///
 /// مرآة `ProfileManagePage.tsx` + `ManageShell.tsx`: مالك فقط؛
-/// الاستحقاق من `PlanRepository` (§9-10 — F3-T11، مؤقتًا Fake)؛
+/// الاستحقاق من `PlanRepository` (§9-10 — F3-T11 — حقيقي)؛
 /// تدفق الحفظ عبر `ProfileSaveService` (F3-T4 — غلاف → فحص →
 /// ادعاء أو مسار قديم → upsert)؛ وغياب المخطط (إشارة
 /// `common_schema_missing` من طبقة البيانات) ⇒ «قريبًا» المصممة.
@@ -207,11 +218,11 @@ class ProfileManageViewModel extends Notifier<ProfileManageState> {
       final profile = results[0] as TeacherProfile?;
       final students = results[1] as List;
       final ratings = results[2] as List<TeacherRating>;
-      // الاستحقاق يُقرأ منفصلًا: `PlanRepository` المؤقت يرمي
-      // `UnimplementedError` في الوضع الحقيقي قبل F3-T11 — فغيابه
-      // يعني «بلا استحقاق» (بانر القفل — الرفض الآمن افتراضيًا)
-      // لا انهيار الشاشة.
-      Entitlements? entitlements;
+      // الاستحقاق يُقرأ منفصلًا: غيابه يعني «بلا استحقاق»
+      // (بانر القفل — الرفض الآمن افتراضيًا) لا انهيار الشاشة.
+      // مسار `UnimplementedError` حارس دفاعي فقط — الريبو الحقيقي
+      // موصول في providers.dart منذ F3-T11.
+      EffectiveEntitlements? entitlements;
       try {
         entitlements = await _plans.myEntitlements(teacherId);
       } on UnimplementedError {

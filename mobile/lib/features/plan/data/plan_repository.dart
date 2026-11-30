@@ -1,30 +1,35 @@
 import 'package:mister/features/plan/domain/models/entitlements.dart';
+import 'package:mister/features/plan/domain/models/plan_limits.dart';
+import 'package:mister/features/plan/domain/models/subscription.dart';
+import 'package:mister/features/plan/domain/models/usage.dart';
 
-/// ريبو الباقة والاستحقاقات — عقود §9-10 (F3-T11 — الخط أ).
+/// ريبو الباقة والاستحقاقات — عقود §9-10 (v3.4 — F3-T11).
 ///
-/// ⚠️ مؤقت (F3-T5): واجهة مصغّرة لما تحتاجه شاشة الصفحة العامة
-/// فقط (`myEntitlements` — بانر القفل + شارة الباقة). F3-T11 يبني
-/// الواجهة الكاملة (§9-10: `mySubscription` + `usageSummary` +
-/// موديلات `Subscription`/`UsageSummary`) ويستبدل/يوسّع هذا الملف
-/// — كود F3-T5 يستدعي `myEntitlements` فقط فيبقى شغالًا بلا تغيير.
-/// التبعية موثّقة بالاسم في جسم PR ‏F3-T5 (نفس نمط F3-T3).
+/// غياب البيانات = حالة «لا باقة» مصممة (`null` شرعي) — لا باقة
+/// افتراضية مخترعة؛ وغياب الـRPC ⇒ null (بطاقة/شارة تُخفى بأدب)
+/// لا انهيار؛ والـ`check_usage_limit` موثّق في §9-10/§13 لكن بلا
+/// مستهلك في F3-T11 — يُضاف مع أول مستهلك (نفس قاعدة `plan_limits`).
 abstract interface class PlanRepository {
-  /// الاستحقاقات الفعّالة — `null` شرعي (بلا باقة ⇒ حالة
-  /// «لا باقة» مصممة، مش باقة افتراضية مخترعة).
-  Future<Entitlements?> myEntitlements(String teacherId);
+  /// الاشتراك الحالي — `null` شرعي (بلا باقة).
+  Future<Subscription?> mySubscription(String teacherId);
+
+  /// الاستحقاقات الفعّالة الكاملة (لا المصغّر) — `null` شرعي.
+  Future<EffectiveEntitlements?> myEntitlements(String teacherId);
+
+  /// ملخص الاستخدام الشهري — `null` شرعي.
+  Future<UsageSummary?> usageSummary(String teacherId);
 }
 
-/// وهمي حتمي مؤقت — يطابق حقيقة الديمو الحية **بعد قرار مدير
-/// #163** (تجاوز أدمن `6f39d79c-c10e-4a3b-a8d4-390b54c51b5e` —
-/// ‏`feature`/`personal_page`/`true` — بلا انتهاء — سببه «قرار
-/// مدير #163 — تفعيل تجريبي قابل للتراجع للتحقق الحي من الظهور
-/// العام (F3-T5)»؛ التراجع:
-/// ‏`revoke_account_override('6f39d79c-c10e-4a3b-a8d4-390b54c51b5e')`):
-/// ‏`public_teacher_profile('me_tagryby')` ترجع `found: true` حيًا
-/// (كانت `found=false` قبل القلب) — فالافتراضي **مستحق**
-/// (بانر القفل مخفي) وبلا سلاج باقة (الديمو بلا اشتراك ⇒ بلا
-/// شارة). الاختبارات تمرّر `personalPage: false` لالتقاط مسار
-/// القفل (الحالة الحية قبل القلب).
+/// وهمي حتمي — لوضع البيانات الوهمية فقط (FakeDatabase).
+///
+/// الافتراضي `personalPage: true` يحاكي **الحالة المستحقة**
+/// لاختبارات/لقطات شاشة الإدارة — لا حقيقة الديمو الحية:
+/// قلب #163 (`6f39d79c…` — تجاوز أدمن `feature/personal_page/true`)
+/// **اختفى** (متحقق حيًا 2026-11-30 ~07:5x —
+/// `public_teacher_profile('me_tagryby')` ترجع `found: false`)،
+/// فالريبو الحقيقي يقرأ `personal_page=false` للديمو وصفحة الملف
+/// تُظهر بانر القفل حتى يُعاد القلب بقرار مدير (Q-1).
+/// الاختبارات تمرّر `personalPage: false` لالتقاط مسار القفل.
 class FakePlanRepository implements PlanRepository {
   FakePlanRepository({this.personalPage = true, this.planSlug});
 
@@ -32,6 +37,25 @@ class FakePlanRepository implements PlanRepository {
   final String? planSlug;
 
   @override
-  Future<Entitlements?> myEntitlements(String teacherId) async =>
-      Entitlements(personalPage: personalPage, planSlug: planSlug);
+  Future<Subscription?> mySubscription(String teacherId) async => null;
+
+  @override
+  Future<EffectiveEntitlements?> myEntitlements(String teacherId) async =>
+      EffectiveEntitlements(
+        teacherId: teacherId,
+        planSlug: planSlug,
+        status: 'trial',
+        limits: const PlanLimits(),
+        features: {'personal_page': personalPage},
+        settings: const {},
+        verification: const {},
+        confirmation: const {},
+        overridesApplied: const [],
+        states: const {},
+        unlockPlans: const {},
+        statesAvailable: false,
+      );
+
+  @override
+  Future<UsageSummary?> usageSummary(String teacherId) async => null;
 }
