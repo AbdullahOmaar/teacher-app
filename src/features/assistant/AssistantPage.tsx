@@ -825,13 +825,15 @@ export function AssistantPage() {
           }
           if (m.kind === 'error') {
             return (
-              <p
-                key={m.id}
-                className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mt-0 mb-0"
-                role="alert"
-              >
-                {m.text}
-              </p>
+              <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
+                <p
+                  className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mt-0 mb-0 min-w-0"
+                  role="alert"
+                >
+                  {m.text}
+                </p>
+                <AssistantAvatar />
+              </div>
             )
           }
           if (m.kind === 'read') {
