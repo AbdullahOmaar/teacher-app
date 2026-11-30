@@ -3273,6 +3273,50 @@ export type Database = {
           },
         ]
       }
+      web_vitals: {
+        Row: {
+          id: string
+          teacher_id: string | null
+          reporter_user_id: string | null
+          metric: string
+          value: number
+          rating: string
+          route: string | null
+          app_version: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          teacher_id?: string | null
+          reporter_user_id?: string | null
+          metric: string
+          value: number
+          rating: string
+          route?: string | null
+          app_version?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          teacher_id?: string | null
+          reporter_user_id?: string | null
+          metric?: string
+          value?: number
+          rating?: string
+          route?: string | null
+          app_version?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "web_vitals_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_message_log: {
         Row: {
           id: string
@@ -4161,6 +4205,17 @@ export type Database = {
             p_kind: string
             p_message: string
             p_stack: string | null
+            p_route: string | null
+            p_app_version: string | null
+          }
+          Returns: Json
+        }
+      report_web_vital: {
+          Args: {
+            p_teacher_id: string | null
+            p_metric: string
+            p_value: number
+            p_rating: string
             p_route: string | null
             p_app_version: string | null
           }

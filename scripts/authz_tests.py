@@ -6432,6 +6432,144 @@ def main():
                       and pf_json(left[0]["tf"]) == trial_f0
                       and int(left[0]["pa"]) == 0,
                       f"got {left}")
+        # ---------- WEB VITALS (0098 — قياسات أداء الويب الحية، PR-08) ----------
+        # ⚠️ المهاجرة 0098 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز: التطبيق عند بوابة تجميد فيز 2 + QA
+        # فقط (وهي مُطبّقة على الديمو للتحقق الحي). القسم يفحص وجود
+        # الجدول أولاً: إن غاب يطبع تخطياً موثقاً (لا فشل)، وبعد التطبيق
+        # يشتغل كاملاً. النموذج: نمط 0053 حرفياً — استقبال عبر RPC
+        # security definer وحده يعمل أيضاً قبل تسجيل الدخول، وسياق
+        # المدرس لا يُنتحل، والقراءة للمالك فقط على صفوف حسابه.
+        print("WEB VITALS (0098):")
+        wv_probe = sql(ref, "select to_regclass('public.web_vitals') as t")
+        if not wv_probe or not wv_probe[0].get("t"):
+            print("  SKIP 0098 live section — migration 0098 is written but NOT "
+                  "applied (phase-freeze rule: application deferred to the "
+                  "Phase-2 freeze + QA gate)")
+        else:
+            try:
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/report_web_vital",
+                            body={"p_teacher_id": None,
+                                  "p_metric": "LCP",
+                                  "p_value": 2500.0,
+                                  "p_rating": "good",
+                                  "p_route": "/login",
+                                  "p_app_version": "authz-0098"})
+                check("0098 anonymous pre-login vital intake works (no context)",
+                      s == 200 and isinstance(b, dict) and b.get("id"),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/report_web_vital",
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_metric": "LCP",
+                                  "p_value": 2500.0,
+                                  "p_rating": "good",
+                                  "p_route": "/login",
+                                  "p_app_version": "authz-0098"})
+                check("0098 anonymous report cannot claim a teacher context",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/report_web_vital",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_metric": "LCP",
+                                  "p_value": 2500.0,
+                                  "p_rating": "good",
+                                  "p_route": "/",
+                                  "p_app_version": "authz-0098"})
+                check("0098 a stranger cannot report under demo's teacher context",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/report_web_vital",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_metric": "BOGUS",
+                                  "p_value": 2500.0,
+                                  "p_rating": "good",
+                                  "p_route": "/",
+                                  "p_app_version": "authz-0098"})
+                check("0098 invalid metric is rejected by the intake RPC",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/report_web_vital",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_metric": "LCP",
+                                  "p_value": 2500.0,
+                                  "p_rating": "bogus",
+                                  "p_route": "/",
+                                  "p_app_version": "authz-0098"})
+                check("0098 invalid rating is rejected by the intake RPC",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/report_web_vital",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_metric": "LCP",
+                                  "p_value": -1,
+                                  "p_rating": "good",
+                                  "p_route": "/",
+                                  "p_app_version": "authz-0098"})
+                check("0098 out-of-range value is rejected by the intake RPC",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/report_web_vital",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_metric": "CLS",
+                                  "p_value": 0.05,
+                                  "p_rating": "good",
+                                  "p_route": "/" + "x" * 400,
+                                  "p_app_version": "authz-0098"})
+                check("0098 owner reports a vital under his own context",
+                      s == 200 and isinstance(b, dict) and b.get("id"),
+                      f"got {s} {str(b)[:120]}")
+                wv_len = sql(ref, "select char_length(route) as n "
+                                  "from web_vitals "
+                                  "where app_version = 'authz-0098' "
+                                  f"and teacher_id = '{demo_teacher}'")
+                check("0098 server truncates stored route to 300 chars",
+                      wv_len and int(wv_len[0]["n"]) == 300, f"got {wv_len}")
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/web_vitals?select=id"
+                            "&app_version=eq.authz-0098",
+                            jwt=demo_jwt)
+                rows = b if isinstance(b, list) else []
+                check("0098 owner reads exactly his own context's vitals",
+                      s == 200 and len(rows) == 1, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "GET", "/rest/v1/web_vitals?select=id",
+                            jwt=asst_jwt)
+                check("0098 assistant reads no web vitals (owner-only RLS)",
+                      s == 200 and b == [], f"got {s} {str(b)[:80]}")
+                s, b = rest(url, anon, "GET", "/rest/v1/web_vitals?select=id")
+                check("0098 anon reads no web vitals (no grant)",
+                      s in (401, 403) or (s == 200 and b == []), f"got {s}")
+                s, b = rest(url, anon, "POST", "/rest/v1/web_vitals",
+                            jwt=demo_jwt,
+                            body={"teacher_id": demo_teacher,
+                                  "metric": "LCP",
+                                  "value": 1,
+                                  "rating": "good"})
+                check("0098 even the owner cannot insert vital rows directly (RPC only)",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                wv_priv = sql(ref, "select "
+                                   "has_function_privilege('anon', "
+                                   "'public.report_web_vital(uuid, text, "
+                                   "double precision, text, text, text)', "
+                                   "'EXECUTE') as anon_exec, "
+                                   "has_table_privilege('anon', "
+                                   "'public.web_vitals', 'SELECT') as anon_sel, "
+                                   "has_table_privilege('authenticated', "
+                                   "'public.web_vitals', 'SELECT') as auth_sel, "
+                                   "has_table_privilege('authenticated', "
+                                   "'public.web_vitals', 'INSERT') as auth_ins")
+                check("0098 grant shape: anon executes the intake RPC only",
+                      wv_priv and wv_priv[0]["anon_exec"] in (True, 1)
+                      and wv_priv[0]["anon_sel"] in (False, 0)
+                      and wv_priv[0]["auth_sel"] in (True, 1)
+                      and wv_priv[0]["auth_ins"] in (False, 0),
+                      f"got {wv_priv}")
+            finally:
+                sql(ref, "delete from web_vitals "
+                         "where app_version = 'authz-0098'")
+                left = sql(ref, "select count(*) as c from web_vitals "
+                                "where app_version = 'authz-0098'")
+                check("0098 fixtures cleaned",
+                      left and int(left[0]["c"]) == 0, f"got {left}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]

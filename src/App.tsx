@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './lib/AuthProvider'
 import { setErrorReporterTeacher } from './lib/errorReporter'
+import { setWebVitalsTeacher } from './lib/webVitals'
 import { useCurrentTeacher } from './hooks/useCurrentTeacher'
 import { registerRouteLoaders } from './lib/routePrefetch'
 import { ToastProvider } from './components/ui/Toast'
@@ -323,6 +324,7 @@ function ErrorReporterTeacherBridge() {
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : null
   useEffect(() => {
     setErrorReporterTeacher(teacherId)
+    setWebVitalsTeacher(teacherId)
   }, [teacherId])
   return null
 }

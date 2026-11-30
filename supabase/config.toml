@@ -1,0 +1,70 @@
+# ============================================================================
+# تطبيق المدرس — إعدادات مشروع Supabase (PR-08 / P-22 من خطة الأداء)
+# ----------------------------------------------------------------------------
+# كان المشروع بلا config.toml إطلاقاً: إعدادات الـAPI والـpooler وحدود
+# الصفوف تُركت لافتراضات المنصة غير الموثقة (التدقيق افترض حد PostgREST
+# ‏1000 صف «افتراضياً» بلا ما يثبته ملف). هذا الملف يثبّت المقصود:
+#
+# • [api] max_rows = 1000 — نفس الافتراض الذي بنت عليه الواجهة سلوكها
+#   (القوائم غير المُرقّمة تُقصّ عنده) لكنه الآن قرار مكتوب لا تخمين.
+# • [db.pooler] وضع transaction — اتصالات الخادم (Edge/pg_net/جدولة)
+#   تمر بالـpooler بوضع المعاملات لا الجلسات.
+# • [auth] يعكس القيم المتحقق منها حياً على مشروع الديمو 2026-11-29
+#   (حدود الإرسال/التحقق 30، تحديث التوكن 150) مع autoconfirm معطّلاً
+#   كما يجب أن يكون على الإنتاج (الديمو مفعّل بقرار بيئة تجريبية).
+#
+# ⚠️ هذا الملف يضبط بيئة التطوير المحلية (supabase start) ويوثّق المقصود
+# للإنتاج؛ تطبيق قيم الإنتاج الفعلية يتم عند بوابة تجميد فيز 2 عبر
+# إعدادات المشروع المستضاف — الملف لا يغيّر أي مشروع حي وحده.
+# ============================================================================
+
+project_id = "teacher-app"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.pooler]
+enabled = true
+port = 54329
+pool_mode = "transaction"
+default_pool_size = 20
+max_client_conn = 100
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+enable_signup = true
+enable_anonymous_sign_ins = false
+# الإنتاج: تأكيد البريد مفعّل (mailer_autoconfirm = false في إعدادات
+# المشروع المستضاف). الديمو وحدها مفعّلة التأكيد التلقائي بقرار بيئة.
+mailer_autoconfirm = false
+jwt_expiry = 3600
+
+[auth.rate_limit]
+email_sent = 30
+sms_sent = 30
+anonymous_users = 30
+token_refresh = 150
+sign_in_sign_ups = 30
+token_verifications = 30
+
+# دوال verify_jwt معطّل عليها بتصميمها الموثق في ترويساتها:
+# send-fcm/send-push (سرّ داخلي مشترك x-push-secret — المستدعي pg_net
+# بلا JWT مستخدم) وwhatsapp-webhook (المتصل Meta — بوابته توقيع/توكن
+# تحقق واتساب). باقي الدوال على الافتراض (verify_jwt = true).
+[functions.send-fcm]
+verify_jwt = false
+
+[functions.send-push]
+verify_jwt = false
+
+[functions.whatsapp-webhook]
+verify_jwt = false

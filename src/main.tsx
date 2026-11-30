@@ -24,6 +24,7 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ui/ErrorBoundary.tsx'
 import { installGlobalErrorHandlers } from './lib/errorReporter.ts'
+import { startWebVitals } from './lib/webVitals.ts'
 import { runVersionGuard } from './lib/versionGuard.ts'
 // التقاط beforeinstallprompt مبكراً لبطاقة التثبيت في الإعدادات (خطوة 11)
 import './lib/installPrompt'
@@ -31,6 +32,10 @@ import './lib/installPrompt'
 // قياس أخطاء الإنتاج الداخلي (مهمة 11 — فجوة 21): ملتقطا النافذة
 // العامان (خطأ غير مُعالج + وعد مرفوض) بجانب بلاغات حدّ الخطأ نفسه
 installGlobalErrorHandlers()
+
+// قياسات أداء الويب الحية (PR-08 — P-21): مراقبة LCP/CLS/INP/FCP/TTFB
+// وإبلاغ داخلي صامت بنفس فلسفة مُرسِل الأخطاء
+startWebVitals()
 
 // حارس النسخة (3A-903): شفاء ذاتي للنسخ المثبتة القديمة — يقارن ختم
 // بناء العميل بما يخدمه الخادم (version.json) ويعيد تحميلاً شافياً
