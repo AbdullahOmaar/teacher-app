@@ -112,6 +112,15 @@ abstract class SupabaseService {
       String table, Map<String, dynamic> values,
       {required Map<String, Object> filters,});
   Future<void> deleteRow(String table, {required Map<String, Object> filters});
+
+  /// حذف بفلاتر مساواة + شرط «العمود خالٍ» (IS NULL) — لإلغاء
+  /// الدعوة المعلّقة فقط (`cancelTeamInvite` في الويب:
+  /// `.is('user_id', null)`) — بلا قراءة مسبقة تتسابق مع الادعاء.
+  Future<void> deleteRowIsNull(
+    String table, {
+    required Map<String, Object> filters,
+    required String nullColumn,
+  });
   Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params);
   Future<List<Map<String, dynamic>>> rpcList(
       String name, Map<String, dynamic> params,);

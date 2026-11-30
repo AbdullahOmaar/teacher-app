@@ -33,6 +33,7 @@ import 'package:mister/features/portal/data/fake_portal_auth_service.dart';
 import 'package:mister/features/portal/data/fake_portal_repository.dart';
 import 'package:mister/features/profile/data/fake_handle_service.dart';
 import 'package:mister/features/profile/data/fake_profile_repository.dart';
+import 'package:mister/features/team/data/team_repository.dart';
 import 'package:mister/features/schedule/data/fake_schedule_repository.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/features/support/data/fake_support_repository.dart';
@@ -116,6 +117,9 @@ Future<void> bootstrap(AppFlavor flavor) async {
           teacherFeedbackRepositoryProvider
               .overrideWithValue(FakeTeacherFeedbackRepository()),
           enrolRepositoryProvider.overrideWithValue(FakeEnrolRepository()),
+          // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): عضو فعّال +
+          // دعوة معلّقة، حدّ 5.
+          teamRepositoryProvider.overrideWithValue(FakeTeamRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

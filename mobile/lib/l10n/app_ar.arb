@@ -613,9 +613,9 @@
   "exams_api_status_draft": "مسودة — غير منشور",
   "exams_api_status_published": "منشور — الطلاب يقدروا يدخلوا",
   "exams_api_status_closed": "مغلق — لا دخول جديد",
-  "exams_api_error_max_attempts": "حد المحاولات لازم يكون 1 على الأقل",
-  "exams_api_error_duration": "مدة الامتحان لازم تكون أكبر من صفر — أو سيبها فاضية لامتحان بلا مؤقّت",
-  "exams_api_error_window_order": "نهاية نافذة الإتاحة لازم تكون بعد بدايتها",
+  "exams_api_error_max_attempts": "عدد المحاولات لا يقل عن محاولة واحدة",
+  "exams_api_error_duration": "مدة الامتحان يجب أن تكون أكبر من صفر",
+  "exams_api_error_window_order": "وقت النهاية يجب أن يكون بعد وقت البداية",
   "exams_api_error_delete": "حصلت مشكلة أثناء الحذف",
   "exams_api_err_invalid_title": "رابط الامتحان غير صالح",
   "exams_api_err_invalid_hint": "الرابط ده منتهي أو ملغي. اطلب من المدرس رابط الامتحان الجديد.",
@@ -1415,7 +1415,20 @@
   "portal_page_notif_empty": "لسه مفيش تنبيهات — أول ما المدرس يسجّل وصول الطالب أو انصرافه من حصة هيظهر هنا.",
   "portal_page_notif_session_line": "{date} · الساعة {time}",
   "portal_page_notif_invoice_line": "فاتورة {period} · الإجمالي {total} · الباقي {balance}",
-  "@portal_page_notif_invoice_line": {"description": "مصدر الويب: portal.pageNotifInvoiceLine", "placeholders": {"period": {"type": "String"}, "total": {"type": "String"}, "balance": {"type": "String"}}},
+  "@portal_page_notif_invoice_line": {
+    "description": "مصدر الويب: portal.pageNotifInvoiceLine",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
   "portal_page_notif_unread_aria": "غير مقروء",
   "portal_page_notif_mark_read_error_toast": "حصلت مشكلة في تعليم الإشعارات — حاول تاني",
   "portal_page_notif_marking": "بنعلّم…",
@@ -1471,11 +1484,17 @@
   "portal_api_notif_arrived": "وصل",
   "portal_api_notif_left": "غادر",
   "portal_api_notif_absence": "غاب",
-  "@portal_api_notif_absence": {"description": "مصدر الويب: portal.apiNotifAbsence"},
+  "@portal_api_notif_absence": {
+    "description": "مصدر الويب: portal.apiNotifAbsence"
+  },
   "portal_api_notif_fallback": "تنبيه",
-  "@portal_api_notif_fallback": {"description": "مصدر الويب: portal.apiNotifFallback"},
+  "@portal_api_notif_fallback": {
+    "description": "مصدر الويب: portal.apiNotifFallback"
+  },
   "portal_api_notif_invoice": "فاتورة جديدة",
-  "@portal_api_notif_invoice": {"description": "مصدر الويب: portal.apiNotifInvoice"},
+  "@portal_api_notif_invoice": {
+    "description": "مصدر الويب: portal.apiNotifInvoice"
+  },
   "portal_api_att_present": "حاضر",
   "portal_api_att_absent": "غائب",
   "portal_api_att_late": "متأخر",
@@ -2292,9 +2311,6 @@
   "portal_proof_error_too_large": "حجم الصورة أكبر من المسموح (5 ميجا)",
   "portal_proof_error_upload_failed": "تعذّر رفع الصورة — حاول مرة أخرى",
   "portal_proof_error_generic": "تعذّر إرسال الإثبات — حاول مرة أخرى",
-  "exams_api_error_max_attempts": "عدد المحاولات لا يقل عن محاولة واحدة",
-  "exams_api_error_duration": "مدة الامتحان يجب أن تكون أكبر من صفر",
-  "exams_api_error_window_order": "وقت النهاية يجب أن يكون بعد وقت البداية",
   "exam_error_invalid": "رابط الامتحان غير صالح أو منتهي",
   "exam_error_not_published": "الامتحان لم يُنشر بعد",
   "exam_error_not_started": "الامتحان لم يبدأ بعد",
@@ -2313,7 +2329,9 @@
   "portal_login_username_guardian_placeholder": "01xxxxxxxxx",
   "portal_login_username_code": "رقم الموبايل أو كود الطالب",
   "portal_login_username_code_placeholder": "01xxxxxxxxx أو الكود اللي في ملفك عند المدرس",
-  "@portal_login_username_code_placeholder": {"description": "مصدر الويب: studentPortal.loginUsernamePlaceholder"},
+  "@portal_login_username_code_placeholder": {
+    "description": "مصدر الويب: studentPortal.loginUsernamePlaceholder"
+  },
   "portal_login_password": "كلمة السر",
   "portal_login_submit": "دخول",
   "portal_login_logging_in": "بندخل…",
@@ -2324,7 +2342,14 @@
   "portal_claim_saving": "بنعيّن…",
   "portal_claim_done_title": "تمام!",
   "portal_claim_done": "اسم الدخول بتاعك {username} — احفظه مع كلمة السر اللي اخترتها للدخول الجاي.",
-  "@portal_claim_done": {"description": "مصدر الويب: portal.claimDone", "placeholders": {"username": {"type": "String"}}},
+  "@portal_claim_done": {
+    "description": "مصدر الويب: portal.claimDone",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "portal_claim_link_done": "والرابط اللي فتحت بيه اتقفل خلاص — دخولك الجاي من هنا باسم الدخول وكلمة السر.",
   "portal_claim_link_still_valid": "والرابط اللي فتحت بيه لسه شغال — دخولك الجاي من هنا باسم الدخول وكلمة السر.",
   "portal_claim_login_name_hint_guardian": "اسم الدخول بتاعك: رقم موبايلك اللي المدرس سجّله لك — هو اللي هتكتبه مع كلمة السر في الدخول الجاي.",
@@ -4727,13 +4752,13 @@
     "description": "مصدر الويب: exams.apiStatusClosed"
   },
   "@exams_api_error_max_attempts": {
-    "description": "مصدر الويب: exams.apiErrorMaxAttempts"
+    "description": "F2-T5a — مصدر الويب: exams.apiErrorMaxAttempts"
   },
   "@exams_api_error_duration": {
-    "description": "مصدر الويب: exams.apiErrorDuration"
+    "description": "F2-T5a — مصدر الويب: exams.apiErrorDuration"
   },
   "@exams_api_error_window_order": {
-    "description": "مصدر الويب: exams.apiErrorWindowOrder"
+    "description": "F2-T5a — مصدر الويب: exams.apiErrorWindowOrder"
   },
   "@exams_api_error_delete": {
     "description": "مصدر الويب: exams.apiErrorDelete"
@@ -11361,15 +11386,6 @@
   "@portal_proof_error_generic": {
     "description": "F2-T5a — خطأ إثبات عام (proofErrorMessage)"
   },
-  "@exams_api_error_max_attempts": {
-    "description": "F2-T5a — مصدر الويب: exams.apiErrorMaxAttempts"
-  },
-  "@exams_api_error_duration": {
-    "description": "F2-T5a — مصدر الويب: exams.apiErrorDuration"
-  },
-  "@exams_api_error_window_order": {
-    "description": "F2-T5a — مصدر الويب: exams.apiErrorWindowOrder"
-  },
   "@exam_error_invalid": {
     "description": "F2-T5a — رابط امتحان غير صالح/منتهٍ (examErrorInfo)"
   },
@@ -11407,559 +11423,1328 @@
     "description": "F2-T5a — خطأ امتحان عام (examErrorInfo)"
   },
   "assistant_title": "المساعد الذكي",
-  "@assistant_title": {"description": "مصدر الويب: assistant.title"},
+  "@assistant_title": {
+    "description": "مصدر الويب: assistant.title"
+  },
   "assistant_intro": "اسأل عن بيانات سنترك أو اطلب إجراءً — القراءات بتتنفذ فوراً، وأي كتابة بتتعرض عليك الأول ومش بتتنفذ إلا بعد تأكيدك.",
-  "@assistant_intro": {"description": "مصدر الويب: assistant.intro"},
+  "@assistant_intro": {
+    "description": "مصدر الويب: assistant.intro"
+  },
   "assistant_empty_state": "جرّب: «مين عليه متأخرات؟» أو «مين غاب كتير؟» أو «حصّلت كام من أول الشهر؟» — أو اطلب إضافة طالب أو تعليم واجب أو توليد حصص شهر.",
-  "@assistant_empty_state": {"description": "مصدر الويب: assistant.emptyState"},
+  "@assistant_empty_state": {
+    "description": "مصدر الويب: assistant.emptyState"
+  },
   "assistant_input_placeholder": "اكتب طلبك هنا…",
-  "@assistant_input_placeholder": {"description": "مصدر الويب: assistant.inputPlaceholder"},
+  "@assistant_input_placeholder": {
+    "description": "مصدر الويب: assistant.inputPlaceholder"
+  },
   "assistant_send": "إرسال",
-  "@assistant_send": {"description": "مصدر الويب: assistant.send"},
+  "@assistant_send": {
+    "description": "مصدر الويب: assistant.send"
+  },
   "assistant_sending": "جارٍ الشغل…",
-  "@assistant_sending": {"description": "مصدر الويب: assistant.sending"},
+  "@assistant_sending": {
+    "description": "مصدر الويب: assistant.sending"
+  },
   "assistant_stop": "إيقاف",
-  "@assistant_stop": {"description": "مصدر الويب: assistant.stop"},
+  "@assistant_stop": {
+    "description": "مصدر الويب: assistant.stop"
+  },
   "assistant_stopped_msg": "اتوقف — مفيش حاجة اتنفذت.",
-  "@assistant_stopped_msg": {"description": "مصدر الويب: assistant.stoppedMsg"},
+  "@assistant_stopped_msg": {
+    "description": "مصدر الويب: assistant.stoppedMsg"
+  },
   "assistant_you_label": "أنت",
-  "@assistant_you_label": {"description": "مصدر الويب: assistant.youLabel"},
+  "@assistant_you_label": {
+    "description": "مصدر الويب: assistant.youLabel"
+  },
   "assistant_assistant_label": "المساعد",
-  "@assistant_assistant_label": {"description": "مصدر الويب: assistant.assistantLabel"},
+  "@assistant_assistant_label": {
+    "description": "مصدر الويب: assistant.assistantLabel"
+  },
   "assistant_disabled_title": "المساعد مطفأ حالياً",
-  "@assistant_disabled_title": {"description": "مصدر الويب: assistant.disabledTitle"},
+  "@assistant_disabled_title": {
+    "description": "مصدر الويب: assistant.disabledTitle"
+  },
   "assistant_disabled_body": "المساعد الذكي لسه مش مفعّل من المنصة للسنتر ده. أول ما يتفعّل هتقدر تسأله وتنفّذ من هنا.",
-  "@assistant_disabled_body": {"description": "مصدر الويب: assistant.disabledBody"},
+  "@assistant_disabled_body": {
+    "description": "مصدر الويب: assistant.disabledBody"
+  },
   "assistant_no_key_title": "لسه ما أضفتش مفتاح مزوّد",
-  "@assistant_no_key_title": {"description": "مصدر الويب: assistant.noKeyTitle"},
+  "@assistant_no_key_title": {
+    "description": "مصدر الويب: assistant.noKeyTitle"
+  },
   "assistant_no_key_body": "المساعد بيشتغل بمفتاح مزوّد ذكاء — مفتاحك أنت من الإعدادات، أو مفتاح المنصة لما يتفعّل للسنتر ده. أضف مفتاحك وهيشتغل على طول.",
-  "@assistant_no_key_body": {"description": "مصدر الويب: assistant.noKeyBody"},
+  "@assistant_no_key_body": {
+    "description": "مصدر الويب: assistant.noKeyBody"
+  },
   "assistant_no_key_cta": "أضف مفتاحك من الإعدادات",
-  "@assistant_no_key_cta": {"description": "مصدر الويب: assistant.noKeyCta"},
+  "@assistant_no_key_cta": {
+    "description": "مصدر الويب: assistant.noKeyCta"
+  },
   "assistant_loading_status": "جارٍ التحقق من حالة المساعد…",
-  "@assistant_loading_status": {"description": "مصدر الويب: assistant.loadingStatus"},
+  "@assistant_loading_status": {
+    "description": "مصدر الويب: assistant.loadingStatus"
+  },
   "assistant_quick_title": "إجراءات سريعة",
-  "@assistant_quick_title": {"description": "مصدر الويب: assistant.quickTitle"},
+  "@assistant_quick_title": {
+    "description": "مصدر الويب: assistant.quickTitle"
+  },
   "assistant_suggestions_title": "جرّب تسأل المساعد",
-  "@assistant_suggestions_title": {"description": "مصدر الويب: assistant.suggestionsTitle"},
+  "@assistant_suggestions_title": {
+    "description": "مصدر الويب: assistant.suggestionsTitle"
+  },
   "assistant_quick_unpaid": "المتأخرات",
-  "@assistant_quick_unpaid": {"description": "مصدر الويب: assistant.quickUnpaid"},
+  "@assistant_quick_unpaid": {
+    "description": "مصدر الويب: assistant.quickUnpaid"
+  },
   "assistant_quick_unpaid_text": "مين عليه متأخرات؟",
-  "@assistant_quick_unpaid_text": {"description": "مصدر الويب: assistant.quickUnpaidText"},
+  "@assistant_quick_unpaid_text": {
+    "description": "مصدر الويب: assistant.quickUnpaidText"
+  },
   "assistant_quick_absence": "الغياب المتكرر",
-  "@assistant_quick_absence": {"description": "مصدر الويب: assistant.quickAbsence"},
+  "@assistant_quick_absence": {
+    "description": "مصدر الويب: assistant.quickAbsence"
+  },
   "assistant_quick_absence_text": "مين غاب كتير؟",
-  "@assistant_quick_absence_text": {"description": "مصدر الويب: assistant.quickAbsenceText"},
+  "@assistant_quick_absence_text": {
+    "description": "مصدر الويب: assistant.quickAbsenceText"
+  },
   "assistant_quick_collection": "تحصيل الشهر",
-  "@assistant_quick_collection": {"description": "مصدر الويب: assistant.quickCollection"},
+  "@assistant_quick_collection": {
+    "description": "مصدر الويب: assistant.quickCollection"
+  },
   "assistant_quick_collection_text": "حصّلت كام الشهر ده؟",
-  "@assistant_quick_collection_text": {"description": "مصدر الويب: assistant.quickCollectionText"},
+  "@assistant_quick_collection_text": {
+    "description": "مصدر الويب: assistant.quickCollectionText"
+  },
   "assistant_quick_homework": "واجب مجموعة",
-  "@assistant_quick_homework": {"description": "مصدر الويب: assistant.quickHomework"},
+  "@assistant_quick_homework": {
+    "description": "مصدر الويب: assistant.quickHomework"
+  },
   "assistant_quick_homework_text": "واجب {name}",
-  "@assistant_quick_homework_text": {"description": "مصدر الويب: assistant.quickHomeworkText", "placeholders": {"name": {"type": "String"}}},
+  "@assistant_quick_homework_text": {
+    "description": "مصدر الويب: assistant.quickHomeworkText",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_quick_sessions": "حصص مجموعة",
-  "@assistant_quick_sessions": {"description": "مصدر الويب: assistant.quickSessions"},
+  "@assistant_quick_sessions": {
+    "description": "مصدر الويب: assistant.quickSessions"
+  },
   "assistant_quick_sessions_text": "حصص {name} الشهر ده",
-  "@assistant_quick_sessions_text": {"description": "مصدر الويب: assistant.quickSessionsText", "placeholders": {"name": {"type": "String"}}},
+  "@assistant_quick_sessions_text": {
+    "description": "مصدر الويب: assistant.quickSessionsText",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_quick_generate": "توليد حصص",
-  "@assistant_quick_generate": {"description": "مصدر الويب: assistant.quickGenerate"},
+  "@assistant_quick_generate": {
+    "description": "مصدر الويب: assistant.quickGenerate"
+  },
   "assistant_quick_generate_text": "ولّد حصص {name} الشهر ده",
-  "@assistant_quick_generate_text": {"description": "مصدر الويب: assistant.quickGenerateText", "placeholders": {"name": {"type": "String"}}},
+  "@assistant_quick_generate_text": {
+    "description": "مصدر الويب: assistant.quickGenerateText",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_quick_add_student": "إضافة طالب",
-  "@assistant_quick_add_student": {"description": "مصدر الويب: assistant.quickAddStudent"},
+  "@assistant_quick_add_student": {
+    "description": "مصدر الويب: assistant.quickAddStudent"
+  },
   "assistant_quick_add_student_prefix": "أضف طالب ",
-  "@assistant_quick_add_student_prefix": {"description": "مصدر الويب: assistant.quickAddStudentPrefix"},
+  "@assistant_quick_add_student_prefix": {
+    "description": "مصدر الويب: assistant.quickAddStudentPrefix"
+  },
   "assistant_quick_pick_group": "اختار المجموعة:",
-  "@assistant_quick_pick_group": {"description": "مصدر الويب: assistant.quickPickGroup"},
+  "@assistant_quick_pick_group": {
+    "description": "مصدر الويب: assistant.quickPickGroup"
+  },
   "assistant_quick_no_groups": "لسه مفيش مجموعات مسجلة.",
-  "@assistant_quick_no_groups": {"description": "مصدر الويب: assistant.quickNoGroups"},
+  "@assistant_quick_no_groups": {
+    "description": "مصدر الويب: assistant.quickNoGroups"
+  },
   "assistant_ai_usage_line": "رسائل الذكاء هذا الشهر: {used} من {limit}",
-  "@assistant_ai_usage_line": {"description": "مصدر الويب: assistant.aiUsageLine", "placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}},
+  "@assistant_ai_usage_line": {
+    "description": "مصدر الويب: assistant.aiUsageLine",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_ai_usage_unlimited": "رسائل الذكاء هذا الشهر: {used} (بلا حد)",
-  "@assistant_ai_usage_unlimited": {"description": "مصدر الويب: assistant.aiUsageUnlimited", "placeholders": {"used": {"type": "int"}}},
+  "@assistant_ai_usage_unlimited": {
+    "description": "مصدر الويب: assistant.aiUsageUnlimited",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_ai_usage_at_limit": "وصلت لحد رسائل الذكاء الشهر ده.",
-  "@assistant_ai_usage_at_limit": {"description": "مصدر الويب: assistant.aiUsageAtLimit"},
+  "@assistant_ai_usage_at_limit": {
+    "description": "مصدر الويب: assistant.aiUsageAtLimit"
+  },
   "assistant_matrix_title": "صلاحيات المساعد — المعلنة",
-  "@assistant_matrix_title": {"description": "مصدر الويب: assistant.matrixTitle"},
+  "@assistant_matrix_title": {
+    "description": "مصدر الويب: assistant.matrixTitle"
+  },
   "assistant_matrix_intro": "المساعد بيشتغل على بيانات سنترك بس، وكل حاجة بيعملها منشورة هنا: اللي بيقراه، واللي بينفذه لوحده، واللي لازم تأكيدك قبله.",
-  "@assistant_matrix_intro": {"description": "مصدر الويب: assistant.matrixIntro"},
+  "@assistant_matrix_intro": {
+    "description": "مصدر الويب: assistant.matrixIntro"
+  },
   "assistant_matrix_reads": "يقرأ",
-  "@assistant_matrix_reads": {"description": "مصدر الويب: assistant.matrixReads"},
+  "@assistant_matrix_reads": {
+    "description": "مصدر الويب: assistant.matrixReads"
+  },
   "assistant_matrix_direct": "ينفّذ لوحده",
-  "@assistant_matrix_direct": {"description": "مصدر الويب: assistant.matrixDirect"},
+  "@assistant_matrix_direct": {
+    "description": "مصدر الويب: assistant.matrixDirect"
+  },
   "assistant_matrix_direct_note": "القراءات الخمس أعلاه تُنفَّذ مباشرة وتُجاب فوراً — بلا تأكيد.",
-  "@assistant_matrix_direct_note": {"description": "مصدر الويب: assistant.matrixDirectNote"},
+  "@assistant_matrix_direct_note": {
+    "description": "مصدر الويب: assistant.matrixDirectNote"
+  },
   "assistant_matrix_confirm": "يحتاج تأكيدك",
-  "@assistant_matrix_confirm": {"description": "مصدر الويب: assistant.matrixConfirm"},
+  "@assistant_matrix_confirm": {
+    "description": "مصدر الويب: assistant.matrixConfirm"
+  },
   "assistant_matrix_empty": "لسه مفيش صلاحيات منشورة.",
-  "@assistant_matrix_empty": {"description": "مصدر الويب: assistant.matrixEmpty"},
+  "@assistant_matrix_empty": {
+    "description": "مصدر الويب: assistant.matrixEmpty"
+  },
   "assistant_read_unpaid_title": "المتأخرات الحالية",
-  "@assistant_read_unpaid_title": {"description": "مصدر الويب: assistant.readUnpaidTitle"},
+  "@assistant_read_unpaid_title": {
+    "description": "مصدر الويب: assistant.readUnpaidTitle"
+  },
   "assistant_read_unpaid_total": "الإجمالي: {amount} — على {count} طالب",
-  "@assistant_read_unpaid_total": {"description": "مصدر الويب: assistant.readUnpaidTotal", "placeholders": {"amount": {"type": "String"}, "count": {"type": "int"}}},
+  "@assistant_read_unpaid_total": {
+    "description": "مصدر الويب: assistant.readUnpaidTotal",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_unpaid_line": "{name}: {amount}",
-  "@assistant_read_unpaid_line": {"description": "مصدر الويب: assistant.readUnpaidLine", "placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "@assistant_read_unpaid_line": {
+    "description": "مصدر الويب: assistant.readUnpaidLine",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_unpaid_overdue": " (منها متأخرة {amount})",
-  "@assistant_read_unpaid_overdue": {"description": "مصدر الويب: assistant.readUnpaidOverdue", "placeholders": {"amount": {"type": "String"}}},
+  "@assistant_read_unpaid_overdue": {
+    "description": "مصدر الويب: assistant.readUnpaidOverdue",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_absence_title": "الغياب المتكرر",
-  "@assistant_read_absence_title": {"description": "مصدر الويب: assistant.readAbsenceTitle"},
+  "@assistant_read_absence_title": {
+    "description": "مصدر الويب: assistant.readAbsenceTitle"
+  },
   "assistant_read_absence_total": "إجمالي الغياب: {count} مرة",
-  "@assistant_read_absence_total": {"description": "مصدر الويب: assistant.readAbsenceTotal", "placeholders": {"count": {"type": "int"}}},
+  "@assistant_read_absence_total": {
+    "description": "مصدر الويب: assistant.readAbsenceTotal",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_absence_line": "{name}: غاب {count} مرة",
-  "@assistant_read_absence_line": {"description": "مصدر الويب: assistant.readAbsenceLine", "placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}},
+  "@assistant_read_absence_line": {
+    "description": "مصدر الويب: assistant.readAbsenceLine",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_absence_empty": "مفيش طالب عدّى حد الغياب.",
-  "@assistant_read_absence_empty": {"description": "مصدر الويب: assistant.readAbsenceEmpty"},
+  "@assistant_read_absence_empty": {
+    "description": "مصدر الويب: assistant.readAbsenceEmpty"
+  },
   "assistant_read_collection_title": "التحصيل في الفترة",
-  "@assistant_read_collection_title": {"description": "مصدر الويب: assistant.readCollectionTitle"},
+  "@assistant_read_collection_title": {
+    "description": "مصدر الويب: assistant.readCollectionTitle"
+  },
   "assistant_read_collection_total": "الإجمالي: {amount} من {count} دفعة",
-  "@assistant_read_collection_total": {"description": "مصدر الويب: assistant.readCollectionTotal", "placeholders": {"amount": {"type": "String"}, "count": {"type": "int"}}},
+  "@assistant_read_collection_total": {
+    "description": "مصدر الويب: assistant.readCollectionTotal",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_collection_method": "{method}: {amount}",
-  "@assistant_read_collection_method": {"description": "مصدر الويب: assistant.readCollectionMethod", "placeholders": {"method": {"type": "String"}, "amount": {"type": "String"}}},
+  "@assistant_read_collection_method": {
+    "description": "مصدر الويب: assistant.readCollectionMethod",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_homework_title": "واجب آخر حصة ({date})",
-  "@assistant_read_homework_title": {"description": "مصدر الويب: assistant.readHomeworkTitle", "placeholders": {"date": {"type": "String"}}},
+  "@assistant_read_homework_title": {
+    "description": "مصدر الويب: assistant.readHomeworkTitle",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_homework_summary": "حضر {attended} — سلّم {submitted} — لسه {pending}",
-  "@assistant_read_homework_summary": {"description": "مصدر الويب: assistant.readHomeworkSummary", "placeholders": {"attended": {"type": "int"}, "submitted": {"type": "int"}, "pending": {"type": "int"}}},
+  "@assistant_read_homework_summary": {
+    "description": "مصدر الويب: assistant.readHomeworkSummary",
+    "placeholders": {
+      "attended": {
+        "type": "int"
+      },
+      "submitted": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_homework_pending": "لسه ما سلّمش: {names}",
-  "@assistant_read_homework_pending": {"description": "مصدر الويب: assistant.readHomeworkPending", "placeholders": {"names": {"type": "String"}}},
+  "@assistant_read_homework_pending": {
+    "description": "مصدر الويب: assistant.readHomeworkPending",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_homework_no_session": "المجموعة دي لسه ما عندهاش حصص.",
-  "@assistant_read_homework_no_session": {"description": "مصدر الويب: assistant.readHomeworkNoSession"},
+  "@assistant_read_homework_no_session": {
+    "description": "مصدر الويب: assistant.readHomeworkNoSession"
+  },
   "assistant_read_sessions_title": "حصص {month}",
-  "@assistant_read_sessions_title": {"description": "مصدر الويب: assistant.readSessionsTitle", "placeholders": {"month": {"type": "String"}}},
+  "@assistant_read_sessions_title": {
+    "description": "مصدر الويب: assistant.readSessionsTitle",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_read_sessions_count": "عدد الحصص: {count}",
-  "@assistant_read_sessions_count": {"description": "مصدر الويب: assistant.readSessionsCount", "placeholders": {"count": {"type": "int"}}},
+  "@assistant_read_sessions_count": {
+    "description": "مصدر الويب: assistant.readSessionsCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_read_sessions_line": "{date} — {time}",
-  "@assistant_read_sessions_line": {"description": "مصدر الويب: assistant.readSessionsLine", "placeholders": {"date": {"type": "String"}, "time": {"type": "String"}}},
+  "@assistant_read_sessions_line": {
+    "description": "مصدر الويب: assistant.readSessionsLine",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_method_cash": "كاش",
-  "@assistant_method_cash": {"description": "مصدر الويب: assistant.methodCash"},
+  "@assistant_method_cash": {
+    "description": "مصدر الويب: assistant.methodCash"
+  },
   "assistant_method_instapay": "إنستاباي",
-  "@assistant_method_instapay": {"description": "مصدر الويب: assistant.methodInstapay"},
+  "@assistant_method_instapay": {
+    "description": "مصدر الويب: assistant.methodInstapay"
+  },
   "assistant_method_wallet": "محفظة",
-  "@assistant_method_wallet": {"description": "مصدر الويب: assistant.methodWallet"},
+  "@assistant_method_wallet": {
+    "description": "مصدر الويب: assistant.methodWallet"
+  },
   "assistant_method_card": "كارت",
-  "@assistant_method_card": {"description": "مصدر الويب: assistant.methodCard"},
+  "@assistant_method_card": {
+    "description": "مصدر الويب: assistant.methodCard"
+  },
   "assistant_method_other": "أخرى",
-  "@assistant_method_other": {"description": "مصدر الويب: assistant.methodOther"},
+  "@assistant_method_other": {
+    "description": "مصدر الويب: assistant.methodOther"
+  },
   "assistant_proposal_title": "إجراء مقترح — مش هيتنفذ إلا بتأكيدك",
-  "@assistant_proposal_title": {"description": "مصدر الويب: assistant.proposalTitle"},
+  "@assistant_proposal_title": {
+    "description": "مصدر الويب: assistant.proposalTitle"
+  },
   "assistant_proposal_add_student": "إضافة طالب جديد للسنتر",
-  "@assistant_proposal_add_student": {"description": "مصدر الويب: assistant.proposalAddStudent"},
+  "@assistant_proposal_add_student": {
+    "description": "مصدر الويب: assistant.proposalAddStudent"
+  },
   "assistant_proposal_set_homework_done": "تعليم الواجب: «تم التسليم»",
-  "@assistant_proposal_set_homework_done": {"description": "مصدر الويب: assistant.proposalSetHomeworkDone"},
+  "@assistant_proposal_set_homework_done": {
+    "description": "مصدر الويب: assistant.proposalSetHomeworkDone"
+  },
   "assistant_proposal_set_homework_missing": "تعليم الواجب: «لم يُسلَّم»",
-  "@assistant_proposal_set_homework_missing": {"description": "مصدر الويب: assistant.proposalSetHomeworkMissing"},
+  "@assistant_proposal_set_homework_missing": {
+    "description": "مصدر الويب: assistant.proposalSetHomeworkMissing"
+  },
   "assistant_proposal_generate_sessions": "توليد حصص شهر {month}",
-  "@assistant_proposal_generate_sessions": {"description": "مصدر الويب: assistant.proposalGenerateSessions", "placeholders": {"month": {"type": "String"}}},
+  "@assistant_proposal_generate_sessions": {
+    "description": "مصدر الويب: assistant.proposalGenerateSessions",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_field_name": "الاسم",
-  "@assistant_field_name": {"description": "مصدر الويب: assistant.fieldName"},
+  "@assistant_field_name": {
+    "description": "مصدر الويب: assistant.fieldName"
+  },
   "assistant_field_group": "المجموعة",
-  "@assistant_field_group": {"description": "مصدر الويب: assistant.fieldGroup"},
+  "@assistant_field_group": {
+    "description": "مصدر الويب: assistant.fieldGroup"
+  },
   "assistant_field_phone": "الموبايل",
-  "@assistant_field_phone": {"description": "مصدر الويب: assistant.fieldPhone"},
+  "@assistant_field_phone": {
+    "description": "مصدر الويب: assistant.fieldPhone"
+  },
   "assistant_field_grade": "الصف",
-  "@assistant_field_grade": {"description": "مصدر الويب: assistant.fieldGrade"},
+  "@assistant_field_grade": {
+    "description": "مصدر الويب: assistant.fieldGrade"
+  },
   "assistant_field_student": "الطالب",
-  "@assistant_field_student": {"description": "مصدر الويب: assistant.fieldStudent"},
+  "@assistant_field_student": {
+    "description": "مصدر الويب: assistant.fieldStudent"
+  },
   "assistant_field_session": "الحصة",
-  "@assistant_field_session": {"description": "مصدر الويب: assistant.fieldSession"},
+  "@assistant_field_session": {
+    "description": "مصدر الويب: assistant.fieldSession"
+  },
   "assistant_field_month": "الشهر",
-  "@assistant_field_month": {"description": "مصدر الويب: assistant.fieldMonth"},
+  "@assistant_field_month": {
+    "description": "مصدر الويب: assistant.fieldMonth"
+  },
   "assistant_confirm": "تأكيد التنفيذ",
-  "@assistant_confirm": {"description": "مصدر الويب: assistant.confirm"},
+  "@assistant_confirm": {
+    "description": "مصدر الويب: assistant.confirm"
+  },
   "assistant_confirming": "جارٍ التنفيذ…",
-  "@assistant_confirming": {"description": "مصدر الويب: assistant.confirming"},
+  "@assistant_confirming": {
+    "description": "مصدر الويب: assistant.confirming"
+  },
   "assistant_cancel": "إلغاء",
-  "@assistant_cancel": {"description": "مصدر الويب: assistant.cancel"},
+  "@assistant_cancel": {
+    "description": "مصدر الويب: assistant.cancel"
+  },
   "assistant_executed_msg": "اتنفذ بنجاح.",
-  "@assistant_executed_msg": {"description": "مصدر الويب: assistant.executedMsg"},
+  "@assistant_executed_msg": {
+    "description": "مصدر الويب: assistant.executedMsg"
+  },
   "assistant_executed_created": "اتنفذ — اتعمل {count} حصة جديدة.",
-  "@assistant_executed_created": {"description": "مصدر الويب: assistant.executedCreated", "placeholders": {"count": {"type": "int"}}},
+  "@assistant_executed_created": {
+    "description": "مصدر الويب: assistant.executedCreated",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "assistant_cancelled_msg": "اتلغى الاقتراح — مفيش حاجة اتنفذت.",
-  "@assistant_cancelled_msg": {"description": "مصدر الويب: assistant.cancelledMsg"},
+  "@assistant_cancelled_msg": {
+    "description": "مصدر الويب: assistant.cancelledMsg"
+  },
   "assistant_failed_msg": "التنفيذ ما كملش — الاقتراح اتقفل، اطلب من جديد.",
-  "@assistant_failed_msg": {"description": "مصدر الويب: assistant.failedMsg"},
+  "@assistant_failed_msg": {
+    "description": "مصدر الويب: assistant.failedMsg"
+  },
   "assistant_proposal_expires": "الاقتراح صالح لحد {time}",
-  "@assistant_proposal_expires": {"description": "مصدر الويب: assistant.proposalExpires", "placeholders": {"time": {"type": "String"}}},
+  "@assistant_proposal_expires": {
+    "description": "مصدر الويب: assistant.proposalExpires",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_err_session_cta": "تسجيل الدخول من جديد",
-  "@assistant_err_session_cta": {"description": "مصدر الويب: assistant.errSessionCta"},
+  "@assistant_err_session_cta": {
+    "description": "مصدر الويب: assistant.errSessionCta"
+  },
   "assistant_err_network": "تعذّر الوصول للخادم — تحقّق من الاتصال وحاول تاني.",
-  "@assistant_err_network": {"description": "مصدر الويب: assistant.errNetwork"},
+  "@assistant_err_network": {
+    "description": "مصدر الويب: assistant.errNetwork"
+  },
   "assistant_key_title": "مفتاح مزوّد الذكاء (BYOK)",
-  "@assistant_key_title": {"description": "مصدر الويب: assistant.keyTitle"},
+  "@assistant_key_title": {
+    "description": "مصدر الويب: assistant.keyTitle"
+  },
   "assistant_key_intro": "المساعد الذكي بيشتغل بمفتاحك أنت عند مزوّد الذكاء اللي تختاره — على حسابك أنت. المفتاح بيتحفظ مشفّراً على الخادم ومش بيظهر تاني أبداً بعد الحفظ. (مفتاح المنصة المركزي بديل قادم — تفعيله بقرار المنصة.)",
-  "@assistant_key_intro": {"description": "مصدر الويب: assistant.keyIntro"},
+  "@assistant_key_intro": {
+    "description": "مصدر الويب: assistant.keyIntro"
+  },
   "assistant_key_status_label": "الحالة",
-  "@assistant_key_status_label": {"description": "مصدر الويب: assistant.keyStatusLabel"},
+  "@assistant_key_status_label": {
+    "description": "مصدر الويب: assistant.keyStatusLabel"
+  },
   "assistant_key_status_set": "محفوظ — المساعد يقدر يشتغل بمفتاحك",
-  "@assistant_key_status_set": {"description": "مصدر الويب: assistant.keyStatusSet"},
+  "@assistant_key_status_set": {
+    "description": "مصدر الويب: assistant.keyStatusSet"
+  },
   "assistant_key_status_unset": "مش محفوظ — المساعد واقف لحد ما تضيف مفتاح",
-  "@assistant_key_status_unset": {"description": "مصدر الويب: assistant.keyStatusUnset"},
+  "@assistant_key_status_unset": {
+    "description": "مصدر الويب: assistant.keyStatusUnset"
+  },
   "assistant_key_saved_at": "اتحفظ بتاريخ {date}",
-  "@assistant_key_saved_at": {"description": "مصدر الويب: assistant.keySavedAt", "placeholders": {"date": {"type": "String"}}},
+  "@assistant_key_saved_at": {
+    "description": "مصدر الويب: assistant.keySavedAt",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_key_provider_label": "المزوّد",
-  "@assistant_key_provider_label": {"description": "مصدر الويب: assistant.keyProviderLabel"},
+  "@assistant_key_provider_label": {
+    "description": "مصدر الويب: assistant.keyProviderLabel"
+  },
   "assistant_key_provider_openai": "OpenAI",
-  "@assistant_key_provider_openai": {"description": "مصدر الويب: assistant.keyProviderOpenai"},
+  "@assistant_key_provider_openai": {
+    "description": "مصدر الويب: assistant.keyProviderOpenai"
+  },
   "assistant_key_provider_anthropic": "Anthropic (Claude)",
-  "@assistant_key_provider_anthropic": {"description": "مصدر الويب: assistant.keyProviderAnthropic"},
+  "@assistant_key_provider_anthropic": {
+    "description": "مصدر الويب: assistant.keyProviderAnthropic"
+  },
   "assistant_key_provider_gemini": "Google Gemini",
-  "@assistant_key_provider_gemini": {"description": "مصدر الويب: assistant.keyProviderGemini"},
+  "@assistant_key_provider_gemini": {
+    "description": "مصدر الويب: assistant.keyProviderGemini"
+  },
   "assistant_key_provider_compatible": "متوافق مع OpenAI (رابط خاص)",
-  "@assistant_key_provider_compatible": {"description": "مصدر الويب: assistant.keyProviderCompatible"},
+  "@assistant_key_provider_compatible": {
+    "description": "مصدر الويب: assistant.keyProviderCompatible"
+  },
   "assistant_key_model_label": "النموذج (اختياري)",
-  "@assistant_key_model_label": {"description": "مصدر الويب: assistant.keyModelLabel"},
+  "@assistant_key_model_label": {
+    "description": "مصدر الويب: assistant.keyModelLabel"
+  },
   "assistant_key_model_hint": "سيبه فاضي وهيتستخدم الافتراضي: {model}",
-  "@assistant_key_model_hint": {"description": "مصدر الويب: assistant.keyModelHint", "placeholders": {"model": {"type": "String"}}},
+  "@assistant_key_model_hint": {
+    "description": "مصدر الويب: assistant.keyModelHint",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "assistant_key_model_required_hint": "المزوّد ده محتاج تكتب اسم النموذج.",
-  "@assistant_key_model_required_hint": {"description": "مصدر الويب: assistant.keyModelRequiredHint"},
+  "@assistant_key_model_required_hint": {
+    "description": "مصدر الويب: assistant.keyModelRequiredHint"
+  },
   "assistant_key_base_url_label": "رابط الخدمة (Base URL)",
-  "@assistant_key_base_url_label": {"description": "مصدر الويب: assistant.keyBaseUrlLabel"},
+  "@assistant_key_base_url_label": {
+    "description": "مصدر الويب: assistant.keyBaseUrlLabel"
+  },
   "assistant_key_value_label": "مفتاح API",
-  "@assistant_key_value_label": {"description": "مصدر الويب: assistant.keyValueLabel"},
+  "@assistant_key_value_label": {
+    "description": "مصدر الويب: assistant.keyValueLabel"
+  },
   "assistant_key_write_only_note": "للكتابة فقط — بعد الحفظ مش هيظهر تاني أبداً، وإدخال مفتاح جديد بيستبدل القديم.",
-  "@assistant_key_write_only_note": {"description": "مصدر الويب: assistant.keyWriteOnlyNote"},
+  "@assistant_key_write_only_note": {
+    "description": "مصدر الويب: assistant.keyWriteOnlyNote"
+  },
   "assistant_key_save": "حفظ المفتاح",
-  "@assistant_key_save": {"description": "مصدر الويب: assistant.keySave"},
+  "@assistant_key_save": {
+    "description": "مصدر الويب: assistant.keySave"
+  },
   "assistant_key_saving": "جارٍ الحفظ…",
-  "@assistant_key_saving": {"description": "مصدر الويب: assistant.keySaving"},
+  "@assistant_key_saving": {
+    "description": "مصدر الويب: assistant.keySaving"
+  },
   "assistant_key_saved_msg": "اتحفظ المفتاح مشفّراً.",
-  "@assistant_key_saved_msg": {"description": "مصدر الويب: assistant.keySavedMsg"},
+  "@assistant_key_saved_msg": {
+    "description": "مصدر الويب: assistant.keySavedMsg"
+  },
   "assistant_key_remove": "إزالة المفتاح",
-  "@assistant_key_remove": {"description": "مصدر الويب: assistant.keyRemove"},
+  "@assistant_key_remove": {
+    "description": "مصدر الويب: assistant.keyRemove"
+  },
   "assistant_key_remove_confirm": "متأكد؟ اضغط تاني للإزالة",
-  "@assistant_key_remove_confirm": {"description": "مصدر الويب: assistant.keyRemoveConfirm"},
+  "@assistant_key_remove_confirm": {
+    "description": "مصدر الويب: assistant.keyRemoveConfirm"
+  },
   "assistant_key_removed_msg": "اتشال المفتاح — المساعد هيوقف لحد ما تضيف مفتاح جديد.",
-  "@assistant_key_removed_msg": {"description": "مصدر الويب: assistant.keyRemovedMsg"},
+  "@assistant_key_removed_msg": {
+    "description": "مصدر الويب: assistant.keyRemovedMsg"
+  },
   "assistant_key_loading": "جارٍ التحميل…",
-  "@assistant_key_loading": {"description": "مصدر الويب: assistant.keyLoading"},
+  "@assistant_key_loading": {
+    "description": "مصدر الويب: assistant.keyLoading"
+  },
   "profile_card_title": "صفحتي الشخصية العامة",
-  "@profile_card_title": {"description": "مصدر الويب: profile.cardTitle"},
+  "@profile_card_title": {
+    "description": "مصدر الويب: profile.cardTitle"
+  },
   "profile_card_hint": "صفحة عامة تعرض منشوراتك وكورساتك وكتبك وتقييمات طلابك، وفيها زر حجز مباشر.",
-  "@profile_card_hint": {"description": "مصدر الويب: profile.cardHint"},
+  "@profile_card_hint": {
+    "description": "مصدر الويب: profile.cardHint"
+  },
   "profile_manage_title": "صفحتي الشخصية",
-  "@profile_manage_title": {"description": "مصدر الويب: profile.manageTitle"},
+  "@profile_manage_title": {
+    "description": "مصدر الويب: profile.manageTitle"
+  },
   "profile_owner_only_title": "إدارة الصفحة للمالك فقط",
-  "@profile_owner_only_title": {"description": "مصدر الويب: profile.ownerOnlyTitle"},
+  "@profile_owner_only_title": {
+    "description": "مصدر الويب: profile.ownerOnlyTitle"
+  },
   "profile_owner_only_body": "صفحة المدرّس الشخصية بيديرها مالك الحساب وحده — المساعدون مش بيقدروا يعدّلوا فيها.",
-  "@profile_owner_only_body": {"description": "مصدر الويب: profile.ownerOnlyBody"},
+  "@profile_owner_only_body": {
+    "description": "مصدر الويب: profile.ownerOnlyBody"
+  },
   "profile_coming_soon_title": "قريباً",
-  "@profile_coming_soon_title": {"description": "مصدر الويب: profile.comingSoonTitle"},
+  "@profile_coming_soon_title": {
+    "description": "مصدر الويب: profile.comingSoonTitle"
+  },
   "profile_coming_soon_hint": "الصفحة الشخصية لسه ما اتفعّلتش على المنصة — هتتوفر قريباً من غير ما تحتاج تعمل أي حاجة.",
-  "@profile_coming_soon_hint": {"description": "مصدر الويب: profile.comingSoonHint"},
+  "@profile_coming_soon_hint": {
+    "description": "مصدر الويب: profile.comingSoonHint"
+  },
   "profile_slug_label": "اسم المستخدم (رابط الصفحة)",
-  "@profile_slug_label": {"description": "مصدر الويب: profile.slugLabel"},
+  "@profile_slug_label": {
+    "description": "مصدر الويب: profile.slugLabel"
+  },
   "profile_slug_hint": "اسم المستخدم هو رابط صفحتك نفسه: {url} — حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية، من 3 لـ 30 حرف.",
-  "@profile_slug_hint": {"description": "مصدر الويب: profile.slugHint"},
+  "@profile_slug_hint": {
+    "description": "مصدر الويب: profile.slugHint"
+  },
   "profile_headline_label": "عنوان تعريفي قصير",
-  "@profile_headline_label": {"description": "مصدر الويب: profile.headlineLabel"},
+  "@profile_headline_label": {
+    "description": "مصدر الويب: profile.headlineLabel"
+  },
   "profile_headline_placeholder": "مثال: مدرّس رياضيات للثانوية العامة",
-  "@profile_headline_placeholder": {"description": "مصدر الويب: profile.headlinePlaceholder"},
+  "@profile_headline_placeholder": {
+    "description": "مصدر الويب: profile.headlinePlaceholder"
+  },
   "profile_bio_label": "عن المدرّس",
-  "@profile_bio_label": {"description": "مصدر الويب: profile.bioLabel"},
+  "@profile_bio_label": {
+    "description": "مصدر الويب: profile.bioLabel"
+  },
   "profile_bio_placeholder": "اكتب نبذة عنك: خبرتك، أسلوبك، والنتائج اللي طلابك بيحققوها.",
-  "@profile_bio_placeholder": {"description": "مصدر الويب: profile.bioPlaceholder"},
+  "@profile_bio_placeholder": {
+    "description": "مصدر الويب: profile.bioPlaceholder"
+  },
   "profile_cover_label": "رابط صورة الغلاف (اختياري)",
-  "@profile_cover_label": {"description": "مصدر الويب: profile.coverLabel"},
+  "@profile_cover_label": {
+    "description": "مصدر الويب: profile.coverLabel"
+  },
   "profile_cover_hint": "رابط صورة خارجي (https) — الصور مش بتترفع عندنا.",
-  "@profile_cover_hint": {"description": "مصدر الويب: profile.coverHint"},
+  "@profile_cover_hint": {
+    "description": "مصدر الويب: profile.coverHint"
+  },
   "profile_is_public_label": "إظهار الصفحة للعامة",
-  "@profile_is_public_label": {"description": "مصدر الويب: profile.isPublicLabel"},
+  "@profile_is_public_label": {
+    "description": "مصدر الويب: profile.isPublicLabel"
+  },
   "profile_is_public_hint": "لما تفعّله أي حد معاه الرابط يقدر يشوف الصفحة. التفعيل بيشتغل بس لو الخطة مفعّلة لحسابك.",
-  "@profile_is_public_hint": {"description": "مصدر الويب: profile.isPublicHint"},
+  "@profile_is_public_hint": {
+    "description": "مصدر الويب: profile.isPublicHint"
+  },
   "profile_view_page": "معاينة الصفحة العامة",
-  "@profile_view_page": {"description": "مصدر الويب: profile.viewPage"},
+  "@profile_view_page": {
+    "description": "مصدر الويب: profile.viewPage"
+  },
   "profile_saved_toast": "اتحفظت التعديلات",
-  "@profile_saved_toast": {"description": "مصدر الويب: profile.savedToast"},
+  "@profile_saved_toast": {
+    "description": "مصدر الويب: profile.savedToast"
+  },
   "profile_copy_link": "نسخ رابط الصفحة",
-  "@profile_copy_link": {"description": "مصدر الويب: profile.copyLink"},
+  "@profile_copy_link": {
+    "description": "مصدر الويب: profile.copyLink"
+  },
   "profile_link_copied": "اتنسخ رابط الصفحة",
-  "@profile_link_copied": {"description": "مصدر الويب: profile.linkCopied"},
+  "@profile_link_copied": {
+    "description": "مصدر الويب: profile.linkCopied"
+  },
   "profile_share": "مشاركة",
-  "@profile_share": {"description": "مصدر الويب: profile.myShare"},
+  "@profile_share": {
+    "description": "مصدر الويب: profile.myShare"
+  },
   "profile_section_profile": "بيانات الصفحة والظهور",
-  "@profile_section_profile": {"description": "مصدر الويب: profile.sectionProfile"},
+  "@profile_section_profile": {
+    "description": "مصدر الويب: profile.sectionProfile"
+  },
   "profile_section_posts": "المنشورات",
-  "@profile_section_posts": {"description": "مصدر الويب: profile.sectionPosts"},
+  "@profile_section_posts": {
+    "description": "مصدر الويب: profile.sectionPosts"
+  },
   "profile_section_content": "المحتوى (مقالات وكتب وكورسات)",
-  "@profile_section_content": {"description": "مصدر الويب: profile.sectionContent"},
+  "@profile_section_content": {
+    "description": "مصدر الويب: profile.sectionContent"
+  },
   "profile_section_ratings": "التقييمات الواردة",
-  "@profile_section_ratings": {"description": "مصدر الويب: profile.sectionRatings"},
+  "@profile_section_ratings": {
+    "description": "مصدر الويب: profile.sectionRatings"
+  },
   "profile_posts_manage_title": "منشورات الصفحة",
-  "@profile_posts_manage_title": {"description": "مصدر الويب: profile.postsManageTitle"},
+  "@profile_posts_manage_title": {
+    "description": "مصدر الويب: profile.postsManageTitle"
+  },
   "profile_new_post": "منشور جديد",
-  "@profile_new_post": {"description": "مصدر الويب: profile.newPost"},
+  "@profile_new_post": {
+    "description": "مصدر الويب: profile.newPost"
+  },
   "profile_edit_post": "تعديل المنشور",
-  "@profile_edit_post": {"description": "مصدر الويب: profile.editPost"},
+  "@profile_edit_post": {
+    "description": "مصدر الويب: profile.editPost"
+  },
   "profile_post_title_label": "عنوان المنشور",
-  "@profile_post_title_label": {"description": "مصدر الويب: profile.postTitleLabel"},
+  "@profile_post_title_label": {
+    "description": "مصدر الويب: profile.postTitleLabel"
+  },
   "profile_post_body_label": "نص المنشور",
-  "@profile_post_body_label": {"description": "مصدر الويب: profile.postBodyLabel"},
+  "@profile_post_body_label": {
+    "description": "مصدر الويب: profile.postBodyLabel"
+  },
   "profile_published_chip": "منشور",
-  "@profile_published_chip": {"description": "مصدر الويب: profile.publishedChip"},
+  "@profile_published_chip": {
+    "description": "مصدر الويب: profile.publishedChip"
+  },
   "profile_draft_chip": "مسودة",
-  "@profile_draft_chip": {"description": "مصدر الويب: profile.draftChip"},
+  "@profile_draft_chip": {
+    "description": "مصدر الويب: profile.draftChip"
+  },
   "profile_publish_action": "نشر",
-  "@profile_publish_action": {"description": "مصدر الويب: profile.publishAction"},
+  "@profile_publish_action": {
+    "description": "مصدر الويب: profile.publishAction"
+  },
   "profile_unpublish_action": "إلغاء النشر",
-  "@profile_unpublish_action": {"description": "مصدر الويب: profile.unpublishAction"},
+  "@profile_unpublish_action": {
+    "description": "مصدر الويب: profile.unpublishAction"
+  },
   "profile_delete_action": "حذف",
-  "@profile_delete_action": {"description": "مصدر الويب: profile.deleteAction"},
+  "@profile_delete_action": {
+    "description": "مصدر الويب: profile.deleteAction"
+  },
   "profile_edit_action": "تعديل",
-  "@profile_edit_action": {"description": "مصدر الويب: profile.editAction"},
+  "@profile_edit_action": {
+    "description": "مصدر الويب: profile.editAction"
+  },
   "profile_cancel_action": "إلغاء",
-  "@profile_cancel_action": {"description": "مصدر الويب: profile.cancelAction"},
+  "@profile_cancel_action": {
+    "description": "مصدر الويب: profile.cancelAction"
+  },
   "profile_save_action": "حفظ",
-  "@profile_save_action": {"description": "مصدر الويب: profile.saveAction"},
+  "@profile_save_action": {
+    "description": "مصدر الويب: profile.saveAction"
+  },
   "profile_delete_post_confirm_title": "حذف المنشور؟",
-  "@profile_delete_post_confirm_title": {"description": "مصدر الويب: profile.deletePostConfirmTitle"},
+  "@profile_delete_post_confirm_title": {
+    "description": "مصدر الويب: profile.deletePostConfirmTitle"
+  },
   "profile_delete_post_confirm_body": "المنشور هيتحذف نهائياً من صفحتك ومش هيرجع.",
-  "@profile_delete_post_confirm_body": {"description": "مصدر الويب: profile.deletePostConfirmBody"},
+  "@profile_delete_post_confirm_body": {
+    "description": "مصدر الويب: profile.deletePostConfirmBody"
+  },
   "profile_empty_manage_posts": "لا منشورات بعد — اكتب أول منشور يظهر في صفحتك العامة.",
-  "@profile_empty_manage_posts": {"description": "مصدر الويب: profile.emptyManagePosts"},
+  "@profile_empty_manage_posts": {
+    "description": "مصدر الويب: profile.emptyManagePosts"
+  },
   "profile_content_manage_title": "محتوى الصفحة",
-  "@profile_content_manage_title": {"description": "مصدر الويب: profile.contentManageTitle"},
+  "@profile_content_manage_title": {
+    "description": "مصدر الويب: profile.contentManageTitle"
+  },
   "profile_new_content": "عنصر جديد",
-  "@profile_new_content": {"description": "مصدر الويب: profile.newContent"},
+  "@profile_new_content": {
+    "description": "مصدر الويب: profile.newContent"
+  },
   "profile_edit_content": "تعديل العنصر",
-  "@profile_edit_content": {"description": "مصدر الويب: profile.editContent"},
+  "@profile_edit_content": {
+    "description": "مصدر الويب: profile.editContent"
+  },
   "profile_kind_label": "نوع المحتوى",
-  "@profile_kind_label": {"description": "مصدر الويب: profile.kindLabel"},
+  "@profile_kind_label": {
+    "description": "مصدر الويب: profile.kindLabel"
+  },
   "profile_kind_article": "مقال",
-  "@profile_kind_article": {"description": "مصدر الويب: profile.kindArticle"},
+  "@profile_kind_article": {
+    "description": "مصدر الويب: profile.kindArticle"
+  },
   "profile_kind_book": "كتاب (رابط PDF)",
-  "@profile_kind_book": {"description": "مصدر الويب: profile.kindBook"},
+  "@profile_kind_book": {
+    "description": "مصدر الويب: profile.kindBook"
+  },
   "profile_kind_course": "كورس (رابط خارجي)",
-  "@profile_kind_course": {"description": "مصدر الويب: profile.kindCourse"},
+  "@profile_kind_course": {
+    "description": "مصدر الويب: profile.kindCourse"
+  },
   "profile_kind_playlist": "قائمة تشغيل (رابط خارجي)",
-  "@profile_kind_playlist": {"description": "مصدر الويب: profile.kindPlaylist"},
+  "@profile_kind_playlist": {
+    "description": "مصدر الويب: profile.kindPlaylist"
+  },
   "profile_content_title_label": "العنوان",
-  "@profile_content_title_label": {"description": "مصدر الويب: profile.contentTitleLabel"},
+  "@profile_content_title_label": {
+    "description": "مصدر الويب: profile.contentTitleLabel"
+  },
   "profile_content_desc_label": "وصف قصير (اختياري)",
-  "@profile_content_desc_label": {"description": "مصدر الويب: profile.contentDescLabel"},
+  "@profile_content_desc_label": {
+    "description": "مصدر الويب: profile.contentDescLabel"
+  },
   "profile_content_body_label": "نص المقال",
-  "@profile_content_body_label": {"description": "مصدر الويب: profile.contentBodyLabel"},
+  "@profile_content_body_label": {
+    "description": "مصدر الويب: profile.contentBodyLabel"
+  },
   "profile_content_url_label": "الرابط الخارجي",
-  "@profile_content_url_label": {"description": "مصدر الويب: profile.contentUrlLabel"},
+  "@profile_content_url_label": {
+    "description": "مصدر الويب: profile.contentUrlLabel"
+  },
   "profile_content_url_hint": "الكتب والكورسات والقوائم روابط خارجية بس — مفيش رفع ملفات عندنا.",
-  "@profile_content_url_hint": {"description": "مصدر الويب: profile.contentUrlHint"},
+  "@profile_content_url_hint": {
+    "description": "مصدر الويب: profile.contentUrlHint"
+  },
   "profile_delete_content_confirm_title": "حذف العنصر؟",
-  "@profile_delete_content_confirm_title": {"description": "مصدر الويب: profile.deleteContentConfirmTitle"},
+  "@profile_delete_content_confirm_title": {
+    "description": "مصدر الويب: profile.deleteContentConfirmTitle"
+  },
   "profile_delete_content_confirm_body": "العنصر هيتحذف نهائياً من صفحتك ومش هيرجع.",
-  "@profile_delete_content_confirm_body": {"description": "مصدر الويب: profile.deleteContentConfirmBody"},
+  "@profile_delete_content_confirm_body": {
+    "description": "مصدر الويب: profile.deleteContentConfirmBody"
+  },
   "profile_empty_manage_content": "لا محتوى بعد — ضيف مقال أو رابط كتاب أو كورس.",
-  "@profile_empty_manage_content": {"description": "مصدر الويب: profile.emptyManageContent"},
+  "@profile_empty_manage_content": {
+    "description": "مصدر الويب: profile.emptyManageContent"
+  },
   "profile_ratings_manage_title": "تقييمات الصفحة",
-  "@profile_ratings_manage_title": {"description": "مصدر الويب: profile.ratingsManageTitle"},
+  "@profile_ratings_manage_title": {
+    "description": "مصدر الويب: profile.ratingsManageTitle"
+  },
   "profile_ratings_manage_hint": "التقييمات من طلاب وأولياء أمور حقيقيين مرتبطين بيك بس. تقدر تخفي تقييم من الظهور العام، لكن مش تقدر تعدّله أو تحذفه.",
-  "@profile_ratings_manage_hint": {"description": "مصدر الويب: profile.ratingsManageHint"},
+  "@profile_ratings_manage_hint": {
+    "description": "مصدر الويب: profile.ratingsManageHint"
+  },
   "profile_hidden_chip": "مخفي",
-  "@profile_hidden_chip": {"description": "مصدر الويب: profile.hiddenChip"},
+  "@profile_hidden_chip": {
+    "description": "مصدر الويب: profile.hiddenChip"
+  },
   "profile_empty_manage_ratings": "لا تقييمات واردة بعد.",
-  "@profile_empty_manage_ratings": {"description": "مصدر الويب: profile.emptyManageRatings"},
+  "@profile_empty_manage_ratings": {
+    "description": "مصدر الويب: profile.emptyManageRatings"
+  },
   "profile_from_guardian": "ولي أمر الطالب {name}",
-  "@profile_from_guardian": {"description": "مصدر الويب: profile.fromGuardian"},
+  "@profile_from_guardian": {
+    "description": "مصدر الويب: profile.fromGuardian"
+  },
   "profile_from_student": "الطالب {name}",
-  "@profile_from_student": {"description": "مصدر الويب: profile.fromStudent"},
+  "@profile_from_student": {
+    "description": "مصدر الويب: profile.fromStudent"
+  },
   "profile_card_locked_hint": "الصفحة الشخصية من مميزات خطة «برو» — فعّلها من إدارة المنصة لتقدر تنشئ صفحتك.",
-  "@profile_card_locked_hint": {"description": "مصدر الويب: profile.cardLockedHint"},
+  "@profile_card_locked_hint": {
+    "description": "مصدر الويب: profile.cardLockedHint"
+  },
   "profile_pro_badge": "برو",
-  "@profile_pro_badge": {"description": "مصدر الويب: profile.proBadge"},
+  "@profile_pro_badge": {
+    "description": "مصدر الويب: profile.proBadge"
+  },
   "profile_locked_title": "الصفحة الشخصية مقفولة على باقتك",
-  "@profile_locked_title": {"description": "مصدر الويب: profile.lockedTitle"},
+  "@profile_locked_title": {
+    "description": "مصدر الويب: profile.lockedTitle"
+  },
   "profile_locked_hint": "الصفحة الشخصية العامة من مميزات خطة «برو». تقدر تجهّز محتواك من هنا، والظهور العام بيشتغل أول ما تتفعّل الخطة لحسابك من إدارة المنصة.",
-  "@profile_locked_hint": {"description": "مصدر الويب: profile.lockedHint"},
+  "@profile_locked_hint": {
+    "description": "مصدر الويب: profile.lockedHint"
+  },
   "profile_hide_action": "إخفاء من الصفحة",
-  "@profile_hide_action": {"description": "مصدر الويب: profile.hideAction"},
+  "@profile_hide_action": {
+    "description": "مصدر الويب: profile.hideAction"
+  },
   "profile_show_action": "إظهار في الصفحة",
-  "@profile_show_action": {"description": "مصدر الويب: profile.showAction"},
+  "@profile_show_action": {
+    "description": "مصدر الويب: profile.showAction"
+  },
   "profile_share_copied": "اتنسخ رابط صفحتك.",
-  "@profile_share_copied": {"description": "مصدر الويب: profile.myShareCopied"},
+  "@profile_share_copied": {
+    "description": "مصدر الويب: profile.myShareCopied"
+  },
   "profile_at_a_glance": "لمحة سريعة",
-  "@profile_at_a_glance": {"description": "مصدر الويب: profile.myAtAGlance"},
+  "@profile_at_a_glance": {
+    "description": "مصدر الويب: profile.myAtAGlance"
+  },
   "profile_subject": "المادة",
-  "@profile_subject": {"description": "مصدر الويب: profile.mySubject"},
+  "@profile_subject": {
+    "description": "مصدر الويب: profile.mySubject"
+  },
   "profile_centre": "السنتر",
-  "@profile_centre": {"description": "مصدر الويب: profile.myCentre"},
+  "@profile_centre": {
+    "description": "مصدر الويب: profile.myCentre"
+  },
   "profile_joined_year": "سنة الانضمام",
-  "@profile_joined_year": {"description": "مصدر الويب: profile.myJoinedYear"},
+  "@profile_joined_year": {
+    "description": "مصدر الويب: profile.myJoinedYear"
+  },
   "profile_students_line": "{count} طالب",
-  "@profile_students_line": {"description": "مصدر الويب: profile.myStudentsLine"},
+  "@profile_students_line": {
+    "description": "مصدر الويب: profile.myStudentsLine"
+  },
   "profile_rating_line": "{average} من {count} مراجعة",
-  "@profile_rating_line": {"description": "مصدر الويب: profile.myRatingLine"},
+  "@profile_rating_line": {
+    "description": "مصدر الويب: profile.myRatingLine"
+  },
   "profile_no_ratings_yet": "لا تقييمات بعد",
-  "@profile_no_ratings_yet": {"description": "مصدر الويب: profile.myNoRatingsYet"},
+  "@profile_no_ratings_yet": {
+    "description": "مصدر الويب: profile.myNoRatingsYet"
+  },
   "profile_plan_free": "مجاني",
-  "@profile_plan_free": {"description": "مصدر الويب: profile.myPlanFree"},
+  "@profile_plan_free": {
+    "description": "مصدر الويب: profile.myPlanFree"
+  },
   "profile_plan_pro": "برو",
-  "@profile_plan_pro": {"description": "مصدر الويب: profile.myPlanPro"},
+  "@profile_plan_pro": {
+    "description": "مصدر الويب: profile.myPlanPro"
+  },
   "profile_plan_center": "سنتر",
-  "@profile_plan_center": {"description": "مصدر الويب: profile.myPlanCenter"},
+  "@profile_plan_center": {
+    "description": "مصدر الويب: profile.myPlanCenter"
+  },
   "support_announcements_title": "إعلانات المنصة",
-  "@support_announcements_title": {"description": "مصدر الويب: support.announcementsTitle"},
+  "@support_announcements_title": {
+    "description": "مصدر الويب: support.announcementsTitle"
+  },
   "support_announcements_intro": "تحديثات وأخبار الصيانة من إدارة المنصة بتظهر هنا أول ما تنزل.",
-  "@support_announcements_intro": {"description": "مصدر الويب: support.announcementsIntro"},
+  "@support_announcements_intro": {
+    "description": "مصدر الويب: support.announcementsIntro"
+  },
   "support_announcements_empty": "لا توجد إعلانات من المنصة لسه.",
-  "@support_announcements_empty": {"description": "مصدر الويب: support.announcementsEmpty"},
+  "@support_announcements_empty": {
+    "description": "مصدر الويب: support.announcementsEmpty"
+  },
   "support_announcements_coming_soon_title": "إعلانات المنصة قريباً",
-  "@support_announcements_coming_soon_title": {"description": "مصدر الويب: support.announcementsComingSoonTitle"},
+  "@support_announcements_coming_soon_title": {
+    "description": "مصدر الويب: support.announcementsComingSoonTitle"
+  },
   "support_announcements_coming_soon_hint": "قسم إعلانات المنصة لسه مش مفعّل — بيظهر هنا أول ما يتفعّل.",
-  "@support_announcements_coming_soon_hint": {"description": "مصدر الويب: support.announcementsComingSoonHint"},
+  "@support_announcements_coming_soon_hint": {
+    "description": "مصدر الويب: support.announcementsComingSoonHint"
+  },
   "support_announcements_load_error": "تعذّر تحميل إعلانات المنصة — حاول تاني.",
-  "@support_announcements_load_error": {"description": "مصدر الويب: support.announcementsLoadError"},
+  "@support_announcements_load_error": {
+    "description": "مصدر الويب: support.announcementsLoadError"
+  },
   "support_announcement_kind_update": "تحديث",
-  "@support_announcement_kind_update": {"description": "مصدر الويب: support.announcementKindUpdate"},
+  "@support_announcement_kind_update": {
+    "description": "مصدر الويب: support.announcementKindUpdate"
+  },
   "support_announcement_kind_maintenance": "صيانة",
-  "@support_announcement_kind_maintenance": {"description": "مصدر الويب: support.announcementKindMaintenance"},
+  "@support_announcement_kind_maintenance": {
+    "description": "مصدر الويب: support.announcementKindMaintenance"
+  },
   "support_announcement_kind_general": "عام",
-  "@support_announcement_kind_general": {"description": "مصدر الويب: support.announcementKindGeneral"},
+  "@support_announcement_kind_general": {
+    "description": "مصدر الويب: support.announcementKindGeneral"
+  },
   "support_scheduled_label": "مجدولة",
-  "@support_scheduled_label": {"description": "مصدر الويب: support.scheduledLabel"},
+  "@support_scheduled_label": {
+    "description": "مصدر الويب: support.scheduledLabel"
+  },
   "support_tickets_title": "الدعم الفني",
-  "@support_tickets_title": {"description": "مصدر الويب: support.ticketsTitle"},
+  "@support_tickets_title": {
+    "description": "مصدر الويب: support.ticketsTitle"
+  },
   "support_tickets_intro": "عندك مشكلة أو سؤال؟ افتح تذكرة من هنا، ورد إدارة المنصة بيرجعلك جوه نفس التذكرة.",
-  "@support_tickets_intro": {"description": "مصدر الويب: support.ticketsIntro"},
+  "@support_tickets_intro": {
+    "description": "مصدر الويب: support.ticketsIntro"
+  },
   "support_tickets_coming_soon_title": "الدعم الفني قريباً",
-  "@support_tickets_coming_soon_title": {"description": "مصدر الويب: support.ticketsComingSoonTitle"},
+  "@support_tickets_coming_soon_title": {
+    "description": "مصدر الويب: support.ticketsComingSoonTitle"
+  },
   "support_tickets_coming_soon_hint": "قسم الدعم الفني لسه مش مفعّل — بيظهر هنا أول ما يتفعّل.",
-  "@support_tickets_coming_soon_hint": {"description": "مصدر الويب: support.ticketsComingSoonHint"},
+  "@support_tickets_coming_soon_hint": {
+    "description": "مصدر الويب: support.ticketsComingSoonHint"
+  },
   "support_tickets_load_error": "تعذّر تحميل تذاكرك — حاول تاني.",
-  "@support_tickets_load_error": {"description": "مصدر الويب: support.ticketsLoadError"},
+  "@support_tickets_load_error": {
+    "description": "مصدر الويب: support.ticketsLoadError"
+  },
   "support_tickets_empty": "لا توجد تذاكر بعد.",
-  "@support_tickets_empty": {"description": "مصدر الويب: support.ticketsEmpty"},
+  "@support_tickets_empty": {
+    "description": "مصدر الويب: support.ticketsEmpty"
+  },
   "support_tickets_empty_hint": "أول تذكرة تفتحها هتظهر هنا بحالتها وردودها.",
-  "@support_tickets_empty_hint": {"description": "مصدر الويب: support.ticketsEmptyHint"},
+  "@support_tickets_empty_hint": {
+    "description": "مصدر الويب: support.ticketsEmptyHint"
+  },
   "support_new_ticket_title": "افتح تذكرة جديدة",
-  "@support_new_ticket_title": {"description": "مصدر الويب: support.newTicketTitle"},
+  "@support_new_ticket_title": {
+    "description": "مصدر الويب: support.newTicketTitle"
+  },
   "support_subject_label": "عنوان التذكرة",
-  "@support_subject_label": {"description": "مصدر الويب: support.subjectLabel"},
+  "@support_subject_label": {
+    "description": "مصدر الويب: support.subjectLabel"
+  },
   "support_subject_placeholder": "مثال: مشكلة في تسجيل الحضور",
-  "@support_subject_placeholder": {"description": "مصدر الويب: support.subjectPlaceholder"},
+  "@support_subject_placeholder": {
+    "description": "مصدر الويب: support.subjectPlaceholder"
+  },
   "support_body_label": "اشرح المشكلة",
-  "@support_body_label": {"description": "مصدر الويب: support.bodyLabel"},
+  "@support_body_label": {
+    "description": "مصدر الويب: support.bodyLabel"
+  },
   "support_body_placeholder": "اكتب تفاصيل المشكلة هنا…",
-  "@support_body_placeholder": {"description": "مصدر الويب: support.bodyPlaceholder"},
+  "@support_body_placeholder": {
+    "description": "مصدر الويب: support.bodyPlaceholder"
+  },
   "support_send_ticket": "إرسال التذكرة",
-  "@support_send_ticket": {"description": "مصدر الويب: support.sendTicket"},
+  "@support_send_ticket": {
+    "description": "مصدر الويب: support.sendTicket"
+  },
   "support_ticket_sent_toast": "وصلت تذكرتك لإدارة المنصة — هنرد عليك هنا.",
-  "@support_ticket_sent_toast": {"description": "مصدر الويب: support.ticketSentToast"},
+  "@support_ticket_sent_toast": {
+    "description": "مصدر الويب: support.ticketSentToast"
+  },
   "support_ticket_send_error": "تعذّر إرسال التذكرة — حاول تاني.",
-  "@support_ticket_send_error": {"description": "مصدر الويب: support.ticketSendError"},
+  "@support_ticket_send_error": {
+    "description": "مصدر الويب: support.ticketSendError"
+  },
   "support_subject_required": "اكتب عنواناً للتذكرة الأول.",
-  "@support_subject_required": {"description": "مصدر الويب: support.subjectRequired"},
+  "@support_subject_required": {
+    "description": "مصدر الويب: support.subjectRequired"
+  },
   "support_body_required": "اكتب تفاصيل المشكلة الأول.",
-  "@support_body_required": {"description": "مصدر الويب: support.bodyRequired"},
+  "@support_body_required": {
+    "description": "مصدر الويب: support.bodyRequired"
+  },
   "support_ticket_status_new": "جديدة",
-  "@support_ticket_status_new": {"description": "مصدر الويب: support.ticketStatusNew"},
+  "@support_ticket_status_new": {
+    "description": "مصدر الويب: support.ticketStatusNew"
+  },
   "support_ticket_status_in_progress": "قيد المعالجة",
-  "@support_ticket_status_in_progress": {"description": "مصدر الويب: support.ticketStatusInProgress"},
+  "@support_ticket_status_in_progress": {
+    "description": "مصدر الويب: support.ticketStatusInProgress"
+  },
   "support_ticket_status_waiting_teacher": "بانتظار ردك",
-  "@support_ticket_status_waiting_teacher": {"description": "مصدر الويب: support.ticketStatusWaitingTeacher"},
+  "@support_ticket_status_waiting_teacher": {
+    "description": "مصدر الويب: support.ticketStatusWaitingTeacher"
+  },
   "support_ticket_status_closed": "مغلقة",
-  "@support_ticket_status_closed": {"description": "مصدر الويب: support.ticketStatusClosed"},
+  "@support_ticket_status_closed": {
+    "description": "مصدر الويب: support.ticketStatusClosed"
+  },
   "support_ticket_closed_note": "التذكرة دي مغلقة — لو المشكلة لسه موجودة افتح تذكرة جديدة.",
-  "@support_ticket_closed_note": {"description": "مصدر الويب: support.ticketClosedNote"},
+  "@support_ticket_closed_note": {
+    "description": "مصدر الويب: support.ticketClosedNote"
+  },
   "support_ticket_not_found": "التذكرة دي مش موجودة — ممكن تكون اتحذفت.",
-  "@support_ticket_not_found": {"description": "حالة خيط بلا تذكرة (الموبايل) — لا مقابل حرفي في الويب"},
+  "@support_ticket_not_found": {
+    "description": "حالة خيط بلا تذكرة (الموبايل) — لا مقابل حرفي في الويب"
+  },
   "support_reply_label": "اكتب ردك",
-  "@support_reply_label": {"description": "مصدر الويب: support.replyLabel"},
+  "@support_reply_label": {
+    "description": "مصدر الويب: support.replyLabel"
+  },
   "support_reply_placeholder": "اكتب ردك هنا…",
-  "@support_reply_placeholder": {"description": "مصدر الويب: support.replyPlaceholder"},
+  "@support_reply_placeholder": {
+    "description": "مصدر الويب: support.replyPlaceholder"
+  },
   "support_send_reply": "إرسال الرد",
-  "@support_send_reply": {"description": "مصدر الويب: support.sendReply"},
+  "@support_send_reply": {
+    "description": "مصدر الويب: support.sendReply"
+  },
   "support_reply_sent_toast": "وصل ردك.",
-  "@support_reply_sent_toast": {"description": "مصدر الويب: support.replySentToast"},
+  "@support_reply_sent_toast": {
+    "description": "مصدر الويب: support.replySentToast"
+  },
   "support_reply_error": "تعذّر إرسال الرد — حاول تاني.",
-  "@support_reply_error": {"description": "مصدر الويب: support.replyError"},
+  "@support_reply_error": {
+    "description": "مصدر الويب: support.replyError"
+  },
   "support_reply_required": "اكتب الرد الأول.",
-  "@support_reply_required": {"description": "مصدر الويب: support.replyRequired"},
+  "@support_reply_required": {
+    "description": "مصدر الويب: support.replyRequired"
+  },
   "support_author_you": "أنت",
-  "@support_author_you": {"description": "مصدر الويب: support.authorYou"},
+  "@support_author_you": {
+    "description": "مصدر الويب: support.authorYou"
+  },
   "support_author_admin": "إدارة المنصة",
-  "@support_author_admin": {"description": "مصدر الويب: support.authorAdmin"},
+  "@support_author_admin": {
+    "description": "مصدر الويب: support.authorAdmin"
+  },
   "support_messages_count": "{count, plural, zero{{count} رسائل} one{رسالة واحدة} two{رسالتان} few{{count} رسائل} many{{count} رسالة} other{{count} رسالة}}",
-  "@support_messages_count": {"description": "مصدر الويب: support.messagesCount", "placeholders": {"count": {"type": "int"}}},
+  "@support_messages_count": {
+    "description": "مصدر الويب: support.messagesCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "support_last_reply_label": "آخر رد",
-  "@support_last_reply_label": {"description": "مصدر الويب: support.lastReplyLabel"},
+  "@support_last_reply_label": {
+    "description": "مصدر الويب: support.lastReplyLabel"
+  },
   "whatsnew_badge": "جديد",
-  "@whatsnew_badge": {"description": "مصدر الويب: whatsNew.badge"},
+  "@whatsnew_badge": {
+    "description": "مصدر الويب: whatsNew.badge"
+  },
   "whatsnew_intro_kicker": "خاصية جديدة",
-  "@whatsnew_intro_kicker": {"description": "مصدر الويب: whatsNew.introKicker"},
+  "@whatsnew_intro_kicker": {
+    "description": "مصدر الويب: whatsNew.introKicker"
+  },
   "whatsnew_dismiss": "فهمت — جرّبها دلوقتي",
-  "@whatsnew_dismiss": {"description": "مصدر الويب: whatsNew.dismiss"},
+  "@whatsnew_dismiss": {
+    "description": "مصدر الويب: whatsNew.dismiss"
+  },
   "whatsnew_assistant_title": "المساعد الذكي بقى بيجاوب من غير مفتاح",
-  "@whatsnew_assistant_title": {"description": "مصدر الويب: whatsNew.assistantTitle"},
+  "@whatsnew_assistant_title": {
+    "description": "مصدر الويب: whatsNew.assistantTitle"
+  },
   "whatsnew_assistant_body": "المساعد بقى بيشتغل بأوامر جاهزة من بيانات سنترِك مباشرة — متأخرات، غياب، ملخصات — من غير أي مفتاح ذكاء اصطناعي. جرّب الأزرار السريعة جوّه.",
-  "@whatsnew_assistant_body": {"description": "مصدر الويب: whatsNew.assistantBody"},
+  "@whatsnew_assistant_body": {
+    "description": "مصدر الويب: whatsNew.assistantBody"
+  },
   "whatsnew_announcements_title": "إعلانات المنصة",
-  "@whatsnew_announcements_title": {"description": "مصدر الويب: whatsNew.announcementsTitle"},
+  "@whatsnew_announcements_title": {
+    "description": "مصدر الويب: whatsNew.announcementsTitle"
+  },
   "whatsnew_announcements_body": "صفحة جديدة بتوصل فيها إعلانات فريق مستر المهمة — تحديثات ومواعيد وتنبيهات — من غير ما تضيع وسط الشات.",
-  "@whatsnew_announcements_body": {"description": "مصدر الويب: whatsNew.announcementsBody"},
+  "@whatsnew_announcements_body": {
+    "description": "مصدر الويب: whatsNew.announcementsBody"
+  },
   "whatsnew_support_title": "الدعم الفني من جوه التطبيق",
-  "@whatsnew_support_title": {"description": "مصدر الويب: whatsNew.supportTitle"},
+  "@whatsnew_support_title": {
+    "description": "مصدر الويب: whatsNew.supportTitle"
+  },
   "whatsnew_support_body": "واجهت مشكلة؟ افتح تذكرة دعم من هنا وردّنا هيوصلك جوه حسابك نفسه — لا مكالمات ولا رسائل ضايعة.",
-  "@whatsnew_support_body": {"description": "مصدر الويب: whatsNew.supportBody"},
+  "@whatsnew_support_body": {
+    "description": "مصدر الويب: whatsNew.supportBody"
+  },
   "whatsnew_feedback_title": "ملاحظاتك بقت توصلنا مباشرة",
-  "@whatsnew_feedback_title": {"description": "مصدر الويب: whatsNew.feedbackTitle"},
+  "@whatsnew_feedback_title": {
+    "description": "مصدر الويب: whatsNew.feedbackTitle"
+  },
   "whatsnew_feedback_body": "قناة جديدة لملاحظاتك واقتراحاتك لفريق مستر من جوه التطبيق — اكتب وابعت، واحنا بنقرأ ونتابع كل ملاحظة.",
-  "@whatsnew_feedback_body": {"description": "مصدر الويب: whatsNew.feedbackBody"},
+  "@whatsnew_feedback_body": {
+    "description": "مصدر الويب: whatsNew.feedbackBody"
+  },
   "feedback_page_title": "ملاحظاتك لفريق مستر",
-  "@feedback_page_title": {"description": "مصدر الويب: feedback.pageTitle"},
+  "@feedback_page_title": {
+    "description": "مصدر الويب: feedback.pageTitle"
+  },
   "feedback_intro": "ملاحظتك بتوصل لفريق مستر مباشرة من هنا — اقتراح، مشكلة واجهتك، أو كلمة حلوة. اكتبها وابعثها، وهنقرأها ونتابعها.",
-  "@feedback_intro": {"description": "مصدر الويب: feedback.intro"},
+  "@feedback_intro": {
+    "description": "مصدر الويب: feedback.intro"
+  },
   "feedback_compose_title": "اكتب ملاحظة جديدة",
-  "@feedback_compose_title": {"description": "مصدر الويب: feedback.composeTitle"},
+  "@feedback_compose_title": {
+    "description": "مصدر الويب: feedback.composeTitle"
+  },
   "feedback_kind_suggestion": "اقتراح",
-  "@feedback_kind_suggestion": {"description": "مصدر الويب: feedback.kindSuggestion"},
+  "@feedback_kind_suggestion": {
+    "description": "مصدر الويب: feedback.kindSuggestion"
+  },
   "feedback_kind_problem": "مشكلة",
-  "@feedback_kind_problem": {"description": "مصدر الويب: feedback.kindProblem"},
+  "@feedback_kind_problem": {
+    "description": "مصدر الويب: feedback.kindProblem"
+  },
   "feedback_kind_praise": "إشادة",
-  "@feedback_kind_praise": {"description": "مصدر الويب: feedback.kindPraise"},
+  "@feedback_kind_praise": {
+    "description": "مصدر الويب: feedback.kindPraise"
+  },
   "feedback_kind_other": "أخرى",
-  "@feedback_kind_other": {"description": "مصدر الويب: feedback.kindOther"},
+  "@feedback_kind_other": {
+    "description": "مصدر الويب: feedback.kindOther"
+  },
   "feedback_body_label": "نص الملاحظة",
-  "@feedback_body_label": {"description": "مصدر الويب: feedback.bodyLabel"},
+  "@feedback_body_label": {
+    "description": "مصدر الويب: feedback.bodyLabel"
+  },
   "feedback_body_placeholder": "اكتب ملاحظتك هنا…",
-  "@feedback_body_placeholder": {"description": "مصدر الويب: feedback.bodyPlaceholder"},
+  "@feedback_body_placeholder": {
+    "description": "مصدر الويب: feedback.bodyPlaceholder"
+  },
   "feedback_send": "إرسال الملاحظة",
-  "@feedback_send": {"description": "مصدر الويب: feedback.send"},
+  "@feedback_send": {
+    "description": "مصدر الويب: feedback.send"
+  },
   "feedback_sent_toast": "وصلتنا ملاحظتك — شكراً لك",
-  "@feedback_sent_toast": {"description": "مصدر الويب: feedback.sentToast"},
+  "@feedback_sent_toast": {
+    "description": "مصدر الويب: feedback.sentToast"
+  },
   "feedback_send_error": "تعذّر إرسال الملاحظة — حاول تاني.",
-  "@feedback_send_error": {"description": "مصدر الويب: feedback.sendError"},
+  "@feedback_send_error": {
+    "description": "مصدر الويب: feedback.sendError"
+  },
   "feedback_body_required": "اكتب نص الملاحظة الأول.",
-  "@feedback_body_required": {"description": "مصدر الويب: feedback.bodyRequired"},
+  "@feedback_body_required": {
+    "description": "مصدر الويب: feedback.bodyRequired"
+  },
   "feedback_list_title": "ملاحظات الحساب",
-  "@feedback_list_title": {"description": "مصدر الويب: feedback.listTitle"},
+  "@feedback_list_title": {
+    "description": "مصدر الويب: feedback.listTitle"
+  },
   "feedback_list_error": "تعذّر تحميل ملاحظات الحساب — تحقّق من الاتصال وحاول تاني.",
-  "@feedback_list_error": {"description": "مصدر الويب: feedback.listError"},
+  "@feedback_list_error": {
+    "description": "مصدر الويب: feedback.listError"
+  },
   "feedback_list_owner_only": "قائمة ملاحظات الحساب يراها مالك السنتر فقط — ملاحظتك أنت اتبعتت ووصلت.",
-  "@feedback_list_owner_only": {"description": "مصدر الويب: feedback.listOwnerOnly"},
+  "@feedback_list_owner_only": {
+    "description": "مصدر الويب: feedback.listOwnerOnly"
+  },
   "feedback_empty_title": "لا توجد ملاحظات بعد",
-  "@feedback_empty_title": {"description": "مصدر الويب: feedback.emptyTitle"},
+  "@feedback_empty_title": {
+    "description": "مصدر الويب: feedback.emptyTitle"
+  },
   "feedback_empty_hint": "أول ملاحظة تُرسل من الحساب هتظهر هنا بحالتها.",
-  "@feedback_empty_hint": {"description": "مصدر الويب: feedback.emptyHint"},
+  "@feedback_empty_hint": {
+    "description": "مصدر الويب: feedback.emptyHint"
+  },
   "feedback_status_new": "جديدة",
-  "@feedback_status_new": {"description": "مصدر الويب: feedback.statusNew"},
+  "@feedback_status_new": {
+    "description": "مصدر الويب: feedback.statusNew"
+  },
   "feedback_status_read": "مقروءة",
-  "@feedback_status_read": {"description": "مصدر الويب: feedback.statusRead"},
+  "@feedback_status_read": {
+    "description": "مصدر الويب: feedback.statusRead"
+  },
   "feedback_status_closed": "مغلقة",
-  "@feedback_status_closed": {"description": "مصدر الويب: feedback.statusClosed"},
+  "@feedback_status_closed": {
+    "description": "مصدر الويب: feedback.statusClosed"
+  },
   "feedback_mark_read": "تحديد كمقروءة",
-  "@feedback_mark_read": {"description": "مصدر الويب: feedback.markRead"},
+  "@feedback_mark_read": {
+    "description": "مصدر الويب: feedback.markRead"
+  },
   "feedback_close_item": "إغلاق الملاحظة",
-  "@feedback_close_item": {"description": "مصدر الويب: feedback.closeItem"},
+  "@feedback_close_item": {
+    "description": "مصدر الويب: feedback.closeItem"
+  },
   "feedback_status_error": "تعذّر تحديث حالة الملاحظة — حاول تاني.",
-  "@feedback_status_error": {"description": "مصدر الويب: feedback.statusError"},
+  "@feedback_status_error": {
+    "description": "مصدر الويب: feedback.statusError"
+  },
   "feedback_author_you": "أنت",
-  "@feedback_author_you": {"description": "مصدر الويب: feedback.authorYou"},
+  "@feedback_author_you": {
+    "description": "مصدر الويب: feedback.authorYou"
+  },
   "feedback_author_member": "عضو بالفريق",
-  "@feedback_author_member": {"description": "مصدر الويب: feedback.authorMember"},
+  "@feedback_author_member": {
+    "description": "مصدر الويب: feedback.authorMember"
+  },
   "feedback_unread_title": "{count} غير مقروءة",
-  "@feedback_unread_title": {"description": "مصدر الويب: feedback.unreadTitle", "placeholders": {"count": {"type": "int"}}},
+  "@feedback_unread_title": {
+    "description": "مصدر الويب: feedback.unreadTitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "enrol_no_origin": "رابط الحجز العام غير متاح في هذا الإصدار — أصل الويب غير مضبوط.",
-  "@enrol_no_origin": {"description": "F3-T9: بلا أصل ويب مضبوط (prod بلا قيمة حتى التأكيد) — حالة مصممة"},
+  "@enrol_no_origin": {
+    "description": "F3-T9: بلا أصل ويب مضبوط (prod بلا قيمة حتى التأكيد) — حالة مصممة"
+  },
   "enrol_card_centre_link_note": "نفس الرابط يفتح صفحة سنترك التعريفية العامة (الهوية والمجموعات ومواعيدها) وزرها ينقل الزائر لصفحة الحجز:",
-  "@enrol_card_centre_link_note": {"description": "مصدر الويب: enrol.cardCentreLinkNote"},
+  "@enrol_card_centre_link_note": {
+    "description": "مصدر الويب: enrol.cardCentreLinkNote"
+  },
   "enrol_card_copy_centre_link": "نسخ رابط صفحة السنتر",
-  "@enrol_card_copy_centre_link": {"description": "مصدر الويب: enrol.cardCopyCentreLink"}
+  "@enrol_card_copy_centre_link": {
+    "description": "مصدر الويب: enrol.cardCopyCentreLink"
+  },
+  "settings_perm_money_locked_note": "صلاحية «عرض المالية» محفوظة — محجوبة في قاعدة البيانات، ولا يمكن منحها للمساعد.",
+  "settings_cancel_invite_failed_toast": "حصلت مشكلة في إلغاء الدعوة — حاول تاني",
+  "settings_remove_member_failed_toast": "حصلت مشكلة في إزالة العضو — حاول تاني",
+  "settings_team_limit_line": "أعضاء الفريق: {used} من {limit}",
+  "settings_team_limit_reached": "وصلت للحد الأقصى لأعضاء الفريق في باقتك ({limit}) — لإضافة عضو جديد أزل عضواً أو أوقف واحداً، أو اطلب زيادة الحد من إدارة المنصة.",
+  "settings_suspend_member": "إيقاف العضو مؤقتاً",
+  "settings_confirm_suspend_member": "أيوه، إيقاف مؤقت",
+  "settings_reactivate_member": "إعادة تفعيل العضو",
+  "settings_suspend_member_failed_toast": "حصلت مشكلة في إيقاف العضو — حاول تاني",
+  "settings_reactivate_member_failed_toast": "حصلت مشكلة في إعادة تفعيل العضو — حاول تاني",
+  "settings_team_owner_only_title": "للمالك فقط",
+  "settings_team_owner_only_body": "الصفحة دي من إعدادات المالك، وبتظهر لمالك السنتر بس.",
+  "@settings_perm_money_locked_note": {
+    "description": "مصدر الويب: settings.permMoneyLockedNote"
+  },
+  "@settings_cancel_invite_failed_toast": {
+    "description": "مصدر الويب: settings.cancelInviteFailedToast"
+  },
+  "@settings_remove_member_failed_toast": {
+    "description": "مصدر الويب: settings.removeMemberFailedToast"
+  },
+  "@settings_team_limit_line": {
+    "description": "مصدر الويب: settings.teamLimitLine",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "@settings_team_limit_reached": {
+    "description": "مصدر الويب: settings.teamLimitReached",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "@settings_suspend_member": {
+    "description": "مصدر الويب: settings.suspendMember"
+  },
+  "@settings_confirm_suspend_member": {
+    "description": "مصدر الويب: settings.confirmSuspendMember"
+  },
+  "@settings_reactivate_member": {
+    "description": "مصدر الويب: settings.reactivateMember"
+  },
+  "@settings_suspend_member_failed_toast": {
+    "description": "مصدر الويب: settings.suspendMemberFailedToast"
+  },
+  "@settings_reactivate_member_failed_toast": {
+    "description": "مصدر الويب: settings.reactivateMemberFailedToast"
+  },
+  "@settings_team_owner_only_title": {
+    "description": "مصدر الويب: settings.subOwnerOnlyTitle"
+  },
+  "@settings_team_owner_only_body": {
+    "description": "مصدر الويب: settings.subOwnerOnlyBody"
+  }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
 import 'package:mister/features/auth/domain/models/teacher.dart';
@@ -15,6 +16,10 @@ class FakeTeacherRepository implements TeacherRepository {
   /// `me_tagryby` لمطابقة صف الديمو الحي).
   final String? handle;
 
+  /// خطأ يرميه `currentWorkspace()` — null = ينجح (F3-T10:
+  /// فشل التحميل الأول قبل تحديد الملكية — حاجب QA #187).
+  AppError? workspaceError;
+
   Teacher get workspace => Teacher(
         id: 'fake-teacher',
         ownerUserId: ownerUserId,
@@ -25,7 +30,11 @@ class FakeTeacherRepository implements TeacherRepository {
       );
 
   @override
-  Future<Teacher> currentWorkspace() async => workspace;
+  Future<Teacher> currentWorkspace() async {
+    final error = workspaceError;
+    if (error != null) throw error;
+    return workspace;
+  }
 
   @override
   Stream<String> get workspaceChanged => const Stream.empty();

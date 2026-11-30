@@ -534,6 +534,18 @@ class _SettingsContent extends ConsumerWidget {
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/profile-page'),
         ),
+        // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): صف في
+        // الإعدادات مرآة قسم الفريق في صفحة إعدادات الويب
+        // (بلا صفحة «المزيد»). الصف يظهر للجميع كما صف الصفحة
+        // العامة؛ وبوابة المالك (`OwnerOnlyCard`) داخل الشاشة
+        // نفسها (الويب يخفي الصف لغير المالك — انحراف عرض
+        // موثّق: شاشة الإعدادات بلا حالة ملكية).
+        AppListRow(
+          leading: const Icon(Icons.group_outlined),
+          title: l10n.settings_section_team,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/settings/team'),
+        ),
       ],
     );
   }

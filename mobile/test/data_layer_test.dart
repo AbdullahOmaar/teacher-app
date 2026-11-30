@@ -235,6 +235,33 @@ class FakeSupabaseService implements SupabaseService {
           {required Map<String, Object> filters,}) async =>
       _maybeThrow();
 
+  /// الحذوفات بشرط IS NULL المسجَّلة (table, filters, nullColumn) —
+  /// لفحص إلغاء الدعوة المعلّقة (F3-T10): تُنفَّذ فعلًا على الجدول
+  /// الوهمي (خلاف `deleteRow` القائم الذي يسجّل فقط).
+  final List<
+      ({
+        String table,
+        Map<String, Object> filters,
+        String nullColumn,
+      })> nullDeletes = [];
+
+  @override
+  Future<void> deleteRowIsNull(
+    String table, {
+    required Map<String, Object> filters,
+    required String nullColumn,
+  }) async {
+    _maybeThrow();
+    nullDeletes.add(
+      (table: table, filters: filters, nullColumn: nullColumn),
+    );
+    final rows = tables[table];
+    if (rows == null) return;
+    rows.removeWhere(
+      (row) => _matches(row, filters) && row[nullColumn] == null,
+    );
+  }
+
   /// نتائج RPC الجاهزة حسب الاسم (لاختبارات البوابات/الامتحانات).
   final Map<String, Map<String, dynamic>> rpcResults = {};
   final Map<String, List<Map<String, dynamic>>> rpcListResults = {};
