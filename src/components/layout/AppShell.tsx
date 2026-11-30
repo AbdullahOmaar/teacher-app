@@ -62,6 +62,7 @@ const TITLES: Record<string, string> = {
   atrisk: t('shell.title.atrisk'),
   analytics: t('shell.title.analytics'),
   homework: t('shell.title.homework'),
+  quran: t('shell.title.quran'),
   assistant: t('assistant.title'),
   activity: t('shell.title.activity'),
   feedback: t('feedback.pageTitle'),
@@ -92,6 +93,7 @@ function resolveRoute(pathname: string): { screen: string; tab: TabKey } {
   if (pathname.startsWith('/money')) return { screen: 'money', tab: 'more' }
   if (pathname.startsWith('/analytics')) return { screen: 'analytics', tab: 'more' }
   if (pathname.startsWith('/homework')) return { screen: 'homework', tab: 'more' }
+  if (pathname.startsWith('/quran')) return { screen: 'quran', tab: 'more' }
   if (pathname.startsWith('/assistant')) return { screen: 'assistant', tab: 'more' }
   if (pathname.startsWith('/feedback')) return { screen: 'feedback', tab: 'more' }
   if (pathname.startsWith('/activity-log')) return { screen: 'activity', tab: 'more' }

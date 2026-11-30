@@ -32,6 +32,7 @@ import { format } from './format'
 import { mascot } from './mascot'
 import { profile } from './profile'
 import { whatsNew } from './whatsNew'
+import { quran } from './quran'
 
 /**
  * قاموس العربية — لغة الإقلاع والافتراضي (W7 — R-4/R-5؛ أُضيفت
@@ -74,4 +75,5 @@ export const ar = {
   mascot,
   profile,
   whatsNew,
+  quran,
 } as const

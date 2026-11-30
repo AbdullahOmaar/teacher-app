@@ -34,6 +34,9 @@ const AttendancePage = lazy(() =>
 const HomeworkPage = lazy(() =>
   import('./features/homework/HomeworkPage').then((m) => ({ default: m.HomeworkPage })),
 )
+const QuranPage = lazy(() =>
+  import('./features/quran/QuranPage').then((m) => ({ default: m.QuranPage })),
+)
 const AssistantPage = lazy(() =>
   import('./features/assistant/AssistantPage').then((m) => ({ default: m.AssistantPage })),
 )
@@ -256,6 +259,7 @@ const ProfileRatingsPage = lazy(() =>
 registerRouteLoaders({
   '/attendance': () => import('./features/attendance/AttendancePage'),
   '/homework': () => import('./features/homework/HomeworkPage'),
+  '/quran': () => import('./features/quran/QuranPage'),
   '/assistant': () => import('./features/assistant/AssistantPage'),
   '/feedback': () => import('./features/feedback/FeedbackPage'),
   '/support': () => import('./features/support/SupportPage'),
@@ -491,6 +495,14 @@ export default function App() {
                 element={
                   <LazyRoute>
                     <HomeworkPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="quran"
+                element={
+                  <LazyRoute>
+                    <QuranPage />
                   </LazyRoute>
                 }
               />

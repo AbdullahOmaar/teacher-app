@@ -22,6 +22,7 @@ const MORE_MENU = [
   '/groups',
   '/grades',
   '/homework',
+  '/quran',
   '/assistant',
   '/money',
   '/analytics',
@@ -101,6 +102,7 @@ describe('sideActiveKey — نسبة الشاشات الفرعية لأقسام�
 
   it('أقسام «المزيد» والإعلانات والدعم لها عناصرها (لا تسقط للرئيسية)', () => {
     expect(sideActiveKey('/schedule')).toBe('schedule')
+    expect(sideActiveKey('/quran')).toBe('quran')
     expect(sideActiveKey('/announcements')).toBe('announcements')
     expect(sideActiveKey('/support')).toBe('support')
     expect(sideActiveKey('/portal-links')).toBe('portal')

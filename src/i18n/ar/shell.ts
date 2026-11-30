@@ -27,6 +27,7 @@ export const shell = {
     atrisk: 'معرّضون للفقد',
     analytics: 'التحليلات',
     homework: 'متابعة الواجبات',
+    quran: 'الحفظ والقرآن',
     activity: 'سجل النشاط',
   },
   nav: {

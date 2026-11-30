@@ -436,6 +436,7 @@ export const settings = {
   moreGroups: "Groups",
   moreGrades: "Exams and grades",
   moreHomework: "Homework tracking",
+  moreQuran: "Memorization & Quran",
   moreMoney: "Expenses and profits",
   moreAnalytics: "Analytics",
   morePortal: "Guardian Portal",
