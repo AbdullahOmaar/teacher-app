@@ -12830,5 +12830,1521 @@
   "settings_plan_owner_only_body": "الصفحة دي من إعدادات المالك، وبتظهر لمالك السنتر بس.",
   "@settings_plan_owner_only_body": {
     "description": "مصدر الويب: settings.subOwnerOnlyBody — فرع غير المالك على شاشة الباقة (QA #186 حاجب 2)"
+  },
+  "platform_admin_page_title": "لوحة أدمن المنصة",
+  "@platform_admin_page_title": {
+    "description": "مصدر الويب: platformAdmin.pageTitle"
+  },
+  "platform_admin_intro": "دي لوحة إدارة المنصة نفسها — منفصلة تماماً عن حسابات المدرسين وشاشاتهم. اللي بيظهر هنا أرقام تجميعية عن المنصة كلها، مش بيانات سنتر بعينه.",
+  "@platform_admin_intro": {
+    "description": "مصدر الويب: platformAdmin.intro"
+  },
+  "platform_admin_overview_title": "المنصة في أرقام",
+  "@platform_admin_overview_title": {
+    "description": "مصدر الويب: platformAdmin.overviewTitle"
+  },
+  "platform_admin_teachers_total": "إجمالي حسابات المدرسين",
+  "@platform_admin_teachers_total": {
+    "description": "مصدر الويب: platformAdmin.teachersTotal"
+  },
+  "platform_admin_teachers_activated": "حسابات مفعّلة",
+  "@platform_admin_teachers_activated": {
+    "description": "مصدر الويب: platformAdmin.teachersActivated"
+  },
+  "platform_admin_students_total": "إجمالي الطلاب",
+  "@platform_admin_students_total": {
+    "description": "مصدر الويب: platformAdmin.studentsTotal"
+  },
+  "platform_admin_foundation_note": "إعلانات المنصة وتذاكر الدعم شغالة من هنا دلوقتي — باقي أقسام الإدارة شغالة من هنا.",
+  "@platform_admin_foundation_note": {
+    "description": "مصدر الويب: platformAdmin.foundationNote"
+  },
+  "platform_admin_load_error": "تعذّر تحميل أرقام المنصة — حاول تاني.",
+  "@platform_admin_load_error": {
+    "description": "مصدر الويب: platformAdmin.loadError"
+  },
+  "platform_admin_denied_title": "الصفحة دي لإدارة المنصة بس",
+  "@platform_admin_denied_title": {
+    "description": "مصدر الويب: platformAdmin.deniedTitle"
+  },
+  "platform_admin_denied_hint": "حسابك مش حساب أدمن منصة، فالمحتوى ده مش متاح له. لو شايف إن ده خطأ، تواصل مع مدير المنصة.",
+  "@platform_admin_denied_hint": {
+    "description": "مصدر الويب: platformAdmin.deniedHint"
+  },
+  "platform_admin_back_home": "رجوع للرئيسية",
+  "@platform_admin_back_home": {
+    "description": "مصدر الويب: platformAdmin.backHome"
+  },
+  "platform_admin_coming_soon_title": "قريباً",
+  "@platform_admin_coming_soon_title": {
+    "description": "مصدر الويب: platformAdmin.comingSoonTitle"
+  },
+  "platform_admin_coming_soon_hint": "القسم ده لسه مش مفعّل على المنصة — بيجهز وبيظهر هنا أول ما يتفعّل.",
+  "@platform_admin_coming_soon_hint": {
+    "description": "مصدر الويب: platformAdmin.comingSoonHint"
+  },
+  "platform_admin_section_load_error": "تعذّر تحميل القسم ده — حاول تاني.",
+  "@platform_admin_section_load_error": {
+    "description": "مصدر الويب: platformAdmin.sectionLoadError"
+  },
+  "platform_admin_action_error": "تعذّر تنفيذ الإجراء — حاول تاني.",
+  "@platform_admin_action_error": {
+    "description": "مصدر الويب: platformAdmin.actionError"
+  },
+  "platform_admin_confirm": "تأكيد",
+  "@platform_admin_confirm": {
+    "description": "مصدر الويب: platformAdmin.confirm"
+  },
+  "platform_admin_cancel": "إلغاء",
+  "@platform_admin_cancel": {
+    "description": "مصدر الويب: platformAdmin.cancel"
+  },
+  "platform_admin_save": "حفظ",
+  "@platform_admin_save": {
+    "description": "مصدر الويب: platformAdmin.save"
+  },
+  "platform_admin_indicators_title": "مؤشرات المنصة",
+  "@platform_admin_indicators_title": {
+    "description": "مصدر الويب: platformAdmin.indicatorsTitle"
+  },
+  "platform_admin_teachers_new7d": "مدرسون جدد (٧ أيام)",
+  "@platform_admin_teachers_new7d": {
+    "description": "مصدر الويب: platformAdmin.teachersNew7d"
+  },
+  "platform_admin_teachers_new30d": "مدرسون جدد (٣٠ يوم)",
+  "@platform_admin_teachers_new30d": {
+    "description": "مصدر الويب: platformAdmin.teachersNew30d"
+  },
+  "platform_admin_expected_revenue": "الإيراد المتوقع",
+  "@platform_admin_expected_revenue": {
+    "description": "مصدر الويب: platformAdmin.expectedRevenue"
+  },
+  "platform_admin_revenue_unknown": "—",
+  "@platform_admin_revenue_unknown": {
+    "description": "مصدر الويب: platformAdmin.revenueUnknown"
+  },
+  "platform_admin_revenue_note": "الأسعار لم تُعتمد بعد — الرقم بيظهر أول ما تُعتمد.",
+  "@platform_admin_revenue_note": {
+    "description": "مصدر الويب: platformAdmin.revenueNote"
+  },
+  "platform_admin_subscriptions_by_plan": "الاشتراكات حسب الباقة",
+  "@platform_admin_subscriptions_by_plan": {
+    "description": "مصدر الويب: platformAdmin.subscriptionsByPlan"
+  },
+  "platform_admin_plan_trial": "تجريبي",
+  "@platform_admin_plan_trial": {
+    "description": "مصدر الويب: platformAdmin.planTrial"
+  },
+  "platform_admin_plan_basic": "أساسي",
+  "@platform_admin_plan_basic": {
+    "description": "مصدر الويب: platformAdmin.planBasic"
+  },
+  "platform_admin_plan_pro": "احترافي",
+  "@platform_admin_plan_pro": {
+    "description": "مصدر الويب: platformAdmin.planPro"
+  },
+  "platform_admin_plan_pilot": "باقة الطيار",
+  "@platform_admin_plan_pilot": {
+    "description": "مصدر الويب: platformAdmin.planPilot"
+  },
+  "platform_admin_workspaces_title": "مساحات العمل",
+  "@platform_admin_workspaces_title": {
+    "description": "مصدر الويب: platformAdmin.workspacesTitle"
+  },
+  "platform_admin_workspaces_empty": "لا توجد مساحات عمل لسه.",
+  "@platform_admin_workspaces_empty": {
+    "description": "مصدر الويب: platformAdmin.workspacesEmpty"
+  },
+  "platform_admin_col_plan": "الباقة",
+  "@platform_admin_col_plan": {
+    "description": "مصدر الويب: platformAdmin.colPlan"
+  },
+  "platform_admin_col_status": "الحالة",
+  "@platform_admin_col_status": {
+    "description": "مصدر الويب: platformAdmin.colStatus"
+  },
+  "platform_admin_col_students": "الطلاب",
+  "@platform_admin_col_students": {
+    "description": "مصدر الويب: platformAdmin.colStudents"
+  },
+  "platform_admin_col_last_activity": "آخر نشاط",
+  "@platform_admin_col_last_activity": {
+    "description": "مصدر الويب: platformAdmin.colLastActivity"
+  },
+  "platform_admin_status_activated": "مفعّل",
+  "@platform_admin_status_activated": {
+    "description": "مصدر الويب: platformAdmin.statusActivated"
+  },
+  "platform_admin_status_deactivated": "موقوف",
+  "@platform_admin_status_deactivated": {
+    "description": "مصدر الويب: platformAdmin.statusDeactivated"
+  },
+  "platform_admin_no_activity": "لا نشاط بعد",
+  "@platform_admin_no_activity": {
+    "description": "مصدر الويب: platformAdmin.noActivity"
+  },
+  "platform_admin_no_plan": "بلا اشتراك",
+  "@platform_admin_no_plan": {
+    "description": "مصدر الويب: platformAdmin.noPlan"
+  },
+  "platform_admin_trial_ends_label": "تنتهي التجربة",
+  "@platform_admin_trial_ends_label": {
+    "description": "مصدر الويب: platformAdmin.trialEndsLabel"
+  },
+  "platform_admin_activate": "تفعيل الحساب",
+  "@platform_admin_activate": {
+    "description": "مصدر الويب: platformAdmin.activate"
+  },
+  "platform_admin_deactivate": "إيقاف الحساب",
+  "@platform_admin_deactivate": {
+    "description": "مصدر الويب: platformAdmin.deactivate"
+  },
+  "platform_admin_reason_activate_label": "سبب التفعيل (اختياري — بيتحفظ في سجل تدقيق المنصة)",
+  "@platform_admin_reason_activate_label": {
+    "description": "مصدر الويب: platformAdmin.reasonActivateLabel"
+  },
+  "platform_admin_reason_deactivate_label": "سبب الإيقاف (اختياري — بيتحفظ في سجل تدقيق المنصة)",
+  "@platform_admin_reason_deactivate_label": {
+    "description": "مصدر الويب: platformAdmin.reasonDeactivateLabel"
+  },
+  "platform_admin_entitlements": "الاستحقاقات الفعّالة",
+  "@platform_admin_entitlements": {
+    "description": "مصدر الويب: platformAdmin.entitlements"
+  },
+  "platform_admin_entitlements_limits": "الحدود الفعّالة",
+  "@platform_admin_entitlements_limits": {
+    "description": "مصدر الويب: platformAdmin.entitlementsLimits"
+  },
+  "platform_admin_entitlements_features": "الخصائص المفعّلة",
+  "@platform_admin_entitlements_features": {
+    "description": "مصدر الويب: platformAdmin.entitlementsFeatures"
+  },
+  "platform_admin_no_features": "لا خصائص مفعّلة",
+  "@platform_admin_no_features": {
+    "description": "مصدر الويب: platformAdmin.noFeatures"
+  },
+  "platform_admin_overrides_applied_label": "تجاوزات مطبّقة",
+  "@platform_admin_overrides_applied_label": {
+    "description": "مصدر الويب: platformAdmin.overridesAppliedLabel"
+  },
+  "platform_admin_assign_plan": "تعيين باقة",
+  "@platform_admin_assign_plan": {
+    "description": "مصدر الويب: platformAdmin.assignPlan"
+  },
+  "platform_admin_plan_select_label": "الباقة",
+  "@platform_admin_plan_select_label": {
+    "description": "مصدر الويب: platformAdmin.planSelectLabel"
+  },
+  "platform_admin_trial_ends_at_label": "نهاية التجربة (اختياري)",
+  "@platform_admin_trial_ends_at_label": {
+    "description": "مصدر الويب: platformAdmin.trialEndsAtLabel"
+  },
+  "platform_admin_limit_unlimited": "بلا حد",
+  "@platform_admin_limit_unlimited": {
+    "description": "مصدر الويب: platformAdmin.limitUnlimited"
+  },
+  "platform_admin_overrides_title": "التجاوزات الفردية",
+  "@platform_admin_overrides_title": {
+    "description": "مصدر الويب: platformAdmin.overridesTitle"
+  },
+  "platform_admin_overrides_empty": "لا تجاوزات لهذا الحساب.",
+  "@platform_admin_overrides_empty": {
+    "description": "مصدر الويب: platformAdmin.overridesEmpty"
+  },
+  "platform_admin_override_kind_feature": "خاصية",
+  "@platform_admin_override_kind_feature": {
+    "description": "مصدر الويب: platformAdmin.overrideKindFeature"
+  },
+  "platform_admin_override_kind_limit": "حد",
+  "@platform_admin_override_kind_limit": {
+    "description": "مصدر الويب: platformAdmin.overrideKindLimit"
+  },
+  "platform_admin_override_kind_label": "النوع",
+  "@platform_admin_override_kind_label": {
+    "description": "مصدر الويب: platformAdmin.overrideKindLabel"
+  },
+  "platform_admin_override_key_label": "المفتاح",
+  "@platform_admin_override_key_label": {
+    "description": "مصدر الويب: platformAdmin.overrideKeyLabel"
+  },
+  "platform_admin_override_value_label": "القيمة",
+  "@platform_admin_override_value_label": {
+    "description": "مصدر الويب: platformAdmin.overrideValueLabel"
+  },
+  "platform_admin_override_reason_label": "السبب (إلزامي)",
+  "@platform_admin_override_reason_label": {
+    "description": "مصدر الويب: platformAdmin.overrideReasonLabel"
+  },
+  "platform_admin_override_expires_label": "الانتهاء (اختياري)",
+  "@platform_admin_override_expires_label": {
+    "description": "مصدر الويب: platformAdmin.overrideExpiresLabel"
+  },
+  "platform_admin_override_add": "إضافة تجاوز",
+  "@platform_admin_override_add": {
+    "description": "مصدر الويب: platformAdmin.overrideAdd"
+  },
+  "platform_admin_override_revoke": "إلغاء التجاوز",
+  "@platform_admin_override_revoke": {
+    "description": "مصدر الويب: platformAdmin.overrideRevoke"
+  },
+  "platform_admin_override_reason_required": "السبب إلزامي — التجاوز بلا سبب لا يُحفظ.",
+  "@platform_admin_override_reason_required": {
+    "description": "مصدر الويب: platformAdmin.overrideReasonRequired"
+  },
+  "platform_admin_override_value_invalid": "قيمة الحد لازم تكون عدداً صحيحاً صفر أو أكبر، أو فاضية = بلا حد.",
+  "@platform_admin_override_value_invalid": {
+    "description": "مصدر الويب: platformAdmin.overrideValueInvalid"
+  },
+  "platform_admin_manage": "إدارة",
+  "@platform_admin_manage": {
+    "description": "مصدر الويب: platformAdmin.manage"
+  },
+  "platform_admin_manage_workspace": "إدارة مساحة العمل",
+  "@platform_admin_manage_workspace": {
+    "description": "مصدر الويب: platformAdmin.manageWorkspace"
+  },
+  "platform_admin_override_active": "نشط",
+  "@platform_admin_override_active": {
+    "description": "مصدر الويب: platformAdmin.overrideActive"
+  },
+  "platform_admin_override_expired": "منتهٍ",
+  "@platform_admin_override_expired": {
+    "description": "مصدر الويب: platformAdmin.overrideExpired"
+  },
+  "platform_admin_override_value_on": "مفعّل",
+  "@platform_admin_override_value_on": {
+    "description": "مصدر الويب: platformAdmin.overrideValueOn"
+  },
+  "platform_admin_override_value_off": "مقفول",
+  "@platform_admin_override_value_off": {
+    "description": "مصدر الويب: platformAdmin.overrideValueOff"
+  },
+  "platform_admin_feature_whatsapp_auto": "واتساب التلقائي",
+  "@platform_admin_feature_whatsapp_auto": {
+    "description": "مصدر الويب: platformAdmin.featureWhatsappAuto"
+  },
+  "platform_admin_feature_ai_assistant": "مساعد الذكاء",
+  "@platform_admin_feature_ai_assistant": {
+    "description": "مصدر الويب: platformAdmin.featureAiAssistant"
+  },
+  "platform_admin_feature_team_accounts": "حسابات الفريق",
+  "@platform_admin_feature_team_accounts": {
+    "description": "مصدر الويب: platformAdmin.featureTeamAccounts"
+  },
+  "platform_admin_feature_online_payments": "الدفع الأونلاين",
+  "@platform_admin_feature_online_payments": {
+    "description": "مصدر الويب: platformAdmin.featureOnlinePayments"
+  },
+  "platform_admin_feature_personal_page": "الصفحة الشخصية العامة",
+  "@platform_admin_feature_personal_page": {
+    "description": "مصدر الويب: platformAdmin.featurePersonalPage"
+  },
+  "platform_admin_feature_verification_required": "التأكيد الإلزامي",
+  "@platform_admin_feature_verification_required": {
+    "description": "مصدر الويب: platformAdmin.featureVerificationRequired"
+  },
+  "platform_admin_feature_verification_channel_email": "قناة تأكيد: إيميل",
+  "@platform_admin_feature_verification_channel_email": {
+    "description": "مصدر الويب: platformAdmin.featureVerificationChannelEmail"
+  },
+  "platform_admin_feature_verification_channel_whatsapp": "قناة تأكيد: واتساب",
+  "@platform_admin_feature_verification_channel_whatsapp": {
+    "description": "مصدر الويب: platformAdmin.featureVerificationChannelWhatsapp"
+  },
+  "platform_admin_feature_verification_channel_sms": "قناة تأكيد: رسائل نصية",
+  "@platform_admin_feature_verification_channel_sms": {
+    "description": "مصدر الويب: platformAdmin.featureVerificationChannelSms"
+  },
+  "platform_admin_feature_confirmation_required": "التأكيد الإلزامي (تصحيح المالك 17:19)",
+  "@platform_admin_feature_confirmation_required": {
+    "description": "مصدر الويب: platformAdmin.featureConfirmationRequired"
+  },
+  "platform_admin_setting_confirmation_channel": "قناة التأكيد الواحدة",
+  "@platform_admin_setting_confirmation_channel": {
+    "description": "مصدر الويب: platformAdmin.settingConfirmationChannel"
+  },
+  "platform_admin_confirmation_channel_mobile": "موبايل",
+  "@platform_admin_confirmation_channel_mobile": {
+    "description": "مصدر الويب: platformAdmin.confirmationChannelMobile"
+  },
+  "platform_admin_confirmation_channel_whatsapp": "واتساب",
+  "@platform_admin_confirmation_channel_whatsapp": {
+    "description": "مصدر الويب: platformAdmin.confirmationChannelWhatsapp"
+  },
+  "platform_admin_confirmation_channel_email": "إيميل",
+  "@platform_admin_confirmation_channel_email": {
+    "description": "مصدر الويب: platformAdmin.confirmationChannelEmail"
+  },
+  "platform_admin_limit_max_students": "حد الطلاب",
+  "@platform_admin_limit_max_students": {
+    "description": "مصدر الويب: platformAdmin.limitMaxStudents"
+  },
+  "platform_admin_limit_max_messages_month": "حد الرسائل شهرياً",
+  "@platform_admin_limit_max_messages_month": {
+    "description": "مصدر الويب: platformAdmin.limitMaxMessagesMonth"
+  },
+  "platform_admin_limit_max_storage_mb": "حد التخزين (م.ب)",
+  "@platform_admin_limit_max_storage_mb": {
+    "description": "مصدر الويب: platformAdmin.limitMaxStorageMb"
+  },
+  "platform_admin_limit_max_team_members": "حد أعضاء الفريق",
+  "@platform_admin_limit_max_team_members": {
+    "description": "مصدر الويب: platformAdmin.limitMaxTeamMembers"
+  },
+  "platform_admin_limit_max_ai_messages_month": "حد رسائل الذكاء شهرياً",
+  "@platform_admin_limit_max_ai_messages_month": {
+    "description": "مصدر الويب: platformAdmin.limitMaxAiMessagesMonth"
+  },
+  "platform_admin_templates_title": "قوالب الأدوار الجاهزة",
+  "@platform_admin_templates_title": {
+    "description": "مصدر الويب: platformAdmin.templatesTitle"
+  },
+  "platform_admin_templates_empty": "لا قوالب بعد — أنشئ أول قالب من هنا.",
+  "@platform_admin_templates_empty": {
+    "description": "مصدر الويب: platformAdmin.templatesEmpty"
+  },
+  "platform_admin_template_slug_label": "المعرّف (slug — حروف إنجليزية صغيرة وأرقام وشرطة)",
+  "@platform_admin_template_slug_label": {
+    "description": "مصدر الويب: platformAdmin.templateSlugLabel"
+  },
+  "platform_admin_template_name_label": "اسم القالب",
+  "@platform_admin_template_name_label": {
+    "description": "مصدر الويب: platformAdmin.templateNameLabel"
+  },
+  "platform_admin_template_description_label": "وصف (اختياري)",
+  "@platform_admin_template_description_label": {
+    "description": "مصدر الويب: platformAdmin.templateDescriptionLabel"
+  },
+  "platform_admin_template_features_label": "الخصائص",
+  "@platform_admin_template_features_label": {
+    "description": "مصدر الويب: platformAdmin.templateFeaturesLabel"
+  },
+  "platform_admin_template_limits_label": "الحدود",
+  "@platform_admin_template_limits_label": {
+    "description": "مصدر الويب: platformAdmin.templateLimitsLabel"
+  },
+  "platform_admin_template_channel_label": "قناة التأكيد الواحدة",
+  "@platform_admin_template_channel_label": {
+    "description": "مصدر الويب: platformAdmin.templateChannelLabel"
+  },
+  "platform_admin_template_channel_none": "بلا قناة",
+  "@platform_admin_template_channel_none": {
+    "description": "مصدر الويب: platformAdmin.templateChannelNone"
+  },
+  "platform_admin_template_unlimited_label": "بلا حد",
+  "@platform_admin_template_unlimited_label": {
+    "description": "مصدر الويب: platformAdmin.templateUnlimitedLabel"
+  },
+  "platform_admin_template_create": "إنشاء قالب",
+  "@platform_admin_template_create": {
+    "description": "مصدر الويب: platformAdmin.templateCreate"
+  },
+  "platform_admin_template_edit": "تعديل القالب",
+  "@platform_admin_template_edit": {
+    "description": "مصدر الويب: platformAdmin.templateEdit"
+  },
+  "platform_admin_template_save": "حفظ التعديلات",
+  "@platform_admin_template_save": {
+    "description": "مصدر الويب: platformAdmin.templateSave"
+  },
+  "platform_admin_template_deactivate": "تعطيل القالب",
+  "@platform_admin_template_deactivate": {
+    "description": "مصدر الويب: platformAdmin.templateDeactivate"
+  },
+  "platform_admin_template_activate": "تفعيل القالب",
+  "@platform_admin_template_activate": {
+    "description": "مصدر الويب: platformAdmin.templateActivate"
+  },
+  "platform_admin_template_active": "نشط",
+  "@platform_admin_template_active": {
+    "description": "مصدر الويب: platformAdmin.templateActive"
+  },
+  "platform_admin_template_inactive": "معطّل",
+  "@platform_admin_template_inactive": {
+    "description": "مصدر الويب: platformAdmin.templateInactive"
+  },
+  "platform_admin_template_slug_invalid": "المعرّف لازم يكون حروف إنجليزية صغيرة وأرقام وشرطة/شرطة سفلية، ويبدأ بحرف أو رقم.",
+  "@platform_admin_template_slug_invalid": {
+    "description": "مصدر الويب: platformAdmin.templateSlugInvalid"
+  },
+  "platform_admin_template_name_required": "اسم القالب إلزامي.",
+  "@platform_admin_template_name_required": {
+    "description": "مصدر الويب: platformAdmin.templateNameRequired"
+  },
+  "platform_admin_template_empty_entitlements": "القالب لازم يحمل إدخالاً واحداً على الأقل (خاصية أو حد أو قناة).",
+  "@platform_admin_template_empty_entitlements": {
+    "description": "مصدر الويب: platformAdmin.templateEmptyEntitlements"
+  },
+  "platform_admin_template_apply_title": "تطبيق قالب جاهز",
+  "@platform_admin_template_apply_title": {
+    "description": "مصدر الويب: platformAdmin.templateApplyTitle"
+  },
+  "platform_admin_template_apply_label": "القالب",
+  "@platform_admin_template_apply_label": {
+    "description": "مصدر الويب: platformAdmin.templateApplyLabel"
+  },
+  "platform_admin_template_apply_select_placeholder": "اختر قالباً",
+  "@platform_admin_template_apply_select_placeholder": {
+    "description": "مصدر الويب: platformAdmin.templateApplySelectPlaceholder"
+  },
+  "platform_admin_template_apply_empty": "لا قوالب نشطة بعد.",
+  "@platform_admin_template_apply_empty": {
+    "description": "مصدر الويب: platformAdmin.templateApplyEmpty"
+  },
+  "platform_admin_template_apply_reason_label": "سبب التطبيق (إلزامي)",
+  "@platform_admin_template_apply_reason_label": {
+    "description": "مصدر الويب: platformAdmin.templateApplyReasonLabel"
+  },
+  "platform_admin_template_apply_expires_label": "الانتهاء (اختياري)",
+  "@platform_admin_template_apply_expires_label": {
+    "description": "مصدر الويب: platformAdmin.templateApplyExpiresLabel"
+  },
+  "platform_admin_template_apply": "تطبيق القالب",
+  "@platform_admin_template_apply": {
+    "description": "مصدر الويب: platformAdmin.templateApply"
+  },
+  "platform_admin_template_apply_reason_required": "السبب إلزامي — التطبيق بلا سبب لا يُحفظ.",
+  "@platform_admin_template_apply_reason_required": {
+    "description": "مصدر الويب: platformAdmin.templateApplyReasonRequired"
+  },
+  "platform_admin_template_applied": "تم تطبيق القالب.",
+  "@platform_admin_template_applied": {
+    "description": "مصدر الويب: platformAdmin.templateApplied"
+  },
+  "platform_admin_entitlements_confirmation": "التأكيد الإلزامي",
+  "@platform_admin_entitlements_confirmation": {
+    "description": "مصدر الويب: platformAdmin.entitlementsConfirmation"
+  },
+  "platform_admin_confirmation_required_on": "مطلوب",
+  "@platform_admin_confirmation_required_on": {
+    "description": "مصدر الويب: platformAdmin.confirmationRequiredOn"
+  },
+  "platform_admin_confirmation_required_off": "مقفول",
+  "@platform_admin_confirmation_required_off": {
+    "description": "مصدر الويب: platformAdmin.confirmationRequiredOff"
+  },
+  "platform_admin_confirmation_channel_label": "القناة",
+  "@platform_admin_confirmation_channel_label": {
+    "description": "مصدر الويب: platformAdmin.confirmationChannelLabel"
+  },
+  "platform_admin_override_kind_setting": "إعداد",
+  "@platform_admin_override_kind_setting": {
+    "description": "مصدر الويب: platformAdmin.overrideKindSetting"
+  },
+  "platform_admin_allowlist_title": "قائمة السماح والتسجيل",
+  "@platform_admin_allowlist_title": {
+    "description": "مصدر الويب: platformAdmin.allowlistTitle"
+  },
+  "platform_admin_registration_open_label": "التسجيل العام",
+  "@platform_admin_registration_open_label": {
+    "description": "مصدر الويب: platformAdmin.registrationOpenLabel"
+  },
+  "platform_admin_registration_open": "مفتوح",
+  "@platform_admin_registration_open": {
+    "description": "مصدر الويب: platformAdmin.registrationOpen"
+  },
+  "platform_admin_registration_closed": "مقفول (بالدعوة فقط)",
+  "@platform_admin_registration_closed": {
+    "description": "مصدر الويب: platformAdmin.registrationClosed"
+  },
+  "platform_admin_registration_toggle_note": "قلب القفل فعل أدمن موثّق — كل قلبة بتتسجل في سجل تدقيق المنصة.",
+  "@platform_admin_registration_toggle_note": {
+    "description": "مصدر الويب: platformAdmin.registrationToggleNote"
+  },
+  "platform_admin_registration_open_action": "فتح التسجيل",
+  "@platform_admin_registration_open_action": {
+    "description": "مصدر الويب: platformAdmin.registrationOpenAction"
+  },
+  "platform_admin_registration_close_action": "قفل التسجيل",
+  "@platform_admin_registration_close_action": {
+    "description": "مصدر الويب: platformAdmin.registrationCloseAction"
+  },
+  "platform_admin_audit_title": "سجل تدقيق المنصة",
+  "@platform_admin_audit_title": {
+    "description": "مصدر الويب: platformAdmin.auditTitle"
+  },
+  "platform_admin_audit_empty": "لا توجد أفعال مسجلة بالمرشّحات دي لسه.",
+  "@platform_admin_audit_empty": {
+    "description": "مصدر الويب: platformAdmin.auditEmpty"
+  },
+  "platform_admin_audit_teacher_filter": "كل الحسابات",
+  "@platform_admin_audit_teacher_filter": {
+    "description": "مصدر الويب: platformAdmin.auditTeacherFilter"
+  },
+  "platform_admin_audit_action_filter": "كل الأفعال",
+  "@platform_admin_audit_action_filter": {
+    "description": "مصدر الويب: platformAdmin.auditActionFilter"
+  },
+  "platform_admin_audit_all_teachers": "كل الحسابات",
+  "@platform_admin_audit_all_teachers": {
+    "description": "مصدر الويب: platformAdmin.auditAllTeachers"
+  },
+  "platform_admin_audit_all_actions": "كل الأفعال",
+  "@platform_admin_audit_all_actions": {
+    "description": "مصدر الويب: platformAdmin.auditAllActions"
+  },
+  "platform_admin_audit_unknown_admin": "أدمن (حساب محذوف)",
+  "@platform_admin_audit_unknown_admin": {
+    "description": "مصدر الويب: platformAdmin.auditUnknownAdmin"
+  },
+  "platform_admin_audit_unknown_teacher": "حساب محذوف",
+  "@platform_admin_audit_unknown_teacher": {
+    "description": "مصدر الويب: platformAdmin.auditUnknownTeacher"
+  },
+  "platform_admin_audit_show_more": "عرض المزيد",
+  "@platform_admin_audit_show_more": {
+    "description": "مصدر الويب: platformAdmin.auditShowMore"
+  },
+  "platform_admin_audit_action_override_set": "تعيين تجاوز",
+  "@platform_admin_audit_action_override_set": {
+    "description": "مصدر الويب: platformAdmin.auditActionOverrideSet"
+  },
+  "platform_admin_audit_action_override_revoked": "إلغاء تجاوز",
+  "@platform_admin_audit_action_override_revoked": {
+    "description": "مصدر الويب: platformAdmin.auditActionOverrideRevoked"
+  },
+  "platform_admin_audit_action_account_activated": "تفعيل حساب",
+  "@platform_admin_audit_action_account_activated": {
+    "description": "مصدر الويب: platformAdmin.auditActionAccountActivated"
+  },
+  "platform_admin_audit_action_account_deactivated": "إيقاف حساب",
+  "@platform_admin_audit_action_account_deactivated": {
+    "description": "مصدر الويب: platformAdmin.auditActionAccountDeactivated"
+  },
+  "platform_admin_audit_action_subscription_plan_changed": "تغيير باقة",
+  "@platform_admin_audit_action_subscription_plan_changed": {
+    "description": "مصدر الويب: platformAdmin.auditActionSubscriptionPlanChanged"
+  },
+  "platform_admin_audit_action_allowlist_added": "إضافة لقائمة السماح",
+  "@platform_admin_audit_action_allowlist_added": {
+    "description": "مصدر الويب: platformAdmin.auditActionAllowlistAdded"
+  },
+  "platform_admin_audit_action_allowlist_removed": "حذف من قائمة السماح",
+  "@platform_admin_audit_action_allowlist_removed": {
+    "description": "مصدر الويب: platformAdmin.auditActionAllowlistRemoved"
+  },
+  "platform_admin_audit_action_registration_open_changed": "قلب قفل التسجيل",
+  "@platform_admin_audit_action_registration_open_changed": {
+    "description": "مصدر الويب: platformAdmin.auditActionRegistrationOpenChanged"
+  },
+  "platform_admin_allowlist_email_label": "الإيميل",
+  "@platform_admin_allowlist_email_label": {
+    "description": "مصدر الويب: platformAdmin.allowlistEmailLabel"
+  },
+  "platform_admin_allowlist_phone_label": "الموبايل",
+  "@platform_admin_allowlist_phone_label": {
+    "description": "مصدر الويب: platformAdmin.allowlistPhoneLabel"
+  },
+  "platform_admin_allowlist_note_label": "ملحوظة",
+  "@platform_admin_allowlist_note_label": {
+    "description": "مصدر الويب: platformAdmin.allowlistNoteLabel"
+  },
+  "platform_admin_allowlist_add": "إضافة للقائمة",
+  "@platform_admin_allowlist_add": {
+    "description": "مصدر الويب: platformAdmin.allowlistAdd"
+  },
+  "platform_admin_allowlist_remove": "حذف",
+  "@platform_admin_allowlist_remove": {
+    "description": "مصدر الويب: platformAdmin.allowlistRemove"
+  },
+  "platform_admin_allowlist_empty": "القائمة فاضية — مع قفل التسجيل محدش هيقدر يكمّل إنشاء حساب جديد.",
+  "@platform_admin_allowlist_empty": {
+    "description": "مصدر الويب: platformAdmin.allowlistEmpty"
+  },
+  "platform_admin_allowlist_contact_required": "لازم إيميل أو موبايل على الأقل.",
+  "@platform_admin_allowlist_contact_required": {
+    "description": "مصدر الويب: platformAdmin.allowlistContactRequired"
+  },
+  "platform_admin_allowlist_added_at": "أُضيف",
+  "@platform_admin_allowlist_added_at": {
+    "description": "مصدر الويب: platformAdmin.allowlistAddedAt"
+  },
+  "platform_admin_excel_title": "استيراد وتصدير Excel",
+  "@platform_admin_excel_title": {
+    "description": "مصدر الويب: platformAdmin.excelTitle"
+  },
+  "platform_admin_excel_intro": "تصدير قائمة مساحات العمل كملف Excel حقيقي، واستيراد جماعي لقائمة السماح من ملف Excel أو CSV — الصفوف الفارغة تُتخطى، والمكرر يُكتشف قبل الإدراج.",
+  "@platform_admin_excel_intro": {
+    "description": "مصدر الويب: platformAdmin.excelIntro"
+  },
+  "platform_admin_excel_export_title": "تصدير مساحات العمل",
+  "@platform_admin_excel_export_title": {
+    "description": "مصدر الويب: platformAdmin.excelExportTitle"
+  },
+  "platform_admin_excel_export_button": "تصدير مساحات العمل (.xlsx)",
+  "@platform_admin_excel_export_button": {
+    "description": "مصدر الويب: platformAdmin.excelExportButton"
+  },
+  "platform_admin_excel_export_empty": "لا مساحات عمل لتصديرها بعد.",
+  "@platform_admin_excel_export_empty": {
+    "description": "مصدر الويب: platformAdmin.excelExportEmpty"
+  },
+  "platform_admin_excel_export_error": "تعذّر بناء ملف التصدير — حاول تاني.",
+  "@platform_admin_excel_export_error": {
+    "description": "مصدر الويب: platformAdmin.excelExportError"
+  },
+  "platform_admin_excel_import_title": "استيراد قائمة السماح",
+  "@platform_admin_excel_import_title": {
+    "description": "مصدر الويب: platformAdmin.excelImportTitle"
+  },
+  "platform_admin_excel_template_button": "تنزيل قالب الاستيراد",
+  "@platform_admin_excel_template_button": {
+    "description": "مصدر الويب: platformAdmin.excelTemplateButton"
+  },
+  "platform_admin_excel_choose_file": "اختيار ملف (.xlsx أو .csv)",
+  "@platform_admin_excel_choose_file": {
+    "description": "مصدر الويب: platformAdmin.excelChooseFile"
+  },
+  "platform_admin_excel_file_chosen": "الملف: {name} — {rows} صف بيانات.",
+  "@platform_admin_excel_file_chosen": {
+    "description": "مصدر الويب: platformAdmin.excelFileChosen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "rows": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_excel_no_columns": "الملف لا يحوي عمود بريد أو موبايل معروفاً — راجع القالب.",
+  "@platform_admin_excel_no_columns": {
+    "description": "مصدر الويب: platformAdmin.excelNoColumns"
+  },
+  "platform_admin_excel_import_run": "استيراد الصفوف",
+  "@platform_admin_excel_import_run": {
+    "description": "مصدر الويب: platformAdmin.excelImportRun"
+  },
+  "platform_admin_excel_importing": "جارٍ الاستيراد…",
+  "@platform_admin_excel_importing": {
+    "description": "مصدر الويب: platformAdmin.excelImporting"
+  },
+  "platform_admin_excel_summary_title": "نتيجة الاستيراد",
+  "@platform_admin_excel_summary_title": {
+    "description": "مصدر الويب: platformAdmin.excelSummaryTitle"
+  },
+  "platform_admin_excel_summary_added": "أُضيف: {count}",
+  "@platform_admin_excel_summary_added": {
+    "description": "مصدر الويب: platformAdmin.excelSummaryAdded",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_excel_summary_duplicates": "مكرر (موجود أصلاً): {count}",
+  "@platform_admin_excel_summary_duplicates": {
+    "description": "مصدر الويب: platformAdmin.excelSummaryDuplicates",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_excel_summary_invalid": "غير صالح: {count}",
+  "@platform_admin_excel_summary_invalid": {
+    "description": "مصدر الويب: platformAdmin.excelSummaryInvalid",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_excel_summary_failed": "فشل إدراجه: {count}",
+  "@platform_admin_excel_summary_failed": {
+    "description": "مصدر الويب: platformAdmin.excelSummaryFailed",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_excel_row_label": "الصف {row}",
+  "@platform_admin_excel_row_label": {
+    "description": "مصدر الويب: platformAdmin.excelRowLabel",
+    "placeholders": {
+      "row": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_excel_reason_no_contact": "بلا بريد ولا موبايل",
+  "@platform_admin_excel_reason_no_contact": {
+    "description": "مصدر الويب: platformAdmin.excelReasonNoContact"
+  },
+  "platform_admin_excel_reason_bad_email": "بريد غير صالح",
+  "@platform_admin_excel_reason_bad_email": {
+    "description": "مصدر الويب: platformAdmin.excelReasonBadEmail"
+  },
+  "platform_admin_excel_reason_bad_phone": "موبايل غير مصري صالح",
+  "@platform_admin_excel_reason_bad_phone": {
+    "description": "مصدر الويب: platformAdmin.excelReasonBadPhone"
+  },
+  "platform_admin_excel_reason_duplicate": "موجود في القائمة أصلاً",
+  "@platform_admin_excel_reason_duplicate": {
+    "description": "مصدر الويب: platformAdmin.excelReasonDuplicate"
+  },
+  "platform_admin_excel_reason_failed": "تعذّر الإدراج — حاول تاني",
+  "@platform_admin_excel_reason_failed": {
+    "description": "مصدر الويب: platformAdmin.excelReasonFailed"
+  },
+  "platform_admin_excel_file_too_large": "الملف أكبر من 5 ميجا — قسّمه على دفعتين وجرّب تاني.",
+  "@platform_admin_excel_file_too_large": {
+    "description": "مصدر الويب: platformAdmin.excelFileTooLarge"
+  },
+  "platform_admin_excel_file_unsupported": "صيغة الملف غير مدعومة — اختر ملف Excel ‏(xlsx) أو CSV.",
+  "@platform_admin_excel_file_unsupported": {
+    "description": "مصدر الويب: platformAdmin.excelFileUnsupported"
+  },
+  "platform_admin_excel_file_unreadable": "تعذّرت قراءة الملف — اتأكد إنه ملف Excel/CSV سليم.",
+  "@platform_admin_excel_file_unreadable": {
+    "description": "مصدر الويب: platformAdmin.excelFileUnreadable"
+  },
+  "platform_admin_excel_file_no_sheet": "الملف فاضي — مفيش أي ورقة بيانات.",
+  "@platform_admin_excel_file_no_sheet": {
+    "description": "مصدر الويب: platformAdmin.excelFileNoSheet"
+  },
+  "platform_admin_excel_file_no_headers": "الملف فاضي — مفيش صف ترويسات.",
+  "@platform_admin_excel_file_no_headers": {
+    "description": "مصدر الويب: platformAdmin.excelFileNoHeaders"
+  },
+  "platform_admin_excel_file_too_many_rows": "الملف فيه {count} صف — الحد الأقصى للاستيراد الواحد {max} صف. قسّمه وجرّب تاني.",
+  "@platform_admin_excel_file_too_many_rows": {
+    "description": "مصدر الويب: platformAdmin.excelFileTooManyRows",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_excel_col_name": "الاسم",
+  "@platform_admin_excel_col_name": {
+    "description": "مصدر الويب: platformAdmin.excelColName"
+  },
+  "platform_admin_excel_col_email": "الإيميل",
+  "@platform_admin_excel_col_email": {
+    "description": "مصدر الويب: platformAdmin.excelColEmail"
+  },
+  "platform_admin_excel_col_plan": "الباقة",
+  "@platform_admin_excel_col_plan": {
+    "description": "مصدر الويب: platformAdmin.excelColPlan"
+  },
+  "platform_admin_excel_col_status": "الحالة",
+  "@platform_admin_excel_col_status": {
+    "description": "مصدر الويب: platformAdmin.excelColStatus"
+  },
+  "platform_admin_excel_col_students": "الطلاب",
+  "@platform_admin_excel_col_students": {
+    "description": "مصدر الويب: platformAdmin.excelColStudents"
+  },
+  "platform_admin_excel_col_last_activity": "آخر نشاط",
+  "@platform_admin_excel_col_last_activity": {
+    "description": "مصدر الويب: platformAdmin.excelColLastActivity"
+  },
+  "platform_admin_excel_col_created": "تاريخ الإنشاء",
+  "@platform_admin_excel_col_created": {
+    "description": "مصدر الويب: platformAdmin.excelColCreated"
+  },
+  "platform_admin_excel_sheet_workspaces": "مساحات العمل",
+  "@platform_admin_excel_sheet_workspaces": {
+    "description": "مصدر الويب: platformAdmin.excelSheetWorkspaces"
+  },
+  "platform_admin_excel_sheet_allowlist": "قائمة السماح",
+  "@platform_admin_excel_sheet_allowlist": {
+    "description": "مصدر الويب: platformAdmin.excelSheetAllowlist"
+  },
+  "platform_admin_excel_template_col_email": "البريد الإلكتروني",
+  "@platform_admin_excel_template_col_email": {
+    "description": "مصدر الويب: platformAdmin.excelTemplateColEmail"
+  },
+  "platform_admin_excel_template_col_phone": "الموبايل",
+  "@platform_admin_excel_template_col_phone": {
+    "description": "مصدر الويب: platformAdmin.excelTemplateColPhone"
+  },
+  "platform_admin_excel_template_col_note": "ملاحظة",
+  "@platform_admin_excel_template_col_note": {
+    "description": "مصدر الويب: platformAdmin.excelTemplateColNote"
+  },
+  "platform_admin_announcements_title": "إعلانات المنصة",
+  "@platform_admin_announcements_title": {
+    "description": "مصدر الويب: platformAdmin.announcementsTitle"
+  },
+  "platform_admin_announcements_empty": "لا توجد إعلانات منشورة لسه.",
+  "@platform_admin_announcements_empty": {
+    "description": "مصدر الويب: platformAdmin.announcementsEmpty"
+  },
+  "platform_admin_announcement_title_label": "عنوان الإعلان",
+  "@platform_admin_announcement_title_label": {
+    "description": "مصدر الويب: platformAdmin.announcementTitleLabel"
+  },
+  "platform_admin_announcement_body_label": "نص الإعلان",
+  "@platform_admin_announcement_body_label": {
+    "description": "مصدر الويب: platformAdmin.announcementBodyLabel"
+  },
+  "platform_admin_announcement_kind_label": "النوع",
+  "@platform_admin_announcement_kind_label": {
+    "description": "مصدر الويب: platformAdmin.announcementKindLabel"
+  },
+  "platform_admin_announcement_kind_update": "تحديث",
+  "@platform_admin_announcement_kind_update": {
+    "description": "مصدر الويب: platformAdmin.announcementKindUpdate"
+  },
+  "platform_admin_announcement_kind_maintenance": "صيانة",
+  "@platform_admin_announcement_kind_maintenance": {
+    "description": "مصدر الويب: platformAdmin.announcementKindMaintenance"
+  },
+  "platform_admin_announcement_kind_general": "عام",
+  "@platform_admin_announcement_kind_general": {
+    "description": "مصدر الويب: platformAdmin.announcementKindGeneral"
+  },
+  "platform_admin_announcement_scheduled_label": "موعد الصيانة (اختياري)",
+  "@platform_admin_announcement_scheduled_label": {
+    "description": "مصدر الويب: platformAdmin.announcementScheduledLabel"
+  },
+  "platform_admin_announcement_publish": "نشر الإعلان",
+  "@platform_admin_announcement_publish": {
+    "description": "مصدر الويب: platformAdmin.announcementPublish"
+  },
+  "platform_admin_announcement_delete": "حذف الإعلان",
+  "@platform_admin_announcement_delete": {
+    "description": "مصدر الويب: platformAdmin.announcementDelete"
+  },
+  "platform_admin_announcement_published_toast": "اتنشر الإعلان لكل المدرسين.",
+  "@platform_admin_announcement_published_toast": {
+    "description": "مصدر الويب: platformAdmin.announcementPublishedToast"
+  },
+  "platform_admin_announcement_title_required": "اكتب عنواناً للإعلان الأول.",
+  "@platform_admin_announcement_title_required": {
+    "description": "مصدر الويب: platformAdmin.announcementTitleRequired"
+  },
+  "platform_admin_announcement_body_required": "اكتب نص الإعلان الأول.",
+  "@platform_admin_announcement_body_required": {
+    "description": "مصدر الويب: platformAdmin.announcementBodyRequired"
+  },
+  "platform_admin_announcement_published_at": "نُشر",
+  "@platform_admin_announcement_published_at": {
+    "description": "مصدر الويب: platformAdmin.announcementPublishedAt"
+  },
+  "platform_admin_tickets_title": "تذاكر الدعم",
+  "@platform_admin_tickets_title": {
+    "description": "مصدر الويب: platformAdmin.ticketsTitle"
+  },
+  "platform_admin_tickets_empty": "لا توجد تذاكر دعم لسه.",
+  "@platform_admin_tickets_empty": {
+    "description": "مصدر الويب: platformAdmin.ticketsEmpty"
+  },
+  "platform_admin_ticket_status_new": "جديدة",
+  "@platform_admin_ticket_status_new": {
+    "description": "مصدر الويب: platformAdmin.ticketStatusNew"
+  },
+  "platform_admin_ticket_status_in_progress": "قيد المعالجة",
+  "@platform_admin_ticket_status_in_progress": {
+    "description": "مصدر الويب: platformAdmin.ticketStatusInProgress"
+  },
+  "platform_admin_ticket_status_waiting_teacher": "بانتظار رد المدرس",
+  "@platform_admin_ticket_status_waiting_teacher": {
+    "description": "مصدر الويب: platformAdmin.ticketStatusWaitingTeacher"
+  },
+  "platform_admin_ticket_status_closed": "مغلقة",
+  "@platform_admin_ticket_status_closed": {
+    "description": "مصدر الويب: platformAdmin.ticketStatusClosed"
+  },
+  "platform_admin_ticket_filter_all": "كل الحالات",
+  "@platform_admin_ticket_filter_all": {
+    "description": "مصدر الويب: platformAdmin.ticketFilterAll"
+  },
+  "platform_admin_ticket_filter_label": "الحالة",
+  "@platform_admin_ticket_filter_label": {
+    "description": "مصدر الويب: platformAdmin.ticketFilterLabel"
+  },
+  "platform_admin_ticket_close": "إغلاق التذكرة",
+  "@platform_admin_ticket_close": {
+    "description": "مصدر الويب: platformAdmin.ticketClose"
+  },
+  "platform_admin_ticket_reopen": "إعادة فتح التذكرة",
+  "@platform_admin_ticket_reopen": {
+    "description": "مصدر الويب: platformAdmin.ticketReopen"
+  },
+  "platform_admin_ticket_reply_label": "اكتب ردك للمدرس",
+  "@platform_admin_ticket_reply_label": {
+    "description": "مصدر الويب: platformAdmin.ticketReplyLabel"
+  },
+  "platform_admin_ticket_reply_send": "إرسال الرد",
+  "@platform_admin_ticket_reply_send": {
+    "description": "مصدر الويب: platformAdmin.ticketReplySend"
+  },
+  "platform_admin_ticket_reply_required": "اكتب الرد الأول.",
+  "@platform_admin_ticket_reply_required": {
+    "description": "مصدر الويب: platformAdmin.ticketReplyRequired"
+  },
+  "platform_admin_ticket_teacher_label": "المدرس",
+  "@platform_admin_ticket_teacher_label": {
+    "description": "مصدر الويب: platformAdmin.ticketTeacherLabel"
+  },
+  "platform_admin_ticket_unknown_teacher": "حساب محذوف",
+  "@platform_admin_ticket_unknown_teacher": {
+    "description": "مصدر الويب: platformAdmin.ticketUnknownTeacher"
+  },
+  "platform_admin_ticket_author_admin": "إدارة المنصة",
+  "@platform_admin_ticket_author_admin": {
+    "description": "مصدر الويب: platformAdmin.ticketAuthorAdmin"
+  },
+  "platform_admin_ticket_author_teacher": "المدرس",
+  "@platform_admin_ticket_author_teacher": {
+    "description": "مصدر الويب: platformAdmin.ticketAuthorTeacher"
+  },
+  "platform_admin_ticket_no_messages": "لا توجد رسائل في التذكرة دي لسه.",
+  "@platform_admin_ticket_no_messages": {
+    "description": "مصدر الويب: platformAdmin.ticketNoMessages"
+  },
+  "platform_admin_system_status_title": "حالة النظام",
+  "@platform_admin_system_status_title": {
+    "description": "مصدر الويب: platformAdmin.systemStatusTitle"
+  },
+  "platform_admin_system_links_title": "الروابط الرسمية",
+  "@platform_admin_system_links_title": {
+    "description": "مصدر الويب: platformAdmin.systemLinksTitle"
+  },
+  "platform_admin_system_production_link": "رابط البرودكشن",
+  "@platform_admin_system_production_link": {
+    "description": "مصدر الويب: platformAdmin.systemProductionLink"
+  },
+  "platform_admin_system_demo_link": "رابط الديمو — البيئة الحالية",
+  "@platform_admin_system_demo_link": {
+    "description": "مصدر الويب: platformAdmin.systemDemoLink"
+  },
+  "platform_admin_system_booking_link": "صفحة الحجز العامة",
+  "@platform_admin_system_booking_link": {
+    "description": "مصدر الويب: platformAdmin.systemBookingLink"
+  },
+  "platform_admin_system_production_unpublished": "لسه مش منشور — بيئة البرودكشن بتتجهز مع إعداد الإطلاق، ورابطها هيظهر هنا أول ما تتضبط.",
+  "@platform_admin_system_production_unpublished": {
+    "description": "مصدر الويب: platformAdmin.systemProductionUnpublished"
+  },
+  "platform_admin_system_copy_link": "نسخ الرابط",
+  "@platform_admin_system_copy_link": {
+    "description": "مصدر الويب: platformAdmin.systemCopyLink"
+  },
+  "platform_admin_system_copied": "اتنسخ",
+  "@platform_admin_system_copied": {
+    "description": "مصدر الويب: platformAdmin.systemCopied"
+  },
+  "platform_admin_system_copy_failed": "تعذّر النسخ التلقائي — حدّد الرابط وانسخه يدوياً.",
+  "@platform_admin_system_copy_failed": {
+    "description": "مصدر الويب: platformAdmin.systemCopyFailed"
+  },
+  "platform_admin_system_version_title": "النسخة المنشورة",
+  "@platform_admin_system_version_title": {
+    "description": "مصدر الويب: platformAdmin.systemVersionTitle"
+  },
+  "platform_admin_system_health_title": "الفحوص الحية",
+  "@platform_admin_system_health_title": {
+    "description": "مصدر الويب: platformAdmin.systemHealthTitle"
+  },
+  "platform_admin_system_app_responds": "التطبيق بيرد",
+  "@platform_admin_system_app_responds": {
+    "description": "مصدر الويب: platformAdmin.systemAppResponds"
+  },
+  "platform_admin_system_db_responds": "قاعدة البيانات بترد",
+  "@platform_admin_system_db_responds": {
+    "description": "مصدر الويب: platformAdmin.systemDbResponds"
+  },
+  "platform_admin_system_health_ok": "شغال",
+  "@platform_admin_system_health_ok": {
+    "description": "مصدر الويب: platformAdmin.systemHealthOk"
+  },
+  "platform_admin_system_health_down": "لا يرد",
+  "@platform_admin_system_health_down": {
+    "description": "مصدر الويب: platformAdmin.systemHealthDown"
+  },
+  "platform_admin_system_health_checking": "جارٍ الفحص",
+  "@platform_admin_system_health_checking": {
+    "description": "مصدر الويب: platformAdmin.systemHealthChecking"
+  },
+  "platform_admin_system_health_latency": "زمن الرد {ms} مللي ثانية",
+  "@platform_admin_system_health_latency": {
+    "description": "مصدر الويب: platformAdmin.systemHealthLatency",
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_system_recheck": "إعادة الفحص",
+  "@platform_admin_system_recheck": {
+    "description": "مصدر الويب: platformAdmin.systemRecheck"
+  },
+  "platform_admin_system_backup_title": "النسخ الاحتياطي الليلي",
+  "@platform_admin_system_backup_title": {
+    "description": "مصدر الويب: platformAdmin.systemBackupTitle"
+  },
+  "platform_admin_system_backup_last_label": "آخر نسخة ناجحة",
+  "@platform_admin_system_backup_last_label": {
+    "description": "مصدر الويب: platformAdmin.systemBackupLastLabel"
+  },
+  "platform_admin_system_backup_dormant": "لسه مش مفعّلة",
+  "@platform_admin_system_backup_dormant": {
+    "description": "مصدر الويب: platformAdmin.systemBackupDormant"
+  },
+  "platform_admin_system_backup_dormant_hint": "النسخ الليلي بيشتغل مع إعداد البرودكشن — وقت أول نسخة ناجحة هيظهر هنا تلقائياً.",
+  "@platform_admin_system_backup_dormant_hint": {
+    "description": "مصدر الويب: platformAdmin.systemBackupDormantHint"
+  },
+  "platform_admin_system_backup_read_error": "تعذّر قراءة حالة النسخ دلوقتي — إعادة الفحص من زرار الفحوص بتحاول تاني.",
+  "@platform_admin_system_backup_read_error": {
+    "description": "مصدر الويب: platformAdmin.systemBackupReadError"
+  },
+  "platform_admin_whatsapp_title": "إعدادات واتساب المنصة",
+  "@platform_admin_whatsapp_title": {
+    "description": "مصدر الويب: platformAdmin.whatsappTitle"
+  },
+  "platform_admin_whatsapp_coming_soon": "قريباً — لا يوجد رقم واتساب للمنصة بعد",
+  "@platform_admin_whatsapp_coming_soon": {
+    "description": "مصدر الويب: platformAdmin.whatsappComingSoon"
+  },
+  "platform_admin_whatsapp_coming_soon_hint": "التسجيل الأول لأي رقم بيتم عند Meta، وبعدها الإدارة اليومية من هنا: الرقم النشط وتبديله، تفعيل القناة لكل سنتر، سقوف الصرف والحصص، واستهلاك الرسائل لكل سنتر. عدّادات الاستهلاك بتوصل مع خطوة الإنفاذ — مفيش أرقام هنا قبل ما يبقى لها مصدر حقيقي.",
+  "@platform_admin_whatsapp_coming_soon_hint": {
+    "description": "مصدر الويب: platformAdmin.whatsappComingSoonHint"
+  },
+  "platform_admin_devices_title": "الأجهزة",
+  "@platform_admin_devices_title": {
+    "description": "مصدر الويب: platformAdmin.devicesTitle"
+  },
+  "platform_admin_devices_empty": "لا أجهزة مسجلة بعد — أول دخول للوحة من أي جهاز يسجله هنا تلقائياً.",
+  "@platform_admin_devices_empty": {
+    "description": "مصدر الويب: platformAdmin.devicesEmpty"
+  },
+  "platform_admin_device_new_title": "جهاز جديد سجّل دخول",
+  "@platform_admin_device_new_title": {
+    "description": "مصدر الويب: platformAdmin.deviceNewTitle"
+  },
+  "platform_admin_device_new_hint": "جهاز غير موثوق ظهر على حسابك — راجع الأجهزة أدناه: وثّق الجهاز إن كان جهازك، أو ألغه إن لم تعرفه.",
+  "@platform_admin_device_new_hint": {
+    "description": "مصدر الويب: platformAdmin.deviceNewHint"
+  },
+  "platform_admin_device_trust": "هذا جهازي — وثّقه",
+  "@platform_admin_device_trust": {
+    "description": "مصدر الويب: platformAdmin.deviceTrust"
+  },
+  "platform_admin_device_revoke": "إلغاء الجهاز",
+  "@platform_admin_device_revoke": {
+    "description": "مصدر الويب: platformAdmin.deviceRevoke"
+  },
+  "platform_admin_device_trusted": "موثوق",
+  "@platform_admin_device_trusted": {
+    "description": "مصدر الويب: platformAdmin.deviceTrusted"
+  },
+  "platform_admin_device_untrusted": "غير موثوق",
+  "@platform_admin_device_untrusted": {
+    "description": "مصدر الويب: platformAdmin.deviceUntrusted"
+  },
+  "platform_admin_device_first_seen": "أول ظهور",
+  "@platform_admin_device_first_seen": {
+    "description": "مصدر الويب: platformAdmin.deviceFirstSeen"
+  },
+  "platform_admin_device_last_seen": "آخر ظهور",
+  "@platform_admin_device_last_seen": {
+    "description": "مصدر الويب: platformAdmin.deviceLastSeen"
+  },
+  "platform_admin_device_register_error": "تعذّر تسجيل الجهاز — حاول تاني.",
+  "@platform_admin_device_register_error": {
+    "description": "مصدر الويب: platformAdmin.deviceRegisterError"
+  },
+  "platform_admin_device_browser_chrome": "كروم",
+  "@platform_admin_device_browser_chrome": {
+    "description": "مصدر الويب: platformAdmin.deviceBrowserChrome"
+  },
+  "platform_admin_device_browser_firefox": "فايرفوكس",
+  "@platform_admin_device_browser_firefox": {
+    "description": "مصدر الويب: platformAdmin.deviceBrowserFirefox"
+  },
+  "platform_admin_device_browser_safari": "سفاري",
+  "@platform_admin_device_browser_safari": {
+    "description": "مصدر الويب: platformAdmin.deviceBrowserSafari"
+  },
+  "platform_admin_device_browser_edge": "إيدج",
+  "@platform_admin_device_browser_edge": {
+    "description": "مصدر الويب: platformAdmin.deviceBrowserEdge"
+  },
+  "platform_admin_device_browser_chromium": "كروميوم",
+  "@platform_admin_device_browser_chromium": {
+    "description": "مصدر الويب: platformAdmin.deviceBrowserChromium"
+  },
+  "platform_admin_device_os_windows": "ويندوز",
+  "@platform_admin_device_os_windows": {
+    "description": "مصدر الويب: platformAdmin.deviceOsWindows"
+  },
+  "platform_admin_device_os_macos": "ماك",
+  "@platform_admin_device_os_macos": {
+    "description": "مصدر الويب: platformAdmin.deviceOsMacos"
+  },
+  "platform_admin_device_os_ios": "آي أو إس",
+  "@platform_admin_device_os_ios": {
+    "description": "مصدر الويب: platformAdmin.deviceOsIos"
+  },
+  "platform_admin_device_os_android": "أندرويد",
+  "@platform_admin_device_os_android": {
+    "description": "مصدر الويب: platformAdmin.deviceOsAndroid"
+  },
+  "platform_admin_device_os_linux": "لينكس",
+  "@platform_admin_device_os_linux": {
+    "description": "مصدر الويب: platformAdmin.deviceOsLinux"
+  },
+  "platform_admin_device_os_chromeos": "كروم أو إس",
+  "@platform_admin_device_os_chromeos": {
+    "description": "مصدر الويب: platformAdmin.deviceOsChromeos"
+  },
+  "platform_admin_nav_dashboard": "لوحة القيادة",
+  "@platform_admin_nav_dashboard": {
+    "description": "مصدر الويب: platformAdmin.navDashboard"
+  },
+  "platform_admin_nav_teachers": "المدرسون",
+  "@platform_admin_nav_teachers": {
+    "description": "مصدر الويب: platformAdmin.navTeachers"
+  },
+  "platform_admin_nav_audit": "سجل التدقيق",
+  "@platform_admin_nav_audit": {
+    "description": "مصدر الويب: platformAdmin.navAudit"
+  },
+  "platform_admin_nav_sections": "أقسام اللوحة",
+  "@platform_admin_nav_sections": {
+    "description": "مصدر الويب: platformAdmin.navSections"
+  },
+  "platform_admin_kpi_active_subscriptions": "اشتراكات نشطة",
+  "@platform_admin_kpi_active_subscriptions": {
+    "description": "مصدر الويب: platformAdmin.kpiActiveSubscriptions"
+  },
+  "platform_admin_kpi_monthly_revenue": "الإيراد الشهري",
+  "@platform_admin_kpi_monthly_revenue": {
+    "description": "مصدر الويب: platformAdmin.kpiMonthlyRevenue"
+  },
+  "platform_admin_mom_vs": "عن الشهر الماضي",
+  "@platform_admin_mom_vs": {
+    "description": "مصدر الويب: platformAdmin.momVs"
+  },
+  "platform_admin_mom_new": "بداية النمو — لا جديد الشهر الماضي",
+  "@platform_admin_mom_new": {
+    "description": "مصدر الويب: platformAdmin.momNew"
+  },
+  "platform_admin_mom_flat": "لا تغيير عن الشهر الماضي",
+  "@platform_admin_mom_flat": {
+    "description": "مصدر الويب: platformAdmin.momFlat"
+  },
+  "platform_admin_mom_new_this_month": "جديد هذا الشهر",
+  "@platform_admin_mom_new_this_month": {
+    "description": "مصدر الويب: platformAdmin.momNewThisMonth"
+  },
+  "platform_admin_growth_title": "نمو تسجيلات المدرسين — آخر ٣٠ يوم",
+  "@platform_admin_growth_title": {
+    "description": "مصدر الويب: platformAdmin.growthTitle"
+  },
+  "platform_admin_growth_total_now": "إجمالي المدرسين اليوم: {count}",
+  "@platform_admin_growth_total_now": {
+    "description": "مصدر الويب: platformAdmin.growthTotalNow",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_growth_empty": "لا توجد تسجيلات في آخر ٣٠ يوم لسه.",
+  "@platform_admin_growth_empty": {
+    "description": "مصدر الويب: platformAdmin.growthEmpty"
+  },
+  "platform_admin_pending_title": "طلبات تفعيل معلّقة",
+  "@platform_admin_pending_title": {
+    "description": "مصدر الويب: platformAdmin.pendingTitle"
+  },
+  "platform_admin_pending_empty": "لا توجد طلبات تفعيل معلّقة — كل الحسابات مفعّلة.",
+  "@platform_admin_pending_empty": {
+    "description": "مصدر الويب: platformAdmin.pendingEmpty"
+  },
+  "platform_admin_activate_short": "تفعيل",
+  "@platform_admin_activate_short": {
+    "description": "مصدر الويب: platformAdmin.activateShort"
+  },
+  "platform_admin_latest_title": "أحدث المسجلين",
+  "@platform_admin_latest_title": {
+    "description": "مصدر الويب: platformAdmin.latestTitle"
+  },
+  "platform_admin_latest_empty": "لا توجد حسابات مسجلة لسه.",
+  "@platform_admin_latest_empty": {
+    "description": "مصدر الويب: platformAdmin.latestEmpty"
+  },
+  "platform_admin_registered_on": "سجّل في",
+  "@platform_admin_registered_on": {
+    "description": "مصدر الويب: platformAdmin.registeredOn"
+  },
+  "platform_admin_teachers_search_placeholder": "ابحث بالاسم أو اسم المستخدم أو الإيميل…",
+  "@platform_admin_teachers_search_placeholder": {
+    "description": "مصدر الويب: platformAdmin.teachersSearchPlaceholder"
+  },
+  "platform_admin_teachers_no_match": "لا توجد حسابات مطابقة للبحث.",
+  "@platform_admin_teachers_no_match": {
+    "description": "مصدر الويب: platformAdmin.teachersNoMatch"
+  },
+  "platform_admin_trial_title": "تمديد الفترة التجريبية",
+  "@platform_admin_trial_title": {
+    "description": "مصدر الويب: platformAdmin.trialTitle"
+  },
+  "platform_admin_trial_current_end": "نهاية التجربة الحالية",
+  "@platform_admin_trial_current_end": {
+    "description": "مصدر الويب: platformAdmin.trialCurrentEnd"
+  },
+  "platform_admin_trial_no_end": "بلا نهاية محددة",
+  "@platform_admin_trial_no_end": {
+    "description": "مصدر الويب: platformAdmin.trialNoEnd"
+  },
+  "platform_admin_trial_days_label": "مدة التمديد (أيام)",
+  "@platform_admin_trial_days_label": {
+    "description": "مصدر الويب: platformAdmin.trialDaysLabel"
+  },
+  "platform_admin_trial_extend": "تمديد التجربة",
+  "@platform_admin_trial_extend": {
+    "description": "مصدر الويب: platformAdmin.trialExtend"
+  },
+  "platform_admin_trial_reason_label": "سبب التمديد (اختياري — بيتحفظ في سجل تدقيق المنصة)",
+  "@platform_admin_trial_reason_label": {
+    "description": "مصدر الويب: platformAdmin.trialReasonLabel"
+  },
+  "platform_admin_audit_action_trial_extended": "تمديد تجربة",
+  "@platform_admin_audit_action_trial_extended": {
+    "description": "مصدر الويب: platformAdmin.auditActionTrialExtended"
+  },
+  "platform_admin_plan_free": "مجاني",
+  "@platform_admin_plan_free": {
+    "description": "مصدر الويب: platformAdmin.planFree"
+  },
+  "platform_admin_plan_center": "سنتر",
+  "@platform_admin_plan_center": {
+    "description": "مصدر الويب: platformAdmin.planCenter"
+  },
+  "platform_admin_plan_pro_trial": "تجربة برو — ٣٠ يوم",
+  "@platform_admin_plan_pro_trial": {
+    "description": "مصدر الويب: platformAdmin.planProTrial"
+  },
+  "platform_admin_activation_plan_label": "باقة التفعيل",
+  "@platform_admin_activation_plan_label": {
+    "description": "مصدر الويب: platformAdmin.activationPlanLabel"
+  },
+  "platform_admin_register_teacher": "تسجيل مدرس",
+  "@platform_admin_register_teacher": {
+    "description": "مصدر الويب: platformAdmin.registerTeacher"
+  },
+  "platform_admin_register_name_label": "اسم المدرس",
+  "@platform_admin_register_name_label": {
+    "description": "مصدر الويب: platformAdmin.registerNameLabel"
+  },
+  "platform_admin_register_email_label": "الإيميل (بيانات الدخول)",
+  "@platform_admin_register_email_label": {
+    "description": "مصدر الويب: platformAdmin.registerEmailLabel"
+  },
+  "platform_admin_register_phone_label": "الموبايل (اختياري)",
+  "@platform_admin_register_phone_label": {
+    "description": "مصدر الويب: platformAdmin.registerPhoneLabel"
+  },
+  "platform_admin_register_password_label": "كلمة المرور (٨ أحرف على الأقل)",
+  "@platform_admin_register_password_label": {
+    "description": "مصدر الويب: platformAdmin.registerPasswordLabel"
+  },
+  "platform_admin_register_submit": "إنشاء الحساب وتفعيله",
+  "@platform_admin_register_submit": {
+    "description": "مصدر الويب: platformAdmin.registerSubmit"
+  },
+  "platform_admin_register_done": "اتسجل الحساب واتفعّل بباقته — يقدر يدخل وينفّذ من دلوقتي.",
+  "@platform_admin_register_done": {
+    "description": "مصدر الويب: platformAdmin.registerDone"
+  },
+  "platform_admin_register_email_exists": "الإيميل ده مسجل قبل كده — جرّب إيميل تاني.",
+  "@platform_admin_register_email_exists": {
+    "description": "مصدر الويب: platformAdmin.registerEmailExists"
+  },
+  "platform_admin_register_error": "تعذّر إنشاء الحساب — راجع البيانات وحاول تاني.",
+  "@platform_admin_register_error": {
+    "description": "مصدر الويب: platformAdmin.registerError"
+  },
+  "platform_admin_register_invalid": "راجع البيانات: الاسم والإيميل وكلمة مرور ٨ أحرف على الأقل.",
+  "@platform_admin_register_invalid": {
+    "description": "مصدر الويب: platformAdmin.registerInvalid"
+  },
+  "platform_admin_nav_plans": "الخطط والفيتشرز",
+  "@platform_admin_nav_plans": {
+    "description": "مصدر الويب: platformAdmin.navPlans"
+  },
+  "platform_admin_plans_title": "الخطط والفيتشرز",
+  "@platform_admin_plans_title": {
+    "description": "مصدر الويب: platformAdmin.plansTitle"
+  },
+  "platform_admin_plans_intro": "تعريف كل باقة: حالات فيتشرزها وحدودها — التعديل هنا يسري على كل مشتركي الباقة دفعة واحدة، وكل تعديل بيتسجل في سجل التدقيق بسبب إلزامي.",
+  "@platform_admin_plans_intro": {
+    "description": "مصدر الويب: platformAdmin.plansIntro"
+  },
+  "platform_admin_plan_subscribers_count": "المشتركون: {count}",
+  "@platform_admin_plan_subscribers_count": {
+    "description": "مصدر الويب: platformAdmin.planSubscribersCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_plan_subscribers_unknown": "المشتركون: —",
+  "@platform_admin_plan_subscribers_unknown": {
+    "description": "مصدر الويب: platformAdmin.planSubscribersUnknown"
+  },
+  "platform_admin_plan_features_title": "حالات الفيتشرز في الباقة",
+  "@platform_admin_plan_features_title": {
+    "description": "مصدر الويب: platformAdmin.planFeaturesTitle"
+  },
+  "platform_admin_plan_features_hint": "حالة كل فيتشر لمشتركي الباقة دي: شغالة، أو مقفولة بالباقة (بتظهر للمدرس بشارة الباقة وشرح الترقية)، أو مخفية خالص عن الباقة دي بس.",
+  "@platform_admin_plan_features_hint": {
+    "description": "مصدر الويب: platformAdmin.planFeaturesHint"
+  },
+  "platform_admin_plan_features_save": "حفظ حالات الفيتشرز",
+  "@platform_admin_plan_features_save": {
+    "description": "مصدر الويب: platformAdmin.planFeaturesSave"
+  },
+  "platform_admin_plan_limits_title": "حدود الباقة",
+  "@platform_admin_plan_limits_title": {
+    "description": "مصدر الويب: platformAdmin.planLimitsTitle"
+  },
+  "platform_admin_plan_limits_hint": "اترك الحقل فاضياً = بلا حد.",
+  "@platform_admin_plan_limits_hint": {
+    "description": "مصدر الويب: platformAdmin.planLimitsHint"
+  },
+  "platform_admin_plan_limits_save": "حفظ الحدود",
+  "@platform_admin_plan_limits_save": {
+    "description": "مصدر الويب: platformAdmin.planLimitsSave"
+  },
+  "platform_admin_plan_edit_saved": "اتحفظ التعديل واتسجل في سجل التدقيق.",
+  "@platform_admin_plan_edit_saved": {
+    "description": "مصدر الويب: platformAdmin.planEditSaved"
+  },
+  "platform_admin_plan_reason_required": "السبب إلزامي — التعديل بلا سبب لا يُحفظ.",
+  "@platform_admin_plan_reason_required": {
+    "description": "مصدر الويب: platformAdmin.planReasonRequired"
+  },
+  "platform_admin_plan_state_working": "شغالة",
+  "@platform_admin_plan_state_working": {
+    "description": "مصدر الويب: platformAdmin.planStateWorking"
+  },
+  "platform_admin_plan_state_plan_locked": "مقفولة بالباقة",
+  "@platform_admin_plan_state_plan_locked": {
+    "description": "مصدر الويب: platformAdmin.planStatePlanLocked"
+  },
+  "platform_admin_plan_state_hidden": "مخفية",
+  "@platform_admin_plan_state_hidden": {
+    "description": "مصدر الويب: platformAdmin.planStateHidden"
+  },
+  "platform_admin_global_states_title": "حالات الفيتشرز العامة",
+  "@platform_admin_global_states_title": {
+    "description": "مصدر الويب: platformAdmin.globalStatesTitle"
+  },
+  "platform_admin_global_states_hint": "حالة عامة هنا تسري على كل الحسابات وتغلب الباقة والاستثناءات الفردية: مقفولة = مقفولة على الجميع، ومخفية = غائبة عن الجميع. «شغالة» تعني لا قيد عام على الفيتشر.",
+  "@platform_admin_global_states_hint": {
+    "description": "مصدر الويب: platformAdmin.globalStatesHint"
+  },
+  "platform_admin_global_states_save": "حفظ الحالات العامة",
+  "@platform_admin_global_states_save": {
+    "description": "مصدر الويب: platformAdmin.globalStatesSave"
+  },
+  "platform_admin_page_feature_home": "الرئيسية",
+  "@platform_admin_page_feature_home": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureHome"
+  },
+  "platform_admin_page_feature_attendance": "الحضور",
+  "@platform_admin_page_feature_attendance": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureAttendance"
+  },
+  "platform_admin_page_feature_students": "الطلاب",
+  "@platform_admin_page_feature_students": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureStudents"
+  },
+  "platform_admin_page_feature_groups": "المجموعات",
+  "@platform_admin_page_feature_groups": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureGroups"
+  },
+  "platform_admin_page_feature_schedule": "الجدول والحصص",
+  "@platform_admin_page_feature_schedule": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureSchedule"
+  },
+  "platform_admin_page_feature_homework": "الواجبات",
+  "@platform_admin_page_feature_homework": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureHomework"
+  },
+  "platform_admin_page_feature_grades": "الدرجات والتقييمات",
+  "@platform_admin_page_feature_grades": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureGrades"
+  },
+  "platform_admin_page_feature_invoices": "الفواتير",
+  "@platform_admin_page_feature_invoices": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureInvoices"
+  },
+  "platform_admin_page_feature_money": "الخزينة والمصروفات",
+  "@platform_admin_page_feature_money": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureMoney"
+  },
+  "platform_admin_page_feature_analytics": "التحليلات",
+  "@platform_admin_page_feature_analytics": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureAnalytics"
+  },
+  "platform_admin_page_feature_at_risk": "الطلاب المعرّضون للخطر",
+  "@platform_admin_page_feature_at_risk": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureAtRisk"
+  },
+  "platform_admin_page_feature_activity_log": "سجل النشاط",
+  "@platform_admin_page_feature_activity_log": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureActivityLog"
+  },
+  "platform_admin_page_feature_assistant": "المساعد الذكي",
+  "@platform_admin_page_feature_assistant": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureAssistant"
+  },
+  "platform_admin_page_feature_portal_links": "روابط البوابات",
+  "@platform_admin_page_feature_portal_links": {
+    "description": "مصدر الويب: platformAdmin.pageFeaturePortalLinks"
+  },
+  "platform_admin_page_feature_notifications": "الإشعارات",
+  "@platform_admin_page_feature_notifications": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureNotifications"
+  },
+  "platform_admin_page_feature_announcements": "إعلانات المنصة",
+  "@platform_admin_page_feature_announcements": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureAnnouncements"
+  },
+  "platform_admin_page_feature_booking_page": "صفحة الحجز",
+  "@platform_admin_page_feature_booking_page": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureBookingPage"
+  },
+  "platform_admin_page_feature_export": "التصدير",
+  "@platform_admin_page_feature_export": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureExport"
+  },
+  "platform_admin_page_feature_backup": "النسخ الاحتياطي",
+  "@platform_admin_page_feature_backup": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureBackup"
+  },
+  "platform_admin_page_feature_feedback": "الملاحظات",
+  "@platform_admin_page_feature_feedback": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureFeedback"
+  },
+  "platform_admin_page_feature_support": "الدعم",
+  "@platform_admin_page_feature_support": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureSupport"
+  },
+  "platform_admin_page_feature_team": "حسابات الفريق",
+  "@platform_admin_page_feature_team": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureTeam"
+  },
+  "platform_admin_page_feature_multi_centre": "تعدد السناتر",
+  "@platform_admin_page_feature_multi_centre": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureMultiCentre"
+  },
+  "platform_admin_page_feature_whatsapp_settings": "إعدادات واتساب",
+  "@platform_admin_page_feature_whatsapp_settings": {
+    "description": "مصدر الويب: platformAdmin.pageFeatureWhatsappSettings"
   }
 }

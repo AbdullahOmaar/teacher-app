@@ -61,6 +61,8 @@ import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/plan/data/plan_repository_impl.dart';
 import 'package:mister/features/new_features/data/new_features_service.dart';
 import 'package:mister/features/new_features/data/new_features_service_impl.dart';
+import 'package:mister/features/platform_admin/data/platform_admin_repository.dart';
+import 'package:mister/features/platform_admin/data/platform_admin_repository_impl.dart';
 import 'package:mister/features/settings/data/settings_repository.dart';
 import 'package:mister/features/support/data/support_repository.dart';
 import 'package:mister/features/support/data/support_repository_impl.dart';
@@ -285,6 +287,19 @@ final enrolRepositoryProvider = Provider<EnrolRepository>(
 /// مشاركة نص رابط الحجز عبر ورقة المشاركة الأصلية (`share_plus`).
 final enrolShareServiceProvider = Provider<EnrolShareService>(
   (ref) => SharePlusEnrolShareService(),
+);
+
+/// F3-T6 — أدمن المنصة (عقود §9-4 v3.9 — خط أ): التنفيذ الحقيقي
+/// (`PlatformAdminRepositoryImpl` — RPCs + قراءات جداول مباشرة).
+/// في وضع USE_FAKE_DATA تستبدله main بالوهمي (افتراضياته = حالة
+/// الديمو الحية: `dashboard` null لِغياب 0090؛ كتابات 0100/0090
+/// تفشل بخطأ مصمم؛ `isPlatformAdmin` افتراضيًا true حتى تُختبَر
+/// شاشات الأدمن — الديمو الحي يرجع false للمدرس التجريبي).
+final platformAdminRepositoryProvider = Provider<PlatformAdminRepository>(
+  (ref) => PlatformAdminRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    keyValueStore: ref.watch(secureStorageServiceProvider),
+  ),
 );
 
 /// مشاركة ملفات التصدير عبر ورقة المشاركة الأصلية (`share_plus`).

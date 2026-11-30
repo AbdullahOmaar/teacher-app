@@ -27,6 +27,8 @@ dependencies:
   url_launcher: ^6.3.3
   share_plus: ^12.0.2
   file_picker: ^11.0.3
+  device_info_plus: ^12.4.0
+  http: ^1.6.0
   # F3-T8 — تفضيل جهاز «ما الجديد» (عقود §9-5): معرّفات مشاهَدة
   # محلية فقط — ليست جلسة ولا أسرار (الجلسة في secure_storage حصرًا).
   shared_preferences: ^2.1.1
