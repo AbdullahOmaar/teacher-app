@@ -130,6 +130,48 @@ class SupabaseServiceImpl implements SupabaseService {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> selectPaged(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required String orderColumn,
+    required int from,
+    required int to,
+  }) async {
+    try {
+      var query = client.from(table).select(columns);
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      final result =
+          await query.order(orderColumn, ascending: true).range(from, to);
+      return (result as List).cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> deleteRange(
+    String table, {
+    required Map<String, Object> filters,
+    required String inColumn,
+    required List<Object> inValues,
+    required String rangeColumn,
+    required Object rangeFrom,
+  }) async {
+    try {
+      var query = client.from(table).delete();
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      await query.inFilter(inColumn, inValues).gte(rangeColumn, rangeFrom);
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
   Future<void> upsertRow(
     String table,
     Map<String, dynamic> values, {

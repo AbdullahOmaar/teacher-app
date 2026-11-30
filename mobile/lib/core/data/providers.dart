@@ -5,9 +5,11 @@ import 'package:mister/core/data/local_storage_service.dart';
 import 'package:mister/core/data/secure_storage_service.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/data/supabase_service.dart';
+import 'package:mister/core/theme/appearance_providers.dart';
 import 'package:mister/features/auth/data/app_lock_service.dart';
 import 'package:mister/features/backup/data/backup_file_picker.dart';
 import 'package:mister/features/backup/data/backup_repository.dart';
+import 'package:mister/features/backup/data/backup_repository_impl.dart';
 import 'package:mister/features/backup/data/backup_share_service.dart';
 import 'package:mister/features/push/data/push_messaging_gateway.dart';
 import 'package:mister/features/push/data/push_token_repository.dart';
@@ -46,6 +48,7 @@ import 'package:mister/features/grades/data/grades_repository.dart';
 import 'package:mister/features/homework/data/homework_repository.dart';
 import 'package:mister/features/notifications/data/notifications_repository.dart';
 import 'package:mister/features/settings/data/settings_repository.dart';
+import 'package:mister/l10n/app_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// ربط DI المركزي (حزمة الاعتماد أ): خدمة واحدة ← ريبو SSOT لكل فيتشر.
@@ -220,12 +223,17 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => throw UnimplementedError('SettingsRepository تُحقن في main'),
 );
 
-/// F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): التنفيذ الحقيقي
-/// عند طبقة البيانات لاحقًا؛ يُحقن هنا (override) كما في
-/// appDatabaseProvider — وفي وضع USE_FAKE_DATA تستبدله main
-/// بالتنفيذ الوهمي.
+/// F3-T3 — النسخ الاحتياطي والاستيراد (عقود v3.2 §9-2 — خط أ):
+/// التنفيذ الحقيقي فوق خدمة Supabase الوحيدة (قرار مدير #117 —
+/// التصدير الحقيقي + الاستيراد في كلاس واحد)؛ وفي وضع USE_FAKE_DATA
+/// تستبدله main بالتنفيذ الوهمي. الترجمة تُحلّ من لغة الواجهة
+/// الحالية (ترويسات CSV + تسميات طرق الدفع/الحالات) فيعيد الريبو
+/// بناؤه عند تبديل اللغة.
 final backupRepositoryProvider = Provider<BackupRepository>(
-  (ref) => throw UnimplementedError('BackupRepository تُحقن في main'),
+  (ref) => BackupRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    lookupAppLocalizations(ref.watch(localeProvider)),
+  ),
 );
 
 /// مشاركة ملفات التصدير عبر ورقة المشاركة الأصلية (`share_plus`).

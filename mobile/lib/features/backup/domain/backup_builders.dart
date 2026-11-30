@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/ui/format.dart';
 import 'package:mister/features/activity/domain/models/activity.dart';
+import 'package:mister/features/attendance/domain/models/attendance.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
 import 'package:mister/features/backup/domain/models/backup_import.dart';
 import 'package:mister/features/grades/domain/models/assessment.dart';
@@ -579,4 +581,385 @@ BackupValidation parseBackupJson(String text) {
     counts: counts,
     hasSettings: hasSettings,
   );
+}
+
+// ---------------------------------------------------------------------------
+// الاستيراد — `pkKeyOf` + `toInsertRow` + `orderPaymentsForRestore` +
+// دمج الإعدادات في `apiBackup.ts` حرفيًا (عقود v3.2 §9-2)
+// ---------------------------------------------------------------------------
+
+/// مفتاح الصف داخل نطاق المدرس — `pkKeyOf` حرفيًا (الغائب = '').
+String pkKeyOf(BackupTableSpec spec, Map<String, dynamic> row) =>
+    spec.pk.map((f) => row[f]?.toString() ?? '').join('|');
+
+/// تحويل صف من الملف لصف إدراج: أعمدة القائمة البيضاء فقط + فرض
+/// الحساب الحالي + قواعد إعادة ربط مراجع `auth.users` (§6 في تحضير
+/// F3-T3 — `guardians.user_id` يُصفَّر دائمًا؛ `closed_by`/
+/// `followed_by`/`actor_id` للمستورِد؛ `reviewed_by` إن كان مضبوطًا؛
+/// `user_id` لاشتراكات `teacher` فقط).
+Map<String, dynamic> toInsertRow(
+  BackupTableSpec spec,
+  Map<String, dynamic> row,
+  String teacherId,
+) {
+  final out = <String, dynamic>{};
+  for (final col in spec.columns) {
+    if (row.containsKey(col)) out[col] = row[col];
+  }
+  out['teacher_id'] = teacherId;
+  switch (spec.key) {
+    case 'guardians':
+      out['user_id'] = null;
+    case 'daily_closings':
+      out['closed_by'] = teacherId;
+    case 'payment_proofs':
+      if (out['reviewed_by'] != null) out['reviewed_by'] = teacherId;
+    case 'activity_log':
+      out['actor_id'] = teacherId;
+      out['actor_role'] = 'owner';
+    case 'push_subscriptions':
+      if (out['subscriber_kind'] == 'teacher') out['user_id'] = teacherId;
+    case 'at_risk_followups':
+      out['followed_by'] = teacherId;
+  }
+  return out;
+}
+
+/// ترتيب صفوف الدفعات للاستيراد (0089 — MR-D50): الأصليات أولًا ثم
+/// العكسيات، بترتيب مستقر داخل كل فئة — بلا تعديل للقائمة الأصلية.
+List<Map<String, dynamic>> orderPaymentsForRestore(
+  List<Map<String, dynamic>> rows,
+) {
+  final ordered = [...rows];
+  ordered.sort(
+    (a, b) =>
+        (_isReversal(a) ? 1 : 0) - (_isReversal(b) ? 1 : 0),
+  );
+  return ordered;
+}
+
+bool _isReversal(Map<String, dynamic> row) {
+  final value = row['reverses_payment_id'];
+  return value is String && value.isNotEmpty;
+}
+
+/// دمج إعدادات الملف في صف إعدادات الحساب الحالي — مرآة قسم
+/// الإعدادات في `importBackup` + `updateTeacherSettings` حرفيًا:
+/// قيم الملف بعد التحقق، وإلا قيمة الحساب الحالي، وإلا الافتراضي؛
+/// ومسار الشعار يبقى الحالي دائمًا؛ و`last_export_at` لا يُمسّ أبدًا
+/// (الكتابة في التنفيذ الحقيقي عبر `upsertRow` — هذه الدالة تحسب
+/// القيم فقط وتتحقق منها).
+///
+/// ترجع `(input: null, errorKey: null)` عندما لا يحمل الملف إعدادات
+/// (لا شيء يُدمج)؛ و`errorKey` بمفتاح التحقق عند فشل دمج القيم
+/// (حينها `input` null — لا كتابة).
+({TeacherSettingsInput? input, String? errorKey}) mergeSettingsForImport({
+  required Map<String, dynamic>? fileSettings,
+  required Map<String, dynamic>? currentSettings,
+  required String teacherId,
+}) {
+  if (fileSettings == null) return (input: null, errorKey: null);
+  final file = fileSettings;
+  final cur = currentSettings;
+  num? asNum(Object? value) => switch (value) {
+        final num n => n,
+        final String s => num.tryParse(s),
+        _ => null,
+      };
+  final centerRaw = asNum(file['center_share_percent']);
+  final reminderRaw = asNum(file['reminder_minutes']);
+  final centerFallback = asNum(cur?['center_share_percent']);
+  final digestCurRaw = cur?['push_daily_digest_time'];
+  final digestCurSliced = digestCurRaw is String && digestCurRaw.length >= 5
+      ? digestCurRaw.substring(0, 5)
+      : null;
+  final reminderCurrent = cur?['reminder_minutes'];
+  final reminderMinutes = reminderRaw != null &&
+          reminderValues.contains(reminderRaw)
+      ? reminderRaw.toInt()
+      : reminderCurrent is int
+          ? reminderCurrent
+          : 0;
+  final input = TeacherSettingsInput(
+    whatsappTemplate:
+        file['whatsapp_template'] is String &&
+                (file['whatsapp_template'] as String).trim().isNotEmpty
+            ? file['whatsapp_template'] as String
+            : (cur?['whatsapp_template'] as String? ?? ''),
+    centerSharePercent:
+        centerRaw != null &&
+                centerRaw.isFinite &&
+                centerRaw >= 0 &&
+                centerRaw <= 100
+            ? centerRaw.toDouble()
+            : (centerFallback == null || centerFallback.isNaN
+                ? 0
+                : centerFallback.toDouble()),
+    reminderMinutes: reminderMinutes,
+    theme: _settingsThemeOf(
+      file['theme'],
+      cur?['theme'],
+    ),
+    brandName: file['brand_name'] is String &&
+            (file['brand_name'] as String).trim().isNotEmpty
+        ? file['brand_name'] as String
+        : (cur?['brand_name'] as String?),
+    brandLogoPath: cur?['brand_logo_path'] as String?,
+    brandAccent: isValidAccent(file['brand_accent'])
+        ? file['brand_accent'] as String
+        : (cur?['brand_accent'] as String?),
+    pushDailyDigestEnabled: file['push_daily_digest_enabled'] is bool
+        ? file['push_daily_digest_enabled'] as bool
+        : (cur?['push_daily_digest_enabled'] as bool? ?? true),
+    pushDailyDigestTime: isValidDigestTime(file['push_daily_digest_time'])
+        ? file['push_daily_digest_time'] as String
+        : (digestCurSliced != null && isValidDigestTime(digestCurSliced)
+            ? digestCurSliced
+            : '07:30'),
+  ).normalized();
+  final errorKey = validateTeacherSettingsInput(input, teacherId);
+  if (errorKey != null) return (input: null, errorKey: errorKey);
+  return (input: input, errorKey: null);
+}
+
+SettingsTheme _settingsThemeOf(Object? fileTheme, Object? currentTheme) {
+  if (fileTheme == 'light') return SettingsTheme.light;
+  if (fileTheme == 'dark') return SettingsTheme.dark;
+  if (fileTheme == 'auto') return SettingsTheme.auto;
+  if (currentTheme == 'light') return SettingsTheme.light;
+  if (currentTheme == 'dark') return SettingsTheme.dark;
+  return SettingsTheme.auto;
+}
+
+/// صف الإعدادات المدموجة كما يُكتب في `upsertRow` — الحقول التسعة
+/// فقط + `teacher_id` (مرآة `updateTeacherSettings` في الاستيراد).
+Map<String, dynamic> settingsUpsertRow(
+  String teacherId,
+  TeacherSettingsInput input,
+) =>
+    {
+      'teacher_id': teacherId,
+      'whatsapp_template': input.whatsappTemplate,
+      'center_share_percent': input.centerSharePercent,
+      'reminder_minutes': input.reminderMinutes,
+      'theme': input.theme.toJson(),
+      'brand_name': input.brandName,
+      'brand_logo_path': input.brandLogoPath,
+      'brand_accent': input.brandAccent,
+      'push_daily_digest_enabled': input.pushDailyDigestEnabled,
+      'push_daily_digest_time': input.pushDailyDigestTime,
+    };
+
+/// مفتاح جدول الإعدادات في عيّنات أخطاء الاستيراد — ليس من الجداول
+/// الـ28 (دمج الإعدادات مساره الخاص)؛ وتسميته عند العرض
+/// `settings_settings_api_settings_label`.
+const String backupSettingsTableKey = 'teacher_settings';
+
+/// مفتاح ARB لتسمية جدول عيّنة خطأ — للإعدادات مفتاحها الخاص،
+/// وللجداول الـ28 مفتاحها من `backupTables`، وللغريب يُرجَع المفتاح
+/// نفسه (نمط `backupTableLabel` — لا نص خام).
+String backupImportErrorLabelKey(String tableKey) {
+  if (tableKey == backupSettingsTableKey) {
+    return 'settings_settings_api_settings_label';
+  }
+  for (final spec in backupTables) {
+    if (spec.key == tableKey) return spec.labelKey;
+  }
+  return tableKey;
+}
+
+/// ترجمة خطأ تحقق واحد — الثلاثة ذات البارامترات
+/// (`version_too_new`/`section_not_list`/`section_bad_rows`) تُحلّ
+/// هنا ببارامتراتها؛ والباقي عبر `localizeErrorKey` (سبق تغطيته في
+/// `localizeAppError` — انظر التعليق هناك).
+String localizeBackupValidationError(
+  AppLocalizations l10n,
+  BackupValidationError error,
+) =>
+    switch (error.arbKey) {
+      'settings_settings_api_backup_version_too_new' =>
+        l10n.settings_settings_api_backup_version_too_new(
+          (error.supported ?? backupVersion).toString(),
+          (error.version ?? 0).toString(),
+        ),
+      'settings_settings_api_backup_section_not_list' =>
+        l10n.settings_settings_api_backup_section_not_list(
+          backupTableLabel(l10n, error.tableKey ?? ''),
+        ),
+      'settings_settings_api_backup_section_bad_rows' =>
+        l10n.settings_settings_api_backup_section_bad_rows(
+          backupTableLabel(l10n, error.tableKey ?? ''),
+        ),
+      _ => localizeErrorKey(l10n, error.arbKey),
+    };
+
+// ---------------------------------------------------------------------------
+// صفوف CSV للأنواع الأربعة المتبقية — مرآة `apiExport.ts` حرفيًا
+// (الروابط تُحلّ عميلاً لأن `SupabaseService` بلا روابط؛ والترتيب
+// كما في الويب). صفوف الطلاب/الدرجات موجودة أصلًا
+// (`studentsCsvRows`/`scoresCsvRows`).
+// ---------------------------------------------------------------------------
+
+String _cellString(Object? value) => value?.toString() ?? '';
+
+double _cellNum(Object? value) => switch (value) {
+      final num n => n.toDouble(),
+      final String s => double.tryParse(s) ?? 0,
+      _ => 0,
+    };
+
+/// أول 7 أحرف كما في `String.slice(0, 7)` في الويب (الشهر `YYYY-MM`).
+String _monthSlice(String value) =>
+    value.length >= 7 ? value.substring(0, 7) : value;
+
+/// تسمية طريقة الدفع من قيمتها في القاعدة — `PAYMENT_METHOD_LABELS`
+/// حرفيًا؛ والقيمة الغريبة تُرجَع خامًا كما في الويب.
+String paymentMethodLabel(AppLocalizations l10n, String dbMethod) =>
+    switch (dbMethod) {
+      'cash' => l10n.invoices_api_method_cash,
+      'vodafone_cash' => l10n.invoices_api_method_vodafone,
+      'instapay' => l10n.invoices_api_method_instapay,
+      'bank_transfer' => l10n.invoices_api_method_bank,
+      _ => dbMethod,
+    };
+
+/// تسمية حالة الحضور — `STATUS_LABELS` حرفيًا؛ والحرف الغريب يُرجَع
+/// خامًا كما في الويب.
+String attendanceStatusLabel(AppLocalizations l10n, AttendanceStatus? status) =>
+    switch (status) {
+      AttendanceStatus.present => l10n.attendance_status_present,
+      AttendanceStatus.absent => l10n.attendance_status_absent,
+      AttendanceStatus.late => l10n.attendance_status_late,
+      AttendanceStatus.makeup => l10n.attendance_status_makeup,
+      null => '',
+    };
+
+/// صفوف CSV للفواتير — أعمدة المرجع §5.8 حرفيًا: الشهر، الكود،
+/// الطالب، المجموعة، الإجمالي، المدفوع، المتبقي؛ مرتبة بالشهر ثم
+/// تاريخ الإنشاء تنازليًا.
+List<List<Object?>> invoicesCsvRows({
+  required List<Map<String, dynamic>> invoices,
+  required Map<String, Map<String, dynamic>> balancesByInvoiceId,
+  required Map<String, String> studentNames,
+  required Map<String, String> studentCodes,
+  required Map<String, String> groupNames,
+}) {
+  final sorted = [...invoices];
+  sorted.sort((a, b) {
+    final period =
+        _cellString(b['period_month']).compareTo(_cellString(a['period_month']));
+    if (period != 0) return period;
+    return _cellString(b['created_at']).compareTo(_cellString(a['created_at']));
+  });
+  return sorted
+      .map(
+        (inv) {
+          final balance = balancesByInvoiceId[_cellString(inv['id'])];
+          final studentId = _cellString(inv['student_id']);
+          return <Object?>[
+            _monthSlice(_cellString(inv['period_month'])),
+            studentCodes[studentId] ?? '',
+            studentNames[studentId] ?? '—',
+            groupNames[_cellString(inv['group_id'])] ?? '—',
+            _cellNum(balance?['total']),
+            _cellNum(balance?['paid']),
+            _cellNum(balance?['balance']),
+          ];
+        },
+      )
+      .toList();
+}
+
+/// صفوف CSV للدفعات — أعمدة المرجع §5.8 حرفيًا: التاريخ، رقم
+/// الإيصال، الطالب، الشهر، المبلغ، الطريقة؛ مرتبة بتاريخ الدفع ثم
+/// تاريخ الإنشاء تنازليًا.
+List<List<Object?>> paymentsCsvRows({
+  required AppLocalizations l10n,
+  required List<Map<String, dynamic>> payments,
+  required Map<String, ({String period, String student})> invoicesById,
+}) {
+  final sorted = [...payments];
+  sorted.sort((a, b) {
+    final paid = _cellString(b['paid_on']).compareTo(_cellString(a['paid_on']));
+    if (paid != 0) return paid;
+    return _cellString(b['created_at']).compareTo(_cellString(a['created_at']));
+  });
+  return sorted
+      .map(
+        (payment) {
+          final invoice = invoicesById[_cellString(payment['invoice_id'])];
+          return <Object?>[
+            payment['paid_on'],
+            payment['receipt_no'],
+            invoice?.student ?? '—',
+            _monthSlice(invoice?.period ?? ''),
+            _cellNum(payment['amount']),
+            paymentMethodLabel(l10n, _cellString(payment['method'])),
+          ];
+        },
+      )
+      .toList();
+}
+
+/// صفوف CSV للحضور — أعمدة المرجع §5.8 حرفيًا: التاريخ، المجموعة،
+/// الطالب، الحالة (بالاسم)؛ مرتبة بالتاريخ ثم المجموعة ثم الطالب.
+/// الصفوف بلا حالة تُستبعد كما في الويب (`.not('status', 'is', null)`).
+List<List<Object?>> attendanceCsvRows({
+  required AppLocalizations l10n,
+  required List<Map<String, dynamic>> rows,
+  required Map<String, ({String date, String groupId})> sessionsById,
+  required Map<String, String> groupNames,
+  required Map<String, String> studentNames,
+}) {
+  final flat = rows
+      .where((row) => row['status'] != null)
+      .map(
+        (row) {
+          final session = sessionsById[_cellString(row['session_id'])];
+          return (
+            date: session?.date ?? '',
+            group: groupNames[session?.groupId] ?? '—',
+            student: studentNames[_cellString(row['student_id'])] ?? '—',
+            label: attendanceStatusLabel(
+              l10n,
+              AttendanceValue.statusFromChar(_cellString(row['status'])),
+            ),
+          );
+        },
+      )
+      .toList();
+  flat.sort((a, b) {
+    final byDate = a.date.compareTo(b.date);
+    if (byDate != 0) return byDate;
+    final byGroup = a.group.compareTo(b.group);
+    if (byGroup != 0) return byGroup;
+    return a.student.compareTo(b.student);
+  });
+  return flat
+      .map((f) => <Object?>[f.date, f.group, f.student, f.label])
+      .toList();
+}
+
+/// صفوف CSV للمصروفات — أعمدة المرجع §5.8 حرفيًا: التاريخ، النوع،
+/// المبلغ، ملاحظة؛ مرتبة بتاريخ المصروف ثم تاريخ الإنشاء تنازليًا.
+List<List<Object?>> expensesCsvRows({
+  required List<Map<String, dynamic>> expenses,
+}) {
+  final sorted = [...expenses];
+  sorted.sort((a, b) {
+    final date = _cellString(b['expense_date'])
+        .compareTo(_cellString(a['expense_date']));
+    if (date != 0) return date;
+    return _cellString(b['created_at']).compareTo(_cellString(a['created_at']));
+  });
+  return sorted
+      .map(
+        (expense) => <Object?>[
+          expense['expense_date'],
+          expense['category'],
+          _cellNum(expense['amount']),
+          expense['note'],
+        ],
+      )
+      .toList();
 }

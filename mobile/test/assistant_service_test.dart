@@ -628,9 +628,24 @@ void main() {
 
     test('assistantGroups drops archived groups and sorts by name', () async {
       fake.tables['groups'] = [
-        {'id': 'g2', 'name': 'ب', 'archived_at': null},
-        {'id': 'g3', 'name': 'ج', 'archived_at': '2026-01-01T00:00:00Z'},
-        {'id': 'g1', 'name': 'أ', 'archived_at': null},
+        {
+          'id': 'g2',
+          'teacher_id': 't1',
+          'name': 'ب',
+          'archived_at': null,
+        },
+        {
+          'id': 'g3',
+          'teacher_id': 't1',
+          'name': 'ج',
+          'archived_at': '2026-01-01T00:00:00Z',
+        },
+        {
+          'id': 'g1',
+          'teacher_id': 't1',
+          'name': 'أ',
+          'archived_at': null,
+        },
       ];
       final groups = await service.assistantGroups('t1');
       expect(groups.map((g) => g.id).toList(), ['g1', 'g2']);
@@ -639,13 +654,18 @@ void main() {
     test('groupName/studentName/sessionLabel resolve or return null',
         () async {
       fake.tables['groups'] = [
-        {'name': 'مجموعة أ'},
+        {'id': 'g1', 'teacher_id': 't1', 'name': 'مجموعة أ'},
       ];
       fake.tables['students'] = [
-        {'name': 'طالب أ'},
+        {'id': 's1', 'teacher_id': 't1', 'name': 'طالب أ'},
       ];
       fake.tables['sessions'] = [
-        {'session_date': '2026-11-29', 'group_id': 'g1'},
+        {
+          'id': 'sess1',
+          'teacher_id': 't1',
+          'session_date': '2026-11-29',
+          'group_id': 'g1',
+        },
       ];
       expect(await service.groupName('t1', 'g1'), 'مجموعة أ');
       expect(await service.studentName('t1', 's1'), 'طالب أ');

@@ -10,37 +10,15 @@ import 'package:mister/core/widgets/app_text_field.dart';
 import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/features/backup/domain/backup_builders.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
-import 'package:mister/features/backup/domain/models/backup_import.dart';
 import 'package:mister/features/backup/ui/backup_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// ترجمة خطأ تحقق واحد — الثلاثة ذات البارامترات تُحلّ هنا مباشرة
-/// (ترتيب بارامترات `version_too_new` المولَّد أبجدي: supported ثم
-/// version)؛ والثمانية البسيطة عبر `localizeErrorKey` (مغطاة في
-/// خريطة `localizeAppError` منذ F3-T3 — بلا سقوط للاحتياطي العام).
-String localizeBackupValidationError(
-  AppLocalizations l10n,
-  BackupValidationError error,
-) {
-  return switch (error.arbKey) {
-    'settings_settings_api_backup_version_too_new' =>
-      l10n.settings_settings_api_backup_version_too_new(
-        error.supported.toString(),
-        error.version.toString(),
-      ),
-    'settings_settings_api_backup_section_not_list' =>
-      l10n.settings_settings_api_backup_section_not_list(
-        backupTableLabel(l10n, error.tableKey ?? ''),
-      ),
-    'settings_settings_api_backup_section_bad_rows' =>
-      l10n.settings_settings_api_backup_section_bad_rows(
-        backupTableLabel(l10n, error.tableKey ?? ''),
-      ),
-    _ => localizeErrorKey(l10n, error.arbKey),
-  };
-}
-
 /// بطاقة الاستعادة — عقود فيز 3 v3.2 §9-2 (F3-T3).
+///
+/// ملحوظة: ترجمة أخطاء التحقق (`localizeBackupValidationError`) معرَّفة
+/// مرة واحدة في `backup_builders.dart` (طبقة domain — مالكة الدالة
+/// النقية) وتُستخدَم هنا عبر الاستيراد الموجود — بلا نسخة مكررة في
+/// الواجهة (إزالة التكرار الذي كشفه ريباز ما بعد دمج #167).
 ///
 /// مرآة بطاقة الاستعادة الثالثة في `BackupPage.tsx` حرفيًا: مقدمة
 /// (3 أجزاء) + اختيار ملف JSON أو لصق نصه + تحقق جاف قبل أي كتابة

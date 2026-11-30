@@ -30,18 +30,38 @@ class FakeSupabaseService implements SupabaseService {
     if (e != null) throw e;
   }
 
+  /// مطابقة فلاتر المساواة كما يفعل PostgREST (الخدمة الحقيقية
+  /// ترشّح خادميًا؛ الـFake كان يرجع الجدول كاملًا بلا ترشيح فكانت
+  /// قراءات المرور الثاني في الاستيراد تلتقط أول صف بلا تمييز).
+  bool _matches(
+    Map<String, dynamic> row,
+    Map<String, Object> filters,
+  ) =>
+      filters.entries.every((entry) {
+        final value = row[entry.key];
+        return value == entry.value;
+      });
+
+  List<Map<String, dynamic>> _filtered(
+    String table,
+    Map<String, Object> filters,
+  ) =>
+      (tables[table] ?? const [])
+          .where((row) => _matches(row, filters))
+          .toList();
+
   @override
   Future<List<Map<String, dynamic>>> select(String table,
       {required String columns, required Map<String, Object> filters,}) async {
     _maybeThrow();
-    return tables[table] ?? const [];
+    return _filtered(table, filters);
   }
 
   @override
   Future<List<Map<String, dynamic>>> selectUnordered(String table,
       {required String columns, required Map<String, Object> filters,}) async {
     _maybeThrow();
-    return tables[table] ?? const [];
+    return _filtered(table, filters);
   }
 
   @override
@@ -55,7 +75,13 @@ class FakeSupabaseService implements SupabaseService {
     lastRangeColumn = rangeColumn;
     lastRangeFrom = from;
     lastRangeTo = to;
-    return tables[table] ?? const [];
+    return _filtered(table, filters)
+        .where((row) {
+          final value = row[rangeColumn]?.toString() ?? '';
+          return value.compareTo(from.toString()) >= 0 &&
+              value.compareTo(to.toString()) <= 0;
+        })
+        .toList();
   }
 
   @override
@@ -65,9 +91,73 @@ class FakeSupabaseService implements SupabaseService {
       required String inColumn,
       required List<Object> inValues,}) async {
     _maybeThrow();
-    return (tables[table] ?? const [])
+    return _filtered(table, filters)
         .where((r) => inValues.contains(r[inColumn]))
         .toList();
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> selectPaged(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required String orderColumn,
+    required int from,
+    required int to,
+  }) async {
+    _maybeThrow();
+    final rows = _filtered(table, filters);
+    rows.sort(
+      (a, b) => (a[orderColumn]?.toString() ?? '')
+          .compareTo(b[orderColumn]?.toString() ?? ''),
+    );
+    if (from >= rows.length) return const [];
+    final end = to >= rows.length ? rows.length - 1 : to;
+    return rows.sublist(from, end + 1);
+  }
+
+  /// الحذوفات بنطاق المسجَّلة (table, filters, inColumn, inValues,
+  /// rangeColumn, rangeFrom) — لفحص تنظيف التنبيهات في الاستيراد.
+  final List<
+      ({
+        String table,
+        Map<String, Object> filters,
+        String inColumn,
+        List<Object> inValues,
+        String rangeColumn,
+        Object rangeFrom,
+      })> deletes = [];
+
+  @override
+  Future<void> deleteRange(
+    String table, {
+    required Map<String, Object> filters,
+    required String inColumn,
+    required List<Object> inValues,
+    required String rangeColumn,
+    required Object rangeFrom,
+  }) async {
+    _maybeThrow();
+    deletes.add(
+      (
+        table: table,
+        filters: filters,
+        inColumn: inColumn,
+        inValues: inValues,
+        rangeColumn: rangeColumn,
+        rangeFrom: rangeFrom,
+      ),
+    );
+    final rows = tables[table];
+    if (rows == null) return;
+    rows.removeWhere(
+      (row) =>
+          _matches(row, filters) &&
+          inValues.contains(row[inColumn]) &&
+          (row[rangeColumn]?.toString() ?? '')
+                  .compareTo(rangeFrom.toString()) >=
+              0,
+    );
   }
 
   @override
