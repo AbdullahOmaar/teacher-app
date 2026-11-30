@@ -33,6 +33,7 @@ export const shell = {
     atrisk: "At risk of leaving",
     analytics: "Analytics",
     homework: "Homework tracking",
+    quran: "Memorization & Quran",
     activity: "Activity Log",
   },
   nav: {

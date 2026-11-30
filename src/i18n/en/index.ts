@@ -39,6 +39,7 @@ import { format } from './format'
 import { mascot } from './mascot'
 import { profile } from './profile'
 import { whatsNew } from './whatsNew'
+import { quran } from './quran'
 import type { Dict } from '../dict'
 
 export const en: Dict = {
@@ -76,4 +77,5 @@ export const en: Dict = {
   mascot,
   profile,
   whatsNew,
+  quran,
 }
