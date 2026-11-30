@@ -113,6 +113,15 @@ const AssessmentDetailPage = lazy(() =>
 const MoneyPage = lazy(() =>
   import('./features/money/MoneyPage').then((m) => ({ default: m.MoneyPage })),
 )
+const MoneyMonthPage = lazy(() =>
+  import('./features/money/pages/MonthPage').then((m) => ({ default: m.MonthPage })),
+)
+const MoneyDayPage = lazy(() =>
+  import('./features/money/pages/DayPage').then((m) => ({ default: m.DayPage })),
+)
+const MoneyLedgerPage = lazy(() =>
+  import('./features/money/pages/LedgerPage').then((m) => ({ default: m.LedgerPage })),
+)
 const NotificationsPage = lazy(() =>
   import('./features/notifications/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,
@@ -270,6 +279,9 @@ registerRouteLoaders({
   '/schedule': () => import('./features/schedule/SchedulePage'),
   '/grades': () => import('./features/grades/GradesPage'),
   '/money': () => import('./features/money/MoneyPage'),
+  '/money/month': () => import('./features/money/pages/MonthPage'),
+  '/money/day': () => import('./features/money/pages/DayPage'),
+  '/money/ledger': () => import('./features/money/pages/LedgerPage'),
   '/notifications': () => import('./features/notifications/NotificationsPage'),
   '/settings': () => import('./features/settings/SettingsPage'),
   '/settings/account': () => import('./features/settings/pages/AccountPage'),
@@ -623,6 +635,33 @@ export default function App() {
                 element={
                   <LazyRoute>
                     <MoneyPage />
+                  </LazyRoute>
+                }
+              />
+              {/* أقسام المال الفرعية (فهرس + صفحات مستقلة — قاعدة
+                  الإعدادات MR-D28 مطبّقة على المال بأمر المالك
+                  2026-11-30: الشهر / اليوم والخزنة / دفتر السنتر) */}
+              <Route
+                path="money/month"
+                element={
+                  <LazyRoute>
+                    <MoneyMonthPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="money/day"
+                element={
+                  <LazyRoute>
+                    <MoneyDayPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="money/ledger"
+                element={
+                  <LazyRoute>
+                    <MoneyLedgerPage />
                   </LazyRoute>
                 }
               />
