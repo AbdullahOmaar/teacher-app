@@ -214,6 +214,57 @@ function parseDictObject(toks, pos, prefix) {
   }
 }
 
+// تكافؤ القاموسين (MR-D65): الإنجليزية مرآة بنيوية للعربية — نفس
+// مجموعة المفاتيح حرفياً ونفس وسائط {…} لكل مفتاح، وإلا سقطت t()
+// للعربية صامتاً على المفاتيح الناقصة. يُحلَّل قاموس en بنفس
+// المُحلّل ثم تُستعاد خريطة ar لباقي فحوص المرحلة كما هي.
+{
+  const arSnapshot = new Map(dict)
+  dict.clear()
+  const enDir = join(srcRoot, 'i18n', 'en')
+  for (const e of readdirSync(enDir)) {
+    if (!e.endsWith('.ts') || e === 'index.ts') continue
+    const base = e.replace('.ts', '')
+    const toks = tokenize(readFileSync(join(enDir, e), 'utf8'))
+    const eq = toks.findIndex((t) => t.type === 'punct' && t.value === '=')
+    const brace = toks.findIndex((t, i) => i > eq && t.type === 'punct' && t.value === '{')
+    if (brace >= 0) parseDictObject(toks, brace, base)
+  }
+  const enSnapshot = new Map(dict)
+  dict.clear()
+  for (const [k, v] of arSnapshot) dict.set(k, v)
+  let parityFailed = false
+  const phOf = (v) => {
+    const texts = typeof v === 'string' ? [v] : v
+    const ph = new Set()
+    for (const s of texts) for (const m of s.matchAll(/\{(\w+)\}/g)) ph.add(m[1])
+    return ph
+  }
+  for (const k of arSnapshot.keys()) {
+    if (!enSnapshot.has(k)) {
+      console.error(`x مفتاح ناقص من قاموس الإنجليزية: ${k}`)
+      parityFailed = true
+    }
+  }
+  for (const k of enSnapshot.keys()) {
+    if (!arSnapshot.has(k)) {
+      console.error(`x مفتاح زائد في قاموس الإنجليزية بلا مقابل عربي: ${k}`)
+      parityFailed = true
+    }
+  }
+  for (const [k, v] of arSnapshot) {
+    const ev = enSnapshot.get(k)
+    if (ev === undefined) continue
+    const a = phOf(v); const b = phOf(ev)
+    if (a.size !== b.size || [...a].some((p) => !b.has(p))) {
+      console.error(`x وسائط مختلفة بين اللغتين لـ ${k}: عربي {${[...a].join('}, {')}} مقابل إنجليزي {${[...b].join('}, {')}}`)
+      parityFailed = true
+    }
+  }
+  if (parityFailed) process.exit(1)
+  console.log(`OK تكافؤ القاموسين: ${enSnapshot.size} مفتاحاً إنجليزياً يطابق العربية مفتاحاً ووسائط`)
+}
+
 const literalRefs = new Set()
 const callParams = new Map()
 const callsNoParams = new Set()

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { LoadingState } from '../../../components/ui/states'
 import { useTheme, type ThemeMode } from '../../../hooks/useTheme'
+import { useLocale, type Locale } from '../../../hooks/useLocale'
 import { t } from '../../../i18n'
 import { SettingsSubPage } from '../SettingsSubPage'
 import { AppSettingsSection } from '../sections/AppSettingsSection'
@@ -13,6 +14,7 @@ import { buildSettingsPayload, useDbThemeSync } from './payload'
 export function AppSettingsPage() {
   const { teacher, managedCentre, managedCentreId } = useManagedCentre()
   const theme = useTheme()
+  const { locale, setLocale } = useLocale()
   const settingsQ = useTeacherSettings(managedCentreId || undefined, Boolean(managedCentre))
   const updateSettings = useUpdateTeacherSettings(managedCentreId)
   const [waTpl, setWaTpl] = useState<string | null>(null)
@@ -52,6 +54,13 @@ export function AppSettingsPage() {
     })
   }
 
+  // اختيار اللغة يطبّق فوراً عبر خطاف اللغة (MR-D65): تفضيل جهاز
+  // يُحفظ محلياً ويعيد تحميل التطبيق باللغة الجديدة — لا يمر بحفظ
+  // الإعدادات ولا بقاعدة البيانات (نفس تصنيف الثيم محلياً)
+  const handleLocalePick = (next: Locale) => {
+    setLocale(next)
+  }
+
   // اختيار المظهر يطبّق فوراً عبر خطاف الثيم ويُحفظ في القاعدة معه
   const handleThemePick = (mode: ThemeMode) => {
     theme.setMode(mode)
@@ -77,6 +86,8 @@ export function AppSettingsPage() {
           setReminder={setReminder}
           theme={theme}
           handleThemePick={handleThemePick}
+          locale={locale}
+          handleLocalePick={handleLocalePick}
           settingsMsg={settingsMsg}
           handleSettingsSave={handleSettingsSave}
           updateSettings={updateSettings}

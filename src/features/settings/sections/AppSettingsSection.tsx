@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button'
 import { Chip, Field, TextArea, TextInput } from '../../../components/ui/form'
 import { ErrorState, LoadingState } from '../../../components/ui/states'
 import type { ThemeMode, useTheme } from '../../../hooks/useTheme'
+import type { Locale } from '../../../hooks/useLocale'
 import type { TeacherSettingsRow } from '../../../types/database'
 import { DEFAULT_WA_TEMPLATE, RECEIPT_TEMPLATE_KEYS } from '../../invoices/api'
 import { formatDateLabel } from '../../schedule/api'
@@ -25,6 +26,8 @@ export function AppSettingsSection({
   setReminder,
   theme,
   handleThemePick,
+  locale,
+  handleLocalePick,
   settingsMsg,
   handleSettingsSave,
   updateSettings,
@@ -39,6 +42,8 @@ export function AppSettingsSection({
   setReminder: Dispatch<SetStateAction<number | null>>
   theme: ReturnType<typeof useTheme>
   handleThemePick: (mode: ThemeMode) => void
+  locale: Locale
+  handleLocalePick: (next: Locale) => void
   settingsMsg: string | null
   handleSettingsSave: (e: FormEvent) => void
   updateSettings: ReturnType<typeof useUpdateTeacherSettings>
@@ -163,6 +168,23 @@ export function AppSettingsSection({
             </div>
             <p className="text-muted text-[12px] mb-0 mt-2">
               {t('settings.themeHint')}
+            </p>
+          </div>
+
+          {/* قسم لغة العرض المستقل (MR-D65): بنية كتلة المظهر نفسها
+              (تسمية + شرائح + تلميح) — اختيار يطبّق فوراً بلا زر حفظ */}
+          <div className="mb-4">
+            <div className="text-[13.5px] text-muted font-semibold mb-2">{t('settings.languageLabel')}</div>
+            <div className="flex flex-wrap gap-2">
+              <Chip active={locale === 'ar'} onClick={() => handleLocalePick('ar')}>
+                {t('settings.languageArabic')}
+              </Chip>
+              <Chip active={locale === 'en'} onClick={() => handleLocalePick('en')}>
+                {t('settings.languageEnglish')}
+              </Chip>
+            </div>
+            <p className="text-muted text-[12px] mb-0 mt-2">
+              {t('settings.languageHint')}
             </p>
           </div>
 

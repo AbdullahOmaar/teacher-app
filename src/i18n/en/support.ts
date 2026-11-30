@@ -1,0 +1,51 @@
+/**
+ * قاموس الإنجليزية (MR-D65) — مرآة بنيوية لقاموس العربية:
+ * نفس المفاتيح حرفياً (بوابة التكافؤ في scripts/check-i18n.mjs
+ * والاختبارات تثبّت ذلك). المصدر: ملف ARB الإنجليزي للموبايل
+ * حيث وُجد المقابل، وترجمة بنفس سجلّه لباقي المفاتيح.
+ */
+
+export const support = {
+  announcementsTitle: "Platform announcements",
+  announcementsIntro: "Updates and maintenance news from platform management appear here as soon as they are posted.",
+  announcementsEmpty: "No announcements from the platform yet.",
+  announcementsComingSoonTitle: "Platform announcements coming soon",
+  announcementsComingSoonHint: "The platform announcements section is not enabled yet — it appears here as soon as it is enabled.",
+  announcementsLoadError: "Could not load the platform announcements — try again.",
+  announcementKindUpdate: "Refresh",
+  announcementKindMaintenance: "Maintenance",
+  announcementKindGeneral: "General",
+  scheduledLabel: "Scheduled",
+  ticketsTitle: "Technical support",
+  ticketsIntro: "Have a problem or a question? Open a ticket from here, and platform management’s reply comes back to you inside the same ticket.",
+  ticketsComingSoonTitle: "Technical support coming soon",
+  ticketsComingSoonHint: "The technical support section is not enabled yet — it appears here as soon as it is enabled.",
+  ticketsLoadError: "Could not load your tickets — try again.",
+  ticketsEmpty: "No tickets yet.",
+  ticketsEmptyHint: "The first ticket you open will appear here with its status and replies.",
+  newTicketTitle: "Open a new ticket",
+  subjectLabel: "Ticket title",
+  subjectPlaceholder: "Example: a problem recording attendance",
+  bodyLabel: "Explain the problem",
+  bodyPlaceholder: "Write the problem details here…",
+  sendTicket: "Send ticket",
+  ticketSentToast: "Your ticket reached platform management — we will reply to you here.",
+  ticketSendError: "Could not send the ticket — try again.",
+  subjectRequired: "Write a title for the ticket first.",
+  bodyRequired: "Write the problem details first.",
+  ticketStatusNew: "New",
+  ticketStatusInProgress: "In progress",
+  ticketStatusWaitingTeacher: "Waiting for your reply",
+  ticketStatusClosed: "Closed",
+  ticketClosedNote: "This ticket is closed — if the problem is still there, open a new ticket.",
+  replyLabel: "Write your reply",
+  replyPlaceholder: "Write your reply here…",
+  sendReply: "Send reply",
+  replySentToast: "Your reply was sent.",
+  replyError: "Could not send the reply — try again.",
+  replyRequired: "Write the reply first.",
+  authorYou: "You",
+  authorAdmin: "Platform management",
+  messagesCount: "{count} messages",
+  lastReplyLabel: "Last reply",
+}

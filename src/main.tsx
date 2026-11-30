@@ -22,6 +22,8 @@ import '@fontsource/amiri/400.css'
 import '@fontsource/amiri/700.css'
 import './index.css'
 import App from './App.tsx'
+import { getLocale } from './i18n/locale.ts'
+import { ensureEnDict } from './i18n/t.ts'
 import { ErrorBoundary } from './components/ui/ErrorBoundary.tsx'
 import { installGlobalErrorHandlers } from './lib/errorReporter.ts'
 import { startWebVitals } from './lib/webVitals.ts'
@@ -45,15 +47,32 @@ if (import.meta.env.PROD) {
   void runVersionGuard()
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    {/* حدّ خطأ جذري (3A-302): أي انهيار تصيير يعرض رسالة عامة + تحديث
-        بدل شاشة بيضاء — انظر components/ui/ErrorBoundary.tsx */}
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-)
+/**
+ * إقلاع التطبيق — عند لغة إنجليزية محفوظة (MR-D65) يُنتظَر قاموسها
+ * الكسول قبل أول تصيير حتى لا تومض أي سلسلة عربية؛ فشل جلبه لا يكسر
+ * الإقلاع أبداً: تسقط t() للعربية ويكمل التطبيق (لا شاشة بيضاء).
+ * بالعربية (الافتراضي) يُصيَّر فوراً كما كان دائماً.
+ */
+async function bootstrap() {
+  if (getLocale() === 'en') {
+    try {
+      await ensureEnDict()
+    } catch {
+      // ابتلاع موثّق بقرار: قاموس مفقود لا يساوي تطبيقاً ميتاً —
+      // العربية هي لغة السقوط المصممة في t() نفسها.
+    }
+  }
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      {/* حدّ خطأ جذري (3A-302): أي انهيار تصيير يعرض رسالة عامة + تحديث
+          بدل شاشة بيضاء — انظر components/ui/ErrorBoundary.tsx */}
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+}
+void bootstrap()
 
 /*
  * تسجيل Service Worker للـ PWA (خطوة 11) — إنتاج فقط (في التطوير يمنع

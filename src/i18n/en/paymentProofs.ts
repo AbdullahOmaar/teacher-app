@@ -1,0 +1,53 @@
+/**
+ * قاموس الإنجليزية (MR-D65) — مرآة بنيوية لقاموس العربية:
+ * نفس المفاتيح حرفياً (بوابة التكافؤ في scripts/check-i18n.mjs
+ * والاختبارات تثبّت ذلك). المصدر: ملف ARB الإنجليزي للموبايل
+ * حيث وُجد المقابل، وترجمة بنفس سجلّه لباقي المفاتيح.
+ */
+
+export const paymentProofs = {
+  reviewTitle: "Payment proofs pending review",
+  reviewHint: "Guardians uploaded transfer screenshots from the portal — approving records a real payment with a receipt, and rejecting sends the reason to the guardian in the portal.",
+  reviewAction: "Review",
+  reviewSheetTitle: "Review payment proof — {name}",
+  approving: "Approving and recording the payment…",
+  approveAction: "Approve and record payment",
+  approveSuccessToast: "The proof was approved and a payment was recorded — receipt no. {receiptNo}",
+  rejecting: "Rejecting…",
+  rejectAction: "Reject proof",
+  rejectSuccessToast: "The proof was rejected — the guardian will see the rejection in the portal",
+  cancel: "Cancel",
+  imageLoadingAria: "Loading the proof image…",
+  imageErrorHint: "We couldn't display the proof image — it may have been deleted from storage. Review the details and proceed with caution.",
+  imageAlt: "Payment proof for {name}",
+  claimPrefix: "Claimed a transfer of",
+  claimUploaded: "Uploaded",
+  invoiceFieldLabel: "The invoice the payment will be recorded against",
+  loadingInvoices: "Loading the student's invoices…",
+  noDueInvoicesWarn: "The student currently has no due invoices — a payment must be linked to an invoice, so approval is paused. Issue this month's invoice first, or reject the proof.",
+  optionRemaining: "Remaining",
+  amountFieldLabel: "Approved amount (EGP) — as actually shown in the screenshot",
+  rejectReasonLabel: "Rejection reason (optional — shown to the guardian in the portal if you reject)",
+  rejectReasonPlaceholder: "Example: The screenshot isn't clear, please send a clearer one",
+  apiImageUrlError: "We couldn't prepare the proof image link",
+  apiAlreadyProcessed: "This proof has already been reviewed — refresh the list and try again if needed",
+  apiAmountError: "The approval amount must be greater than zero",
+  methodFieldLabel: "Approved payment method",
+  extractAction: "Read automatically from the screenshot",
+  extracting: "Reading the screenshot…",
+  extractTitle: "What was read from the screenshot",
+  extractHint: "An automatic suggestion from your own AI key — we filled the fields with it; review it before approving, and the final decision is always yours.",
+  extractAmountLabel: "Amount",
+  extractMethodLabel: "Method",
+  extractDateLabel: "Payment date",
+  extractMatch: "Matches the claim",
+  extractMismatch: "Differs from the claim — review the screenshot",
+  extractConfidenceLabel: "Reading confidence",
+  extractConfidenceHigh: "High",
+  extractConfidenceMedium: "Medium",
+  extractConfidenceLow: "Low",
+  extractNothing: "The reading found no clear data in the screenshot — review it yourself and complete manually as usual.",
+  extractUnavailable: "Automatic reading is not enabled on the platform yet — complete the review manually as usual.",
+  extractNoKey: "Automatic reading works with your own AI key — add it from settings first, then try again.",
+  extractFailed: "The automatic reading did not complete — complete the review manually as usual.",
+}
