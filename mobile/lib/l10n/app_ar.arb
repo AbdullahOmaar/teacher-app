@@ -1708,6 +1708,7 @@
   "settings_delete_account_done": "تم حذف حسابك — تم تسجيل خروجك وستُمسح بياناتك نهائيًا بعد 30 يومًا.",
   "settings_delete_account_done_action": "العودة لتسجيل الدخول",
   "settings_delete_account_demo_blocked": "الحساب التجريبي العام لا يمكن حذفه.",
+  "settings_demo_integrations_locked": "الحساب التجريبي مشترك — إعدادات التكاملات مقفولة عليه (توكن واتساب ومعرّفات Meta ومفاتيح الذكاء). جرّب بحسابك الخاص لتوصيل تكاملاتك.",
   "settings_delete_account_mismatch": "البريد المكتوب للتأكيد لا يطابق بريد حسابك — راجعه وحاول مجددًا.",
   "settings_delete_account_already_deleted": "الحساب ده محذوف بالفعل — لا يمكن تكرار الحذف.",
   "settings_delete_account_no_profile": "لا يوجد ملف مدرس مرتبط بهذا الحساب.",
@@ -9138,6 +9139,9 @@
   },
   "@settings_delete_account_demo_blocked": {
     "description": "مصدر الويب: settings.deleteAccountDemoBlocked"
+  },
+  "@settings_demo_integrations_locked": {
+    "description": "مصدر الويب: settings.demoIntegrationsLocked"
   },
   "@settings_delete_account_mismatch": {
     "description": "مصدر الويب: settings.deleteAccountMismatch"

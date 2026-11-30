@@ -1,6 +1,14 @@
 import 'package:mister/core/error/supabase_error_mapper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// بريد الحساب التجريبي المشترك — نظير `DEMO_EMAIL` في الويب
+/// (0081 — قفل التكاملات).
+const demoEmail = 'demo@teacher-app.com';
+
+/// هل هذا البريد هو الحساب التجريبي المشترك؟ (0081 — نظير
+/// `isDemoEmail` في الويب).
+bool isDemoEmail(String? email) => email == demoEmail;
+
 /// بوابة GoTrue الضيقة — تُعزل المصادقة عن بقية طبقة البيانات لتُختبَر
 /// بوهمي، وكل أخطائها تخرج AppError بمفتاح ARB (عقود §5).
 abstract class AuthGateway {
@@ -11,6 +19,10 @@ abstract class AuthGateway {
   /// true عند وجود جلسة، false عند غيابها/انتهائها.
   Stream<bool> get authStateChanges;
   String? get currentUserId;
+
+  /// بريد المستخدم الحالي من جلسة Auth (null = لا جلسة) — لكشف
+  /// حساب الديمو (`isDemoEmail`)؛ نظير `user.email` في الويب.
+  String? get currentUserEmail;
 }
 
 /// تنفيذ Supabase — نظير features/auth/api.ts في الويب (GoTrue، PKCE).
@@ -52,4 +64,7 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   String? get currentUserId => _auth.currentUser?.id;
+
+  @override
+  String? get currentUserEmail => _auth.currentUser?.email;
 }

@@ -1708,6 +1708,7 @@
   "settings_delete_account_done": "Your account was deleted — you have been signed out and your data will be permanently erased after 30 days.",
   "settings_delete_account_done_action": "Back to sign-in",
   "settings_delete_account_demo_blocked": "The public demo account cannot be deleted.",
+  "settings_demo_integrations_locked": "The demo account is shared — integration settings are locked on it (WhatsApp token, Meta IDs, and AI keys). Use your own account to connect your integrations.",
   "settings_delete_account_mismatch": "The email you typed for confirmation does not match your account email — check it and try again.",
   "settings_delete_account_already_deleted": "This account is already deleted — deletion cannot be repeated.",
   "settings_delete_account_no_profile": "No teacher profile is linked to this account.",
@@ -9138,6 +9139,9 @@
   },
   "@settings_delete_account_demo_blocked": {
     "description": "مصدر الويب: settings.deleteAccountDemoBlocked"
+  },
+  "@settings_demo_integrations_locked": {
+    "description": "مصدر الويب: settings.demoIntegrationsLocked"
   },
   "@settings_delete_account_mismatch": {
     "description": "مصدر الويب: settings.deleteAccountMismatch"

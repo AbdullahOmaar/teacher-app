@@ -12,6 +12,7 @@ import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/assistant/domain/models/assistant_reply.dart';
 import 'package:mister/features/assistant/ui/assistant_key_view.dart';
 import 'package:mister/features/assistant/ui/assistant_view.dart';
+import 'package:mister/features/auth/data/auth_gateway.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 import 'assistant_test_fakes.dart';
@@ -22,10 +23,15 @@ import 'assistant_test_fakes.dart';
 /// التوليد: `flutter test --update-goldens test/f3t2_screenshots_test.dart`
 /// المرساة `FakeDatabase.nowFn` (سبت 2026-11-28 18:30) + تاريخ
 /// انتهاء الاقتراح الثابت في الـfixture — فلا تتعفّن اللقطات.
-List<Override> _fakeOverrides(FakeAssistantService service) => [
+/// لقطة الديمو (`f3t2_key_screen_demo_*`) أضيفت مع لمسة ما بعد
+/// دمج #160 (ملاحظة «قراءة فقط» للديمو في شاشة المفتاح).
+List<Override> _fakeOverrides(
+  FakeAssistantService service, {
+  AuthGateway? gateway,
+}) => [
       assistantServiceProvider.overrideWithValue(service),
       teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
-      authGatewayProvider.overrideWithValue(FakeAuthGateway()),
+      authGatewayProvider.overrideWithValue(gateway ?? FakeAuthGateway()),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
       nowProvider.overrideWithValue(() => DateTime(2026, 11, 28, 18, 30)),
@@ -35,9 +41,10 @@ Widget _harness(
   Widget child, {
   required bool dark,
   required FakeAssistantService service,
+  AuthGateway? gateway,
 }) {
   return ProviderScope(
-    overrides: _fakeOverrides(service),
+    overrides: _fakeOverrides(service, gateway: gateway),
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
@@ -66,11 +73,12 @@ Future<void> _shot(
   Widget screen, {
   required bool dark,
   required FakeAssistantService service,
+  AuthGateway? gateway,
   Future<void> Function(WidgetTester tester)? interact,
 }) async {
   _phoneSize(tester);
   await tester.pumpWidget(
-    _harness(screen, dark: dark, service: service),
+    _harness(screen, dark: dark, service: service, gateway: gateway),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 2000));
@@ -153,6 +161,19 @@ void main() {
         const AssistantKeyView(),
         dark: dark,
         service: FakeAssistantService(),
+      );
+    });
+
+    testWidgets('f3t2 key screen demo $suffix', (tester) async {
+      await _shot(
+        tester,
+        'f3t2_key_screen_demo_$suffix',
+        const AssistantKeyView(),
+        dark: dark,
+        service: FakeAssistantService(),
+        gateway: FakeAuthGateway(
+          currentUserEmail: 'demo@teacher-app.com',
+        ),
       );
     });
   }

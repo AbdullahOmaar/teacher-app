@@ -231,6 +231,24 @@ class _KeyFormState extends ConsumerState<_KeyForm> {
             ),
           ),
           const SizedBox(height: 16),
+          // الديمو قراءة فقط (0081 — مرآة `AssistantKeyCard.tsx`):
+          // ملاحظة معلوماتية بعد بطاقة الحالة، قبل النموذج — والقفل
+          // الحقيقي خادمي في المهاجرة.
+          if (state.isDemo) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsetsDirectional.all(12),
+              decoration: BoxDecoration(
+                color: colors.soft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                l10n.settings_demo_integrations_locked,
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           Text(
             l10n.assistant_key_provider_label,
             style: theme.textTheme.titleSmall,
@@ -247,7 +265,7 @@ class _KeyFormState extends ConsumerState<_KeyForm> {
                   child: Text(_providerLabel(l10n, provider.wireValue)),
                 ),
             ],
-            onChanged: state.saving
+            onChanged: (state.saving || state.isDemo)
                 ? null
                 : (provider) {
                     if (provider != null) _viewModel.setProvider(provider);
@@ -261,6 +279,7 @@ class _KeyFormState extends ConsumerState<_KeyForm> {
                 ? l10n.assistant_key_model_hint(defaultModel)
                 : l10n.assistant_key_model_required_hint,
             onChanged: _viewModel.setModel,
+            enabled: !state.isDemo,
           ),
           if (state.provider == AssistantProviderId.openaiCompatible) ...[
             const SizedBox(height: 16),
@@ -270,6 +289,7 @@ class _KeyFormState extends ConsumerState<_KeyForm> {
               hint: 'https://',
               keyboardType: TextInputType.url,
               onChanged: _viewModel.setBaseUrl,
+              enabled: !state.isDemo,
             ),
           ],
           const SizedBox(height: 16),
@@ -279,6 +299,7 @@ class _KeyFormState extends ConsumerState<_KeyForm> {
             hint: 'sk-…',
             obscureText: true,
             onChanged: _viewModel.setKeyValue,
+            enabled: !state.isDemo,
           ),
           const SizedBox(height: 8),
           Text(
@@ -310,9 +331,12 @@ class _KeyFormState extends ConsumerState<_KeyForm> {
             label: state.saving
                 ? l10n.assistant_key_saving
                 : l10n.assistant_key_save,
-            onPressed: state.saving || state.keyValue.trim().isEmpty
-                ? null
-                : _viewModel.save,
+            onPressed:
+                (state.saving ||
+                        state.keyValue.trim().isEmpty ||
+                        state.isDemo)
+                    ? null
+                    : _viewModel.save,
             loading: state.saving,
             full: true,
           ),
@@ -323,7 +347,9 @@ class _KeyFormState extends ConsumerState<_KeyForm> {
                   ? l10n.assistant_key_remove_confirm
                   : l10n.assistant_key_remove,
               variant: AppButtonVariant.danger,
-              onPressed: state.removing ? null : _viewModel.remove,
+              onPressed: (state.removing || state.isDemo)
+                  ? null
+                  : _viewModel.remove,
               loading: state.removing,
               full: true,
             ),

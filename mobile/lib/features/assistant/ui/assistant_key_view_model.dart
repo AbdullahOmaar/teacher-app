@@ -4,12 +4,14 @@ import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/assistant/data/assistant_service.dart';
 import 'package:mister/features/assistant/domain/models/assistant_key.dart';
+import 'package:mister/features/auth/data/auth_gateway.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
 
 class AssistantKeyState {
   const AssistantKeyState({
     this.status = const UiState.loading(),
     this.isOwner = false,
+    this.isDemo = false,
     this.loaded = false,
     this.provider = AssistantProviderId.gemini,
     this.model = '',
@@ -29,6 +31,11 @@ class AssistantKeyState {
   /// هل المستخدم الحالي مالك السنتر — الشاشة مالك فقط (مرآة
   /// `AssistantKeyCard.tsx`: تعود null لغير المالك).
   final bool isOwner;
+
+  /// هل الحساب الحالي هو الديمو المشترك (0081) — البطاقة كلها
+  /// قراءة فقط (ملاحظة + تعطيل الحقول والأزرار)؛ والقفل الحقيقي
+  /// خادمي في المهاجرة (يرفض الحفظ/الحذف أصلًا).
+  final bool isDemo;
 
   /// اكتمل فحص المالك + الحالة (قبلها شاشة تحميل).
   final bool loaded;
@@ -64,6 +71,7 @@ class AssistantKeyState {
   AssistantKeyState copyWith({
     UiState<ProviderKeyStatus>? status,
     bool? isOwner,
+    bool? isDemo,
     bool? loaded,
     AssistantProviderId? provider,
     String? model,
@@ -81,6 +89,7 @@ class AssistantKeyState {
       AssistantKeyState(
         status: status ?? this.status,
         isOwner: isOwner ?? this.isOwner,
+        isDemo: isDemo ?? this.isDemo,
         loaded: loaded ?? this.loaded,
         provider: provider ?? this.provider,
         model: model ?? this.model,
@@ -101,13 +110,9 @@ class AssistantKeyState {
 /// `currentWorkspace().ownerUserId == currentUserId` — نفس
 /// `TeacherMember.role` بالمعنى)؛ الحفظ يعرض الحالة فقط (محفوظ
 /// بتاريخ… + المزوّد + النموذج) والمفتاح نفسه write-only يُمسح
-/// بعد الحفظ؛ والحذف بتأكيد خطوتين.
-///
-/// فجوة موثّقة بالاسم (بلا اختراع عقد): لا كاشف عميل لحساب الديمو
-/// على الموبايل (لا `currentUserEmail` في أي بوابة) — فبطاقة
-/// «الديمو قراءة فقط» من الويب غير منفذة هنا؛ والقفل الحقيقي
-/// خادمي (مهاجرة 0081 ترفض حفظ/حذف الديمو) فيبقى الباب مسدودًا
-/// وخطأه يُعرض بمفتاحه.
+/// بعد الحفظ؛ والحذف بتأكيد خطوتين؛ والديمو قراءة فقط
+/// (`isDemoEmail` على بريد الجلسة الحالية — نظير `useAuth` في
+/// الويب — والقفل الحقيقي خادمي في مهاجرة 0081).
 class AssistantKeyViewModel extends Notifier<AssistantKeyState> {
   @override
   AssistantKeyState build() {
@@ -126,9 +131,11 @@ class AssistantKeyViewModel extends Notifier<AssistantKeyState> {
     try {
       final teacherId = await _teacherId();
       final workspace = await _teachers.currentWorkspace();
-      final uid = ref.read(authGatewayProvider).currentUserId;
+      final gateway = ref.read(authGatewayProvider);
+      final uid = gateway.currentUserId;
       final isOwner = uid != null && workspace.ownerUserId == uid;
-      state = state.copyWith(isOwner: isOwner, loaded: true);
+      final isDemo = isDemoEmail(gateway.currentUserEmail);
+      state = state.copyWith(isOwner: isOwner, isDemo: isDemo, loaded: true);
       if (!isOwner) return;
       final keyStatus = await _service.keyStatus(teacherId);
       state = state.copyWith(
@@ -167,7 +174,7 @@ class AssistantKeyViewModel extends Notifier<AssistantKeyState> {
   }
 
   Future<void> save() async {
-    if (state.saving) return;
+    if (state.saving || state.isDemo) return;
     final input = ProviderKeyInput(
       provider: state.provider,
       model: state.model.isEmpty ? null : state.model,
@@ -205,7 +212,7 @@ class AssistantKeyViewModel extends Notifier<AssistantKeyState> {
   /// الإزالة بتأكيد خطوتين: الأولى تفعّل التأكيد فقط، والتانية
   /// تنفّذ (مرآة `AssistantKeyCard.tsx`).
   Future<void> remove() async {
-    if (state.removing) return;
+    if (state.removing || state.isDemo) return;
     if (!state.confirmRemove) {
       state = state.copyWith(confirmRemove: true);
       return;

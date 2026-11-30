@@ -10,6 +10,7 @@ import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/theme/app_theme.dart';
+import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/features/assistant/data/fake_assistant_service.dart';
 import 'package:mister/features/assistant/domain/models/assistant_chat.dart';
 import 'package:mister/features/assistant/domain/models/assistant_key.dart';
@@ -870,6 +871,52 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('حفظ المفتاح'), findsNothing);
+    });
+
+    testWidgets('demo owner: read-only note shows + form disabled',
+        (tester) async {
+      _tallViewport(tester);
+      final service = FakeAssistantService();
+      await tester.pumpWidget(
+        _harness(
+          const AssistantKeyView(),
+          service: service,
+          gateway: FakeAuthGateway(
+            currentUserEmail: 'demo@teacher-app.com',
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(
+        find.text(
+          'الحساب التجريبي مشترك — إعدادات التكاملات مقفولة عليه (توكن واتساب ومعرّفات Meta ومفاتيح الذكاء). جرّب بحسابك الخاص لتوصيل تكاملاتك.',
+        ),
+        findsOneWidget,
+      );
+      final keyField = tester.widget<TextField>(find.byType(TextField).at(1));
+      expect(keyField.enabled, isFalse);
+      final dropdown =
+          tester.widget<DropdownButtonFormField<AssistantProviderId>>(
+        find.byType(DropdownButtonFormField<AssistantProviderId>),
+      );
+      expect(dropdown.onChanged, isNull);
+      final saveButton = tester.widget<AppButton>(
+        find.ancestor(
+          of: find.text('حفظ المفتاح'),
+          matching: find.byType(AppButton),
+        ),
+      );
+      expect(saveButton.onPressed, isNull);
+    });
+
+    testWidgets('non-demo owner: no demo note', (tester) async {
+      _tallViewport(tester);
+      final service = FakeAssistantService();
+      await tester.pumpWidget(
+        _harness(const AssistantKeyView(), service: service),
+      );
+      await _settle(tester);
+      expect(find.textContaining('الحساب التجريبي مشترك'), findsNothing);
     });
   });
 }
