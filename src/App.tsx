@@ -63,6 +63,11 @@ const AdminTeachersPage = lazy(() =>
     default: m.TeachersPage,
   })),
 )
+const AdminPlansPage = lazy(() =>
+  import('./features/platform-admin/pages/PlansPage').then((m) => ({
+    default: m.PlansPage,
+  })),
+)
 const AdminAuditLogPage = lazy(() =>
   import('./features/platform-admin/pages/AuditLogPage').then((m) => ({
     default: m.AuditLogPage,
@@ -442,6 +447,14 @@ export default function App() {
                   element={
                     <LazyRoute>
                       <AdminTeachersPage />
+                    </LazyRoute>
+                  }
+                />
+                <Route
+                  path="plans"
+                  element={
+                    <LazyRoute>
+                      <AdminPlansPage />
                     </LazyRoute>
                   }
                 />

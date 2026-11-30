@@ -44,6 +44,20 @@ import {
   type PlatformWorkspace,
   type PlanSlug,
 } from './panel'
+import { PAGE_FEATURE_KEYS } from './plans'
+
+/**
+ * مفاتيح خصائص التجاوز الفردي: مفاتيح القدرات القائمة (0059) +
+ * مفاتيح سجل الصفحات/الفيتشرز (0100 — خطة §3.1) بلا تكرار؛ مفتاح
+ * الصفحة الشخصية قدرة قائمة أصلاً فلا يُضاعف. القيد الخادمي في
+ * account_overrides هو الحارس الفعلي — القائمة هنا سطح إدخال بس.
+ */
+const OVERRIDE_FEATURE_KEYS: readonly string[] = [
+  ...FEATURE_KEYS,
+  ...PAGE_FEATURE_KEYS.filter(
+    (k) => !(FEATURE_KEYS as readonly string[]).includes(k),
+  ),
+]
 
 /**
  * إدارة مساحة عمل واحدة من لوحة الأدمن (مهمة 17 — الخطوة 7):
@@ -449,7 +463,9 @@ function EntitlementsBlock({ teacherId }: { teacherId: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// التجاوزات الفردية (0059) — قائمة + إعداد + إلغاء
+// التجاوزات الفردية (0059) — قائمة + إعداد + إلغاء. مفاتيح الخصائص
+// تشمل مفاتيح سجل الصفحات (0100) فيقدر الأدمن يفتح/يقفل فيتشر خطة
+// لمدرس بعينه بنفس السبب والانتهاء والتدقيق.
 // ---------------------------------------------------------------------------
 
 function OverridesBlock({ teacherId }: { teacherId: string }) {
@@ -472,7 +488,7 @@ function OverridesBlock({ teacherId }: { teacherId: string }) {
 
   const keyOptions =
     kind === 'feature'
-      ? FEATURE_KEYS
+      ? OVERRIDE_FEATURE_KEYS
       : kind === 'setting'
         ? SETTING_KEYS
         : LIMIT_KEYS
