@@ -1,0 +1,13 @@
+# F2-T6 — App icon from the web source (FLUTTER-F2T6-PREP.md §2).
+# Source of truth is the web PWA icon: ../public/icon-512.png
+# (Doffy on the cream background, 512x512, fully opaque).
+#   Android: adaptive icon — foreground = icon-512, background = brand #4F46E5.
+#   iOS:     AppIcon in all sizes from icon-512.
+#   Name: «مستر» / Mister (labels unchanged: Android "mister", iOS "Mister").
+# Regenerate with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "../public/icon-512.png"
+  adaptive_icon_background: "#4F46E5"
+  adaptive_icon_foreground: "../public/icon-512.png"
