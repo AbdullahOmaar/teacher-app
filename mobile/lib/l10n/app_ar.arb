@@ -393,6 +393,7 @@
   "common_network_error": "مشكلة في الاتصال بالإنترنت — اتأكد من الشبكة وجرّب تاني.",
   "common_timeout": "الطلب خد وقت أطول من اللازم — جرّب تاني.",
   "common_session_expired": "جلستك انتهت — سجّل دخولك تاني.",
+  "common_schema_missing": "الميزة دي لسه مش جاهزة — هتتوفر قريبًا.",
   "auth_invalid_credentials": "البريد أو كلمة السر مش صح — راجعهم وحاول تاني.",
   "auth_email_not_confirmed": "البريد لسه متأكدش — راجع رسايل بريدك وأكّد حسابك الأول.",
   "auth_too_many_attempts": "محاولات كتير أوي — استنى شوية وحاول تاني.",
@@ -2340,6 +2341,13 @@
   "portal_account_password_problem": "كلمة السر لازم تكون من 6 لـ 72 حرف.",
   "portal_page_no_invoices": "لا فواتير",
   "student_portal_page_no_invoices": "لا فواتير",
+  "profile_err_body_required": "النص مطلوب.",
+  "profile_err_save_generic": "حصلت مشكلة في الحفظ — جرّب تاني.",
+  "profile_err_slug_invalid": "اسم المستخدم لازم يكون حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية، من 3 لـ 30 حرف، ويبدأ وينتهي بحرف أو رقم وبلا نقطتين ورا بعض.",
+  "profile_err_slug_reserved": "الاسم ده محجوز من المنصة — جرّب اسم مختلف.",
+  "profile_err_slug_taken": "الاسم ده مستخدم من حساب تاني — جرّب اسم مختلف.",
+  "profile_err_title_required": "العنوان مطلوب.",
+  "profile_err_url_invalid": "الرابط لازم يبدأ بـ https:// ويكون رابط صحيح.",
   "@activity_event_payment_created": {
     "description": "مصدر الويب: activity.event.payment_created"
   },

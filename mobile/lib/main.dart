@@ -27,6 +27,8 @@ import 'package:mister/features/homework/data/fake_homework_repository.dart';
 import 'package:mister/features/portal/data/fake_exams_repository.dart';
 import 'package:mister/features/portal/data/fake_portal_auth_service.dart';
 import 'package:mister/features/portal/data/fake_portal_repository.dart';
+import 'package:mister/features/profile/data/fake_handle_service.dart';
+import 'package:mister/features/profile/data/fake_profile_repository.dart';
 import 'package:mister/features/schedule/data/fake_schedule_repository.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -92,6 +94,10 @@ Future<void> bootstrap(AppFlavor flavor) async {
           // F2-T6 — النسخ الاحتياطي والتصدير بنفس واجهة عقد v2.3.
           backupRepositoryProvider
               .overrideWithValue(FakeBackupRepository()),
+          // F3-T4 — الملف العام بنفس واجهة عقد v3.3 §9-3.
+          profileRepositoryProvider
+              .overrideWithValue(FakeProfileRepository()),
+          handleServiceProvider.overrideWithValue(FakeHandleService()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

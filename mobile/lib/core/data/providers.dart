@@ -35,6 +35,10 @@ import 'package:mister/features/portal/data/exams_repository_impl.dart';
 import 'package:mister/features/portal/data/portal_auth_service.dart';
 import 'package:mister/features/portal/data/portal_repository.dart';
 import 'package:mister/features/portal/data/portal_repository_impl.dart';
+import 'package:mister/features/profile/data/handle_service.dart';
+import 'package:mister/features/profile/data/profile_repository.dart';
+import 'package:mister/features/profile/data/profile_repository_impl.dart';
+import 'package:mister/features/profile/data/profile_save_service.dart';
 import 'package:mister/features/schedule/data/schedule_repository.dart';
 import 'package:mister/features/schedule/data/schedule_repository_impl.dart';
 import 'package:mister/features/students/data/students_repository.dart';
@@ -245,4 +249,25 @@ final backupShareServiceProvider = Provider<BackupShareService>(
 /// عبر `overrideWithValue`.
 final backupFilePickerProvider = Provider<BackupFilePicker>(
   (ref) => FilePickerBackupFilePicker(),
+);
+
+/// F3-T4 — الملف العام (عقود v3.3 §9-3 — خط أ): التنفيذ الحقيقي فوق
+/// خدمة Supabase الوحيدة؛ وفي وضع USE_FAKE_DATA تستبدله main
+/// بالتنفيذ الوهمي.
+final profileRepositoryProvider = Provider<ProfileRepository>(
+  (ref) => ProfileRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+final handleServiceProvider = Provider<HandleService>(
+  (ref) => HandleServiceImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// تنسيق حفظ الملف العام (§6 من تحضير F3-T4 — غلاف → فحص → ادعاء
+/// أو مسار قديم → upsert) — يبني فوق الريبو والخدمة أعلاه فيُستبدلان
+/// بالوهميين تلقائيًا في وضع USE_FAKE_DATA بلا override خاص.
+final profileSaveServiceProvider = Provider<ProfileSaveService>(
+  (ref) => ProfileSaveService(
+    ref.watch(profileRepositoryProvider),
+    ref.watch(handleServiceProvider),
+  ),
 );

@@ -20,6 +20,20 @@ void main() {
         AppError.fromPostgresCode('99999').arbKey, 'common_unexpected_error',);
   });
 
+  test('Missing RPC function (PGRST202/42883) maps to schema missing', () {
+    expect(AppError.fromPostgresCode('PGRST202').arbKey,
+        'common_schema_missing',);
+    expect(AppError.fromPostgresCode('42883').arbKey,
+        'common_schema_missing',);
+  });
+
+  test('Missing table (PGRST205/42P01) maps to schema missing', () {
+    expect(AppError.fromPostgresCode('PGRST205').arbKey,
+        'common_schema_missing',);
+    expect(AppError.fromPostgresCode('42P01').arbKey,
+        'common_schema_missing',);
+  });
+
   test('Network error uses the single unified key', () {
     expect(AppError.network().arbKey, 'common_network_error');
   });

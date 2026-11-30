@@ -393,6 +393,7 @@
   "common_network_error": "There's a problem with your internet connection — check the network and try again.",
   "common_timeout": "The request took too long — try again.",
   "common_session_expired": "Your session has expired — please sign in again.",
+  "common_schema_missing": "This feature is not ready yet — coming soon.",
   "auth_invalid_credentials": "The email or password is incorrect — check them and try again.",
   "auth_email_not_confirmed": "Your email isn't confirmed yet — check your inbox and confirm your account first.",
   "auth_too_many_attempts": "Too many attempts — wait a bit and try again.",
@@ -2340,6 +2341,13 @@
   "portal_account_password_problem": "Password must be 6 to 72 characters.",
   "portal_page_no_invoices": "No invoices",
   "student_portal_page_no_invoices": "No invoices",
+  "profile_err_body_required": "Text is required.",
+  "profile_err_save_generic": "Something went wrong while saving — try again.",
+  "profile_err_slug_invalid": "Username must be lowercase English letters, numbers, dots and underscores, 3 to 30 characters, starting and ending with a letter or number, with no two dots in a row.",
+  "profile_err_slug_reserved": "This name is reserved by the platform — try a different name.",
+  "profile_err_slug_taken": "This name is already used by another account — try a different name.",
+  "profile_err_title_required": "A title is required.",
+  "profile_err_url_invalid": "The link must start with https:// and be a valid link.",
   "@activity_event_payment_created": {
     "description": "مصدر الويب: activity.event.payment_created"
   },

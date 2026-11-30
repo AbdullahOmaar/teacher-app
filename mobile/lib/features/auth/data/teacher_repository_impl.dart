@@ -12,10 +12,30 @@ class TeacherRepositoryImpl implements TeacherRepository {
   final SupabaseService _service;
   String? _currentTeacherId;
 
+  /// أعمدة الويب حرفيًا (features/auth/api.ts — TEACHER_COLS):
+  /// القاعدة + `handle` (0085 — آخر عمود كما في الويب).
   static const String teacherCols =
+      'id, owner_user_id, display_name, avatar_url, phone, created_at, updated_at, handle';
+
+  /// حزمة الأعمدة قبل 0085 — للسقوط الآمن عند غياب عمود handle.
+  static const String teacherColsLegacy =
       'id, owner_user_id, display_name, avatar_url, phone, created_at, updated_at';
   static const String memberCols =
       'id, teacher_id, user_id, invited_email, role, permissions, status, created_at, updated_at';
+
+  /// تحمّل 0073 (نمط portal_repository_impl): غياب عمود handle
+  /// (قبل 0085) ينهار لـ `common_unexpected_error` (PGRST204) —
+  /// تُعاد القراءة بالأعمدة القديمة؛ أي خطأ آخر يُعاد كما هو.
+  Future<T> _withHandleColumns<T>(
+    Future<T> Function(String columns) call,
+  ) async {
+    try {
+      return await call(teacherCols);
+    } on AppError catch (e) {
+      if (e.arbKey != 'common_unexpected_error') rethrow;
+      return await call(teacherColsLegacy);
+    }
+  }
 
   String get _uid {
     final uid = _service.currentUserId;
@@ -29,8 +49,10 @@ class TeacherRepositoryImpl implements TeacherRepository {
   @override
   Future<List<Teacher>> listWorkspaces() async {
     final uid = _uid;
-    final owned = await _service.select('teachers',
-        columns: teacherCols, filters: {'owner_user_id': uid},);
+    final owned = await _withHandleColumns(
+      (columns) => _service.select('teachers',
+          columns: columns, filters: {'owner_user_id': uid},),
+    );
     final memberships = await _service.select('teacher_members',
         columns: memberCols, filters: {'user_id': uid, 'status': 'active'},);
     final memberTeacherIds = memberships
@@ -39,12 +61,14 @@ class TeacherRepositoryImpl implements TeacherRepository {
       ..removeWhere((id) => owned.any((t) => t['id'] == id));
     final memberTeachers = <Map<String, dynamic>>[];
     if (memberTeacherIds.isNotEmpty) {
-      memberTeachers.addAll(await _service.selectIn(
-        'teachers',
-        columns: teacherCols,
-        filters: const {},
-        inColumn: 'id',
-        inValues: memberTeacherIds.toList(),
+      memberTeachers.addAll(await _withHandleColumns(
+        (columns) => _service.selectIn(
+          'teachers',
+          columns: columns,
+          filters: const {},
+          inColumn: 'id',
+          inValues: memberTeacherIds.toList(),
+        ),
       ),);
     }
     return [...owned, ...memberTeachers].map(Teacher.fromJson).toList();
