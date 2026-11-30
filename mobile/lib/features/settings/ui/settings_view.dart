@@ -451,6 +451,18 @@ class _SettingsContent extends ConsumerWidget {
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/backup'),
         ),
+        // F3-T5 — الصفحة العامة (عقود v3.3 §9-3): صف في
+        // الإعدادات مرآة بطاقة الويب `ProfileSettingsCard`
+        // (عنوانها `profile.cardTitle` + تلميحها `profile.cardHint`
+        // — بلا صفحة «المزيد»). تلميح القفل يظهر داخل شاشة
+        // الإدارة نفسها (الاستحقاق يقرأ هناك من PlanRepository).
+        AppListRow(
+          leading: const Icon(Icons.person_outline),
+          title: l10n.profile_card_title,
+          subtitle: l10n.profile_card_hint,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/profile-page'),
+        ),
       ],
     );
   }

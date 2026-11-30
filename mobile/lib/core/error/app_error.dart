@@ -20,6 +20,7 @@ class AppError implements Exception {
     required this.kind,
     required this.arbKey,
     this.display = DisplayStyle.snackBar,
+    this.postgresCode,
   });
 
   factory AppError.network() => const AppError(
@@ -44,7 +45,7 @@ class AppError implements Exception {
   /// غائب (PGRST205/42P01) — المتصل يعرض حالة «قريبًا» المصممة أو
   /// يسقط للمسار القديم. أي كود آخر غير معروف يبقى خطأ عامًا.
   factory AppError.fromPostgresCode(String code) {
-    return switch (code) {
+    final mapped = switch (code) {
       '23503' => const AppError(
           kind: AppErrorKind.conflict,
           arbKey: 'common_delete_blocked_by_links',
@@ -63,6 +64,15 @@ class AppError implements Exception {
         ),
       _ => AppError.unknown(),
     };
+    // F3-T5 — يُحفَظ الكود الخام حتى يميّز المتصل غياب مخطط
+    // (مثل PGRST205/42P01 — جداول 0074 غير مطبّقة بعد) عن الخطأ
+    // العام؛ بلا أي تغيير سلوكي لباقي المتصلين.
+    return AppError(
+      kind: mapped.kind,
+      arbKey: mapped.arbKey,
+      display: mapped.display,
+      postgresCode: code,
+    );
   }
 
   final AppErrorKind kind;
@@ -70,6 +80,10 @@ class AppError implements Exception {
   /// مفتاح ARB (snake_case كما في ملفَّي الخط ب) — الواجهة تعرض ترجمته فقط.
   final String arbKey;
   final DisplayStyle display;
+
+  /// كود Postgres الخام عند التعيين منه (null = ليس خطأ Postgres) —
+  /// لتمييز حالات خاصة (غياب مخطط) دون كشف النص الخام للواجهة.
+  final String? postgresCode;
 
   @override
   String toString() => 'AppError($kind, $arbKey)';
