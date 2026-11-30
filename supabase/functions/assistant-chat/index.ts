@@ -21,6 +21,11 @@
 //   والتحقق الوظيفي فقط)؛ 'deterministic' يركّب المخطط الحتمي الإنتاجي
 //   (3A-924 — قواعد ثابتة بلا نموذج ولا مفتاح)؛ أي قيمة أخرى/غيابه =
 //   مخطط المزوّد الحقيقي. ضبطه الحي قرار منصة يركب نشر تجميد المرحلة.
+// • ASSISTANT_AI_TEACHER_IDS — قائمة معرّفات مدرّسين مفصولة بفواصل:
+//   بوابة تجربة ذكاء المنصة في الوضع الحتمي (أمر مالك 2026-11-30):
+//   المدرّس المدرج + مفتاح منصة مضبوط = مخطط المزوّد له وحده مع رجوع
+//   حتمي داخل نفس الطلب عند أي فشل؛ غير المدرج لا يتغيّر سلوكه إطلاقاً.
+//   غيابها/فراغها = البوابة مغلقة والمسار الحتمي للجميع كما هو اليوم.
 // • SUPABASE_URL + مفتاح المنصة المحقون SUPABASE_PUBLISHABLE_KEYS
 //   لعميل المستدعي (مدخل default — وبرجوع للمحفوظ القديم حتى يُعطَّل،
 //   نمط ترحيل المفاتيح 3A-695).
@@ -36,11 +41,13 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import {
   DeterministicPlanner,
   DeterministicTestPlanner,
+  GatedAiPlanner,
   PlannerError,
   ProviderPlanner,
   aesGcmDecrypt,
   aesGcmEncrypt,
   handleAssistantChat,
+  parseAiTeacherIds,
   parseEncryptionKey,
   resolvePlatformKeyConfig,
   type AddStudentPayload,
@@ -564,9 +571,11 @@ function makeProviderPlanner(req: Request): ProviderPlanner {
 
 Deno.serve((req: Request) => {
   const plannerMode = Deno.env.get('ASSISTANT_PLANNER')
+  const aiTeacherIds = Deno.env.get('ASSISTANT_AI_TEACHER_IDS')
   const env: AssistantEnv = {
     ASSISTANT_ENABLED: Deno.env.get('ASSISTANT_ENABLED'),
     ASSISTANT_PLANNER: plannerMode,
+    ASSISTANT_AI_TEACHER_IDS: aiTeacherIds,
   }
   // الافتراضي: مخطط المزوّد الحقيقي بمفتاح المدرّس (BYOK — ق5).
   // ASSISTANT_PLANNER=test يركّب البديل الاختباري الحتمي — للطيار
@@ -574,11 +583,23 @@ Deno.serve((req: Request) => {
   // ASSISTANT_PLANNER=deterministic يركّب المخطط الحتمي الإنتاجي
   // (3A-924): قواعد ثابتة فوق سطح التنفيذ نفسه — بلا نموذج ولا مفتاح،
   // ومسار المزوّد يبقى كما هو اختيارياً لمن أضاف مفتاحه.
+  // وفي الوضع الحتمي تركب بوابة تجربة الذكاء (GatedAiPlanner): مدرّسو
+  // قائمة ASSISTANT_AI_TEACHER_IDS وحدهم يُخدمون بمخطط المزوّد بمفتاح
+  // المنصة مع رجوع حتمي داخل نفس الطلب عند أي فشل — وغيرهم حرفياً
+  // كما اليوم، وبناء مخطط المزوّد هنا إغلاقات كسولة بلا أي إدخال/إخراج.
+  const aiAllowlist = parseAiTeacherIds(aiTeacherIds)
   const planner =
     plannerMode === 'test'
       ? new DeterministicTestPlanner()
       : plannerMode === 'deterministic'
-        ? new DeterministicPlanner({ loadGroups: makeLoadGroups(req) })
+        ? new GatedAiPlanner({
+            primary: makeProviderPlanner(req),
+            fallback: new DeterministicPlanner({ loadGroups: makeLoadGroups(req) }),
+            isAllowed: (teacherId) => aiAllowlist.has(teacherId),
+            platformConfigured: () =>
+              Boolean((Deno.env.get('ASSISTANT_PLATFORM_API_KEY') ?? '').trim()),
+            log: (msg) => console.log(msg),
+          })
         : makeProviderPlanner(req)
   return handleAssistantChat(req, env, makeDeps(req), planner, (msg) => console.log(msg))
 })
