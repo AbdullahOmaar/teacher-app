@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, KeyRound, Send, Sparkles, Square, X } from 'lucide-react'
+import { Check, ChevronDown, KeyRound, Send, Sparkles, Square, X } from 'lucide-react'
+import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { TextInput } from '../../components/ui/form'
@@ -36,6 +37,26 @@ import { FeatureIntro } from '../newFeatures/FeatureIntro'
 // نتيجتها المنظمة كما رجعت من الدالة، والكتابات لا تظهر إلا كبطاقة
 // اقتراح بمعاينة حرفية (أسماء محلولة من قاعدة البيانات) وزرّي تأكيد/
 // إلغاء — وزر إيقاف أثناء التشغيل وعلى البطاقة المعلّقة.
+//
+// إعادة التصميم (2026-11-30 — ملحوظة المالك «المساعد زحمة جدًا»):
+// تجربة شات نظيفة بعمود محادثة واحد دائماً — رأس نحيف بسطر حالة
+// مضغوط، مصفوفة الصلاحيات المعلنة مطويّة وراء كشف (محتواها حرفي —
+// معلومة صدق منشورة لا تُحذف)، ردود المساعد فقاعات بسيطة بلا هيكل
+// بطاقة، نتائج القراءة مطويّة جوّه الفقاعة نفسها باحتياطي مصمم
+// (أسطر «تسمية: قيمة» — لا JSON خام أبداً)، وفقاعة كتابة (نقاط
+// نابضة + شريط وميض) أثناء انتظار الرد.
+//
+// التصميم المدمج النهائي (قرار مالك 2026-11-30 — مرجع بصري: شاشة
+// Gemini الرئيسية): هيكل المحادثة النظيفة (أ) + خطوات موجّهة (ج) —
+// تحية قصيرة وسؤال واحد في حالة الفراغ، وتحتّها الاقتراحات حبوباً
+// صغيرة مدوّرة بعرض محتواها (أيقونة + نص قصير) متراكبة عمودياً،
+// وبتختفي التحية والاقتراحات نهائياً مع أول رسالة (بيت المحادثة
+// بس). الإجراء المحتاج اختياراً بيفتح خطوة موجّهة بسؤال واحد
+// ومؤشر تقدّم موحّد أعلى الخطوة واختيارات بنفس الحبوب، والتأكيد
+// بيبقى الخطوة الأخيرة بآلته كما هي. ولكل رسالة أفاتار مرسِل جنبها
+// (أيقونة المساعد / صورة المدرّس أو أفاتار حرف اسمه). والملحّن
+// خانة كتابة واحدة فقط. صفر تغيير في المنطق: الطبقة الحتمية
+// والدالة وآلة التأكيد والحالات المصممة كما هي.
 // ============================================================================
 
 type ProposalState = 'pending' | 'executed' | 'cancelled' | 'stopped' | 'failed'
@@ -74,6 +95,23 @@ function str(v: unknown): string {
 }
 function recs(v: unknown): Record<string, unknown>[] {
   return Array.isArray(v) ? v.filter(isRecord) : []
+}
+
+/** قيمة احتياطي القراءة العامة كنص واحد: أرقام/نصوص كما هي، وقوائم
+ * بعدّها، وكائنات متداخلة بأسطرها — فلا يظهر JSON خام مهما رجع. */
+function genericValueText(v: unknown): string {
+  if (typeof v === 'string') return v
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (Array.isArray(v)) {
+    return v.map(genericValueText).filter(Boolean).join(t('settings.joinSeparator'))
+  }
+  if (isRecord(v)) {
+    return Object.entries(v)
+      .map(([k, val]) => `${k}: ${genericValueText(val)}`)
+      .filter((s) => !s.endsWith(': '))
+      .join(' · ')
+  }
+  return ''
 }
 
 const METHOD_KEYS: Record<string, I18nKey> = {
@@ -219,10 +257,89 @@ function ReadResult({ tool, result }: { tool: string; result: Record<string, unk
       </div>
     )
   }
+  // احتياطي مصمم لأي أداة قراءة غير معروفة الشكل: أسطر «تسمية: قيمة»
+  // من مداخل النتيجة (نفس نمط احتياطي الاقتراح في resolveProposal) —
+  // الـJSON الخام لا يصل للشاشة أبداً مهما رجع من الدالة.
+  const entries = Object.entries(result)
+    .map(([k, v]) => ({ label: k, value: genericValueText(v) }))
+    .filter((e) => e.value !== '')
   return (
-    <pre dir="ltr" className="mt-0 mb-0 text-[12px] overflow-x-auto">
-      {JSON.stringify(result, null, 2)}
-    </pre>
+    <div>
+      <p className="mt-0 mb-2 font-semibold text-[14.5px]">{t('assistant.readGenericTitle')}</p>
+      {entries.length === 0 ? (
+        <p className="mt-0 mb-0 text-[13.5px]">{t('assistant.readGenericEmpty')}</p>
+      ) : (
+        <dl className="grid gap-1 mt-0 mb-0">
+          {entries.map((e) => (
+            <div key={e.label} className="flex gap-2 text-[13.5px]">
+              <dt className="text-muted shrink-0">{e.label}:</dt>
+              <dd className="mt-0 mb-0 font-medium">{e.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  )
+}
+
+/** أفاتار المساعد: أيقونته في دائرة ناعمة — نفس لغة أفاتار التطبيق */
+function AssistantAvatar() {
+  return (
+    <span
+      data-testid="msg-avatar-assistant"
+      aria-hidden="true"
+      className="shrink-0 rounded-full bg-soft text-primary flex items-center justify-center select-none"
+      style={{ width: 28, height: 28 }}
+    >
+      <Sparkles size={14} />
+    </span>
+  )
+}
+
+/** أفاتار المدرّس: صورته إن وُجدت، وإلا أفاتار حرف الاسم القياسي */
+function UserAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
+  if (photoUrl) {
+    return (
+      <img
+        data-testid="msg-avatar-user"
+        src={photoUrl}
+        alt=""
+        aria-hidden="true"
+        className="shrink-0 rounded-full object-cover select-none"
+        style={{ width: 28, height: 28 }}
+      />
+    )
+  }
+  return (
+    <span data-testid="msg-avatar-user" className="shrink-0">
+      <Avatar name={name} size={28} />
+    </span>
+  )
+}
+
+/** فقاعة انتظار الرد (مرجع حالات التحميل — حزمة مرجع الواجهة ٤):
+ * نقاط كتابة نابضة + شريط وميض يوحي بنص يُكتب — بدل أي فراغ أو
+ * سبينر عام أثناء شغل المساعد على الرد. */
+function TypingBubble() {
+  return (
+    <div className="self-end max-w-[92%] flex items-start gap-2">
+      <div
+        className="bg-card border border-border rounded-2xl px-3 py-2"
+        role="status"
+        aria-label={t('assistant.sending')}
+      >
+        <span className="flex items-center gap-1" aria-hidden="true">
+          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:0ms]" />
+          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:150ms]" />
+          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:300ms]" />
+        </span>
+        <span
+          className="block mt-2 h-2 w-32 max-w-full rounded-full bg-soft animate-pulse"
+          aria-hidden="true"
+        />
+      </div>
+      <AssistantAvatar />
+    </div>
   )
 }
 
@@ -335,6 +452,7 @@ export function AssistantPage() {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
+  const [matrixOpen, setMatrixOpen] = useState(false)
   const idRef = useRef(0)
   const stopRequestedRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement | null>(null)
@@ -360,6 +478,10 @@ export function AssistantPage() {
   if (teacher.status === 'no-teacher') return <NoTeacherProfile />
 
   const status = statusQ.data ?? null
+  // أفاتار المدرّس جنب رسائله: صف السنتر النشط (الاسم المعروض + الصورة)
+  const teacherRow = teacher.teacher ?? teacher.ownTeacher
+  const userName = teacherRow?.display_name ?? ''
+  const userPhoto = teacherRow?.avatar_url ?? null
   // الوضع الحتمي (3A-924) يعمل بلا مفتاح: الحالة تقول needs_key=false
   const chatReady = Boolean(status?.enabled && (status?.has_key || !status?.needs_key))
   const matrix = matrixQ.data ?? null
@@ -376,6 +498,31 @@ export function AssistantPage() {
   // غيرهما → عطل خدمة المساعد — والشبكة/الخدمة معهما زر إعادة محاولة
   // فعلي. لا رسالة عامة في أي حالة.
   const statusErrKind = statusQ.isError ? statusErrorKind(statusQ.error) : null
+
+  // سطر الحالة المضغوط تحت الرأس النحيف: بيجمع اللي كان متبعتر في
+  // بطاقة التعريف القديمة — بيظهر منه اللي موجود بس، بفواصل بينها.
+  const statusBits: ReactNode[] = []
+  if (status?.planner_mode === 'deterministic') {
+    statusBits.push(<span key="mode">{t('assistant.modeDeterministic')}</span>)
+  }
+  if (status?.key_source) {
+    statusBits.push(
+      <span key="key">
+        {t('assistant.keySourceLabel')}:{' '}
+        {status.key_source === 'platform'
+          ? t('assistant.keySourcePlatform')
+          : t('assistant.keySourceByok')}
+      </span>,
+    )
+  }
+  if (aiUsageText) {
+    statusBits.push(
+      <span key="usage">
+        {aiUsageText}
+        {aiAtLimit ? ` — ${t('assistant.aiUsageAtLimit')}` : ''}
+      </span>,
+    )
+  }
 
   const buildHistory = (): ChatHistoryTurn[] => {
     const turns: ChatHistoryTurn[] = []
@@ -527,48 +674,76 @@ export function AssistantPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 lg:items-start lg:grid-flow-dense">
+    <div className="flex flex-col gap-3 max-w-[720px] mx-auto w-full min-w-0">
       <FeatureIntro featureId="assistant-deterministic" />
-      {/* بطاقة التعريف والحالة: سكة جانبية عند الديسكتوب (3A-930)،
-          والمحادثة العمود الرئيسي */}
-      <Card className="lg:col-start-2 min-w-0">
-        <h2 className="type-section mt-0 mb-2 flex items-center gap-2">
+      {/* رأس نحيف: عنوان + سطر حالة مضغوط واحد — بلا بطاقة تعريف */}
+      <div className="min-w-0">
+        <h2 className="type-section mt-0 mb-0 flex items-center gap-2">
           <Sparkles size={22} className="text-primary" /> {t('assistant.title')}
         </h2>
-        <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.intro')}</p>
-        {status?.key_source && (
-          <p className="text-muted text-[13px] mt-2 mb-0">
-            {t('assistant.keySourceLabel')}:{' '}
-            {status.key_source === 'platform'
-              ? t('assistant.keySourcePlatform')
-              : t('assistant.keySourceByok')}
-          </p>
-        )}
-        {status?.planner_mode === 'deterministic' && (
-          <p className="text-muted text-[13px] mt-2 mb-0">
-            {t('assistant.modeDeterministic')}
-          </p>
-        )}
-        {aiUsageText && (
+        {statusBits.length > 0 && (
           <p className="text-muted text-[13px] mt-1 mb-0">
-            {aiUsageText}
-            {aiAtLimit ? ` — ${t('assistant.aiUsageAtLimit')}` : ''}
+            {statusBits.map((bit, i) => (
+              <Fragment key={i}>
+                {i > 0 && <span aria-hidden="true"> · </span>}
+                {bit}
+              </Fragment>
+            ))}
           </p>
         )}
-      </Card>
+      </div>
+
+      {/* كشف الصلاحيات المعلنة: المحتوى حرفي كما هو منشور، مطوي
+          افتراضياً وراء صف بيفتح في مكانه — فشل الجلب بيخفي الصف
+          كله (قسم ثانوي، المحادثة لا تعتمد عليه) */}
+      {matrix && (
+        <div className="min-w-0">
+          <button
+            type="button"
+            aria-expanded={matrixOpen}
+            onClick={() => setMatrixOpen((open) => !open)}
+            className="flex w-full items-center gap-2 text-start cursor-pointer py-1"
+          >
+            <ChevronDown
+              size={16}
+              className={`text-muted shrink-0 transition-transform ${matrixOpen ? 'rotate-180' : ''}`}
+            />
+            <span className="font-semibold text-[14.5px]">{t('assistant.matrixTitle')}</span>
+          </button>
+          {matrixOpen && (
+            <div>
+              <p className="text-muted text-[13.5px] mt-1 mb-0">{t('assistant.intro')}</p>
+              <p className="text-muted text-[13.5px] mt-2 mb-0">{t('assistant.matrixIntro')}</p>
+              {matrix.reads.length === 0 && matrix.confirm.length === 0 ? (
+                <p className="text-muted text-[13.5px] mt-2 mb-0">{t('assistant.matrixEmpty')}</p>
+              ) : (
+                <>
+                  <MatrixGroup title={t('assistant.matrixReads')} entries={matrix.reads} />
+                  <MatrixGroup
+                    title={t('assistant.matrixDirect')}
+                    note={t('assistant.matrixDirectNote')}
+                    entries={[]}
+                  />
+                  <MatrixGroup title={t('assistant.matrixConfirm')} entries={matrix.confirm} />
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {statusQ.isLoading && (
-        <p className="text-muted text-[13.5px] lg:col-start-2 min-w-0">{t('assistant.loadingStatus')}</p>
+        <p className="text-muted text-[13.5px] min-w-0">{t('assistant.loadingStatus')}</p>
       )}
       {statusQ.isError &&
         (statusErrKind === 'disabled' ? (
-          <Card className="lg:col-start-2 min-w-0">
+          <Card className="min-w-0">
             <p className="mt-0 mb-1 font-semibold text-[15px]">{t('assistant.disabledTitle')}</p>
             <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.disabledBody')}</p>
           </Card>
         ) : statusErrKind === 'session' ? (
           <div
-            className="text-[13.5px] bg-soft rounded-xl px-3 py-2 lg:col-start-2 min-w-0 flex flex-wrap items-center gap-2"
+            className="text-[13.5px] bg-soft rounded-xl px-3 py-2 min-w-0 flex flex-wrap items-center gap-2"
             role="alert"
           >
             <span className="flex-1 min-w-0">{t('assistant.errSession')}</span>
@@ -578,7 +753,7 @@ export function AssistantPage() {
           </div>
         ) : (
           <div
-            className="text-[13.5px] bg-soft rounded-xl px-3 py-2 lg:col-start-2 min-w-0 flex flex-wrap items-center gap-2"
+            className="text-[13.5px] bg-soft rounded-xl px-3 py-2 min-w-0 flex flex-wrap items-center gap-2"
             role="alert"
           >
             <span className="flex-1 min-w-0">
@@ -597,13 +772,13 @@ export function AssistantPage() {
           </div>
         ))}
       {status && !status.enabled && (
-        <Card className="lg:col-start-2 min-w-0">
+        <Card className="min-w-0">
           <p className="mt-0 mb-1 font-semibold text-[15px]">{t('assistant.disabledTitle')}</p>
           <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.disabledBody')}</p>
         </Card>
       )}
       {status?.enabled && !status.has_key && status.needs_key && (
-        <Card className="lg:col-start-2 min-w-0">
+        <Card className="min-w-0">
           <p className="mt-0 mb-1 font-semibold text-[15px]">{t('assistant.noKeyTitle')}</p>
           <p className="text-muted text-[13.5px] mt-0 mb-3">{t('assistant.noKeyBody')}</p>
           <Button size="sm" variant="soft" onClick={() => navigate('/settings/assistant-key')}>
@@ -613,55 +788,38 @@ export function AssistantPage() {
         </Card>
       )}
 
-      {matrix && (
-        <Card className="lg:col-start-2 min-w-0">
-          <p className="mt-0 mb-1 font-semibold text-[15px]">{t('assistant.matrixTitle')}</p>
-          <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.matrixIntro')}</p>
-          {matrix.reads.length === 0 && matrix.confirm.length === 0 ? (
-            <p className="text-muted text-[13.5px] mt-2 mb-0">{t('assistant.matrixEmpty')}</p>
-          ) : (
-            <>
-              <MatrixGroup title={t('assistant.matrixReads')} entries={matrix.reads} />
-              <MatrixGroup
-                title={t('assistant.matrixDirect')}
-                note={t('assistant.matrixDirectNote')}
-                entries={[]}
-              />
-              <MatrixGroup title={t('assistant.matrixConfirm')} entries={matrix.confirm} />
-            </>
-          )}
-        </Card>
-      )}
-
-      <div className="flex flex-col gap-2 lg:col-start-1 min-w-0">
+      <div className="flex flex-col gap-2 min-w-0">
+        {/* حالة الفراغ (بيت المساعد): تحية قصيرة + الاقتراحات — وبتختفي
+            نهائياً مع أول رسالة؛ المحادثة بعدها رسائل بس */}
         {messages.length === 0 && chatReady && (
-          <p className="text-muted text-[13.5px] bg-soft rounded-xl px-3 py-2">
-            {t('assistant.emptyState')}
-          </p>
+          <>
+            <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.emptyState')}</p>
+            <AssistantQuickActions
+              teacherId={teacherId}
+              disabled={busy}
+              onSend={(text) => void sendText(text)}
+              onPrefill={prefillComposer}
+            />
+          </>
         )}
         {messages.map((m) => {
           if (m.role === 'user') {
             return (
-              <div
-                key={m.id}
-                className="self-start max-w-[92%] bg-soft rounded-2xl px-3 py-2 text-[14.5px]"
-              >
-                <span className="block text-[11.5px] text-muted mb-0.5">
-                  {t('assistant.youLabel')}
-                </span>
-                {m.text}
+              <div key={m.id} className="self-start max-w-[92%] flex items-start gap-2">
+                <UserAvatar name={userName} photoUrl={userPhoto} />
+                <div className="bg-soft rounded-2xl px-3 py-2 text-[14.5px] min-w-0">
+                  {m.text}
+                </div>
               </div>
             )
           }
           if (m.kind === 'text') {
             return (
-              <div key={m.id} className="self-stretch">
-                <Card>
-                  <span className="block text-[11.5px] text-muted mb-1">
-                    {t('assistant.assistantLabel')}
-                  </span>
+              <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
+                <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
                   <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{m.text}</p>
-                </Card>
+                </div>
+                <AssistantAvatar />
               </div>
             )
           }
@@ -678,17 +836,35 @@ export function AssistantPage() {
           }
           if (m.kind === 'read') {
             return (
-              <Card key={m.id}>
-                <span className="block text-[11.5px] text-muted mb-1">
-                  {t('assistant.assistantLabel')}
-                </span>
-                <ReadResult tool={m.tool} result={m.result} />
-              </Card>
+              <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
+                <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
+                  <ReadResult tool={m.tool} result={m.result} />
+                </div>
+                <AssistantAvatar />
+              </div>
             )
           }
-          // بطاقة اقتراح كتابة
+          // فقاعة اقتراح كتابة: مميزة بصرياً (حدّ بلون الأساسي) لأنها
+          // بوابة تأكيد أمان — وبعد الحسم بتنكمش لسطر حالة واحد.
+          if (m.state !== 'pending') {
+            return (
+              <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
+                <p className="text-muted text-[13px] bg-soft rounded-xl px-3 py-2 mt-0 mb-0 min-w-0">
+                  {m.state === 'executed'
+                    ? t('assistant.executedMsg')
+                    : m.state === 'cancelled'
+                      ? t('assistant.cancelledMsg')
+                      : m.state === 'stopped'
+                        ? t('assistant.stoppedMsg')
+                        : t('assistant.failedMsg')}
+                </p>
+                <AssistantAvatar />
+              </div>
+            )
+          }
           return (
-            <Card key={m.id}>
+            <div key={m.id} className="self-end w-full max-w-[92%] flex items-start gap-2">
+              <div className="flex-1 min-w-0 bg-card border border-primary/40 rounded-2xl px-3 py-2">
               <p className="mt-0 mb-2 font-semibold text-[14.5px] flex items-center gap-2">
                 <Sparkles size={16} className="text-primary shrink-0" />
                 {t('assistant.proposalTitle')}
@@ -702,81 +878,59 @@ export function AssistantPage() {
                   </div>
                 ))}
               </dl>
-              {m.state === 'pending' ? (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => void handleConfirm(m)}
-                      disabled={confirmingId === m.id}
-                    >
-                      <Check size={16} />
-                      {confirmingId === m.id
-                        ? t('assistant.confirming')
-                        : t('assistant.confirm')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void handleCancelProposal(m, 'cancel')}
-                      disabled={confirmingId === m.id}
-                    >
-                      <X size={16} />
-                      {t('assistant.cancel')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void handleCancelProposal(m, 'stop')}
-                      disabled={confirmingId === m.id}
-                    >
-                      <Square size={14} />
-                      {t('assistant.stop')}
-                    </Button>
-                  </div>
-                  {m.expiresAt && (
-                    <p className="text-muted text-[12px] mt-2 mb-0">
-                      {t('assistant.proposalExpires', {
-                        time: formatDateTimeAr(m.expiresAt),
-                      })}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className="text-muted text-[13px] mt-0 mb-0">
-                  {m.state === 'executed'
-                    ? t('assistant.executedMsg')
-                    : m.state === 'cancelled'
-                      ? t('assistant.cancelledMsg')
-                      : m.state === 'stopped'
-                        ? t('assistant.stoppedMsg')
-                        : t('assistant.failedMsg')}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => void handleConfirm(m)}
+                  disabled={confirmingId === m.id}
+                >
+                  <Check size={16} />
+                  {confirmingId === m.id
+                    ? t('assistant.confirming')
+                    : t('assistant.confirm')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void handleCancelProposal(m, 'cancel')}
+                  disabled={confirmingId === m.id}
+                >
+                  <X size={16} />
+                  {t('assistant.cancel')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void handleCancelProposal(m, 'stop')}
+                  disabled={confirmingId === m.id}
+                >
+                  <Square size={14} />
+                  {t('assistant.stop')}
+                </Button>
+              </div>
+              {m.expiresAt && (
+                <p className="text-muted text-[12px] mt-2 mb-0">
+                  {t('assistant.proposalExpires', {
+                    time: formatDateTimeAr(m.expiresAt),
+                  })}
                 </p>
               )}
-            </Card>
+              </div>
+              <AssistantAvatar />
+            </div>
           )
         })}
+        {busy && <TypingBubble />}
         <div ref={bottomRef} />
-        {/* شريط إدخال لاصق أسفل المحادثة (3A-949): الاقتراحات/الإجراءات
-            السريعة + سطر «جارٍ الشغل» + صندوق الكتابة في بطاقة إدخال
-            واحدة تطفو فوق شريط التبويبات على الموبايل (نفس إزاحة
-            SummaryBar) وتلتصق بأسفل الشاشة على الديسكتوب بينما تمرّ
-            الرسائل فوقها */}
+        {/* شريط إدخال لاصق أسفل المحادثة (3A-949): صندوق الكتابة في
+            بطاقة إدخال واحدة تطفو فوق شريط التبويبات على الموبايل
+            (نفس إزاحة SummaryBar) وتلتصق بأسفل الشاشة على الديسكتوب
+            بينما تمرّ الرسائل فوقها. */}
         {chatReady && (
           <div
             data-testid="assistant-composer"
             className="sticky bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-4 z-10 flex flex-col gap-2 bg-bg pt-1"
           >
-            <AssistantQuickActions
-              teacherId={teacherId}
-              disabled={busy}
-              variant={messages.length === 0 ? 'cards' : 'pills'}
-              onSend={(text) => void sendText(text)}
-              onPrefill={prefillComposer}
-            />
-            {busy && (
-              <p className="text-muted text-[12.5px] mt-0 mb-0">{t('assistant.sending')}</p>
-            )}
             <div className="bg-card border border-border shadow-raised rounded-2xl p-2">
               <div className="flex items-end gap-2">
                 <div className="grow">
