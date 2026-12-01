@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, KeyRound, Send, Sparkles, Square, X } from 'lucide-react'
+import { Check, ChevronDown, Send, Sparkles, Square, X } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -777,16 +777,11 @@ export function AssistantPage() {
           <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.disabledBody')}</p>
         </Card>
       )}
-      {status?.enabled && !status.has_key && status.needs_key && (
-        <Card className="min-w-0">
-          <p className="mt-0 mb-1 font-semibold text-[15px]">{t('assistant.noKeyTitle')}</p>
-          <p className="text-muted text-[13.5px] mt-0 mb-3">{t('assistant.noKeyBody')}</p>
-          <Button size="sm" variant="soft" onClick={() => navigate('/settings/assistant-key')}>
-            <KeyRound size={16} />
-            {t('assistant.noKeyCta')}
-          </Button>
-        </Card>
-      )}
+      {/* بطاقة «من غير مفتاح» اتشالت نهائياً من جهة العميل (بند مالك
+          2026-12-01 رقم ⑥-أ): المساعد بيشتغل للعميل بالوضع الحتمي/
+          مفتاح المنصة، وكارت «أضف مفتاحك» ممنوع يظهر للعميل أبداً —
+          حتى لو رجع نشر قديم للدالة needs_key=true. إعداد المفتاح
+          الشخصي نفسه مخفي في v1 (lib/v1Hidden) ومساره بيردّ للإعدادات. */}
 
       <div className="flex flex-col gap-2 min-w-0">
         {/* حالة الفراغ (بيت المساعد): تحية قصيرة + الاقتراحات — وبتختفي
