@@ -515,6 +515,16 @@
   "enrol_api_err_missing_hint": "Check the name and notes and try again.",
   "enrol_api_err_generic_title": "Something Went Wrong",
   "enrol_api_err_generic_hint": "We couldn't complete the request right now. Check your internet connection and try again in a bit.",
+  "error_log_alert": "Alert: today's errors have reached the alert threshold ({count} errors) — follow up with the Mister team.",
+  "error_log_intro": "App errors your account encounters are recorded here automatically — with no personal data or student data — to help the Mister team fix them quickly.",
+  "error_log_last7_title": "Daily counter — last 7 days",
+  "error_log_latest_label": "Latest recorded error",
+  "error_log_none": "No errors recorded in the last 7 days — the app is running steadily on your account.",
+  "error_log_not_active_yet": "The error log will start working when the next update is published.",
+  "error_log_test_button": "Send a test report",
+  "error_log_test_message": "Test report from the error log card",
+  "error_log_test_sent": "The test report was sent — it will appear in the counter within seconds.",
+  "error_log_today_label": "Today's errors",
   "exams_page_logo_alt": "Center logo",
   "exams_page_shell_fallback_title": "Online Exam",
   "exams_page_incomplete_link_title": "Incomplete link",
@@ -1621,9 +1631,11 @@
   "settings_section_app": "App settings",
   "settings_section_brand": "Centre identity",
   "settings_section_centres": "Centres and workspaces",
+  "settings_section_errors": "App error log",
   "settings_section_team": "Team (assistants)",
   "settings_section_enrol": "Public booking page",
   "settings_section_whatsapp": "WhatsApp (optional)",
+  "settings_usage_limit_students_reached": "You have reached the maximum number of students in your plan — you cannot add a new student right now. To upgrade, contact the platform administration.",
   "settings_wa_title": "WhatsApp — phone sign-in (optional)",
   "settings_wa_intro": "An optional feature on your own account: if you have a Meta WhatsApp Business number, link it here so you can sign in to the app with your mobile number — the code will arrive on WhatsApp from your own business number. Without linking, email sign-in works normally and fully.",
   "settings_wa_status_label": "Status",
@@ -2156,6 +2168,7 @@
   "students_detail_upcoming_notes": "The student's dated notes will be built in a later step.",
   "students_code_label": "Code",
   "students_detail_code_prefix": "Code: ",
+  "students_form_phone_error": "The student mobile must be a valid Egyptian number (010/011/012/015)",
   "students_grade_label": "Grade",
   "students_school_label": "School",
   "students_student_phone_label": "Student mobile",
@@ -2199,6 +2212,7 @@
   "students_form_data_title": "Student data",
   "students_form_name_label": "Name *",
   "students_form_name_placeholder": "Student name",
+  "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_name_required": "Student name is required",
   "students_form_grade_placeholder": "Example: Grade 12",
   "students_form_level_note_label": "Level notes",
@@ -2216,6 +2230,8 @@
   "students_enroll_error": "Something went wrong during enrollment",
   "students_enroll_student_label": "Student",
   "students_enroll_student_placeholder": "— Choose student —",
+  "students_enroll_group_archived": "The group “{name}” is archived — not an option for a new enrolment. Choose another group.",
+  "students_enroll_group_full": "This group is full — it has reached its maximum capacity ({capacity} students). Increase the capacity from editing the group or choose another group.",
   "students_enroll_group_label": "Group",
   "students_enroll_group_placeholder": "— Choose group —",
   "students_enroll_student_option": "{name} ({code})",
@@ -2261,6 +2277,8 @@
   "students_import_column_label": "File column: {header}",
   "students_import_column_fallback": "Column {index}",
   "students_import_ignore_column": "Ignore column",
+  "students_import_plan_limit_reached": "You have reached your plan limit: {used} of {limit} students — the import will not save any new student until you delete some or upgrade.",
+  "students_import_plan_limit_warning": "This import will exceed your plan limit: you have {used} of {limit} students, and the import has {count} — only the first {saveable} will be saved, and the rest will fail when saving.",
   "students_import_preview_title": "Preview — review before saving",
   "students_import_col_include": "Include?",
   "students_import_col_name": "Name",
@@ -2292,6 +2310,13 @@
   "students_imp_reason_phone_exists": "Student mobile {phone} is already registered to an existing student",
   "students_imp_reason_dup_code_in_file": "Duplicate within the file — same code as row {row}",
   "students_imp_reason_dup_phone_in_file": "Duplicate within the file — same mobile as row {row}",
+  "students_imp_reason_dup_name_in_file": "Duplicate inside the file — same name as row {row} (with no code or mobile to compare)",
+  "students_imp_reason_formula_cell": "The cell “{value}” in the “{field}” column starts with an equals sign — that is a formula, not a value; remove the sign or type the text itself",
+  "students_imp_reason_guardian_phone_arabic_digits": "The guardian mobile “{phone}” contains Arabic digits — type the digits in English (0-9)",
+  "students_imp_reason_guardian_phone_invalid": "The guardian mobile “{phone}” does not look valid",
+  "students_imp_reason_name_exists": "The name “{name}” already belongs to a student — with no code or mobile to compare",
+  "students_imp_reason_phone_arabic_digits": "The student mobile “{phone}” contains Arabic digits — type the digits in English (0-9)",
+  "students_imp_reason_price_arabic_digits": "The custom price “{price}” contains Arabic digits — type the digits in English (0-9)",
   "students_imp_file_too_large": "File is larger than 5 MB — split it into two batches and try again.",
   "students_imp_file_unsupported": "File format is not supported — choose an Excel (xlsx) or CSV file.",
   "students_imp_file_unreadable": "Could not read the file — make sure it is a valid Excel/CSV file.",
@@ -4312,6 +4337,41 @@
   },
   "@enrol_api_err_generic_hint": {
     "description": "مصدر الويب: enrol.apiErrGenericHint"
+  },
+  "@error_log_alert": {
+    "description": "مصدر الويب: errorLog.alert",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@error_log_intro": {
+    "description": "مصدر الويب: errorLog.intro"
+  },
+  "@error_log_last7_title": {
+    "description": "مصدر الويب: errorLog.last7Title"
+  },
+  "@error_log_latest_label": {
+    "description": "مصدر الويب: errorLog.latestLabel"
+  },
+  "@error_log_none": {
+    "description": "مصدر الويب: errorLog.none"
+  },
+  "@error_log_not_active_yet": {
+    "description": "مصدر الويب: errorLog.notActiveYet"
+  },
+  "@error_log_test_button": {
+    "description": "مصدر الويب: errorLog.testButton"
+  },
+  "@error_log_test_message": {
+    "description": "مصدر الويب: errorLog.testMessage"
+  },
+  "@error_log_test_sent": {
+    "description": "مصدر الويب: errorLog.testSent"
+  },
+  "@error_log_today_label": {
+    "description": "مصدر الويب: errorLog.todayLabel"
   },
   "@exams_page_logo_alt": {
     "description": "مصدر الويب: exams.pageLogoAlt"
@@ -8848,6 +8908,9 @@
   "@settings_section_centres": {
     "description": "مصدر الويب: settings.sectionCentres"
   },
+  "@settings_section_errors": {
+    "description": "مصدر الويب: settings.sectionErrors"
+  },
   "@settings_section_team": {
     "description": "مصدر الويب: settings.sectionTeam"
   },
@@ -8856,6 +8919,9 @@
   },
   "@settings_section_whatsapp": {
     "description": "مصدر الويب: settings.sectionWhatsapp"
+  },
+  "@settings_usage_limit_students_reached": {
+    "description": "مصدر الويب: settings.usageLimitStudentsReached"
   },
   "@settings_wa_title": {
     "description": "مصدر الويب: settings.waTitle"
@@ -10712,6 +10778,9 @@
   "@students_detail_code_prefix": {
     "description": "مصدر الويب: students.detailCodePrefix"
   },
+  "@students_form_phone_error": {
+    "description": "مصدر الويب: students.formPhoneError"
+  },
   "@students_grade_label": {
     "description": "مصدر الويب: students.gradeLabel"
   },
@@ -10888,6 +10957,9 @@
   "@students_form_name_placeholder": {
     "description": "مصدر الويب: students.formNamePlaceholder"
   },
+  "@students_form_guardian_phone_error": {
+    "description": "مصدر الويب: students.formGuardianPhoneError"
+  },
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
   },
@@ -10953,6 +11025,22 @@
   },
   "@students_enroll_student_placeholder": {
     "description": "مصدر الويب: students.enrollStudentPlaceholder"
+  },
+  "@students_enroll_group_archived": {
+    "description": "مصدر الويب: students.enrollGroupArchived",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_enroll_group_full": {
+    "description": "مصدر الويب: students.enrollGroupFull",
+    "placeholders": {
+      "capacity": {
+        "type": "int"
+      }
+    }
   },
   "@students_enroll_group_label": {
     "description": "مصدر الويب: students.enrollGroupLabel"
@@ -11175,6 +11263,34 @@
   "@students_import_ignore_column": {
     "description": "مصدر الويب: students.importIgnoreColumn"
   },
+  "@students_import_plan_limit_reached": {
+    "description": "مصدر الويب: students.importPlanLimitReached",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "@students_import_plan_limit_warning": {
+    "description": "مصدر الويب: students.importPlanLimitWarning",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "saveable": {
+        "type": "int"
+      },
+      "used": {
+        "type": "int"
+      }
+    }
+  },
   "@students_import_preview_title": {
     "description": "مصدر الويب: students.importPreviewTitle"
   },
@@ -11299,6 +11415,65 @@
     "description": "مصدر الويب: students.impReasonDupPhoneInFile",
     "placeholders": {
       "row": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_dup_name_in_file": {
+    "description": "مصدر الويب: students.impReasonDupNameInFile",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_formula_cell": {
+    "description": "مصدر الويب: students.impReasonFormulaCell",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_guardian_phone_arabic_digits": {
+    "description": "مصدر الويب: students.impReasonGuardianPhoneArabicDigits",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_guardian_phone_invalid": {
+    "description": "مصدر الويب: students.impReasonGuardianPhoneInvalid",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_name_exists": {
+    "description": "مصدر الويب: students.impReasonNameExists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_phone_arabic_digits": {
+    "description": "مصدر الويب: students.impReasonPhoneArabicDigits",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_price_arabic_digits": {
+    "description": "مصدر الويب: students.impReasonPriceArabicDigits",
+    "placeholders": {
+      "price": {
         "type": "String"
       }
     }

@@ -354,21 +354,20 @@ class _SettingsContent extends ConsumerWidget {
             AppChip(
               label: l10n.settings_settings_api_theme_auto,
               selected: themeMode == ThemeMode.system,
-              onSelected: (_) => ref.read(themeModeProvider.notifier).state =
-                  ThemeMode.system,
+              onSelected: (_) =>
+                  ref.read(themeModeProvider.notifier).state = ThemeMode.system,
             ),
             AppChip(
               label: l10n.settings_settings_api_theme_light,
               selected: themeMode == ThemeMode.light,
-              onSelected: (_) => ref.read(themeModeProvider.notifier).state =
-                  ThemeMode.light,
+              onSelected: (_) =>
+                  ref.read(themeModeProvider.notifier).state = ThemeMode.light,
             ),
             AppChip(
               label: l10n.settings_settings_api_theme_dark,
               selected: themeMode == ThemeMode.dark,
               onSelected: (_) =>
-                  ref.read(themeModeProvider.notifier).state =
-                      ThemeMode.dark,
+                  ref.read(themeModeProvider.notifier).state = ThemeMode.dark,
             ),
           ],
         ),
@@ -383,14 +382,14 @@ class _SettingsContent extends ConsumerWidget {
             AppChip(
               label: 'العربية',
               selected: locale.languageCode == 'ar',
-              onSelected: (_) => ref.read(localeProvider.notifier).state =
-                  const Locale('ar'),
+              onSelected: (_) =>
+                  ref.read(localeProvider.notifier).state = const Locale('ar'),
             ),
             AppChip(
               label: 'English',
               selected: locale.languageCode == 'en',
-              onSelected: (_) => ref.read(localeProvider.notifier).state =
-                  const Locale('en'),
+              onSelected: (_) =>
+                  ref.read(localeProvider.notifier).state = const Locale('en'),
             ),
           ],
         ),
@@ -651,6 +650,11 @@ class _SettingsContent extends ConsumerWidget {
             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
             onTap: () => context.push('/platform-admin'),
           ),
+        // F3-T16 — سجل أخطاء التطبيق (عقود v3.10 §9-12 و): صف
+        // «سجل أخطاء التطبيق» (/settings/errors) مخفي في v1
+        // بقرار مالك 2026-11-30 (الأسطح «المخفية خالص») — إخفاء
+        // عرض فقط بنمط #182: الشاشة والمسار وطبقة المُرسِل/
+        // القارئ كاملة، والصف وحده لا يُرسم هنا حتى قرار الإظهار.
       ],
     );
   }

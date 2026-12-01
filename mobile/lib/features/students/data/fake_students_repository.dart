@@ -1,6 +1,9 @@
 import 'package:mister/core/data/fake_database.dart';
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/students/data/students_repository.dart';
+import 'package:mister/features/students/domain/models/bulk_import.dart';
 import 'package:mister/features/students/domain/models/student.dart';
+import 'package:mister/features/students/domain/phone_validation.dart';
 
 /// تنفيذ وهمي لـ StudentsRepository بنفس واجهة عقد F1-T1 v1.1 حرفيًا —
 /// لوضع تطوير الواجهة (USE_FAKE_DATA) فقط؛ البيانات في الذاكرة وقابلة
@@ -140,5 +143,92 @@ class FakeStudentsRepository implements StudentsRepository {
   Future<Map<String, double>> balances(String teacherId) async {
     await _delay();
     return Map.of(_db.balancesMap);
+  }
+
+  // --- عقود v3.10 ‏§9-12 (هـ) — تنفيذ وهمي بنفس الدلالات ---
+
+  @override
+  Future<void> assertStudentsLimit(String teacherId) async {
+    await _delay();
+    // الوهمي بلا حدّ — الفحص يتخطى دائمًا (كغياب الـRPC).
+  }
+
+  @override
+  Future<Student> createStudentWithEnrollments(
+    String teacherId,
+    BulkStudentInput input,
+    List<AtomicEnrollmentInput> enrollments, {
+    String? publicCode,
+  }) async {
+    await _delay();
+    final phoneErrorKey = validateStudentPhones(
+      phone: input.phone,
+      guardianPhone: input.guardianPhone,
+    );
+    if (phoneErrorKey != null) {
+      throw AppError(kind: AppErrorKind.validation, arbKey: phoneErrorKey);
+    }
+    final now = DateTime.now();
+    final student = Student(
+      id: 's-new-${now.microsecondsSinceEpoch}',
+      teacherId: teacherId,
+      publicCode: publicCode ?? 'ST${9000 + _db.students.length}XY',
+      name: input.name,
+      grade: input.grade,
+      school: input.school,
+      paused: input.paused,
+      phone: input.phone,
+      guardianName: input.guardianName,
+      guardianPhone: input.guardianPhone,
+      levelNote: input.levelNote,
+      createdAt: now,
+      updatedAt: now,
+    );
+    _db.students.add(student);
+    for (final e in enrollments) {
+      await enroll(
+        teacherId,
+        EnrollmentInput(
+          studentId: student.id,
+          groupId: e.groupId,
+          priceOverride: e.priceOverride,
+          prepaidSessions: e.prepaidSessions,
+        ),
+      );
+    }
+    return student;
+  }
+
+  @override
+  Future<List<BulkImportRowResult>> importStudentsBulk(
+    String teacherId,
+    List<BulkImportRow> rows,
+  ) async {
+    await _delay();
+    final out = <BulkImportRowResult>[];
+    for (final r in rows) {
+      final code = r.publicCode;
+      if (code != null && _db.students.any((s) => s.publicCode == code)) {
+        out.add(BulkImportRowResult.failed(r.rowNumber, 'duplicate_code'));
+        continue;
+      }
+      try {
+        final created = await createStudentWithEnrollments(
+          teacherId,
+          r.student,
+          r.enrollments,
+          publicCode: r.publicCode,
+        );
+        out.add(BulkImportRowResult(
+          rowNumber: r.rowNumber,
+          ok: true,
+          studentId: created.id,
+          publicCode: created.publicCode,
+        ),);
+      } on AppError catch (e) {
+        out.add(BulkImportRowResult.failed(r.rowNumber, 'arb:${e.arbKey}'));
+      }
+    }
+    return out;
   }
 }

@@ -40,14 +40,15 @@ dependencies:
   # F3-T7 — فكّ/بناء xlsx (zip + xml) لقسم Excel في لوحة الأدمن
   # (العقد §9-4: الانتقاؤ والبناء واجهة؛ المنطق النقي في طبقة
   # البيانات). حزمة excel تتعارض مع archive ^4 في الشجرة الحالية.
-  # ملحوظة ريباز على d3592b19: ‏xml‏ لازم ^7 (وليس ^6) — ‏pdf 3.13‏
-  # (من T15) يتطلب ‏xml >=7.0.1‏؛ و‏xml 6.x‏ يجرّ ‏pdf‏ إلى 3.12
-  # الذي يقيّد ‏archive <4.1.0‏ فينكسر ‏image 4.11‏ (ينادي
-  # ‏decodeLazy‏ الغائبة في ‏archive 4.0.9‏) — 36 ملف اختبار تفشل
-  # في التحميل. الكودك يستخدم ‏parse/findAllElements/getElement/
-  # getAttribute/innerText‏ فقط — موجودة في ‏xml 7.x‏ كما هي.
-  archive: ^4.0.2
-  xml: ^7.1.0
+  # حسم الدمج (ريباز #230 على main 8c614da — 2026-12-02): حزمة
+  # excel 4.0.6 (F3-T16 — أحدث إصدار موجود) تقيّد archive ‏^3.6.1
+  # وxml ‏<7.0.0 قيدًا صلبًا — فالغلبة لها: ‏xml ‏^6.6.1 وarchive
+  # ‏^3.6.1، وpdf يستقر عند 3.12 (يقيّد archive ‏<4.1.0 — ‏3.6.1
+  # يحققه)، وimage مثبّت 4.3.0 بالتجاوز تحت (يتفادى كسر decodeLazy).
+  # كودك T7 يستخدم parse/findAllElements/getElement/getAttribute/
+  # innerText فقط — موجودة في xml 6.x كما هي.
+  archive: ^3.6.1
+  xml: ^6.6.1
   device_info_plus: ^12.4.0
   http: ^1.6.0
   # F3-T8 — تفضيل جهاز «ما الجديد» (عقود §9-5): معرّفات مشاهَدة
@@ -58,6 +59,7 @@ dependencies:
   # Firebase + google-services.json + إضافة Gradle + قلب العلم + سرّ الخادم.
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
+  excel: ^4.0.6
 
 dev_dependencies:
   flutter_test:
@@ -103,3 +105,17 @@ flutter:
           weight: 600
         - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
+
+dependency_overrides:
+  # F3-T16 — حزمة excel (قراءة/كتابة xlsx لاستيراد الطلاب) تحتاج
+  # archive ^3 بينما flutter_native_splash (أداة تطوير فقط — لا تدخل
+  # البناء ولا الاختبارات) يسحب archive ^4 عبر image. التجاوز يثبّت
+  # archive 3.6 لسلامة حلّ الإصدارات؛ أثره الوحيد المحتمل على أداة
+  # توليد السبلاش اليدوية، لا على التطبيق.
+  archive: ^3.6.1
+  # ريباز على main d3592b19 (بعد دمج #232 — F3-T15): حزمة pdf تسحب
+  # image 4.13.1 التي تنادي واجهات archive 4.x ‏(decodeLazy /
+  # InputMemoryStream / readBytes) الغائبة في archive 3.6.1 — فيُثبَّت
+  # image على 4.3.0 (أحدث نسخة تتوافق مع archive ^3 — من 4.4.0 تطلب
+  # archive ‏^4). بلا هذا التثبيت 35 ملف اختبار تفشل في التحميل.
+  image: 4.3.0

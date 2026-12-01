@@ -380,6 +380,9 @@ Uint8List buildXlsxBytes({
   add('xl/workbook.xml', workbook);
   add('xl/_rels/workbook.xml.rels', workbookRels);
   add('xl/worksheets/sheet1.xml', sheetBuffer.toString());
-  final encoded = ZipEncoder().encode(archive);
+  // archive 3.6.1 (قيد excel — حسم دمج #230): ‏encode بلا تيار
+  // إخراج مخصّص يرجّع البايتات دائمًا (null محفوظة لتيار مخصّص
+  // غير OutputStream — لا تُستخدم هنا).
+  final encoded = ZipEncoder().encode(archive) ?? const <int>[];
   return Uint8List.fromList(encoded);
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +23,9 @@ import 'package:mister/features/backup/data/fake_backup_repository.dart';
 import 'package:mister/features/enrol/data/fake_enrol_repository.dart';
 import 'package:mister/features/feedback/data/fake_teacher_feedback_repository.dart';
 import 'package:mister/features/new_features/data/fake_new_features_service.dart';
+import 'package:mister/features/error_log/data/client_error_reporter.dart';
+import 'package:mister/features/error_log/data/error_log_repository.dart';
+import 'package:mister/features/error_log/domain/error_report.dart';
 import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
 import 'package:mister/features/finance/data/fake_proof_extract_service.dart';
 import 'package:mister/features/settings/data/fake_settings_repository.dart';
@@ -46,6 +51,36 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// صريح) — للتطوير على الديمو: lib/main_dev.dart.
 Future<void> main() => bootstrap(AppFlavor.prod);
 
+/// تركيب ملتقطي الأخطاء العامين (عقود v3.10 ‏§9-12 و — مرآة
+/// `installGlobalErrorHandlers` + حدّ خطأ التصيير في الويب):
+/// أخطاء الإطار ⇒ `render`، وأخطاء المنصة/المنطقة غير المعالجة ⇒
+/// `unhandled`. المُرسِل نفسه لا يرمي أبدًا، والحالات المصممة
+/// للمستخدم لا تتغير — التسجيل للتشخيص فقط.
+void _installGlobalErrorHandlers(ClientErrorReporter? reporter) {
+  if (reporter == null) return;
+  final previous = FlutterError.onError;
+  FlutterError.onError = (details) {
+    reporter.report(
+      ErrorReportKind.render,
+      details.exception,
+      stackTrace: details.stack?.toString(),
+    );
+    if (previous != null) {
+      previous(details);
+    } else {
+      FlutterError.presentError(details);
+    }
+  };
+  WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+    reporter.report(
+      ErrorReportKind.unhandled,
+      error,
+      stackTrace: stack.toString(),
+    );
+    return true;
+  };
+}
+
 /// إقلاع التطبيق لفلافيور [flavor] — هيكل F1-T2 + إقلاع F1-T5.
 /// العربية افتراضيًا (قرار منتج موثّق — الملحق أ L5) مع الإنجليزية من الإعدادات.
 /// إقلاع Supabase: PKCE + جلسة في المخزن الآمن (MASVS) — من dart-define فقط.
@@ -64,81 +99,115 @@ Future<void> bootstrap(AppFlavor flavor) async {
     );
   }
   final db = await AppDatabase.openOnDevice();
-  runApp(
-    ProviderScope(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        // وضع تطوير الواجهة فقط (--dart-define=USE_FAKE_DATA=true):
-        // ريبو القلب الأربعة بواجهات العقد نفسها + معرّف مدرّس ثابت.
-        // غياب العلم = ربط الخط أ الحقيقي دون أي تغيير.
-        if (useFakeData) ...[
-          studentsRepositoryProvider
-              .overrideWithValue(FakeStudentsRepository()),
-          groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
-          scheduleRepositoryProvider
-              .overrideWithValue(FakeScheduleRepository()),
-          homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
-          // F2-T2 — ريبو التدريس الموسّع الأربعة بنفس واجهات عقد v2.0.
-          homeworkRepositoryProvider
-              .overrideWithValue(FakeHomeworkRepository()),
-          gradesRepositoryProvider.overrideWithValue(FakeGradesRepository()),
-          atRiskRepositoryProvider.overrideWithValue(FakeAtRiskRepository()),
-          activityRepositoryProvider
-              .overrideWithValue(FakeActivityRepository()),
-          // F2-T3 — المؤشرات والمساعد بنفس واجهات عقد v2.0.
-          analyticsRepositoryProvider
-              .overrideWithValue(FakeAnalyticsRepository()),
-          notificationsRepositoryProvider
-              .overrideWithValue(FakeNotificationsRepository()),
-          assistantServiceProvider
-              .overrideWithValue(FakeAssistantService()),
-          // F2-T4 — الإعدادات الكاملة وحذف الحساب بنفس واجهة عقد v2.0.
-          settingsRepositoryProvider
-              .overrideWithValue(FakeSettingsRepository()),
-          // F3-T15 — استخراج الإثباتات بواجهة العقد نفسها؛ الافتراضي
-          // هو الحالة الحية الصادقة (الدالة غير منشورة ⇒ unavailable).
-          proofExtractServiceProvider
-              .overrideWithValue(FakeProofExtractService()),
-          portalAuthServiceProvider
-              .overrideWithValue(FakePortalAuthService()),
-          portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
-          examsRepositoryProvider.overrideWithValue(FakeExamsRepository()),
-          // F2-T6 — النسخ الاحتياطي والتصدير بنفس واجهة عقد v2.3.
-          backupRepositoryProvider
-              .overrideWithValue(FakeBackupRepository()),
-          // F3-T4 — الملف العام بنفس واجهة عقد v3.3 §9-3.
-          profileRepositoryProvider
-              .overrideWithValue(FakeProfileRepository()),
-          handleServiceProvider.overrideWithValue(FakeHandleService()),
-          // F3-T5 — الاستحقاق (F3-T11 — قرار مدير #162؛ الوهمي
-          // للوضع الوهمي فقط — الحالة المستحقة افتراضيًا).
-          planRepositoryProvider.overrideWithValue(FakePlanRepository()),
-          // F3-T8 — الدعم و«ما الجديد» بنفس واجهتي عقد v3.0 §9-5.
-          supportRepositoryProvider
-              .overrideWithValue(FakeSupportRepository()),
-          newFeaturesServiceProvider
-              .overrideWithValue(FakeNewFeaturesService()),
-          // F3-T9 — الملاحظات الواردة + رابط التسجيل بنفس واجهتي
-          // عقد v3.0 §9-6/§9-7.
-          teacherFeedbackRepositoryProvider
-              .overrideWithValue(FakeTeacherFeedbackRepository()),
-          enrolRepositoryProvider.overrideWithValue(FakeEnrolRepository()),
-          // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): عضو فعّال +
-          // دعوة معلّقة، حدّ 5.
-          teamRepositoryProvider.overrideWithValue(FakeTeamRepository()),
-          // F3-T7 — أدمن المنصة (عقود §9-4 v3.9): الوهمي بافتراضيات
-          // حالة الديمو الحية (لوحة null لغياب 0090؛ كتابات
-          // 0100/0090 بخطأ مصمم) — يكمل توثيق المزوّد في
-          // providers.dart («تستبدله main بالوهمي»).
-          platformAdminRepositoryProvider
-              .overrideWithValue(FakePlatformAdminRepository()),
-          currentTeacherIdProvider
-              .overrideWith((ref) async => FakeDatabase.teacherId),
-        ],
-      ],
-      child: const MisterApp(),
-    ),
-  );
+  // F3-T16 — مُرسِل سجل الأخطاء: نسخة واحدة مشتركة بين الملتقطين
+  // العامين والمزوّد (حتى تضبط جسر الهوية سياق المدرّس عليها).
+  // بلا عميل Supabase (بناء دخاني) لا مُرسِل — الالتقاط يُتخطى.
+  final ClientErrorReporter? reporter =
+      AppConfig.supabaseUrl.isNotEmpty && !useFakeData
+          ? SupabaseClientErrorReporter(
+              SupabaseServiceImpl(Supabase.instance.client),
+              routeResolver: () =>
+                  appRouter.routeInformationProvider.value.uri.path,
+            )
+          : null;
+  _installGlobalErrorHandlers(reporter);
+  runZonedGuarded(
+    () {
+      runApp(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            if (reporter != null)
+              clientErrorReporterProvider.overrideWithValue(reporter),
+            // وضع تطوير الواجهة فقط (--dart-define=USE_FAKE_DATA=true):
+            // ريبو القلب الأربعة بواجهات العقد نفسها + معرّف مدرّس ثابت.
+            // غياب العلم = ربط الخط أ الحقيقي دون أي تغيير.
+            if (useFakeData) ...[
+              studentsRepositoryProvider
+                  .overrideWithValue(FakeStudentsRepository()),
+              groupsRepositoryProvider
+                  .overrideWithValue(FakeGroupsRepository()),
+              scheduleRepositoryProvider
+                  .overrideWithValue(FakeScheduleRepository()),
+              homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
+              // F2-T2 — ريبو التدريس الموسّع الأربعة بنفس واجهات عقد v2.0.
+              homeworkRepositoryProvider
+                  .overrideWithValue(FakeHomeworkRepository()),
+              gradesRepositoryProvider
+                  .overrideWithValue(FakeGradesRepository()),
+              atRiskRepositoryProvider
+                  .overrideWithValue(FakeAtRiskRepository()),
+              activityRepositoryProvider
+                  .overrideWithValue(FakeActivityRepository()),
+              // F2-T3 — المؤشرات والمساعد بنفس واجهات عقد v2.0.
+              analyticsRepositoryProvider
+                  .overrideWithValue(FakeAnalyticsRepository()),
+              notificationsRepositoryProvider
+                  .overrideWithValue(FakeNotificationsRepository()),
+              assistantServiceProvider
+                  .overrideWithValue(FakeAssistantService()),
+              // F2-T4 — الإعدادات الكاملة وحذف الحساب بنفس واجهة عقد v2.0.
+              settingsRepositoryProvider
+                  .overrideWithValue(FakeSettingsRepository()),
+              // F3-T15 — استخراج الإثباتات بواجهة العقد نفسها؛ الافتراضي
+              // هو الحالة الحية الصادقة (الدالة غير منشورة ⇒ unavailable).
+              proofExtractServiceProvider
+                  .overrideWithValue(FakeProofExtractService()),
+              portalAuthServiceProvider
+                  .overrideWithValue(FakePortalAuthService()),
+              portalRepositoryProvider
+                  .overrideWithValue(FakePortalRepository()),
+              examsRepositoryProvider.overrideWithValue(FakeExamsRepository()),
+              // F2-T6 — النسخ الاحتياطي والتصدير بنفس واجهة عقد v2.3.
+              backupRepositoryProvider
+                  .overrideWithValue(FakeBackupRepository()),
+              // F3-T4 — الملف العام بنفس واجهة عقد v3.3 §9-3.
+              profileRepositoryProvider
+                  .overrideWithValue(FakeProfileRepository()),
+              handleServiceProvider.overrideWithValue(FakeHandleService()),
+              // F3-T5 — الاستحقاق (F3-T11 — قرار مدير #162؛ الوهمي
+              // للوضع الوهمي فقط — الحالة المستحقة افتراضيًا).
+              planRepositoryProvider.overrideWithValue(FakePlanRepository()),
+              // F3-T8 — الدعم و«ما الجديد» بنفس واجهتي عقد v3.0 §9-5.
+              supportRepositoryProvider
+                  .overrideWithValue(FakeSupportRepository()),
+              newFeaturesServiceProvider
+                  .overrideWithValue(FakeNewFeaturesService()),
+              // F3-T9 — الملاحظات الواردة + رابط التسجيل بنفس واجهتي
+              // عقد v3.0 §9-6/§9-7.
+              teacherFeedbackRepositoryProvider
+                  .overrideWithValue(FakeTeacherFeedbackRepository()),
+              enrolRepositoryProvider.overrideWithValue(FakeEnrolRepository()),
+              // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): عضو فعّال +
+              // دعوة معلّقة، حدّ 5.
+              teamRepositoryProvider.overrideWithValue(FakeTeamRepository()),
+              // F3-T7 — أدمن المنصة (عقود §9-4 v3.9): الوهمي بافتراضيات
+              // حالة الديمو الحية (لوحة null لغياب 0090؛ كتابات
+              // 0100/0090 بخطأ مصمم) — يكمل توثيق المزوّد في
+              // providers.dart («تستبدله main بالوهمي»).
+              platformAdminRepositoryProvider
+                  .overrideWithValue(FakePlatformAdminRepository()),
+              // F3-T16 — سجل الأخطاء: مُرسِل ذاكرة + قارئ لقطة ثابتة
+              // (وضع وهمي بلا أي خادم).
+              clientErrorReporterProvider
+                  .overrideWithValue(FakeClientErrorReporter()),
+              errorLogRepositoryProvider
+                  .overrideWithValue(FakeErrorLogRepository()),
+              currentTeacherIdProvider
+                  .overrideWith((ref) async => FakeDatabase.teacherId),
+            ],
+          ],
+          child: const MisterApp(),
+        ),
+      );
+    },
+    (error, stack) {
+      reporter?.report(
+        ErrorReportKind.unhandled,
+        error,
+        stackTrace: stack.toString(),
+      );
+    });
 }
 
 class MisterApp extends ConsumerWidget {
@@ -149,6 +218,13 @@ class MisterApp extends ConsumerWidget {
     // F3-T13 — تفعيل ربط دورة حياة Push بالجلسة (الخدمة محكومة بعلم
     // pushNotifications داخليًا: مطفأ = لا اشتراكات ولا نداءات).
     ref.watch(pushLifecycleServiceProvider);
+    // F3-T16 — جسر سياق المدرّس لمُرسِل الأخطاء (مرآة
+    // `setErrorReporterTeacher` في الويب): عند حلّ الهوية يُضبط
+    // السياق، وعند غيابها/فشلها يُصفَّر — البلاغات قبل السياق
+    // تصل بلا مدرّس كما يسمح الـRPC.
+    ref.listen<AsyncValue<String>>(currentTeacherIdProvider, (_, next) {
+      ref.read(clientErrorReporterProvider).setTeacherContext(next.valueOrNull);
+    });
     return MaterialApp.router(
       routerConfig: appRouter,
       locale: ref.watch(localeProvider),

@@ -40,6 +40,8 @@ import 'package:mister/features/settings/ui/centres_view.dart';
 import 'package:mister/features/settings/ui/settings_view.dart';
 import 'package:mister/features/students/ui/student_detail_view.dart';
 import 'package:mister/features/students/ui/students_list_view.dart';
+import 'package:mister/features/error_log/ui/error_log_view.dart';
+import 'package:mister/features/students/import/ui/student_import_view.dart';
 import 'package:mister/features/team/ui/team_view.dart';
 import 'package:mister/main.dart';
 
@@ -299,6 +301,21 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => WorkspaceManagerView(
         teacherId: state.pathParameters['teacherId']!,
       ),
+    ),
+    // F3-T16 — استيراد الطلاب من ملف (عقود v3.10 §9-12 هـ):
+    // خارج القشرة، والدخول من شاشة الطلاب ومن بطاقة التصدير
+    // والاستيراد في الإعدادات (مرآة مدخلي الويب).
+    GoRoute(
+      path: '/students/import',
+      builder: (context, state) => const StudentImportView(),
+    ),
+    // F3-T16 — سجل أخطاء التطبيق (عقود v3.10 §9-12 و): خارج
+    // القشرة. ⚠️ مدخل التنقّل إليها من الإعدادات مخفي في v1
+    // (أمر مالك 2026-11-30 — نمط #182: إخفاء عرض فقط؛ المسار
+    // والشاشة والطبقة كاملة).
+    GoRoute(
+      path: '/settings/errors',
+      builder: (context, state) => const ErrorLogView(),
     ),
   ],
 );

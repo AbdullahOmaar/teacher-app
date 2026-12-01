@@ -41,6 +41,11 @@ import 'package:mister/features/portal/data/portal_repository_impl.dart';
 import 'package:mister/features/profile/data/handle_service.dart';
 import 'package:mister/features/profile/data/profile_repository.dart';
 import 'package:mister/features/profile/data/profile_repository_impl.dart';
+import 'package:mister/features/error_log/data/client_error_reporter.dart';
+import 'package:mister/features/error_log/data/error_log_repository.dart';
+import 'package:mister/features/students/import/data/import_file_picker.dart';
+import 'package:mister/features/students/import/data/import_share_service.dart';
+import 'package:mister/features/students/import/data/student_import_service.dart';
 import 'package:mister/features/profile/data/profile_save_service.dart';
 import 'package:mister/features/schedule/data/schedule_repository.dart';
 import 'package:mister/features/schedule/data/schedule_repository_impl.dart';
@@ -261,8 +266,7 @@ final analyticsRepositoryProvider = Provider<AnalyticsRepository>(
 );
 
 final notificationsRepositoryProvider = Provider<NotificationsRepository>(
-  (ref) =>
-      throw UnimplementedError('NotificationsRepository تُحقن في main'),
+  (ref) => throw UnimplementedError('NotificationsRepository تُحقن في main'),
 );
 
 /// F3-T1 — المساعد الشغال (خط أ): التنفيذ الحقيقي فوق خدمة Supabase
@@ -313,8 +317,7 @@ final planRepositoryProvider = Provider<PlanRepository>(
 /// F3-T9 — الملاحظات الواردة (عقود v3.0 §9-6 — خط ب): التنفيذ
 /// الحقيقي فوق خدمة Supabase الوحيدة؛ وفي وضع USE_FAKE_DATA
 /// تستبدله main بالتنفيذ الوهمي.
-final teacherFeedbackRepositoryProvider =
-    Provider<TeacherFeedbackRepository>(
+final teacherFeedbackRepositoryProvider = Provider<TeacherFeedbackRepository>(
   (ref) => TeacherFeedbackRepositoryImpl(ref.watch(supabaseServiceProvider)),
 );
 
@@ -416,4 +419,43 @@ final profileSaveServiceProvider = Provider<ProfileSaveService>(
     ref.watch(profileRepositoryProvider),
     ref.watch(handleServiceProvider),
   ),
+);
+
+/// F3-T16 — مُرسِل سجل أخطاء الإنتاج (عقود v3.10 ‏§9-12 و):
+/// مرآة `errorReporter.ts` — RPC ‏`report_client_error` وحده بعد
+/// التجريد والقصّ وبوابة التكرار؛ لا يرمي أبدًا. حلّال المسار
+/// يضبطه الإقلاع من الراوتر. وفي وضع USE_FAKE_DATA تستبدله main
+/// بالوهمي (ذاكرة فقط). الحلّ كسول حتى لا يمسّ بناؤه عميل
+/// Supabase (يُقرأ من جسر هوية `MisterApp` في كل الأغلفة).
+final clientErrorReporterProvider = Provider<ClientErrorReporter>(
+  (ref) => SupabaseClientErrorReporter.deferred(
+    () => ref.read(supabaseServiceProvider),
+  ),
+);
+
+/// F3-T16 — قارئ سجل الأخطاء (قراءة مباشرة من `error_reports`؛
+/// فشلها ⇒ لقطة «مش مفعّل» مصممة). الوهمي في USE_FAKE_DATA.
+final errorLogRepositoryProvider = Provider<ErrorLogRepository>(
+  (ref) => ErrorLogRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// F3-T16 — تنسيق استيراد الطلاب (ملف + نص) فوق ريبوَي الطلاب
+/// والمجموعات — يبني فوقهما فيُستبدلان بالوهميين تلقائيًا في
+/// وضع USE_FAKE_DATA بلا override خاص.
+final studentImportServiceProvider = Provider<StudentImportService>(
+  (ref) => StudentImportServiceImpl(
+    ref.watch(studentsRepositoryProvider),
+    ref.watch(groupsRepositoryProvider),
+  ),
+);
+
+/// F3-T16 — اختيار ملف الاستيراد (file_picker — قابل للاستبدال
+/// في الاختبارات).
+final importFilePickerProvider = Provider<ImportFilePicker>(
+  (ref) => FilePickerImportFilePicker(),
+);
+
+/// F3-T16 — مشاركة ملفات القوالب عبر ورقة المشاركة الأصلية.
+final importShareServiceProvider = Provider<ImportShareService>(
+  (ref) => SharePlusImportShareService(),
 );
