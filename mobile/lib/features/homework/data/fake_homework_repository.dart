@@ -21,7 +21,10 @@ class FakeHomeworkRepository implements HomeworkRepository {
   @override
   Future<List<Session>> groupSessions(String teacherId, String groupId) async {
     await _delay();
-    final now = DateTime.now();
+    // مرساة «الآن» من FakeDatabase.nowFn (تُثبَّت في اختبارات اللقطات) —
+    // لا DateTime.now() الحقيقية: النافذة المنزلقة بها كسرت ذهبيتي
+    // الواجبات بانزياح +5 أيام (فرق 3.44%) رغم ثبات البذور نفسها.
+    final now = FakeDatabase.nowFn();
     final sessions = _db
         .sessionsInRange(
           now.subtract(const Duration(days: 120)),
@@ -87,7 +90,7 @@ class FakeHomeworkRepository implements HomeworkRepository {
   List<HomeworkMark> _marksFor(String sessionId) {
     final cached = _marksCache[sessionId];
     if (cached != null) return cached;
-    final now = DateTime.now();
+    final now = FakeDatabase.nowFn();
     Session? session;
     for (final s in _db.sessionsInRange(
       now.subtract(const Duration(days: 120)),
