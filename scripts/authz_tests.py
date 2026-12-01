@@ -7076,6 +7076,42 @@ def main():
                       and b.get("is_public") is False
                       and b.get("slug") is None,
                       f"got {s} {str(b)[:160]}")
+        # ---------- BOOKING LINK RETRIEVAL (0111 — owner item 27) ----------
+        # رابط الحجز كان بيظهر مرة واحدة بس (بصمة فقط). 0111 بيضيف
+        # ‏token_plain لاسترجاع المالك — والضمانات: الجدول RLS مالك
+        # فقط، والزائر ما يقدرش يقرأ الجدول مباشرة، والدالة العامة
+        # ما بترجعش أي حقل رمز (لا خام ولا بصمة) في أي شكل رد.
+        # غياب العمود ⇒ المهاجرة مش مطبقة ⇒ تخطٍّ موثّق.
+        print("BOOKING LINK RETRIEVAL (0111):")
+        col0111 = sql(ref, "select count(*) as n from "
+                           "information_schema.columns where "
+                           "table_schema = 'public' and "
+                           "table_name = 'enrolment_links' and "
+                           "column_name = 'token_plain'")
+        if not col0111 or not col0111[0].get("n"):
+            print("  SKIP 0111 live section — token_plain is absent "
+                  "on this database (migration not applied yet)")
+        else:
+            rls0111 = sql(ref, "select relrowsecurity as rls from "
+                               "pg_class where relname = "
+                               "'enrolment_links' and relnamespace = "
+                               "'public'::regnamespace")
+            check("0111 enrolment_links keeps RLS enabled (owner-only "
+                  "retrieval surface)",
+                  rls0111 and rls0111[0].get("rls") in (True, 1),
+                  f"got {rls0111}")
+            s, b = rest(url, anon, "GET",
+                        "/rest/v1/enrolment_links?select=teacher_id,token_plain")
+            check("0111 anon cannot read enrolment_links directly "
+                  "(no token leak)",
+                  (s in (401, 403) or b == []) and "token_plain" not in str(b),
+                  f"got {s} {str(b)[:120]}")
+            s, b = rest(url, anon, "POST",
+                        "/rest/v1/rpc/enrolment_page_by_token",
+                        body={"p_token": "authz-bogus-token-0111"})
+            check("0111 the public page RPC never returns token fields",
+                  "token_plain" not in str(b) and "token_hash" not in str(b),
+                  f"got {s} {str(b)[:160]}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
