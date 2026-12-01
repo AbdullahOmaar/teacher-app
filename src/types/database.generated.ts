@@ -3809,6 +3809,12 @@ export type Database = {
           }
           Returns: Json
         }
+      my_personal_page_status: {
+          Args: {
+            p_teacher_id: string
+          }
+          Returns: Json
+        }
       my_subscription: {
           Args: {
             p_teacher_id: string

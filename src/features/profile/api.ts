@@ -339,6 +339,54 @@ export async function fetchMyProfile(
   return data ?? null
 }
 
+/**
+ * حالة الصفحة الشخصية لصاحبها (0106 — MR-D71): الاستحقاق (باقة
+ * برو/تجاوز) + وجود الصف + الظهور + السلاج — محسوبة خادمياً لأن
+ * دالة الاستحقاق نفسها مش قابلة لنداء العميل بالتصميم.
+ */
+export interface PersonalPageStatus {
+  entitled: boolean
+  hasProfile: boolean
+  isPublic: boolean
+  slug: string | null
+}
+
+/** محلّل صارم لحمولة حالة الصفحة — أي شكل ناقص/فاسد يرجع null */
+export function parsePersonalPageStatus(raw: unknown): PersonalPageStatus | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const o = raw as Record<string, unknown>
+  if (
+    typeof o.entitled !== 'boolean' ||
+    typeof o.has_profile !== 'boolean' ||
+    typeof o.is_public !== 'boolean'
+  ) {
+    return null
+  }
+  if (o.slug !== null && typeof o.slug !== 'string') return null
+  return {
+    entitled: o.entitled,
+    hasProfile: o.has_profile,
+    isPublic: o.is_public,
+    slug: o.slug,
+  }
+}
+
+/**
+ * جلب حالة الصفحة — أي فشل (الدالة غائبة قبل تطبيق 0106 عند بوابة
+ * التجميد، أو خطأ عابر) يرجع null = «الحالة غير معروفة» فتتصرف
+ * الواجهة زي النهاردة بالظبط (المحرّر معروض). حالة «مقفولة بالباقة»
+ * لا تظهر إلا بإجابة خادمية صريحة entitled=false.
+ */
+export async function fetchMyPersonalPageStatus(
+  teacherId: string,
+): Promise<PersonalPageStatus | null> {
+  const { data, error } = await db().rpc('my_personal_page_status', {
+    p_teacher_id: teacherId,
+  })
+  if (error) return null
+  return parsePersonalPageStatus(data)
+}
+
 export interface ProfileUpsertInput {
   slug: string
   headline: string | null
