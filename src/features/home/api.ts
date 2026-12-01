@@ -197,7 +197,7 @@ export async function fetchSessionsInRange(
 ): Promise<SessionWithGroup[]> {
   const { data, error } = await db()
     .from('sessions')
-    .select(`${SESSION_COLS}, groups(name, room, created_at)`)
+    .select(`${SESSION_COLS}, groups!inner(name, room, created_at)`)
     .eq('teacher_id', teacherId)
     .is('groups.archived_at', null)
     .gte('session_date', from)
