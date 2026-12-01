@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Copy, ExternalLink } from 'lucide-react'
+import { Check, Copy, ExternalLink, Lock } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Field, FormError, TextArea, TextInput } from '../../components/ui/form'
@@ -22,7 +22,7 @@ import {
   isValidProfileSlug,
   normalizeProfileSlug,
 } from './api'
-import { useMyProfile, useUpsertMyProfile } from './hooks'
+import { useMyPersonalPageStatus, useMyProfile, useUpsertMyProfile } from './hooks'
 import { ProfileComingSoon, ProfileManageShell } from './ManageShell'
 import { ProfileImageField } from './ProfileImageField'
 import { useProfileImageUpload } from './useProfileImageUpload'
@@ -37,6 +37,7 @@ import { useProfileImageUpload } from './useProfileImageUpload'
 function ProfileForm({ teacherId }: { teacherId: string }) {
   const toast = useToast()
   const profileQ = useMyProfile(teacherId, true)
+  const pageStatusQ = useMyPersonalPageStatus(teacherId, true)
   const upsert = useUpsertMyProfile(teacherId)
   const teacherRes = useCurrentTeacher()
   const currentHandle =
@@ -84,6 +85,23 @@ function ProfileForm({ teacherId }: { teacherId: string }) {
         message={t('profile.errSaveGeneric')}
         onRetry={() => void profileQ.refetch()}
       />
+    )
+  }
+
+  // MR-D71: مدرّس غير مستحق للصفحة (باقته ما تشملهاش) كان بياخد
+  // محرّرًا كاملًا ورابطًا «جاهزًا» بيفتح للزائر «الصفحة غير متاحة».
+  // الحالة الخادمية (0106) صريحة entitled=false ⇒ حالة مقفولة
+  // بالباقة مصممة بدل المحرّر. الحالة غير المعروفة (قبل تطبيق
+  // 0106 أو خطأ عابر) بتكمل زي النهاردة — القفل لا يظهر إلا بيقين.
+  if (pageStatusQ.data && !pageStatusQ.data.entitled) {
+    return (
+      <Card className="text-center py-8">
+        <div className="flex justify-center mb-3 text-muted">
+          <Lock size={28} />
+        </div>
+        <div className="type-section mb-1">{t('profile.pagePlanLockedTitle')}</div>
+        <p className="text-muted type-secondary mb-0">{t('profile.pagePlanLockedBody')}</p>
+      </Card>
     )
   }
 

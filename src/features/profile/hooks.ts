@@ -7,6 +7,7 @@ import {
   deleteContent,
   deletePost,
   fetchMyContent,
+  fetchMyPersonalPageStatus,
   fetchMyPosts,
   fetchMyProfile,
   fetchMyRatings,
@@ -27,6 +28,15 @@ export function useMyProfile(teacherId: string | undefined, enabled: boolean) {
     queryKey: [PROFILE, 'mine', teacherId],
     enabled: Boolean(teacherId) && enabled,
     queryFn: () => fetchMyProfile(teacherId!),
+  })
+}
+
+/** حالة الصفحة الشخصية (0106) — null = غير معروفة (قبل التطبيق/خطأ) */
+export function useMyPersonalPageStatus(teacherId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [PROFILE, 'page-status', teacherId],
+    enabled: Boolean(teacherId) && enabled,
+    queryFn: () => fetchMyPersonalPageStatus(teacherId!),
   })
 }
 

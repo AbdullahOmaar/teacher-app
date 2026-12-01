@@ -9,6 +9,7 @@ import {
   parseMyRating,
   parsePublicProfile,
   upsertMyProfile,
+  parsePersonalPageStatus,
   validateContentInput,
 } from './api'
 
@@ -346,5 +347,42 @@ describe('upsertMyProfile — رفض رابط الغلاف غير الآمن (MR
     await expect(
       upsertMyProfile('t-1', { ...base, coverImageUrl: 'vbscript:msgbox(1)' }),
     ).rejects.toThrow(t('profile.errUrlInvalid'))
+  })
+})
+
+describe('parsePersonalPageStatus — حالة الصفحة الشخصية (0106 — MR-D71)', () => {
+  it('يقبل الحمولة السليمة ويربط أسماء الحقول', () => {
+    expect(
+      parsePersonalPageStatus({
+        entitled: true,
+        has_profile: true,
+        is_public: false,
+        slug: 'mr_test',
+      }),
+    ).toEqual({ entitled: true, hasProfile: true, isPublic: false, slug: 'mr_test' })
+  })
+
+  it('يقبل slug فارغًا (لا صف بعد)', () => {
+    expect(
+      parsePersonalPageStatus({
+        entitled: false,
+        has_profile: false,
+        is_public: false,
+        slug: null,
+      }),
+    ).toEqual({ entitled: false, hasProfile: false, isPublic: false, slug: null })
+  })
+
+  it('يرفض الأشكال الفاسدة كلها بـ null (لا قفل وهمي ولا فتح وهمي)', () => {
+    expect(parsePersonalPageStatus(null)).toBeNull()
+    expect(parsePersonalPageStatus('entitled')).toBeNull()
+    expect(parsePersonalPageStatus([])).toBeNull()
+    expect(
+      parsePersonalPageStatus({ entitled: 'yes', has_profile: true, is_public: true, slug: null }),
+    ).toBeNull()
+    expect(parsePersonalPageStatus({ entitled: true, has_profile: true })).toBeNull()
+    expect(
+      parsePersonalPageStatus({ entitled: true, has_profile: true, is_public: true, slug: 42 }),
+    ).toBeNull()
   })
 })
