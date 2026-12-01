@@ -679,6 +679,13 @@ def main():
         # ---------- ASSISTANT RUNS (0048 — سجل المساعد + آلة التأكيد) ----------
         print("ASSISTANT RUNS (0048):")
         try:
+            # معرّفات صفوف القسم نفسه (تصليب تشغيلة 6): الفحوص
+            # والتنظيف بقوا بنطاق الصفوف دي بس — مدرس الديمو بقى
+            # عنده صفوف استخدام حي حقيقية، والعدّ المطلق أسقط
+            # فحصين في تشغيلة 6 والمسح الشامل كان بيمسح الحي منها.
+            read_run_id = None
+            run_id = None
+            run2 = None
             hash_a = "a" * 64
             s, b = rest(url, anon, "GET", "/rest/v1/assistant_runs?select=id")
             check("anon cannot read assistant_runs (no grant)",
@@ -717,12 +724,14 @@ def main():
             check("owner logs a read run via RPC",
                   s == 200 and isinstance(b, str) and len(b) == 36,
                   f"got {s} {str(b)[:120]}")
+            read_run_id = b if isinstance(b, str) and len(b) == 36 else None
             s, b = rest(url, anon, "GET",
                         "/rest/v1/assistant_runs?select=id,status"
                         f"&teacher_id=eq.{demo_teacher}", jwt=demo_jwt)
             check("owner reads his assistant runs",
-                  s == 200 and isinstance(b, list) and len(b) == 1
-                  and b[0]["status"] == "answered",
+                  s == 200 and isinstance(b, list)
+                  and any(r.get("id") == read_run_id
+                          and r.get("status") == "answered" for r in b),
                   f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "GET",
                         "/rest/v1/assistant_runs?select=id"
@@ -772,14 +781,21 @@ def main():
                         body={"p_run_id": run2, "p_reason": "stopped"})
             check("pending proposal can be stopped by its proposer",
                   s == 200, f"got {s} {str(b)[:120]}")
+            own48 = [x for x in (read_run_id, run_id, run2) if x]
             rows = sql(ref, "select status from assistant_runs "
-                            f"where teacher_id = '{demo_teacher}' order by created_at")
+                            "where id in ("
+                            + ", ".join(f"'{x}'" for x in own48)
+                            + ") order by created_at") if own48 else []
             check("run states persisted (answered/executed/stopped)",
                   [r["status"] for r in rows] == ["answered", "executed", "stopped"],
                   f"got {rows}")
         finally:
-            sql(ref, "delete from assistant_runs "
-                     f"where teacher_id = '{demo_teacher}'")
+            # تنظيف بمعرّفات صفوف القسم نفسه فقط — لا مسح شامل:
+            # صفوف الاستخدام الحي لمدرس الديمو مش بتاعة القسم.
+            own48 = [x for x in (read_run_id, run_id, run2) if x]
+            if own48:
+                sql(ref, "delete from assistant_runs where id in ("
+                         + ", ".join(f"'{x}'" for x in own48) + ")")
 
         # ---------- PROVIDER KEYS (0049 — مفتاح المزوّد BYOK) ----------
         # 0081 (MR-D11): بطل القسم صار other — الديمو مقفول خادمياً
@@ -4612,7 +4628,30 @@ def main():
             ).hexdigest()
             made_enrol74 = False
             made_link74 = False
+            snap74_profiles = []
+            snap74_ov = []
+            g74 = stu74 = None
             try:
+                # حفظ الحالة الحقيقية الموجودة مسبقًا (MR-D71):
+                # مدرس الديمو بقى عنده صفحة حقيقية (me_tagryby)
+                # وتجاوز personal_page دائم ومنشورات حقيقية — القسم
+                # كان هيصطدم بصفّه عند زرع الفيكستشر ويمسحه هو
+                # وبياناته في الـfinally. دلوقتي: الصفوف الحقيقية
+                # بتتحفظ هنا وبتتحذف مؤقتًا لتحرير مفتاح teacher_id
+                # وبتترجع في الـfinally، وقيم التجاوزات الحقيقية
+                # بتتحفظ عشان فحص «بلا استحقاق» يقلبها false
+                # مؤقتًا بدل ما يمسحها، وكل تنظيف بنطاق الفيكستشر.
+                snap74_profiles = sql(
+                    ref, "select teacher_id, slug, headline, bio, "
+                         "cover_image_url, is_public from teacher_profiles "
+                         f"where teacher_id in ('{demo_teacher}', "
+                         f"'{other_teacher74}')")
+                snap74_ov = sql(
+                    ref, "select id, teacher_id, value::text as val "
+                         "from account_overrides where "
+                         f"teacher_id in ('{demo_teacher}', "
+                         f"'{other_teacher74}') and kind = 'feature' "
+                         "and key = 'personal_page'")
                 # تركيبات: استحقاق برو (تجاوز personal_page) للمعلّمين،
                 # وصفحة الديمو ظاهرة + منشور/كتاب منشوران ومسودّتان،
                 # وصفحة الآخر مستحقة لكن مخفية.
@@ -4623,6 +4662,10 @@ def main():
                              "kind, key, value, reason) values "
                              f"('{t74}', 'feature', 'personal_page', 'true', "
                              "'authz 0074 personal page probe')")
+                if snap74_profiles:
+                    sql(ref, "delete from teacher_profiles where "
+                             f"teacher_id in ('{demo_teacher}', "
+                             f"'{other_teacher74}')")
                 sql(ref, "insert into teacher_profiles (teacher_id, slug, "
                          "headline, bio, is_public) values "
                          f"('{demo_teacher}', 'authz_profile', 'authz headline', "
@@ -4693,8 +4736,16 @@ def main():
                       s == 200 and isinstance(b, dict)
                       and b.get("found") is False, f"got {s}")
                 # بلا استحقاق ⇒ لا تظهر ولو ظاهرة، ثم يُعاد الاستحقاق
+                # إطفاء الاستحقاق مؤقتًا: حذف صف التحقيق + قلب أي
+                # تجاوز حقيقي لقيمة false (بيترجع بعد الفحص) — المسح
+                # الشامل القديم كان هيدمّر تجاوز MR-D71 الدائم.
                 sql(ref, "delete from account_overrides where teacher_id = "
-                         f"'{demo_teacher}' and key = 'personal_page'")
+                         f"'{demo_teacher}' and key = 'personal_page' "
+                         "and reason = 'authz 0074 personal page probe'")
+                sql(ref, "update account_overrides set value = "
+                         "'false'::jsonb where teacher_id = "
+                         f"'{demo_teacher}' and kind = 'feature' "
+                         "and key = 'personal_page'")
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/public_teacher_profile",
                             body={"p_slug": "authz_profile"})
@@ -4705,6 +4756,11 @@ def main():
                          "key, value, reason) values "
                          f"('{demo_teacher}', 'feature', 'personal_page', 'true', "
                          "'authz 0074 personal page probe')")
+                for ov74 in snap74_ov:
+                    if ov74["teacher_id"] == demo_teacher:
+                        sql(ref, "update account_overrides set value = "
+                                 f"'{ov74['val']}'::jsonb where id = "
+                                 f"'{ov74['id']}'")
 
                 # الحجز عبر السلاج: رابط حجز تركيبي مفعّل ⇒ الصفحة تفتح؛
                 # والسلاج المخفي ⇒ رفض
@@ -4796,7 +4852,9 @@ def main():
                                       "p_comment": "authz updated"})
                     rows74 = sql(ref, "select stars from teacher_profile_ratings "
                                       f"where teacher_id = '{demo_teacher}' "
-                                      "and reviewer_kind = 'guardian'")
+                                      "and reviewer_kind = 'guardian' "
+                                      f"and guardian_id = '{g74}' "
+                                      f"and student_id = '{stu74}'")
                     check("0074: re-submitting updates the same rating row",
                           s == 200 and len(rows74) == 1
                           and int(rows74[0]["stars"]) == 5,
@@ -4815,7 +4873,8 @@ def main():
                     srows74 = sql(ref, "select count(*) as c from "
                                        "teacher_profile_ratings where "
                                        f"teacher_id = '{demo_teacher}' "
-                                       "and reviewer_kind = 'student'")
+                                       "and reviewer_kind = 'student' "
+                                       f"and student_id = '{stu74}'")
                     check("0074: enrolled student submits his own rating",
                           s == 200 and int(srows74[0]["c"]) == 1,
                           f"got {s} {str(b)[:120]}")
@@ -4837,7 +4896,9 @@ def main():
                     # العامة، ولا حذف ولا تعديل عبر REST أبداً
                     rid74 = sql(ref, "select id from teacher_profile_ratings "
                                      f"where teacher_id = '{demo_teacher}' "
-                                     "and reviewer_kind = 'guardian'")[0]["id"]
+                                     "and reviewer_kind = 'guardian' "
+                                     f"and guardian_id = '{g74}' "
+                                     f"and student_id = '{stu74}'")[0]["id"]
                     s, b = rest(url, anon, "POST",
                                 "/rest/v1/rpc/set_teacher_rating_hidden",
                                 jwt=other_jwt,
@@ -4881,18 +4942,45 @@ def main():
                 check("0074 section crashed",
                       False, f"unexpected error: {exc!r}")
             finally:
-                sql(ref, "delete from teacher_profile_ratings where "
-                         f"teacher_id in ('{demo_teacher}', '{other_teacher74}')")
+                # تنظيف بنطاق الفيكستشر بس + إرجاع الحالة الحقيقية
+                # المحفوظة (MR-D71): لا مسح شامل لأي جدول صفحات —
+                # مدرس الديمو بقى عنده صفحة ومنشورات حقيقية دائمة.
+                if stu74:
+                    sql(ref, "delete from teacher_profile_ratings where "
+                             f"teacher_id in ('{demo_teacher}', "
+                             f"'{other_teacher74}') and student_id = "
+                             f"'{stu74}'")
                 sql(ref, "delete from teacher_profile_posts where "
-                         f"teacher_id in ('{demo_teacher}', '{other_teacher74}')")
+                         f"teacher_id in ('{demo_teacher}', "
+                         f"'{other_teacher74}') and title in "
+                         "('authz published post', 'authz draft post')")
                 sql(ref, "delete from teacher_profile_content where "
-                         f"teacher_id in ('{demo_teacher}', '{other_teacher74}')")
+                         f"teacher_id in ('{demo_teacher}', "
+                         f"'{other_teacher74}') and title in "
+                         "('authz published book', 'authz draft course')")
                 sql(ref, "delete from teacher_profiles where "
-                         f"teacher_id in ('{demo_teacher}', '{other_teacher74}')")
+                         "slug in ('authz_profile', 'authz_hidden')")
                 sql(ref, "delete from account_overrides where "
                          f"teacher_id in ('{demo_teacher}', '{other_teacher74}') "
                          "and key = 'personal_page' "
                          "and reason = 'authz 0074 personal page probe'")
+                for ov74 in snap74_ov:
+                    sql(ref, "update account_overrides set value = "
+                             f"'{ov74['val']}'::jsonb where id = "
+                             f"'{ov74['id']}'")
+                def q74(v):
+                    return ("null" if v is None else
+                            "'" + str(v).replace("'", "''") + "'")
+                for p74snap in snap74_profiles:
+                    sql(ref, "insert into teacher_profiles (teacher_id, "
+                             "slug, headline, bio, cover_image_url, "
+                             "is_public) values ("
+                             f"'{p74snap['teacher_id']}', "
+                             f"{q74(p74snap['slug'])}, "
+                             f"{q74(p74snap['headline'])}, "
+                             f"{q74(p74snap['bio'])}, "
+                             f"{q74(p74snap['cover_image_url'])}, "
+                             f"{'true' if p74snap['is_public'] else 'false'})")
                 sql(ref, "delete from guardian_access_tokens where "
                          f"token_hash = '{g74_hash}'")
                 sql(ref, "delete from student_access_tokens where "
@@ -4904,13 +4992,18 @@ def main():
                     sql(ref, "delete from enrollments where teacher_id = "
                              f"'{demo_teacher}' and student_id = "
                              f"'{pair74[0]['student_id']}'")
+                rt_scope74 = (f" and student_id = '{stu74}'" if stu74
+                              else " and comment like 'authz%'")
                 left74 = sql(ref, "select "
                                   "(select count(*) from teacher_profiles "
-                                  f"where teacher_id in ('{demo_teacher}', "
-                                  f"'{other_teacher74}')) as pf, "
+                                  "where slug in ('authz_profile', "
+                                  "'authz_hidden')) as pf, "
                                   "(select count(*) from teacher_profile_ratings "
                                   f"where teacher_id in ('{demo_teacher}', "
-                                  f"'{other_teacher74}')) as rt, "
+                                  f"'{other_teacher74}')" + rt_scope74 + ") as rt, "
+                                  "(select count(*) from teacher_profiles "
+                                  f"where teacher_id in ('{demo_teacher}', "
+                                  f"'{other_teacher74}')) as restored, "
                                   "(select count(*) from account_overrides "
                                   f"where teacher_id in ('{demo_teacher}', "
                                   f"'{other_teacher74}') "
@@ -4919,7 +5012,9 @@ def main():
                 check("0074 fixtures cleaned",
                       left74 and int(left74[0]["pf"]) == 0
                       and int(left74[0]["rt"]) == 0
-                      and int(left74[0]["ov"]) == 0, f"got {left74}")
+                      and int(left74[0]["ov"]) == 0
+                      and int(left74[0]["restored"]) == len(snap74_profiles),
+                      f"got {left74}")
         # ---------- WHATSAPP RECOVERY CODES (0076 — 3A-927 استرداد واتساب) ----------
         # ⚠️ المهاجرة 0076 مكتوبة في الـPR لكنها **غير مطبّقة على الإنتاج**
         # بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند بوابة
