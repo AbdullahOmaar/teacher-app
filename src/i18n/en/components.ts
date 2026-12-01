@@ -29,7 +29,6 @@ export const components = {
   pushStart: "Enable push notifications",
   logoTitle: "Mister",
   avatarFallback: "?",
-  dangerTypeNameLabel: "To confirm, type the full name “{entityName}”",
   dangerExecuting: "Executing…",
   dangerCancel: "No, cancel",
 }
