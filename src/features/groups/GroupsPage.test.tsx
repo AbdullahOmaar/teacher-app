@@ -6,13 +6,15 @@ import type { GroupRow } from '../../types/database'
 import { GroupsPage } from './GroupsPage'
 
 // ============================================================================
-// كارت المجموعة — سطر المساعد (تصحيح المالك المتكرر 2026-11-30، لقطة حية):
-// «مساعد: …» كانت شارة جنب اسم المجموعة ومقصوصة بنقاط عند 38% من عرض
-// الكارت («مساعد: نورهان ط...»). حكم المالك: سطر المساعد سطر مستقل كامل
-// تحت اسم المجموعة — لا شارة جنب الاسم ولا قصّ لأي نص في الكارت (الاسم
-// نفسه كان يُقصّ أيضاً). الاختبارات تثبّت: السطر المستقل تحت الاسم،
-// والاسم الكامل للمساعد الطويل في النشطة والمؤرشفة، وغياب كلاس القصّ
-// عن الاسم والسطر، وبقاء شارة «مؤرشفة». نفس بند قصّ الشارة في MR-GOV-09.
+// كارت المجموعة — شارة المساعد (MR-D41): الشارة كبسولة في سطر الاسم نفسه
+// جنب اسم المجموعة — لا سطر مستقل تحت الاسم (هندسة «الشارة تحت الاسم»
+// أبقت العيب مفتوحاً في جولات إعادة الاختبار 11–16، 2/2). وضمانا تصحيح
+// 2026-11-30 باقيان كاملين: لا قصّ بنقاط لأي نص في الكارت — الاسم يلتف
+// عند طوله والشارة تلتف داخل كبسولتها (max-w + break-words، بلا
+// truncate وبلا سقف 38% الصامت الذي قصّ «مساعد: نورهان ط...»).
+// الاختبارات تثبّت: الشارة داخل صف الاسم، والاسم الكامل للمساعد الطويل
+// في النشطة والمؤرشفة، وغياب كلاس القصّ عن الاسم والشارة، وبقاء شارة
+// «مؤرشفة» في سطر الاسم.
 // ============================================================================
 
 const LONG_ASSISTANT = 'نورهان طارق السيد حسن عبد الرحمن'
@@ -98,21 +100,17 @@ function renderGroups() {
 
 afterEach(() => cleanup())
 
-describe('GroupsPage — سطر المساعد في كارت المجموعة (حكم المالك 2026-11-30)', () => {
-  it('renders the assistant as its own line under the group name, not a badge in the name row', () => {
+describe('GroupsPage — شارة المساعد في كارت المجموعة (MR-D41)', () => {
+  it('renders the assistant as a badge in the name row, beside the group name', () => {
     renderGroups()
 
     const nameEl = screen.getByText(ACTIVE_WITH_ASSISTANT.name)
     const assistantEl = screen.getByText(ASSISTANT_LINE)
 
-    // سطر الاسم (الصف المرن) لا يحتوي سطر المساعد إطلاقاً
+    // شارة المساعد داخل سطر الاسم نفسه (الصف المرن) — لا سطر مستقل تحته
     const nameRow = nameEl.parentElement
     expect(nameRow).not.toBeNull()
-    expect(nameRow!.contains(assistantEl)).toBe(false)
-    // وسطر المساعد يأتي بعد سطر الاسم في ترتيب المستند
-    expect(
-      nameRow!.compareDocumentPosition(assistantEl) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(nameRow!.contains(assistantEl)).toBe(true)
   })
 
   it('shows a long assistant name in full on an active card with no truncation class', () => {
@@ -121,7 +119,8 @@ describe('GroupsPage — سطر المساعد في كارت المجموعة (�
     const assistantEl = screen.getByText(ASSISTANT_LINE)
     expect(assistantEl.textContent).toBe(ASSISTANT_LINE)
     expect(assistantEl.className).not.toContain('truncate')
-    expect(assistantEl.className).not.toContain('max-w-')
+    // الالتفاف داخل الكبسولة مسموح (break-words) — القصّ بنقاط ممنوع
+    expect(assistantEl.className).toContain('break-words')
   })
 
   it('shows a long assistant name in full on an archived card too, with the archived badge kept', () => {
@@ -132,11 +131,10 @@ describe('GroupsPage — سطر المساعد في كارت المجموعة (�
     const assistantEl = screen.getByText(ASSISTANT_LINE)
     expect(assistantEl.textContent).toBe(ASSISTANT_LINE)
     expect(assistantEl.className).not.toContain('truncate')
-    expect(assistantEl.className).not.toContain('max-w-')
     // شارة الأرشفة باقية في سطر الاسم كما هي
     expect(screen.getByText('مؤرشفة')).toBeTruthy()
     const nameEl = screen.getByText(ARCHIVED_WITH_ASSISTANT.name)
-    expect(nameEl.parentElement!.contains(assistantEl)).toBe(false)
+    expect(nameEl.parentElement!.contains(assistantEl)).toBe(true)
   })
 
   it('does not truncate the group name itself', () => {
@@ -144,12 +142,13 @@ describe('GroupsPage — سطر المساعد في كارت المجموعة (�
 
     const nameEl = screen.getByText(ACTIVE_WITH_ASSISTANT.name)
     expect(nameEl.className).not.toContain('truncate')
+    expect(nameEl.className).toContain('break-words')
   })
 
-  it('renders no assistant line for a group without an assistant', () => {
+  it('renders no assistant badge for a group without an assistant', () => {
     renderGroups()
 
-    // مجموعة واحدة بس بمساعد في العرض النشط — سطر مساعد واحد فقط
+    // مجموعة واحدة بس بمساعد في العرض النشط — شارة مساعد واحدة فقط
     expect(screen.getAllByText(/^مساعد:/)).toHaveLength(1)
     expect(screen.getByText(ACTIVE_NO_ASSISTANT.name)).toBeTruthy()
   })

@@ -133,31 +133,32 @@ export function GroupsPage() {
                 className={`rise-in p-2 lg:h-full lg:mb-0 ${g.archived_at != null ? 'opacity-70' : ''}`}
                 style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
               >
-                {/* (تصحيح المالك المتكرر 2026-11-30 — لقطة حية: شارة
-                    «مساعد: …» كانت جنب الاسم ومقصوصة بنقاط «مساعد: نورهان
-                    ط...» رغم حكمه السابق): سطر الاسم أولاً وشارة الأرشفة
-                    قصاده في الطرف المقابل في نفس السطر، والمساعد سطر
-                    مستقل كامل تحت الاسم مباشرة — لا شارة جنب الاسم ولا
-                    قصّ لأي نص في الكارت: الاسم يلتف عند طوله واسم
-                    المساعد يظهر كاملاً دائماً. يحلّ هذا محل تخطيط مراجعة
-                    2026-11-28 الذي أبقى شارة المساعد جنب الاسم مقصوصة
-                    عند 38% من عرض الكارت. */}
+                {/* (إصلاح MR-D41 — جولات إعادة الاختبار 11–16: الشارة
+                    كانت سطراً مستقلاً تحت الاسم فبقي العيب مفتوحاً
+                    بهندسة «الشارة تحت الاسم لا جنبه» 2/2): شارة
+                    «مساعد: …» كبسولة في سطر الاسم نفسه جنب الاسم —
+                    مع بقاء ضمانَي تصحيح 2026-11-30 كاملين: لا قصّ
+                    بنقاط لأي نص في الكارت؛ الاسم يلتف عند طوله
+                    (break-words) والشارة تلتف داخل كبسولتها عند
+                    طولها (max-w + break-words — لا truncate ولا
+                    سقف 38% الصامت القديم)، فالاسمان كاملان دائماً
+                    والشارة في سطر الاسم لا تحته. */}
                 <div className="flex items-center gap-x-3">
                   <span className="shrink-0 w-10 h-10 rounded-full bg-soft text-primary flex items-center justify-center">
                     <Users size={20} />
                   </span>
                   <span className="font-bold text-[16px] flex-1 min-w-0 break-words">{g.name}</span>
+                  {displayAssistantName(g.assistant_name ?? '') ? (
+                    <span className="shrink-0 max-w-[50%] break-words text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
+                      {t('groups.detailAssistant', { name: displayAssistantName(g.assistant_name ?? '') })}
+                    </span>
+                  ) : null}
                   {g.archived_at != null && (
                     <span className="shrink-0 text-[12px] font-bold bg-warn/15 text-warn-text border border-warn/40 rounded-full px-2 py-0.5 whitespace-nowrap">
                       {t('groups.badgeArchived')}
                     </span>
                   )}
                 </div>
-                {displayAssistantName(g.assistant_name ?? '') ? (
-                  <div className="text-[13px] font-bold text-primary mt-1 break-words">
-                    {t('groups.detailAssistant', { name: displayAssistantName(g.assistant_name ?? '') })}
-                  </div>
-                ) : null}
                 {/* البيانات الوصفية سطراً سطراً (قاعدة المالك نفسها):
                     سطر الوصف (نظام الفوترة · السعر · الميعاد والمدة ·
                     القاعة) في سطر واحد، والأيام في سطر لوحدها — كانت
