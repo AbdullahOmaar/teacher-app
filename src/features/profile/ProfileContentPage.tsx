@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/form'
@@ -13,7 +13,7 @@ import type {
   ProfileContentKind,
   TeacherProfileContentRow,
 } from '../../types/database'
-import { isProfileSchemaMissing, validateContentInput } from './api'
+import { isProfileSchemaMissing, uploadBookPdf, validateBookPdfFile, validateContentInput } from './api'
 import {
   useCreateContent,
   useDeleteContent,
@@ -24,9 +24,10 @@ import { ProfileComingSoon, ProfileManageShell } from './ManageShell'
 
 /**
  * شاشة «إدارة المحتوى» (0074): مقالات بنص داخلي + كتب/كورسات/قوائم
- * بروابط خارجية فقط — لا رفع ملفات إطلاقاً في هذه الفيتشر. التحقق
- * من المدخلات عبر validateContentInput (نفس دالة الاختبارات) والحاكم
- * الأخير قيد الجدول الخادمي.
+ * بروابط خارجية — والكتب كمان تقبل رفع ملف PDF من الجهاز (بند مالك
+ * 2026-12-01 — مهاجرة 0105: الرابط العام للملف بيتحفظ في نفس حقل
+ * الرابط). التحقق من المدخلات عبر validateContentInput (نفس دالة
+ * الاختبارات) والحاكم الأخير قيد الجدول الخادمي.
  */
 
 const KIND_LABELS: Record<ProfileContentKind, string> = {
@@ -55,6 +56,9 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
   const [published, setPublished] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<TeacherProfileContentRow | null>(null)
+  const [uploadingPdf, setUploadingPdf] = useState(false)
+  const [uploadedName, setUploadedName] = useState<string | null>(null)
+  const pdfInputRef = useRef<HTMLInputElement | null>(null)
 
   if (contentQ.isPending) return <LoadingState />
   if (contentQ.isError) {
@@ -75,6 +79,7 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
     setUrl('')
     setPublished(false)
     setError(null)
+    setUploadedName(null)
     setCreating(true)
   }
 
@@ -86,7 +91,30 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
     setUrl(item.external_url ?? '')
     setPublished(item.is_published)
     setError(null)
+    setUploadedName(null)
     setEditing(item)
+  }
+
+  // رفع PDF لكتاب (0105): التحقق أولاً، والرفع بيملأ حقل الرابط
+  // بالرابط العام للملف — الحفظ بعدها بنفس مسار الرابط العادي.
+  const pickPdf = async (file: File | null) => {
+    if (!file) return
+    const invalid = validateBookPdfFile(file)
+    if (invalid) {
+      setError(invalid)
+      return
+    }
+    setError(null)
+    setUploadingPdf(true)
+    try {
+      const publicUrl = await uploadBookPdf(teacherId, file)
+      setUrl(publicUrl)
+      setUploadedName(file.name)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('profile.errPdfUploadFailed'))
+    } finally {
+      setUploadingPdf(false)
+    }
   }
 
   const save = () => {
@@ -220,11 +248,43 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
         ) : (
           <>
             <Field label={t('profile.contentUrlLabel')}>
-              <TextInput dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+              <TextInput dir="ltr" value={url} onChange={(e) => { setUrl(e.target.value); setUploadedName(null) }} placeholder="https://…" />
             </Field>
-            <p className="text-muted text-[12.5px] mt-1 mb-4">
-              {t('profile.contentUrlHint')}
-            </p>
+            {kind === 'book' ? (
+              <div className="mb-4">
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    void pickPdf(e.target.files?.[0] ?? null)
+                    e.target.value = ''
+                  }}
+                />
+                <Button
+                  variant="soft"
+                  onClick={() => pdfInputRef.current?.click()}
+                  disabled={uploadingPdf}
+                  className="min-h-[48px] px-3 text-[13.5px]"
+                >
+                  <Upload size={18} />
+                  {uploadingPdf ? t('profile.bookUploading') : t('profile.bookUploadAction')}
+                </Button>
+                {uploadedName ? (
+                  <p className="text-[12.5px] mt-2 mb-0 font-semibold">
+                    {t('profile.bookUploaded', { name: uploadedName })}
+                  </p>
+                ) : null}
+                <p className="text-muted text-[12.5px] mt-1 mb-0">
+                  {t('profile.contentUrlHintBook')}
+                </p>
+              </div>
+            ) : (
+              <p className="text-muted text-[12.5px] mt-1 mb-4">
+                {t('profile.contentUrlHint')}
+              </p>
+            )}
           </>
         )}
         <label className="flex items-center justify-between gap-3 mb-4 cursor-pointer">
@@ -237,7 +297,7 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
           />
         </label>
         {error ? <FormError message={error} /> : null}
-        <Button full onClick={save} disabled={create.isPending || update.isPending}>
+        <Button full onClick={save} disabled={create.isPending || update.isPending || uploadingPdf}>
           {t('profile.saveAction')}
         </Button>
       </Sheet>

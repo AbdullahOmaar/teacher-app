@@ -511,6 +511,76 @@ export async function removeUploadedProfileImage(currentUrl: string | null): Pro
   if (path) await removeStoragePathQuietly(path)
 }
 
+// ---------------------------------------------------------------------------
+// رفع ملف PDF لكتاب (بند مالك 2026-12-01 — مهاجرة 0105): اختيار ملف
+// من الجهاز بدل لصق رابط — bucket «teacher-content» العام (قراءة عامة
+// للزائر، وكتابة للمالك داخل بادئة معرّفه بـ owns_storage_prefix).
+// حدّ 20MB وPDF بس — مفروضان خادمياً في الـbucket ومدققان هنا كمان.
+// الرابط العام الناتج يُحفظ في external_url القائم لعنصر الكتاب فلا
+// تغيير في الجدول ولا العرض — والروابط الخارجية القديمة تبقى كما هي.
+// ---------------------------------------------------------------------------
+
+export const CONTENT_BUCKET = 'teacher-content'
+export const BOOK_PDF_MAX_BYTES = 20 * 1024 * 1024
+
+/** تحقق نقي من ملف كتاب مختار — رسالة خطأ مصممة أو null */
+export function validateBookPdfFile(file: { type: string; size: number; name: string }): string | null {
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+  if (!isPdf) return t('profile.errPdfInvalid')
+  if (file.size > BOOK_PDF_MAX_BYTES) return t('profile.errPdfTooLarge')
+  return null
+}
+
+/**
+ * مسار التخزين من رابط عام خاص بنا (bucket ‏teacher-content) — null
+ * لو الرابط خارجي فلا يُحذف من التخزين شيء ليس لنا أبداً.
+ */
+export function bookFileStoragePath(url: string | null | undefined): string | null {
+  if (!url) return null
+  const marker = `/storage/v1/object/public/${CONTENT_BUCKET}/`
+  const idx = url.indexOf(marker)
+  if (idx < 0) return null
+  const path = url.slice(idx + marker.length).split(/[?#]/)[0]
+  if (!path) return null
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return null
+  }
+}
+
+/** هل الرابط ملف PDF (مرفوع عندنا أو رابط خارجي آخره .pdf)؟ — لشارة العرض */
+export function isPdfContentUrl(url: string | null | undefined): boolean {
+  if (!url) return false
+  if (bookFileStoragePath(url)) return true
+  return url.split(/[?#]/)[0].toLowerCase().endsWith('.pdf')
+}
+
+/** رفع ملف كتاب PDF إلى التخزين — يعيد الرابط العام الجاهز للحفظ في external_url */
+export async function uploadBookPdf(teacherId: string, file: File): Promise<string> {
+  const invalid = validateBookPdfFile(file)
+  if (invalid) throw new Error(invalid)
+  const unique = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  const path = `${teacherId}/books/${unique}.pdf`
+  const supa = db()
+  const { error } = await supa.storage
+    .from(CONTENT_BUCKET)
+    .upload(path, file, { contentType: 'application/pdf', upsert: false })
+  if (error) throw new Error(t('profile.errPdfUploadFailed'))
+  const { data } = supa.storage.from(CONTENT_BUCKET).getPublicUrl(path)
+  return data.publicUrl
+}
+
+/** حذف ملف كتاب مرفوع عندنا من التخزين (أفضل جهد — الروابط الخارجية لا تُمس) */
+export async function removeUploadedBookFile(url: string | null | undefined): Promise<void> {
+  const path = bookFileStoragePath(url)
+  if (!path) return
+  await db().storage.from(CONTENT_BUCKET).remove([path]).then(
+    () => {},
+    () => {},
+  )
+}
+
 /** هل السلاج محجوز لمدرّس آخر؟ (فحص ودود قبل الحفظ — القيد هو الحاكم) */
 export async function isSlugTakenByOther(
   teacherId: string,
@@ -609,6 +679,13 @@ export async function updateContent(
   id: string,
   input: ContentInput & { isPublished: boolean },
 ): Promise<void> {
+  // ملف كتاب مرفوع عندنا واستُبدل برابط تاني: نظّف القديم أفضل جهد
+  // بعد نجاح التحديث حتى لا تتراكم يتامى في مجلد المدرّس (0105).
+  const { data: oldRow } = await db()
+    .from('teacher_profile_content')
+    .select('external_url')
+    .eq('id', id)
+    .maybeSingle()
   const { error } = await db()
     .from('teacher_profile_content')
     .update({
@@ -622,14 +699,22 @@ export async function updateContent(
     })
     .eq('id', id)
   if (error) throw error
+  const oldUrl = (oldRow as { external_url: string | null } | null)?.external_url ?? null
+  const newUrl = input.kind === 'article' ? null : input.externalUrl
+  if (oldUrl && oldUrl !== newUrl) await removeUploadedBookFile(oldUrl)
 }
 
 export async function deleteContent(id: string): Promise<void> {
-  const { error } = await db()
+  // ملف كتاب مرفوع عندنا يموت مع عنصره (أفضل جهد — 0105).
+  const { data: oldRow } = await db()
     .from('teacher_profile_content')
-    .delete()
+    .select('external_url')
     .eq('id', id)
+    .maybeSingle()
+  const { error } = await db().from('teacher_profile_content').delete().eq('id', id)
   if (error) throw error
+  const oldUrl = (oldRow as { external_url: string | null } | null)?.external_url ?? null
+  if (oldUrl) await removeUploadedBookFile(oldUrl)
 }
 
 export async function fetchMyRatings(
