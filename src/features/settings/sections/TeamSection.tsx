@@ -57,6 +57,8 @@ export function TeamSection({
   handleEmailInvite,
   invite,
   inviteResolving,
+  addMethod,
+  setAddMethod,
   inviteByEmail,
   cancelInvite,
   removeMember,
@@ -89,8 +91,11 @@ export function TeamSection({
   handleInvite: (e: FormEvent) => void
   handleEmailInvite: (e: FormEvent) => void
   invite: ReturnType<typeof useInviteAssistant>
-  /** حلّ اسم المستخدم لحسابه جارٍ (0104) — الزر معطّل أثناء الحلّ كمان */
+  /** حلّ اسم المستخدم/رقم التليفون لحسابه جارٍ (0104/0109) — الزر معطّل أثناء الحلّ كمان */
   inviteResolving: boolean
+  /** طريقة إضافة العضو الموجود (بند المالك 24): يوزرنيم أو تليفون */
+  addMethod: 'handle' | 'phone'
+  setAddMethod: Dispatch<SetStateAction<'handle' | 'phone'>>
   inviteByEmail: ReturnType<typeof useInviteAssistantByEmail>
   cancelInvite: ReturnType<typeof useCancelTeamInvite>
   removeMember: ReturnType<typeof useRemoveTeamMember>
@@ -243,10 +248,44 @@ export function TeamSection({
           <span className="font-bold text-[15px]">{t('settings.addByIdTitle')}</span>
         </div>
       <form noValidate onSubmit={handleInvite}>
-        <Field label={t('settings.assistantIdLabel')}>
+        {/* مبدّل طريقة الإضافة (بند المالك 24): يوزرنيم أو رقم تليفون —
+            الحلّ داخلي في الحالتين والـUUID لا يظهر أبداً */}
+        <div className="flex gap-1 bg-soft rounded-full p-1 mb-3" role="tablist" aria-label={t('settings.addByIdTitle')}>
+          {(
+            [
+              { key: 'handle', label: t('settings.addMethodHandle') },
+              { key: 'phone', label: t('settings.addMethodPhone') },
+            ] as { key: 'handle' | 'phone'; label: string }[]
+          ).map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              role="tab"
+              aria-selected={addMethod === m.key}
+              onClick={() => setAddMethod(m.key)}
+              className={`flex-1 rounded-full min-h-[40px] text-[13.5px] font-bold border-0 cursor-pointer ${
+                addMethod === m.key ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <Field
+          label={
+            addMethod === 'phone'
+              ? t('settings.assistantPhoneLabel')
+              : t('settings.assistantIdLabel')
+          }
+        >
           <TextInput
             dir="ltr"
-            placeholder={t('settings.assistantHandlePlaceholder')}
+            type={addMethod === 'phone' ? 'tel' : 'text'}
+            placeholder={
+              addMethod === 'phone'
+                ? t('settings.assistantPhonePlaceholder')
+                : t('settings.assistantHandlePlaceholder')
+            }
             value={assistantId}
             onChange={(e) => setAssistantId(e.target.value)}
             required
