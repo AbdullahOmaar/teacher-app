@@ -28,4 +28,26 @@ abstract class SettingsRepository {
     required String password,
     required String confirmationEmail,
   });
+
+  /// رفع/استبدال شعار الهوية — عقود v3.10 §9-12 (`apiBrandLogo.ts`
+  /// حرفيًا): التحقق من الصيغة (JPG/PNG/WebP) والحجم (≤ 2MB) قبل
+  /// الرفع، والمسار دائمًا `<teacherId>/logo.<ext>` في bucket
+  /// `brand-logos` بـ upsert، ثم تحديث `brand_logo_path`، وحذف
+  /// الملف القديم best-effort عند اختلاف المسار. يعيد المسار الجديد.
+  /// أخطاء التحقق/الرفع بـ AppError ومفاتيح `settings_settings_api_logo_*`.
+  Future<String> uploadBrandLogo(
+    String teacherId, {
+    required List<int> bytes,
+    required String contentType,
+  });
+
+  /// حذف الشعار نهائيًا — `removeBrandLogo` في الويب حرفيًا:
+  /// تصفير `brand_logo_path` ثم حذف الملف best-effort، والسقوط
+  /// للشعار الافتراضي في العرض.
+  Future<void> removeBrandLogo(String teacherId);
+
+  /// كتابة ظهور الماسكوت وحده — `updateMascotVisibility` في الويب
+  /// حرفيًا: upsert جزئي بعمود `show_mascot` فقط (مهاجرة 0028).
+  /// `mascot_accessory` موقوف بلا واجهة (v3.10) — لا يُكتب هنا.
+  Future<void> updateMascotVisibility(String teacherId, {required bool visible});
 }

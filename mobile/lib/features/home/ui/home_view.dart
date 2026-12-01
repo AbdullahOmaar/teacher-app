@@ -11,6 +11,7 @@ import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/session_card.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/home/ui/home_view_model.dart';
+import 'package:mister/features/home/ui/pending_proofs_card.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// 4-1 الرئيسية + «ابدأ هنا» — View نحيفة على UiState<HomeData>.
@@ -90,7 +91,12 @@ class _HomeBody extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
+        // F3-T15 — بطاقة الإثباتات المعلّقة (مرآة `PendingProofsCard`
+        // في الويب): للمالك فقط وعند وجود معلّقات فقط، وتقود لقسم
+        // المراجعة داخل صفحة الفواتير.
+        const PendingProofsCard(),
+        const SizedBox(height: 4),
         PageToolBar(title: l10n.home_today_title),
         const SizedBox(height: 8),
         if (summary.sessionsToday.isEmpty)
@@ -143,6 +149,20 @@ class _HomeBody extends StatelessWidget {
                 onTap: () => context.push('/activity'),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        // F3-T15 — قسم «المالية»: مدخل الفواتير (وفيها مراجعة
+        // الإثباتات والطباعة) — لا تبويب خامس (قاعدة المالك).
+        PageToolBar(title: l10n.home_finance_title),
+        const SizedBox(height: 8),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: AppListRow(
+            leading: const Icon(Icons.receipt_long_outlined),
+            title: l10n.shell_title_invoices,
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () => context.push('/invoices'),
           ),
         ),
       ],

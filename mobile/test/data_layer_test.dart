@@ -326,13 +326,19 @@ class FakeSupabaseService implements SupabaseService {
     String bucket,
     String path,
     List<int> bytes,
-    String contentType,
-  ) async {
+    String contentType, {
+    bool upsert = false,
+  }) async {
     _maybeThrow();
     final uploadError = uploadErrorToThrow;
     if (uploadError != null) throw uploadError;
     lastUpload =
         (bucket: bucket, path: path, bytes: bytes, contentType: contentType);
+  }
+
+  @override
+  Future<void> removeStorageFiles(String bucket, List<String> paths) async {
+    _maybeThrow();
   }
 }
 

@@ -22,6 +22,7 @@ import 'package:mister/features/enrol/data/fake_enrol_repository.dart';
 import 'package:mister/features/feedback/data/fake_teacher_feedback_repository.dart';
 import 'package:mister/features/new_features/data/fake_new_features_service.dart';
 import 'package:mister/features/notifications/data/fake_notifications_repository.dart';
+import 'package:mister/features/finance/data/fake_proof_extract_service.dart';
 import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/features/grades/data/fake_grades_repository.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
@@ -93,6 +94,10 @@ Future<void> bootstrap(AppFlavor flavor) async {
           // F2-T4 — الإعدادات الكاملة وحذف الحساب بنفس واجهة عقد v2.0.
           settingsRepositoryProvider
               .overrideWithValue(FakeSettingsRepository()),
+          // F3-T15 — استخراج الإثباتات بواجهة العقد نفسها؛ الافتراضي
+          // هو الحالة الحية الصادقة (الدالة غير منشورة ⇒ unavailable).
+          proofExtractServiceProvider
+              .overrideWithValue(FakeProofExtractService()),
           portalAuthServiceProvider
               .overrideWithValue(FakePortalAuthService()),
           portalRepositoryProvider.overrideWithValue(FakePortalRepository()),

@@ -54,6 +54,15 @@ String formatFullDate(AppLocalizations l10n, DateTime date) {
       '${monthName(l10n, date.month)} ${date.year}';
 }
 
+/// تسمية فترة شهرية: «نوفمبر 2026» من 'YYYY-MM-DD' — `periodLabel`
+/// في الويب حرفيًا (اسم الشهر + السنة، أرقام لاتينية).
+String periodLabel(AppLocalizations l10n, String periodMonth) {
+  final parts = periodMonth.split('-');
+  final year = parts.isNotEmpty ? parts[0] : '';
+  final month = parts.length > 1 ? int.tryParse(parts[1]) ?? 1 : 1;
+  return '${monthName(l10n, month)} $year';
+}
+
 /// مبلغ بلا كسور إن كان صحيحًا (400.0 → "400"، و400.5 → "400.5").
 String formatAmount(double value) {
   if (value == value.truncateToDouble()) return value.toInt().toString();

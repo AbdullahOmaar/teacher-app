@@ -361,14 +361,24 @@ class SupabaseServiceImpl implements SupabaseService {
     String bucket,
     String path,
     List<int> bytes,
-    String contentType,
-  ) async {
+    String contentType, {
+    bool upsert = false,
+  }) async {
     try {
       await client.storage.from(bucket).uploadBinary(
             path,
             Uint8List.fromList(bytes),
-            fileOptions: FileOptions(contentType: contentType, upsert: false),
+            fileOptions: FileOptions(contentType: contentType, upsert: upsert),
           );
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> removeStorageFiles(String bucket, List<String> paths) async {
+    try {
+      await client.storage.from(bucket).remove(paths);
     } catch (e) {
       throw mapSupabaseError(e);
     }

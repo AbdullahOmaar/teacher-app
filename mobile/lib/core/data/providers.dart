@@ -26,6 +26,8 @@ import 'package:mister/features/finance/data/invoices_repository_impl.dart';
 import 'package:mister/features/finance/data/money_repository.dart';
 import 'package:mister/features/finance/data/money_repository_impl.dart';
 import 'package:mister/features/finance/data/payment_proofs_repository.dart';
+import 'package:mister/features/finance/data/proof_extract_service.dart';
+import 'package:mister/features/finance/printing/document_print_service.dart';
 import 'package:mister/features/finance/data/payment_proofs_repository_impl.dart';
 import 'package:mister/features/groups/data/groups_repository.dart';
 import 'package:mister/features/groups/data/groups_repository_impl.dart';
@@ -64,7 +66,9 @@ import 'package:mister/features/new_features/data/new_features_service.dart';
 import 'package:mister/features/new_features/data/new_features_service_impl.dart';
 import 'package:mister/features/platform_admin/data/platform_admin_repository.dart';
 import 'package:mister/features/platform_admin/data/platform_admin_repository_impl.dart';
+import 'package:mister/features/settings/data/logo_image_picker.dart';
 import 'package:mister/features/settings/data/settings_repository.dart';
+import 'package:mister/features/settings/data/settings_repository_impl.dart';
 import 'package:mister/features/support/data/support_repository.dart';
 import 'package:mister/features/support/data/support_repository_impl.dart';
 import 'package:mister/features/team/data/team_repository.dart';
@@ -112,6 +116,18 @@ final paymentProofsRepositoryProvider = Provider<PaymentProofsRepository>(
 
 final moneyRepositoryProvider = Provider<MoneyRepository>(
   (ref) => MoneyRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// F3-T15 — استخراج إثباتات الدفع (عقود v3.10 §9-12): خدمة دالة
+/// الحافة `receipt-extract` — لا ترمي أبدًا، والحالة الحية اليوم
+/// `unavailable` مصممة (الدالة غير منشورة على المنصة).
+final proofExtractServiceProvider = Provider<ProofExtractService>(
+  (ref) => ProofExtractServiceImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// F3-T15 — طباعة المستندات عبر طباعة النظام (بلا سحابة).
+final documentPrintServiceProvider = Provider<DocumentPrintService>(
+  (ref) => const DocumentPrintServiceImpl(),
 );
 
 /// مصادقة البوابات (F2-T5a — RPC منفصلة عن GoTrue).
@@ -254,12 +270,21 @@ final assistantServiceProvider = Provider<AssistantService>(
   (ref) => AssistantServiceImpl(ref.watch(supabaseServiceProvider)),
 );
 
-/// F2-T4 — الإعدادات الكاملة وحذف الحساب (عقود v2.0 §8-4): التنفيذ
-/// الحقيقي عند طبقة البيانات لاحقًا؛ يُحقن هنا (override) كما في
-/// appDatabaseProvider — وفي وضع USE_FAKE_DATA تستبدله main
+/// F2-T4 — الإعدادات الكاملة وحذف الحساب (عقود v2.0 §8-4).
+/// F3-T15: التنفيذ الحقيقي وصل (`SettingsRepositoryImpl` — مرآة
+/// apiSettings/apiBrandLogo/deleteAccount في الويب) فصار المزوّد
+/// يبنيه مباشرة كبقية الريبو؛ وفي وضع USE_FAKE_DATA تستبدله main
 /// بالتنفيذ الوهمي.
 final settingsRepositoryProvider = Provider<SettingsRepository>(
-  (ref) => throw UnimplementedError('SettingsRepository تُحقن في main'),
+  (ref) => SettingsRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    ref.watch(authGatewayProvider),
+  ),
+);
+
+/// F3-T15 — منتقي صورة شعار الهوية (image_picker خلف واجهة ضيقة).
+final logoImagePickerProvider = Provider<LogoImagePicker>(
+  (ref) => DeviceLogoImagePicker(),
 );
 
 /// F3-T3 — النسخ الاحتياطي والاستيراد (عقود v3.2 §9-2 — خط أ):

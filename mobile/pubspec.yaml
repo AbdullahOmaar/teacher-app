@@ -30,6 +30,13 @@ dependencies:
   url_launcher: ^6.3.3
   share_plus: ^12.0.2
   file_picker: ^11.0.3
+  # F3-T15 — طباعة النظام (فاتورة/إيصال): `printing` يعرض حوار طباعة
+  # النظام ويبني PDF من صورة المستند الملتقطة، و`pdf` حزمة بناء
+  # المستند المرافقة له. بلا أي مكتبة طباعة سحابية (عقود v3.10 §9-12).
+  printing: ^5.14.2
+  pdf: ^3.11.3
+  # F3-T15 — اختيار صورة شعار الهوية من الجهاز (رفع اللوجو — §9-12).
+  image_picker: ^1.2.1
   device_info_plus: ^12.4.0
   http: ^1.6.0
   # F3-T8 — تفضيل جهاز «ما الجديد» (عقود §9-5): معرّفات مشاهَدة
@@ -54,6 +61,23 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  # F3-T15 — أوضاع دُفّي الاثنا عشر لمعرض المعاينة (قراءة فقط) في
+  # بطاقة التميمة بالإعدادات — نفس ملفات الويب `src/assets/mascot`
+  # حرفيًا (webp ثابتة؛ أوضاع Lottie المتحركة لا تُنقل — لا مشغّل
+  # Lottie في الموبايل).
+  assets:
+    - assets/mascot/welcome.webp
+    - assets/mascot/celebrate.webp
+    - assets/mascot/attendance.webp
+    - assets/mascot/empty.webp
+    - assets/mascot/alert.webp
+    - assets/mascot/success.webp
+    - assets/mascot/thinking.webp
+    - assets/mascot/oops.webp
+    - assets/mascot/inspector.webp
+    - assets/mascot/writing.webp
+    - assets/mascot/explaining.webp
+    - assets/mascot/star.webp
   # الخطوط (F1-T3 — الخط ب): IBM Plex Sans Arabic ‏400–700 مضمّنة محليًا
   # من مستودع google/fonts الرسمي (رخصة OFL في assets/fonts/OFL.txt).
   # وزن 800 غير موجود كملف (الويب يشتقّه تركيبيًا) — لا يُدَّعى هنا.
