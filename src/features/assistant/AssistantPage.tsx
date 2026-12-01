@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { TextInput } from '../../components/ui/form'
 import { LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
+import { useKeyboardBottomInset } from '../../hooks/useKeyboardBottomInset'
 import { formatDateTimeAr, formatMoney, formatTime12 } from '../../lib/format'
 import { INVALIDATION_SETS, invalidatePrefixes } from '../../lib/invalidate'
 import { t, type I18nKey } from '../../i18n'
@@ -457,6 +458,10 @@ export function AssistantPage() {
   const stopRequestedRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const pinnedOnceRef = useRef(false)
+  // ارتفاع لوحة المفاتيح حين تكون مفتوحة (0 حين تُغلق): الملّحن
+  // اللاصق يُحسَب ضد نافذة التخطيط لا المرئية، فبلا هذا التعويض
+  // يتحرك مع اللوحة بدل أن يجلس على حافتها (انظر الخطاف).
+  const keyboardInset = useKeyboardBottomInset()
 
   const nextId = () => ++idRef.current
   const push = (msg: ChatMessage) => setMessages((prev) => [...prev, msg])
@@ -922,10 +927,13 @@ export function AssistantPage() {
         {/* شريط إدخال لاصق أسفل المحادثة (3A-949): صندوق الكتابة في
             بطاقة إدخال واحدة تطفو فوق شريط التبويبات على الموبايل
             (نفس إزاحة SummaryBar) وتلتصق بأسفل الشاشة على الديسكتوب
-            بينما تمرّ الرسائل فوقها. */}
+            بينما تمرّ الرسائل فوقها. وحين تفتح لوحة المفاتيح على
+            الموبايل يجلس على حافتها العليا بالضبط (keyboardInset)
+            بدل إزاحة الشريط — فلا يتحرك أثناء الكتابة. */}
         {chatReady && (
           <div
             data-testid="assistant-composer"
+            style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
             className="sticky bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-4 z-10 flex flex-col gap-2 bg-bg pt-1"
           >
             <div className="bg-card border border-border shadow-raised rounded-2xl p-2">
