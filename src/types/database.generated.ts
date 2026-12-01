@@ -501,6 +501,7 @@ export type Database = {
         Row: {
           teacher_id: string
           token_hash: string
+          token_plain: string | null
           enabled: boolean
           last_used_at: string | null
           created_at: string
@@ -509,6 +510,7 @@ export type Database = {
         Insert: {
           teacher_id: string
           token_hash: string
+          token_plain?: string | null
           enabled?: boolean
           last_used_at?: string | null
           created_at?: string
@@ -517,6 +519,7 @@ export type Database = {
         Update: {
           teacher_id?: string
           token_hash?: string
+          token_plain?: string | null
           enabled?: boolean
           last_used_at?: string | null
           created_at?: string

@@ -8,7 +8,7 @@ import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { copyText } from '../../lib/clipboard'
 import { t } from '../../i18n'
 import { useTeacherSettings } from '../settings/hooks'
-import { buildCentreLink, enrolShareWaUrl } from './api'
+import { buildCentreLink, buildEnrolLink, enrolShareWaUrl } from './api'
 import {
   useEnrolmentLink,
   useGenerateEnrolmentLink,
@@ -20,10 +20,13 @@ import {
  * ‏0019). رابط عام واحد للسنتر النشط بهويته البيضاء يملأه ولي الأمر
  * فتهبط طلباته في قوائم انتظار المجموعات بمصدر «صفحة الحجز».
  *
- * القاعدة تخزن هاش الرمز فقط، فالرابط الكامل بالرمز الخام يظهر هنا عند
- * الإنشاء/التجديد فقط ولا يمكن استرجاعه بعدها — من فقده يجدد الرابط
- * (التجديد يبطل القديم فوراً). الإدارة للمالك فقط (سياسة enrolment_links
- * مالك فقط)، والبطاقة نفسها لا تظهر إلا في مساحة مالك.
+ * القاعدة تخزن بصمة الرمز للتحقق العام، والرمز الخام محفوظ من
+ * 0111 في ‏token_plain لاسترجاع المالك وحده (الجدول بسياسات مالك
+ * فقط) — فالرابط ظاهر هنا دائماً وقابل للنسخ والمشاركة في أي وقت
+ * (بند المالك 27)، والتجديد اختيار يبطل القديم فوراً مش وسيلة
+ * الاسترجاع الوحيدة. الصفوف الأقدم من 0111 (بلا رمز محفوظ) تعرض
+ * حالة مصممة تدعو لتجديد واحد وبعدها يظهر الرابط دائماً.
+ * الإدارة للمالك فقط، والبطاقة نفسها لا تظهر إلا في مساحة مالك.
  */
 export function EnrolLinkCard() {
   const teacher = useCurrentTeacher()
@@ -36,19 +39,26 @@ export function EnrolLinkCard() {
   const generate = useGenerateEnrolmentLink(teacherId ?? '')
   const setEnabled = useSetEnrolmentEnabled(teacherId ?? '')
 
-  /** الرابط الكامل بالرمز الخام — موجود فقط بعد إنشاء/تجديد في هذه الجلسة */
+  /** الرابط الكامل بالرمز الخام — بعد إنشاء/تجديد في هذه الجلسة */
   const [rawLink, setRawLink] = useState<string | null>(null)
   const [confirmRegen, setConfirmRegen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [copiedCentre, setCopiedCentre] = useState(false)
 
-  /** رابط صفحة السنتر العامة مشتق من رابط الحجز الخام (نفس الرمز) */
-  const centreLink = rawLink ? buildCentreLink(rawLink) : null
-
   if (!isOwner || !teacherId) return null
 
   const link = linkQ.data ?? null
+  /**
+   * الرابط المعروض دائماً (بند المالك 27): رابط الجلسة لو لسه
+   * متولّد، وإلا المسترجع من ‏token_plain المحفوظ للمالك (0111).
+   * صفوف ما قبل 0111 بلا رمز محفوظ ⇒ null ⇒ الحالة المصممة تحت.
+   */
+  const shownLink =
+    rawLink ??
+    (link?.token_plain ? buildEnrolLink(window.location.origin, link.token_plain) : null)
+  /** رابط صفحة السنتر العامة مشتق من رابط الحجز الخام (نفس الرمز) */
+  const centreLink = shownLink ? buildCentreLink(shownLink) : null
   const centreName =
     settingsQ.data?.brand_name?.trim() ||
     (teacher.status === 'ready' ? (teacher.teacher?.display_name ?? null) : null)
@@ -66,8 +76,8 @@ export function EnrolLinkCard() {
   }
 
   const copyLink = async () => {
-    if (!rawLink) return
-    if (await copyText(rawLink)) {
+    if (!shownLink) return
+    if (await copyText(shownLink)) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } else {
@@ -141,13 +151,13 @@ export function EnrolLinkCard() {
             </label>
           </div>
 
-          {rawLink ? (
+          {shownLink ? (
             <>
               <div
                 className="border border-border rounded-xl px-3 py-2.5 mb-2 text-[13.5px] break-all bg-soft"
                 dir="ltr"
               >
-                {rawLink}
+                {shownLink}
               </div>
               <div className="flex gap-2 flex-wrap mb-3">
                 <Button variant="soft" onClick={() => void copyLink()}>
@@ -155,7 +165,7 @@ export function EnrolLinkCard() {
                   {copied ? t('enrol.cardCopied') : t('enrol.cardCopyLink')}
                 </Button>
                 <a
-                  href={enrolShareWaUrl(rawLink, centreName)}
+                  href={enrolShareWaUrl(shownLink, centreName)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-[48px] text-[15px] font-semibold bg-soft text-primary hover:opacity-90"

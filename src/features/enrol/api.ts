@@ -13,10 +13,13 @@ import { generateRawToken, sha256Hex } from '../portal/api'
 // الطلبات تهبط في group_waitlist بمصدر 'booking_page' وتظهر في واجهة
 // مجموعة الطلب بقبول/حذف كسائر طلبات الانتظار.
 //
-// نموذج الرابط: جدول enrolment_links يخزن SHA-256 hash فقط (نمط جداول
-// توكنات البوابات/الامتحانات)، صف واحد لكل سنتر، بلا انتهاء زمني —
-// التحكم بمفتاح التفعيل وبالتجديد الذي يستبدل الهاش فيبطل القديم فوراً.
-// الرمز الخام يظهر للمدرس عند التوليد/التجديد فقط ولا يُحفظ في العميل.
+// نموذج الرابط: التحقق العام بـSHA-256 hash فقط (نمط جداول توكنات
+// البوابات/الامتحانات)، صف واحد لكل سنتر، بلا انتهاء زمني — التحكم
+// بمفتاح التفعيل وبالتجديد الذي يستبدل الهاش فيبطل القديم فوراً.
+// ومن 0111 (بند المالك 27) الرمز الخام محفوظ كمان في token_plain
+// لاسترجاع المالك وحده من الإعدادات في أي وقت (الجدول بسياسات
+// مالك فقط) — الرابط عنوان مشاركة عام بالتصميم، والبوابات الحساسة
+// بتفضل بصمة فقط.
 //
 // جهة العامة (بلا جلسة — anon key + دالتا RPC فقط):
 // enrolment_page_by_token تعيد الهوية البيضاء والمجموعات النشطة فقط
@@ -25,7 +28,7 @@ import { generateRawToken, sha256Hex } from '../portal/api'
 // honeypot) — لا وصول مباشر لأي جدول من anon إطلاقاً.
 // ===========================================================================
 
-const LINK_COLS = 'teacher_id, enabled, last_used_at, created_at, updated_at'
+const LINK_COLS = 'teacher_id, token_plain, enabled, last_used_at, created_at, updated_at'
 
 /** رابط الحجز العام: /book?t=<rawToken> — السنتر يُعرَف بالتوكن وحده */
 export function buildEnrolLink(origin: string, rawToken: string): string {
@@ -65,9 +68,12 @@ export async function fetchEnrolmentLink(teacherId: string): Promise<EnrolmentLi
 }
 
 /**
- * توليد رابط الحجز أو تجديده: رمز عشوائي جديد في العميل → هاشه فقط
- * يُخزَّن (upsert على صف السنتر)، فأي رابط قديم يبطل في اللحظة نفسها.
- * يعيد الرابط الكامل بالرمز الخام — يُعرض للمدرس الآن ولا يُحفظ.
+ * توليد رابط الحجز أو تجديده: رمز عشوائي جديد في العميل → هاشه
+ * للتحقق العام + الرمز الخام في ‏token_plain لاسترجاع المالك فقط
+ * (0111 — بند المالك 27: الرابط يبقى ظاهراً وقابلاً للنسخ/المشاركة
+ * في أي وقت من الإعدادات؛ الجدول بسياسات مالك فقط فالخام لا يقرأه
+ * غير المالك). التجديد يستبدل الاثنين فأي رابط قديم يبطل فوراً.
+ * يعيد الرابط الكامل بالرمز الخام.
  */
 export async function generateEnrolmentLink(teacherId: string): Promise<string> {
   const rawToken = generateRawToken()
@@ -78,6 +84,7 @@ export async function generateEnrolmentLink(teacherId: string): Promise<string> 
       {
         teacher_id: teacherId,
         token_hash: tokenHash,
+        token_plain: rawToken,
         enabled: true,
         updated_at: new Date().toISOString(),
       },
