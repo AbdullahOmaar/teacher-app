@@ -6570,6 +6570,63 @@ def main():
                                 "where app_version = 'authz-0098'")
                 check("0098 fixtures cleaned",
                       left and int(left[0]["c"]) == 0, f"got {left}")
+
+        # ---------- PGOS OWNER UID (0102 — MR-D2) ----------
+        # ⚠️ المهاجرة 0102 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز: التطبيق عند بوابة تجميد فيز 2 + QA
+        # فقط (وهي تُطبَّق على الديمو بعد الدمج للتحقق الحي). القسم يفحص
+        # المنح أولاً: إن كانت الدالة غائبة أو كان anon ما زال يملك EXECUTE
+        # فالمهاجرة لم تُطبَّق بعد فيطبع تخطياً موثقاً (لا فشل)، وبعد التطبيق
+        # يشتغل كاملاً. الغرض: الدالة pgos_owner_uid() — SECURITY DEFINER —
+        # تقرأ UUID مالك اوس من pgos_settings؛ منح anon من مهاجرة اوس
+        # 20261125000006 كان يتيح لأي متصل بلا جلسة الحصول عليه (MR-D2 —
+        # N18: 200 في 1.47ث — قرار مدير #260: anon بس). السحب لا يمس
+        # السياسات (الدالة تُنفَّذ بصلاحيات مالكها داخل سياسات RLS) ولا أي
+        # منادٍ مباشر (لا الـUI ولا المزامنة ولا أي كود يناديها — متحقق).
+        # القسم قراءة فقط: بلا fixtures وبلا كتابة — فلا تنظيف.
+        print("PGOS OWNER UID (0102):")
+        fn0102 = sql(ref, "select to_regprocedure('public.pgos_owner_uid()') as f")
+        if not fn0102 or not fn0102[0].get("f"):
+            print("  SKIP 0102 live section — pgos_owner_uid is absent on this "
+                  "database (the demo is the mixed project; production has no "
+                  "pgos functions)")
+        else:
+            priv0102 = sql(ref, "select has_function_privilege('anon', "
+                                 "'public.pgos_owner_uid()', 'EXECUTE') as anon_exec")
+            if not priv0102 or priv0102[0].get("anon_exec"):
+                print("  SKIP 0102 live section — migration 0102 is written but NOT "
+                      "applied (phase-freeze rule: application deferred to the "
+                      "Phase-2 freeze + QA gate)")
+            else:
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/pgos_owner_uid",
+                            body={})
+                check("0102 anon cannot call pgos_owner_uid",
+                      s in (401, 403, 404)
+                      and "13fb7434-3bcb-4be7-a106-0c4431e799e1" not in str(b),
+                      f"got {s} {str(b)[:120]}")
+                anon_exec0102 = sql(ref, "select has_function_privilege('anon', "
+                                         "'public.pgos_owner_uid()', 'EXECUTE') as v")
+                check("0102 anon has no EXECUTE on pgos_owner_uid",
+                      anon_exec0102 and anon_exec0102[0].get("v") in (False, 0),
+                      f"got {anon_exec0102}")
+                svc_exec0102 = sql(ref, "select has_function_privilege('service_role', "
+                                         "'public.pgos_owner_uid()', 'EXECUTE') as v")
+                check("0102 service_role keeps EXECUTE on pgos_owner_uid",
+                      svc_exec0102 and svc_exec0102[0].get("v") in (True, 1),
+                      f"got {svc_exec0102}")
+                def0102 = sql(ref, "select prosecdef as d from pg_proc "
+                                    "where proname = 'pgos_owner_uid' "
+                                    "and pronamespace = 'public'::regnamespace")
+                check("0102 pgos_owner_uid still exists and is SECURITY DEFINER",
+                      def0102 and def0102[0].get("d") in (True, 1),
+                      f"got {def0102}")
+                pol0102 = sql(ref, "select count(*) as n from pg_policy p "
+                                    "join pg_class c on c.oid = p.polrelid "
+                                    "where pg_get_expr(p.polqual, p.polrelid) "
+                                    "like '%pgos_owner_uid%'")
+                check("0102 owner RLS policies still reference pgos_owner_uid",
+                      pol0102 and int(pol0102[0].get("n") or 0) >= 1,
+                      f"got {pol0102}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
