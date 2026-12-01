@@ -4584,11 +4584,11 @@ def main():
                              "'authz 0074 personal page probe')")
                 sql(ref, "insert into teacher_profiles (teacher_id, slug, "
                          "headline, bio, is_public) values "
-                         f"('{demo_teacher}', 'authz-profile', 'authz headline', "
+                         f"('{demo_teacher}', 'authz_profile', 'authz headline', "
                          "'authz bio', true)")
                 sql(ref, "insert into teacher_profiles (teacher_id, slug, "
                          "is_public) values "
-                         f"('{other_teacher74}', 'authz-hidden', false)")
+                         f"('{other_teacher74}', 'authz_hidden', false)")
                 sql(ref, "insert into teacher_profile_posts (teacher_id, "
                          "title, body, is_published) values "
                          f"('{demo_teacher}', 'authz published post', 'body', true), "
@@ -4620,7 +4620,7 @@ def main():
                 # والمسودّات لا تتسرب
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/public_teacher_profile",
-                            body={"p_slug": "authz-profile"})
+                            body={"p_slug": "authz_profile"})
                 payload74 = json.dumps(b, ensure_ascii=False) \
                     if isinstance(b, dict) else ""
                 check("0074: public+entitled profile is found",
@@ -4639,7 +4639,7 @@ def main():
                 # مخفية (وإن كانت مستحقة) ⇒ نفس found=false، ومجهولة كذلك
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/public_teacher_profile",
-                            body={"p_slug": "authz-hidden"})
+                            body={"p_slug": "authz_hidden"})
                 check("0074: hidden profile reads as not found",
                       s == 200 and isinstance(b, dict)
                       and b.get("found") is False, f"got {s} {str(b)[:80]}")
@@ -4654,7 +4654,7 @@ def main():
                          f"'{demo_teacher}' and key = 'personal_page'")
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/public_teacher_profile",
-                            body={"p_slug": "authz-profile"})
+                            body={"p_slug": "authz_profile"})
                 check("0074: unentitled profile reads as not found",
                       s == 200 and isinstance(b, dict)
                       and b.get("found") is False, f"got {s}")
@@ -4674,13 +4674,13 @@ def main():
                     made_link74 = True
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/enrolment_page_by_profile",
-                            body={"p_slug": "authz-profile"})
+                            body={"p_slug": "authz_profile"})
                 check("0074: booking page opens by profile slug",
                       s == 200 and isinstance(b, dict) and "groups" in b,
                       f"got {s} {str(b)[:120]}")
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/enrolment_page_by_profile",
-                            body={"p_slug": "authz-hidden"})
+                            body={"p_slug": "authz_hidden"})
                 check("0074: booking by a hidden slug is refused",
                       s >= 400, f"got {s}")
 
@@ -4810,7 +4810,7 @@ def main():
                           f"got {s} {str(b)[:120]}")
                     s, b = rest(url, anon, "POST",
                                 "/rest/v1/rpc/public_teacher_profile",
-                                body={"p_slug": "authz-profile"})
+                                body={"p_slug": "authz_profile"})
                     items74 = (b.get("ratings") or {}).get("items") \
                         if isinstance(b, dict) else None
                     check("0074: a hidden rating leaves the public payload",
