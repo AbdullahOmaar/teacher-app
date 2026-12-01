@@ -134,6 +134,9 @@ class MisterApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // F3-T13 — تفعيل ربط دورة حياة Push بالجلسة (الخدمة محكومة بعلم
+    // pushNotifications داخليًا: مطفأ = لا اشتراكات ولا نداءات).
+    ref.watch(pushLifecycleServiceProvider);
     return MaterialApp.router(
       routerConfig: appRouter,
       locale: ref.watch(localeProvider),

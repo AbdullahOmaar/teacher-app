@@ -11,6 +11,7 @@ import 'package:mister/features/backup/data/backup_file_picker.dart';
 import 'package:mister/features/backup/data/backup_repository.dart';
 import 'package:mister/features/backup/data/backup_repository_impl.dart';
 import 'package:mister/features/backup/data/backup_share_service.dart';
+import 'package:mister/features/push/data/push_lifecycle_service.dart';
 import 'package:mister/features/push/data/push_messaging_gateway.dart';
 import 'package:mister/features/push/data/push_token_repository.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart';
@@ -189,8 +190,9 @@ final attendanceRepositoryProvider = Provider<AttendanceRepository>(
   ),
 );
 
-/// F1-T8 — حلقة FCM (مركونة بعلم مركزي حتى خطوة تفعيل المالك).
-/// البوابة نائمة الآن؛ التنفيذ الحقيقي (firebase_messaging) عند التفعيل.
+/// F1-T8/F3-T13 — حلقة FCM (مركونة بعلم مركزي حتى خطوة تفعيل المالك).
+/// البوابة الافتراضية نائمة؛ التنفيذ الحقيقي FirebasePushGateway مبني
+/// (F3-T13) ويُربط هنا بدل النائم عند التفعيل.
 final pushMessagingGatewayProvider = Provider<PushMessagingGateway>(
   (ref) => const DormantPushGateway(),
 );
@@ -201,6 +203,19 @@ final pushTokenRepositoryProvider = Provider<PushTokenRepository>(
     ref.watch(pushMessagingGatewayProvider),
   ),
 );
+
+/// F3-T13 — ربط دورة حياة Push بالجلسة: تسجيل بعد الدخول/الاستئناف،
+/// إلغاء عند الخروج، إعادة تسجيل عند تجديد التوكن. تستهلكه MisterApp.
+/// الخدمة محكومة بالعلم داخليًا (مطفأ = صفر اشتراكات وصفر نداءات)،
+/// والمصانع الكسولة لا تبني سلسلة المصادقة/القاعدة إلا عند التفعيل.
+final pushLifecycleServiceProvider = Provider<PushLifecycleService>((ref) {
+  final service = PushLifecycleService(
+    repository: () => ref.read(pushTokenRepositoryProvider),
+    authStateChanges: () => ref.read(authRepositoryProvider).authStateChanges,
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
 
 /// F2-T2 — التدريس الموسّع (عقود v2.0 §8-2): التنفيذات الحقيقية عند
 /// طبقة البيانات لاحقًا؛ تُحقن هنا (override) كما في appDatabaseProvider —
