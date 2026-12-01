@@ -21,6 +21,7 @@ import {
 import { FeatureGate } from '../../lib/features/FeatureGate'
 import { useTheme } from '../../hooks/useTheme'
 import { useLocale } from '../../hooks/useLocale'
+import { LANGUAGE_SWITCH_VISIBLE } from '../../lib/languageSwitch'
 import { prefetchRoute } from '../../lib/routePrefetch'
 import { safeImageUrl } from '../../lib/imageUrl'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
@@ -221,14 +222,18 @@ export function AppShell({ children }: { children?: ReactNode }) {
                   بنفس استعلام البوابة، وغائب تماماً لغيرهم */}
               <AdminBarButton />
               {/* تبديل اللغة (MR-D65): بجانب تبديل المظهر والحساب —
-                  مكانه الطبيعي في مجموعة الشريط العلوي نفسها */}
-              <button
-                onClick={toggleLanguage}
-                className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0 text-text"
-                aria-label={t('shell.toggleLanguage')}
-              >
-                <Languages size={24} />
-              </button>
+                  مكانه الطبيعي في مجموعة الشريط العلوي نفسها.
+                  قرار مالك 2026-12-01: ظاهر في الديمو/التطوير فقط
+                  ومخفي من بناء الإنتاج (LANGUAGE_SWITCH_VISIBLE) */}
+              {LANGUAGE_SWITCH_VISIBLE && (
+                <button
+                  onClick={toggleLanguage}
+                  className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0 text-text"
+                  aria-label={t('shell.toggleLanguage')}
+                >
+                  <Languages size={24} />
+                </button>
+              )}
               <button
                 onClick={toggle}
                 className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0 text-text"

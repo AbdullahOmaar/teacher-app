@@ -6,6 +6,7 @@ import { Chip, Field, TextArea, TextInput } from '../../../components/ui/form'
 import { ErrorState, LoadingState } from '../../../components/ui/states'
 import type { ThemeMode, useTheme } from '../../../hooks/useTheme'
 import type { Locale } from '../../../hooks/useLocale'
+import { LANGUAGE_SWITCH_VISIBLE } from '../../../lib/languageSwitch'
 import type { TeacherSettingsRow } from '../../../types/database'
 import { DEFAULT_WA_TEMPLATE, RECEIPT_TEMPLATE_KEYS } from '../../invoices/api'
 import { formatDateLabel } from '../../schedule/api'
@@ -172,7 +173,10 @@ export function AppSettingsSection({
           </div>
 
           {/* قسم لغة العرض المستقل (MR-D65): بنية كتلة المظهر نفسها
-              (تسمية + شرائح + تلميح) — اختيار يطبّق فوراً بلا زر حفظ */}
+              (تسمية + شرائح + تلميح) — اختيار يطبّق فوراً بلا زر حفظ.
+              قرار مالك 2026-12-01: القسم ظاهر في الديمو/التطوير فقط
+              ومخفي من بناء الإنتاج (LANGUAGE_SWITCH_VISIBLE) */}
+          {LANGUAGE_SWITCH_VISIBLE && (
           <div className="mb-4">
             <div className="text-[13.5px] text-muted font-semibold mb-2">{t('settings.languageLabel')}</div>
             <div className="flex flex-wrap gap-2">
@@ -187,6 +191,7 @@ export function AppSettingsSection({
               {t('settings.languageHint')}
             </p>
           </div>
+          )}
 
           <div className="text-[13.5px] text-muted mb-3">
             {t('settings.lastExportLabel')}{' '}
