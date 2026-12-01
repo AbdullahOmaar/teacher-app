@@ -45,6 +45,24 @@ class FakeAuthGateway implements AuthGateway {
   Future<void> resetPasswordForEmail(String email) async => resetCalls++;
 
   @override
+  Future<void> signInWithPhoneOtp(String phoneE164) async {}
+
+  @override
+  Future<void> verifyPhoneOtp({
+    required String phoneE164,
+    required String code,
+  }) async {}
+
+  @override
+  Future<void> linkPhone(String phoneE164) async {}
+
+  @override
+  Future<void> confirmPhoneLink({
+    required String phoneE164,
+    required String code,
+  }) async {}
+
+  @override
   Stream<bool> get authStateChanges => Stream.value(signedIn);
 
   @override

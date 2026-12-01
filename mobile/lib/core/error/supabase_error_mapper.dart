@@ -30,6 +30,31 @@ AppError mapSupabaseError(Object error) {
       return const AppError(
           kind: AppErrorKind.auth, arbKey: 'common_session_expired',);
     }
+    // أخطاء مسار الهاتف/OTP (F3-T14 — §9-11-ب): مرآة
+    // translateAuthError في الويب (features/auth/api.ts) بنفس
+    // الترتيب — صيغة الرقم، كود غير صحيح، كود منتهٍ، فشل الإرسال
+    // عبر الـ Hook، رقم غير مربوط بأي حساب.
+    if (msg.contains('invalid phone number') ||
+        msg.contains('phone number format')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_invalid_phone',);
+    }
+    if (msg.contains('expired or is invalid')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_otp_invalid',);
+    }
+    if (msg.contains('token has expired') || msg.contains('otp expired')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_otp_expired',);
+    }
+    if (msg.contains('sending') && msg.contains('sms')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_otp_send_failed',);
+    }
+    if (msg.contains('signups not allowed')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_phone_not_linked',);
+    }
     return const AppError(
         kind: AppErrorKind.auth, arbKey: 'common_unexpected_error',);
   }

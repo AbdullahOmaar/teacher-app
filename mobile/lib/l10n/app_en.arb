@@ -362,6 +362,12 @@
   "auth_err_otp_expired": "The code has expired — request a new one.",
   "auth_err_otp_send_failed": "Could not send the verification code right now — try again shortly, or sign in by email.",
   "auth_err_code_length": "Enter the full code (6 digits).",
+  "auth_err_whatsapp_off": "WhatsApp sign-in is not enabled yet — sign in with your email and password.",
+  "auth_err_wa_recovery_off": "The WhatsApp recovery channel is not enabled yet — continue recovery by email from here.",
+  "auth_err_wa_recovery_rate": "Too many requests in a short time — wait a bit and try again.",
+  "auth_err_wa_recovery_invalid": "The code is incorrect or expired — check it or request a new code.",
+  "auth_err_wa_recovery_send_failed": "Could not send the recovery code now — try again in a bit, or recover by email.",
+  "auth_err_wa_recovery_failed": "Could not complete the recovery now — try again in a bit.",
   "common_loading": "Loading…",
   "common_error_title": "Something went wrong while loading",
   "common_retry": "Retry",
@@ -3795,6 +3801,24 @@
   },
   "@auth_err_code_length": {
     "description": "مصدر الويب: auth.errCodeLength"
+  },
+  "@auth_err_whatsapp_off": {
+    "description": "بوابة العميل F3-T14: FeatureFlags.whatsappOtp مطفأ — الدخول بواتساب مخفي أصلًا في الواجهة، والمفتاح لطبقة البيانات"
+  },
+  "@auth_err_wa_recovery_off": {
+    "description": "مصدر الويب: auth.errWaRecoveryOff"
+  },
+  "@auth_err_wa_recovery_rate": {
+    "description": "مصدر الويب: auth.errWaRecoveryRate"
+  },
+  "@auth_err_wa_recovery_invalid": {
+    "description": "مصدر الويب: auth.errWaRecoveryInvalid"
+  },
+  "@auth_err_wa_recovery_send_failed": {
+    "description": "مصدر الويب: auth.errWaRecoverySendFailed"
+  },
+  "@auth_err_wa_recovery_failed": {
+    "description": "مصدر الويب: auth.errWaRecoveryFailed"
   },
   "@common_loading": {
     "description": "مصدر الويب: common.loading"
