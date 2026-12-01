@@ -139,8 +139,6 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
       'خط طباعة المستندات',
       'تثبيت التطبيق',
       'إشعارات Push',
-      'واتساب — الدخول بالهاتف (اختياري)',
-      'مفتاح مزوّد الذكاء (BYOK)',
       'صفحة الحجز العامة',
       'باقتك الحالية',
       'استيراد طلاب من Excel',
@@ -165,6 +163,11 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
     // «حذف الحساب» انتقل لأسفل الصفحة الشخصية — لا صفّ لأيٍّ منهما هنا
     expect(screen.queryByText('حسابي')).not.toBeInTheDocument()
     expect(screen.queryByText('حذف الحساب')).not.toBeInTheDocument()
+
+    // بندا مالك 2026-12-01 (30/31): واتساب (الدخول بالهاتف) ومفتاح
+    // المزوّد BYOK مخفيان من المدرّس تماماً في v1 (lib/v1Hidden)
+    expect(screen.queryByText('واتساب — الدخول بالهاتف (اختياري)')).not.toBeInTheDocument()
+    expect(screen.queryByText('مفتاح مزوّد الذكاء (BYOK)')).not.toBeInTheDocument()
   })
 
   it('renders NO section content inline and NO expandable element', () => {

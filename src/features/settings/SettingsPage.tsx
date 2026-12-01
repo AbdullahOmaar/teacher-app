@@ -40,6 +40,10 @@ import { EmailConfirmCard } from './EmailConfirmCard'
 import { useTeacherSettings } from './hooks'
 import { useIsPlatformAdmin } from '../platform-admin/hooks'
 import { useFeatureStates } from '../../lib/features/states'
+import {
+  PROVIDER_KEY_SETTINGS_VISIBLE,
+  WHATSAPP_SETTINGS_VISIBLE,
+} from '../../lib/v1Hidden'
 import { PlanBadge } from '../../lib/features/PlanBadge'
 import type { PageFeatureKey } from '../../lib/features/registry'
 import { useFeedbackUnreadCount } from '../feedback/hooks'
@@ -194,8 +198,14 @@ export function SettingsPage() {
         { path: '/settings/push', label: t('settings.pushTitle'), icon: Bell },
         ...(isOwnerWorkspace
           ? [
-              { path: '/settings/whatsapp', label: t('settings.waTitle'), icon: MessageCircle, feature: 'whatsapp_settings' as const },
-              { path: '/settings/assistant-key', label: t('assistant.keyTitle'), icon: KeyRound },
+              // بندا مالك 2026-12-01 (30/31): صفّا واتساب وBYOK
+              // مخفيان من المدرّس في v1 — انظر lib/v1Hidden.
+              ...(WHATSAPP_SETTINGS_VISIBLE
+                ? [{ path: '/settings/whatsapp', label: t('settings.waTitle'), icon: MessageCircle, feature: 'whatsapp_settings' as const }]
+                : []),
+              ...(PROVIDER_KEY_SETTINGS_VISIBLE
+                ? [{ path: '/settings/assistant-key', label: t('assistant.keyTitle'), icon: KeyRound }]
+                : []),
               { path: '/settings/booking-link', label: t('settings.sectionEnrol'), icon: CalendarCheck2, feature: 'booking_page' as const },
               { path: '/settings/plan', label: t('settings.sectionPlan'), icon: Crown },
             ]
