@@ -17,6 +17,11 @@ on:
 permissions:
   contents: read
 
+# تشغيلة واحدة نشطة لكل فرع/PR (قرار مدير 2026-12-02 — تظبيط الخط).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   flutter-check:
     runs-on: ubuntu-latest

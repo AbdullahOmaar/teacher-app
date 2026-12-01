@@ -20,20 +20,70 @@ name: CI
 #   perf-audit + architecture-graph + code-signals +
 #   mail-interception) انتقلت إلى ci-advisory.yml: تجري على main
 #   بعد الدمج وليلياً — تقارير فقط، ولا تحجب أي دمج.
+#
+# تظبيط الخط (طلب المالك «او ظبط» — قرار مدير 2026-12-02):
+# - تشغيلة واحدة نشطة لكل فرع/PR (concurrency + cancel-in-progress).
+# - فلاتر مسارات: PR المستندات فقط لا يشغّل CI الويب أصلاً، ووظيفتا
+#   المتصفح الثقيلتان (e2e-smoke + visual-regression) تجريان فقط
+#   عندما تمسّ التغييرات ملفات التطبيق (وظيفة changes بالأسفل).
+# - الإدخالات العالقة في الطابور يعالجها ci-watchdog.yml تلقائياً.
 on:
   push:
     # تطبيق فلاتر (mobile/) له بوابته المستقلة (flutter-check.yml) —
     # تغيّرات mobile/ وحدها لا تشغّل بيلدات/فحوص الويب.
     paths-ignore:
       - 'mobile/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/flutter-check.yml'
   pull_request:
     paths-ignore:
       - 'mobile/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/flutter-check.yml'
 
 permissions:
   contents: read
 
+# تشغيلة واحدة نشطة لكل فرع/PR: أي تحديث جديد يلغي القديمة تلقائياً
+# (لا تشغيلتين لنفس الرأس أبداً — درس #225).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    # كاشف ملفات التطبيق: يقرّر هل تمسّ تغييرات هذه الدفعة التطبيق
+    # نفسه (src/e2e/public/بناء) — وظيفتا المتصفح الثقيلتان تجريان
+    # عندها فقط. أي غموض (فرع جديد/-diff فارغ) = app=true (الأأمن:
+    # الفحص يجري ولا يُتخطى بالخطأ).
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.detect.outputs.app }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: detect
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="origin/${{ github.base_ref }}...HEAD"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            RANGE="${{ github.event.before }}..${{ github.event.after }}"
+          else
+            RANGE=""
+          fi
+          if [ -z "$RANGE" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          FILES=$(git diff --name-only $RANGE || true)
+          echo "$FILES"
+          if [ -z "$FILES" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if echo "$FILES" | grep -qE '^(src/|e2e/|public/|api/|index\.html|package(-lock)?\.json|vite\.config\.|tsconfig|\.github/workflows/)'; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check-and-test:
     runs-on: ubuntu-latest
     steps:
@@ -88,6 +138,8 @@ jobs:
           semgrep scan --config auto --error --skip-unknown-extensions
 
   e2e-smoke:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     # اختبارات E2E دخانية — بوابة حاجبة (R1 — 3A-311): ستة تدفقات حرجة
     # بـ Puppeteer على بناء معاينة محلي ضد Supabase الحي بحساب الديمو
     # العام (بياناته عامة عمداً بقرار المالك — لا أسرار في الوظيفة).
@@ -114,6 +166,8 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
 
   visual-regression:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     # انحدار بصري معلوماتي (3A-326): سويب لقطات لكل الشاشات من إنتاج
     # الديمو العام ومقارنتها بخط الأساس المعتمد في e2e/visual/baseline
     # (pixelmatch على مكدّس Puppeteer القائم — قرار الأداة وسببه في

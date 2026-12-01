@@ -1,0 +1,43 @@
+name: CI Watchdog
+
+# حارس الطابور (قرار مدير 2026-12-02 — تظبيط خط الفحوصات): إدخالات
+# الطابور العالقة (queued أكثر من 45 دقيقة بلا بدء) كانت تفضل ساعات
+# (#225: ‏2س40د). الحارس يلغيها ويعيد تشغيلها تلقائياً — بحد أقصى
+# محاولتان إضافيتان (attempt < 3) حتى لا ندخل في حلقة لا نهائية.
+# النطاق: بوابتا الحجب فقط (CI + flutter-check) — الاستشارية تقارير
+# وتتعوّض بالتشغيل الليلي/التالي.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel + rerun stuck queued runs (queued >= 45m, attempt < 3)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOW=$(date -u +%s)
+          for WF in ci.yml flutter-check.yml; do
+            gh run list --repo "${{ github.repository }}" --workflow "$WF" --status queued --limit 50 \
+              --json databaseId,createdAt,attempt,headBranch \
+              --jq '.[] | "\(.databaseId) \(.createdAt) \(.attempt) \(.headBranch)"' | \
+            while read -r ID CREATED ATTEMPT BRANCH; do
+              TS=$(date -u -d "$CREATED" +%s)
+              AGE=$(( (NOW - TS) / 60 ))
+              echo "run $ID ($WF/$BRANCH): queued ${AGE}m, attempt $ATTEMPT"
+              if [ "$AGE" -ge 45 ] && [ "$ATTEMPT" -lt 3 ]; then
+                echo "-> stuck: cancel + rerun"
+                gh run cancel "$ID" --repo "${{ github.repository }}" || true
+                sleep 3
+                gh run rerun "$ID" --repo "${{ github.repository }}" || true
+              fi
+            done
+          done
