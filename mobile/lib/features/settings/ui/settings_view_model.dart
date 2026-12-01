@@ -13,6 +13,9 @@ class SettingsFormState {
     this.saving = false,
     this.saveError,
     this.saved = false,
+    this.logoBusy = false,
+    this.noticeKey,
+    this.noticeError = false,
   });
 
   /// الإعدادات المحمّلة من الريبو (أو خطأ تحميل inline).
@@ -27,18 +30,34 @@ class SettingsFormState {
   /// true بعد حفظ ناجح (لتوست التأكيد) — تُصفّر عند بدء حفظ جديد.
   final bool saved;
 
+  /// رفع/حذف الشعار جارٍ (F3-T15 — أزرار الشعار تُعطَّل).
+  final bool logoBusy;
+
+  /// إشعار عابر لعمليات الشعار/الماسكوت (F3-T15): مفتاح ARB يعرضه
+  /// الـView توست مرة واحدة عند تغيّره — نجاحًا أو خطأً
+  /// (`noticeError`). العمليات فورية (لا تنتظر حفظ النموذج) كالويب.
+  final String? noticeKey;
+  final bool noticeError;
+
   SettingsFormState copyWith({
     UiState<TeacherSettings>? settings,
     bool? saving,
     String? saveError,
     bool clearSaveError = false,
     bool? saved,
+    bool? logoBusy,
+    String? noticeKey,
+    bool clearNotice = false,
+    bool? noticeError,
   }) =>
       SettingsFormState(
         settings: settings ?? this.settings,
         saving: saving ?? this.saving,
         saveError: clearSaveError ? null : (saveError ?? this.saveError),
         saved: saved ?? this.saved,
+        logoBusy: logoBusy ?? this.logoBusy,
+        noticeKey: clearNotice ? null : (noticeKey ?? this.noticeKey),
+        noticeError: noticeError ?? this.noticeError,
       );
 }
 
@@ -96,6 +115,98 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
       );
     }
   }
+  /// رفع/استبدال الشعار (F3-T15): اختيار من الجهاز ثم رفع فوري
+  /// عبر الريبو (لا ينتظر حفظ النموذج — سلوك الويب)، ثم إعادة
+  /// تحميل الإعدادات حتى يظهر المسار الجديد. إلغاء الاختيار صامت.
+  Future<void> uploadLogo() async {
+    if (state.logoBusy) return;
+    state = state.copyWith(logoBusy: true, clearNotice: true);
+    try {
+      final picked = await ref.read(logoImagePickerProvider).pick();
+      if (picked == null) {
+        state = state.copyWith(logoBusy: false);
+        return;
+      }
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.uploadBrandLogo(
+        teacherId,
+        bytes: picked.bytes,
+        contentType: picked.contentType ?? '',
+      );
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(
+        logoBusy: false,
+        settings: UiState.data(settings),
+        noticeKey: 'settings_logo_uploaded',
+        noticeError: false,
+      );
+    } on AppError catch (e) {
+      state = state.copyWith(
+        logoBusy: false,
+        noticeKey: e.arbKey,
+        noticeError: true,
+      );
+    } catch (_) {
+      state = state.copyWith(
+        logoBusy: false,
+        noticeKey: AppError.unknown().arbKey,
+        noticeError: true,
+      );
+    }
+  }
+
+  /// حذف الشعار (F3-T15): فوري عبر الريبو ثم إعادة تحميل.
+  Future<void> removeLogo() async {
+    if (state.logoBusy) return;
+    state = state.copyWith(logoBusy: true, clearNotice: true);
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.removeBrandLogo(teacherId);
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(
+        logoBusy: false,
+        settings: UiState.data(settings),
+        noticeKey: 'settings_logo_removed',
+        noticeError: false,
+      );
+    } on AppError catch (e) {
+      state = state.copyWith(
+        logoBusy: false,
+        noticeKey: e.arbKey,
+        noticeError: true,
+      );
+    } catch (_) {
+      state = state.copyWith(
+        logoBusy: false,
+        noticeKey: AppError.unknown().arbKey,
+        noticeError: true,
+      );
+    }
+  }
+
+  /// تبديل ظهور الماسكوت (F3-T15): كتابة جزئية فورية (`show_mascot`
+  /// وحده — مرآة الويب)؛ أي فشل يعرض مفتاح `mascotSaveFailed`
+  /// المصمم كما في الويب حرفيًا. التبديل متفائل في الـView ويُعاد
+  /// تحميل الإعدادات بعده لتصحيح أي انحراف.
+  Future<void> setMascotVisible(bool visible) async {
+    state = state.copyWith(clearNotice: true);
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.updateMascotVisibility(teacherId, visible: visible);
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(settings: UiState.data(settings));
+    } catch (_) {
+      state = state.copyWith(
+        noticeKey: 'settings_mascot_save_failed',
+        noticeError: true,
+      );
+      load();
+    }
+  }
+
   /// حفظ شامل (v2.2): الإعدادات عبر `update` + دخول البوابات عبر
   /// `updatePortalAccess` المنفصلة — ثم إعادة تحميل واحدة.
   Future<void> saveAll(

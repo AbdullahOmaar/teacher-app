@@ -133,14 +133,21 @@ abstract class SupabaseService {
   Future<String> createSignedUrl(
       String bucket, String path, int expiresInSeconds,);
 
-  /// رفع بايتات ملف إلى bucket — بلا upsert (مسار موجود = خطأ يُحتمل
-  /// أن يُتسامح معه المتصل)؛ للإثباتات يولّد الخادم المسار عبر RPC.
+  /// رفع بايتات ملف إلى bucket — بلا upsert افتراضيًا (مسار موجود =
+  /// خطأ يُحتمل أن يُتسامح معه المتصل)؛ للإثباتات يولّد الخادم المسار
+  /// عبر RPC. `upsert: true` لمسار الشعار فقط (عقود v3.10 §9-12:
+  /// استبدال الشعار يكتب فوق نفس المسار `{teacherId}/logo.<ext>`).
   Future<void> uploadBytes(
     String bucket,
     String path,
     List<int> bytes,
-    String contentType,
-  );
+    String contentType, {
+    bool upsert = false,
+  });
+
+  /// حذف ملفات من bucket (تنظيف الشعار القديم/المحذوف — best-effort
+  /// عند المتصل كما في `apiBrandLogo.ts`).
+  Future<void> removeStorageFiles(String bucket, List<String> paths);
 
   /// استدعاء Edge Function بهوية المستدعي (JWT) — مثل
   /// `assistant-chat`. يعيد البيانات + الرمز + كود الخطأ (عند الفشل)؛

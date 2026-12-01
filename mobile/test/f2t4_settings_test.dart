@@ -403,7 +403,9 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
       // نافذة طويلة حتى تُبنى القائمة كلها دفعة واحدة: الـListView
       // كسول، فـfindsOneWidget بعد تمرير جزئي لا يرى النسخة الثانية
       // تحت الطيّ — وده سبب مرور الحاجب من الـCI.
-      tester.view.physicalSize = const Size(375, 5000);
+      // (F3-T15: الشاشة طالت بقسمي خط الطباعة والماسكوت — رُفع
+      // الارتفاع حتى تظل القائمة كلها مبنية دفعة واحدة.)
+      tester.view.physicalSize = const Size(375, 9000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       FakeDatabase.instance.settingsAccountDeleted = false;

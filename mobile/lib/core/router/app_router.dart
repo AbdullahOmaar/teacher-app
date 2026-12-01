@@ -12,6 +12,8 @@ import 'package:mister/features/atrisk/ui/atrisk_view.dart';
 import 'package:mister/features/backup/ui/backup_view.dart';
 import 'package:mister/features/enrol/ui/enrol_view.dart';
 import 'package:mister/features/feedback/ui/feedback_view.dart';
+import 'package:mister/features/finance/ui/invoice_detail_view.dart';
+import 'package:mister/features/finance/ui/invoices_view.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
 import 'package:mister/features/grades/ui/assessment_detail_view.dart';
 import 'package:mister/features/grades/ui/grades_list_view.dart';
@@ -255,6 +257,22 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/profile-page/ratings',
       builder: (context, state) => const ProfileRatingsView(),
+    ),
+    // F3-T15 — الفواتير + تفاصيلها (§9-12): خارج القشرة، والدخول
+    // من قسم «المالية» في الرئيسية وبطاقة الإثباتات المعلّقة
+    // (لا تبويب خامس ولا صفحة «المزيد»). قسم مراجعة الإثباتات
+    // يعيش داخل شاشة الفواتير — موضعه في الويب حرفيًا.
+    GoRoute(
+      path: '/invoices',
+      builder: (context, state) => const InvoicesView(),
+      routes: [
+        GoRoute(
+          path: ':id',
+          builder: (context, state) => InvoiceDetailView(
+            invoiceId: state.pathParameters['id']!,
+          ),
+        ),
+      ],
     ),
     // F3-T12 — شاشة الباقة (§9-10) + شاشة المراكز (§9-9):
     // خارج القشرة، والدخول من الإعدادات (لا تبويب خامس
