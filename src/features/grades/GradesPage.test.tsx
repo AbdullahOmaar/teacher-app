@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GradesPage } from './GradesPage'
 import type { AssessmentListItem } from './api'
 
-// عنوان بطاقة الامتحان سطرين (توجيه مالك 2026-11-30): النوع/الشهر
-// («امتحان نوفمبر») سطر أول، وعنوان الامتحان نفسه سطر ثانٍ تحته،
-// وشارة المتوسط في مكانها الأصلي جنب العنوان.
+// تنظيم بطاقة الامتحان (بند مالك 2026-12-01): سطر أول شهر الامتحان
+// («امتحان نوفمبر») وقصاده شارة النسبة — سطر تانٍ المادة (عنوان
+// الامتحان نفسه) وقصادها الدرجة النهائية — والباقي تحت، والعناوين
+// ما بتتقصّش. (أصل تقسيم العنوان سطرين: توجيه مالك 2026-11-30.)
 const listState = { items: [] as AssessmentListItem[] }
 
 vi.mock('../../hooks/useCurrentTeacher', () => ({
@@ -54,25 +55,35 @@ function renderPage() {
   )
 }
 
-describe('GradesPage — بطاقة الامتحان بعنوان سطرين', () => {
+describe('GradesPage — بطاقة الامتحان بتنظيم بند المالك 2026-12-01', () => {
   afterEach(() => cleanup())
 
-  it('النوع/الشهر سطر أول وعنوان الامتحان سطر ثانٍ — عنصران منفصلان لا سطر واحد', () => {
+  it('الشهر سطر أول والمادة سطر تانٍ — صفّان منفصلان لا كتلة واحدة', () => {
     listState.items = [item({})]
     renderPage()
     const head = screen.getByText('امتحان نوفمبر')
     const rest = screen.getByText('الشغل والطاقة')
     expect(head).not.toBe(rest)
-    expect(rest.parentElement).toBe(head.parentElement)
+    expect(rest.parentElement).not.toBe(head.parentElement)
     expect(screen.queryByText('امتحان نوفمبر — الشغل والطاقة')).toBeNull()
   })
 
-  it('شارة المتوسط في مكانها: نفس صف ترويسة البطاقة جنب كتلة العنوان', () => {
+  it('النسبة قصاد الشهر في سطره، والدرجة النهائية قصاد المادة في سطرها', () => {
     listState.items = [item({})]
     renderPage()
     const head = screen.getByText('امتحان نوفمبر')
     const badge = screen.getByText('متوسط 85%')
-    expect(badge.parentElement).toBe(head.parentElement?.parentElement)
+    expect(badge.parentElement).toBe(head.parentElement)
+    const rest = screen.getByText('الشغل والطاقة')
+    const max = screen.getByText('النهائية 20')
+    expect(max.parentElement).toBe(rest.parentElement)
+  })
+
+  it('سطر البيانات تحت بلا الدرجة النهائية (مكانها السطر التاني)', () => {
+    listState.items = [item({})]
+    renderPage()
+    const meta = screen.getByText(/مجموعة السبت/)
+    expect(meta.textContent).not.toContain('النهائية')
   })
 
   it('بلا فاصل مكتوب: السطر الثاني يبدأ بعد اسم الشهر («امتحان نوفمبر الشامل»)', () => {

@@ -39,29 +39,39 @@ function splitAssessmentTitle(title: string): { head: string; rest: string | nul
 }
 
 function AssessmentCard({ item, index }: { item: AssessmentListItem; index: number }) {
-  // عنوان البطاقة سطرين (توجيه مالك 2026-11-30): النوع/الشهر سطر أول،
-  // وعنوان الامتحان نفسه سطر ثانٍ تحته — وشارة المتوسط مكانها كما هي.
+  // تنظيم البطاقة (بند مالك 2026-12-01 — فوق توجيه 2026-11-30):
+  // سطر أول: شهر الامتحان وقصاده النسبة (شارة المتوسط) — سطر تانٍ:
+  // المادة (عنوان الامتحان نفسه) وقصادها الدرجة (النهائية) — والباقي
+  // (النوع/المجموعة/التاريخ/الأسئلة + الدرجات المسجلة) تحت، زي تنظيم
+  // كروت باقي الشاشات. العناوين ما بتتقصّش أبداً: بتلفّ كاملة في
+  // سطرها (لا truncate ولا line-clamp).
   const title = splitAssessmentTitle(item.title)
   return (
     <Link to={`/assessments/${item.id}`} className="block no-underline text-text lg:h-full">
       <Card className="rise-in lg:h-full lg:mb-0" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="font-bold text-[15px]">{title.head}</div>
-            {title.rest && <div className="font-bold text-[15px]">{title.rest}</div>}
-          </div>
+          <div className="font-bold text-[15px]">{title.head}</div>
           {item.avg_pct != null && (
             <span className="shrink-0 text-[12px] font-bold bg-soft text-primary border border-primary/25 rounded-full px-2 py-0.5">
               {t('grades.cardAvg', { pct: item.avg_pct })}
             </span>
           )}
         </div>
-        <div className="text-muted text-[13.5px] mt-0.5">
+        <div className="flex items-start justify-between gap-2 mt-0.5">
+          {title.rest ? (
+            <div className="font-bold text-[15px]">{title.rest}</div>
+          ) : (
+            <span />
+          )}
+          <span className="shrink-0 text-[13.5px] font-semibold text-muted whitespace-nowrap">
+            {t('grades.cardMax', { max: item.max_score })}
+          </span>
+        </div>
+        <div className="text-muted text-[13.5px] mt-1">
           {t('grades.cardMeta', {
             type: ASSESSMENT_TYPE_LABELS[item.type],
             group: item.group_name,
             date: formatDateLabel(item.assess_date),
-            max: item.max_score,
           })}
           {item.questions_count > 0
             ? t('grades.cardQuestionsSuffix', { count: item.questions_count })
@@ -80,9 +90,10 @@ function AssessmentCard({ item, index }: { item: AssessmentListItem; index: numb
 /**
  * الامتحانات والدرجات (المواصفات §3.10): زر «+ امتحان أو واجب»، رقائق
  * فلترة بالمجموعة (عند وجود أكثر من مجموعة)، وبطاقة لكل تقييم من جدول
- * assessments فعلياً: العنوان سطرين (النوع/الشهر ثم عنوان الامتحان نفسه)،
- * النوع والمجموعة والتاريخ وعدد الأسئلة،
- * متوسط النسب % وعدد الدرجات المسجلة من scores. الأحدث أولاً، والضغط
+ * assessments فعلياً بتنظيم بند المالك 2026-12-01: سطر أول الشهر
+ * وقصاده متوسط النسب %، سطر تانٍ عنوان الامتحان وقصاده الدرجة
+ * النهائية، وتحت النوع والمجموعة والتاريخ وعدد الأسئلة وعدد الدرجات
+ * المسجلة من scores. الأحدث أولاً، والضغط
  * يفتح تفاصيل التقييم (إدخال الدرجات وبنك الأسئلة وورقة الامتحان).
  */
 export function GradesPage() {
