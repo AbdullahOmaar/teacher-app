@@ -309,7 +309,7 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
           coverImageUrl={profile.coverImageUrl}
           avatarUrl={profile.avatarUrl}
           displayName={profile.displayName}
-          planSlug={null}
+          planSlug={profile.planSlug}
           handle={profile.slug}
           headline={profile.headline}
           numbersLine={numbersLine}

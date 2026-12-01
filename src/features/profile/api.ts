@@ -161,6 +161,10 @@ export interface PublicProfile {
   found: true
   displayName: string
   avatarUrl: string | null
+  /** مفتاح باقة المدرّس الحالية (0107) — مصدر شارة/أفاتار دُفّي
+   *  في العرض العام؛ غيابه (حمولة أقدم من المهاجرة) = null =
+   *  سلوك ما قبل البند (أفاتار أحرف وبلا شارة) */
+  planSlug: string | null
   headline: string | null
   bio: string | null
   coverImageUrl: string | null
@@ -281,6 +285,7 @@ export function parsePublicProfile(data: unknown): PublicProfileResult {
     // MR-D52: رابط أفاتار/غلاف غير آمن لا يصل للعرض أبداً — يسقط على null
     // فيتولّى كل موقع عرضٍ البديل المصمّم (أفاتار الأحرف / تدرّج الغلاف).
     avatarUrl: safeImageUrl(asString(teacher.avatar_url)),
+    planSlug: asString(teacher.plan_slug),
     headline: asString(teacher.headline),
     bio: asString(teacher.bio),
     coverImageUrl: safeImageUrl(asString(teacher.cover_image_url)),
