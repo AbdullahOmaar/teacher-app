@@ -233,6 +233,46 @@ def purge_fixture_users(ref):
     print(f"  purged {len(ids)} leftover fixture user(s) from a previous run")
 
 
+def purge_stale_fixtures(ref):
+    """تنظيف وقائي قبل الأساس: حذف بقايا تجهيزات المجموعات والطلاب
+    («authz %» على مدرّس الديمو) من تشغيلة سابقة ماتت قبل بلوغ
+    تنظيفها — نفس فئة بقايا المستخدمين في purge_fixture_users،
+    لكن للمجموعات والطلاب. قرار #266 (ج): تشغيلة 2026-11-30
+    تركت مجموعتي 0088 (d0835db5 / c2b548f5) لأن معرّفيهما لم
+    يُلتقطا (بج list-vs-dict) فتخطّاهما الحذف بالمُعرّف في
+    finally. الحذف هنا — قبل الأساس — ضروري: فحص الأساس صارم
+    (base1 == base0) فحذف صفوف سابقة أثناء التشغيلة كان سيُسقِطه.
+    النطاق: اسم التجهيزة «authz %» على مدرّس الديمو فقط — السويت
+    هو المنشئ الوحيد لمثل هذه الصفوف؛ بيانات الديمو الحقيقية لا
+    تحمل هذه البادئة أبداً. التسجيلات أولاً (FK) ثم الطلاب ثم
+    المجموعات."""
+    demo = sql(ref, "select t.id from teachers t "
+                    "join auth.users u on u.id = t.owner_user_id "
+                    f"where u.email = '{DEMO_EMAIL}'")
+    if not demo:
+        return
+    teacher_id = demo[0]["id"]
+    n = sql(ref, "select (select count(*) from groups "
+                 f"where teacher_id = '{teacher_id}' "
+                 "and name like 'authz %') + (select count(*) from students "
+                 f"where teacher_id = '{teacher_id}' "
+                 "and name like 'authz %') as n")
+    if not n or int(n[0].get("n", 0)) == 0:
+        return
+    sql(ref, "delete from enrollments where group_id in "
+             f"(select id from groups where teacher_id = '{teacher_id}' "
+             "and name like 'authz %')")
+    sql(ref, "delete from enrollments where student_id in "
+             f"(select id from students where teacher_id = '{teacher_id}' "
+             "and name like 'authz %')")
+    sql(ref, "delete from students "
+             f"where teacher_id = '{teacher_id}' and name like 'authz %'")
+    sql(ref, "delete from groups "
+             f"where teacher_id = '{teacher_id}' and name like 'authz %'")
+    print(f"  purged {n[0]['n']} leftover fixture group(s)/student(s) "
+          "from a previous run")
+
+
 def baseline(ref):
     rows = sql(
         ref,
@@ -251,6 +291,7 @@ def main():
         skip("أداة موصل Supabase غير موجودة في هذه البيئة")
     url, anon, ref = load_env()
     purge_fixture_users(ref)
+    purge_stale_fixtures(ref)
     base0 = baseline(ref)
     print(f"authz tests against {ref} — baseline: {base0}")
 
@@ -1966,6 +2007,12 @@ def main():
                   "to the Phase-2 freeze + QA gate — docs/PHASE2-T11-FIRST-RUN.md)")
         else:
             try:
+                # الأساس قبل أي فعل (قرار #266 (ب)): تقارير سابقة الوجود
+                # لمدرّس الديمو تُعدّ ولا تُحذف — الفحص على الدلتا لا على
+                # العدّ المطلق.
+                er_base = sql(ref, "select count(*) as n from error_reports "
+                                   f"where teacher_id = '{demo_teacher}'")
+                er_base_n = int(er_base[0]["n"]) if er_base else 0
                 s, b = rest(url, anon, "POST", "/rest/v1/rpc/report_client_error",
                             body={"p_teacher_id": None,
                                   "p_kind": "unhandled",
@@ -2020,7 +2067,8 @@ def main():
                             jwt=demo_jwt)
                 rows = b if isinstance(b, list) else []
                 check("owner reads exactly his own context's reports",
-                      s == 200 and len(rows) == 1, f"got {s} {str(b)[:120]}")
+                      s == 200 and len(rows) == er_base_n + 1,
+                      f"got {s} {str(b)[:120]} (baseline {er_base_n})")
                 s, b = rest(url, anon, "GET", "/rest/v1/error_reports?select=id",
                             jwt=asst_jwt)
                 check("assistant reads no error reports (owner-only RLS)",
@@ -2111,8 +2159,12 @@ def main():
                                   "details": {}})
                 check("admin writes an audit row under his own id",
                       s in (201, 204), f"got {s} {str(b)[:120]}")
+                # عزل التجهيزة (قرار #266 (ب)): قراءة سجل التدقيق تُصفّى
+                # بأدمن المقطع نفسه — صفوف سابقة الوجود (تجاوزات /
+                # إلغاءات) لا تُحذف ولا تُعدّ على المقطع.
                 s, b = rest(url, anon, "GET",
-                            "/rest/v1/platform_audit_log?select=id,action",
+                            "/rest/v1/platform_audit_log?select=id,action"
+                            f"&admin_user_id=eq.{admin_uid}",
                             jwt=admin_jwt)
                 rows = b if isinstance(b, list) else []
                 check("admin reads the platform audit log",
@@ -2353,6 +2405,14 @@ def main():
             ov_admin_uid = create_user_sql(
                 ref, "authz-ov-admin@teacher-app.test", pw_ov_admin)
             try:
+                # الأساس قبل أي فعل (قرار #266 (ب)): تجاوزات نشطة
+                # سابقة الوجود تُعدّ ولا تُحذف — فحص «الجدول فارغ»
+                # على الدلتا لا على العدّ المطلق.
+                ov_base = sql(ref, "select count(*) as n "
+                                   "from account_overrides "
+                                   "where expires_at is null "
+                                   "or expires_at > now()")
+                ov_base_n = int(ov_base[0]["n"]) if ov_base else 0
                 ov_admin_jwt, _ = sign_in(
                     url, anon, "authz-ov-admin@teacher-app.test", pw_ov_admin)
                 sql(ref, "insert into platform_admins (user_id, note) values "
@@ -2371,8 +2431,14 @@ def main():
                             "/rest/v1/account_overrides?select=id"
                             "&or=(expires_at.is.null,expires_at.gt.now())",
                             jwt=ov_admin_jwt)
-                check("admin reads the overrides table (empty)",
-                      s == 200 and b == [], f"got {s} {str(b)[:80]}")
+                # «فارغ» هنا = لا تجاوزات نشطة جديدة: تجاوز سابقة
+                # الوجود (قرار #266 (ب) — مثالها 2f6cf1c9 في تشغيلة
+                # 2026-11-30) يُعدّ في الأساس ولا يُحذف؛ الفحص على
+                # أن القراءة لم تُضِف صفاً نشطاً بعد.
+                rows = b if isinstance(b, list) else []
+                check("admin reads the overrides table (baseline only)",
+                      s == 200 and len(rows) == ov_base_n,
+                      f"got {s} {str(b)[:120]} (baseline {ov_base_n})")
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/set_account_override",
                             jwt=demo_jwt,
@@ -2409,6 +2475,15 @@ def main():
                             body={"p_teacher_id": demo_teacher})
                 check("another teacher cannot read these entitlements",
                       s >= 400, f"got {s} {str(b)[:120]}")
+                # الأساس قبل الرفض (قرار #266 (ب)): تجاوز خاصية
+                # سابقة الوجود لنفس المفتاح لا يُحذف — الفحص على أن
+                # الرفض لم يزد صفاً (دلتا على المفتاح نفسه).
+                feat_base = sql(ref, "select count(*) as n "
+                                     "from account_overrides "
+                                     f"where teacher_id = '{demo_teacher}' "
+                                     "and kind = 'feature' "
+                                     "and key = 'whatsapp_auto'")
+                feat_base_n = int(feat_base[0]["n"]) if feat_base else 0
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/set_account_override",
                             jwt=ov_admin_jwt,
@@ -2419,11 +2494,15 @@ def main():
                                   "p_reason": "authz bad value"})
                 check("feature override with a non-boolean value is rejected",
                       s >= 400, f"got {s} {str(b)[:120]}")
-                left = sql(ref, "select count(*) as c from account_overrides "
-                                f"where teacher_id = '{demo_teacher}' "
-                                "and kind = 'feature'")
+                feat_after = sql(ref, "select count(*) as n "
+                                      "from account_overrides "
+                                      f"where teacher_id = '{demo_teacher}' "
+                                      "and kind = 'feature' "
+                                      "and key = 'whatsapp_auto'")
                 check("rejected override left no feature row",
-                      left and int(left[0]["c"]) == 0, f"got {left}")
+                      feat_after
+                      and int(feat_after[0]["n"]) == feat_base_n,
+                      f"got {feat_after} (baseline {feat_base_n})")
                 if ov_id:
                     s, b = rest(url, anon, "POST",
                                 "/rest/v1/rpc/revoke_account_override",
@@ -2439,11 +2518,15 @@ def main():
                     check("after revoke the plan limit returns (trial 50)",
                           s == 200 and isinstance(b, dict)
                           and int(b.get("limits", {}).get("max_students", -1)) == 50
-                          and (b.get("overrides_applied") or []) == [],
+                          and "limit:max_students"
+                          not in (b.get("overrides_applied") or []),
                           f"got {s} {str(b)[:160]}")
+                # صفوف التدقيق تُنسب لأدمن المقطع (قرار #266 (ب)):
+                # الدالة تسجّل admin_user_id = المنادي — فالفحص
+                # والحذف بأدمن المقطع لا يمسان صفوفاً سابقة الوجود.
                 audit = sql(ref, "select action, count(*) as c "
                                  "from platform_audit_log "
-                                 f"where target_teacher_id = '{demo_teacher}' "
+                                 f"where admin_user_id = '{ov_admin_uid}' "
                                  "and action in ('override_set', 'override_revoked') "
                                  "group by action order by action")
                 acts = {r["action"]: int(r["c"]) for r in audit}
@@ -2452,16 +2535,23 @@ def main():
                       and acts.get("override_revoked", 0) >= 1,
                       f"got {acts}")
             finally:
+                # الحذف بعلامة المقطع فقط (قرار #266 (ب)): صفوف
+                # التجاوزات بالسبب «authz fixture» وصفوف التدقيق
+                # بأدمن المقطع — أي تجاوز / سجل تدقيق سابقة الوجود
+                # (مثالها 2f6cf1c9 + 8a2dcec2، محذوفان في تشغيلة
+                # 2026-11-30 بالحذف الواسع السابق) لا يُمسّ أبداً.
                 sql(ref, "delete from account_overrides "
-                         f"where teacher_id = '{demo_teacher}'")
+                         f"where teacher_id = '{demo_teacher}' "
+                         "and reason = 'authz fixture'")
                 sql(ref, "delete from platform_audit_log "
-                         f"where target_teacher_id = '{demo_teacher}' "
+                         f"where admin_user_id = '{ov_admin_uid}' "
                          "and action in ('override_set', 'override_revoked')")
                 sql(ref, "delete from auth.users "
                          f"where id = '{ov_admin_uid}'")
                 left = sql(ref, "select "
                                 "(select count(*) from account_overrides "
-                                f"where teacher_id = '{demo_teacher}') as ov, "
+                                f"where teacher_id = '{demo_teacher}' "
+                                "and reason = 'authz fixture') as ov, "
                                 "(select count(*) from platform_admins "
                                 f"where user_id = '{ov_admin_uid}') as pa")
                 check("0059 fixtures cleaned",
@@ -2752,8 +2842,11 @@ def main():
                 # بلا حذف من usage_counters: محاولة الإدراج المرفوضة لا
                 # تترك صفاً أصلاً، وحذف صف بعدّاد حقيقي (قيمة 1) كان
                 # سيفسد بيانات استخدام فعلية.
+                # حذف التدقيق بأدمن المقطع (قرار #266 (ب) — امتداد
+                # 0059): الحذف الواسع السابق كان يمسح صفوف تجاوزات
+                # سابقة الوجود لنفس المدرّس.
                 sql(ref, "delete from platform_audit_log "
-                         f"where target_teacher_id = '{demo_teacher}' "
+                         f"where admin_user_id = '{usage_admin_uid}' "
                          "and action in ('override_set', 'override_revoked')")
                 sql(ref, "delete from auth.users "
                          f"where id = '{usage_admin_uid}'")
@@ -3114,8 +3207,11 @@ def main():
                          f"where teacher_id = '{demo_teacher}' "
                          f"and user_id in ('{team_member_uid}', "
                          f"'{team_member2_uid}')")
+                # حذف التدقيق بأدمن المقطع (قرار #266 (ب) — امتداد
+                # 0059): الحذف الواسع السابق كان يمسح صفوف تجاوزات
+                # سابقة الوجود لنفس المدرّس.
                 sql(ref, "delete from platform_audit_log "
-                         f"where target_teacher_id = '{demo_teacher}' "
+                         f"where admin_user_id = '{team_admin_uid}' "
                          "and action in ('override_set', 'override_revoked')")
                 sql(ref, "delete from auth.users "
                          f"where id in ('{team_admin_uid}', "
@@ -3163,7 +3259,35 @@ def main():
         else:
             pw_noperm = secrets.token_urlsafe(18)
             noperm_uid = None
+            team_admin79_uid = None
+            limit79_override_id = None
             try:
+                # الحارس: المدرّس التجريبي حده max_team_members=1
+                # وعضو التشغيلة asst يشغله أصلاً — فإضافة عضو جديد
+                # تفشل بـlimit_reached من غير رفع مؤقت. قرار #266
+                # (ب): رفع مؤقت للحد (5) بتجاوز «authz 0079 limit
+                # probe» (نمط 0064)، ويُلغى ويُحذف في finally.
+                pw_team_admin79 = secrets.token_urlsafe(18)
+                team_admin79_uid = create_user_sql(
+                    ref, "authz-team-admin79@teacher-app.test",
+                    pw_team_admin79)
+                sql(ref, "insert into platform_admins (user_id) "
+                         f"values ('{team_admin79_uid}')")
+                team_admin79_jwt, _ = sign_in(
+                    url, anon, "authz-team-admin79@teacher-app.test",
+                    pw_team_admin79)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_account_override",
+                            jwt=team_admin79_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_kind": "limit",
+                                  "p_key": "max_team_members",
+                                  "p_value": 5,
+                                  "p_reason": "authz 0079 limit probe"})
+                limit79_override_id = b if isinstance(b, str) else None
+                check("0079 temporary max_team_members raise applied",
+                      s == 200 and limit79_override_id,
+                      f"got {s} {str(b)[:120]}")
                 noperm_uid = create_user_sql(
                     ref, "authz-0079-noperm@teacher-app.test", pw_noperm)
                 s, b = rest(url, anon, "POST",
@@ -3223,17 +3347,33 @@ def main():
                 check("0079 no-permission member reads no groups",
                       s == 200 and b == [], f"got {s} {str(b)[:120]}")
             finally:
+                # إلغاء الرفع المؤقت + حذف أدمنه (نمط 0064): الحذف
+                # بالسبب المميّز للمقطع — لا يمسّ أي تجاوز سابقة الوجود.
+                if limit79_override_id:
+                    sql(ref, "delete from account_overrides "
+                             f"where id = '{limit79_override_id}'")
+                sql(ref, "delete from account_overrides "
+                         f"where teacher_id = '{demo_teacher}' "
+                         "and reason = 'authz 0079 limit probe'")
+                if team_admin79_uid:
+                    sql(ref, "delete from auth.users "
+                             f"where id = '{team_admin79_uid}'")
                 if noperm_uid:
                     sql(ref, "delete from teacher_members "
                              f"where teacher_id = '{demo_teacher}' "
                              f"and user_id = '{noperm_uid}'")
                     sql(ref, "delete from auth.users "
                              f"where id = '{noperm_uid}'")
-                    left = sql(ref, "select count(*) as n from teacher_members "
+                    left = sql(ref, "select "
+                                    "(select count(*) from teacher_members "
                                     f"where teacher_id = '{demo_teacher}' "
-                                    f"and user_id = '{noperm_uid}'")
+                                    f"and user_id = '{noperm_uid}') as tm, "
+                                    "(select count(*) from account_overrides "
+                                    f"where teacher_id = '{demo_teacher}' "
+                                    "and reason = 'authz 0079 limit probe') as ov")
                     check("0079 fixtures cleaned",
-                          left and int(left[0].get("n", 1)) == 0, f"got {left}")
+                          left and int(left[0].get("tm", 1)) == 0
+                          and int(left[0].get("ov", 1)) == 0, f"got {left}")
         # ---------- ATOMIC STUDENT CREATE + ENROL (0082 — عيبا زين MR-D15/D16) ----------
         # ⚠️ المهاجرة 0082 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
         # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
@@ -3351,6 +3491,14 @@ def main():
                                   "and name = 'authz 0082 orphan'")
                 check("0082 full-group rejection leaves no orphan student row",
                       orphan and int(orphan[0].get("n", 1)) == 0, f"got {orphan}")
+            except Exception as exc:
+                # حارس عزل المقطع (قرار #266 (أ)): تحطّم مقطع واحد
+                # (كما في تشغيلة 2026-12-01: 22P02 من 'None' في
+                # استعلام التسجيلات) لا يقتل التشغيلة كلها — يُسجَّل
+                # كفشل ويستمر التشغيل للمقاطع التالية. الـfinally
+                # أدناه ما زال ينظّف التجهيزات.
+                check("0082 section crashed",
+                      False, f"unexpected error: {exc!r}")
             finally:
                 if student_0082:
                     sql(ref, f"delete from students where id = '{student_0082}'")
@@ -3431,10 +3579,19 @@ def main():
                                   "name": "authz 0088 group",
                                   "start_time": "16:30:00",
                                   "capacity": 1})
+                # PostgREST table inserts return a list, not a single object
+                # (نمط PR #60 — نفس إصلاح 0082): قراءة b كقاموس وحده
+                # تُبقي group_0088 = None فيُترك صف المجموعة بلا حذف
+                # (بقايا 2026-11-30: d0835db5 / c2b548f5).
+                if isinstance(b, dict):
+                    group_0088 = b.get("id")
+                elif isinstance(b, list) and b and isinstance(b[0], dict):
+                    group_0088 = b[0].get("id")
+                else:
+                    group_0088 = None
                 check("0088 owner creates a capacity-1 test group",
-                      s in (200, 201) and isinstance(b, dict) and b.get("id"),
+                      s in (200, 201) and bool(group_0088),
                       f"got {s} {str(b)[:120]}")
-                group_0088 = b.get("id") if isinstance(b, dict) else None
                 # المسار السعيد: طالبان في نداء واحد — معهما الهوية والكود.
                 rows = [bulk_student("authz 0088 one", group_id=group_0088),
                         bulk_student("authz 0088 two")]
@@ -3479,12 +3636,22 @@ def main():
                             body={"teacher_id": demo_teacher,
                                   "name": "authz 0088 archived",
                                   "start_time": "16:30:00"})
+                # نفس نمط القائمة أعلاه (PostgREST يرجّع قائمة).
+                if isinstance(b, dict):
+                    group_arch_0088 = b.get("id")
+                elif isinstance(b, list) and b and isinstance(b[0], dict):
+                    group_arch_0088 = b[0].get("id")
+                else:
+                    group_arch_0088 = None
                 check("0088 owner creates a test group to archive",
-                      s in (200, 201) and isinstance(b, dict) and b.get("id"),
+                      s in (200, 201) and bool(group_arch_0088),
                       f"got {s} {str(b)[:120]}")
-                group_arch_0088 = b.get("id") if isinstance(b, dict) else None
-                sql(ref, "update groups set archived_at = now() "
-                         f"where id = '{group_arch_0088}'")
+                # لا تُقحم معرّفاً None في SQL أبداً ('None' → 22P02
+                # يقتل التشغيلة): إن فشل الإنشاء يُترك الصف مفتوحاً
+                # ويفشل فحص الأرشفة وحده بدل التحطّم.
+                if group_arch_0088:
+                    sql(ref, "update groups set archived_at = now() "
+                             f"where id = '{group_arch_0088}'")
                 rows = [bulk_student("authz 0088 arch", group_id=group_arch_0088)]
                 rows[0]["row_number"] = 1
                 s, b = rest(url, anon, "POST",
@@ -3521,13 +3688,21 @@ def main():
                       and res[0].get("ok") is False
                       and "duplicate_code" in str(res[0].get("error", "")),
                       f"got {s} {str(b)[:160]}")
+            except Exception as exc:
+                # حارس عزل المقطع (قرار #266 (أ) — نفس 0082).
+                check("0088 section crashed",
+                      False, f"unexpected error: {exc!r}")
             finally:
                 sql(ref, "delete from students "
                          f"where teacher_id = '{demo_teacher}' "
                          "and name like 'authz 0088%'")
-                for gid in (group_0088, group_arch_0088):
-                    if gid:
-                        sql(ref, f"delete from groups where id = '{gid}'")
+                # حذف المجموعات بالاسم أيضاً لا بالمُعرّف وحده: تشغيلة
+                # ماتت قبل التقاط المُعرّف تترك مجموعة لا يصلها حذف
+                # المُعرّف (بقايا 2026-11-30) — والاسم علامة تجهيزة
+                # السويت وحدها.
+                sql(ref, "delete from groups "
+                         f"where teacher_id = '{demo_teacher}' "
+                         "and name like 'authz 0088%'")
                 left = sql(ref, "select (select count(*) from students "
                                 f"where teacher_id = '{demo_teacher}' "
                                 "and name like 'authz 0088%') as st, "
