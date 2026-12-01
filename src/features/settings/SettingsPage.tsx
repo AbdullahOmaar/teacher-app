@@ -153,6 +153,9 @@ export function SettingsPage() {
     {
       title: t('settings.groupAccountTeam'),
       rows: [
+        ...(ownTeacher && isOwnerWorkspace
+          ? [{ path: '/settings/plan', label: t('settings.sectionPlan'), icon: Crown }]
+          : []),
         ...(ownTeachers.length > 0 || memberships.length > 0
           ? [
               {
@@ -206,7 +209,6 @@ export function SettingsPage() {
                 ? [{ path: '/settings/assistant-key', label: t('assistant.keyTitle'), icon: KeyRound }]
                 : []),
               { path: '/settings/booking-link', label: t('settings.sectionEnrol'), icon: CalendarCheck2, feature: 'booking_page' as const },
-              { path: '/settings/plan', label: t('settings.sectionPlan'), icon: Crown },
             ]
           : []),
       ],
