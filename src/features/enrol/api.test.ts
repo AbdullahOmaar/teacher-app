@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCentreLink,
   buildEnrolLink,
+  buildGroupEnrolLink,
   EG_MOBILE_RE,
   isValidEgMobile,
   normalizeEgPhone,
@@ -92,5 +93,11 @@ describe('buildEnrolLink / buildCentreLink (مهمة 12 — ج10-4)', () => {
   it('يرفض نصاً ليس رابطاً', () => {
     expect(buildCentreLink('مش رابط')).toBeNull()
     expect(buildCentreLink('')).toBeNull()
+  })
+
+  it('يبني رابط مجموعة مخصصاً بنفس الرمز + معرّف المجموعة (بند المالك 29)', () => {
+    expect(buildGroupEnrolLink('https://app.example', 'tok123', 'grp-9')).toBe(
+      'https://app.example/book?t=tok123&g=grp-9',
+    )
   })
 })

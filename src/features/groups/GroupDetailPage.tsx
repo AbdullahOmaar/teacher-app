@@ -31,6 +31,7 @@ import {
   useSetGroupArchived,
   useWaitlist,
 } from './hooks'
+import { GroupBookingLinkCard } from './GroupBookingLinkCard'
 import { displayAssistantName } from './assistantName'
 import { groupSlotsOf } from './slots'
 import { GroupFormSheet } from './GroupFormSheet'
@@ -422,6 +423,10 @@ export function GroupDetailPage() {
         )}
       </Card>
       </div>
+
+      {teacherId && id && group && (
+        <GroupBookingLinkCard groupId={id} groupName={group.name} archived={isArchived} />
+      )}
 
       {/* منطقة الخطر — حذف/أرشفة آمنة (خطوة 10):
           الأرشفة (archived_at من 0007) توقف توليد الحصص والتسجيل الجديد مع
