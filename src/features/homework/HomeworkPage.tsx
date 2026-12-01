@@ -26,6 +26,8 @@ import {
   SignInRequired,
   Skeleton,
 } from '../../components/ui/states'
+import { MascotLoader } from '../../components/mascot/MascotLoader'
+import { useMascotVisible } from '../../components/mascot/useMascotVisible'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { formatTime12 } from '../../lib/format'
 import {
@@ -168,6 +170,30 @@ function HomeworkStudentSection({
         })}
       </Card>
     </>
+  )
+}
+
+/**
+ * تحميل دُفّي داخل تدفق متابعة الواجب (بند مالك 2026-12-01):
+ * حالات الانتظار الداخلية (منتقي الحصص + قائمة الطلاب) كانت
+ * سكيليتونات صامتة — دلوقتي دُفّي المتحرك + سطر التحميل المعتمد
+ * فوق السكيليتونات، بنفس لغة PageLoadingOverlay في تحميل الصفحة
+ * نفسه. إيقاف الماسكوت من الإعدادات بيرجّع لوجو الكتاب وسطرًا
+ * محايدًا تلقائيًا (نفس قاعدة الأوفرلاي بالظبط).
+ */
+function HomeworkDoffyLoading() {
+  const visible = useMascotVisible()
+  return (
+    <div
+      className="flex flex-col items-center gap-2 py-4"
+      role="status"
+      aria-label={t('common.loading')}
+    >
+      <MascotLoader size={72} />
+      <span className="text-muted type-secondary">
+        {visible ? t('mascot.loading') : t('common.loading')}
+      </span>
+    </div>
   )
 }
 
@@ -511,6 +537,7 @@ export function HomeworkPage() {
       <h3 className="type-section mt-1 mb-2">{t('homework.sessionsOf', { name: group?.name ?? '' })}</h3>
       {pickerPending ? (
         <>
+          <HomeworkDoffyLoading />
           {pickerSkeletonCard(shownPast.length > 0 ? shownPast.length : 3, 'past')}
           {futureSessions.length > 0 &&
             pickerSkeletonCard(shownFuture.length, 'future')}
@@ -692,6 +719,7 @@ export function HomeworkPage() {
             />
           ) : rosterQ.isPending || attQ.isPending || !rowsReady ? (
             <>
+              <HomeworkDoffyLoading />
               {/* (3A-325 — بند ٥): متى وصلت القائمة وبقي الحضور، عدد
                   السكيليتونات يقارب حجم القائمة فعلياً (بسقف ١٢) بدل ٣
                   ثابتة مهما كان الحجم؛ وإن كان الاستعلامان معاً pending
