@@ -146,7 +146,6 @@ describe('SettingsPage — فهرس الإعدادات (MR-D28)', () => {
       'النسخ الاحتياطي',
       'تصدير واستيراد',
       'الدعم والملاحظات',
-      'سجل أخطاء التطبيق',
       'حول التطبيق',
     ]) {
       expect(screen.getByText(row)).toBeInTheDocument()
@@ -228,6 +227,11 @@ describe('SettingsPage — مجموعة «البيانات والدعم» بعد
     renderIndex()
     fireEvent.click(screen.getByText('الدعم والملاحظات'))
     expect(screen.getByText('صفحة الدعم والملاحظات المدمجة')).toBeInTheDocument()
+  })
+
+  it('صفّ «سجل أخطاء التطبيق» غائب كلياً من الفهرس (بند مالك 33 — مخفي من المدرّس في v1)', () => {
+    renderIndex()
+    expect(screen.queryByText('سجل أخطاء التطبيق')).not.toBeInTheDocument()
   })
 })
 
