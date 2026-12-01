@@ -95,6 +95,10 @@ vi.mock('./api', () => ({
   deleteContent: async () => ({}),
   upsertMyProfile: async () => ({}),
   buildPublicProfileUrl: (origin: string, slug: string) => `${origin}/t/${slug}`,
+  isPdfContentUrl: (url: string | null | undefined) => {
+    if (!url) return false
+    return url.split(/[?#]/)[0].toLowerCase().endsWith('.pdf')
+  },
   isProfileSchemaMissing: () => false,
   isSlugTakenByOther: async () => false,
   isValidCoverUrl: () => true,

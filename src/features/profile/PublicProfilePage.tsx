@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   CalendarCheck2,
   ExternalLink,
+  FileText,
   GraduationCap,
   Link2Off,
   ListVideo,
@@ -23,6 +24,7 @@ import {
   buildPublicProfileUrl,
   fetchMyProfile,
   fetchPublicProfile,
+  isPdfContentUrl,
   type PublicProfile,
   type PublicProfileArticle,
   type PublicProfileLinkItem,
@@ -90,6 +92,7 @@ function Paragraphs({ text }: { text: string }) {
 }
 
 function LinkItemCard({ item }: { item: PublicProfileLinkItem }) {
+  const isPdf = isPdfContentUrl(item.externalUrl)
   return (
     <Card className="rise-in">
       <div className="type-section mb-1">{item.title}</div>
@@ -102,8 +105,8 @@ function LinkItemCard({ item }: { item: PublicProfileLinkItem }) {
         rel="noopener noreferrer"
         className="inline-flex items-center gap-1.5 text-primary font-semibold text-[14px]"
       >
-        <ExternalLink size={16} />
-        {t('profile.openExternal')}
+        {isPdf ? <FileText size={16} /> : <ExternalLink size={16} />}
+        {isPdf ? t('profile.openPdf') : t('profile.openExternal')}
       </a>
     </Card>
   )

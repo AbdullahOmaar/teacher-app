@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../../i18n'
 import {
+  bookFileStoragePath,
   buildPublicProfileUrl,
+  isPdfContentUrl,
   isValidCoverUrl,
   isValidExternalUrl,
   isValidProfileSlug,
   normalizeProfileSlug,
   parseMyRating,
   parsePublicProfile,
-  upsertMyProfile,
   parsePersonalPageStatus,
+  upsertMyProfile,
+  validateBookPdfFile,
   validateContentInput,
 } from './api'
 
@@ -360,6 +363,55 @@ describe('upsertMyProfile — رفض رابط الغلاف غير الآمن (MR
     await expect(
       upsertMyProfile('t-1', { ...base, coverImageUrl: 'vbscript:msgbox(1)' }),
     ).rejects.toThrow(t('profile.errUrlInvalid'))
+  })
+})
+
+describe('validateBookPdfFile — رفع PDF للكتب (0105)', () => {
+  it('يقبل PDF داخل الحدّ', () => {
+    expect(
+      validateBookPdfFile({ type: 'application/pdf', size: 5 * 1024 * 1024, name: 'book.pdf' }),
+    ).toBeNull()
+  })
+
+  it('يقبل امتداد .pdf لو نوع المتصفح فاضي (منتقيات أندرويد)', () => {
+    expect(validateBookPdfFile({ type: '', size: 1024, name: 'كتاب.PDF' })).toBeNull()
+  })
+
+  it('يرفض غير الـPDF برسالة مصممة', () => {
+    expect(validateBookPdfFile({ type: 'image/png', size: 1024, name: 'x.png' })).toBe(
+      t('profile.errPdfInvalid'),
+    )
+    expect(validateBookPdfFile({ type: 'text/plain', size: 1024, name: 'x.pdf.txt' })).toBe(
+      t('profile.errPdfInvalid'),
+    )
+  })
+
+  it('يرفض الأكبر من 20 ميجا برسالة مصممة', () => {
+    expect(
+      validateBookPdfFile({ type: 'application/pdf', size: 21 * 1024 * 1024, name: 'big.pdf' }),
+    ).toBe(t('profile.errPdfTooLarge'))
+  })
+})
+
+describe('bookFileStoragePath / isPdfContentUrl (0105)', () => {
+  const ours =
+    'https://qkwdyqocazwhojpyifbv.supabase.co/storage/v1/object/public/teacher-content/t-1/books/abc.pdf'
+
+  it('يستخرج مسار ملفنا من رابطه العام', () => {
+    expect(bookFileStoragePath(ours)).toBe('t-1/books/abc.pdf')
+  })
+
+  it('الروابط الخارجية ليست ملفاتنا أبداً', () => {
+    expect(bookFileStoragePath('https://example.com/book.pdf')).toBeNull()
+    expect(bookFileStoragePath(null)).toBeNull()
+    expect(bookFileStoragePath('')).toBeNull()
+  })
+
+  it('يميز روابط الـPDF لشارة العرض', () => {
+    expect(isPdfContentUrl(ours)).toBe(true)
+    expect(isPdfContentUrl('https://example.com/book.pdf?dl=1')).toBe(true)
+    expect(isPdfContentUrl('https://youtube.com/playlist?list=x')).toBe(false)
+    expect(isPdfContentUrl(null)).toBe(false)
   })
 })
 
