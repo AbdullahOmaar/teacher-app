@@ -16,10 +16,10 @@ import { Sheet } from '../../components/ui/Sheet'
 import { Chip, Field, Select, TextInput } from '../../components/ui/form'
 import {
   ErrorState,
+  ListLoadingState,
   LoadingState,
   NoTeacherProfile,
   SignInRequired,
-  SkeletonRows,
 } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { formatClock12, formatMoney } from '../../lib/format'
@@ -213,7 +213,7 @@ export function ActivityLogPage() {
 
       {logQ.isPending ? (
         <Card>
-          <SkeletonRows rows={5} />
+          <ListLoadingState rows={5} />
         </Card>
       ) : logQ.isError ? (
         <ErrorState

@@ -7,6 +7,7 @@ import { setWebVitalsTeacher } from './lib/webVitals'
 import { useCurrentTeacher } from './hooks/useCurrentTeacher'
 import { registerRouteLoaders } from './lib/routePrefetch'
 import {
+  ERROR_LOG_VISIBLE,
   PROVIDER_KEY_SETTINGS_VISIBLE,
   WHATSAPP_SETTINGS_VISIBLE,
 } from './lib/v1Hidden'
@@ -808,9 +809,16 @@ export default function App() {
               <Route
                 path="settings/errors"
                 element={
-                  <LazyRoute>
-                    <SettingsErrorsPage />
-                  </LazyRoute>
+                  ERROR_LOG_VISIBLE ? (
+                    <LazyRoute>
+                      <SettingsErrorsPage />
+                    </LazyRoute>
+                  ) : (
+                    // بند مالك 2026-12-01 (33): سجل الأخطاء مخفي من
+                    // المدرّس في v1 — المسار المباشر يرجع للفهرس
+                    // (انظر lib/v1Hidden)
+                    <Navigate to="/settings" replace />
+                  )
                 }
               />
               <Route

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Bell,
-  Bug,
   CalendarCheck2,
   ChevronLeft,
   Crown,
@@ -216,14 +215,18 @@ export function SettingsPage() {
       title: t('settings.groupDataSupport'),
       rows: [
         // بنود البيانات والدعم المنتقلة من «المزيد» (3A-955 — خطة
-        // معتمدة): استيراد الطلاب برابطه العميق نفسه، وسجل النشاط،
-        // ثم النسخ والتصدير كما كانا، ثم بند «الدعم والملاحظات»
-        // المدمج (3A-949 بند 4) — صف واحد يفتح صفحة الدعم وفيها
-        // قناة الملاحظات، بشارة غير المقروء للمالك.
+        // معتمدة) — بترتيب بند المالك 2026-12-01 رقم 33: عمليات
+        // البيانات معاً أولاً (الاستيراد ثم التصدير والاستيراد ثم
+        // النسخ الاحتياطي ثم سجل النشاط)، وبعدها الدعم والمعلومات
+        // (الدعم والملاحظات — 3A-949 بند 4: صف واحد يفتح صفحة الدعم
+        // وفيها قناة الملاحظات، بشارة غير المقروء للمالك — ثم حول
+        // التطبيق). و«سجل أخطاء التطبيق» خرج من الفهرس كلياً: مخفي
+        // من المدرّس في v1 (بند 33 — lib/v1Hidden) والأخطاء تُبلَّغ
+        // للمنصة تلقائياً من غير ما المستخدم يشوفها.
         { path: '/students?import=1', label: t('settings.moreImportStudents'), icon: Upload, feature: 'students' as const },
-        { path: '/activity-log', label: t('settings.moreActivity'), icon: History, feature: 'activity_log' as const },
-        { path: '/backup', label: t('settings.backup'), icon: HardDriveDownload, feature: 'backup' as const },
         { path: '/export', label: t('settings.moreExport'), icon: Download, feature: 'export' as const },
+        { path: '/backup', label: t('settings.backup'), icon: HardDriveDownload, feature: 'backup' as const },
+        { path: '/activity-log', label: t('settings.moreActivity'), icon: History, feature: 'activity_log' as const },
         {
           path: '/support',
           feature: 'support' as const,
@@ -231,9 +234,6 @@ export function SettingsPage() {
           icon: LifeBuoy,
           badge: unread > 0 ? unread : undefined,
         },
-        ...(isOwnerWorkspace
-          ? [{ path: '/settings/errors', label: t('settings.sectionErrors'), icon: Bug }]
-          : []),
         { path: '/settings/about', label: t('settings.sectionAbout'), icon: Info },
       ],
     },
