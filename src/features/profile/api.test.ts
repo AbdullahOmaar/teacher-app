@@ -157,6 +157,7 @@ const VALID_PAYLOAD = {
     bio: 'نبذة قصيرة',
     cover_image_url: 'https://cdn.example.com/c.jpg',
     slug: 'mr-ahmed',
+    plan_slug: 'pro',
   },
   brand: { name: 'سنتر النور', logo_path: null, accent: '#3366FF' },
   posts: [
@@ -212,6 +213,7 @@ describe('parsePublicProfile', () => {
     if (!out.found) return
     expect(out.displayName).toBe('مستر أحمد')
     expect(out.slug).toBe('mr-ahmed')
+    expect(out.planSlug).toBe('pro')
     expect(out.brandName).toBe('سنتر النور')
     expect(out.brandAccent).toBe('#3366ff')
     expect(out.posts).toHaveLength(1)
@@ -268,6 +270,17 @@ describe('parsePublicProfile', () => {
     if (!out.found) return
     expect(out.avatarUrl).toBe('https://cdn.example.com/a.png')
     expect(out.coverImageUrl).toBe('https://cdn.example.com/c.jpg')
+  })
+
+  it('حمولة أقدم من 0107 (بلا plan_slug) ⇒ planSlug ‏null — سلوك ما قبل البند', () => {
+    const legacy = {
+      ...VALID_PAYLOAD,
+      teacher: { ...VALID_PAYLOAD.teacher, plan_slug: undefined },
+    }
+    const out = parsePublicProfile(legacy)
+    expect(out.found).toBe(true)
+    if (!out.found) return
+    expect(out.planSlug).toBeNull()
   })
 
   it('found=false أو تشوّه جوهري ⇒ غير موجود', () => {
