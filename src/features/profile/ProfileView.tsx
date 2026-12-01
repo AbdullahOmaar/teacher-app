@@ -10,6 +10,8 @@ import { groupThemeFor } from './groupTheme'
 import { safeImageUrl } from '../../lib/imageUrl'
 import { planTierAvatarSrc, planTierFor } from '../../lib/planTier'
 import { StarsRow } from './Stars'
+import { parseYouTubeUrl } from './youtube'
+import { YouTubeEmbed } from './YouTubeEmbed'
 
 // ===========================================================================
 // مكوّنات عرض الصفحة الشخصية المشتركة (توحيد 2026-11-29 — أمر مالك):
@@ -624,7 +626,8 @@ export interface ProfileCourseItem {
 
 /**
  * تبويب «الكورسات»: بطاقات عناصر المحتوى من نوع كورس (0074) —
- * عنوان + وصف + رابط خارجي. الزائر يرى المنشور فقط (مصفّى في
+ * عنوان + وصف + مشغّل يوتيوب مدمج لو الرابط يوتيوب (قرار مالك
+ * 2026-12-01)، وإلا رابط خارجي. الزائر يرى المنشور فقط (مصفّى في
  * الـRPC)، والمالك يرى عناصره كلها مع شارة المسودة.
  */
 export function ProfileCoursesTab({
@@ -643,30 +646,39 @@ export function ProfileCoursesTab({
   }
   return (
     <div>
-      {courses.map((item) => (
-        <Card key={item.id} className="mb-3">
-          <div className="flex items-start justify-between gap-2 mb-1">
-            <div className="type-section">{item.title}</div>
-            {item.isDraft ? (
-              <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5 shrink-0">
-                {t('profile.draftChip')}
-              </span>
+      {courses.map((item) => {
+        // قرار مالك 2026-12-01: فيديو/قائمة يوتيوب بتتعرض بمشغّل
+        // مدمج جوه الصفحة — أي رابط تاني بيكمل كرابط خارجي عادي.
+        const yt = parseYouTubeUrl(item.externalUrl)
+        return (
+          <Card key={item.id} className="mb-3">
+            <div className="flex items-start justify-between gap-2 mb-1">
+              <div className="type-section">{item.title}</div>
+              {item.isDraft ? (
+                <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5 shrink-0">
+                  {t('profile.draftChip')}
+                </span>
+              ) : null}
+            </div>
+            {item.description ? (
+              <p className="text-muted type-secondary mb-3">{item.description}</p>
             ) : null}
-          </div>
-          {item.description ? (
-            <p className="text-muted type-secondary mb-3">{item.description}</p>
-          ) : null}
-          <a
-            href={item.externalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-primary font-semibold text-[14px]"
-          >
-            <ExternalLink size={16} />
-            {t('profile.openExternal')}
-          </a>
-        </Card>
-      ))}
+            {yt ? (
+              <YouTubeEmbed url={item.externalUrl} title={item.title} />
+            ) : (
+              <a
+                href={item.externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-primary font-semibold text-[14px]"
+              >
+                <ExternalLink size={16} />
+                {t('profile.openExternal')}
+              </a>
+            )}
+          </Card>
+        )
+      })}
     </div>
   )
 }

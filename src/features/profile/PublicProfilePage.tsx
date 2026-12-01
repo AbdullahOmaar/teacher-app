@@ -30,6 +30,8 @@ import {
   type PublicProfileLinkItem,
 } from './api'
 import { nextSessionFromDays } from './nextSession'
+import { parseYouTubeUrl } from './youtube'
+import { YouTubeEmbed } from './YouTubeEmbed'
 import { useHeaderImageUpload } from './useProfileImageUpload'
 import { ContentManager } from './ProfileContentPage'
 import {
@@ -91,23 +93,36 @@ function Paragraphs({ text }: { text: string }) {
   )
 }
 
-function LinkItemCard({ item }: { item: PublicProfileLinkItem }) {
+function LinkItemCard({
+  item,
+  embedYouTube = false,
+}: {
+  item: PublicProfileLinkItem
+  embedYouTube?: boolean
+}) {
   const isPdf = isPdfContentUrl(item.externalUrl)
+  // قرار مالك 2026-12-01: قوائم التشغيل اللي رابطها يوتيوب بتتعرض
+  // بمشغّل مدمج — الطالب يشاهد جوه الصفحة من غير ما يخرج منها.
+  const yt = embedYouTube ? parseYouTubeUrl(item.externalUrl) : null
   return (
     <Card className="rise-in">
       <div className="type-section mb-1">{item.title}</div>
       {item.description ? (
         <p className="text-muted type-secondary mb-3">{item.description}</p>
       ) : null}
-      <a
-        href={item.externalUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-primary font-semibold text-[14px]"
-      >
-        {isPdf ? <FileText size={16} /> : <ExternalLink size={16} />}
-        {isPdf ? t('profile.openPdf') : t('profile.openExternal')}
-      </a>
+      {yt ? (
+        <YouTubeEmbed url={item.externalUrl} title={item.title} />
+      ) : (
+        <a
+          href={item.externalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-primary font-semibold text-[14px]"
+        >
+          {isPdf ? <FileText size={16} /> : <ExternalLink size={16} />}
+          {isPdf ? t('profile.openPdf') : t('profile.openExternal')}
+        </a>
+      )}
     </Card>
   )
 }
@@ -284,7 +299,7 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
             {t('profile.playlistsTitle')}
           </h2>
           {profile.playlists.map((item) => (
-            <LinkItemCard key={item.id} item={item} />
+            <LinkItemCard key={item.id} item={item} embedYouTube />
           ))}
         </>
       ) : null}
