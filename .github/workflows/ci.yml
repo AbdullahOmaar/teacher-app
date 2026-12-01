@@ -13,6 +13,13 @@ name: CI
 #   commit SHA (لا tags قابلة للتحريك)، وحزمة Gitleaks تُتحقق بصمتها
 #   SHA-256 قبل فكّها، وSemgrep مثبّت برقم إصدار.
 
+#
+# طبقتان (قرار مدير 2026-12-02 — فك خنقة طابور CI):
+# - هذه الوظائف هي الطبقة الأولى الحاجبة للدمج فقط: سريعة ومثبتة.
+# - الطبقة الثانية الاستشارية (a11y-audit + mutation-testing +
+#   perf-audit + architecture-graph + code-signals +
+#   mail-interception) انتقلت إلى ci-advisory.yml: تجري على main
+#   بعد الدمج وليلياً — تقارير فقط، ولا تحجب أي دمج.
 on:
   push:
     # تطبيق فلاتر (mobile/) له بوابته المستقلة (flutter-check.yml) —
@@ -80,132 +87,6 @@ jobs:
           python3 -m pip install --quiet semgrep==1.186.0
           semgrep scan --config auto --error --skip-unknown-extensions
 
-  mail-interception:
-    # اعتراض البريد في CI (فجوة 45 — المهمة 7): Mailpit بإصدار مثبّت
-    # (نفس الإصدار المُتحقق منه محلياً) يلتقط رسالة SMTP اختبارية،
-    # وسكربت الدخان يتحقق من وصولها كاملة عبر واجهة Mailpit البرمجية —
-    # طبقة اعتراض موثقة لأي تدفق بريدي اختباري بلا إرسال حقيقي.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Start Mailpit v1.27.0
-        run: |
-          docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.27.0
-          for i in $(seq 1 30); do
-            curl -sf http://localhost:8025/api/v1/messages >/dev/null && break
-            sleep 1
-          done
-          curl -sf http://localhost:8025/api/v1/messages >/dev/null
-      - name: Mailpit smoke (SMTP send -> API verify)
-        run: python3 scripts/mailpit_smoke.py
-
-  mutation-testing:
-    # اختبار الطفرات (فجوة 43 — المهمة 7): Stryker على ملفين نقيين
-    # عاليي القيمة فقط (تطبيع الهاتف + دورة حياة توكنات البوابة).
-    # مترجم المشروع TypeScript 7 خارج نطاق دعم Stryker الحالي
-    # (ts.parseConfigFileTextToJson غير موجود في TS7) — نفس نمط وظيفة
-    # architecture-graph: تثبيت typescript@5.9.3 داخل صندوق الوظيفة
-    # فقط بـ --no-save، بلا مساس بالمانيفستات أو بقية الوظائف.
-    # العتبة break في stryker.config.json = خط أساس أول تشغيل ناقص هامش.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: 'true'
-      - run: npm install --no-save typescript@5.9.3
-      - run: npm run test:mutation
-
-  architecture-graph:
-    # حارس معمارية حاجب (3A-310 — من خريطة الكود 3A-309؛ صار حاجباً
-    # في PR-10 من خطة الأداء P-16): أي دائرة استيراد جديدة في src
-    # تمنع الدمج — قاعدة no-circular في .dependency-cruiser.cjs بدرجة
-    # error والوظيفة بلا continue-on-error. القياس الحي قبل التحويل:
-    # صفر دوائر ملفية (360 موديولاً) فالبوابة تبدأ من خط أخضر.
-    # مترجم المشروع TypeScript 7.0.2 خارج نطاق دعم dependency-cruiser
-    # 18.8.0 (يدعم <7.0 أو >=7.1) فيجوب 0 موديولات بصمت؛ لذلك تثبّت
-    # الوظيفة typescript@5.9.3 داخل صندوقها فقط (--no-save: لا يمسّ
-    # المانيفستات ولا بقية الوظائف)، وتتحقق صراحة أن الموديولات
-    # المُجوبة ≥150 حتى لا يمرّ جوب فارغ كأنه نجاح.
-    # عند دعم الأداة لمترجم المشروع: يُلغى تثبيت المترجم البديل فقط
-    # (الحجب والدرجة بقيا دائمين).
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: 'true' # كما في وظيفة الفحص (3A-311)
-      - run: npm i --no-save typescript@5.9.3 dependency-cruiser@18.8.0
-      - name: Depcruise (دوائر الاستيراد — حاجب)
-        run: |
-          npx depcruise src --config .dependency-cruiser.cjs --output-type json > /tmp/depcruise.json || true
-          node -e "
-            const r = require('/tmp/depcruise.json');
-            const total = r.summary.totalCruised;
-            if (total < 150) { console.error('depcruise cruised only ' + total + ' modules — silent-empty trap (compiler mismatch?)'); process.exit(1); }
-            const circ = (r.summary.violations || []).filter(v => v.rule.name === 'no-circular');
-            for (const v of circ) console.error('circular dependency: ' + v.from + ' -> ' + v.to);
-            console.log('depcruise: ' + total + ' modules cruised, ' + circ.length + ' circular violations');
-            if (circ.length > 0) process.exit(1);
-          "
-
-  code-signals:
-    # إشارات جودة معلوماتية (3A-314 — تبنّي أدوات مراجعة أوبن سورس):
-    # ‏Knip (ملفات/صادرات/اعتماديات ميتة) + jscpd (تكرار) — بنمط
-    # architecture-graph وe2e-smoke نفسه: continue-on-error في هذه
-    # المرحلة، والترقية لوظيفة حاجبة قرار لاحق بالأدلة بعد أسابيع من
-    # الإشارات المستقرة. الأداتان تُثبّتان --no-save داخل صندوق الوظيفة
-    # فقط (مع typescript@5.9.3 — مترجم المشروع 7.0.2 خارج نطاق دعم
-    # Knip كما مع dependency-cruiser) فلا تُمسّ مانيفستات المشروع.
-    # حرّاس ضد «النجاح الصامت»: عدّادات ملفات مفحوصة صريحة لكل أداة —
-    # جوبٌ فارغ يُفشل الخطوة بصوت عالٍ بدل أن يمرّ كأنه نظيف.
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: 'true' # كما في بقية الوظائف
-      - run: npm i --no-save typescript@5.9.3 knip@5 jscpd@4
-      - name: Knip (كود ميت — إشارة)
-        run: |
-          npx knip --reporter json > /tmp/knip.json || true
-          node -e "
-            const r = require('/tmp/knip.json');
-            const files = new Set((r.issues || []).map(i => i.file));
-            const count = k => (r.issues || []).reduce((s, i) => s + ((i[k] || []).length), 0);
-            console.log('knip: unused files=' + (r.files || []).length +
-              ' exports=' + count('exports') + ' types=' + count('types') +
-              ' deps=' + (count('dependencies') + count('devDependencies')) +
-              ' across ' + files.size + ' files with issues');
-            for (const f of r.files || []) console.log('::warning::knip unused file: ' + f);
-            if (files.size < 30) { console.error('knip touched only ' + files.size + ' files — silent-empty trap (compiler mismatch?)'); process.exit(1); }
-          "
-      - name: jscpd (تكرار — إشارة)
-        run: |
-          npx jscpd src --min-lines 8 --reporters console 2>&1 | tee /tmp/jscpd.txt | tail -4
-          node -e "
-            const fs = require('fs');
-            const txt = fs.readFileSync('/tmp/jscpd.txt', 'utf8');
-            const m = txt.match(/Total:\s*│\s*(\d+)/);
-            const found = txt.match(/Found (\d+) clones/);
-            if (!m) { console.error('jscpd summary missing — scan did not complete'); process.exit(1); }
-            if (Number(m[1]) < 150) { console.error('jscpd analyzed only ' + m[1] + ' files — silent-empty trap'); process.exit(1); }
-            console.log('jscpd: ' + m[1] + ' files analyzed, ' + (found ? found[1] : '?') + ' clones');
-          "
-
   e2e-smoke:
     # اختبارات E2E دخانية — بوابة حاجبة (R1 — 3A-311): ستة تدفقات حرجة
     # بـ Puppeteer على بناء معاينة محلي ضد Supabase الحي بحساب الديمو
@@ -231,62 +112,6 @@ jobs:
           # العلنية والحماية الفعلية بسياسات RLS (3A-311)
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-
-  a11y-audit:
-    # تدقيق إمكانية الوصول (فجوة 14 — 3A-712): axe-core ‏(WCAG 2.2 AA)
-    # على الشاشات الأساسية بمتصفح حقيقي 375px ضد الديمو الحي + فحص
-    # أهداف اللمس — وظيفة حاجبة: أي مخالفة critical/serious تُسقطها
-    # (الفحص حتمي النتيجة على نفس البناء، لا درجة مختبرية متذبذبة).
-    # axe-core اعتمادية تشغيل فقط تُثبَّت --no-save داخل صندوق الوظيفة
-    # فلا تمسّ المانيفستات (نمط knip/depcruise نفسه).
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci # بلا تخطي: الوظيفة تحتاج Chromium الخاص بـ Puppeteer
-      - run: npm i --no-save axe-core@4.11.0
-      - run: npm run test:a11y
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-      - name: رفع تقرير الوصول (لتشخيص أي سقوط)
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: a11y-audit-report
-          path: e2e/artifacts/a11y-audit.json
-          if-no-files-found: warn
-
-  perf-audit:
-    # قياس أداء مختبري + أجهزة ضعيفة + أوفلاين (فجوة 7 — 3A-712):
-    # معلوماتية (continue-on-error) بنمط الانحدار البصري — الدرجات
-    # المختبرية (LCP/مهام طويلة) متذبذبة على خوادم مشتركة فلا تحجب
-    # الدمج؛ البوابة الحاجبة للأداء هي حارس حجم الحزمة الحتمي في
-    # check-and-test، وفحوص الأوفلاين الصلبة داخل السكربت تُبلَّغ
-    # في التقرير المرفوع. الترقية لوظيفة حاجبة قرار لاحق بالأدلة.
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci # بلا تخطي: الوظيفة تحتاج Chromium الخاص بـ Puppeteer
-      - run: npm run test:perf
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-      - name: رفع تقرير الأداء/الأوفلاين
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: perf-audit-report
-          path: e2e/artifacts/perf-audit.json
-          if-no-files-found: warn
 
   visual-regression:
     # انحدار بصري معلوماتي (3A-326): سويب لقطات لكل الشاشات من إنتاج
