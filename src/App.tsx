@@ -6,6 +6,10 @@ import { setErrorReporterTeacher } from './lib/errorReporter'
 import { setWebVitalsTeacher } from './lib/webVitals'
 import { useCurrentTeacher } from './hooks/useCurrentTeacher'
 import { registerRouteLoaders } from './lib/routePrefetch'
+import {
+  PROVIDER_KEY_SETTINGS_VISIBLE,
+  WHATSAPP_SETTINGS_VISIBLE,
+} from './lib/v1Hidden'
 import { ToastProvider } from './components/ui/Toast'
 import { UpdateAlert } from './components/UpdateAlert'
 import { AppShell } from './components/layout/AppShell'
@@ -753,17 +757,28 @@ export default function App() {
               <Route
                 path="settings/whatsapp"
                 element={
-                  <LazyRoute>
-                    <SettingsWhatsAppPage />
-                  </LazyRoute>
+                  WHATSAPP_SETTINGS_VISIBLE ? (
+                    <LazyRoute>
+                      <SettingsWhatsAppPage />
+                    </LazyRoute>
+                  ) : (
+                    // بند مالك 2026-12-01 (30): السطح مخفي في v1 —
+                    // المسار المباشر يرجع للفهرس (انظر lib/v1Hidden)
+                    <Navigate to="/settings" replace />
+                  )
                 }
               />
               <Route
                 path="settings/assistant-key"
                 element={
-                  <LazyRoute>
-                    <SettingsAssistantKeyPage />
-                  </LazyRoute>
+                  PROVIDER_KEY_SETTINGS_VISIBLE ? (
+                    <LazyRoute>
+                      <SettingsAssistantKeyPage />
+                    </LazyRoute>
+                  ) : (
+                    // بند مالك 2026-12-01 (31): BYOK مخفي في v1
+                    <Navigate to="/settings" replace />
+                  )
                 }
               />
               <Route
