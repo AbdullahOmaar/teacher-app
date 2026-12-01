@@ -2712,6 +2712,8 @@ def main():
             usage_admin_uid = create_user_sql(
                 ref, "authz-usage-admin@teacher-app.test", pw_usage_admin)
             usage_override_id = None
+            usage_headroom_id = None
+            limit_before = None
             try:
                 usage_admin_jwt, _ = sign_in(
                     url, anon, "authz-usage-admin@teacher-app.test",
@@ -2748,6 +2750,9 @@ def main():
                         for k in ("students", "messages_month", "storage_mb",
                                   "team_members", "ai_messages_month")))
                 summary_body = b if summary_ok else None
+                # حد الخطة قبل أي تجاوز — مرجع إثبات السحب أدناه.
+                limit_before = ((summary_body or {}).get("students", {})
+                                .get("limit"))
                 check("owner reads own usage summary (5 keys, used >= 0)",
                       summary_ok, f"got {s} {str(b)[:200]}")
                 s, b = rest(url, anon, "POST",
@@ -2818,6 +2823,29 @@ def main():
                 check("admin revokes the override",
                       s == 200, f"got {s} {str(b)[:120]}")
                 usage_override_id = None
+                # إثبات السحب أولاً: الملخص بعد السحب يرجع لحد الخطة
+                # نفسه (بلا تجاوز) — ثم هامش مؤقت (+10) للإدراج وحده:
+                # عدد طلاب الديمو الحي يتحرك مع جولات أخرى (R12 أوصلته
+                # 50/50 لحظة الجولة 5) فإدراج المسبار بلا هامش كان يفشل
+                # بحد الخطة لا بالتجاوز — والهامش يجعل القسم مكتفياً
+                # بذاته. قرار مدير #288 (ج).
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/usage_summary",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher})
+                limit_after_revoke = (b.get("students", {}).get("limit")
+                                      if isinstance(b, dict) else None)
+                headroom = ((limit_before + 10)
+                            if isinstance(limit_before, int) else 60)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_account_override",
+                            jwt=usage_admin_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_kind": "limit",
+                                  "p_key": "max_students",
+                                  "p_value": headroom,
+                                  "p_reason": "authz headroom probe"})
+                usage_headroom_id = b if isinstance(b, str) else None
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/students",
                             jwt=demo_jwt,
@@ -2830,12 +2858,25 @@ def main():
                     b if isinstance(b, dict) else None)
                 check("the insert works again after the revoke",
                       s in (200, 201) and probe_row
-                      and probe_row.get("name") == "authz-limit-probe",
-                      f"got {s} {str(b)[:160]}")
+                      and probe_row.get("name") == "authz-limit-probe"
+                      and limit_before is not None
+                      and limit_after_revoke == limit_before,
+                      f"got {s} {str(b)[:160]} "
+                      f"limit_before={limit_before} "
+                      f"after_revoke={limit_after_revoke}")
+                if usage_headroom_id:
+                    s, b = rest(url, anon, "POST",
+                                "/rest/v1/rpc/revoke_account_override",
+                                jwt=usage_admin_jwt,
+                                body={"p_override_id": usage_headroom_id})
+                    usage_headroom_id = None
             finally:
                 if usage_override_id:
                     sql(ref, "delete from account_overrides "
                              f"where id = '{usage_override_id}'")
+                if usage_headroom_id:
+                    sql(ref, "delete from account_overrides "
+                             f"where id = '{usage_headroom_id}'")
                 sql(ref, "delete from students "
                          f"where teacher_id = '{demo_teacher}' "
                          "and name = 'authz-limit-probe'")
@@ -4600,9 +4641,11 @@ def main():
                          f"('{demo_teacher}', 'course', 'authz draft course', "
                          "'https://example.com/course', false)")
 
-                # الجداول الأساسية مغلقة على المجهول إطلاقاً
+                # الجداول الأساسية مغلقة على المجهول إطلاقاً.
+                # teacher_profiles بلا عمود id أصلاً (المفتاح teacher_id)
+                # — الاستعلام بـselect=id كان يرجع 400 في الجولة 5.
                 s, b = rest(url, anon, "GET",
-                            "/rest/v1/teacher_profiles?select=id")
+                            "/rest/v1/teacher_profiles?select=teacher_id")
                 check("0074: anon reads no teacher_profiles rows",
                       s in (401, 403) or (s == 200 and b == []), f"got {s}")
                 s, b = rest(url, anon, "GET",
@@ -4659,8 +4702,9 @@ def main():
                       s == 200 and isinstance(b, dict)
                       and b.get("found") is False, f"got {s}")
                 sql(ref, "insert into account_overrides (teacher_id, kind, "
-                         "key, value) values "
-                         f"('{demo_teacher}', 'feature', 'personal_page', 'true')")
+                         "key, value, reason) values "
+                         f"('{demo_teacher}', 'feature', 'personal_page', 'true', "
+                         "'authz 0074 personal page probe')")
 
                 # الحجز عبر السلاج: رابط حجز تركيبي مفعّل ⇒ الصفحة تفتح؛
                 # والسلاج المخفي ⇒ رفض
@@ -5318,8 +5362,13 @@ def main():
             s, b = rest(url, anon, "POST",
                         "/rest/v1/rpc/teacher_account_exists",
                         body={"p_user_id": demo_teacher})
+            # قرار مدير #288 (د): الدالة مسبار بوليني صرف — بلا جلسة
+            # لا تستطيع التحقق من أي مدخل فترجع False لأي UUID (موجود
+            # أو لا) — فالـ200 False هنا لا يسرّب شيئاً ولا يميّز بين
+            # موجود وغير موجود، ويُقبل كـpass مثل الرفض الصلب.
             check("0084 RPC rejects anonymous callers",
-                  s in (401, 403, 404), f"got {s} {str(b)[:120]}")
+                  s in (401, 403, 404) or (s == 200 and b is False),
+                  f"got {s} {str(b)[:120]}")
 
         # ---------- INVOICE VOID (0086 — MR-D29) ----------
         # ⚠️ المهاجرة 0086 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
@@ -6418,7 +6467,7 @@ def main():
                 s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
                             jwt=demo_jwt,
                             body={"p_plan_slug": "trial",
-                                  "p_features": {"assistant": "hidden"},
+                                  "p_features": {"ai_assistant": "hidden"},
                                   "p_reason": "authz spoof"})
                 check("0100 a teacher cannot set plan features",
                       s >= 400, f"got {s} {str(b)[:120]}")
@@ -6438,7 +6487,7 @@ def main():
                       s >= 400, f"got {s} {str(b)[:120]}")
                 s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
                             body={"p_plan_slug": "trial",
-                                  "p_features": {"assistant": "hidden"},
+                                  "p_features": {"ai_assistant": "hidden"},
                                   "p_reason": "authz anon"})
                 check("0100 anon cannot set plan features",
                       s >= 400, f"got {s} {str(b)[:120]}")
@@ -6453,17 +6502,17 @@ def main():
                 s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
                             jwt=pf_admin_jwt,
                             body={"p_plan_slug": "trial",
-                                  "p_features": {"assistant": "hidden",
+                                  "p_features": {"ai_assistant": "hidden",
                                                  "analytics": "plan_locked"},
                                   "p_reason": "authz fixture"})
                 check("0100 admin sets plan features on trial",
                       s == 200 and isinstance(b, dict)
-                      and b.get("assistant") == "hidden",
+                      and b.get("ai_assistant") == "hidden",
                       f"got {s} {str(b)[:120]}")
                 ent = pf_states(demo_jwt, demo_teacher)
                 st = ent.get("states") or {}
                 check("0100 plan states resolve for the demo teacher",
-                      st.get("assistant") == "hidden"
+                      st.get("ai_assistant") == "hidden"
                       and st.get("analytics") == "plan_locked"
                       and st.get("students") == "working",
                       f"got {str(st)[:160]}")
@@ -6477,7 +6526,7 @@ def main():
                 s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
                             jwt=pf_admin_jwt,
                             body={"p_plan_slug": "pro",
-                                  "p_features": {"assistant": "working"},
+                                  "p_features": {"ai_assistant": "working"},
                                   "p_reason": "authz fixture"})
                 check("0100 admin sets plan features on pro",
                       s == 200, f"got {s} {str(b)[:120]}")
@@ -6486,10 +6535,10 @@ def main():
                 st_d = (pf_states(demo_jwt, demo_teacher).get("states")
                         or {})
                 check("0100 per-plan isolation: pro working, trial hidden",
-                      st_o.get("assistant") == "working"
-                      and st_d.get("assistant") == "hidden",
-                      f"got pro={st_o.get('assistant')} "
-                      f"trial={st_d.get('assistant')}")
+                      st_o.get("ai_assistant") == "working"
+                      and st_d.get("ai_assistant") == "hidden",
+                      f"got pro={st_o.get('ai_assistant')} "
+                      f"trial={st_d.get('ai_assistant')}")
                 # (10-11) الحالة العالمية تهزم الجميع.
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/set_feature_state",
@@ -6517,7 +6566,8 @@ def main():
                                if isinstance(stu_after, list) else -1)
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/my_subscription",
-                            jwt=demo_jwt, body={})
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher})
                 check("0100 data intact while hidden (students + subscription)",
                       stu_before_n >= 0 and stu_after_n == stu_before_n
                       and s == 200,
@@ -6593,7 +6643,7 @@ def main():
                 s, b = rest(url, anon, "POST", "/rest/v1/rpc/set_plan_features",
                             jwt=pf_admin_jwt,
                             body={"p_plan_slug": "trial",
-                                  "p_features": {"assistant": True},
+                                  "p_features": {"ai_assistant": True},
                                   "p_reason": "authz bad shape"})
                 check("0100 boolean plan-feature value is rejected",
                       s >= 400, f"got {s} {str(b)[:120]}")
