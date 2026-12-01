@@ -35,6 +35,11 @@ dependencies:
   # F3-T8 — تفضيل جهاز «ما الجديد» (عقود §9-5): معرّفات مشاهَدة
   # محلية فقط — ليست جلسة ولا أسرار (الجلسة في secure_storage حصرًا).
   shared_preferences: ^2.1.1
+  # F3-T13 — عميل FCM (عقود v3.10 §9-11-أ): البوابة الحقيقية مبنية خلف
+  # FeatureFlags.pushNotifications (مطفأ) — التفعيل عند المالك: مشروع
+  # Firebase + google-services.json + إضافة Gradle + قلب العلم + سرّ الخادم.
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:

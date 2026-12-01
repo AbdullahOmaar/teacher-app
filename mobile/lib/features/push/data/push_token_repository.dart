@@ -19,6 +19,10 @@ class PushTokenRepository {
 
   static const String table = 'device_push_tokens';
 
+  /// بث تجديدات التوكن من البوابة — لإعادة التسجيل عند التجديد
+  /// (يستهلكه PushLifecycleService — F3-T13).
+  Stream<String> get tokenRefreshes => _gateway.tokenRefreshes;
+
   String? get _platform {
     if (isAndroid) return 'android';
     if (isIOS) return 'ios';
