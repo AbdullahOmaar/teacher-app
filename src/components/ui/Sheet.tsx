@@ -1,6 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useDirtyForm } from '../../lib/dirtyForms'
 
 interface SheetProps {
   open: boolean
@@ -9,8 +8,6 @@ interface SheetProps {
   children: ReactNode
   /** تذييل مثبت أسفل الـ Sheet (زر الحفظ في النماذج — بحث §5) يبقى ظاهراً أثناء التمرير */
   footer?: ReactNode
-  /** النموذج المعروض فيه تعديلات لم تُحفظ: يُسجَّل في سجل حماية التحديث (lib/dirtyForms) فلا يُعاد تحميل التطبيق فوقه من شريط التحديث بلا تأكيد صريح */
-  dirty?: boolean
 }
 
 /** عتبة السحب للإغلاق (px) — بعدها يُغلق الـ Sheet عند الإفلات */
@@ -30,15 +27,10 @@ const DISMISS_THRESHOLD = 90
  * على الشاشات الأوسع (≥640px) تتوسّط النافذة رأسياً كحوار بدل الالتصاق
  * بأسفل شاشة طويلة بعيداً عن المحتوى (3A-925 بند ٩).
  */
-export function Sheet({ open, title, onClose, children, footer, dirty }: SheetProps) {
+export function Sheet({ open, title, onClose, children, footer }: SheetProps) {
   const [dragY, setDragY] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
   const dragStart = useRef<number | null>(null)
-
-  // حماية التحديث (lib/dirtyForms): نافذة نموذج معدّل مفتوحة
-  // تُسجَّل فلا يعيد شريط التحديث التحميل فوقها بلا تأكيد
-  const sheetId = useId()
-  useDirtyForm(sheetId, open && !!dirty)
 
   useEffect(() => {
     if (!open) return

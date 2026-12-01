@@ -87,19 +87,6 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
   const [capacity, setCapacity] = useState(initial?.capacity != null ? String(initial.capacity) : '')
   const [assistant, setAssistant] = useState(initial?.assistant_name ?? '')
   const [links, setLinks] = useState((initial?.links ?? []).join('\n'))
-  // حماية التحديث (lib/dirtyForms عبر خاصية Sheet ‏dirty): أي حقل
-  // تغيّر عن قيمته الافتتاحية = تعديل لم يُحفظ — فلا إعادة تحميل
-  // تحديث فوقه بلا تأكيد صريح
-  const [initialSlots] = useState(slots)
-  const isDirty =
-    name !== (initial?.name ?? '') ||
-    billing !== (initial?.billing_type ?? 'monthly_fixed') ||
-    price !== (initial ? String(initial.price) : '') ||
-    JSON.stringify(slots) !== JSON.stringify(initialSlots) ||
-    room !== (initial?.room ?? '') ||
-    capacity !== (initial?.capacity != null ? String(initial.capacity) : '') ||
-    assistant !== (initial?.assistant_name ?? '') ||
-    links !== (initial?.links ?? []).join('\n')
   const [error, setError] = useState<string | null>(null)
   // أخطاء الحقول — كل خطأ يظهر مباشرة تحت حقله (بحث §5) ويمسحه أول تعديل
   const [fieldErrors, setFieldErrors] = useState<{
@@ -189,7 +176,6 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
   return (
     <Sheet
       open
-      dirty={isDirty}
       title={initial ? t('groups.formEditTitle') : t('groups.formCreateTitle')}
       onClose={onClose}
       footer={

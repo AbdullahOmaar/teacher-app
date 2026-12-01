@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   cacheBustedUrl,
-  checkForAppUpdate,
   decideVersionAction,
   forceClientUpdate,
   markForceAttempted,
+  refreshServiceWorker,
   runVersionGuard,
   startUpdateWatcher,
   tryActivateWaitingServiceWorker,
@@ -18,10 +18,6 @@ import {
   getUpdateFailedSnapshot,
   resetStaleClientForTests,
 } from './staleClient'
-import {
-  getUpdateAvailableSnapshot,
-  resetUpdateAvailableForTests,
-} from './updateAvailable'
 
 /**
  * حارس النسخة (3A-903): القرار النقي — إعادة تحميل شافية مرة واحدة
@@ -345,88 +341,81 @@ describe('runVersionGuard — رفع إشارة الألرت', () => {
   })
 })
 
-describe('checkForAppUpdate — فحص التحديث أثناء الجلسة', () => {
-  const LOCAL = '2026-12-01T00:00:00Z'
-  const REMOTE = '2026-12-01T01:00:00Z'
-
-  beforeEach(() => {
-    resetUpdateAvailableForTests()
-    vi.stubGlobal('__BUILD_TIME__', LOCAL)
-  })
-
+describe('refreshServiceWorker — التحديث الخلفي الصامت للعامل', () => {
   afterEach(() => {
-    vi.unstubAllGlobals()
-    resetUpdateAvailableForTests()
+    Reflect.deleteProperty(navigator, 'serviceWorker')
   })
 
-  function stubRemoteBuild(buildTime: string | null) {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        buildTime === null
-          ? { ok: false, json: async () => ({}) }
-          : { ok: true, json: async () => ({ buildTime }) },
-      ),
-    )
+  function stubServiceWorker(value: unknown) {
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value,
+    })
   }
 
-  it('نفس البناء → false وبلا إشارة', async () => {
-    stubRemoteBuild(LOCAL)
-    await expect(checkForAppUpdate()).resolves.toBe(false)
-    expect(getUpdateAvailableSnapshot()).toBe(false)
+  it('لا عامل خدمة في المتصفح → false بلا أي أثر', async () => {
+    await expect(refreshServiceWorker()).resolves.toBe(false)
   })
 
-  it('بناء خادم أحدث → true + إشارة «نسخة جديدة جاهزة» — وبلا أي إعادة تحميل', async () => {
-    stubRemoteBuild(REMOTE)
-    await expect(checkForAppUpdate()).resolves.toBe(true)
-    expect(getUpdateAvailableSnapshot()).toBe(true)
+  it('لا تسجيل → false', async () => {
+    stubServiceWorker({ getRegistration: async () => undefined })
+    await expect(refreshServiceWorker()).resolves.toBe(false)
   })
 
-  it('فشل جلب الختم (خادم بلا version.json) → false وبلا إشارة', async () => {
-    stubRemoteBuild(null)
-    await expect(checkForAppUpdate()).resolves.toBe(false)
-    expect(getUpdateAvailableSnapshot()).toBe(false)
+  it('تسجيل موجود → يطلب update ويرجع true — بلا إعادة تحميل ولا واجهة', async () => {
+    const update = vi.fn(async () => {})
+    stubServiceWorker({ getRegistration: async () => ({ update }) })
+    await expect(refreshServiceWorker()).resolves.toBe(true)
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('فشل update → false صامت (لا رمي)', async () => {
+    stubServiceWorker({
+      getRegistration: async () => ({
+        update: async () => {
+          throw new Error('network')
+        },
+      }),
+    })
+    await expect(refreshServiceWorker()).resolves.toBe(false)
   })
 })
 
-describe('startUpdateWatcher — المراقب الساعي', () => {
-  const LOCAL = '2026-12-01T00:00:00Z'
+describe('startUpdateWatcher — المراقب الساعي الصامت', () => {
+  const update = vi.fn(async () => {})
 
   beforeEach(() => {
-    resetUpdateAvailableForTests()
-    vi.stubGlobal('__BUILD_TIME__', LOCAL)
+    update.mockClear()
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration: async () => ({ update }) },
+    })
     vi.useFakeTimers()
   })
 
   afterEach(() => {
     vi.useRealTimers()
-    vi.unstubAllGlobals()
-    resetUpdateAvailableForTests()
+    Reflect.deleteProperty(navigator, 'serviceWorker')
   })
 
-  it('يفحص كل فترة، وعند العودة للواجهة، ويتوقف بدالة الإيقاف', async () => {
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ buildTime: LOCAL }),
-    }))
-    vi.stubGlobal('fetch', fetchMock)
+  it('يحدّث العامل في الخلفية كل فترة، وعند العودة للواجهة، ويتوقف بدالة الإيقاف', async () => {
     const stop = startUpdateWatcher(1000)
-    // لا فحص فوريًا عند البدء (فحص الإقلاع مسؤولية حارس النسخة)
-    expect(fetchMock).not.toHaveBeenCalled()
+    // لا تحديث فوريًا عند البدء (عند الفتح يتولاه التسجيل نفسه)
+    expect(update).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1000)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(2000)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    // العودة للواجهة تفحص فورًا
+    expect(update).toHaveBeenCalledTimes(3)
+    // العودة للواجهة تحدّث فورًا
     Object.defineProperty(document, 'visibilityState', {
       value: 'visible',
       configurable: true,
     })
     document.dispatchEvent(new Event('visibilitychange'))
     await vi.advanceTimersByTimeAsync(0)
-    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(update).toHaveBeenCalledTimes(4)
     stop()
     await vi.advanceTimersByTimeAsync(5000)
-    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(update).toHaveBeenCalledTimes(4)
   })
 })

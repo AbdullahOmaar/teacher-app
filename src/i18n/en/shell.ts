@@ -53,14 +53,4 @@ export const shell = {
     updating: "Updating…",
     proceedAnyway: "Continue with this version",
   },
-  updateBanner: {
-    title: "A new version is ready",
-    body: "Update to continue with the latest version — your session and data are kept",
-    action: "Update now",
-    updating: "Updating…",
-    later: "Later",
-    dirtyTitle: "You have unsaved changes",
-    dirtyBody: "Updating reloads the app and open edits may be lost — save or close the form first, or update anyway",
-    dirtyAction: "Update anyway",
-  },
 }

@@ -8,7 +8,6 @@ import { useCurrentTeacher } from './hooks/useCurrentTeacher'
 import { registerRouteLoaders } from './lib/routePrefetch'
 import { ToastProvider } from './components/ui/Toast'
 import { UpdateAlert } from './components/UpdateAlert'
-import { UpdateBanner } from './components/UpdateBanner'
 import { AppShell } from './components/layout/AppShell'
 import { LoadingState } from './components/ui/states'
 import { HomePage } from './features/home/HomePage'
@@ -355,11 +354,6 @@ export default function App() {
         {/* ألرت التحديث الثابت (3A-903): خارج المسارات عند الجذر حتى
             يظهر قبل الدخول وبعده — انظر components/UpdateAlert */}
         <UpdateAlert />
-        {/* شريط «نسخة جديدة جاهزة» الاستباقي (التحديث الذاتي —
-            أمر المالك 2026-12-01): يظهر حين يكتشف مراقب التحديث
-            بناءً أحدث أثناء الجلسة، ويختفي إن ظهر ألرت القدم
-            الأقوى — انظر components/UpdateBanner */}
-        <UpdateBanner />
         <ToastProvider>
         <BrowserRouter>
           <Routes>
