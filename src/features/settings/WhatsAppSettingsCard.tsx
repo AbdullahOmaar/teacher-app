@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, CheckCircle2, MessageCircle, Save } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
 import { Button } from '../../components/ui/Button'
 import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import { useAuth } from '../../lib/useAuth'
@@ -409,7 +410,7 @@ export function WhatsAppSettingsCard() {
       )}
 
       {configQ.isLoading ? (
-        <p className="text-muted text-[13.5px] mb-0">{t('settings.waLoading')}</p>
+        <LoadingState label={t('settings.waLoading')} />
       ) : (
         <>
           {/* ١+٣) الحقول غير السرية + مفتاح التفعيل — حفظ واحد صريح */}
@@ -645,7 +646,7 @@ export function WhatsAppSettingsCard() {
           <p className="text-muted text-[13px] mt-0 mb-2">{t('settings.waMsgIntro')}</p>
           <p className="text-muted text-[12.5px] mt-0 mb-3">{t('settings.waMsgVarsNote')}</p>
           {templatesQ.isLoading ? (
-            <p className="text-muted text-[13.5px] mb-0">{t('settings.waLoading')}</p>
+            <LoadingState label={t('settings.waLoading')} />
           ) : (
             <>
               <div className="grid gap-3 mb-3">
@@ -789,9 +790,11 @@ export function WhatsAppSettingsCard() {
               </Button>
 
               <h3 className="type-section mt-0 mb-2 text-[15px]">{t('settings.waLogTitle')}</h3>
-              {messageLogQ.data && messageLogQ.data.length === 0 && (
+              {messageLogQ.isLoading ? (
+                <LoadingState label={t('settings.waLoading')} />
+              ) : messageLogQ.data && messageLogQ.data.length === 0 ? (
                 <p className="text-muted text-[13px] mt-0 mb-0">{t('settings.waLogEmpty')}</p>
-              )}
+              ) : null}
               <div className="grid gap-2">
                 {messageLogQ.data?.map((row) => (
                   <div key={row.id} className="text-[13px] bg-soft rounded-xl px-3 py-2">

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, KeyRound, Save, Trash2 } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
 import { Button } from '../../components/ui/Button'
 import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
@@ -175,7 +176,7 @@ export function AssistantKeyCard() {
       )}
 
       {statusQ.isLoading ? (
-        <p className="text-muted text-[13.5px] mb-0">{t('assistant.keyLoading')}</p>
+        <LoadingState label={t('assistant.keyLoading')} />
       ) : (
         <>
           <div className="grid gap-3 mb-3">

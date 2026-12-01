@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
 import { Mascot, type MascotState } from '../../components/mascot/Mascot'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useTeacherSettings, useUpdateMascotVisibility } from './hooks'
@@ -77,7 +78,7 @@ export function MascotSettingsCard() {
       </div>
 
       {settingsQ.isPending ? (
-        <p className="text-muted text-[13.5px] mb-0 mt-3">{t('settings.digestLoading')}</p>
+        <LoadingState label={t('settings.digestLoading')} />
       ) : settingsQ.isError ? (
         <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-0 mt-3">
           {t('settings.digestLoadFailed')}

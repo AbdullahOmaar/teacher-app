@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Bell, BellOff, CheckCircle2, Newspaper } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
 import { Button } from '../../components/ui/Button'
 import { TextInput } from '../../components/ui/form'
 import { useAuth } from '../../lib/useAuth'
@@ -202,7 +203,7 @@ function DailyDigestSection({ teacherId }: { teacherId: string }) {
         {t('settings.digestIntro')}
       </p>
       {settingsQ.isPending ? (
-        <p className="text-muted text-[13.5px] mb-0">{t('settings.digestLoading')}</p>
+        <LoadingState label={t('settings.digestLoading')} />
       ) : settingsQ.isError ? (
         <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-0">
           {t('settings.digestLoadFailed')}

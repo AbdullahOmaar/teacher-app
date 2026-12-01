@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CheckCircle2, Printer } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
 import { Field, Select } from '../../components/ui/form'
 import { FormError } from '../../components/ui/form'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
@@ -60,26 +61,32 @@ export function PrintFontCard() {
       </div>
       <p className="text-muted text-[13.5px] mb-3">{t('settings.printFontCardIntro')}</p>
 
-      <Field label={t('settings.printFontCardTitle')}>
-        <Select
-          value={current}
-          disabled={settingsQ.isPending || updateM.isPending}
-          onChange={(e) => onChange(e.target.value as PrintFontKey)}
-        >
-          {PRINT_FONT_KEYS.map((k) => (
-            <option key={k} value={k}>
-              {FONT_LABEL[k]()}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {settingsQ.isPending ? (
+        <LoadingState />
+      ) : (
+        <>
+          <Field label={t('settings.printFontCardTitle')}>
+            <Select
+              value={current}
+              disabled={updateM.isPending}
+              onChange={(e) => onChange(e.target.value as PrintFontKey)}
+            >
+              {PRINT_FONT_KEYS.map((k) => (
+                <option key={k} value={k}>
+                  {FONT_LABEL[k]()}
+                </option>
+              ))}
+            </Select>
+          </Field>
 
-      <div
-        className="border border-border rounded-xl px-3 py-2.5 bg-soft text-[15px] leading-[1.9]"
-        style={printFontStyle(current)}
-      >
-        {t('settings.printFontPreview')}
-      </div>
+          <div
+            className="border border-border rounded-xl px-3 py-2.5 bg-soft text-[15px] leading-[1.9]"
+            style={printFontStyle(current)}
+          >
+            {t('settings.printFontPreview')}
+          </div>
+        </>
+      )}
 
       {saved && (
         <p className="flex items-center gap-1.5 text-primary-d text-[13.5px] font-semibold mt-2 mb-0">
