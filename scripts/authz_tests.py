@@ -7632,6 +7632,183 @@ def main():
                 check("0108 a foreign teacher id reads an empty list, no leak",
                       s == 200 and b == [],
                       f"got {s} {str(b)[:160]}")
+
+        # ---------- PLAN GATES CONTENT (0112 — owner item 35, decision #311) ----------
+        # المصفوفة المعتمدة للمجاني (6 مفاتيح plan_locked فقط) + السنتر
+        # مستحق للصفحة الشخصية + انتهاء trial يُحسَب + بوابة إنشاء
+        # روابط الحجز خادمياً (INSERT فقط — الروابط المنشورة تعمل كما
+        # هي). البذرة على free/trial هي الكاشف: غيابها ⇒ المهاجرة لم
+        # تُطبَّق ⇒ تخطٍّ موثّق. اشتراك other يُبدَّل بين الخطط داخل
+        # القسم ويُرجع لحالته في finally؛ روابط التجهيز تُحذف.
+        print("PLAN GATES CONTENT (0112):")
+        seed0112 = sql(ref, "select features from plans where slug = 'free'")
+        def g12_json(v):
+            if isinstance(v, str):
+                try:
+                    return json.loads(v)
+                except Exception:
+                    return {}
+            return v or {}
+
+        def g12_states(jwt, tid):
+            s, b = rest(url, anon, "POST",
+                        "/rest/v1/rpc/effective_entitlements",
+                        jwt=jwt, body={"p_teacher_id": tid})
+            if s == 200 and isinstance(b, dict):
+                return b
+            return {}
+
+        def g12_set_plan(slug, status="active", trial_ends=None):
+            te = ("NULL" if trial_ends is None
+                  else f"'{trial_ends}'")
+            sql(ref, "insert into subscriptions "
+                     "(teacher_id, plan_slug, status, trial_ends_at) values "
+                     f"('{other_teacher_id}', '{slug}', '{status}', {te}) "
+                     "on conflict (teacher_id) do update "
+                     f"set plan_slug = '{slug}', status = '{status}', "
+                     f"trial_ends_at = {te}")
+
+        def g12_personal_page(tid):
+            r = sql(ref, "select public.teacher_has_personal_page("
+                         f"'{tid}') as e")
+            return bool(r and r[0].get("e"))
+
+        free_f = g12_json((seed0112 or [{}])[0].get("features"))
+        if free_f.get("booking_page") != "plan_locked":
+            print("  SKIP 0112 live section — free plan seed is absent "
+                  "on this database (migration not applied yet)")
+        else:
+            other_sub0112 = sql(ref, "select plan_slug, status, "
+                                     "trial_ends_at from subscriptions "
+                                     f"where teacher_id = '{other_teacher_id}'")
+            other_had0112 = bool(other_sub0112)
+            raw_free = "authz-0112-free-token"
+            raw_pro = "authz-0112-pro-token"
+            hash_free = hashlib.sha256(raw_free.encode()).hexdigest()
+            hash_pro = hashlib.sha256(raw_pro.encode()).hexdigest()
+            try:
+                # (1-3) المجاني: الستة مقفولة، والأساسيات والحدّية شغالة.
+                g12_set_plan("free")
+                ent = g12_states(other_jwt, other_teacher_id)
+                st = ent.get("states") or {}
+                check("0112 free states: the six keys resolve plan_locked",
+                      all(st.get(k) == "plan_locked" for k in
+                          ("personal_page", "booking_page", "analytics",
+                           "at_risk", "export", "multi_centre")),
+                      f"got {str(st)[:200]}")
+                check("0112 free basics stay working",
+                      all(st.get(k) == "working" for k in
+                          ("home", "students", "groups", "schedule")),
+                      f"got {str(st)[:160]}")
+                check("0112 borderline keys stay open for free",
+                      st.get("ai_assistant") == "working"
+                      and st.get("team_accounts") == "working"
+                      and st.get("announcements") == "working",
+                      f"got ai={st.get('ai_assistant')} "
+                      f"team={st.get('team_accounts')} "
+                      f"ann={st.get('announcements')}")
+                # (4) صفحة القفل تسمّي باقة الترقية الصحيحة.
+                un = ent.get("unlock_plans") or {}
+                check("0112 unlock plans name pro (center for multi_centre)",
+                      all(un.get(k) == "pro" for k in
+                          ("personal_page", "booking_page", "analytics",
+                           "at_risk", "export"))
+                      and un.get("multi_centre") == "center",
+                      f"got {str(un)[:160]}")
+                # (5) trial القديمة مرآة للمجاني.
+                g12_set_plan("trial")
+                st_t = (g12_states(other_jwt, other_teacher_id)
+                        .get("states") or {})
+                check("0112 legacy trial mirrors free (six plan_locked)",
+                      all(st_t.get(k) == "plan_locked" for k in
+                          ("personal_page", "booking_page", "analytics",
+                           "at_risk", "export", "multi_centre")),
+                      f"got {str(st_t)[:200]}")
+                # (6) برو لا يمسّه القفل.
+                g12_set_plan("pro")
+                st_p = (g12_states(other_jwt, other_teacher_id)
+                        .get("states") or {})
+                check("0112 pro is unaffected (six working)",
+                      all(st_p.get(k) == "working" for k in
+                          ("personal_page", "booking_page", "analytics",
+                           "at_risk", "export", "multi_centre")),
+                      f"got {str(st_p)[:200]}")
+                # (7) السنتر مستحق للصفحة الشخصية، والمجاني لا.
+                g12_set_plan("center")
+                check("0112 center IS entitled to the personal page",
+                      g12_personal_page(other_teacher_id),
+                      "got False")
+                g12_set_plan("free")
+                check("0112 free is NOT entitled to the personal page",
+                      not g12_personal_page(other_teacher_id),
+                      "got True")
+                # (8) انتهاء trial يُحسَب: منتهٍ يفقد، وسارٍ يحتفظ.
+                g12_set_plan("pro", "trial", "2000-01-01T00:00:00+00:00")
+                check("0112 an expired trial loses the personal page",
+                      not g12_personal_page(other_teacher_id),
+                      "got True")
+                g12_set_plan("pro", "trial", "2999-01-01T00:00:00+00:00")
+                check("0112 a live trial keeps the personal page",
+                      g12_personal_page(other_teacher_id),
+                      "got False")
+                # (9) بوابة الإنشاء: المجاني لا ينشئ رابط حجز جديداً.
+                g12_set_plan("free")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/enrolment_links",
+                            jwt=other_jwt,
+                            body={"teacher_id": other_teacher_id,
+                                  "token_hash": hash_free,
+                                  "enabled": True})
+                check("0112 a free teacher cannot create a booking link",
+                      s >= 400 and "booking page" in str(b),
+                      f"got {s} {str(b)[:120]}")
+                # (10) الرابط المنشور أصلاً يخدم والـ UPDATE يمر وهو مجاني.
+                g12_set_plan("pro")
+                sql(ref, "insert into enrolment_links (teacher_id, "
+                         "token_hash, token_plain, enabled) values "
+                         f"('{other_teacher_id}', '{hash_pro}', "
+                         f"'{raw_pro}', true)")
+                g12_set_plan("free")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/enrolment_page_by_token",
+                            body={"p_token": raw_pro})
+                check("0112 a published link keeps serving after the "
+                      "plan drops to free",
+                      s == 200 and isinstance(b, dict) and "groups" in b,
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "PATCH",
+                            "/rest/v1/enrolment_links"
+                            f"?teacher_id=eq.{other_teacher_id}",
+                            jwt=other_jwt, body={"enabled": False})
+                check("0112 updates to an existing link pass while free",
+                      s == 200, f"got {s} {str(b)[:120]}")
+                sql(ref, "delete from enrolment_links where "
+                         f"teacher_id = '{other_teacher_id}'")
+                # (11) برو ينشئ رابطاً جديداً من العميل نفسه.
+                g12_set_plan("pro")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/enrolment_links",
+                            jwt=other_jwt,
+                            body={"teacher_id": other_teacher_id,
+                                  "token_hash": hash_pro,
+                                  "enabled": True})
+                check("0112 a pro teacher CAN create a booking link",
+                      s in (200, 201), f"got {s} {str(b)[:120]}")
+            finally:
+                sql(ref, "delete from enrolment_links where "
+                         f"teacher_id = '{other_teacher_id}'")
+                if other_had0112:
+                    r0 = other_sub0112[0]
+                    te0 = ("NULL" if r0.get("trial_ends_at") is None
+                           else f"'{r0['trial_ends_at']}'")
+                    sql(ref, "update subscriptions set "
+                             f"plan_slug = '{r0['plan_slug']}', "
+                             f"status = '{r0['status']}', "
+                             f"trial_ends_at = {te0} "
+                             f"where teacher_id = '{other_teacher_id}'")
+                else:
+                    sql(ref, "delete from subscriptions where "
+                             f"teacher_id = '{other_teacher_id}'")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]

@@ -3659,6 +3659,10 @@ export type Database = {
           }
           Returns: Json
         }
+      enrolment_link_booking_gate: {
+          Args: Record<PropertyKey, never>
+          Returns: unknown
+        }
       enrolment_page_by_profile: {
           Args: {
             p_slug: string
@@ -4349,6 +4353,12 @@ export type Database = {
       teacher_account_exists: {
           Args: {
             p_user_id: string
+          }
+          Returns: boolean
+        }
+      teacher_booking_page_locked: {
+          Args: {
+            p_teacher_id: string
           }
           Returns: boolean
         }
