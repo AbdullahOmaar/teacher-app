@@ -216,7 +216,7 @@ export const settings = {
   save: "Save",
   loadingSettingsForm: "Loading your settings…",
   waTemplateLabel: "WhatsApp receipt message template (used in the Send Receipt button)",
-  waTemplateVarsHint: "Tap any variable to place it at the cursor in the message text:",
+  waTemplateVarsHint: "Tap any variable to place it at the cursor in the message text — each variable is a single unit: it deletes in one press and cannot be edited from inside:",
   waVarGuardian: "Guardian",
   waVarStudent: "Student name",
   waVarPeriod: "Month",
