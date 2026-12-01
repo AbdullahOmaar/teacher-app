@@ -1177,6 +1177,45 @@ export async function fetchTeamMembers(teacherId: string): Promise<TeacherMember
   return (data ?? []).map(toMemberRow)
 }
 
+/** هوية عرض عضو الفريق (بند المالك 23 — 0108): اسم حقيقي + يوزرنيم */
+export interface TeamDirectoryEntry {
+  displayName: string | null
+  handle: string | null
+}
+
+/**
+ * تحليل حمولة my_team_directory (0108) لخريطة member_id → هوية.
+ * أي شكل غير متوقع = خريطة فاضية (تدهور آمن: الواجهة ترجع لبريد
+ * الدعوة أو لوسم «مساعد» العام — ولا تعرض معرّفاً خاماً أبداً).
+ */
+export function parseTeamDirectory(raw: unknown): Map<string, TeamDirectoryEntry> {
+  const out = new Map<string, TeamDirectoryEntry>()
+  if (!Array.isArray(raw)) return out
+  for (const row of raw as Record<string, unknown>[]) {
+    if (!row || typeof row.member_id !== 'string') continue
+    out.set(row.member_id, {
+      displayName: typeof row.display_name === 'string' ? row.display_name : null,
+      handle: typeof row.handle === 'string' ? row.handle : null,
+    })
+  }
+  return out
+}
+
+/**
+ * دليل فريق المالك (0108): اسم + يوزرنيم كل عضو مرتبط بحساب.
+ * غياب الدالة على قاعدة أقدم (قبل تطبيق 0108) = خريطة فاضية —
+ * لا خطأ يصل للمستخدم، والعرض يرجع للبدائل الآمنة في الواجهة.
+ */
+export async function fetchTeamDirectory(
+  teacherId: string,
+): Promise<Map<string, TeamDirectoryEntry>> {
+  const { data, error } = await db().rpc('my_team_directory', {
+    p_teacher_id: teacherId,
+  })
+  if (error) return new Map()
+  return parseTeamDirectory(data)
+}
+
 export async function inviteAssistant(
   teacherId: string,
   assistantUserId: string,

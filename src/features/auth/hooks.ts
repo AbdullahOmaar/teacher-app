@@ -4,6 +4,7 @@ import { INVALIDATION_SETS, invalidatePrefixes, useInvalidatePrefixes } from '..
 import {
   cancelTeamInvite,
   createCentre,
+  fetchTeamDirectory,
   fetchTeamMembers,
   googleProviderEnabled,
   inviteAssistant,
@@ -46,6 +47,14 @@ export function useTeamMembers(teacherId: string | undefined, enabled: boolean) 
     queryKey: [TEAM_KEY, 'members', teacherId],
     enabled: Boolean(teacherId) && enabled,
     queryFn: () => fetchTeamMembers(teacherId!),
+  })
+}
+
+export function useTeamDirectory(teacherId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [TEAM_KEY, 'directory', teacherId],
+    enabled: Boolean(teacherId) && enabled,
+    queryFn: () => fetchTeamDirectory(teacherId!),
   })
 }
 

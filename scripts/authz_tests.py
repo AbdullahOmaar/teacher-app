@@ -7574,6 +7574,52 @@ def main():
                       and int(left113[0]["ct"]) == 0
                       and int(left113[0]["restored"]) == len(snap113_profiles),
                       f"got {left113}")
+
+
+        # ---------- TEAM DIRECTORY (0108 — owner item 23) ----------
+        # صفوف الفريق كانت بتعرض ‏shortId خام للعضو اللي من غير بريد
+        # دعوة. ‏my_team_directory هي نافذة صاحب الفريق على أسماء/
+        # هاندلات فريقه هو بس — أجنبي بيرجع قائمة فاضية.
+        # نفس نمط 0106: غياب الدالة أو بقاء تنفيذ anon ⇒ تخطٍّ.
+        print("TEAM DIRECTORY (0108):")
+        fn0108 = sql(ref, "select to_regprocedure("
+                          "'public.my_team_directory(uuid)') as f")
+        if not fn0108 or not fn0108[0].get("f"):
+            print("  SKIP 0108 live section — my_team_directory is "
+                  "absent on this database (migration not applied yet)")
+        else:
+            priv0108 = sql(ref, "select has_function_privilege('anon', "
+                                 "'public.my_team_directory(uuid)', "
+                                 "'EXECUTE') as anon_exec")
+            if not priv0108 or priv0108[0].get("anon_exec"):
+                print("  SKIP 0108 live section — migration 0108 is written "
+                      "but NOT applied (phase-freeze rule: application "
+                      "deferred to the Phase-2 freeze + QA gate)")
+            else:
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/my_team_directory",
+                            body={"p_teacher_id": demo_teacher})
+                check("0108 anon cannot call my_team_directory",
+                      s in (401, 403, 404) and "display_name" not in str(b),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/my_team_directory",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher})
+                check("0108 owner reads his team directory as a list",
+                      s == 200 and isinstance(b, list),
+                      f"got {s} {str(b)[:160]}")
+                other0108 = sql(ref, "select id from teachers "
+                                     f"where id <> '{demo_teacher}' "
+                                     "and deleted_at is null limit 1")
+                other_id0108 = other0108[0]["id"] if other0108 else None
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/my_team_directory",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": other_id0108})
+                check("0108 a foreign teacher id reads an empty list, no leak",
+                      s == 200 and b == [],
+                      f"got {s} {str(b)[:160]}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]

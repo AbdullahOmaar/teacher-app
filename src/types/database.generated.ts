@@ -3903,6 +3903,12 @@ export type Database = {
           }
           Returns: Json
         }
+      my_team_directory: {
+          Args: {
+            p_teacher_id: string
+          }
+          Returns: Json
+        }
       next_receipt_no: {
           Args: {
             p_teacher_id: string
