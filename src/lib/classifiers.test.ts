@@ -286,6 +286,15 @@ describe('enrolErrorInfo — كل الفروع (تعميق)', () => {
       enrolErrorInfo(new Error('invalid note')),
     )
   })
+  it('خطأ PostgREST ككائن عادي {message} يصل لفرع الرابط المعطّل (MR-D58)', () => {
+    // supabase-js يرمي PostgrestError كائناً عادياً لا مثيل Error —
+    // شكله الحقيقي من استجابة 400/P0001 على enrolment_page_by_token
+    const pgError = { message: 'invalid or disabled link', code: 'P0001', details: '', hint: '' }
+    expect(enrolErrorInfo(pgError)).toEqual(enrolErrorInfo(new Error('invalid or disabled link')))
+  })
+  it('كائن عادي برسالة مجهولة يبقى على الفرع العام (شبكة)', () => {
+    expect(enrolErrorInfo({ message: 'fetch failed', code: '' })).toEqual(generic)
+  })
 })
 
 describe('link builders — تشفير المحارف المحجوزة (تعميق)', () => {

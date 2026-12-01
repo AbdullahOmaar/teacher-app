@@ -241,9 +241,22 @@ export async function submitBookingByProfile(slug: string, input: BookingInput):
   if (error) throw error
 }
 
+/**
+ * استخراج رسالة الخطأ كنص: أخطاء PostgREST من supabase-js كائنات عادية
+ * ({message, code, …}) لا مثيلات Error — فـString(error) وحدها تعطي
+ * "[object Object]" وتضيع الرسالة الحقيقية (MR-D58).
+ */
+function errorMessageText(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    return String((error as { message: unknown }).message ?? '')
+  }
+  return String(error ?? '')
+}
+
 /** رسالة مهذبة لولي الأمر من خطأ الـ RPC — بلا أي تفاصيل داخلية */
 export function enrolErrorInfo(error: unknown): { title: string; hint: string } {
-  const msg = error instanceof Error ? error.message : String(error ?? '')
+  const msg = errorMessageText(error)
   if (msg.includes('invalid or disabled')) {
     return {
       title: t('enrol.apiErrDisabledTitle'),
