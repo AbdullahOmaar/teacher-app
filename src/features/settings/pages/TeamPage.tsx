@@ -9,8 +9,10 @@ import {
   ASSISTANT_DEFAULT_PERMISSIONS,
   INVITE_EMAIL_RE,
   PERMISSION_LABELS,
+  findAccountByHandle,
   normalizeInviteEmail,
 } from '../../auth/api'
+import { isValidHandle, normalizeHandleInput } from '../../../lib/handle'
 import {
   useCancelTeamInvite,
   useInviteAssistant,
@@ -27,8 +29,6 @@ import { SettingsSubPage } from '../SettingsSubPage'
 import { TeamSection } from '../sections/TeamSection'
 import { fetchTeamLimitState, type TeamLimitState } from '../teamLimits'
 import { useManagedCentre } from '../useManagedCentre'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** صفحة «فريق العمل» (MR-D28): فريق المساعدين عبر teacher_members — للمالك في مساحته فقط */
 export function TeamPage() {
@@ -64,6 +64,7 @@ export function TeamPage() {
   const [perms, setPerms] = useState<Record<string, boolean>>({ ...ASSISTANT_DEFAULT_PERMISSIONS })
   const [emailPerms, setEmailPerms] = useState<Record<string, boolean>>({ ...ASSISTANT_DEFAULT_PERMISSIONS })
   const [inviteMsg, setInviteMsg] = useState<string | null>(null)
+  const [resolvingHandle, setResolvingHandle] = useState(false)
   const [emailInviteMsg, setEmailInviteMsg] = useState<string | null>(null)
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null)
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null)
@@ -82,6 +83,10 @@ export function TeamPage() {
   const teamMembers = teamRows.filter((m) => m.user_id != null)
   const pendingInvites = teamRows.filter((m) => m.user_id == null && m.status === 'invited')
 
+  // الإضافة باسم المستخدم (بند مالك 2026-12-01 — 0104): «معرّف حسابي»
+  // هو الـ@handle نفسه؛ النموذج يقبل الاسم (بـ@ أو من غيرها) ويحلّه
+  // لحساب صاحبه عبر find_account_by_handle ثم يضيف بالمسار القائم
+  // نفسه (inviteAssistant وفحص الوجود فيه كما هما).
   const handleInvite = (e: FormEvent) => {
     e.preventDefault()
     setInviteMsg(null)
@@ -91,26 +96,41 @@ export function TeamPage() {
       setInviteMsg(t('settings.teamLimitReached', { limit: teamLimit.limit ?? 0 }))
       return
     }
-    const id = assistantId.trim()
-    if (!UUID_RE.test(id)) {
+    const typed = assistantId.trim()
+    const handle = normalizeHandleInput(typed.startsWith('@') ? typed.slice(1) : typed)
+    if (!isValidHandle(handle)) {
       setInviteMsg(t('settings.inviteInvalidId'))
       return
     }
-    if (id === ownId) {
-      setInviteMsg(t('settings.inviteOwnId'))
-      return
-    }
-    invite.mutate(
-      { assistantUserId: id, permissions: perms },
-      {
-        onSuccess: () => {
-          setAssistantId('')
-          setInviteMsg(t('settings.inviteAdded'))
-        },
-        onError: (err) =>
-          setInviteMsg(err instanceof Error ? err.message : t('settings.inviteAddFailed')),
-      },
-    )
+    setResolvingHandle(true)
+    void findAccountByHandle(handle)
+      .then((res) => {
+        if (!res) {
+          setInviteMsg(t('settings.inviteHandleUnavailable'))
+          return
+        }
+        if (!res.found || !res.accountId) {
+          setInviteMsg(t('settings.inviteHandleNotFound'))
+          return
+        }
+        if (res.accountId === ownId) {
+          setInviteMsg(t('settings.inviteOwnId'))
+          return
+        }
+        invite.mutate(
+          { assistantUserId: res.accountId, permissions: perms },
+          {
+            onSuccess: () => {
+              setAssistantId('')
+              setInviteMsg(t('settings.inviteAdded'))
+            },
+            onError: (err) =>
+              setInviteMsg(err instanceof Error ? err.message : t('settings.inviteAddFailed')),
+          },
+        )
+      })
+      .catch(() => setInviteMsg(t('settings.inviteAddFailed')))
+      .finally(() => setResolvingHandle(false))
   }
 
   const handleEmailInvite = (e: FormEvent) => {
@@ -183,6 +203,7 @@ export function TeamPage() {
         handleInvite={handleInvite}
         handleEmailInvite={handleEmailInvite}
         invite={invite}
+        inviteResolving={resolvingHandle}
         inviteByEmail={inviteByEmail}
         cancelInvite={cancelInvite}
         removeMember={removeMember}

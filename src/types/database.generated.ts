@@ -3710,6 +3710,13 @@ export type Database = {
           }
           Returns: Json
         }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0104 (بند مالك 2026-12-01)
+      find_account_by_handle: {
+          Args: {
+            p_handle: string
+          }
+          Returns: Json
+        }
       generate_group_sessions: {
           Args: {
             p_teacher_id: string

@@ -283,6 +283,31 @@ class TeacherSettingsInput {
 /// قيم التذكير المسموحة — `REMINDER_VALUES` في `apiSettings.ts`.
 const List<int> reminderValues = [0, 15, 30, 60];
 
+// ---------------------------------------------------------------------------
+// شعار الهوية — `src/lib/brand.ts` حرفيًا (مهاجرة 0008): bucket عام
+// القراءة، والمسار دائمًا `<teacher_id>/logo.<ext>`.
+// ---------------------------------------------------------------------------
+
+/// Bucket شعارات الهوية — `BRAND_BUCKET`.
+const String brandBucket = 'brand-logos';
+
+/// أقصى حجم لملف الشعار (2MB — يفرضه الـbucket خادميًا أيضًا).
+const int brandLogoMaxBytes = 2 * 1024 * 1024;
+
+/// أنواع الصور المقبولة وامتداد كل منها — `BRAND_LOGO_MIME_EXT`.
+const Map<String, String> brandLogoMimeExt = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+/// الرابط العام لشعار محفوظ — نظير `getPublicUrl` في الويب (bucket
+/// عام القراءة). null عند غياب المسار أو عنوان الخدمة.
+String? brandLogoPublicUrl(String baseUrl, String? path) {
+  if (path == null || path.isEmpty || baseUrl.isEmpty) return null;
+  return '$baseUrl/storage/v1/object/public/$brandBucket/$path';
+}
+
 /// مفاتيح خط الطباعة — `PRINT_FONT_KEYS` في `lib/printFonts.ts`.
 const List<String> printFontKeys = [
   'plex',
@@ -294,6 +319,19 @@ const List<String> printFontKeys = [
 
 bool isPrintFontKey(Object? value) =>
     value is String && printFontKeys.contains(value);
+
+/// اسم عائلة الخط لمفتاح محفوظ — `printFontFamily` في
+/// `lib/printFonts.ts` حرفيًا (الافتراضي/الغائب/الشاذ = Plex).
+/// حدّ موثّق: حزمة الموبايل تحمل خط Plex وحده مضمّنًا؛ بقية
+/// المفاتيح تُمرَّر باسم عائلتها أولًا (تعمل فور تضمين ملفها)
+/// وتسقط عمليًا إلى Plex عبر `fontFamilyFallback` — لا كسر.
+String printFontFamily(String? key) => switch (key) {
+      'cairo' => 'Cairo',
+      'tajawal' => 'Tajawal',
+      'almarai' => 'Almarai',
+      'amiri' => 'Amiri',
+      _ => 'IBM Plex Sans Arabic',
+    };
 
 /// وقت ملخص صالح؟ 'HH:MM' (24 ساعة) — `isValidDigestTime` حرفيًا.
 bool isValidDigestTime(Object? value) =>

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/theme/app_colors.dart';
+import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_chip.dart';
+import 'package:mister/core/widgets/app_logo.dart';
 import 'package:mister/core/widgets/app_text_field.dart';
 import 'package:mister/core/widgets/list_row.dart';
+import 'package:mister/core/widgets/mascot_image.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -61,15 +64,19 @@ class SettingsSwitchRow extends StatelessWidget {
   }
 }
 
-/// الهوية البيضاء (0008): الاسم + لون اللهجة + معاينة.
-/// رفع الشعار يبقى ويب (Storage) — المسار الحالي يُحفظ كما هو عند
-/// الحفظ ولا يُعرض له محرر هنا (فجوة موثّقة في جسم PR).
+/// الهوية البيضاء (0008): الشعار (رفع/استبدال/حذف — F3-T15
+/// §9-12) + الاسم + لون اللهجة + معاينة.
 class SettingsBrandSection extends StatelessWidget {
   const SettingsBrandSection({
     required this.nameController,
     required this.accentController,
     required this.accentColor,
     required this.onAccentChanged,
+    required this.logoPath,
+    required this.logoUrl,
+    required this.logoBusy,
+    required this.onUploadLogo,
+    required this.onRemoveLogo,
     super.key,
   });
 
@@ -77,6 +84,15 @@ class SettingsBrandSection extends StatelessWidget {
   final TextEditingController accentController;
   final Color? accentColor;
   final VoidCallback onAccentChanged;
+
+  /// مسار الشعار المحفوظ (`<teacherId>/logo.<ext>`) — null = افتراضي.
+  final String? logoPath;
+
+  /// الرابط العام للشعار الحالي (للمعاينة) — null عند غيابه.
+  final String? logoUrl;
+  final bool logoBusy;
+  final VoidCallback onUploadLogo;
+  final VoidCallback onRemoveLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +107,14 @@ class SettingsBrandSection extends StatelessWidget {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
+        SettingsBrandLogoArea(
+          logoPath: logoPath,
+          logoUrl: logoUrl,
+          busy: logoBusy,
+          onUpload: onUploadLogo,
+          onRemove: onRemoveLogo,
+        ),
+        const SizedBox(height: 16),
         AppTextField(
           label: l10n.settings_brand_name_label,
           controller: nameController,
@@ -321,6 +345,390 @@ class SettingsPortalAccessSection extends StatelessWidget {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// منطقة الشعار داخل قسم الهوية — F3-T15 (§9-12): معاينة الحالية
+/// (أو الافتراضي) + رفع/استبدال فوري + حذف بتأكيد خطوتين —
+/// مرآة `BrandSection` في الويب حرفيًا.
+class SettingsBrandLogoArea extends StatefulWidget {
+  const SettingsBrandLogoArea({
+    required this.logoPath,
+    required this.logoUrl,
+    required this.busy,
+    required this.onUpload,
+    required this.onRemove,
+    super.key,
+  });
+
+  final String? logoPath;
+  final String? logoUrl;
+  final bool busy;
+  final VoidCallback onUpload;
+  final VoidCallback onRemove;
+
+  @override
+  State<SettingsBrandLogoArea> createState() => _SettingsBrandLogoAreaState();
+}
+
+class _SettingsBrandLogoAreaState extends State<SettingsBrandLogoArea> {
+  bool _confirmingRemove = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final hasLogo = widget.logoPath != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: widget.logoUrl != null
+                  ? Image.network(
+                      widget.logoUrl!,
+                      width: 56,
+                      height: 56,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const AppLogo(size: 56),
+                    )
+                  : const AppLogo(size: 56),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasLogo
+                        ? l10n.settings_logo_current
+                        : l10n.settings_logo_none,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  Text(
+                    l10n.settings_logo_hint,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: widget.busy
+                    ? l10n.settings_uploading
+                    : hasLogo
+                        ? l10n.settings_logo_replace
+                        : l10n.settings_logo_upload,
+                icon: Icons.image_outlined,
+                loading: widget.busy,
+                onPressed: widget.busy ? null : widget.onUpload,
+              ),
+            ),
+            if (hasLogo) ...[
+              const SizedBox(width: 8),
+              if (_confirmingRemove) ...[
+                AppButton(
+                  label: l10n.settings_confirm_delete,
+                  variant: AppButtonVariant.danger,
+                  onPressed: widget.busy
+                      ? null
+                      : () {
+                          setState(() => _confirmingRemove = false);
+                          widget.onRemove();
+                        },
+                ),
+                const SizedBox(width: 8),
+                AppButton(
+                  label: l10n.settings_undo,
+                  variant: AppButtonVariant.ghost,
+                  onPressed: () => setState(() => _confirmingRemove = false),
+                ),
+              ] else
+                AppButton(
+                  label: l10n.settings_delete,
+                  variant: AppButtonVariant.ghost,
+                  onPressed: widget.busy
+                      ? null
+                      : () => setState(() => _confirmingRemove = true),
+                ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// بطاقة الماسكوت دُفّي — F3-T15 (§9-12 v3.10): مفتاح `show_mascot`
+/// (كتابة فورية جزئية) + معرض معاينة قراءة فقط (الأوضاع الاثنا عشر
+/// + جُمل §٨) يظهر عند التشغيل فقط — مرآة `MascotSettingsCard`.
+/// لا منتقي إكسسوارات: `mascot_accessory` موقوف بلا واجهة في الويب
+/// أصلًا (v3.10) — أي اختيار نطاق جديد بقرار مالك.
+class SettingsMascotSection extends StatelessWidget {
+  const SettingsMascotSection({
+    required this.showMascot,
+    required this.onChanged,
+    super.key,
+  });
+
+  final bool showMascot;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showMascot) const MascotImage(pose: MascotPose.welcome, size: 56),
+            if (showMascot) const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.settings_mascot_title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.settings_mascot_hint,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SettingsSwitchRow(
+          title: l10n.settings_mascot_toggle,
+          subtitle: showMascot
+              ? l10n.settings_mascot_on
+              : l10n.settings_mascot_off,
+          value: showMascot,
+          onChanged: onChanged,
+        ),
+        if (showMascot) ...[
+          const Divider(height: 24),
+          Text(
+            l10n.settings_mascot_gallery_title,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.settings_mascot_gallery_hint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          // ارتفاع خلية ثابت صراحة (لا نسبة عرض/ارتفاع): التعليق
+          // قد يلتف لسطرين في العروض الضيقة — الارتفاع الثابت
+          // يمنع أي فيض تخطيطي في أي عرض.
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: 122,
+            ),
+            itemCount: MascotPose.values.length,
+            itemBuilder: (context, index) {
+              final pose = MascotPose.values[index];
+              return Container(
+                decoration: BoxDecoration(
+                  color: context.appColors.soft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    MascotImage(pose: pose, size: 48),
+                    const SizedBox(height: 6),
+                    Text(
+                      _poseLabel(l10n, pose),
+                      style: Theme.of(context).textTheme.bodySmall,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          for (final line in _galleryLines(l10n))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${line.label}: ',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text: line.text,
+                      style: TextStyle(color: context.appColors.muted),
+                    ),
+                  ],
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  String _poseLabel(AppLocalizations l10n, MascotPose pose) => switch (pose) {
+        MascotPose.welcome => l10n.settings_mascot_pose_welcome,
+        MascotPose.celebrate => l10n.settings_mascot_pose_celebrate,
+        MascotPose.attendance => l10n.settings_mascot_pose_attendance,
+        MascotPose.empty => l10n.settings_mascot_pose_empty,
+        MascotPose.alert => l10n.settings_mascot_pose_alert,
+        MascotPose.success => l10n.settings_mascot_pose_success,
+        MascotPose.thinking => l10n.settings_mascot_pose_thinking,
+        MascotPose.oops => l10n.settings_mascot_pose_oops,
+        MascotPose.inspector => l10n.settings_mascot_pose_inspector,
+        MascotPose.writing => l10n.settings_mascot_pose_writing,
+        MascotPose.explaining => l10n.settings_mascot_pose_explaining,
+        MascotPose.star => l10n.settings_mascot_pose_star,
+      };
+
+  /// جُمل المعرض الاثنتا عشرة — تُقرأ من مفاتيحها القاموسية
+  /// الأصلية أينما وُجدت (مرآة `GALLERY_LINES` في الويب حرفيًا).
+  List<({String label, String text})> _galleryLines(AppLocalizations l10n) => [
+        (
+          label: l10n.settings_mascot_line_label_morning,
+          text: l10n.home_welcome_morning,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_evening,
+          text: l10n.home_welcome_evening,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_students_empty,
+          text: l10n.students_empty_none_title,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_invoices_empty,
+          text: l10n.invoices_empty_none_title,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_payment,
+          text: l10n.mascot_payment_success,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_attendance,
+          text: l10n.mascot_attendance_done,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_at_risk,
+          text: l10n.mascot_at_risk,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_search,
+          text: l10n.students_empty_no_match_title,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_error,
+          text: l10n.mascot_error,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_loading,
+          text: l10n.mascot_loading,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_achievement,
+          text: l10n.mascot_achievement,
+        ),
+        (
+          label: l10n.settings_mascot_line_label_offline,
+          text: l10n.mascot_offline,
+        ),
+      ];
+}
+
+/// قسم خط طباعة المستندات — F3-T15 (§9-12): اختيار من القائمة
+/// المغلقة (`printFontKeys`) يُحفظ مع نموذج الإعدادات، وتستهلكه
+/// مستندات الفاتورة/الإيصال فعليًا عند الطباعة. مرآة
+/// `PrintFontCard` في الويب (بلا حفظ منفصل — شاشة الموبايل
+/// حفظها موحّد).
+class SettingsPrintFontSection extends StatelessWidget {
+  const SettingsPrintFontSection({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  /// المفتاح المختار — null = الافتراضي (plex).
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  String _label(AppLocalizations l10n, String key) => switch (key) {
+        'cairo' => l10n.settings_print_font_cairo,
+        'tajawal' => l10n.settings_print_font_tajawal,
+        'almarai' => l10n.settings_print_font_almarai,
+        'amiri' => l10n.settings_print_font_amiri,
+        _ => l10n.settings_print_font_plex,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final selected = value ?? 'plex';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PageToolBar(title: l10n.settings_section_print_font),
+        const SizedBox(height: 8),
+        Text(
+          l10n.settings_print_font_card_intro,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
+        AppChipRow(
+          children: [
+            for (final key in printFontKeys)
+              AppChip(
+                label: _label(l10n, key),
+                selected: selected == key,
+                onSelected: (_) => onChanged(key == 'plex' ? null : key),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: context.appColors.soft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            l10n.settings_print_font_preview,
+            style: TextStyle(
+              fontFamily: printFontFamily(selected),
+              fontFamilyFallback: const ['IBM Plex Sans Arabic'],
+            ),
+          ),
+        ),
       ],
     );
   }

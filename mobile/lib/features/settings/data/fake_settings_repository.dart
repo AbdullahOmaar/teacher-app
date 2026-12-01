@@ -135,4 +135,61 @@ class FakeSettingsRepository implements SettingsRepository {
       centresMarked: 1,
     );
   }
+
+  // F3-T15 (§9-12 v3.10) — الشعار والماسكوت بنفس تحقق الويب حرفيًا؛
+  // «الملفات» ذاكرة محلية للوهمي فقط (لا تخزين حقيقي في هذا الوضع).
+
+  /// بايتات الشعار المرفوع في الوضع الوهمي (للمعاينة في الاختبارات).
+  List<int>? fakeLogoBytes;
+
+  @override
+  Future<String> uploadBrandLogo(
+    String teacherId, {
+    required List<int> bytes,
+    required String contentType,
+  }) async {
+    await _delay();
+    final ext = brandLogoMimeExt[contentType];
+    if (ext == null) {
+      throw const AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'settings_settings_api_logo_format_invalid',
+      );
+    }
+    if (bytes.length > brandLogoMaxBytes) {
+      throw const AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'settings_settings_api_logo_too_large',
+      );
+    }
+    final path = '$teacherId/logo.$ext';
+    fakeLogoBytes = bytes;
+    _db.teacherSettings = _db.teacherSettings.copyWith(
+      brandLogoPath: path,
+      updatedAt: FakeDatabase.nowFn(),
+    );
+    return path;
+  }
+
+  @override
+  Future<void> removeBrandLogo(String teacherId) async {
+    await _delay();
+    fakeLogoBytes = null;
+    _db.teacherSettings = _db.teacherSettings.copyWith(
+      clearBrandLogoPath: true,
+      updatedAt: FakeDatabase.nowFn(),
+    );
+  }
+
+  @override
+  Future<void> updateMascotVisibility(
+    String teacherId, {
+    required bool visible,
+  }) async {
+    await _delay();
+    _db.teacherSettings = _db.teacherSettings.copyWith(
+      showMascot: visible,
+      updatedAt: FakeDatabase.nowFn(),
+    );
+  }
 }

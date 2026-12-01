@@ -66,6 +66,7 @@ function renderTeam(overrides: Record<string, unknown> = {}) {
         handleInvite={vi.fn()}
         handleEmailInvite={vi.fn()}
         invite={stubMutation(vi.fn())}
+        inviteResolving={false}
         inviteByEmail={stubMutation(vi.fn())}
         cancelInvite={stubMutation(cancelMutate)}
         removeMember={stubMutation(removeMutate)}

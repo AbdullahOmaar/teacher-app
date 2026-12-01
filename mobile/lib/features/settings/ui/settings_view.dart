@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/app_build_info.dart';
+import 'package:mister/core/data/supabase_service.dart' show AppConfig;
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/appearance_providers.dart';
@@ -52,6 +53,14 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   PortalAccessSettings? _portalAccess;
   Color? _accentColor;
 
+  /// خط الطباعة المختار (F3-T15) — قيمة نموذج تُحفظ مع الحفظ
+  /// الموحّد، وتستهلكها مستندات الطباعة فعليًا.
+  String? _printFont;
+
+  /// ظهور الماسكوت (F3-T15) — حالة متفائلة محلية؛ الكتابة فورية
+  /// جزئية عبر الفيوموديل، والفشل يعيدها للقيمة المحفوظة.
+  bool _showMascot = true;
+
   /// آخر `updatedAt` عُبّئت منه الحقول — يُعبَّأ من جديد بعد كل حفظ.
   DateTime? _populatedAt;
 
@@ -88,6 +97,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     _digestEnabled = settings.pushDailyDigestEnabled;
     _portalAccess = PortalAccessSettings.fromSettings(settings);
     _accentColor = parseAccentColor(settings.brandAccent);
+    _printFont = settings.printFont;
+    _showMascot = settings.showMascot;
   }
 
   static String _formatShare(double value) {
@@ -124,10 +135,41 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             brandAccent: _accent.text,
             pushDailyDigestEnabled: _digestEnabled,
             pushDailyDigestTime: _digestTime.text.trim(),
-            printFont: loaded.printFont,
+            printFont: _printFont,
           ),
           access,
         );
+  }
+
+  /// تبديل الماسكوت: تفاؤلي في الواجهة + كتابة فورية عبر الفيوموديل.
+  void _toggleMascot(bool visible) {
+    setState(() => _showMascot = visible);
+    ref.read(settingsViewModelProvider.notifier).setMascotVisible(visible);
+  }
+
+  /// نص توست إشعار الشعار/الماسكوت — مفاتيح النجاح تُقرأ مباشرة،
+  /// والأخطاء عبر مترجم الأخطاء (لا نص خام أبدًا).
+  String _noticeText(AppLocalizations l10n, SettingsFormState state) {
+    final key = state.noticeKey!;
+    if (!state.noticeError) {
+      return switch (key) {
+        'settings_logo_uploaded' => l10n.settings_logo_uploaded,
+        'settings_logo_removed' => l10n.settings_logo_removed,
+        _ => l10n.settings_settings_saved,
+      };
+    }
+    if (key == 'settings_mascot_save_failed') {
+      // عند فشل حفظ الماسكوت: إعادة المفتاح للقيمة المحفوظة.
+      final loaded = _loaded;
+      if (loaded != null && _showMascot != loaded.showMascot) {
+        setState(() => _showMascot = loaded.showMascot);
+      }
+      return l10n.settings_mascot_save_failed;
+    }
+    return localizeAppError(
+      l10n,
+      AppError(kind: AppErrorKind.validation, arbKey: key),
+    );
   }
 
   void _showDeleteDialog() {
@@ -169,6 +211,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       }
       if (next.saved && !(prev?.saved ?? false)) {
         showAppToast(context, l10n.settings_settings_saved);
+      }
+      if (next.noticeKey != null && next.noticeKey != prev?.noticeKey) {
+        showAppToast(context, _noticeText(l10n, next));
       }
     });
 
@@ -214,6 +259,10 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             onAccentChanged: () => setState(
               () => _accentColor = parseAccentColor(_accent.text.trim()),
             ),
+            printFont: _printFont,
+            onPrintFontChanged: (value) => setState(() => _printFont = value),
+            showMascot: _showMascot,
+            onMascotChanged: _toggleMascot,
             onSave: _save,
             onDeleteAccount: _showDeleteDialog,
           ),
@@ -240,6 +289,10 @@ class _SettingsContent extends ConsumerWidget {
     required this.onPortalAccessChanged,
     required this.accentColor,
     required this.onAccentChanged,
+    required this.printFont,
+    required this.onPrintFontChanged,
+    required this.showMascot,
+    required this.onMascotChanged,
     required this.onSave,
     required this.onDeleteAccount,
   });
@@ -260,6 +313,10 @@ class _SettingsContent extends ConsumerWidget {
   final ValueChanged<PortalAccessSettings> onPortalAccessChanged;
   final Color? accentColor;
   final VoidCallback onAccentChanged;
+  final String? printFont;
+  final ValueChanged<String?> onPrintFontChanged;
+  final bool showMascot;
+  final ValueChanged<bool> onMascotChanged;
   final VoidCallback onSave;
   final VoidCallback onDeleteAccount;
 
@@ -343,6 +400,24 @@ class _SettingsContent extends ConsumerWidget {
           accentController: accentController,
           accentColor: accentColor,
           onAccentChanged: onAccentChanged,
+          logoPath: settings.brandLogoPath,
+          logoUrl: brandLogoPublicUrl(
+            AppConfig.supabaseUrl,
+            settings.brandLogoPath,
+          ),
+          logoBusy: formState.logoBusy,
+          onUploadLogo: () =>
+              ref.read(settingsViewModelProvider.notifier).uploadLogo(),
+          onRemoveLogo: () =>
+              ref.read(settingsViewModelProvider.notifier).removeLogo(),
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        // F3-T15 — خط طباعة المستندات (قيمته تُستهلك في طباعة
+        // الفواتير/الإيصالات فعليًا).
+        SettingsPrintFontSection(
+          value: printFont,
+          onChanged: onPrintFontChanged,
         ),
         const SizedBox(height: 20),
         const Divider(),
@@ -359,6 +434,14 @@ class _SettingsContent extends ConsumerWidget {
           onEnabledChanged: onDigestEnabledChanged,
           timeController: digestTimeController,
           lastSentOn: settings.pushDailyDigestLastSentOn,
+        ),
+        const SizedBox(height: 20),
+        const Divider(),
+        // F3-T15 — بطاقة الماسكوت دُفّي (مفتاح show_mascot +
+        // معرض معاينة قراءة فقط).
+        SettingsMascotSection(
+          showMascot: showMascot,
+          onChanged: onMascotChanged,
         ),
         const SizedBox(height: 20),
         const Divider(),
