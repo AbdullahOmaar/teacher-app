@@ -773,6 +773,57 @@ export async function setTeacherHandle(
       : null
   return typeof claimed === 'string' ? claimed : normalizeHandleInput(handle)
 }
+
+// ---------------------------------------------------------------------------
+// حلّ اسم مستخدم لحسابه (0104 — بند مالك 2026-12-01): «معرّف حسابي»
+// هو الـ@handle نفسه، وإضافة مساعد للفريق بقت باسم المستخدم لا
+// بالـUUID. الدالة find_account_by_handle ترجع حساب صاحب الاسم.
+// غياب الدالة (قبل تطبيق 0104 عند بوابة التجميد) يرجع null —
+// المتصل يعرض الحالة المصممة «لسه مش مفعّلة» بدل أي خطأ خام.
+// ---------------------------------------------------------------------------
+
+export interface FoundAccount {
+  found: boolean
+  accountId: string | null
+  displayName: string | null
+  handle: string | null
+}
+
+/** محلّل صارم لحمولة find_account_by_handle — أي تشوّه يرجع null */
+export function parseFindAccountByHandle(data: unknown): FoundAccount | null {
+  if (typeof data !== 'object' || data === null) return null
+  const r = data as Record<string, unknown>
+  if (typeof r.found !== 'boolean') return null
+  if (!r.found) {
+    return { found: false, accountId: null, displayName: null, handle: null }
+  }
+  if (typeof r.account_id !== 'string' || typeof r.handle !== 'string') return null
+  return {
+    found: true,
+    accountId: r.account_id,
+    displayName: typeof r.display_name === 'string' ? r.display_name : null,
+    handle: r.handle,
+  }
+}
+
+/**
+ * حلّ اسم مستخدم (بـ@ أو من غيرها) لحساب صاحبه عبر
+ * find_account_by_handle. يرجع null عندما تكون الدالة غائبة
+ * (0104 غير مطبّقة بعد) — المتصل يعرض الحالة المصممة بدل خطأ خام.
+ * أي خطأ آخر يصعد كما هو.
+ */
+export async function findAccountByHandle(
+  handle: string,
+): Promise<FoundAccount | null> {
+  const { data, error } = await db().rpc('find_account_by_handle', {
+    p_handle: normalizeHandleInput(handle),
+  })
+  if (error) {
+    if (isMissingRpcFunction(error)) return null
+    throw error
+  }
+  return parseFindAccountByHandle(data)
+}
 const SETTINGS_COLS =
   'teacher_id, whatsapp_template, center_share_percent, reminder_minutes, theme, brand_name, brand_logo_path, brand_accent, push_daily_digest_enabled, push_daily_digest_time, push_daily_digest_last_sent_on, mascot_accessory, show_mascot, portal_link_ttl_days, portal_guardian_show_attendance, portal_guardian_show_scores, portal_guardian_show_notes, portal_guardian_show_money, portal_guardian_show_groups, portal_student_show_schedule, portal_student_show_homework, portal_student_show_grades, portal_student_show_money, last_export_at, created_at, updated_at, print_font'
 const MEMBER_COLS =

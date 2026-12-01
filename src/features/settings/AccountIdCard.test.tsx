@@ -3,26 +3,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountIdCard } from './AccountIdCard'
 
 // ============================================================================
-// بطاقة «معرّف الحساب» — البند الفريد الشغّال المنقول من قسم «حسابي»
-// الملغي إلى الصفحة الشخصية (أمر مالك 2026-11-30): الكود القصير يُعرض،
-// وزر النسخ ينسخ الـUUID الكامل (هو ما يتحقق منه نموذج «إضافة بمعرّف
-// الحساب» في صفحة الفريق)، وبلا مستخدم مسجّل لا تُرسم البطاقة أصلاً.
+// بطاقة «معرّف حسابي» — بند مالك 2026-12-01: المعرّف هو اسم المستخدم
+// نفسه (@handle — 0085): الاسم يُعرض كما هو، وزر النسخ ينسخ «@handle»،
+// وبلا اسم مستخدم تظهر الحالة المصممة، وبلا سياق مدرّس جاهز لا تُرسم
+// البطاقة أصلاً. (قبل القرار كانت البطاقة تعرض كوداً قصيراً مشتقاً
+// من الـUUID وتنسخ المعرّف الكامل — اتقاعد مع lib/shortCode.)
 // ============================================================================
 
-const FULL_ID = '12345678-1234-1234-1234-1234567890ab'
-
-const authState = vi.hoisted(() => ({
-  user: { id: '12345678-1234-1234-1234-1234567890ab', email: 'teacher@example.com' } as { id: string; email: string } | null,
+const teacherState = vi.hoisted(() => ({
+  current: {
+    status: 'ready',
+    ownTeacher: { handle: 'mr_abdullah' } as { handle: string | null } | null,
+  } as {
+    status: string
+    ownTeacher: { handle: string | null } | null
+  },
 }))
 
-vi.mock('../../lib/useAuth', () => ({
-  useAuth: () => ({
-    user: authState.user,
-    session: null,
-    loading: false,
-    configured: true,
-    signOut: vi.fn(async () => undefined),
-  }),
+vi.mock('../../hooks/useCurrentTeacher', () => ({
+  useCurrentTeacher: () => teacherState.current,
 }))
 
 const copyState = vi.hoisted(() => ({ calls: [] as string[], result: true }))
@@ -36,31 +35,41 @@ vi.mock('../../lib/clipboard', () => ({
 
 afterEach(() => {
   cleanup()
-  authState.user = { id: FULL_ID, email: 'teacher@example.com' }
+  teacherState.current = {
+    status: 'ready',
+    ownTeacher: { handle: 'mr_abdullah' },
+  }
   copyState.calls = []
   copyState.result = true
 })
 
-describe('AccountIdCard — معرّف الحساب (منقول من «حسابي» الملغي)', () => {
-  it('يعرض التسمية والكود القصير المشتق من معرّف المستخدم', () => {
+describe('AccountIdCard — معرّف حسابي هو اسم المستخدم', () => {
+  it('يعرض التسمية واسم المستخدم بـ@ كما هو', () => {
     render(<AccountIdCard />)
 
-    expect(screen.getByText(/معرّف حسابي/)).toBeInTheDocument()
-    // الاشتقاق الموثّق في lib/shortCode: أول 12 رقماً سداسياً في 3 مجموعات
-    expect(screen.getByText('1234-5678-1234')).toBeInTheDocument()
+    expect(screen.getByText(/اسم مستخدمي/)).toBeInTheDocument()
+    expect(screen.getByText('@mr_abdullah')).toBeInTheDocument()
   })
 
-  it('زر النسخ ينسخ المعرّف الكامل ويعرض «تم النسخ»', async () => {
+  it('زر النسخ ينسخ «@handle» ويعرض «تم النسخ»', async () => {
     render(<AccountIdCard />)
 
     fireEvent.click(screen.getByRole('button', { name: 'نسخ' }))
 
-    expect(copyState.calls).toEqual([FULL_ID])
+    expect(copyState.calls).toEqual(['@mr_abdullah'])
     await waitFor(() => expect(screen.getByText('تم النسخ')).toBeInTheDocument())
   })
 
-  it('لا تُرسم بلا مستخدم مسجّل', () => {
-    authState.user = null
+  it('بلا اسم مستخدم: الحالة المصممة وبلا زر نسخ', () => {
+    teacherState.current = { status: 'ready', ownTeacher: { handle: null } }
+    render(<AccountIdCard />)
+
+    expect(screen.getByText(/لسه ما اخترتش اسم مستخدم/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'نسخ' })).not.toBeInTheDocument()
+  })
+
+  it('لا تُرسم بلا سياق مدرّس جاهز', () => {
+    teacherState.current = { status: 'signed-out', ownTeacher: null }
     const { container } = render(<AccountIdCard />)
 
     expect(container).toBeEmptyDOMElement()

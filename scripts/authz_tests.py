@@ -7027,6 +7027,76 @@ def main():
                       pol0102 and int(pol0102[0].get("n") or 0) >= 1,
                       f"got {pol0102}")
 
+        # ---------- ACCOUNT BY HANDLE (0104 — بند مالك 2026-12-01) ----------
+        # «معرّف حسابي» بقى اسم المستخدم (@handle) نفسه: الدالة
+        # find_account_by_handle بتحلّ الاسم لحساب صاحبه عشان إضافة
+        # المساعد للفريق تعتمد اليوزرنيم بدل الـUUID. نفس نمط 0102:
+        # القسم يفحص المنح أولاً — الدالة غائبة أو anon لسه يقدر
+        # ينفّذها ⇒ المهاجرة مش مطبّقة ⇒ تخطٍّ موثّق (لا فشل).
+        # القسم قراءة فقط: بيحلّ اسم مدرس الديمو نفسه واسماً وهمياً.
+        print("ACCOUNT BY HANDLE (0104):")
+        fn0104 = sql(ref, "select to_regprocedure("
+                          "'public.find_account_by_handle(text)') as f")
+        if not fn0104 or not fn0104[0].get("f"):
+            print("  SKIP 0104 live section — find_account_by_handle is "
+                  "absent on this database (migration not applied yet)")
+        else:
+            priv0104 = sql(ref, "select has_function_privilege('anon', "
+                                 "'public.find_account_by_handle(text)', "
+                                 "'EXECUTE') as anon_exec")
+            if not priv0104 or priv0104[0].get("anon_exec"):
+                print("  SKIP 0104 live section — migration 0104 is written "
+                      "but NOT applied (phase-freeze rule: application "
+                      "deferred to the Phase-2 freeze + QA gate)")
+            else:
+                hrow = sql(ref, "select handle from teachers "
+                                f"where id = '{demo_teacher}'")
+                demo_handle = hrow[0]["handle"] if hrow else None
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/find_account_by_handle",
+                            body={"p_handle": demo_handle})
+                check("0104 anon cannot call find_account_by_handle",
+                      s in (401, 403, 404) and demo_teacher not in str(b),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/find_account_by_handle",
+                            jwt=demo_jwt, body={"p_handle": demo_handle})
+                check("0104 authenticated resolves a known handle to "
+                      "its account",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("found") is True
+                      and b.get("account_id") == demo_teacher
+                      and b.get("handle") == demo_handle,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/find_account_by_handle",
+                            jwt=demo_jwt,
+                            body={"p_handle": "@" + (demo_handle or "").upper()})
+                check("0104 @-prefixed upper-case input resolves the same",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("found") is True
+                      and b.get("account_id") == demo_teacher,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/find_account_by_handle",
+                            jwt=demo_jwt,
+                            body={"p_handle": "authz_no_such_handle_0104"})
+                check("0104 unknown handle returns found=false, no error",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("found") is False,
+                      f"got {s} {str(b)[:160]}")
+                meta0104 = sql(ref, "select p.prosecdef as d, "
+                                    "has_function_privilege('authenticated', "
+                                    "'public.find_account_by_handle(text)', "
+                                    "'EXECUTE') as auth_exec "
+                                    "from pg_proc p where p.proname = "
+                                    "'find_account_by_handle' and "
+                                    "p.pronamespace = 'public'::regnamespace")
+                check("0104 function is SECURITY DEFINER and "
+                      "authenticated keeps EXECUTE",
+                      meta0104 and meta0104[0].get("d") in (True, 1)
+                      and meta0104[0].get("auth_exec") in (True, 1),
+                      f"got {meta0104}")
         # ---------- PERSONAL PAGE STATUS (0106 — MR-D71) ----------
         # صفحة إدارة الصفحة الشخصية كانت بتقدّم المحرّر والرابط
         # الجاهز لمدرّس غير مستحق أصلًا فبيشارك رابطًا ميتًا.
