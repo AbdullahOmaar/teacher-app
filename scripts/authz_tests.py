@@ -4828,6 +4828,14 @@ def main():
                                 body={"comment": "authz tampered"})
                     check("0074: the teacher cannot edit a rating's text",
                           s in (401, 403), f"got {s}")
+            except Exception as exc:
+                # حارس عزل المقطع (قرار #275 (د) — نفس 0082/0088): تحطّم
+                # مقطع واحد (كما في تشغيلة 2026-12-01: 23502 من غياب reason
+                # في إدراج إعداد 0074) لا يقتل التشغيلة كلها — يُسجَّل
+                # كفشل ويستمر التشغيل للمقاطع التالية. الـfinally أدناه
+                # ما زال ينظّف التجهيزات.
+                check("0074 section crashed",
+                      False, f"unexpected error: {exc!r}")
             finally:
                 sql(ref, "delete from teacher_profile_ratings where "
                          f"teacher_id in ('{demo_teacher}', '{other_teacher74}')")
