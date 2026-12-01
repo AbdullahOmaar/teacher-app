@@ -244,3 +244,54 @@ export async function forceClientUpdate(
   await purgeShellCaches()
   navigate(cacheBustedUrl(window.location.href, String(Date.now())))
 }
+
+/**
+ * تحديث عامل الخدمة في الخلفية (التحديث الذاتي الصامت — قرار
+ * المالك 2026-12-01 ~14:13): يطلب من المتصفح فحص نص العامل
+ * وتنزيل أي نسخة جديدة (registration.update) — فتُثبَّت النسخة
+ * الجديدة في الخلفية (تخزين القشرة عند التثبيت) وتُفعَّل عند
+ * الفتح البارد التالي، والجلسة الجارية لا تُلمس أبدًا: لا إعادة
+ * تحميل ولا أي واجهة مستخدم — المستخدم يفتح فيجد الجديد جاهزًا.
+ * كشف الإقلاع نفسه (version.json) مسؤولية حارس النسخة أعلاه —
+ * صامت أيضًا (شفاء داخل الإقلاع). يرجع true إن وُجد تسجيل
+ * وطُلب تحديثه. فشل صامت كليًا كعادة هذا الملف.
+ */
+export async function refreshServiceWorker(): Promise<boolean> {
+  try {
+    if (!('serviceWorker' in navigator)) return false
+    const registration = await navigator.serviceWorker.getRegistration()
+    if (!registration) return false
+    await registration.update()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** فترة فحص التحديث أثناء الجلسة: ساعة (مطلب المالك 2026-12-01) */
+export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000
+
+/**
+ * مراقب التحديث الصامت أثناء الجلسة (يُستدعى من main.tsx في
+ * الإنتاج فقط): تنزيل خلفي لعامل خدمة جديد كل ساعة + عند عودة
+ * التبويب/التطبيق للواجهة — النسخ المثبتة تُستأنف من الخلفية
+ * أكثر مما تُفتح باردة، فنشرٌ أثناء الغياب يُنزَّل عند أول عودة
+ * ويُفعَّل عند الفتح البارد التالي. لا واجهة ولا إعادة تحميل
+ * أثناء الجلسة أبدًا (قرار المالك ~14:13). يرجع دالة إيقاف
+ * (للاختبارات والتنظيف).
+ */
+export function startUpdateWatcher(
+  intervalMs: number = UPDATE_CHECK_INTERVAL_MS,
+): () => void {
+  const timer = setInterval(() => {
+    void refreshServiceWorker()
+  }, intervalMs)
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') void refreshServiceWorker()
+  }
+  document.addEventListener('visibilitychange', onVisibility)
+  return () => {
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', onVisibility)
+  }
+}

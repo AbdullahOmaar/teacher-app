@@ -4,7 +4,9 @@ import {
   decideVersionAction,
   forceClientUpdate,
   markForceAttempted,
+  refreshServiceWorker,
   runVersionGuard,
+  startUpdateWatcher,
   tryActivateWaitingServiceWorker,
   versionPairKey,
   wasForceAttemptedFor,
@@ -336,5 +338,84 @@ describe('runVersionGuard — رفع إشارة الألرت', () => {
     expect(window.sessionStorage.getItem(VERSION_RELOAD_MARK_KEY)).toBe(
       versionPairKey(LOCAL, REMOTE),
     )
+  })
+})
+
+describe('refreshServiceWorker — التحديث الخلفي الصامت للعامل', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+  })
+
+  function stubServiceWorker(value: unknown) {
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value,
+    })
+  }
+
+  it('لا عامل خدمة في المتصفح → false بلا أي أثر', async () => {
+    await expect(refreshServiceWorker()).resolves.toBe(false)
+  })
+
+  it('لا تسجيل → false', async () => {
+    stubServiceWorker({ getRegistration: async () => undefined })
+    await expect(refreshServiceWorker()).resolves.toBe(false)
+  })
+
+  it('تسجيل موجود → يطلب update ويرجع true — بلا إعادة تحميل ولا واجهة', async () => {
+    const update = vi.fn(async () => {})
+    stubServiceWorker({ getRegistration: async () => ({ update }) })
+    await expect(refreshServiceWorker()).resolves.toBe(true)
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('فشل update → false صامت (لا رمي)', async () => {
+    stubServiceWorker({
+      getRegistration: async () => ({
+        update: async () => {
+          throw new Error('network')
+        },
+      }),
+    })
+    await expect(refreshServiceWorker()).resolves.toBe(false)
+  })
+})
+
+describe('startUpdateWatcher — المراقب الساعي الصامت', () => {
+  const update = vi.fn(async () => {})
+
+  beforeEach(() => {
+    update.mockClear()
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration: async () => ({ update }) },
+    })
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+  })
+
+  it('يحدّث العامل في الخلفية كل فترة، وعند العودة للواجهة، ويتوقف بدالة الإيقاف', async () => {
+    const stop = startUpdateWatcher(1000)
+    // لا تحديث فوريًا عند البدء (عند الفتح يتولاه التسجيل نفسه)
+    expect(update).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(update).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(update).toHaveBeenCalledTimes(3)
+    // العودة للواجهة تحدّث فورًا
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'visible',
+      configurable: true,
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(update).toHaveBeenCalledTimes(4)
+    stop()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(update).toHaveBeenCalledTimes(4)
   })
 })
