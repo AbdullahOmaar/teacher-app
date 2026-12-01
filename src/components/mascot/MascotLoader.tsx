@@ -6,6 +6,8 @@ import { sampleLottieTransform, type LottieAnimation, type LottieKeyframe } from
 import { useMascotVisible, usePrefersReducedMotion } from './useMascotVisible'
 import loadingAnim from '../../assets/mascot/doffy-loading.json'
 import loadingImg from '../../assets/mascot/loading.webp'
+import waveArmImg from '../../assets/mascot/doffy-wave-arm.webp'
+import wavePencilImg from '../../assets/mascot/doffy-wave-pencil.webp'
 
 // ===========================================================================
 // لوجو التحميل المتحرك — دُفّي (MASCOT-PLAN §٤ + قرار المالك: دُفّي هو
@@ -17,6 +19,14 @@ import loadingImg from '../../assets/mascot/loading.webp'
 // استخدام lottie-web). السقوط عند أي فشل/تعذّر: الصورة الثابتة نفسها،
 // وعند تقليل الحركة (prefers-reduced-motion) ثابت من أول إطار.
 // وعند إيقاف المالك للماسكوت: لوجو الكتاب الأصلي كما كان قبل دُفّي.
+//
+// (بند المالك ٣٤ — ٢٠٢٦-١٢-٠١: «دوفي في التحميل يتحرك أكتر»): فوق حركة
+// الجسم، ذراع التلويح والقلم طبقتان منفصلتان مقصوصتان من نفس رسمة
+// التحميل الأصلية (الهوية ثابتة — نفس البكسلات، لا إعادة رسم) تتحركان
+// بكي فريمز CSS (doffy-wave-arm / doffy-wave-pencil في index.css) حول
+// محورَي الكتف وقاعدة القلم. صورة اللوتي المضمّنة هي القاعدة بعد إزالة
+// الذراع والقلم منها، والطبقتان لا تظهران إلا في المسار المتحرك —
+// المسار الثابت/تقليل الحركة يعرض الرسمة الأصلية الكاملة كما هي.
 // ===========================================================================
 
 const anim = loadingAnim as unknown as LottieAnimation
@@ -39,7 +49,7 @@ interface MascotLoaderProps {
 export function MascotLoader({ size = 96, className = '' }: MascotLoaderProps) {
   const visible = useMascotVisible()
   const reducedMotion = usePrefersReducedMotion()
-  const imgRef = useRef<HTMLImageElement>(null)
+  const imgRef = useRef<HTMLDivElement>(null)
   const [imgFailed, setImgFailed] = useState(false)
 
   const animated = visible && !reducedMotion && !imgFailed && Boolean(ASSET)
@@ -104,14 +114,8 @@ export function MascotLoader({ size = 96, className = '' }: MascotLoaderProps) {
       aria-label={t('mascot.label')}
       style={{ width: size, height: boxH, position: 'relative', flexShrink: 0 }}
     >
-      <img
+      <div
         ref={imgRef}
-        src={animated ? ASSET.p : loadingImg}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        onError={() => setImgFailed(true)}
-        className="select-none"
         style={{
           position: 'absolute',
           width: ASSET.w * scaleF,
@@ -119,9 +123,44 @@ export function MascotLoader({ size = 96, className = '' }: MascotLoaderProps) {
           left: (BASE_P[0] - ANCHOR[0]) * scaleF,
           top: (BASE_P[1] - ANCHOR[1]) * scaleF,
           transformOrigin: `${(ANCHOR[0] / ASSET.w) * 100}% ${(ANCHOR[1] / ASSET.h) * 100}%`,
-          display: 'block',
         }}
-      />
+      >
+        <img
+          src={animated ? ASSET.p : loadingImg}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          onError={() => setImgFailed(true)}
+          className="select-none"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
+        />
+        {animated && (
+          <>
+            <img
+              src={waveArmImg}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="select-none doffy-wave-arm"
+              style={{
+                position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block',
+                transformOrigin: '20.9% 50.4%',
+              }}
+            />
+            <img
+              src={wavePencilImg}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="select-none doffy-wave-pencil"
+              style={{
+                position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block',
+                transformOrigin: '87.5% 44.1%',
+              }}
+            />
+          </>
+        )}
+      </div>
     </div>
   )
 }
