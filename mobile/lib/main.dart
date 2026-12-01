@@ -34,6 +34,7 @@ import 'package:mister/features/portal/data/fake_portal_auth_service.dart';
 import 'package:mister/features/portal/data/fake_portal_repository.dart';
 import 'package:mister/features/profile/data/fake_handle_service.dart';
 import 'package:mister/features/profile/data/fake_profile_repository.dart';
+import 'package:mister/features/platform_admin/data/platform_admin_repository.dart';
 import 'package:mister/features/team/data/team_repository.dart';
 import 'package:mister/features/schedule/data/fake_schedule_repository.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
@@ -125,6 +126,12 @@ Future<void> bootstrap(AppFlavor flavor) async {
           // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): عضو فعّال +
           // دعوة معلّقة، حدّ 5.
           teamRepositoryProvider.overrideWithValue(FakeTeamRepository()),
+          // F3-T7 — أدمن المنصة (عقود §9-4 v3.9): الوهمي بافتراضيات
+          // حالة الديمو الحية (لوحة null لغياب 0090؛ كتابات
+          // 0100/0090 بخطأ مصمم) — يكمل توثيق المزوّد في
+          // providers.dart («تستبدله main بالوهمي»).
+          platformAdminRepositoryProvider
+              .overrideWithValue(FakePlatformAdminRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
         ],

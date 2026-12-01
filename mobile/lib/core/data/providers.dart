@@ -64,6 +64,7 @@ import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/plan/data/plan_repository_impl.dart';
 import 'package:mister/features/new_features/data/new_features_service.dart';
 import 'package:mister/features/new_features/data/new_features_service_impl.dart';
+import 'package:mister/features/platform_admin/data/admin_excel_file_service.dart';
 import 'package:mister/features/platform_admin/data/platform_admin_repository.dart';
 import 'package:mister/features/platform_admin/data/platform_admin_repository_impl.dart';
 import 'package:mister/features/settings/data/logo_image_picker.dart';
@@ -340,6 +341,13 @@ final platformAdminRepositoryProvider = Provider<PlatformAdminRepository>(
     ref.watch(supabaseServiceProvider),
     keyValueStore: ref.watch(secureStorageServiceProvider),
   ),
+);
+
+/// F3-T7 — ملفات Excel لأدمن المنصة: انتقاؤ/قراءة (xlsx/csv) +
+/// بناء/مشاركة — المنطق النقي في طبقة البيانات (العقد §9-4).
+/// قابل للاستبدال في الاختبارات عبر `overrideWithValue`.
+final adminExcelFileServiceProvider = Provider<AdminExcelFileService>(
+  (ref) => const FileAdminExcelFileService(),
 );
 
 /// مشاركة ملفات التصدير عبر ورقة المشاركة الأصلية (`share_plus`).

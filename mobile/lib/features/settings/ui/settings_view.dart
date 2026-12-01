@@ -18,6 +18,7 @@ import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/feedback/ui/feedback_view_model.dart';
 import 'package:mister/features/new_features/ui/new_badge_view.dart';
+import 'package:mister/features/platform_admin/ui/platform_admin_view_model.dart';
 import 'package:mister/features/new_features/ui/new_features_view_model.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/features/settings/ui/delete_account_dialog.dart';
@@ -639,6 +640,17 @@ class _SettingsContent extends ConsumerWidget {
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/settings/centres'),
         ),
+        // F3-T7 — أدمن المنصة (عقود §9-4 v3.9): الصف يظهر بس لما
+        // `isPlatformAdmin()` ترجع true (إخفاء عرض — الـRPC هو
+        // التفويض، والبوابة الكاملة داخل الشاشة نفسها). أي فشل
+        // في الفحص ⇒ الصف مخفي (يفشل مغلقًا).
+        if (ref.watch(platformAdminEntryProvider).valueOrNull ?? false)
+          AppListRow(
+            leading: const Icon(Icons.shield_outlined),
+            title: l10n.platform_admin_page_title,
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () => context.push('/platform-admin'),
+          ),
       ],
     );
   }
