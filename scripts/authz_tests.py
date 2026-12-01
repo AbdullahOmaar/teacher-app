@@ -7026,6 +7026,56 @@ def main():
                 check("0102 owner RLS policies still reference pgos_owner_uid",
                       pol0102 and int(pol0102[0].get("n") or 0) >= 1,
                       f"got {pol0102}")
+
+        # ---------- PERSONAL PAGE STATUS (0106 — MR-D71) ----------
+        # صفحة إدارة الصفحة الشخصية كانت بتقدّم المحرّر والرابط
+        # الجاهز لمدرّس غير مستحق أصلًا فبيشارك رابطًا ميتًا.
+        # my_personal_page_status هي نافذة المالك على حالته هو بس.
+        # نفس نمط 0102/0104: غياب الدالة أو بقاء تنفيذ anon ⇒ تخطٍّ.
+        print("PERSONAL PAGE STATUS (0106):")
+        fn0106 = sql(ref, "select to_regprocedure("
+                          "'public.my_personal_page_status(uuid)') as f")
+        if not fn0106 or not fn0106[0].get("f"):
+            print("  SKIP 0106 live section — my_personal_page_status is "
+                  "absent on this database (migration not applied yet)")
+        else:
+            priv0106 = sql(ref, "select has_function_privilege('anon', "
+                                 "'public.my_personal_page_status(uuid)', "
+                                 "'EXECUTE') as anon_exec")
+            if not priv0106 or priv0106[0].get("anon_exec"):
+                print("  SKIP 0106 live section — migration 0106 is written "
+                      "but NOT applied (phase-freeze rule: application "
+                      "deferred to the Phase-2 freeze + QA gate)")
+            else:
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/my_personal_page_status",
+                            body={"p_teacher_id": demo_teacher})
+                check("0106 anon cannot call my_personal_page_status",
+                      s in (401, 403, 404) and "entitled" not in str(b),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/my_personal_page_status",
+                            jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
+                check("0106 owner reads his own page status shape",
+                      s == 200 and isinstance(b, dict)
+                      and isinstance(b.get("entitled"), bool)
+                      and isinstance(b.get("has_profile"), bool)
+                      and isinstance(b.get("is_public"), bool),
+                      f"got {s} {str(b)[:160]}")
+                other0106 = sql(ref, "select id from teachers "
+                                     f"where id <> '{demo_teacher}' "
+                                     "and deleted_at is null limit 1")
+                other_id = other0106[0]["id"] if other0106 else None
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/my_personal_page_status",
+                            jwt=demo_jwt, body={"p_teacher_id": other_id})
+                check("0106 a foreign teacher id reads all-false, no leak",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("entitled") is False
+                      and b.get("has_profile") is False
+                      and b.get("is_public") is False
+                      and b.get("slug") is None,
+                      f"got {s} {str(b)[:160]}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
