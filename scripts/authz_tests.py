@@ -3537,7 +3537,34 @@ def main():
                   "to the Phase-2 freeze + QA gate)")
         else:
             group_0088 = group_arch_0088 = None
+            limit88_override_id = None
+            admin88_uid = None
             try:
+                # رفع مؤقت لحد الطلاب (قرار مدير #275): الديمو 48/50
+                # والقسم ينشئ 4 طلاب (مسار سعيد 2 + spare ‏1 + dup-one ‏1)
+                # فيبلغ الذروة 52 — فالرفع إلى 60 يعطي هامشاً. نمط 0079
+                # حرفياً (أدمن منصة جديد + set_account_override +
+                # إلغاء بالـid والسبب في finally).
+                pw_admin88 = secrets.token_urlsafe(18)
+                admin88_uid = create_user_sql(
+                    ref, "authz-0088-admin@teacher-app.test", pw_admin88)
+                sql(ref, "insert into platform_admins (user_id) "
+                         f"values ('{admin88_uid}')")
+                admin88_jwt, _ = sign_in(
+                    url, anon, "authz-0088-admin@teacher-app.test",
+                    pw_admin88)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/set_account_override",
+                            jwt=admin88_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_kind": "limit",
+                                  "p_key": "max_students",
+                                  "p_value": 60,
+                                  "p_reason": "authz 0088 limit probe"})
+                limit88_override_id = b if isinstance(b, str) else None
+                check("0088 temporary max_students raise applied",
+                      s == 200 and limit88_override_id,
+                      f"got {s} {str(b)[:120]}")
                 def bulk_student(name, code=None, group_id=None):
                     return {"row_number": 1,
                             "student": {"name": name, "grade": None,
@@ -3693,6 +3720,17 @@ def main():
                 check("0088 section crashed",
                       False, f"unexpected error: {exc!r}")
             finally:
+                # إلغاء الرفع المؤقت + حذف أدمنه (نمط 0079): الحذف
+                # بالـid وبالسبب المميّز للمقطع.
+                if limit88_override_id:
+                    sql(ref, "delete from account_overrides "
+                             f"where id = '{limit88_override_id}'")
+                sql(ref, "delete from account_overrides "
+                         f"where teacher_id = '{demo_teacher}' "
+                         "and reason = 'authz 0088 limit probe'")
+                if admin88_uid:
+                    sql(ref, "delete from auth.users "
+                             f"where id = '{admin88_uid}'")
                 sql(ref, "delete from students "
                          f"where teacher_id = '{demo_teacher}' "
                          "and name like 'authz 0088%'")
@@ -3708,10 +3746,14 @@ def main():
                                 "and name like 'authz 0088%') as st, "
                                 "(select count(*) from groups "
                                 f"where teacher_id = '{demo_teacher}' "
-                                "and name like 'authz 0088%') as gr")
+                                "and name like 'authz 0088%') as gr, "
+                                "(select count(*) from account_overrides "
+                                f"where teacher_id = '{demo_teacher}' "
+                                "and reason = 'authz 0088 limit probe') as ov")
                 check("0088 fixtures cleaned + demo state restored",
                       left and int(left[0]["st"]) == 0
-                      and int(left[0]["gr"]) == 0, f"got {left}")
+                      and int(left[0]["gr"]) == 0
+                      and int(left[0]["ov"]) == 0, f"got {left}")
         # ---------- ANNOUNCEMENTS + TICKETS (0065 — T17/T23 الخطوة 8) ----------
         # ⚠️ المهاجرة 0065 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
         # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
@@ -3877,6 +3919,9 @@ def main():
         # غابت يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
         # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
         # الغرض: سجل التدقيق كامل — إضافة/حذف السماح وقلب قفل التسجيل
+        # ملاحظة: platform_allowlist_add تأخذ (p_email, p_phone,
+        # p_note default null) — فـp_phone بلا افتراضي ويجب تمريره
+        # (null لإدخال بريد فقط) وإلا يرجع PostgREST ‏404 PGRST202.
         # عبر RPCs موثّقة تكتب سطراً لكل فعل، وقراءة السجل للأدمن فقط
         # بمرشّحاتها، والتزوير باسم أدمن آخر مرفوض (الإدراج المباشر
         # باسمه غير اسمه). حالة التسجيل (مفتوح/مقفول) تُقرأ قبل أي لمس
@@ -3919,13 +3964,15 @@ def main():
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/platform_allowlist_add",
                             jwt=demo_jwt,
-                            body={"p_email": "authz-audit@teacher-app.test"})
+                            body={"p_email": "authz-audit@teacher-app.test",
+                                  "p_phone": None})
                 check("a teacher cannot add an allowlist entry",
                       s >= 400, f"got {s} {str(b)[:120]}")
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/platform_allowlist_add",
                             jwt=audit_admin_jwt,
                             body={"p_email": "authz-audit@teacher-app.test",
+                                  "p_phone": None,
                                   "p_note": "authz fixture"})
                 allow_id = b if isinstance(b, str) and b else None
                 check("admin adds an allowlist entry via the audited RPC",
@@ -4099,15 +4146,24 @@ def main():
                         factor_id = b["id"]
                         secret = b["totp"]["secret"]
                         aal2_jwt = None
+                        last_mfa_err = "no attempt made"
                         for _ in range(3):
-                            code = totp_code(secret)
+                            # الكود يُحسب بعد نجاح التحدي مباشرة
+                            # (لا قبله) حتى لا تنتهي نافذة الـ30 ثانية
+                            # بين الحساب والتحقق؛ وفشل التحدي يعيد
+                            # المحاولة بدل قطع الحلقة.
                             s, b = rest(
                                 url, anon, "POST",
                                 f"/auth/v1/factors/{factor_id}/challenge",
                                 jwt=mfa_admin_jwt, body={})
                             if s != 200 or not isinstance(b, dict) \
                                     or not b.get("id"):
-                                break
+                                last_mfa_err = (
+                                    f"challenge failed: got {s} "
+                                    f"{str(b)[:120]}")
+                                time.sleep(1)
+                                continue
+                            code = totp_code(secret)
                             s, b = rest(
                                 url, anon, "POST",
                                 f"/auth/v1/factors/{factor_id}/verify",
@@ -4118,10 +4174,14 @@ def main():
                                     and b.get("access_token"):
                                 aal2_jwt = b["access_token"]
                                 break
+                            last_mfa_err = (
+                                f"verify failed: got {s} "
+                                f"{str(b)[:120]}")
                             time.sleep(1)
                         check("TOTP challenge+verify promotes the session to aal2",
                               bool(aal2_jwt),
-                              "no aal2 token after 3 attempts")
+                              f"no aal2 token after 3 attempts "
+                              f"({last_mfa_err})")
                         if aal2_jwt:
                             s, b = rest(url, anon, "POST",
                                         "/rest/v1/rpc/my_platform_admin_aal2",
@@ -4330,9 +4390,15 @@ def main():
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/delete_my_teacher_account",
                             jwt=del_jwt, body={})
+                # بلا تأكيد يُرفض قبل أي تغيير: إما 400 برسالة
+                # 'confirmation mismatch'، أو 404 PGRST202 لأن
+                # التوقيع (p_confirmation text) بلا وسيط — فلا يوجد
+                # overload بلا وسائط أصلاً.
                 check("0075 delete without confirmation is rejected",
                       s in (400, 404) and ("confirmation" in str(b)
-                                           or "p_confirmation" in str(b)),
+                                           or "p_confirmation" in str(b)
+                                           or (isinstance(b, dict)
+                                               and b.get("code") == "PGRST202")),
                       f"got {s} {str(b)[:140]}")
                 # (2) تأكيد خاطئ → 'confirmation mismatch' ولا شيء يتغير.
                 s, b = rest(url, anon, "POST",
@@ -4510,9 +4576,12 @@ def main():
                 # وصفحة الديمو ظاهرة + منشور/كتاب منشوران ومسودّتان،
                 # وصفحة الآخر مستحقة لكن مخفية.
                 for t74 in (demo_teacher, other_teacher74):
+                    # reason إلزامي (NOT NULL) — غيابه كان يُسقط
+                    # التشغيلة بـ23502 عند إعداد 0074.
                     sql(ref, "insert into account_overrides (teacher_id, "
-                             "kind, key, value) values "
-                             f"('{t74}', 'feature', 'personal_page', 'true')")
+                             "kind, key, value, reason) values "
+                             f"('{t74}', 'feature', 'personal_page', 'true', "
+                             "'authz 0074 personal page probe')")
                 sql(ref, "insert into teacher_profiles (teacher_id, slug, "
                          "headline, bio, is_public) values "
                          f"('{demo_teacher}', 'authz-profile', 'authz headline', "
@@ -4770,7 +4839,8 @@ def main():
                          f"teacher_id in ('{demo_teacher}', '{other_teacher74}')")
                 sql(ref, "delete from account_overrides where "
                          f"teacher_id in ('{demo_teacher}', '{other_teacher74}') "
-                         "and key = 'personal_page'")
+                         "and key = 'personal_page' "
+                         "and reason = 'authz 0074 personal page probe'")
                 sql(ref, "delete from guardian_access_tokens where "
                          f"token_hash = '{g74_hash}'")
                 sql(ref, "delete from student_access_tokens where "
@@ -4792,7 +4862,8 @@ def main():
                                   "(select count(*) from account_overrides "
                                   f"where teacher_id in ('{demo_teacher}', "
                                   f"'{other_teacher74}') "
-                                  "and key = 'personal_page') as ov")
+                                  "and key = 'personal_page' "
+                                  "and reason = 'authz 0074 personal page probe') as ov")
                 check("0074 fixtures cleaned",
                       left74 and int(left74[0]["pf"]) == 0
                       and int(left74[0]["rt"]) == 0
