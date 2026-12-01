@@ -23,7 +23,6 @@ export const components = {
   pushStart: 'تفعيل الإشعارات الفورية',
   logoTitle: 'مستر',
   avatarFallback: '؟',
-  dangerTypeNameLabel: 'للتأكيد اكتب اسم «{entityName}» كاملاً',
   dangerExecuting: 'جارٍ التنفيذ…',
   dangerCancel: 'لا، إلغاء',
 } as const

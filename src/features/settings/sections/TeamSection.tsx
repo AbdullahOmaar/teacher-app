@@ -1,6 +1,6 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Handshake, KeyRound, Mail, Send, UserPlus } from 'lucide-react'
+import { AtSign, Handshake, Mail, Send, UserPlus } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Field, TextInput } from '../../../components/ui/form'
 import { EmptyState } from '../../../components/ui/EmptyState'
@@ -29,7 +29,7 @@ import { PermChips } from './PermChips'
 import { shortId } from './helpers'
 import { t } from '../../../i18n'
 
-/** محتوى قسم «فريق العمل» — دعوات المساعدين (بريد/معرّف) + الأعضاء وصلاحياتهم */
+/** محتوى قسم «فريق العمل» — دعوات المساعدين (بريد/اسم مستخدم) + الأعضاء وصلاحياتهم */
 export function TeamSection({
   teamMembers,
   pendingInvites,
@@ -56,6 +56,7 @@ export function TeamSection({
   handleInvite,
   handleEmailInvite,
   invite,
+  inviteResolving,
   inviteByEmail,
   cancelInvite,
   removeMember,
@@ -88,6 +89,8 @@ export function TeamSection({
   handleInvite: (e: FormEvent) => void
   handleEmailInvite: (e: FormEvent) => void
   invite: ReturnType<typeof useInviteAssistant>
+  /** حلّ اسم المستخدم لحسابه جارٍ (0104) — الزر معطّل أثناء الحلّ كمان */
+  inviteResolving: boolean
   inviteByEmail: ReturnType<typeof useInviteAssistantByEmail>
   cancelInvite: ReturnType<typeof useCancelTeamInvite>
   removeMember: ReturnType<typeof useRemoveTeamMember>
@@ -236,14 +239,14 @@ export function TeamSection({
 
       <div className="border border-border rounded-2xl p-3 mb-4">
         <div className="flex items-center gap-2 mb-3">
-          <KeyRound size={20} className="text-primary shrink-0" />
+          <AtSign size={20} className="text-primary shrink-0" />
           <span className="font-bold text-[15px]">{t('settings.addByIdTitle')}</span>
         </div>
       <form noValidate onSubmit={handleInvite}>
         <Field label={t('settings.assistantIdLabel')}>
           <TextInput
             dir="ltr"
-            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+            placeholder={t('settings.assistantHandlePlaceholder')}
             value={assistantId}
             onChange={(e) => setAssistantId(e.target.value)}
             required
@@ -259,9 +262,9 @@ export function TeamSection({
         {inviteMsg && (
           <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-3 mt-0">{inviteMsg}</p>
         )}
-        <Button full type="submit" disabled={invite.isPending || teamLimit?.atLimit === true}>
+        <Button full type="submit" disabled={invite.isPending || inviteResolving || teamLimit?.atLimit === true}>
           <UserPlus size={18} />
-          {invite.isPending ? t('settings.adding') : t('settings.addAssistant')}
+          {invite.isPending || inviteResolving ? t('settings.adding') : t('settings.addAssistant')}
         </Button>
       </form>
       </div>
