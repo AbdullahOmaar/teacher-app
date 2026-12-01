@@ -60,4 +60,34 @@ describe('ErrorBoundary — حدّ الخطأ الجذري (3A-302)', () => {
     )
     expect(screen.getByText('محتوى سليم')).toBeInTheDocument()
   })
+
+  it('MR-D70: أول انهيار يجدول إعادة تحميل تلقائية ويعلنها في البطاقة', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    sessionStorage.clear()
+    vi.useFakeTimers()
+    try {
+      render(
+        <ErrorBoundary>
+          <Boom />
+        </ErrorBoundary>,
+      )
+      expect(screen.getByText('هنعيد تحميل التطبيق تلقائيًا خلال ثواني…')).toBeInTheDocument()
+      // الزر اليدوي باقٍ لمن لا يريد الانتظار
+      expect(screen.getByRole('button', { name: /تحديث الصفحة/ })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('MR-D70: انهيار داخل نافذة الحارس لا إعادة تحميل تلقائية (منع الحلقات)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    sessionStorage.setItem('app-crash-auto-reload-at', String(Date.now()))
+    render(
+      <ErrorBoundary>
+        <Boom />
+      </ErrorBoundary>,
+    )
+    expect(screen.queryByText('هنعيد تحميل التطبيق تلقائيًا خلال ثواني…')).not.toBeInTheDocument()
+    expect(screen.getByText('حصلت مشكلة غير متوقعة')).toBeInTheDocument()
+  })
 })
