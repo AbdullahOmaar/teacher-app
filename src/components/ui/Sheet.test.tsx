@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Sheet } from './Sheet'
+import { hasDirtyForms, resetDirtyFormsForTests } from '../../lib/dirtyForms'
 
 // بوابة الـ Sheet (3A-925 بند ٦): المحتوى يُرسَل إلى document.body مباشرة
 // فلا يحبسه أي سياق تكديس عند أبٍ ما فوق التعتيم — والنافذة فوق كل شيء.
@@ -58,5 +59,30 @@ describe('Sheet — Portal والتعتيم الكامل', () => {
     )
     const dialog = screen.getByRole('dialog')
     expect(dialog.contains(screen.getByRole('button', { name: 'حفظ' }))).toBe(true)
+  })
+
+  it('خاصية dirty تسجّل النموذج المعدّل في سجل حماية التحديث وتزيله بزوالها/بالإغلاق', () => {
+    resetDirtyFormsForTests()
+    const { rerender, unmount } = render(
+      <Sheet open dirty title="نموذج" onClose={() => {}}>
+        <p>حقول</p>
+      </Sheet>,
+    )
+    expect(hasDirtyForms()).toBe(true)
+    rerender(
+      <Sheet open title="نموذج" onClose={() => {}}>
+        <p>حقول</p>
+      </Sheet>,
+    )
+    expect(hasDirtyForms()).toBe(false)
+    rerender(
+      <Sheet open dirty title="نموذج" onClose={() => {}}>
+        <p>حقول</p>
+      </Sheet>,
+    )
+    expect(hasDirtyForms()).toBe(true)
+    unmount()
+    expect(hasDirtyForms()).toBe(false)
+    resetDirtyFormsForTests()
   })
 })

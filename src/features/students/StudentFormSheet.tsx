@@ -70,6 +70,20 @@ export function StudentFormSheet({
     return map
   })
 
+  // حماية التحديث (lib/dirtyForms عبر خاصية Sheet ‏dirty): أي حقل
+  // تغيّر عن قيمته الافتتاحية أو أي مسودة تسجيل تغيّرت = تعديل
+  // لم يُحفظ — فلا إعادة تحميل تحديث فوقه بلا تأكيد صريح
+  const [initialDrafts] = useState(drafts)
+  const isDirty =
+    name !== (initial?.name ?? '') ||
+    grade !== (initial?.grade ?? '') ||
+    school !== (initial?.school ?? '') ||
+    phone !== (initial?.phone ?? '') ||
+    guardianName !== (initial?.guardian_name ?? '') ||
+    guardianPhone !== (initial?.guardian_phone ?? '') ||
+    levelNote !== (initial?.level_note ?? '') ||
+    JSON.stringify(drafts) !== JSON.stringify(initialDrafts)
+
   const createStudentWithEnrollments = useCreateStudentWithEnrollments(teacherId)
   const updateStudent = useUpdateStudent(teacherId)
   const upsertEnrollment = useUpsertEnrollment(teacherId)
@@ -157,6 +171,7 @@ export function StudentFormSheet({
   return (
     <Sheet
       open
+      dirty={isDirty}
       title={initial ? t('students.formEditTitle') : t('students.fabNew')}
       onClose={onClose}
       footer={

@@ -32,6 +32,7 @@
  *     القدم، ولا يتحول أبداً إلى جدار.
  */
 import { markStaleClient, markUpdateFailed } from './staleClient'
+import { markUpdateAvailable } from './updateAvailable'
 
 export type VersionAction = 'reload' | 'none'
 
@@ -243,4 +244,63 @@ export async function forceClientUpdate(
   }
   await purgeShellCaches()
   navigate(cacheBustedUrl(window.location.href, String(Date.now())))
+}
+
+/**
+ * فحص تحديث واحد أثناء الجلسة (التحديث الذاتي للتطبيق المثبّت —
+ * أمر المالك 2026-12-01): يطلب من المتصفح فحص نص عامل الخدمة
+ * (registration.update — فلا عامل قديم مخفيًا خلف كاش HTTP)، ثم
+ * يقارن ختم بناء الخادم (version.json) بالبناء الجاري. عند وجود
+ * بناء أحدث: يرفع إشارة «نسخة جديدة جاهزة» فيظهر شريط التحديث —
+ * ولا يعيد التحميل أبدًا أثناء الجلسة (حماية النماذج المعدّلة
+ * والعمل الجاري)؛ التطبيق الفعلي بضغطة «حدّث» في الشريط أو
+ * تلقائيًا عند أول فتح بارد تالٍ عبر حارس الإقلاع أعلاه.
+ * يرجع true عند كشف نسخة أحدث. فشل صامت كليًا كعادة الحارس.
+ */
+export async function checkForAppUpdate(): Promise<boolean> {
+  try {
+    if ('serviceWorker' in navigator) {
+      try {
+        const registration = await navigator.serviceWorker.getRegistration()
+        if (registration) await registration.update()
+      } catch {
+        // فحص العامل اختياري هنا: مقارنة ختم البناء هي الحكم، فلا
+        // يسقط الفحص كله لفشل خطوة العامل
+      }
+    }
+    const remoteBuild = await fetchRemoteBuildTime()
+    if (!remoteBuild || remoteBuild === __BUILD_TIME__) return false
+    markUpdateAvailable()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** فترة فحص التحديث أثناء الجلسة: ساعة (مطلب المالك 2026-12-01) */
+export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000
+
+/**
+ * مراقب التحديث أثناء الجلسة (يُستدعى من main.tsx في الإنتاج فقط):
+ * فحص كل ساعة + عند عودة التبويب/التطبيق للواجهة — النسخ المثبتة
+ * تُستأنف من الخلفية أكثر مما تُفتح باردة، فنشرٌ أثناء الغياب
+ * يُكتشف عند أول عودة. فحص الإقلاع نفسه مسؤولية حارس النسخة
+ * (runVersionGuard — شفاء صامت عند الفتح البارد)، فلا فحص فوريًا
+ * هنا حتى لا يزاحمه. المراقب يرفع الشريط فقط ولا يعيد التحميل
+ * أبدًا. يرجع دالة إيقاف (للاختبارات والتنظيف).
+ */
+export function startUpdateWatcher(
+  intervalMs: number = UPDATE_CHECK_INTERVAL_MS,
+): () => void {
+  const timer = setInterval(() => {
+    void checkForAppUpdate()
+  }, intervalMs)
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') void checkForAppUpdate()
+  }
+  document.addEventListener('visibilitychange', onVisibility)
+  return () => {
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', onVisibility)
+  }
 }

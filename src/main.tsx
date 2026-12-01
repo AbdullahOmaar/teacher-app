@@ -27,7 +27,7 @@ import { ensureEnDict } from './i18n/t.ts'
 import { ErrorBoundary } from './components/ui/ErrorBoundary.tsx'
 import { installGlobalErrorHandlers } from './lib/errorReporter.ts'
 import { startWebVitals } from './lib/webVitals.ts'
-import { runVersionGuard } from './lib/versionGuard.ts'
+import { runVersionGuard, startUpdateWatcher } from './lib/versionGuard.ts'
 // التقاط beforeinstallprompt مبكراً لبطاقة التثبيت في الإعدادات (خطوة 11)
 import './lib/installPrompt'
 
@@ -45,6 +45,10 @@ startWebVitals()
 // التشغيل أبداً (انظر lib/versionGuard).
 if (import.meta.env.PROD) {
   void runVersionGuard()
+  // مراقب التحديث أثناء الجلسة (التحديث الذاتي — أمر المالك
+  // 2026-12-01): فحص كل ساعة وعند العودة للواجهة فيرفع شريط
+  // «نسخة جديدة جاهزة» — بلا أي إعادة تحميل أثناء الجلسة أبداً
+  startUpdateWatcher()
 }
 
 /**
@@ -86,8 +90,14 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     // updateViaCache: 'none' (MR-D34): فحوص تحديث العامل لا تمر بكاش
     // HTTP أبداً — نص العامل نفسه يُجلب من الشبكة دائماً فلا عامل قديم
     // يبقى مخفياً خلف ترويسات وسيطة
-    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {
-      // تجاهل متعمّد: لا SW = تجربة ويب عادية
-    })
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      // فحص تحديث صريح للعامل عند كل فتح (التحديث الذاتي — أمر
+      // المالك 2026-12-01): التسجيل نفسه يفحص، وهذا تأكيد صريح
+      // موثّق للمطلب فلا اعتماد على ضمنيات المتصفح
+      .then((registration) => registration.update())
+      .catch(() => {
+        // تجاهل متعمّد: لا SW = تجربة ويب عادية
+      })
   })
 }

@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   cacheBustedUrl,
+  checkForAppUpdate,
   decideVersionAction,
   forceClientUpdate,
   markForceAttempted,
   runVersionGuard,
+  startUpdateWatcher,
   tryActivateWaitingServiceWorker,
   versionPairKey,
   wasForceAttemptedFor,
@@ -16,6 +18,10 @@ import {
   getUpdateFailedSnapshot,
   resetStaleClientForTests,
 } from './staleClient'
+import {
+  getUpdateAvailableSnapshot,
+  resetUpdateAvailableForTests,
+} from './updateAvailable'
 
 /**
  * حارس النسخة (3A-903): القرار النقي — إعادة تحميل شافية مرة واحدة
@@ -336,5 +342,91 @@ describe('runVersionGuard — رفع إشارة الألرت', () => {
     expect(window.sessionStorage.getItem(VERSION_RELOAD_MARK_KEY)).toBe(
       versionPairKey(LOCAL, REMOTE),
     )
+  })
+})
+
+describe('checkForAppUpdate — فحص التحديث أثناء الجلسة', () => {
+  const LOCAL = '2026-12-01T00:00:00Z'
+  const REMOTE = '2026-12-01T01:00:00Z'
+
+  beforeEach(() => {
+    resetUpdateAvailableForTests()
+    vi.stubGlobal('__BUILD_TIME__', LOCAL)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    resetUpdateAvailableForTests()
+  })
+
+  function stubRemoteBuild(buildTime: string | null) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        buildTime === null
+          ? { ok: false, json: async () => ({}) }
+          : { ok: true, json: async () => ({ buildTime }) },
+      ),
+    )
+  }
+
+  it('نفس البناء → false وبلا إشارة', async () => {
+    stubRemoteBuild(LOCAL)
+    await expect(checkForAppUpdate()).resolves.toBe(false)
+    expect(getUpdateAvailableSnapshot()).toBe(false)
+  })
+
+  it('بناء خادم أحدث → true + إشارة «نسخة جديدة جاهزة» — وبلا أي إعادة تحميل', async () => {
+    stubRemoteBuild(REMOTE)
+    await expect(checkForAppUpdate()).resolves.toBe(true)
+    expect(getUpdateAvailableSnapshot()).toBe(true)
+  })
+
+  it('فشل جلب الختم (خادم بلا version.json) → false وبلا إشارة', async () => {
+    stubRemoteBuild(null)
+    await expect(checkForAppUpdate()).resolves.toBe(false)
+    expect(getUpdateAvailableSnapshot()).toBe(false)
+  })
+})
+
+describe('startUpdateWatcher — المراقب الساعي', () => {
+  const LOCAL = '2026-12-01T00:00:00Z'
+
+  beforeEach(() => {
+    resetUpdateAvailableForTests()
+    vi.stubGlobal('__BUILD_TIME__', LOCAL)
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    resetUpdateAvailableForTests()
+  })
+
+  it('يفحص كل فترة، وعند العودة للواجهة، ويتوقف بدالة الإيقاف', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ buildTime: LOCAL }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const stop = startUpdateWatcher(1000)
+    // لا فحص فوريًا عند البدء (فحص الإقلاع مسؤولية حارس النسخة)
+    expect(fetchMock).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    // العودة للواجهة تفحص فورًا
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'visible',
+      configurable: true,
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    stop()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 })
