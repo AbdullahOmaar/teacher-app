@@ -682,6 +682,69 @@ export function PortalPage() {
         </div>
       )}
 
+      {/* بطاقة الحساب (3A-385 + 0056 — واتنقلت هنا من آخر الصفحة
+          ببند مالك 2026-12-01: قسم كلمة السر لازم يبقى في مكان
+          واضح فوق، بعد البانر ومبدّل الأبناء مباشرة، مش مدفون
+          تحت تمانية أقسام): الواصل برابط يعيّن كلمة سر
+          للدخول الجاي — والـ claim يستهلك الرابط ويبدّل الاعتماد لجلسة
+          الحساب فوراً — والداخل بجلسة يدير كلمة سره أو يخرج */}
+      <div className="mt-5">
+        {justClaimed && (
+          <p
+            className="flex items-start gap-2 bg-ok-soft text-ok-text text-[13.5px] font-semibold rounded-xl px-3 py-2.5 mb-3 mt-0"
+            role="status"
+          >
+            <CheckCircle2 size={18} className="shrink-0 mt-0.5" />
+            <span>
+              {t('portal.claimDone', { username: justClaimed.username })}{' '}
+              {justClaimed.linkClosed ? t('portal.claimLinkDone') : t('portal.claimLinkStillValid')}{' '}
+              {t('portal.claimLoginAtLabel')}{' '}
+              <span dir="ltr" className="font-semibold">
+                {`${window.location.origin}/portal`}
+              </span>
+            </span>
+          </p>
+        )}
+        <Card>
+          {session ? (
+            <SessionAccountCard
+              role="guardian"
+              sessionToken={session.token}
+              onLoggedOut={() => {
+                clearCredentialCaches()
+                setSession(null)
+                setPickedStudentId(null)
+              }}
+            />
+          ) : (
+            <ClaimPasswordCard
+              loginPath="/portal"
+              loginNameHint={t('portal.claimLoginNameHintGuardian')}
+              claim={(pw) =>
+                portalClaimGuardian(rawToken, studentId, pw).then((res) => {
+                  const outcome = resolveClaimOutcome(res)
+                  if (outcome.kind === 'legacy') {
+                    // إجابة 0044 القديمة بلا جلسة (0056 غير مطبقة بعد):
+                    // كلمة السر اتعيّنت، لكن الرابط يبقى صالحاً — لا
+                    // نحفظ توكن ناقصاً ولا نحذف التوكن من الرابط ولا
+                    // نبدّل الاعتماد.
+                    setJustClaimed({ username: outcome.username, linkClosed: false })
+                    return { username: outcome.username }
+                  }
+                  savePortalSessionToken('guardian', outcome.sessionToken)
+                  clearCredentialCaches()
+                  setSession({ token: outcome.sessionToken, info: res })
+                  setJustClaimed({ username: outcome.username, linkClosed: true })
+                  stripUrlToken()
+                  return { username: outcome.username }
+                })
+              }
+            />
+          )}
+        </Card>
+      </div>
+
+
       {/* تثبيت التطبيق على الجهاز (ملاحظة المالك 2026-11-28) — فوق
           مفتاح الإشعارات كمجموعة واحدة «ثبّت وفعّل» */}
       <div className="rise-in" style={{ animationDelay: '40ms' }}>
@@ -855,65 +918,6 @@ export function PortalPage() {
           تظهر فقط لوليّ طالب مسجّل فعلياً عند هذا المدرّس */}
       <div className="mt-5">
         <TeacherRatingCard mode="guardian" rawToken={rawToken} studentId={studentId} />
-      </div>
-
-      {/* بطاقة الحساب (3A-385 + 0056): الواصل برابط يعيّن كلمة سر
-          للدخول الجاي — والـ claim يستهلك الرابط ويبدّل الاعتماد لجلسة
-          الحساب فوراً — والداخل بجلسة يدير كلمة سره أو يخرج */}
-      <div className="mt-5">
-        {justClaimed && (
-          <p
-            className="flex items-start gap-2 bg-ok-soft text-ok-text text-[13.5px] font-semibold rounded-xl px-3 py-2.5 mb-3 mt-0"
-            role="status"
-          >
-            <CheckCircle2 size={18} className="shrink-0 mt-0.5" />
-            <span>
-              {t('portal.claimDone', { username: justClaimed.username })}{' '}
-              {justClaimed.linkClosed ? t('portal.claimLinkDone') : t('portal.claimLinkStillValid')}{' '}
-              {t('portal.claimLoginAtLabel')}{' '}
-              <span dir="ltr" className="font-semibold">
-                {`${window.location.origin}/portal`}
-              </span>
-            </span>
-          </p>
-        )}
-        <Card>
-          {session ? (
-            <SessionAccountCard
-              role="guardian"
-              sessionToken={session.token}
-              onLoggedOut={() => {
-                clearCredentialCaches()
-                setSession(null)
-                setPickedStudentId(null)
-              }}
-            />
-          ) : (
-            <ClaimPasswordCard
-              loginPath="/portal"
-              loginNameHint={t('portal.claimLoginNameHintGuardian')}
-              claim={(pw) =>
-                portalClaimGuardian(rawToken, studentId, pw).then((res) => {
-                  const outcome = resolveClaimOutcome(res)
-                  if (outcome.kind === 'legacy') {
-                    // إجابة 0044 القديمة بلا جلسة (0056 غير مطبقة بعد):
-                    // كلمة السر اتعيّنت، لكن الرابط يبقى صالحاً — لا
-                    // نحفظ توكن ناقصاً ولا نحذف التوكن من الرابط ولا
-                    // نبدّل الاعتماد.
-                    setJustClaimed({ username: outcome.username, linkClosed: false })
-                    return { username: outcome.username }
-                  }
-                  savePortalSessionToken('guardian', outcome.sessionToken)
-                  clearCredentialCaches()
-                  setSession({ token: outcome.sessionToken, info: res })
-                  setJustClaimed({ username: outcome.username, linkClosed: true })
-                  stripUrlToken()
-                  return { username: outcome.username }
-                })
-              }
-            />
-          )}
-        </Card>
       </div>
 
       <p className="text-center text-muted text-[12px] mt-5 mb-0">
