@@ -194,6 +194,7 @@ export const invoices = {
   apiDiscountDesc: 'خصم ({note})',
   apiDiscountFallback: 'خصم خاص',
   apiErrorPaymentAmount: 'مبلغ الدفعة لازم يكون أكبر من صفر',
+  apiErrorPaymentAmountTooSmall: 'أقل مبلغ ممكن للدفعة هو 0.01 جنيه (قرش واحد)',
   apiErrorPaymentDateFuture: 'تاريخ الدفعة مش ممكن يكون في المستقبل — اختار تاريخ النهاردة أو قبله',
   apiErrorPaymentExceedsBalance: 'مبلغ الدفعة أكبر من المتبقي على الفاتورة (المتبقي {balance} ج)',
   apiErrorDiscountExceedsTotal: 'الخصم أكبر من إجمالي الفاتورة',

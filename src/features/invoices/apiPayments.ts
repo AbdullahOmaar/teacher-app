@@ -85,6 +85,12 @@ export async function createPayment(
       const raced = await findPaymentByIdempotencyKey(teacherId, effectiveKey)
       if (raced && !raced.voided) return raced
     }
+    // مبلغ يُقرَّب لصفر عند الحفظ برقمين عشريين (MR-D75): قيد القاعدة
+    // (amount <> 0) يرفضه بـ23514 — رسالة الحد الأدنى الصريحة بدل
+    // الرسالة العامة، لأي مسار وصل للإدراج متجاوزاً تحقق العميل.
+    if ((error as { code?: string }).code === '23514') {
+      throw new Error(t('invoices.apiErrorPaymentAmountTooSmall'))
+    }
     throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
   }
   const row = data
@@ -175,11 +181,18 @@ export async function voidPayment(teacherId: string, payment: PaymentRow): Promi
 
 // ---------------------------------------------------------------------------
 // تحقق مدخلات الدفعة — قاعدة واحدة للشيت وcreatePayment معاً (MR-D13/D14):
-// المبلغ موجب، والتاريخ موجود وليس في المستقبل (مقارنة سلاسل YYYY-MM-DD
-// صالحة لأن الصيغة معجمية). يُرجع رسالة عربية جاهزة للعرض أو null.
+// المبلغ موجب وفوق الحد الأدنى القابل للحفظ (MR-D75)، والتاريخ موجود
+// وليس في المستقبل (مقارنة سلاسل YYYY-MM-DD صالحة لأن الصيغة معجمية).
+// يُرجع رسالة عربية جاهزة للعرض أو null.
 // ---------------------------------------------------------------------------
 export function paymentInputError(amount: number, paidOn: string, today: string): string | null {
   if (!(amount > 0)) return t('invoices.apiErrorPaymentAmount')
+  // الحد الأدنى الفعلي (MR-D75): المبلغ يُحفظ برقمين عشريين
+  // (numeric(12,2)) فقيمة أصغر من قرش تُقرَّب لصفر ويرفضها قيد القاعدة
+  // (amount <> 0) بخطأ 400 — تُرفض هنا برسالة الحد الأدنى الصريحة بدل
+  // أن تصل للخادم وترجع بالرسالة العامة. المقارنة بالقرش — نفس اصطلاح
+  // حارس الدفع الزائد في createPayment.
+  if (Math.round(amount * 100) < 1) return t('invoices.apiErrorPaymentAmountTooSmall')
   if (!paidOn || paidOn > today) return t('invoices.apiErrorPaymentDateFuture')
   return null
 }

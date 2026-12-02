@@ -184,6 +184,7 @@ export const invoices = {
   apiDiscountDesc: "Discount ({note})",
   apiDiscountFallback: "Special discount",
   apiErrorPaymentAmount: "The payment amount must be greater than zero",
+  apiErrorPaymentAmountTooSmall: "The minimum payment amount is 0.01 EGP (one piaster)",
   apiErrorPaymentDateFuture: "The payment date cannot be in the future — choose today’s date or earlier",
   apiErrorPaymentExceedsBalance: "The payment amount exceeds the remaining balance on the invoice (remaining {balance} EGP)",
   apiErrorDiscountExceedsTotal: "The discount is larger than the invoice total",
