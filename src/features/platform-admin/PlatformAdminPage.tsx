@@ -3,7 +3,6 @@ import {
   Building2,
   CheckCircle2,
   GraduationCap,
-  MessageCircle,
   Smartphone,
   Sparkles,
   TrendingUp,
@@ -38,6 +37,7 @@ import {
   useInvalidatePanel,
   usePlatformIndicators,
   usePlatformOverview,
+  usePlatformWhatsapp,
   usePlatformWorkspaces,
   usePublishAnnouncement,
   useRegisterCurrentDevice,
@@ -45,8 +45,10 @@ import {
   useRemoveAllowlistEntry,
   useRevokeAdminDevice,
   useRoleTemplates,
+  useSetPlatformWhatsappNumber,
   useSetRegistrationOpen,
   useSetTicketStatus,
+  useSetWhatsappCentreSettings,
   useTrustAdminDevice,
   useUpdateRoleTemplate,
 } from './hooks'
@@ -83,7 +85,7 @@ import {
   type PlatformWorkspace,
 } from './panel'
 import type { TicketStatus } from '../support/api'
-import { ComingSoonCard, PanelSection } from './PanelSection'
+import { PanelSection } from './PanelSection'
 import { SystemStatusSection } from './SystemStatusSection'
 import {
   buildTemplateEntitlements,
@@ -91,6 +93,14 @@ import {
   type RoleTemplate,
 } from './templates'
 import { deviceLabelText, hasUntrustedDevice } from './devices'
+import {
+  capUsageState,
+  effectiveMonthlyCap,
+  parseMonthlyCapInput,
+  validateWhatsappNumberInput,
+  type PlatformWhatsappSettings,
+  type WhatsappCentreRow,
+} from './whatsapp'
 import {
   CONFIRMATION_CHANNELS,
   FEATURE_KEYS,
@@ -1094,6 +1104,10 @@ function auditActionLabel(action: string): string {
       return t('platformAdmin.auditActionAdminGranted')
     case 'admin_revoked':
       return t('platformAdmin.auditActionAdminRevoked')
+    case 'whatsapp_number_changed':
+      return t('platformAdmin.auditActionWhatsappNumberChanged')
+    case 'whatsapp_centre_settings_changed':
+      return t('platformAdmin.auditActionWhatsappCentreSettingsChanged')
     default:
       return action
   }
@@ -1608,23 +1622,328 @@ function TicketsSection() {
 // ---------------------------------------------------------------------------
 
 function WhatsappSection() {
-  // لا رقم واتساب للمنصة مسجّلاً بعد ولا عدّادات استهلاك (الرقم قرار
-  // مالك ق4 والعدّادات مع الخطوة 5/T24) — فالقسم «قريباً» دائماً في
-  // هذه الخطوة، بقرار whatsappSectionState النقي.
-  const state = whatsappSectionState({ platformNumberRegistered: false })
-  const hint =
-    t('platformAdmin.whatsappComingSoon') +
-    ' — ' +
-    t('platformAdmin.whatsappComingSoonHint')
+  // طبقة إدارة واتساب المنصة (0119): رقم المنصة وتسجيله/تبديله،
+  // قناة وسقف كل سنتر، واستهلاكه من العدّاد المرجعي — فوق الأساس
+  // القائم (0026/0073/0062) بلا إعادة بناء. غياب 0119 قبل بوابة
+  // التجميد = «قريباً» مصممة عبر whatsappSectionState؛ وغياب الرقم
+  // المسجّل حالة مصممة داخل القسم لا قسما نائماً. الإرسال الحي يبقى
+  // مقفولاً بقرار المالك ق4 — لا زر إرسال هنا إطلاقاً.
+  const whatsappQ = usePlatformWhatsapp(true)
+  const state = whatsappSectionState({
+    pending: whatsappQ.isPending,
+    failed: whatsappQ.isError,
+    missing: whatsappQ.data === null,
+  })
+  const overview = whatsappQ.data ?? null
 
   return (
-    <section className="space-y-3">
-      <h2 className="type-section flex items-center gap-2">
-        <MessageCircle size={20} className="text-primary" />
-        {t('platformAdmin.whatsappTitle')}
-      </h2>
-      {state === 'coming-soon' && <ComingSoonCard hint={hint} />}
-    </section>
+    <PanelSection
+      title={t('platformAdmin.whatsappTitle')}
+      state={state}
+      onRetry={() => void whatsappQ.refetch()}
+    >
+      {overview && (
+        <div className="space-y-3">
+          <WhatsappNumberForm
+            key={overview.settings.updatedAt ?? 'unset'}
+            settings={overview.settings}
+          />
+          <div className="space-y-2">
+            <h3 className="type-section">
+              {t('platformAdmin.whatsappCentresTitle')}
+            </h3>
+            {overview.centres.length === 0 ? (
+              <Card>
+                <p className="text-muted type-secondary mb-0">
+                  {t('platformAdmin.whatsappCentresEmpty')}
+                </p>
+              </Card>
+            ) : (
+              overview.centres.map((row) => (
+                <WhatsappCentreCard key={row.teacherId} row={row} />
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </PanelSection>
+  )
+}
+
+/** بطاقة رقم المنصة: عرض الرقم المسجّل + نموذج التسجيل/التبديل/المسح */
+function WhatsappNumberForm({
+  settings,
+}: {
+  settings: PlatformWhatsappSettings
+}) {
+  const saveM = useSetPlatformWhatsappNumber()
+  const [displayNumber, setDisplayNumber] = useState(
+    settings.displayNumber ?? '',
+  )
+  const [phoneNumberId, setPhoneNumberId] = useState(
+    settings.phoneNumberId ?? '',
+  )
+  const [wabaId, setWabaId] = useState(settings.wabaId ?? '')
+  const [channelEnabled, setChannelEnabled] = useState(settings.channelEnabled)
+  const [pairError, setPairError] = useState<string | null>(null)
+
+  const submit = () => {
+    const validation = validateWhatsappNumberInput({
+      displayNumber,
+      phoneNumberId,
+    })
+    if (validation !== 'ok') {
+      setPairError(t('platformAdmin.whatsappPairError'))
+      return
+    }
+    setPairError(null)
+    const trimmed = (v: string) => (v.trim() === '' ? null : v.trim())
+    saveM.mutate({
+      displayNumber: trimmed(displayNumber),
+      phoneNumberId: trimmed(phoneNumberId),
+      wabaId: trimmed(wabaId),
+      channelEnabled,
+    })
+  }
+
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="font-bold text-[14px]">
+          {t('platformAdmin.whatsappNumberTitle')}
+        </span>
+        <span
+          className={`px-3 py-1 rounded-full border text-[12.5px] font-semibold whitespace-nowrap ${
+            settings.registered
+              ? 'bg-ok-soft text-ok-text border-ok'
+              : 'bg-soft text-muted border-border'
+          }`}
+        >
+          {settings.registered
+            ? t('platformAdmin.whatsappRegisteredBadge')
+            : t('platformAdmin.whatsappNotRegisteredBadge')}
+        </span>
+      </div>
+      {settings.registered ? (
+        <div className="text-[14px]">
+          <span className="font-bold" dir="ltr">
+            {settings.displayNumber}
+          </span>
+          <div className="text-muted text-[12.5px] mt-0.5" dir="ltr">
+            {settings.phoneNumberId}
+            {settings.wabaId ? ` · ${settings.wabaId}` : ''}
+          </div>
+        </div>
+      ) : (
+        <div>
+          <p className="text-[14px] font-semibold mb-1">
+            {t('platformAdmin.whatsappNoNumber')}
+          </p>
+          <p className="text-muted type-secondary mb-0">
+            {t('platformAdmin.whatsappNoNumberHint')}
+          </p>
+        </div>
+      )}
+      <div className="grid gap-2">
+        <Field label={t('platformAdmin.whatsappDisplayNumberLabel')}>
+          <TextInput
+            dir="ltr"
+            value={displayNumber}
+            onChange={(e) => setDisplayNumber(e.target.value)}
+            placeholder="+20 ..."
+          />
+        </Field>
+        <Field label={t('platformAdmin.whatsappPhoneNumberIdLabel')}>
+          <TextInput
+            dir="ltr"
+            value={phoneNumberId}
+            onChange={(e) => setPhoneNumberId(e.target.value)}
+          />
+        </Field>
+        <Field label={t('platformAdmin.whatsappWabaIdLabel')}>
+          <TextInput
+            dir="ltr"
+            value={wabaId}
+            onChange={(e) => setWabaId(e.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-[13.5px] font-semibold">
+          {t('platformAdmin.whatsappChannelEnabledLabel')}
+        </span>
+        <Chip active={channelEnabled} onClick={() => setChannelEnabled(true)}>
+          {t('platformAdmin.whatsappChannelOn')}
+        </Chip>
+        <Chip
+          active={!channelEnabled}
+          onClick={() => setChannelEnabled(false)}
+        >
+          {t('platformAdmin.whatsappChannelOff')}
+        </Chip>
+      </div>
+      {pairError && <FormError message={pairError} />}
+      {saveM.isError && (
+        <FormError message={t('platformAdmin.actionError')} />
+      )}
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button onClick={submit} disabled={saveM.isPending}>
+          {t('platformAdmin.whatsappSaveNumber')}
+        </Button>
+        <span className="text-muted text-[12.5px]">
+          {t('platformAdmin.whatsappClearHint')}
+        </span>
+      </div>
+      {!settings.autoSendEnabled && (
+        <p className="text-muted type-secondary mb-0">
+          {t('platformAdmin.whatsappSendingGateNote')}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+/** بطاقة سنتر: قناته وسقفه الإداري واستهلاكه مقابل السقف الفعّال */
+function WhatsappCentreCard({ row }: { row: WhatsappCentreRow }) {
+  const setCentreM = useSetWhatsappCentreSettings()
+  const [capText, setCapText] = useState(
+    row.monthlyCap === null ? '' : String(row.monthlyCap),
+  )
+  const [capError, setCapError] = useState<string | null>(null)
+  const cap = effectiveMonthlyCap(row)
+  const usage = capUsageState({ messagesUsed: row.messagesUsed, cap })
+
+  const toggleChannel = () => {
+    setCentreM.mutate({
+      teacherId: row.teacherId,
+      channelEnabled: !row.channelEnabled,
+      monthlyCap: row.monthlyCap,
+    })
+  }
+
+  const saveCap = () => {
+    const parsed = parseMonthlyCapInput(capText)
+    if (!parsed.ok) {
+      setCapError(t('platformAdmin.whatsappCapInvalid'))
+      return
+    }
+    setCapError(null)
+    setCentreM.mutate({
+      teacherId: row.teacherId,
+      channelEnabled: row.channelEnabled,
+      monthlyCap: parsed.value,
+    })
+  }
+
+  return (
+    <Card className="space-y-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="font-bold text-[14px]">
+          {row.displayName}
+          {row.handle && (
+            <span className="text-muted font-normal"> @{row.handle}</span>
+          )}
+        </span>
+        <span className="text-muted text-[12.5px]">
+          {row.ownNumberConfigured
+            ? t('platformAdmin.whatsappOwnNumberYes') +
+              (row.ownChannelEnabled
+                ? ` — ${t('platformAdmin.whatsappOwnChannelOn')}`
+                : '')
+            : t('platformAdmin.whatsappOwnNumberNo')}
+        </span>
+      </div>
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-[13.5px] font-semibold">
+          {t('platformAdmin.whatsappCentreChannelLabel')}
+        </span>
+        <Chip active={row.channelEnabled} onClick={toggleChannel}>
+          {t('platformAdmin.whatsappChannelOn')}
+        </Chip>
+        <Chip active={!row.channelEnabled} onClick={toggleChannel}>
+          {t('platformAdmin.whatsappChannelOff')}
+        </Chip>
+      </div>
+      <div className="flex items-end gap-2 flex-wrap">
+        <div className="flex-1 min-w-[180px]">
+          <Field label={t('platformAdmin.whatsappCapLabel')}>
+            <TextInput
+              dir="ltr"
+              inputMode="numeric"
+              value={capText}
+              onChange={(e) => setCapText(e.target.value)}
+              placeholder={t('platformAdmin.whatsappCapPlaceholder')}
+            />
+          </Field>
+        </div>
+        <Button
+          variant="ghost"
+          onClick={saveCap}
+          disabled={setCentreM.isPending}
+        >
+          {t('platformAdmin.whatsappCapSave')}
+        </Button>
+      </div>
+      {capError && <FormError message={capError} />}
+      {setCentreM.isError && (
+        <FormError message={t('platformAdmin.actionError')} />
+      )}
+      <div>
+        <div className="flex items-center justify-between gap-2 flex-wrap text-[13.5px]">
+          <span className="font-semibold">
+            {t('platformAdmin.whatsappUsageLabel')}
+          </span>
+          <span>
+            {cap !== null
+              ? t('platformAdmin.whatsappUsageOfCap', {
+                  used: row.messagesUsed,
+                  cap,
+                })
+              : t('platformAdmin.whatsappUsageNoCap', {
+                  used: row.messagesUsed,
+                })}
+          </span>
+        </div>
+        {usage.percent !== null && (
+          <div className="h-2 rounded-full bg-soft overflow-hidden mt-1.5">
+            <div
+              className={`h-full rounded-full ${
+                usage.level === 'full'
+                  ? 'bg-bad'
+                  : usage.level === 'warn'
+                    ? 'bg-warn'
+                    : 'bg-ok'
+              }`}
+              style={{ width: `${Math.min(usage.percent, 100)}%` }}
+            />
+          </div>
+        )}
+        <div className="text-muted text-[12.5px] mt-1 flex gap-2 flex-wrap">
+          {row.planMessagesLimit !== null && (
+            <span>
+              {t('platformAdmin.whatsappPlanLimitNote', {
+                limit: row.planMessagesLimit,
+              })}
+            </span>
+          )}
+          {row.monthlyCap !== null && (
+            <span>
+              {t('platformAdmin.whatsappAdminCapNote', { cap: row.monthlyCap })}
+            </span>
+          )}
+          {usage.level === 'warn' && (
+            <span className="text-warn-text font-semibold">
+              {t('platformAdmin.whatsappCapWarn')} ({usage.percent}%)
+            </span>
+          )}
+          {usage.level === 'full' && (
+            <span className="text-bad-text font-semibold">
+              {t('platformAdmin.whatsappCapFull')}
+            </span>
+          )}
+        </div>
+      </div>
+    </Card>
   )
 }
 

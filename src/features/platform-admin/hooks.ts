@@ -44,6 +44,12 @@ import {
   trustAdminDevice,
 } from './devices'
 import { fetchUsageSummary } from './usage'
+import {
+  fetchPlatformWhatsapp,
+  setPlatformWhatsappNumber,
+  setWhatsappCentreSettings,
+  type WhatsappCentreSettingsInput,
+} from './whatsapp'
 import { fetchLastBackupAt } from './systemStatus'
 import {
   activateTeacher,
@@ -431,6 +437,39 @@ export function useRevokeAdminDevice() {
     onSuccess: invalidate,
   })
 }
+/** قسم واتساب المنصة (0119) — null حتى تطبيق المهاجرة (قسم «قريباً») */
+export function usePlatformWhatsapp(enabled: boolean) {
+  return useQuery({
+    queryKey: [PLATFORM_ADMIN, 'whatsapp'],
+    enabled,
+    queryFn: fetchPlatformWhatsapp,
+  })
+}
+
+/** تسجيل/تبديل/مسح رقم المنصة (0119) — موثّق في سجل التدقيق خادمياً */
+export function useSetPlatformWhatsappNumber() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: {
+      displayNumber: string | null
+      phoneNumberId: string | null
+      wabaId: string | null
+      channelEnabled: boolean
+    }) => setPlatformWhatsappNumber(input),
+    onSuccess: invalidate,
+  })
+}
+
+/** ضبط قناة/سقف سنتر (0119) — موثّق في سجل التدقيق خادمياً */
+export function useSetWhatsappCentreSettings() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: WhatsappCentreSettingsInput) =>
+      setWhatsappCentreSettings(input),
+    onSuccess: invalidate,
+  })
+}
+
 /** حذف إعلان منشور (0065) */
 export function useDeleteAnnouncement() {
   const invalidate = useInvalidatePanel()

@@ -301,10 +301,46 @@ export const platformAdmin = {
   systemBackupReadError:
     'تعذّر قراءة حالة النسخ دلوقتي — إعادة الفحص من زرار الفحوص بتحاول تاني.',
 
+  // واتساب المنصة (0119 — طبقة الإدارة؛ الإرسال الحي بقرار ق4)
   whatsappTitle: 'إعدادات واتساب المنصة',
-  whatsappComingSoon: 'قريباً — لا يوجد رقم واتساب للمنصة بعد',
-  whatsappComingSoonHint:
-    'التسجيل الأول لأي رقم بيتم عند Meta، وبعدها الإدارة اليومية من هنا: الرقم النشط وتبديله، تفعيل القناة لكل سنتر، سقوف الصرف والحصص، واستهلاك الرسائل لكل سنتر. عدّادات الاستهلاك بتوصل مع خطوة الإنفاذ — مفيش أرقام هنا قبل ما يبقى لها مصدر حقيقي.',
+  whatsappNumberTitle: 'رقم المنصة النشط',
+  whatsappNoNumber: 'لا يوجد رقم واتساب مسجلاً للمنصة بعد',
+  whatsappNoNumberHint:
+    'التسجيل الأول لأي رقم بيتم عند Meta (تحقق WABA) — بعد إتمام التسجيل هناك، سجّل الرقم ومعرّفاته هنا وتبدأ الإدارة اليومية من اللوحة.',
+  whatsappRegisteredBadge: 'مسجّل',
+  whatsappNotRegisteredBadge: 'غير مسجّل',
+  whatsappDisplayNumberLabel: 'رقم العرض',
+  whatsappPhoneNumberIdLabel: 'معرّف رقم الهاتف عند Meta',
+  whatsappWabaIdLabel: 'معرّف WABA (اختياري)',
+  whatsappChannelEnabledLabel: 'قناة المنصة مفعّلة',
+  whatsappChannelOn: 'مفعّلة',
+  whatsappChannelOff: 'موقوفة',
+  whatsappSaveNumber: 'حفظ الرقم والإعدادات',
+  whatsappClearHint: 'لمسح الرقم المسجّل: فرّغ رقم العرض ومعرّف Meta ثم احفظ.',
+  whatsappPairError:
+    'رقم العرض ومعرّف Meta بييجوا مع بعض — سجّلهما معاً أو فرّغهما معاً.',
+  whatsappSendingGateNote:
+    'الإرسال الآلي الحي لسه مقفولاً بقرار تشغيل المنصة (ق4) — اللي هنا طبقة إدارة وتجهيز وعدّ بس.',
+  whatsappCentresTitle: 'السناتر — القناة والسقف والاستهلاك',
+  whatsappCentresEmpty: 'لا سناتر مسجلة بعد.',
+  whatsappCentreChannelLabel: 'قناة المنصة للسنتر',
+  whatsappCapLabel: 'السقف الإداري الشهري (رسالة)',
+  whatsappCapPlaceholder: 'بلا سقف',
+  whatsappCapInvalid:
+    'السقف لازم يكون عدد رسائل صحيحاً أكبر من صفر (أو فاضي = بلا سقف إداري).',
+  whatsappCapSave: 'حفظ',
+  whatsappUsageLabel: 'استهلاك الشهر الحالي',
+  whatsappUsageOfCap: '{used} من {cap} رسالة',
+  whatsappUsageNoCap: '{used} رسالة — بلا سقف ملزم',
+  whatsappCapWarn: 'قرب السقف',
+  whatsappCapFull: 'بلغ السقف',
+  whatsappPlanLimitNote: 'حد الباقة: {limit}',
+  whatsappAdminCapNote: 'السقف الإداري: {cap}',
+  whatsappOwnNumberYes: 'له رقم Meta خاص مُعدّ',
+  whatsappOwnNumberNo: 'بلا رقم خاص مُعدّ',
+  whatsappOwnChannelOn: 'قناته الخاصة مفعّلة',
+  auditActionWhatsappNumberChanged: 'تغيّر رقم واتساب المنصة',
+  auditActionWhatsappCentreSettingsChanged: 'ضبط واتساب سنتر',
 
   // تنبيهات الأجهزة الجديدة (0068 — مهمة 23)
   devicesTitle: 'الأجهزة',
