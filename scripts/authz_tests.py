@@ -7351,6 +7351,229 @@ def main():
                       meta0109 and meta0109[0].get("d") in (True, 1)
                       and meta0109[0].get("auth_exec") in (True, 1),
                       f"got {meta0109}")
+        # ---------- PROFILE LESSONS (0113 — بند المالك 13ب، قرار #295) ----------
+        # ⚠️ المهاجرة 0113 مكتوبة في الـPR لكنها **غير مطبّقة على
+        # الديمو/الإنتاج** بعدُ (تُطبَّق عند البوابة بقاعدة تجميد
+        # الفيز). القسم يفحص وجود الجدول أولاً: إن غاب يطبع تخطياً
+        # موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى التطبيق)،
+        # وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: الدروس مالك-فقط قراءةً وكتابةً مباشرة (مرآة جدول
+        # المحتوى الأب)، والمجهول لا يراها إلا منشورةً داخل حمولة
+        # الصفحة العامة ومسودّاتها لا تتسرب أبداً، وحارس نوع الأب
+        # يمنع درساً تحت كتاب/مقال ودرساً غير فيديو تحت قائمة تشغيل.
+        print("PROFILE LESSONS (0113):")
+        p113_probe = sql(ref, "select to_regclass("
+                              "'public.teacher_profile_lessons') as t")
+        if not p113_probe or not p113_probe[0].get("t"):
+            print("  SKIP 0113 live section — migration 0113 is written "
+                  "but NOT applied yet (application at the gate; "
+                  "docs/REFERENCE-FEATURES.md)")
+        else:
+            other_teacher113 = sql(
+                ref, "select id from teachers where owner_user_id = "
+                     f"'{other_uid}'")[0]["id"]
+            snap113_profiles = []
+            snap113_ov = []
+            try:
+                # حفظ حالة الديمو الحقيقية (نمط 0074/MR-D71 حرفياً):
+                # صفحة الديمو الحقيقية وتجاوزه الدائم يُحفظان هنا
+                # ويُستعادان في الـfinally — الفيكستشر بسلاج خاص.
+                snap113_profiles = sql(
+                    ref, "select teacher_id, slug, headline, bio, "
+                         "cover_image_url, is_public from teacher_profiles "
+                         f"where teacher_id = '{demo_teacher}'")
+                snap113_ov = sql(
+                    ref, "select id, teacher_id, value::text as val "
+                         "from account_overrides where "
+                         f"teacher_id = '{demo_teacher}' and kind = 'feature' "
+                         "and key = 'personal_page'")
+                sql(ref, "delete from teacher_profiles where "
+                         f"teacher_id = '{demo_teacher}'")
+                sql(ref, "insert into teacher_profiles (teacher_id, slug, "
+                         "is_public) values "
+                         f"('{demo_teacher}', 'authz_lessons', true)")
+                if not any(ov["teacher_id"] == demo_teacher
+                           for ov in snap113_ov):
+                    sql(ref, "insert into account_overrides (teacher_id, "
+                             "kind, key, value, reason) values "
+                             f"('{demo_teacher}', 'feature', 'personal_page', "
+                             "'true', 'authz 0113 lessons probe')")
+                # فيكستشر بنطاق العناوين: كورس منشور + قائمة منشورة +
+                # كتاب منشور (أب ممنوع) ودروس بأنواعها.
+                sql(ref, "insert into teacher_profile_content (teacher_id, "
+                         "kind, title, external_url, is_published) values "
+                         f"('{demo_teacher}', 'course', 'authz 0113 course', "
+                         "'https://youtube.com/watch?v=authz113x', true), "
+                         f"('{demo_teacher}', 'playlist', 'authz 0113 list', "
+                         "'https://youtube.com/playlist?list=authz113', true), "
+                         f"('{demo_teacher}', 'book', 'authz 0113 book', "
+                         "'https://example.com/authz113.pdf', true)")
+                ids113 = sql(
+                    ref, "select id, kind from teacher_profile_content "
+                         f"where teacher_id = '{demo_teacher}' and title in "
+                         "('authz 0113 course', 'authz 0113 list', "
+                         "'authz 0113 book')")
+                by_kind113 = {r["kind"]: r["id"] for r in ids113}
+                course113 = by_kind113["course"]
+                list113 = by_kind113["playlist"]
+                book113 = by_kind113["book"]
+                sql(ref, "insert into teacher_profile_lessons (teacher_id, "
+                         "course_id, title, lesson_kind, external_url, "
+                         "is_published, sort_order) values "
+                         f"('{demo_teacher}', '{course113}', "
+                         "'authz 0113 published lesson', 'video', "
+                         "'https://youtube.com/watch?v=authz113a', true, 1), "
+                         f"('{demo_teacher}', '{course113}', "
+                         "'authz 0113 draft lesson', 'video', "
+                         "'https://youtube.com/watch?v=authz113b', false, 2)")
+
+                # الجدول مغلق على المجهول إطلاقاً: قراءة وكتابة.
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/teacher_profile_lessons?select=id")
+                check("0113: anon reads no lessons rows",
+                      s in (401, 403) or (s == 200 and b == []), f"got {s}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/teacher_profile_lessons",
+                            body={"teacher_id": demo_teacher,
+                                  "course_id": course113,
+                                  "title": "authz 0113 anon insert",
+                                  "lesson_kind": "video",
+                                  "external_url":
+                                      "https://youtube.com/watch?v=authz113c"})
+                check("0113: anon cannot insert a lesson",
+                      s in (401, 403), f"got {s}")
+                # مدرّس أجنبي: لا يقرأ دروس غيره ولا يكتب تحت كورس غيره.
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/teacher_profile_lessons?select=id",
+                            jwt=other_jwt)
+                check("0113: a foreign teacher reads no lessons",
+                      s in (401, 403) or (s == 200 and b == []), f"got {s}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/teacher_profile_lessons",
+                            jwt=other_jwt,
+                            body={"teacher_id": demo_teacher,
+                                  "course_id": course113,
+                                  "title": "authz 0113 foreign insert",
+                                  "lesson_kind": "video",
+                                  "external_url":
+                                      "https://youtube.com/watch?v=authz113d"})
+                foreign113 = sql(
+                    ref, "select count(*) as c from "
+                         "teacher_profile_lessons where title = "
+                         "'authz 0113 foreign insert'")
+                check("0113: a foreign teacher cannot add a lesson",
+                      s in (401, 403)
+                      and int(foreign113[0]["c"]) == 0,
+                      f"got {s} rows={foreign113}")
+                # المالك يكتب درسه ويقرأ دروسه.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/teacher_profile_lessons",
+                            jwt=demo_jwt,
+                            body={"teacher_id": demo_teacher,
+                                  "course_id": course113,
+                                  "title": "authz 0113 owner insert",
+                                  "lesson_kind": "article",
+                                  "body": "authz lesson body",
+                                  "is_published": False})
+                check("0113: the owner inserts his own lesson",
+                      s in (200, 201), f"got {s}")
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/teacher_profile_lessons?select=title"
+                            f"&course_id=eq.{course113}",
+                            jwt=demo_jwt)
+                check("0113: the owner reads his course lessons",
+                      s == 200 and isinstance(b, list) and len(b) == 3,
+                      f"got {s} {str(b)[:120]}")
+                # حارس نوع الأب (SQL مباشر — الـtrigger يرفع):
+                guard113_book = False
+                try:
+                    sql(ref, "insert into teacher_profile_lessons "
+                             "(teacher_id, course_id, title, lesson_kind, "
+                             "external_url) values "
+                             f"('{demo_teacher}', '{book113}', "
+                             "'authz 0113 under book', 'video', "
+                             "'https://youtube.com/watch?v=authz113e')")
+                except Exception:
+                    guard113_book = True
+                check("0113: a lesson under a book is refused",
+                      guard113_book)
+                guard113_list = False
+                try:
+                    sql(ref, "insert into teacher_profile_lessons "
+                             "(teacher_id, course_id, title, lesson_kind, "
+                             "external_url) values "
+                             f"('{demo_teacher}', '{list113}', "
+                             "'authz 0113 pdf under list', 'pdf', "
+                             "'https://example.com/authz113.pdf')")
+                except Exception:
+                    guard113_list = True
+                check("0113: a non-video lesson under a playlist "
+                      "is refused", guard113_list)
+                # الحمولة العامة: المنشور يظهر متداخلاً في كورسه،
+                # والمسودّة لا تتسرب، ودروس المالك المُدخلة عبر REST
+                # (مسودّة) لا تظهر كذلك.
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/public_teacher_profile",
+                            body={"p_slug": "authz_lessons"})
+                payload113 = json.dumps(b, ensure_ascii=False) \
+                    if isinstance(b, dict) else ""
+                check("0113: public payload nests published lessons only",
+                      s == 200 and "authz 0113 published lesson" in payload113
+                      and "authz 0113 draft lesson" not in payload113
+                      and "authz 0113 owner insert" not in payload113,
+                      f"got {s} {payload113[:160]}")
+            except Exception as exc:
+                # انهيار إعداد/تنظيف القسم يُسجَّل فشلاً باسمه (نمط 0074)
+                check("0113 section crashed", False, f"{exc}")
+            finally:
+                # تنظيف بنطاق الفيكستشر + استعادة حالة الديمو الحقيقية
+                sql(ref, "delete from teacher_profile_lessons where "
+                         f"teacher_id = '{demo_teacher}' and title like "
+                         "'authz 0113%'")
+                sql(ref, "delete from teacher_profile_content where "
+                         f"teacher_id = '{demo_teacher}' and title in "
+                         "('authz 0113 course', 'authz 0113 list', "
+                         "'authz 0113 book')")
+                sql(ref, "delete from teacher_profiles where "
+                         "slug = 'authz_lessons'")
+                sql(ref, "delete from account_overrides where "
+                         f"teacher_id = '{demo_teacher}' "
+                         "and key = 'personal_page' "
+                         "and reason = 'authz 0113 lessons probe'")
+                def q113(v):
+                    return ("null" if v is None else
+                            "'" + str(v).replace("'", "''") + "'")
+                for p113snap in snap113_profiles:
+                    sql(ref, "insert into teacher_profiles (teacher_id, "
+                             "slug, headline, bio, cover_image_url, "
+                             "is_public) values ("
+                             f"'{p113snap['teacher_id']}', "
+                             f"{q113(p113snap['slug'])}, "
+                             f"{q113(p113snap['headline'])}, "
+                             f"{q113(p113snap['bio'])}, "
+                             f"{q113(p113snap['cover_image_url'])}, "
+                             f"{'true' if p113snap['is_public'] else 'false'}) "
+                             "on conflict (teacher_id) do update set "
+                             "slug = excluded.slug, "
+                             "headline = excluded.headline, "
+                             "bio = excluded.bio, "
+                             "cover_image_url = excluded.cover_image_url, "
+                             "is_public = excluded.is_public")
+                left113 = sql(
+                    ref, "select "
+                         "(select count(*) from teacher_profile_lessons "
+                         f"where teacher_id = '{demo_teacher}' and title "
+                         "like 'authz 0113%') as ls, "
+                         "(select count(*) from teacher_profile_content "
+                         f"where teacher_id = '{demo_teacher}' and title "
+                         "like 'authz 0113%') as ct, "
+                         "(select count(*) from teacher_profiles "
+                         f"where teacher_id = '{demo_teacher}') as restored")
+                check("0113 fixtures cleaned",
+                      left113 and int(left113[0]["ls"]) == 0
+                      and int(left113[0]["ct"]) == 0
+                      and int(left113[0]["restored"]) == len(snap113_profiles),
+                      f"got {left113}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]

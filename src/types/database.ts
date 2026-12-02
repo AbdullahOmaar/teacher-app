@@ -296,6 +296,15 @@ export type TeacherProfileContentRow = WithFields<
   { kind: ProfileContentKind }
 >
 
+/** نوع درس كورس/قائمة — قيد CHECK في المخطط (migration ‏0113) */
+export type ProfileLessonKind = 'video' | 'pdf' | 'article'
+
+/** درس كورس/قائمة تشغيل — جدول teacher_profile_lessons (0113) */
+export type TeacherProfileLessonRow = WithFields<
+  Tables<'teacher_profile_lessons'>,
+  { lesson_kind: ProfileLessonKind }
+>
+
 /** تقييم صفحة — ‏reviewer_kind مقيد بقيد CHECK لوحدة ProfileReviewerKind */
 export type TeacherProfileRatingRow = WithFields<
   Tables<'teacher_profile_ratings'>,
