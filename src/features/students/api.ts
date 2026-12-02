@@ -134,7 +134,8 @@ export function validateStudentPhones(
  * دمج مسافات) وموبايلات بصيغة التخزين الموحدة 01xxxxxxxxx (140/177 —
  * أرقام عربية تُحوَّل للاتينية، والصفر المفقود يُستعاد). غير الصالح
  * يُترك خاماً ليرفضه validateStudentPhones برسالة عربية. تُستدعى من
- * كل مسارات الحفظ الأربعة حتى لا يفلت أي مسار.
+ * كل مسارات الحفظ حتى لا يفلت أي مسار — بما فيها حمولة الاستيراد
+ * الجماعي (bulkRowPayload — MR-D82).
  */
 export function normalizeStudentInput(input: StudentInput): StudentInput {
   const cleanNullable = (v: string | null): string | null =>
@@ -321,17 +322,21 @@ export function mapBulkImportRowError(error: string | null, code?: string | null
 }
 
 function bulkRowPayload(row: BulkImportRow): Json {
+  // نفس تطبيع بقية مسارات الحفظ (MR-D82): الحمولة كانت ترسل الموبايلات
+  // خاماً — فموبايل بالجزء الوطني وحده (10 أرقام) كان يصل الدالة كما
+  // كُتب بينما كل مسار آخر يخزّنه موحّداً 01xxxxxxxxx.
+  const s = normalizeStudentInput(row.student)
   return {
     row_number: row.rowNumber,
     student: {
-      name: row.student.name,
-      grade: row.student.grade,
-      school: row.student.school,
-      phone: row.student.phone,
-      guardian_name: row.student.guardian_name,
-      guardian_phone: row.student.guardian_phone,
-      level_note: row.student.level_note,
-      paused: row.student.paused,
+      name: s.name,
+      grade: s.grade,
+      school: s.school,
+      phone: s.phone,
+      guardian_name: s.guardian_name,
+      guardian_phone: s.guardian_phone,
+      level_note: s.level_note,
+      paused: s.paused,
     },
     enrollments: row.enrollments.map((e) => ({
       group_id: e.group_id,
