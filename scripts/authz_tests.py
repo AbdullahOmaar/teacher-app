@@ -8233,6 +8233,171 @@ def main():
                 check("0120 fixtures cleaned",
                       left and int(left[0]["pa"]) == 0
                       and int(left[0]["al"]) == 0, f"got {left}")
+        # ---------- PLATFORM WHATSAPP SECTION (0119) ----------
+        # ⚠️ المهاجرة 0119 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود الدالة أولاً: إن
+        # غابت يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة
+        # حتى البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس
+        # التشغيلة.
+        # الغرض: طبقة إدارة واتساب المنصة أدمن-فقط — لا مدرّس ولا مجهول
+        # يقرأ الـoverview أو يغيّر الرقم/السنتر، وقاعدة الزوج (رقم
+        # العرض + معرّف Meta معاً أو يُمسحان معاً) تُرفض عند كسرها،
+        # وكل كتابة أدمن تترك سطرها في platform_audit_log
+        # (whatsapp_number_changed / whatsapp_centre_settings_changed).
+        # كل ما يُكتب هنا يُستعاد/يُنظَّف في finally: صف الإعدادات
+        # الوحيد يرجع لقيمه المحفوظة حرفياً، وسنتر الاختبار المؤقت
+        # وأسطر التدقيق والأدمن المؤقت يُحذفون.
+        print("PLATFORM WHATSAPP SECTION (0119):")
+        wa_probe = sql(ref, "select to_regprocedure("
+                            "'public.platform_whatsapp_overview()') as f")
+        if not wa_probe or not wa_probe[0].get("f"):
+            print("  SKIP 0119 live section — migration 0119 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate — docs/PLATFORM-ADMIN-WHATSAPP.md)")
+        else:
+            pw_wa_admin = secrets.token_urlsafe(18)
+            wa_admin_uid = create_user_sql(
+                ref, "authz-wa-admin@teacher-app.test", pw_wa_admin)
+            wa_teacher_uid = create_user_sql(
+                ref, "authz-wa-centre@teacher-app.test", pw_other)
+            wa_teacher_id = None
+            saved_wa = sql(ref, "select display_number, phone_number_id, "
+                                "waba_id, channel_enabled "
+                                "from platform_whatsapp_settings where id = 1")
+            saved_wa = saved_wa[0] if saved_wa else None
+            try:
+                wa_admin_jwt, _ = sign_in(
+                    url, anon, "authz-wa-admin@teacher-app.test", pw_wa_admin)
+                sql(ref, "insert into platform_admins (user_id, note) values "
+                         f"('{wa_admin_uid}', 'authz whatsapp fixture')")
+                sql(ref, "insert into teachers (owner_user_id, display_name) "
+                         f"values ('{wa_teacher_uid}', 'authz 0119 centre')")
+                wa_teacher_id = sql(
+                    ref, "select id from teachers where "
+                         f"owner_user_id = '{wa_teacher_uid}'")[0]["id"]
+                # سلبيات: المدرّس والمجهول خارج القسم كلياً
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_whatsapp_overview",
+                            jwt=demo_jwt)
+                check("a teacher cannot read the whatsapp overview",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_whatsapp_overview")
+                check("anon cannot read the whatsapp overview",
+                      s in (401, 403, 404), f"got {s}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_whatsapp_set_number",
+                            jwt=demo_jwt,
+                            body={"p_display_number": "+200000000114",
+                                  "p_phone_number_id": "0000000000114",
+                                  "p_waba_id": None,
+                                  "p_channel_enabled": False})
+                check("a teacher cannot set the platform number",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_whatsapp_set_centre",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": wa_teacher_id,
+                                  "p_channel_enabled": True,
+                                  "p_monthly_cap": 100})
+                check("a teacher cannot set centre whatsapp settings",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                # قاعدة الزوج: رقم عرض بلا معرّف Meta يُرفض من الخادم
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_whatsapp_set_number",
+                            jwt=wa_admin_jwt,
+                            body={"p_display_number": "+200000000114",
+                                  "p_phone_number_id": None,
+                                  "p_waba_id": None,
+                                  "p_channel_enabled": False})
+                check("half a number pair is rejected",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                # إيجابيات: تسجيل الرقم ثم ظهوره في الـoverview
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_whatsapp_set_number",
+                            jwt=wa_admin_jwt,
+                            body={"p_display_number": "+200000000114",
+                                  "p_phone_number_id": "0000000000114",
+                                  "p_waba_id": "0000000000114",
+                                  "p_channel_enabled": True})
+                check("admin registers the platform number",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("registered") is True,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_whatsapp_overview",
+                            jwt=wa_admin_jwt)
+                wa_settings = b.get("settings") if isinstance(b, dict) else {}
+                wa_centres = b.get("centres") if isinstance(b, dict) else []
+                check("overview shows the registered number + centres",
+                      s == 200 and wa_settings.get("registered") is True
+                      and wa_settings.get("display_number") == "+200000000114"
+                      and isinstance(wa_centres, list)
+                      and any(c.get("teacher_id") == wa_teacher_id
+                              for c in wa_centres),
+                      f"got {s} {str(b)[:160]}")
+                # ضبط قناة/سقف سنتر الاختبار ثم التحقق من رجوع القيم
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_whatsapp_set_centre",
+                            jwt=wa_admin_jwt,
+                            body={"p_teacher_id": wa_teacher_id,
+                                  "p_channel_enabled": False,
+                                  "p_monthly_cap": 114})
+                check("admin sets the centre cap + disables its channel",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("monthly_cap") == 114
+                      and b.get("channel_enabled") is False,
+                      f"got {s} {str(b)[:160]}")
+                # التدقيق: فعلا الكتابة تركا سطريهما في سجل تدقيق المنصة
+                audit = sql(ref, "select action, count(*) as c "
+                                 "from platform_audit_log "
+                                 "where action in ('whatsapp_number_changed', "
+                                 "'whatsapp_centre_settings_changed') "
+                                 f"and admin_user_id = '{wa_admin_uid}' "
+                                 "group by action")
+                audit_map = {r["action"]: int(r["c"]) for r in (audit or [])}
+                check("both whatsapp writes are audit-logged",
+                      audit_map.get("whatsapp_number_changed", 0) >= 1
+                      and audit_map.get("whatsapp_centre_settings_changed", 0) >= 1,
+                      f"got {audit}")
+            finally:
+                if wa_teacher_id:
+                    sql(ref, "delete from platform_whatsapp_centre_settings "
+                             f"where teacher_id = '{wa_teacher_id}'")
+                    sql(ref, "delete from teachers "
+                             f"where id = '{wa_teacher_id}'")
+                sql(ref, "delete from platform_audit_log "
+                         f"where admin_user_id = '{wa_admin_uid}' "
+                         "and action in ('whatsapp_number_changed', "
+                         "'whatsapp_centre_settings_changed')")
+                if saved_wa is not None:
+                    def wa_sql_text(v):
+                        if v is None:
+                            return "null"
+                        return "'" + str(v).replace("'", "''") + "'"
+                    sql(ref, "update platform_whatsapp_settings set "
+                             "display_number = "
+                             f"{wa_sql_text(saved_wa.get('display_number'))}, "
+                             "phone_number_id = "
+                             f"{wa_sql_text(saved_wa.get('phone_number_id'))}, "
+                             "waba_id = "
+                             f"{wa_sql_text(saved_wa.get('waba_id'))}, "
+                             "channel_enabled = "
+                             f"{str(bool(saved_wa.get('channel_enabled'))).lower()} "
+                             "where id = 1")
+                sql(ref, "delete from platform_admins "
+                         f"where user_id = '{wa_admin_uid}'")
+                sql(ref, "delete from auth.users "
+                         f"where id in ('{wa_admin_uid}', '{wa_teacher_uid}')")
+                left = sql(ref, "select "
+                                "(select count(*) from platform_admins "
+                                f"where user_id = '{wa_admin_uid}') as pa, "
+                                "(select count(*) from platform_audit_log "
+                                f"where admin_user_id = '{wa_admin_uid}') as au")
+                check("0119 fixtures cleaned",
+                      left and int(left[0]["pa"]) == 0
+                      and int(left[0]["au"]) == 0, f"got {left}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
