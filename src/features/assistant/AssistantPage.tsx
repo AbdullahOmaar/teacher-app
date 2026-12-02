@@ -2,7 +2,6 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Send, Sparkles, Square, X } from 'lucide-react'
-import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { TextInput } from '../../components/ui/form'
@@ -10,6 +9,7 @@ import { LoadingState, NoTeacherProfile, SignInRequired } from '../../components
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useKeyboardComposerPin } from '../../hooks/useKeyboardComposerPin'
 import { formatDateTimeAr, formatMoney, formatTime12 } from '../../lib/format'
+import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { INVALIDATION_SETS, invalidatePrefixes } from '../../lib/invalidate'
 import { t, type I18nKey } from '../../i18n'
 import {
@@ -297,24 +297,18 @@ function AssistantAvatar() {
   )
 }
 
-/** أفاتار المدرّس: صورته إن وُجدت، وإلا أفاتار حرف الاسم القياسي */
-function UserAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
-  if (photoUrl) {
-    return (
-      <img
-        data-testid="msg-avatar-user"
-        src={photoUrl}
-        alt=""
-        aria-hidden="true"
-        className="shrink-0 rounded-full object-cover select-none"
-        style={{ width: 28, height: 28 }}
-      />
-    )
-  }
+/** أفاتار المدرّس: صورته إن وُجدت، وإلا الصورة الافتراضية المصمّمة
+ * (قرار مالك 2026-12-02 — MR-D79: لا حرف اسم في أسطح المدرّس) */
+function UserAvatar({ photoUrl }: { photoUrl: string | null }) {
   return (
-    <span data-testid="msg-avatar-user" className="shrink-0">
-      <Avatar name={name} size={28} />
-    </span>
+    <img
+      data-testid="msg-avatar-user"
+      src={photoUrl ?? DEFAULT_TEACHER_AVATAR_SRC}
+      alt=""
+      aria-hidden="true"
+      className="shrink-0 rounded-full object-cover select-none"
+      style={{ width: 28, height: 28 }}
+    />
   )
 }
 
@@ -486,9 +480,8 @@ export function AssistantPage() {
   if (teacher.status === 'no-teacher') return <NoTeacherProfile />
 
   const status = statusQ.data ?? null
-  // أفاتار المدرّس جنب رسائله: صف السنتر النشط (الاسم المعروض + الصورة)
+  // أفاتار المدرّس جنب رسائله: صف السنتر النشط (الصورة)
   const teacherRow = teacher.teacher ?? teacher.ownTeacher
-  const userName = teacherRow?.display_name ?? ''
   const userPhoto = teacherRow?.avatar_url ?? null
   // الوضع الحتمي (3A-924) يعمل بلا مفتاح: الحالة تقول needs_key=false
   const chatReady = Boolean(status?.enabled && (status?.has_key || !status?.needs_key))
@@ -809,7 +802,7 @@ export function AssistantPage() {
           if (m.role === 'user') {
             return (
               <div key={m.id} className="self-start max-w-[92%] flex items-start gap-2">
-                <UserAvatar name={userName} photoUrl={userPhoto} />
+                <UserAvatar photoUrl={userPhoto} />
                 <div className="bg-soft rounded-2xl px-3 py-2 text-[14.5px] min-w-0">
                   {m.text}
                 </div>

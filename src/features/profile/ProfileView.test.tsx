@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../i18n'
+import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { ProfileCoursesTab, ProfileHeader, ProfilePostsTab } from './ProfileView'
 
 // ===========================================================================
 // حارس عرض روابط الصور داخل ProfileView (MR-D52 — CR 7251261473):
 // القيم المخزّنة غير الآمنة (javascript:/data:/نسبي) في مسار المالك
-// تسقط على البديل المصمّم (تدرّج الغلاف / أفاتار الأحرف) ولا تصل
-// لـ <img src> أبداً — والروابط السليمة https تُرسم كما هي.
+// تسقط على البديل المصمّم (تدرّج الغلاف / الصورة الافتراضية للمدرّس —
+// MR-D79) ولا تصل لـ <img src> أبداً — والروابط السليمة https تُرسم كما هي.
 // ===========================================================================
 
 const headerProps = {
@@ -18,11 +19,7 @@ const headerProps = {
   numbersLine: null as string | null,
 }
 
-function unsafeSrcs(container: HTMLElement): string[] {
-  return [...container.querySelectorAll('img')]
-    .map((img) => img.getAttribute('src') ?? '')
-    .filter((src) => /^(javascript|data|vbscript):/i.test(src) || (!/^https?:\/\//i.test(src) && src !== ''))
-}
+
 
 afterEach(() => {
   cleanup()
@@ -36,22 +33,27 @@ describe('ProfileView — حارس روابط الصور (MR-D52)', () => {
       </ProfileHeader>,
     )
     expect(container.querySelector('.bg-gradient-to-b')).not.toBeNull()
-    expect(unsafeSrcs(container)).toEqual([])
+    // الصورة الوحيدة المرسومة هي الصورة الافتراضية الثابتة للأفاتار —
+    // قيمة الغلاف غير الآمنة لا تصل لأي <img src>
+    const srcs = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '')
+    expect(srcs).toHaveLength(1)
+    expect(srcs[0]).toBe(DEFAULT_TEACHER_AVATAR_SRC)
     expect(container.innerHTML).not.toContain('javascript:')
   })
 
-  it('أفاتار javascript: مخزّن ← أفاتار الأحرف بديلاً ولا <img> بالمخطط غير الآمن', () => {
+  it('أفاتار javascript: مخزّن ← الصورة الافتراضية بديلاً ولا <img> بالمخطط غير الآمن', () => {
     const { container } = render(
       <ProfileHeader {...headerProps} coverImageUrl={null} avatarUrl="javascript:alert(1)">
         <span>أفعال</span>
       </ProfileHeader>,
     )
-    expect(container.querySelectorAll('img')).toHaveLength(0)
-    expect(unsafeSrcs(container)).toEqual([])
+    const srcs = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '')
+    expect(srcs).toHaveLength(1)
+    expect(srcs[0]).toBe(DEFAULT_TEACHER_AVATAR_SRC)
     expect(container.innerHTML).not.toContain('javascript:')
   })
 
-  it('أفاتار مدرّس data: في تبويب المنشورات ← أفاتار الأحرف في بطاقة الإنشاء والمنشور', () => {
+  it('أفاتار مدرّس data: في تبويب المنشورات ← الصورة الافتراضية في بطاقة الإنشاء والمنشور', () => {
     const { container } = render(
       <ProfilePostsTab
         posts={[{ id: 'p-1', title: null, body: 'نص المنشور.', createdAt: '2026-11-25T10:00:00Z' }]}
@@ -61,18 +63,21 @@ describe('ProfileView — حارس روابط الصور (MR-D52)', () => {
         onCompose={() => {}}
       />,
     )
-    expect(container.querySelectorAll('img')).toHaveLength(0)
-    expect(unsafeSrcs(container)).toEqual([])
+    const srcs = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '')
+    expect(srcs).toHaveLength(2)
+    expect(srcs.every((s) => s === DEFAULT_TEACHER_AVATAR_SRC)).toBe(true)
     expect(container.innerHTML).not.toContain('data:text/html')
   })
 
-  it('أفاتار نسبي مخزّن ← أفاتار الأحرف بديلاً', () => {
+  it('أفاتار نسبي مخزّن ← الصورة الافتراضية بديلاً', () => {
     const { container } = render(
       <ProfileHeader {...headerProps} coverImageUrl={null} avatarUrl="/uploads/avatar.png">
         <span>أفعال</span>
       </ProfileHeader>,
     )
-    expect(container.querySelectorAll('img')).toHaveLength(0)
+    const srcs = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '')
+    expect(srcs).toHaveLength(1)
+    expect(srcs[0]).toBe(DEFAULT_TEACHER_AVATAR_SRC)
     expect(container.innerHTML).not.toContain('/uploads/avatar.png')
   })
 

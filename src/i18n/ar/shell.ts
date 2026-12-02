@@ -1,7 +1,6 @@
 /** نصوص هيكل التطبيق (AppShell): عناوين الشاشات وتبويبات التنقل */
 export const shell = {
   appName: 'مستر',
-  avatarFallback: 'م',
   back: 'رجوع',
   notifications: 'الإشعارات',
   toggleTheme: 'تبديل المظهر',

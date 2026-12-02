@@ -19,6 +19,7 @@ import type {
   UnlockPlanMap,
 } from '../../lib/features/registry'
 import { PlanBadge } from '../../lib/features/PlanBadge'
+import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 
 /**
  * الشريط الجانبي للديسكتوب (3A-930): سطح التنقّل الكامل عند
@@ -33,7 +34,6 @@ export function SideNav({
   alertsCount,
   displayName,
   avatarUrl,
-  avatarLetter,
   featureStates,
   unlockPlans,
 }: {
@@ -42,7 +42,6 @@ export function SideNav({
   alertsCount: number
   displayName: string | null | undefined
   avatarUrl: string | null | undefined
-  avatarLetter: string
   /**
    * حالات الفيتشرز المحسومة (0100): عند غيابها (قبل أول حلّ) يُرسم
    * النموذج كما هو حرفياً — صفر تغيير سلوك؛ وعند حضورها تُخفى
@@ -131,11 +130,11 @@ export function SideNav({
         onPointerDown={() => prefetchRoute('/settings')}
         className="mx-3 mt-3 min-h-[56px] px-3 rounded-xl flex items-center gap-3 bg-soft/60 hover:bg-soft border-0 cursor-pointer text-start shrink-0"
       >
-        <span className="w-10 h-10 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center overflow-hidden shrink-0">
+        <span className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden shrink-0">
           {avatarUrl ? (
             <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
           ) : (
-            avatarLetter
+            <img src={DEFAULT_TEACHER_AVATAR_SRC} alt="" className="w-full h-full object-cover" />
           )}
         </span>
         <span className="flex-1 min-w-0">

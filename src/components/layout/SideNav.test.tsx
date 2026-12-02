@@ -29,7 +29,6 @@ function renderNav(path: string, alertsCount = 0) {
         alertsCount={alertsCount}
         displayName="أستاذ تجريبي"
         avatarUrl={null}
-        avatarLetter="أ"
       />
       <LocationProbe />
     </MemoryRouter>,
