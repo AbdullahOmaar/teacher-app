@@ -169,3 +169,10 @@ describe('AppShell — شارة الجرس تعدّ عناصر التنبيها�
     expect(bellBadge(container).getByText('2')).toBeInTheDocument()
   })
 })
+
+describe('AppShell — سطر ختم الإصدار داخل التطبيق (MR-D60)', () => {
+  it('يظهر سطر الإصدار في فوتر القشرة داخل التطبيق', () => {
+    renderShell()
+    expect(screen.getByText(/الإصدار/)).toBeInTheDocument()
+  })
+})
