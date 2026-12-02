@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import { parseYouTubeUrl, youTubeEmbedUrl } from './youtube'
+
+// فهم روابط يوتيوب وبناء روابط التضمين (قرار مالك 2026-12-01:
+// الفيديوهات على يوتيوب والمشغّل مدمج جوه الصفحة). أي رابط مش
+// يوتيوب سليم بيرجع null فيكمل العرض كرابط خارجي عادي.
+
+const VID = 'dQw4w9WgXcQ'
+const LIST = 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf'
+
+describe('parseYouTubeUrl — الفيديوهات', () => {
+  it('رابط مشاهدة قياسي', () => {
+    expect(parseYouTubeUrl(`https://www.youtube.com/watch?v=${VID}`)).toEqual({
+      kind: 'video',
+      videoId: VID,
+    })
+  })
+
+  it('رابط مشاهدة بباراميترات إضافية (قائمة/وقت) — الفيديو يكسب', () => {
+    expect(
+      parseYouTubeUrl(`https://www.youtube.com/watch?v=${VID}&list=${LIST}&t=42s`),
+    ).toEqual({ kind: 'video', videoId: VID })
+  })
+
+  it('رابط مختصر youtu.be', () => {
+    expect(parseYouTubeUrl(`https://youtu.be/${VID}?si=xyz`)).toEqual({
+      kind: 'video',
+      videoId: VID,
+    })
+  })
+
+  it('شورتس ولايف وتضمين جاهز', () => {
+    expect(parseYouTubeUrl(`https://www.youtube.com/shorts/${VID}`)).toEqual({
+      kind: 'video',
+      videoId: VID,
+    })
+    expect(parseYouTubeUrl(`https://www.youtube.com/live/${VID}`)).toEqual({
+      kind: 'video',
+      videoId: VID,
+    })
+    expect(parseYouTubeUrl(`https://www.youtube.com/embed/${VID}`)).toEqual({
+      kind: 'video',
+      videoId: VID,
+    })
+  })
+
+  it('نطاقات يوتيوب البديلة (موبايل/ميوزك)', () => {
+    expect(parseYouTubeUrl(`https://m.youtube.com/watch?v=${VID}`)).toEqual({
+      kind: 'video',
+      videoId: VID,
+    })
+    expect(parseYouTubeUrl(`https://music.youtube.com/watch?v=${VID}`)).toEqual({
+      kind: 'video',
+      videoId: VID,
+    })
+  })
+})
+
+describe('parseYouTubeUrl — قوائم التشغيل', () => {
+  it('رابط قائمة قياسي', () => {
+    expect(parseYouTubeUrl(`https://www.youtube.com/playlist?list=${LIST}`)).toEqual({
+      kind: 'playlist',
+      playlistId: LIST,
+    })
+  })
+
+  it('تضمين videoseries جاهز', () => {
+    expect(
+      parseYouTubeUrl(`https://www.youtube.com/embed/videoseries?list=${LIST}`),
+    ).toEqual({ kind: 'playlist', playlistId: LIST })
+  })
+
+  it('رابط مشاهدة فيه قائمة بس من غير فيديو', () => {
+    expect(parseYouTubeUrl(`https://www.youtube.com/watch?list=${LIST}`)).toEqual({
+      kind: 'playlist',
+      playlistId: LIST,
+    })
+  })
+})
+
+describe('parseYouTubeUrl — الرفض الآمن', () => {
+  it('مواقع تانية ورابط يوتيوب مزيف النطاق', () => {
+    expect(parseYouTubeUrl('https://vimeo.com/123456789')).toBeNull()
+    expect(parseYouTubeUrl(`https://youtube.com.evil.example/watch?v=${VID}`)).toBeNull()
+    expect(parseYouTubeUrl('https://example.com/book.pdf')).toBeNull()
+  })
+
+  it('معرّفات فاسدة أو ناقصة', () => {
+    expect(parseYouTubeUrl('https://www.youtube.com/watch?v=short')).toBeNull()
+    expect(parseYouTubeUrl('https://www.youtube.com/watch')).toBeNull()
+    expect(parseYouTubeUrl('https://youtu.be/')).toBeNull()
+    expect(parseYouTubeUrl('https://www.youtube.com/playlist?list=x')).toBeNull()
+  })
+
+  it('مدخلات مش روابط أصلاً', () => {
+    expect(parseYouTubeUrl('مش رابط')).toBeNull()
+    expect(parseYouTubeUrl('')).toBeNull()
+    expect(parseYouTubeUrl(null)).toBeNull()
+    expect(parseYouTubeUrl(undefined)).toBeNull()
+    expect(parseYouTubeUrl(`javascript:alert(1)`)).toBeNull()
+  })
+})
+
+describe('youTubeEmbedUrl', () => {
+  it('فيديو → embed على نطاق nocookie', () => {
+    expect(youTubeEmbedUrl({ kind: 'video', videoId: VID })).toBe(
+      `https://www.youtube-nocookie.com/embed/${VID}?rel=0`,
+    )
+  })
+
+  it('قائمة → videoseries', () => {
+    expect(youTubeEmbedUrl({ kind: 'playlist', playlistId: LIST })).toBe(
+      `https://www.youtube-nocookie.com/embed/videoseries?list=${LIST}`,
+    )
+  })
+})

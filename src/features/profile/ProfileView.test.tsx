@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../i18n'
-import { ProfileHeader, ProfilePostsTab } from './ProfileView'
+import { ProfileCoursesTab, ProfileHeader, ProfilePostsTab } from './ProfileView'
 
 // ===========================================================================
 // حارس عرض روابط الصور داخل ProfileView (MR-D52 — CR 7251261473):
@@ -229,5 +229,69 @@ describe('ProfileView — شارات وصور دوفي للباقات (تجرب�
     expect(srcs).toContain('https://example.com/avatar.jpg')
     expect(srcs.some((s) => s.includes('doffy-pro-avatar'))).toBe(false)
     expect(srcs.some((s) => s.includes('doffy-pro-badge'))).toBe(true)
+  })
+})
+
+describe('ProfileCoursesTab — مشغّل يوتيوب المدمج (قرار مالك 2026-12-01)', () => {
+  it('كورس رابطه فيديو يوتيوب ← مشغّل مدمج وبلا رابط خارجي', () => {
+    const { container } = render(
+      <ProfileCoursesTab
+        courses={[
+          {
+            id: 'c-1',
+            title: 'كورس الجبر',
+            description: 'شرح كامل',
+            externalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          },
+        ]}
+        emptyText="لا كورسات"
+      />,
+    )
+    const frame = container.querySelector('iframe')
+    expect(frame).not.toBeNull()
+    expect(frame?.getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0',
+    )
+    expect(container.querySelector('a')).toBeNull()
+  })
+
+  it('كورس رابطه قائمة يوتيوب ← مشغّل قائمة مدمج', () => {
+    const { container } = render(
+      <ProfileCoursesTab
+        courses={[
+          {
+            id: 'c-2',
+            title: 'قائمة الهندسة',
+            description: null,
+            externalUrl:
+              'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf',
+          },
+        ]}
+        emptyText="لا كورسات"
+      />,
+    )
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf',
+    )
+  })
+
+  it('كورس رابطه مش يوتيوب ← رابط خارجي عادي وبلا مشغّل', () => {
+    const { container } = render(
+      <ProfileCoursesTab
+        courses={[
+          {
+            id: 'c-3',
+            title: 'كورس خارجي',
+            description: null,
+            externalUrl: 'https://example.com/course',
+          },
+        ]}
+        emptyText="لا كورسات"
+      />,
+    )
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(container.querySelector('a')?.getAttribute('href')).toBe(
+      'https://example.com/course',
+    )
   })
 })
