@@ -515,6 +515,16 @@
   "enrol_api_err_missing_hint": "راجع الاسم والملاحظات وحاول تاني.",
   "enrol_api_err_generic_title": "حصلت مشكلة",
   "enrol_api_err_generic_hint": "ماقدرناش نكمل الطلب دلوقتي. اتأكد من النت وحاول تاني بعد شوية.",
+  "error_log_alert": "تنبيه: أخطاء اليوم بلغت حد التنبيه ({count} خطأ) — تابعها مع فريق مستر.",
+  "error_log_intro": "أخطاء التطبيق التي واجهت حسابك تُسجَّل تلقائياً هنا — بلا أي بيانات شخصية أو بيانات طلاب — لتساعد فريق مستر على الإصلاح بسرعة.",
+  "error_log_last7_title": "العدّاد اليومي — آخر 7 أيام",
+  "error_log_latest_label": "أحدث خطأ مسجل",
+  "error_log_none": "لا أخطاء مسجلة في آخر 7 أيام — التطبيق يعمل بثبات على حسابك.",
+  "error_log_not_active_yet": "سجل الأخطاء سيبدأ العمل مع نشر التحديث القادم.",
+  "error_log_test_button": "إرسال بلاغ تجريبي",
+  "error_log_test_message": "بلاغ تجريبي من بطاقة سجل الأخطاء",
+  "error_log_test_sent": "أُرسل البلاغ التجريبي — سيظهر في العدّاد خلال ثوانٍ.",
+  "error_log_today_label": "أخطاء اليوم",
   "exams_page_logo_alt": "شعار السنتر",
   "exams_page_shell_fallback_title": "امتحان إلكتروني",
   "exams_page_incomplete_link_title": "الرابط غير مكتمل",
@@ -1621,9 +1631,11 @@
   "settings_section_app": "إعدادات التطبيق",
   "settings_section_brand": "هوية السنتر",
   "settings_section_centres": "السناتر ومساحات العمل",
+  "settings_section_errors": "سجل أخطاء التطبيق",
   "settings_section_team": "فريق العمل (المساعدون)",
   "settings_section_enrol": "صفحة الحجز العامة",
   "settings_section_whatsapp": "واتساب (اختياري)",
+  "settings_usage_limit_students_reached": "وصلت للحد الأقصى للطلاب في باقتك — مش هينفع تضيف طالب جديد دلوقتي. للترقية تواصل مع إدارة المنصة.",
   "settings_wa_title": "واتساب — الدخول بالهاتف (اختياري)",
   "settings_wa_intro": "ميزة اختيارية على حسابك إنت: لو عندك رقم واتساب تجاري من Meta، اربطه هنا عشان تقدر تدخل التطبيق برقم موبايلك — الكود هيوصلك على واتساب من رقمك التجاري نفسه. من غير ربط، الدخول بالإيميل شغال عادي وكامل.",
   "settings_wa_status_label": "الحالة",
@@ -2156,6 +2168,7 @@
   "students_detail_upcoming_notes": "ملاحظات الطالب المؤرخة هتتبني في خطوة لاحقة.",
   "students_code_label": "الكود",
   "students_detail_code_prefix": "الكود: ",
+  "students_form_phone_error": "موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_grade_label": "الصف",
   "students_school_label": "المدرسة",
   "students_student_phone_label": "موبايل الطالب",
@@ -2199,6 +2212,7 @@
   "students_form_data_title": "بيانات الطالب",
   "students_form_name_label": "الاسم *",
   "students_form_name_placeholder": "اسم الطالب",
+  "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_name_required": "اسم الطالب إلزامي",
   "students_form_grade_placeholder": "مثال: 3 ثانوي",
   "students_form_level_note_label": "ملاحظات المستوى",
@@ -2216,6 +2230,8 @@
   "students_enroll_error": "حصلت مشكلة أثناء التسجيل",
   "students_enroll_student_label": "الطالب",
   "students_enroll_student_placeholder": "— اختار الطالب —",
+  "students_enroll_group_archived": "المجموعة «{name}» مؤرشفة — مش خيار تسجيل جديد. اختار مجموعة تانية.",
+  "students_enroll_group_full": "المجموعة دي ممتلئة — وصلت لسعتها القصوى ({capacity} طالب). كبّر السعة من تعديل المجموعة أو اختار مجموعة تانية.",
   "students_enroll_group_label": "المجموعة",
   "students_enroll_group_placeholder": "— اختار المجموعة —",
   "students_enroll_student_option": "{name} ({code})",
@@ -2261,6 +2277,8 @@
   "students_import_column_label": "عمود الملف: {header}",
   "students_import_column_fallback": "عمود {index}",
   "students_import_ignore_column": "تجاهل العمود",
+  "students_import_plan_limit_reached": "وصلت لحد خطتك: {used} من {limit} طالب — الاستيراد مش هيحفظ أي طالب جديد لحد ما تحذف أو ترقّي.",
+  "students_import_plan_limit_warning": "الاستيراد ده هيعدّي حد خطتك: عندك {used} من {limit} طالب، والاستيراد فيه {count} — أول {saveable} بس هيتحفظوا، والباقي هيفشل عند الحفظ.",
   "students_import_preview_title": "المعاينة — راجع قبل الحفظ",
   "students_import_col_include": "يشمل؟",
   "students_import_col_name": "الاسم",
@@ -2292,6 +2310,13 @@
   "students_imp_reason_phone_exists": "موبايل الطالب {phone} مسجل لطالب موجود بالفعل",
   "students_imp_reason_dup_code_in_file": "مكرر داخل الملف — نفس كود الصف رقم {row}",
   "students_imp_reason_dup_phone_in_file": "مكرر داخل الملف — نفس موبايل الصف رقم {row}",
+  "students_imp_reason_dup_name_in_file": "مكرر داخل الملف — نفس اسم الصف رقم {row} (بدون كود أو موبايل للمقارنة)",
+  "students_imp_reason_formula_cell": "الخلية «{value}» في عمود «{field}» بتبدأ بعلامة يساوي — دي صيغة مش قيمة؛ امسح العلامة أو اكتب النص نفسه",
+  "students_imp_reason_guardian_phone_arabic_digits": "موبايل ولي الأمر «{phone}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)",
+  "students_imp_reason_guardian_phone_invalid": "موبايل ولي الأمر «{phone}» شكله غير صالح",
+  "students_imp_reason_name_exists": "الاسم «{name}» موجود لطالب بالفعل — بدون كود أو موبايل للمقارنة",
+  "students_imp_reason_phone_arabic_digits": "موبايل الطالب «{phone}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)",
+  "students_imp_reason_price_arabic_digits": "السعر الخاص «{price}» فيه أرقام عربية — اكتب الأرقام بالإنجليزية (0-9)",
   "students_imp_file_too_large": "الملف أكبر من 5 ميجا — قسّمه على دفعتين وجرّب تاني.",
   "students_imp_file_unsupported": "صيغة الملف غير مدعومة — اختر ملف Excel ‏(xlsx) أو CSV.",
   "students_imp_file_unreadable": "تعذّرت قراءة الملف — اتأكد إنه ملف Excel/CSV سليم.",
@@ -4312,6 +4337,41 @@
   },
   "@enrol_api_err_generic_hint": {
     "description": "مصدر الويب: enrol.apiErrGenericHint"
+  },
+  "@error_log_alert": {
+    "description": "مصدر الويب: errorLog.alert",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@error_log_intro": {
+    "description": "مصدر الويب: errorLog.intro"
+  },
+  "@error_log_last7_title": {
+    "description": "مصدر الويب: errorLog.last7Title"
+  },
+  "@error_log_latest_label": {
+    "description": "مصدر الويب: errorLog.latestLabel"
+  },
+  "@error_log_none": {
+    "description": "مصدر الويب: errorLog.none"
+  },
+  "@error_log_not_active_yet": {
+    "description": "مصدر الويب: errorLog.notActiveYet"
+  },
+  "@error_log_test_button": {
+    "description": "مصدر الويب: errorLog.testButton"
+  },
+  "@error_log_test_message": {
+    "description": "مصدر الويب: errorLog.testMessage"
+  },
+  "@error_log_test_sent": {
+    "description": "مصدر الويب: errorLog.testSent"
+  },
+  "@error_log_today_label": {
+    "description": "مصدر الويب: errorLog.todayLabel"
   },
   "@exams_page_logo_alt": {
     "description": "مصدر الويب: exams.pageLogoAlt"
@@ -8848,6 +8908,9 @@
   "@settings_section_centres": {
     "description": "مصدر الويب: settings.sectionCentres"
   },
+  "@settings_section_errors": {
+    "description": "مصدر الويب: settings.sectionErrors"
+  },
   "@settings_section_team": {
     "description": "مصدر الويب: settings.sectionTeam"
   },
@@ -8856,6 +8919,9 @@
   },
   "@settings_section_whatsapp": {
     "description": "مصدر الويب: settings.sectionWhatsapp"
+  },
+  "@settings_usage_limit_students_reached": {
+    "description": "مصدر الويب: settings.usageLimitStudentsReached"
   },
   "@settings_wa_title": {
     "description": "مصدر الويب: settings.waTitle"
@@ -10712,6 +10778,9 @@
   "@students_detail_code_prefix": {
     "description": "مصدر الويب: students.detailCodePrefix"
   },
+  "@students_form_phone_error": {
+    "description": "مصدر الويب: students.formPhoneError"
+  },
   "@students_grade_label": {
     "description": "مصدر الويب: students.gradeLabel"
   },
@@ -10888,6 +10957,9 @@
   "@students_form_name_placeholder": {
     "description": "مصدر الويب: students.formNamePlaceholder"
   },
+  "@students_form_guardian_phone_error": {
+    "description": "مصدر الويب: students.formGuardianPhoneError"
+  },
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
   },
@@ -10953,6 +11025,22 @@
   },
   "@students_enroll_student_placeholder": {
     "description": "مصدر الويب: students.enrollStudentPlaceholder"
+  },
+  "@students_enroll_group_archived": {
+    "description": "مصدر الويب: students.enrollGroupArchived",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_enroll_group_full": {
+    "description": "مصدر الويب: students.enrollGroupFull",
+    "placeholders": {
+      "capacity": {
+        "type": "int"
+      }
+    }
   },
   "@students_enroll_group_label": {
     "description": "مصدر الويب: students.enrollGroupLabel"
@@ -11175,6 +11263,34 @@
   "@students_import_ignore_column": {
     "description": "مصدر الويب: students.importIgnoreColumn"
   },
+  "@students_import_plan_limit_reached": {
+    "description": "مصدر الويب: students.importPlanLimitReached",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "@students_import_plan_limit_warning": {
+    "description": "مصدر الويب: students.importPlanLimitWarning",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "saveable": {
+        "type": "int"
+      },
+      "used": {
+        "type": "int"
+      }
+    }
+  },
   "@students_import_preview_title": {
     "description": "مصدر الويب: students.importPreviewTitle"
   },
@@ -11299,6 +11415,65 @@
     "description": "مصدر الويب: students.impReasonDupPhoneInFile",
     "placeholders": {
       "row": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_dup_name_in_file": {
+    "description": "مصدر الويب: students.impReasonDupNameInFile",
+    "placeholders": {
+      "row": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_formula_cell": {
+    "description": "مصدر الويب: students.impReasonFormulaCell",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_guardian_phone_arabic_digits": {
+    "description": "مصدر الويب: students.impReasonGuardianPhoneArabicDigits",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_guardian_phone_invalid": {
+    "description": "مصدر الويب: students.impReasonGuardianPhoneInvalid",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_name_exists": {
+    "description": "مصدر الويب: students.impReasonNameExists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_phone_arabic_digits": {
+    "description": "مصدر الويب: students.impReasonPhoneArabicDigits",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "@students_imp_reason_price_arabic_digits": {
+    "description": "مصدر الويب: students.impReasonPriceArabicDigits",
+    "placeholders": {
+      "price": {
         "type": "String"
       }
     }

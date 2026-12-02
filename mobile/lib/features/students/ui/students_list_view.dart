@@ -84,12 +84,31 @@ class _StudentsListViewState extends ConsumerState<StudentsListView> {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 8),
-          child: TextField(
-            onChanged: (v) => setState(() => _query = v.trim()),
-            decoration: InputDecoration(
-              hintText: l10n.students_search_placeholder,
-              prefixIcon: const Icon(Icons.search),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: l10n.students_search_placeholder,
+                    prefixIcon: const Icon(Icons.search),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // F3-T16 — مدخل استيراد الطلاب من ملف (مرآة زر
+              // `students.importAction` في صفحة طلاب الويب).
+              IconButton.filledTonal(
+                tooltip: l10n.students_import_action,
+                icon: const Icon(Icons.upload_file_outlined),
+                onPressed: () async {
+                  await context.push('/students/import');
+                  if (context.mounted) {
+                    ref.read(studentsListViewModelProvider.notifier).load();
+                  }
+                },
+              ),
+            ],
           ),
         ),
         Padding(

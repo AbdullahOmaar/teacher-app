@@ -14,6 +14,7 @@ import 'package:mister/features/backup/domain/backup_builders.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
 import 'package:mister/features/backup/ui/backup_restore_card.dart';
 import 'package:mister/features/backup/ui/backup_view_model.dart';
+import 'package:mister/features/students/import/ui/quick_import_card.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// شاشة النسخ الاحتياطي `/backup` — عقود فيز 2 v2.3 (F2-T6) +
@@ -74,9 +75,8 @@ class BackupView extends ConsumerWidget {
             state: state,
             lastExportAt: value.lastExportAt,
             due: backupIsDue(value.lastExportAt, ref.read(nowProvider)()),
-            onDownloadJson: state.busy || state.restoreBusy
-                ? null
-                : notifier.downloadJson,
+            onDownloadJson:
+                state.busy || state.restoreBusy ? null : notifier.downloadJson,
             onExportCsv: state.busy || state.restoreBusy
                 ? null
                 : (kind) => notifier.exportCsv(kind),
@@ -112,8 +112,7 @@ class _BackupContent extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final theme = Theme.of(context);
-    final jsonSuccess =
-        state.success != null && state.success!.kind == null;
+    final jsonSuccess = state.success != null && state.success!.kind == null;
     final csvSuccess = state.success?.kind;
 
     return SingleChildScrollView(
@@ -199,14 +198,14 @@ class _BackupContent extends StatelessWidget {
                         .map((spec) => backupTableLabel(l10n, spec.key))
                         .join(l10n.settings_join_separator),
                   ),
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: colors.muted),
+                  style:
+                      theme.textTheme.bodySmall?.copyWith(color: colors.muted),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   l10n.settings_backup_proofs_note,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: colors.muted),
+                  style:
+                      theme.textTheme.bodySmall?.copyWith(color: colors.muted),
                 ),
                 if (jsonSuccess) ...[
                   const SizedBox(height: 12),
@@ -255,8 +254,8 @@ class _BackupContent extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   l10n.settings_export_csv_intro,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: colors.muted),
+                  style:
+                      theme.textTheme.bodySmall?.copyWith(color: colors.muted),
                 ),
                 if (csvSuccess != null) ...[
                   const SizedBox(height: 12),
@@ -340,6 +339,11 @@ class _BackupContent extends StatelessWidget {
           // بطاقة الاستعادة — `BackupPage` (F3-T3 — عقود v3.2 §9-2):
           // اختيار ملف أو لصق + تحقق + ملخص + تأكيد + تقرير.
           const BackupRestoreCard(),
+          const SizedBox(height: 12),
+          // F3-T16 — الاستيراد النصي السريع + فتح استيراد الملف
+          // (عقود v3.10 §9-12 هـ — مرآة قسمَي `ExportPage` في
+          // الويب؛ الشاشة بيت التصدير والاستيراد على الموبايل).
+          const QuickImportCard(),
         ],
       ),
     );

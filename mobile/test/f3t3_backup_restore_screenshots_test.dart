@@ -13,6 +13,7 @@ import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/backup/data/backup_file_picker.dart';
 import 'package:mister/features/backup/data/backup_share_service.dart';
 import 'package:mister/features/backup/data/fake_backup_repository.dart';
+import 'package:mister/features/backup/ui/backup_restore_card.dart';
 import 'package:mister/features/backup/ui/backup_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 import 'package:mister/l10n/app_localizations_ar.dart';
@@ -131,8 +132,14 @@ void main() {
       await tester.pumpWidget(_harness(dark: dark));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
-      await _scrollTo(tester, find.byType(TextField));
-      await tester.enterText(find.byType(TextField), _fixture);
+      // F3-T16: بطاقة الاستيراد السريع أضافت حقل نص آخر لنفس
+      // الشاشة — الباحث يُحصَر في بطاقة الاستعادة.
+      final pasteField = find.descendant(
+        of: find.byType(BackupRestoreCard),
+        matching: find.byType(TextField),
+      );
+      await _scrollTo(tester, pasteField);
+      await tester.enterText(pasteField, _fixture);
       await tester.pump();
       await tester.tap(find.text(_l10n.settings_backup_check_pasted));
       await tester.pumpAndSettle();
@@ -152,8 +159,14 @@ void main() {
       await tester.pumpWidget(_harness(dark: dark));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
-      await _scrollTo(tester, find.byType(TextField));
-      await tester.enterText(find.byType(TextField), _fixture);
+      // F3-T16: بطاقة الاستيراد السريع أضافت حقل نص آخر لنفس
+      // الشاشة — الباحث يُحصَر في بطاقة الاستعادة.
+      final pasteField = find.descendant(
+        of: find.byType(BackupRestoreCard),
+        matching: find.byType(TextField),
+      );
+      await _scrollTo(tester, pasteField);
+      await tester.enterText(pasteField, _fixture);
       await tester.pump();
       await tester.tap(find.text(_l10n.settings_backup_check_pasted));
       await tester.pumpAndSettle();

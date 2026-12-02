@@ -17,6 +17,7 @@ import 'package:mister/features/backup/data/fake_backup_repository.dart';
 import 'package:mister/features/backup/domain/backup_builders.dart';
 import 'package:mister/features/backup/domain/models/backup.dart';
 import 'package:mister/features/backup/domain/models/backup_import.dart';
+import 'package:mister/features/backup/ui/backup_restore_card.dart';
 import 'package:mister/features/backup/ui/backup_view.dart';
 import 'package:mister/features/backup/ui/backup_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -141,8 +142,14 @@ Future<void> _scrollTo(WidgetTester tester, Finder target) async {
 }
 
 Future<void> _checkPaste(WidgetTester tester, String text) async {
-  await _scrollTo(tester, find.byType(TextField));
-  await tester.enterText(find.byType(TextField), text);
+  // F3-T16: بطاقة الاستيراد السريع أضافت حقل نص آخر لنفس الشاشة —
+  // الباحث يُحصَر في بطاقة الاستعادة (نفس الحقل المقصود أصلًا).
+  final pasteField = find.descendant(
+    of: find.byType(BackupRestoreCard),
+    matching: find.byType(TextField),
+  );
+  await _scrollTo(tester, pasteField);
+  await tester.enterText(pasteField, text);
   await tester.pump();
   await tester.tap(find.text(_l10n.settings_backup_check_pasted));
   await tester.pumpAndSettle();
