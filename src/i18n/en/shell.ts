@@ -7,7 +7,6 @@
 
 export const shell = {
   appName: "Mister",
-  avatarFallback: "PM",
   back: "Back",
   notifications: "Notifications",
   toggleTheme: "Toggle theme",

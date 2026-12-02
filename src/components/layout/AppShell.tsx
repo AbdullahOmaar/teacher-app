@@ -25,6 +25,7 @@ import { LANGUAGE_SWITCH_VISIBLE } from '../../lib/languageSwitch'
 import { useResumeRecovery } from '../../lib/resumeRecovery'
 import { prefetchRoute } from '../../lib/routePrefetch'
 import { safeImageUrl } from '../../lib/imageUrl'
+import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { versionStampLine } from '../../lib/buildInfo'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useHomeAlerts } from '../../features/home/hooks'
@@ -165,12 +166,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const hasUnseenFeatures = unseenFeaturesList.length > 0
   const isDark =
     typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
-  const avatarLetter =
-    teacher.status === 'ready' && teacher.teacher?.display_name
-      ? teacher.teacher.display_name.trim().charAt(0)
-      : t('shell.avatarFallback')
   // MR-D52: رابط أفاتار غير آمن لا يُعرض أبداً — يسقط على null فيتولّى
-  // البديل (حرف الاسم) مكانه، هنا وفي SideNav الذي يتلقّى نفس القيمة.
+  // البديل مكانه، هنا وفي SideNav الذي يتلقّى نفس القيمة. البديل
+  // (قرار مالك 2026-12-02 — MR-D79): الصورة الافتراضية المصمّمة
+  // (DEFAULT_TEACHER_AVATAR_SRC) بدل حرف الاسم.
   const avatarUrl =
     teacher.status === 'ready'
       ? safeImageUrl(teacher.teacher?.avatar_url)
@@ -187,7 +186,6 @@ export function AppShell({ children }: { children?: ReactNode }) {
         alertsCount={alertsCount}
         displayName={teacher.status === 'ready' ? teacher.teacher?.display_name : null}
         avatarUrl={avatarUrl}
-        avatarLetter={avatarLetter}
         featureStates={feat.states}
         unlockPlans={feat.unlockPlans}
       />
@@ -252,11 +250,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0"
                 aria-label={t('shell.profile')}
               >
-                <span className="w-9 h-9 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center overflow-hidden">
+                <span className="w-9 h-9 rounded-full flex items-center justify-center overflow-hidden">
                   {avatarUrl ? (
                     <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
                   ) : (
-                    avatarLetter
+                    <img src={DEFAULT_TEACHER_AVATAR_SRC} alt="" className="w-full h-full object-cover" />
                   )}
                 </span>
               </button>

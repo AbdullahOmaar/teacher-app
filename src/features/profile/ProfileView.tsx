@@ -9,6 +9,7 @@ import { formatDateTimeAr } from '../../lib/format'
 import { groupThemeFor } from './groupTheme'
 import { safeImageUrl } from '../../lib/imageUrl'
 import { planTierAvatarSrc, planTierFor } from '../../lib/planTier'
+import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { StarsRow } from './Stars'
 import { ContentMedia } from './ContentMedia'
 
@@ -96,7 +97,9 @@ export function ProfileHeader({
   // صورة دوفي الافتراضية بحسب الباقة (تجربة مالك 2026-11-30): عند غياب
   // الصورة الشخصية (أو سقوطها بحارس MR-D52) تُعرض صورة مستوى الباقة
   // بدل أفاتار الأحرف — وبلا مصدر باقة (planSlug = null، كحمولة عامة
-  // أقدم من 0107) يبقى أفاتار الأحرف كما هو: لا مستوى يُخترع بلا مصدر.
+  // أقدم من 0107) تُعرض الصورة الافتراضية العامة المصمّمة
+  // (DEFAULT_TEACHER_AVATAR_SRC — قرار مالك 2026-12-02، MR-D79):
+  // لا مستوى يُخترع بلا مصدر، ولا حرف اسم في أي سطح مدرّس.
   const tier = planTierFor(planSlug)
   return (
     <>
@@ -154,9 +157,11 @@ export function ProfileHeader({
               className="w-24 h-24 rounded-full object-cover border-4 border-white bg-card"
             />
           ) : (
-            <span className="w-24 h-24 rounded-full border-4 border-white overflow-hidden flex items-center justify-center bg-card">
-              <Avatar name={displayName} size={88} />
-            </span>
+            <img
+              src={DEFAULT_TEACHER_AVATAR_SRC}
+              alt=""
+              className="w-24 h-24 rounded-full object-cover border-4 border-white bg-card"
+            />
           )}
           {onEditAvatar && (
             <button
@@ -457,7 +462,8 @@ export function ProfilePostsTab({
   extraSections?: ReactNode
 }) {
   // حارس العرض (MR-D52) — نفس قاعدة الترويسة: أفاتار المدرّس في بطاقة
-  // الإنشاء وبطاقات المنشورات يسقط على أفاتار الأحرف عند أي قيمة غير آمنة.
+  // الإنشاء وبطاقات المنشورات يسقط على الصورة الافتراضية المصمّمة
+  // (قرار مالك 2026-12-02 — MR-D79) عند أي قيمة غير آمنة أو غائبة.
   const safeTeacherAvatar = safeImageUrl(teacherAvatarUrl)
   return (
     <div>
@@ -470,7 +476,7 @@ export function ProfilePostsTab({
           {safeTeacherAvatar ? (
             <img src={safeTeacherAvatar} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
           ) : (
-            <Avatar name={teacherName} size={40} />
+            <img src={DEFAULT_TEACHER_AVATAR_SRC} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
           )}
           <span className="flex-1 text-muted text-[14.5px]">{t('profile.myComposerHint')}</span>
           <ImagePlus size={20} className="text-muted shrink-0" />
@@ -491,7 +497,7 @@ export function ProfilePostsTab({
                   className="w-10 h-10 rounded-full object-cover shrink-0"
                 />
               ) : (
-                <Avatar name={teacherName} size={40} />
+                <img src={DEFAULT_TEACHER_AVATAR_SRC} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
               )}
               <span className="flex-1 min-w-0">
                 <span className="block font-bold text-[14.5px] truncate">{teacherName}</span>

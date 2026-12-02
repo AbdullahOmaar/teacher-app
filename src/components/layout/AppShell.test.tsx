@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppAlert } from '../../features/notifications/api'
+import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { AppShell } from './AppShell'
 
 // ============================================================================
@@ -101,14 +102,17 @@ describe('AppShell — أفاتار شريط التطبيق (3A-953)', () => {
 })
 
 describe('AppShell — أفاتار غير آمن (MR-D52)', () => {
-  it('رابط javascript: لا يُرسم إطلاقاً — حرف الاسم بديلاً', () => {
+  it('رابط javascript: لا يُرسم إطلاقاً — الصورة الافتراضية المصمّمة بديلاً (MR-D79)', () => {
     h.avatarUrl = 'javascript:alert(1)'
     renderShell()
 
     const avatar = screen.getByRole('button', { name: 'الملف الشخصي' })
     // الصورة بلا alt نصي (alt="") فلا تُسأل بدور img — الاستعلام DOM مباشر
-    expect(avatar.querySelector('img')).toBeNull()
-    expect(within(avatar).getByText('م')).toBeInTheDocument()
+    const img = avatar.querySelector('img')
+    expect(img).not.toBeNull()
+    expect(img?.getAttribute('src')).toBe(DEFAULT_TEACHER_AVATAR_SRC)
+    expect(img?.getAttribute('src')).not.toContain('javascript:')
+    expect(within(avatar).queryByText('م')).toBeNull()
   })
 
   it('رابط https سليم يُرسم كصورة', () => {
