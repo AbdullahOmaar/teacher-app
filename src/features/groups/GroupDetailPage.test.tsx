@@ -1,0 +1,168 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { GroupDetailPage } from './GroupDetailPage'
+import type { GroupRow } from '../../types/database'
+import { t } from '../../i18n'
+
+// ===========================================================================
+// شارة «موقوف» في قائمة طلاب المجموعة (بلاغ المالك 2026-12-02 على بناء
+// 8a8fb82 — «كلمة موقوف متصلحتش»): إصلاح تشريح الشارة 3A-651 (كوميت
+// 5acc5e2 — inline-flex بدل span inline حتى لا تنكسر الكبسولة داخل سطر
+// الاسم) وصل لقائمة الطلاب (بطاقة وجدول) وفات سطح المجموعة، فبقيت شارة
+// القائمة هنا بالتشريح الأصلي (2026-11-20) تنكسر داخل سطر الاسم.
+// هذه الحالات تثبّت: الشارة تظهر للطالب الموقوف فقط، وبتشريح الكبسولة
+// الكامل المطابق لقائمة الطلاب (inline-flex + nowrap + leading-none).
+// ===========================================================================
+
+type RosterRow = {
+  id: string
+  teacher_id: string
+  student_id: string
+  group_id: string
+  price_override: number | null
+  prepaid_sessions: number | null
+  created_at: string
+  student_name: string
+  student_code: string
+  student_paused: boolean
+}
+
+const group: GroupRow = {
+  id: 'g-1',
+  teacher_id: 't-1',
+  name: 'فيزياء — أولى ثانوي مكثفة (الجمعة)',
+  billing_type: 'monthly_fixed',
+  price: 400,
+  days: [5],
+  start_time: '16:00:00',
+  duration_minutes: 90,
+  slots: null,
+  room: null,
+  capacity: 20,
+  assistant_name: null,
+  links: [],
+  created_at: '2026-09-01T07:00:00Z',
+  updated_at: '2026-09-01T07:00:00Z',
+  archived_at: null,
+}
+
+const roster: RosterRow[] = [
+  {
+    id: 'e-1',
+    teacher_id: 't-1',
+    student_id: 'st-paused',
+    group_id: 'g-1',
+    price_override: null,
+    prepaid_sessions: 8,
+    created_at: '2026-09-02T07:00:00Z',
+    student_name: 'سارة فاطمة شعبان',
+    student_code: 'ZJR6KGP6',
+    student_paused: true,
+  },
+  {
+    id: 'e-2',
+    teacher_id: 't-1',
+    student_id: 'st-active',
+    group_id: 'g-1',
+    price_override: null,
+    prepaid_sessions: null,
+    created_at: '2026-09-02T07:00:00Z',
+    student_name: 'ريم حسن شعبان',
+    student_code: 'M3E47WAJ',
+    student_paused: false,
+  },
+]
+
+const queryStub = (data: unknown) => ({ data, isPending: false, error: null })
+const mutationStub = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })
+
+vi.mock('../../hooks/useCurrentTeacher', () => ({
+  useCurrentTeacher: () => ({
+    status: 'ready',
+    teacherId: 't-1',
+    teacher: null,
+    role: 'owner',
+    permissions: {},
+    ownTeacher: null,
+    ownTeachers: [],
+    memberships: [],
+  }),
+}))
+
+vi.mock('./hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./hooks')>()
+  return {
+    ...actual,
+    useGroup: () => queryStub(group),
+    useGroups: () => queryStub([group]),
+    useGroupRoster: () => queryStub(roster),
+    useWaitlist: () => queryStub([]),
+    useGroupFootprint: () => queryStub(undefined),
+    useAddWaitlistEntry: () => mutationStub(),
+    useAcceptWaitlistEntry: () => mutationStub(),
+    useDeleteWaitlistEntry: () => mutationStub(),
+    useSetGroupArchived: () => mutationStub(),
+    useDeleteGroup: () => mutationStub(),
+  }
+})
+
+vi.mock('../students/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../students/hooks')>()
+  return {
+    ...actual,
+    useStudents: () => queryStub([]),
+  }
+})
+
+vi.mock('../../components/ui/toast', () => ({
+  useToast: () => vi.fn(),
+}))
+
+vi.mock('./GroupBookingLinkCard', () => ({ GroupBookingLinkCard: () => null }))
+vi.mock('./GroupStarCheer', () => ({ GroupStarCheer: () => null }))
+vi.mock('./GroupFormSheet', () => ({ GroupFormSheet: () => null }))
+vi.mock('../students/EnrollStudentSheet', () => ({ EnrollStudentSheet: () => null }))
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/groups/g-1']}>
+        <Routes>
+          <Route path="/groups/:id" element={<GroupDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => cleanup())
+
+describe('GroupDetailPage — شارة «موقوف» في قائمة الطلاب', () => {
+  it('تظهر للموقوف فقط وبتشريح الكبسولة الكامل (inline-flex) زي قائمة الطلاب', () => {
+    renderPage()
+    expect(screen.getByText('سارة فاطمة شعبان')).toBeInTheDocument()
+    expect(screen.getByText('ريم حسن شعبان')).toBeInTheDocument()
+
+    const badges = screen.getAllByText(t('groups.badgePaused'))
+    expect(badges).toHaveLength(1)
+    const badge = badges[0]!
+    // التشريح المُصلح (3A-651): كبسولة لا تنكسر داخل سطر الاسم
+    expect(badge.className).toContain('inline-flex')
+    expect(badge.className).toContain('items-center')
+    expect(badge.className).toContain('whitespace-nowrap')
+    expect(badge.className).toContain('leading-none')
+    // الشارة داخل صف الطالبة الموقوفة نفسها (رابط ملفها) مش أي صف تاني
+    expect(badge.closest('a')?.getAttribute('href')).toBe('/students/st-paused')
+  })
+
+  it('صف الموقوف باهت (opacity-60) وصف النشط لا — سلوك قائم لا يتغيّر', () => {
+    renderPage()
+    const pausedLink = screen.getByText('سارة فاطمة شعبان').closest('a')
+    const activeLink = screen.getByText('ريم حسن شعبان').closest('a')
+    expect(pausedLink?.innerHTML).toContain('opacity-60')
+    expect(activeLink?.innerHTML).not.toContain('opacity-60')
+  })
+})
