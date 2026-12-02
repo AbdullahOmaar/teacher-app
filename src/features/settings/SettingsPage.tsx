@@ -25,7 +25,7 @@ import {
   Upload,
   type LucideIcon,
 } from 'lucide-react'
-import { Avatar } from '../../components/ui/Avatar'
+import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
@@ -283,8 +283,8 @@ export function SettingsPage() {
             ? {
                 name: managedCentre.display_name,
                 email: user?.email ?? '',
-                // MR-D52: رابط أفاتار غير آمن يسقط على null فيتولّى أفاتار
-                // الأحرف مكانه في بطاقة البروفايل.
+                // MR-D52: رابط أفاتار غير آمن يسقط على null فتتولّى الصورة
+                // الافتراضية المصمّمة مكانه في بطاقة البروفايل (MR-D79).
                 avatarUrl: safeImageUrl(managedCentre.avatar_url),
               }
             : null
@@ -315,6 +315,14 @@ function SettingsIndex({
   const paths = groups.flatMap((g) => g.rows.map((r) => r.path.split('?')[0]))
   const pathsKey = paths.join('|')
   useEffect(() => prefetchRoutesIdle(pathsKey.split('|')), [pathsKey])
+  // إكمال MR-D79: رابط سليم الشكل لكن مكسور التحميل يسقط على الصورة
+  // الافتراضية هو الآخر — حالة الكسر مربوطة بالمصدر نفسه فمصدر
+  // جديد يُعاد تجربته تلقائياً (نفس قاعدة القشرة).
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null)
+  const profileAvatarUrl =
+    profile?.avatarUrl && profile.avatarUrl !== failedAvatarSrc
+      ? profile.avatarUrl
+      : null
 
   return (
     <div>
@@ -332,14 +340,21 @@ function SettingsIndex({
           onPointerDown={() => prefetchRoute('/settings/profile')}
           className="w-full flex items-center gap-3 bg-card border border-border rounded-2xl shadow-card p-4 mb-5 cursor-pointer text-start"
         >
-          {profile.avatarUrl ? (
+          {/* أفاتار بطاقة البروفايل (إكمال MR-D79): الصورة الافتراضية
+              المصمّمة عند الغياب/الكسر بدل حرف الاسم — نفس قاعدة القشرة */}
+          {profileAvatarUrl ? (
             <img
-              src={profile.avatarUrl}
+              src={profileAvatarUrl}
+              alt=""
+              className="w-14 h-14 rounded-full object-cover shrink-0"
+              onError={() => setFailedAvatarSrc(profileAvatarUrl)}
+            />
+          ) : (
+            <img
+              src={DEFAULT_TEACHER_AVATAR_SRC}
               alt=""
               className="w-14 h-14 rounded-full object-cover shrink-0"
             />
-          ) : (
-            <Avatar name={profile.name} size={56} />
           )}
           <span className="flex-1 min-w-0">
             <span className="block font-bold text-[16px] truncate">{profile.name}</span>
