@@ -2347,8 +2347,10 @@ def main():
         # بباقة — المالك يرى اشتراكه هو فقط عبر my_subscription، ومدرس
         # آخر لا يرى اشتراكه ولا يغيّره، والزائر لا يرى شيئاً؛ والأدمن
         # يقرأ عبر RPC الحارس. ملحوظة: فحص باقة الديمو نفسها بلا
-        # كتابة (التعبئة الرجعية ربطته بالتجريبي)؛ لا تُغيَّر باقة أي
-        # حساب حي في هذا القسم — التغيير فعل أدمن لاحق (الخطوة 4).
+        # كتابة (التعبئة الرجعية ربطته بالتجريبي؛ والديمو بقى Pro
+        # بأمر مالك 2026-12-01 16:22 فالتوقع هنا pro/1000)؛ لا
+        # تُغيَّر باقة أي حساب حي في هذا القسم — التغيير فعل أدمن
+        # لاحق (الخطوة 4).
         print("PLANS + SUBSCRIPTIONS (0058):")
         pl_probe = sql(ref, "select to_regclass('public.plans') as t")
         if not pl_probe or not pl_probe[0].get("t"):
@@ -2360,14 +2362,14 @@ def main():
                         jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
             check("owner reads his own subscription via my_subscription",
                   s == 200 and isinstance(b, dict)
-                  and b.get("plan_slug") == "trial"
+                  and b.get("plan_slug") == "pro"
                   and isinstance(b.get("limits"), dict),
                   f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/plan_limits",
                         jwt=demo_jwt, body={"p_teacher_id": demo_teacher})
             check("owner reads his plan limits via plan_limits",
                   s == 200 and isinstance(b, dict)
-                  and int(b.get("max_students", -1)) == 50,
+                  and int(b.get("max_students", -1)) == 1000,
                   f"got {s} {str(b)[:120]}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/my_subscription",
                         jwt=other_jwt, body={"p_teacher_id": demo_teacher})
@@ -2389,11 +2391,14 @@ def main():
                   f"got {s} {str(b)[:80]}")
             s, b = rest(url, anon, "PATCH",
                         "/rest/v1/subscriptions?teacher_id=eq." + demo_teacher,
-                        jwt=demo_jwt, body={"plan_slug": "pro"})
+                        jwt=demo_jwt, body={"plan_slug": "basic"})
             row = sql(ref, "select plan_slug from subscriptions "
                            f"where teacher_id = '{demo_teacher}'")
+            # المحاولة تستهدف باقة مختلفة (basic) عن الحالية (pro)
+            # عشان التأكيد يبقى ذا معنى: لو حاولت pro وهي pro أصلاً
+            # كان التأكيد هيعدّي حتى لو الـPATCH اتنفذت.
             check("owner cannot change his own plan (no client UPDATE)",
-                  row and row[0]["plan_slug"] == "trial",
+                  row and row[0]["plan_slug"] == "pro",
                   f"got {s} {row}")
             s, b = rest(url, anon, "POST", "/rest/v1/rpc/plan_limits",
                         jwt=other_jwt, body={"p_teacher_id": demo_teacher})
@@ -2531,9 +2536,9 @@ def main():
                                 "/rest/v1/rpc/effective_entitlements",
                                 jwt=demo_jwt,
                                 body={"p_teacher_id": demo_teacher})
-                    check("after revoke the plan limit returns (trial 50)",
+                    check("after revoke the plan limit returns (pro 1000)",
                           s == 200 and isinstance(b, dict)
-                          and int(b.get("limits", {}).get("max_students", -1)) == 50
+                          and int(b.get("limits", {}).get("max_students", -1)) == 1000
                           and "limit:max_students"
                           not in (b.get("overrides_applied") or []),
                           f"got {s} {str(b)[:160]}")
@@ -3095,9 +3100,12 @@ def main():
         # تشترط status='active').
         # ملحوظة: تشغيلة الـ authz نفسها تضيف عضواً للمدرّس التجريبي
         # (asst_uid — فعّال) قبل هذا القسم، فالمقاعد المشغولة = 1
-        # والحدّ التجريبي = 1: التسلسل يرفع الحدّ بتجاوز 2 أولاً
-        # (إثبات الضابط)، ثم يخفضه إلى 0 (إثبات الرفض)، ثم يسحب
-        # التجاوز فيعود الحدّ 1 مع مقعدين مشغولين فيبقى الرفض صحيحاً.
+        # والحدّ برو = 10 (الديمو بقى Pro بأمر مالك 2026-12-01
+        # 16:22 — كان تجريبياً = 1): التسلسل يرفع الحدّ بتجاوز 2
+        # أولاً (إثبات الضابط)، ثم يخفضه إلى 0 (إثبات الرفض)، ثم
+        # يسحب التجاوز فيعود الحدّ 10 مع مقعدين مشغولين فيُسمح
+        # الإدراج — والاتجاهان معاً يثبتان أن حدّ الباقة هو الحاكم
+        # بعد سحب التجاوز.
         print("TEAM LIMIT + SUSPEND (0064):")
         team_probe = sql(ref, "select to_regprocedure(\n"
                                "'public.enforce_team_limit()') as f")
@@ -3218,8 +3226,9 @@ def main():
                                   "status": "active"})
                 check("the team-limit trigger rejects the insert at limit 0",
                       s >= 400, f"got {s} {str(b)[:160]}")
-                # سحب التجاوز: الحدّ يعود 1 (تجريبي) مع مقعدين مشغولين
-                # (عضو التشغيلة + عضو الاستكشاف) فيبقى الرفض صحيحاً.
+                # سحب التجاوز: الحدّ يعود 10 (برو) مع مقعدين مشغولين
+                # (عضو التشغيلة + عضو الاستكشاف) فيُسمح الإدراج —
+                # إثبات أن حدّ الباقة هو الحاكم بعد سحب التجاوز.
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/rpc/revoke_account_override",
                             jwt=team_admin_jwt,
@@ -3235,8 +3244,8 @@ def main():
                                   "role": "assistant",
                                   "permissions": {"can_take_attendance": True},
                                   "status": "active"})
-                check("the insert is still rejected at the trial limit",
-                      s >= 400, f"got {s} {str(b)[:160]}")
+                check("the insert is allowed at the pro limit (10)",
+                      s in (200, 201), f"got {s} {str(b)[:160]}")
                 # قيد CHECK على activity_log يقبل حدث الإيقاف الجديد
                 # (0064 §2): بلا التمديد يفشل هذا الإدراج ويرفع sql()
                 # خطأً صريحاً — إثبات حيّ أن سجل النشاط يقبل الحدثين.
@@ -4536,6 +4545,17 @@ def main():
                                   "where key = 'whatsapp_auto_send_enabled'")
                 check("0073 platform auto-send gate defaults to false",
                       gate73 and gate73[0]["v"] == "false", f"got {gate73}")
+                # الأساس قبل أي فعل (قرار #266 (ب) — نفس 0059):
+                # جدول «شوهدت» فيه صفان حقيقيان حيّان للديمو
+                # (assistant-deterministic 14:37 +
+                # platform-announcements 20:05 — 2026-12-01) — مش
+                # فيكستشرز — ففحص «الجدول فارغ» على العدّ المطلق
+                # يفشل دائماً (نفس مرض 0048 في تشغيلة 6). الفحص
+                # على الدلتا: العودة للأساس بعد حذف ختم المقطع.
+                fs73_base = sql(ref, "select count(*) as n "
+                                     "from teacher_feature_seen "
+                                     f"where teacher_id = '{demo_teacher}'")
+                fs73_base_n = int(fs73_base[0]["n"]) if fs73_base else 0
                 # قيم السنتر الافتراضية: opt-in مطفأ + حصة 100 (صف مؤقت
                 # يُحذف في finally — خط الأساس wa_config=0 يُستعاد)
                 sql(ref, "insert into teacher_whatsapp_config (teacher_id) "
@@ -4598,8 +4618,9 @@ def main():
                                   "(select count(*) from teacher_whatsapp_config "
                                   f"where teacher_id = '{demo_teacher}') as wc")
                 check("0073 fixtures cleaned",
-                      left73 and int(left73[0]["fs"]) == 0
-                      and int(left73[0]["wc"]) == 0, f"got {left73}")
+                      left73 and int(left73[0]["fs"]) == fs73_base_n
+                      and int(left73[0]["wc"]) == 0,
+                      f"got {left73} (baseline {fs73_base_n})")
         # ---------- TEACHER PERSONAL PAGE (0074 — 3A-929) ----------
         # ⚠️ المهاجرة 0074 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
         # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
@@ -4655,13 +4676,25 @@ def main():
                 # تركيبات: استحقاق برو (تجاوز personal_page) للمعلّمين،
                 # وصفحة الديمو ظاهرة + منشور/كتاب منشوران ومسودّتان،
                 # وصفحة الآخر مستحقة لكن مخفية.
+                # تجاوز حقيقي سابقة الوجود يُقلَّب بدل إدراجه (تشغيلة 9):
+                # الديمو عنده تجاوز personal_page دائم (صف 33d8c481 —
+                # MR-D71) والفهرس الفريد
+                # account_overrides_one_permanent_idx يرفض صفاً ثانياً
+                # بـ23505 — الإدراج هنا كان يُسقط القسم عند الإعداد.
+                snap74_ov_by_teacher = {r["teacher_id"]: r
+                                        for r in snap74_ov}
                 for t74 in (demo_teacher, other_teacher74):
                     # reason إلزامي (NOT NULL) — غيابه كان يُسقط
                     # التشغيلة بـ23502 عند إعداد 0074.
-                    sql(ref, "insert into account_overrides (teacher_id, "
-                             "kind, key, value, reason) values "
-                             f"('{t74}', 'feature', 'personal_page', 'true', "
-                             "'authz 0074 personal page probe')")
+                    if t74 in snap74_ov_by_teacher:
+                        sql(ref, "update account_overrides set value = "
+                                 "'true'::jsonb where id = "
+                                 f"'{snap74_ov_by_teacher[t74]['id']}'")
+                    else:
+                        sql(ref, "insert into account_overrides (teacher_id, "
+                                 "kind, key, value, reason) values "
+                                 f"('{t74}', 'feature', 'personal_page', 'true', "
+                                 "'authz 0074 personal page probe')")
                 if snap74_profiles:
                     sql(ref, "delete from teacher_profiles where "
                              f"teacher_id in ('{demo_teacher}', "
@@ -4752,10 +4785,17 @@ def main():
                 check("0074: unentitled profile reads as not found",
                       s == 200 and isinstance(b, dict)
                       and b.get("found") is False, f"got {s}")
-                sql(ref, "insert into account_overrides (teacher_id, kind, "
-                         "key, value, reason) values "
-                         f"('{demo_teacher}', 'feature', 'personal_page', 'true', "
-                         "'authz 0074 personal page probe')")
+                # استعادة الاستحقاق بعد فحص «بلا استحقاق»: تجاوز
+                # حقيقي سابقة الوجود يُستعاد بتقليب قيمته المحفوظة
+                # في الحلقة التالية — إدراج صف جديد هنا كان سيصطدم
+                # بالفهرس الفريد نفسه (23505) لأن الصف الحقيقي ما
+                # زال موجوداً (expires_at null).
+                if not any(ov74["teacher_id"] == demo_teacher
+                           for ov74 in snap74_ov):
+                    sql(ref, "insert into account_overrides (teacher_id, kind, "
+                             "key, value, reason) values "
+                             f"('{demo_teacher}', 'feature', 'personal_page', 'true', "
+                             "'authz 0074 personal page probe')")
                 for ov74 in snap74_ov:
                     if ov74["teacher_id"] == demo_teacher:
                         sql(ref, "update account_overrides set value = "
@@ -4971,6 +5011,10 @@ def main():
                 def q74(v):
                     return ("null" if v is None else
                             "'" + str(v).replace("'", "''") + "'")
+                # استرجاع الصفحات المحفوظة بـupsert (تشغيلة 9): لو
+                # الـtry ماتت قبل حذف المحفوظ (كما في تشغيلة 8:
+                # تحطّم الإعداد) فالصف ما زال موجوداً وINSERT عادي
+                # يصطدم بالمفتاح ويقتل التشغيلة كلها من الـfinally.
                 for p74snap in snap74_profiles:
                     sql(ref, "insert into teacher_profiles (teacher_id, "
                              "slug, headline, bio, cover_image_url, "
@@ -4980,7 +5024,13 @@ def main():
                              f"{q74(p74snap['headline'])}, "
                              f"{q74(p74snap['bio'])}, "
                              f"{q74(p74snap['cover_image_url'])}, "
-                             f"{'true' if p74snap['is_public'] else 'false'})")
+                             f"{'true' if p74snap['is_public'] else 'false'}) "
+                             "on conflict (teacher_id) do update set "
+                             "slug = excluded.slug, "
+                             "headline = excluded.headline, "
+                             "bio = excluded.bio, "
+                             "cover_image_url = excluded.cover_image_url, "
+                             "is_public = excluded.is_public")
                 sql(ref, "delete from guardian_access_tokens where "
                          f"token_hash = '{g74_hash}'")
                 sql(ref, "delete from student_access_tokens where "
