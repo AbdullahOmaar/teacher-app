@@ -2,6 +2,7 @@ import { t } from '../../i18n'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
 import { waLink } from '../../lib/format'
+import { normalizeArabicNumberText } from '../../lib/digits'
 import type {
   AssessmentInput,
   AssessmentQuestionRow,
@@ -332,9 +333,12 @@ export interface ScoreEntry {
  * حقل type=number كان يطهّر ضربات وسيطة ('-' و'1e') إلى '' فيُقرأ
  * مسحاً صامتاً، و'1e3' تُبتلع إلى '3'. مع type=text يصل النص كاملاً
  * هنا فيُرفض برسالة محددة بدل الابتلاع.
+ * استثناء واحد مقصود (MR-D80): الأرقام العربية (٠-٩ / ۰-۹) وفواصلها
+ * تُطبَّع للاتينية قبل التحليل — «١٨» درجة صحيحة كتبها المدرّس بلوحة
+ * عربية، وكانت تُرفض بصمت لأن Number('١٨') = NaN.
  */
 export function parseScoreRaw(raw: string): { score: number | null; valid: boolean } {
-  const t = raw.trim()
+  const t = normalizeArabicNumberText(raw).trim()
   if (t === '') return { score: null, valid: true }
   const n = Number(t)
   return Number.isFinite(n) && n >= 0 ? { score: n, valid: true } : { score: null, valid: false }

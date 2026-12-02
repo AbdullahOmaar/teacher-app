@@ -18,6 +18,7 @@ import { useTeacherDisplayName } from '../invoices/hooks'
 import { useBrandIdentity } from '../../hooks/useBrandIdentity'
 import { usePrintFont } from '../../hooks/usePrintFont'
 import { printFontStyle } from '../../lib/printFonts'
+import { normalizeArabicNumberText } from '../../lib/digits'
 import { PrintBrandHeader } from '../../components/brand/PrintBrandHeader'
 import {
   ASSESSMENT_TYPES,
@@ -77,8 +78,10 @@ export function AssessmentFormSheet({
   const update = useUpdateAssessment(teacherId)
   const del = useDeleteAssessment(teacherId)
   const mut = initial ? update : create
-  const max = parseFloat(maxScore)
-  const pass = parseFloat(passScore)
+  // تطبيع الأرقام العربية قبل التحليل (MR-D80): «٢٠» بلوحة عربية كانت
+  // parseFloat لها NaN فيُعطَّل الحفظ برسالة خطأ مضللة.
+  const max = parseFloat(normalizeArabicNumberText(maxScore))
+  const pass = parseFloat(normalizeArabicNumberText(passScore))
   // التحقق مصدره الوحيد validateAssessmentFields (MR-D24): قيم غير
   // صالحة (سالبة/صفر/ضخمة/نجاح فوق النهائية) كانت تعطل زر الحفظ بصمت
   // بلا أي سبب ظاهر — كل حقل يعرض خطأه الخاص تحت خانته.
@@ -253,7 +256,7 @@ export function ExamBuilderSheet({
   const [editing, setEditing] = useState<AssessmentQuestionRow | null>(null)
 
   const totalPts = questions.reduce((s, q) => s + q.points, 0)
-  const points = parseFloat(pts)
+  const points = parseFloat(normalizeArabicNumberText(pts))
   // نفس قواعد نموذج الإضافة، من مصدر واحد (validateQuestionInput) —
   // الأخطاء تظهر تحت حقلها (نمط passAboveMax في نموذج التقييم).
   const qErrors = validateQuestionInput({ text, points })

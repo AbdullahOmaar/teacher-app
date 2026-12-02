@@ -82,6 +82,21 @@ describe('parseScoreRaw — تحليل خام حقل الدرجة (MR-D26)', () 
     expect(parseScoreRaw('-5')).toEqual({ score: null, valid: false })
     expect(parseScoreRaw('abc')).toEqual({ score: null, valid: false })
   })
+  it('أرقام عربية مشرقية تُقبل: «١٨» = 18 و«١٢٫٥» = 12.5 (MR-D80)', () => {
+    expect(parseScoreRaw('١٨')).toEqual({ score: 18, valid: true })
+    expect(parseScoreRaw('١٢٫٥')).toEqual({ score: 12.5, valid: true })
+    expect(parseScoreRaw('٠')).toEqual({ score: 0, valid: true })
+  })
+  it('أرقام ممتدة/فارسية تُقبل، وخليط لاتيني/عربي يُقرأ كاملاً (MR-D80)', () => {
+    expect(parseScoreRaw('۱۸')).toEqual({ score: 18, valid: true })
+    expect(parseScoreRaw('۱۲٫۵')).toEqual({ score: 12.5, valid: true })
+    expect(parseScoreRaw('1٨')).toEqual({ score: 18, valid: true })
+  })
+  it('فاصلة آلاف عربية تُحذف، وقيم فاسدة/سالبة بالأرقام العربية لسه مرفوضة (MR-D80)', () => {
+    expect(parseScoreRaw('١٬٢٥٠')).toEqual({ score: 1250, valid: true })
+    expect(parseScoreRaw('-٥')).toEqual({ score: null, valid: false })
+    expect(parseScoreRaw('١٨ درجة')).toEqual({ score: null, valid: false })
+  })
   it('1e3 يُقرأ 1000 حرفياً — فيُرفض برسالة النهائية عند الحفظ لا بصمت', () => {
     expect(parseScoreRaw('1e3')).toEqual({ score: 1000, valid: true })
     expect(validateScoreEntries([{ studentId: 'a', score: 1000 }], 20)).toEqual({
