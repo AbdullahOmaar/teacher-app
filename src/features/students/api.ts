@@ -321,7 +321,7 @@ export function mapBulkImportRowError(error: string | null, code?: string | null
   return error
 }
 
-function bulkRowPayload(row: BulkImportRow): Json {
+export function bulkRowPayload(row: BulkImportRow): Json {
   // نفس تطبيع بقية مسارات الحفظ (MR-D82): الحمولة كانت ترسل الموبايلات
   // خاماً — فموبايل بالجزء الوطني وحده (10 أرقام) كان يصل الدالة كما
   // كُتب بينما كل مسار آخر يخزّنه موحّداً 01xxxxxxxxx.
@@ -347,7 +347,7 @@ function bulkRowPayload(row: BulkImportRow): Json {
   }
 }
 
-function parseBulkResults(data: unknown): BulkImportRowResult[] {
+export function parseBulkResults(data: unknown): BulkImportRowResult[] {
   if (typeof data !== 'object' || data === null) throw new Error(t('students.importErrorFallback'))
   const results = (data as Record<string, unknown>).results
   if (!Array.isArray(results)) throw new Error(t('students.importErrorFallback'))

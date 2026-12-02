@@ -3,6 +3,7 @@ import {
   importStudentsBulk,
   mapBulkImportRowError,
   type BulkImportRow,
+  type BulkImportRowResult,
 } from '../api'
 import type { ClassifiedRow } from './logic'
 import { t } from '../../../i18n'
@@ -35,10 +36,21 @@ export interface FileImportResult {
   errors: string[]
 }
 
+/**
+ * منفّذ الاستيراد الجماعي — قابل للحقن حتى يعيد استيراد اللوحة
+ * (0117) استعمال نفس بناء الصفوف ومحاسبة النتائج عبر نقطة دخول
+ * الأدمن الموثّقة، بدل نسخة موازية. الافتراضي هو مسار المدرس نفسه.
+ */
+export type BulkImportRunner = (
+  teacherId: string,
+  rows: BulkImportRow[],
+) => Promise<BulkImportRowResult[]>
+
 export async function importStudentsFromFile(
   teacherId: string,
   items: FileImportItem[],
   groupId: string | null,
+  bulkRunner: BulkImportRunner = importStudentsBulk,
 ): Promise<FileImportResult> {
   const result: FileImportResult = { created: 0, enrolled: 0, skipped: 0, failed: 0, errors: [] }
   const rows: BulkImportRow[] = []
@@ -78,7 +90,7 @@ export async function importStudentsFromFile(
       publicCode: row.code,
     })
   }
-  const outcomes = await importStudentsBulk(teacherId, rows)
+  const outcomes = await bulkRunner(teacherId, rows)
   const seen = new Set<number>()
   for (const outcome of outcomes) {
     seen.add(outcome.row_number)
