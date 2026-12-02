@@ -219,6 +219,7 @@ describe('AssistantPage — chat UX (3A-949)', () => {
   it('sending pins the view (first pin instant, then smooth) and the home suggestions disappear', async () => {
     api.sendAssistantMessage.mockResolvedValue({
       kind: 'answered',
+      answerText: null,
       runId: 'r-1',
       tool: 'assistant_answer',
       result: { text: 'رد المساعد' },
@@ -250,6 +251,7 @@ describe('AssistantPage — chat UX (3A-949)', () => {
   it('typing + Enter sends through the same pinned composer and pins the view', async () => {
     api.sendAssistantMessage.mockResolvedValue({
       kind: 'answered',
+      answerText: null,
       runId: 'r-2',
       tool: 'assistant_answer',
       result: { text: 'تمام' },
@@ -330,6 +332,7 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
   it('a collection read renders inside a simple bubble (title + total + method lines), not a Card', async () => {
     api.sendAssistantMessage.mockResolvedValue({
       kind: 'answered',
+      answerText: null,
       runId: 'r-10',
       tool: 'collection_summary',
       result: { total: 10225.09, count: 42, by_method: { cash: 5000, instapay: 5225.09 } },
@@ -351,9 +354,29 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
     expect(bubble?.className).not.toContain('p-4')
   })
 
+  it('a read reply carrying answer_text renders the shortened text instead of the structured breakdown (item 6e)', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'answered',
+      answerText: 'التحصيل في الفترة\nالإجمالي: 10,225 ج من 42 دفعة\n• كاش: 5,000 ج\n…و2 كمان',
+      runId: 'r-14',
+      tool: 'collection_summary',
+      result: { total: 10225, count: 42, by_method: { cash: 5000, instapay: 5225 } },
+    })
+    renderPage()
+    await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.click(screen.getByRole('button', { name: /تحصيل الشهر/ }))
+
+    expect(await screen.findByText(/و2 كمان/)).toBeInTheDocument()
+    expect(screen.getByText(/الإجمالي: 10,225 ج من 42 دفعة/)).toBeInTheDocument()
+    // النص المختصر بديل كامل: التفكيك الهيكلي (أسطر الوسائل) لا يظهر
+    expect(screen.queryByText(/إنستاباي:/)).not.toBeInTheDocument()
+  })
+
   it('every message carries its sender avatar (teacher photo/initials + assistant icon)', async () => {
     api.sendAssistantMessage.mockResolvedValue({
       kind: 'answered',
+      answerText: null,
       runId: 'r-13',
       tool: 'assistant_answer',
       result: { text: 'أهلاً بيك' },
@@ -372,6 +395,7 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
   it('an unknown read tool renders designed label:value lines — never raw JSON', async () => {
     api.sendAssistantMessage.mockResolvedValue({
       kind: 'answered',
+      answerText: null,
       runId: 'r-11',
       tool: 'future_unknown_tool',
       result: { answer: 'قيمة مصممة', count: 3 },
@@ -465,6 +489,7 @@ describe('AssistantPage — guided steps flow (2026-11-30)', () => {
   it('choosing a group advances the step into the same patterned send and closes the flow', async () => {
     api.sendAssistantMessage.mockResolvedValue({
       kind: 'answered',
+      answerText: null,
       runId: 'r-20',
       tool: 'assistant_answer',
       result: { text: 'رد الواجب' },
