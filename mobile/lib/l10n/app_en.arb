@@ -2218,6 +2218,8 @@
   "students_form_name_placeholder": "Student name",
   "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_name_required": "Student name is required",
+  "students_form_phone_error": "The student mobile must be a valid Egyptian number (010/011/012/015)",
+  "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_grade_placeholder": "Example: Grade 12",
   "students_form_level_note_label": "Level notes",
   "students_form_groups_title": "Group enrollment",
@@ -10966,6 +10968,12 @@
   },
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
+  },
+  "@students_form_phone_error": {
+    "description": "مصدر الويب: students.formPhoneError"
+  },
+  "@students_form_guardian_phone_error": {
+    "description": "مصدر الويب: students.formGuardianPhoneError"
   },
   "@students_form_grade_placeholder": {
     "description": "مصدر الويب: students.formGradePlaceholder"
