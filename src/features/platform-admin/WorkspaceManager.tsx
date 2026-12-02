@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { t } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -21,8 +21,10 @@ import {
 import {
   useAccountOverrides,
   useApplyRoleTemplate,
+  useCentreExport,
   useEffectiveEntitlements,
   useExtendTrial,
+  useInvalidatePanel,
   useRevokeAccountOverride,
   useRoleTemplates,
   useSetAccountActivated,
@@ -31,6 +33,29 @@ import {
   useUsageSummary,
 } from './hooks'
 import { buildUsageRows, isUsageEmpty } from './usage'
+import {
+  buildCentreCsv,
+  centreExportCounts,
+  CentreImportUnavailableError,
+  importStudentsBulkAdmin,
+} from './centreExcel'
+import {
+  CSV_KINDS,
+  downloadTextFile,
+  type CsvKind,
+} from '../settings/apiExport'
+import { parseStudentFile, type ParsedFile } from '../students/import/parseFile'
+import {
+  autoMapHeaders,
+  classifyRows,
+  rowsToStudents,
+  type ClassifiedRow,
+  type ImportField,
+} from '../students/import/logic'
+import {
+  importStudentsFromFile,
+  type FileImportResult,
+} from '../students/import/api'
 import { ActivateTeacherControl } from './ActivateTeacherControl'
 import {
   confirmationChannelLabel,
@@ -102,6 +127,7 @@ export function WorkspaceManager({ workspace }: { workspace: PlatformWorkspace }
       <UsageBlock teacherId={workspace.teacherId} />
       <OverridesBlock teacherId={workspace.teacherId} />
       <TemplateApplyBlock teacherId={workspace.teacherId} />
+      <CentreExcelBlock teacherId={workspace.teacherId} />
     </Card>
   )
 }
@@ -914,6 +940,290 @@ function TemplateApplyBlock({ teacherId }: { teacherId: string }) {
           >
             {t('platformAdmin.templateApply')}
           </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// تصدير/استيراد مركز كامل (0117): التصدير بنفس ملفات CSV التي
+// يبنيها المدرس لنفسه (تشكيل settings/apiExport) من لقطة
+// platform_centre_export الموثّقة خادمياً، والاستيراد بنفس محرك
+// الملفات (تحليل/تصنيف/بناء صفوف students/import) عبر نقطة دخول
+// الأدمن الموثّقة. الجلب عند طلب المدير صراحة لأن النداء نفسه
+// يُسجَّل في سجل التدقيق. قبل تطبيق 0117: حالة «قريباً» مصممة.
+// ---------------------------------------------------------------------------
+
+function CentreExcelBlock({ teacherId }: { teacherId: string }) {
+  const [loadRequested, setLoadRequested] = useState(false)
+  const exportQ = useCentreExport(teacherId, loadRequested)
+  const invalidate = useInvalidatePanel()
+  const data = exportQ.data
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [groupId, setGroupId] = useState('')
+  const [parsed, setParsed] = useState<ParsedFile | null>(null)
+  const [mapping, setMapping] = useState<(ImportField | null)[]>([])
+  const [parsing, setParsing] = useState(false)
+  const [parseError, setParseError] = useState<string | null>(null)
+  const [running, setRunning] = useState(false)
+  const [runError, setRunError] = useState<string | null>(null)
+  const [result, setResult] = useState<FileImportResult | null>(null)
+
+  const classified = useMemo<ClassifiedRow[]>(() => {
+    if (!parsed || !data) return []
+    const rows = rowsToStudents(parsed.rawRows, mapping)
+    return classifyRows(
+      rows,
+      data.students.map((s) => ({
+        name: String(s.name ?? ''),
+        public_code: String(s.public_code ?? ''),
+        phone: typeof s.phone === 'string' ? s.phone : null,
+      })),
+    )
+  }, [parsed, mapping, data])
+
+  const counts = useMemo(
+    () => ({
+      ready: classified.filter((c) => c.status === 'ready').length,
+      duplicates: classified.filter((c) => c.status === 'duplicate').length,
+      errors: classified.filter((c) => c.status === 'error').length,
+    }),
+    [classified],
+  )
+  const hasNameColumn = mapping.includes('name')
+
+  const onFileChosen = async (file: File | undefined) => {
+    if (!file) return
+    setParsing(true)
+    setParseError(null)
+    setResult(null)
+    setRunError(null)
+    try {
+      const next = await parseStudentFile(file)
+      setParsed(next)
+      setMapping(autoMapHeaders(next.headers))
+    } catch (err) {
+      // رسائل parseStudentFile مصممة ومترجمة أصلاً (students) —
+      // تُعرض كما هي، وأي شيء آخر يتحول للرسالة العامة المصممة.
+      setParsed(null)
+      setParseError(
+        err instanceof Error
+          ? err.message
+          : t('platformAdmin.centreExcelError'),
+      )
+    } finally {
+      setParsing(false)
+    }
+  }
+
+  const doImport = async () => {
+    setRunning(true)
+    setRunError(null)
+    setResult(null)
+    try {
+      const items = classified.map((c) => ({
+        classified: c,
+        includeDuplicate: false,
+      }))
+      const res = await importStudentsFromFile(
+        teacherId,
+        items,
+        groupId || null,
+        importStudentsBulkAdmin,
+      )
+      setResult(res)
+      // تحديث عدّادات اللوحة ولقطة المركز (الطلاب الجدد داخلها)
+      invalidate()
+    } catch (err) {
+      setRunError(
+        err instanceof CentreImportUnavailableError
+          ? t('platformAdmin.centreExcelComingSoon')
+          : t('platformAdmin.centreExcelError'),
+      )
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const downloadKind = (kind: CsvKind) => {
+    if (!data) return
+    const file = buildCentreCsv(data, kind)
+    downloadTextFile(file.filename, file.content, 'text/csv;charset=utf-8')
+  }
+
+  return (
+    <div className="border-t border-border pt-4">
+      <h4 className="font-semibold text-[15px] mb-1">
+        {t('platformAdmin.centreExcelTitle')}
+      </h4>
+      <p className="text-muted type-secondary mb-3">
+        {t('platformAdmin.centreExcelIntro')}
+      </p>
+      {!loadRequested ? (
+        <Button size="sm" onClick={() => setLoadRequested(true)}>
+          {t('platformAdmin.centreExcelLoad')}
+        </Button>
+      ) : exportQ.isPending ? (
+        <LoadingState />
+      ) : exportQ.isError ? (
+        <div className="space-y-2">
+          <p className="text-muted type-secondary mb-0">
+            {t('platformAdmin.sectionLoadError')}
+          </p>
+          <Button size="sm" variant="soft" onClick={() => void exportQ.refetch()}>
+            {t('platformAdmin.centreExcelLoad')}
+          </Button>
+        </div>
+      ) : !data ? (
+        <p className="text-muted type-secondary mb-0">
+          {t('platformAdmin.centreExcelComingSoon')}
+        </p>
+      ) : (
+        <div className="space-y-5">
+          <div>
+            <div className="text-muted text-[12.5px] mb-1">
+              {t('platformAdmin.centreExcelExportTitle')}
+            </div>
+            <div>
+              {CSV_KINDS.map((item) => (
+                <div
+                  key={item.kind}
+                  className="flex items-center gap-3 py-2 border-b border-border last:border-b-0"
+                >
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-[14px]">
+                      {item.label}
+                    </span>
+                    <span className="block text-muted text-[12px]">
+                      {t('platformAdmin.centreExcelRows', {
+                        count: centreExportCounts(data)[item.kind],
+                      })}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    disabled={centreExportCounts(data)[item.kind] === 0}
+                    onClick={() => downloadKind(item.kind)}
+                  >
+                    {t('platformAdmin.centreExcelDownload')}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-muted text-[12.5px] mb-1">
+              {t('platformAdmin.centreExcelImportTitle')}
+            </div>
+            <p className="text-muted type-secondary mb-3">
+              {t('platformAdmin.centreExcelImportIntro')}
+            </p>
+            <div className="space-y-3">
+              <Field label={t('platformAdmin.centreExcelGroupLabel')}>
+                <Select
+                  value={groupId}
+                  onChange={(e) => setGroupId(e.target.value)}
+                >
+                  <option value="">
+                    {t('platformAdmin.centreExcelNoGroup')}
+                  </option>
+                  {data.groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <div>
+                <Button
+                  size="sm"
+                  disabled={parsing}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {t('platformAdmin.excelChooseFile')}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.csv"
+                  className="hidden"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  onChange={(e) => {
+                    void onFileChosen(e.target.files?.[0])
+                    e.target.value = ''
+                  }}
+                />
+              </div>
+              {parsed && (
+                <p className="text-muted type-secondary mb-0">
+                  {t('platformAdmin.excelFileChosen', {
+                    name: parsed.fileName,
+                    rows: parsed.rawRows.length,
+                  })}
+                </p>
+              )}
+              {parseError && <FormError message={parseError} />}
+              {parsed && !hasNameColumn && (
+                <FormError message={t('students.importNoNameColumnError')} />
+              )}
+              {parsed && hasNameColumn && (
+                <>
+                  <p className="type-secondary mb-0">
+                    {t('platformAdmin.centreExcelPreview', {
+                      ready: counts.ready,
+                      duplicates: counts.duplicates,
+                      errors: counts.errors,
+                    })}
+                  </p>
+                  <Button
+                    size="sm"
+                    disabled={running || counts.ready === 0}
+                    onClick={() => void doImport()}
+                  >
+                    {running
+                      ? t('platformAdmin.excelImporting')
+                      : t('platformAdmin.centreExcelRun')}
+                  </Button>
+                  {counts.ready === 0 && (
+                    <p className="text-muted type-secondary mb-0">
+                      {t('platformAdmin.centreExcelNoReady')}
+                    </p>
+                  )}
+                </>
+              )}
+              {runError && <FormError message={runError} />}
+              {result && (
+                <div className="bg-soft rounded-xl px-3 py-2 space-y-1">
+                  <p className="type-secondary mb-0">
+                    {t('platformAdmin.centreExcelSummaryCreated', {
+                      count: result.created,
+                    })}
+                    {' — '}
+                    {t('platformAdmin.centreExcelSummarySkipped', {
+                      count: result.skipped,
+                    })}
+                    {' — '}
+                    {t('platformAdmin.centreExcelSummaryFailed', {
+                      count: result.failed,
+                    })}
+                    {groupId
+                      ? ` — ${t('platformAdmin.centreExcelSummaryEnrolled', { count: result.enrolled })}`
+                      : ''}
+                  </p>
+                  {result.errors.slice(0, 5).map((line) => (
+                    <p key={line} className="text-muted text-[12.5px] mb-0">
+                      {line}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
