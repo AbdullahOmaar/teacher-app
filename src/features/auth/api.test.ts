@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   checkSelfRegistrationAllowed,
+  classifyPhoneOtpError,
   confirmRecoveryWithCode,
   confirmSignUpWithCode,
   createTeacherProfileViaRpc,
@@ -11,13 +12,19 @@ import {
   isEmailUnconfirmed,
   isMissingRpcFunction,
   onboardingPrefill,
+  PhoneOtpError,
+  phoneEnabledFromSettings,
+  phoneOtpErrorMessage,
   probeGoogleProviderEnabled,
+  probePhoneProviderEnabled,
+  requestPhoneSmsOtp,
   requestWhatsappRecoveryCode,
   signUpNextStep,
   signUpWithEmail,
   translateAuthError,
   updateOwnTeacherProfile,
   validateEmailField,
+  verifyPhoneSmsOtp,
   verifyWhatsappRecoveryCode,
 } from './api'
 import { t } from '../../i18n'
@@ -67,6 +74,10 @@ vi.mock('../../lib/supabase', () => ({
         return Promise.resolve(h.result)
       },
       signInWithOAuth: (args: unknown) => {
+        h.authCalls.push({ args })
+        return Promise.resolve(h.result)
+      },
+      signInWithOtp: (args: unknown) => {
         h.authCalls.push({ args })
         return Promise.resolve(h.result)
       },
@@ -677,5 +688,167 @@ describe('updateOwnTeacherProfile — تحقق موبايل الملف (MR-D53)'
     await updateOwnTeacherProfile('t1', { display_name: 'مدرس', phone: null })
     expect(h.updateCalls).toHaveLength(1)
     expect(h.updateCalls[0].patch).toMatchObject({ phone: null })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// الدخول/التسجيل برقم الهاتف عبر SMS (بند المالك 10 — 2026-12-02):
+// تصنيف الأخطاء المصمم، بوابة الإعداد الحية، وعقد النداءات مع
+// GoTrue (shouldCreateUser=true + قناة sms). لا شبكة حقيقية هنا —
+// الأخطاء نصوص GoTrue الخام كما تصل من الخادم.
+// ---------------------------------------------------------------------------
+
+describe('classifyPhoneOtpError — تصنيف أخطاء GoTrue الخام', () => {
+  it('مزود غير مفعّل بأنواع صيغه', () => {
+    expect(classifyPhoneOtpError('Unsupported provider: provider is not enabled')).toBe(
+      'provider_disabled',
+    )
+    expect(classifyPhoneOtpError('Phone signups are disabled')).toBe('provider_disabled')
+    expect(classifyPhoneOtpError('sms provider is not enabled')).toBe('provider_disabled')
+  })
+  it('حد المعدّل وفاصل الإرسال الأمني', () => {
+    expect(classifyPhoneOtpError('over request rate limit')).toBe('rate_limited')
+    expect(classifyPhoneOtpError('Too many requests')).toBe('rate_limited')
+    expect(
+      classifyPhoneOtpError('For security purposes, you can only request this after 42 seconds'),
+    ).toBe('rate_limited')
+  })
+  it('صيغة رقم غير صحيحة', () => {
+    expect(classifyPhoneOtpError('Invalid phone number format')).toBe('invalid_phone')
+    expect(classifyPhoneOtpError('invalid phone number')).toBe('invalid_phone')
+  })
+  it('فشل الإرسال عبر المزود', () => {
+    expect(classifyPhoneOtpError('Error sending confirmation sms: provider timeout')).toBe(
+      'send_failed',
+    )
+  })
+  it('كود خاطئ بصيغة GoTrue المدمجة = invalid_code لا expired', () => {
+    expect(classifyPhoneOtpError('Token has expired or is invalid')).toBe('invalid_code')
+    expect(classifyPhoneOtpError('Invalid OTP code')).toBe('invalid_code')
+  })
+  it('انتهاء صريح = expired_code', () => {
+    expect(classifyPhoneOtpError('Token has expired')).toBe('expired_code')
+    expect(classifyPhoneOtpError('otp expired')).toBe('expired_code')
+  })
+  it('شبكة وأخطاء مجهولة', () => {
+    expect(classifyPhoneOtpError('Failed to fetch')).toBe('network')
+    expect(classifyPhoneOtpError('something entirely new')).toBe('unknown')
+  })
+})
+
+describe('phoneOtpErrorMessage — رسالة مصممة لكل نوع ومرحلة', () => {
+  it('المزود غير المفعّل = رسالته المصممة في المرحلتين', () => {
+    expect(phoneOtpErrorMessage('provider_disabled', 'send')).toBe(
+      t('auth.errPhoneSignInNotEnabled'),
+    )
+    expect(phoneOtpErrorMessage('provider_disabled', 'verify')).toBe(
+      t('auth.errPhoneSignInNotEnabled'),
+    )
+  })
+  it('المجهول يسقط لرسالة المرحلة العامة — لا نص خام أبداً', () => {
+    expect(phoneOtpErrorMessage('unknown', 'send')).toBe(t('auth.errOtpSendFailed'))
+    expect(phoneOtpErrorMessage('unknown', 'verify')).toBe(t('auth.errOtpInvalid'))
+  })
+  it('حد المعدّل والانتهاء والشبكة بأنواعها', () => {
+    expect(phoneOtpErrorMessage('rate_limited', 'verify')).toBe(t('auth.errOtpRateLimited'))
+    expect(phoneOtpErrorMessage('expired_code', 'verify')).toBe(t('auth.errOtpExpired'))
+    expect(phoneOtpErrorMessage('network', 'send')).toBe(t('auth.authApiNetworkError'))
+  })
+})
+
+describe('phoneEnabledFromSettings — تفسير إعدادات GoTrue (بوابة الهاتف)', () => {
+  it('external.phone === true صراحةً = متاح', () => {
+    expect(phoneEnabledFromSettings({ external: { phone: true } })).toBe(true)
+  })
+  it('phone false أو غائب أو بقيمة غير boolean = غير متاح', () => {
+    expect(phoneEnabledFromSettings({ external: { phone: false } })).toBe(false)
+    expect(phoneEnabledFromSettings({ external: {} })).toBe(false)
+    expect(phoneEnabledFromSettings({ external: { phone: 'true' } })).toBe(false)
+  })
+  it('جسم فاسد أو بلا external = غير متاح (قفل آمن)', () => {
+    expect(phoneEnabledFromSettings({})).toBe(false)
+    expect(phoneEnabledFromSettings(null)).toBe(false)
+    expect(phoneEnabledFromSettings('phone')).toBe(false)
+    expect(phoneEnabledFromSettings({ external: null })).toBe(false)
+  })
+})
+
+describe('probePhoneProviderEnabled — فحص الإعداد الحي (بوابة الهاتف)', () => {
+  beforeEach(() => {
+    h.settingsTarget = {
+      settingsUrl: 'https://proj.example/auth/v1/settings',
+      anonKey: 'anon-key',
+    }
+  })
+
+  function fetchReturning(body: unknown, ok = true) {
+    const mock = vi.fn(() => Promise.resolve({ ok, json: () => Promise.resolve(body) }))
+    return { mock, fetchFn: mock as unknown as typeof fetch }
+  }
+
+  it('يطلب /auth/v1/settings بمفتاح anon ويرجع true عند التفعيل', async () => {
+    const { mock, fetchFn } = fetchReturning({ external: { phone: true } })
+    await expect(probePhoneProviderEnabled(fetchFn)).resolves.toBe(true)
+    expect(mock.mock.calls.length).toBe(1)
+    const [url, init] = mock.mock.calls[0] as unknown as [
+      string,
+      { headers: Record<string, string> },
+    ]
+    expect(url).toBe('https://proj.example/auth/v1/settings')
+    expect(init.headers.apikey).toBe('anon-key')
+  })
+  it('هاتف مطفأ في الإعدادات = false', async () => {
+    const { fetchFn } = fetchReturning({ external: { phone: false } })
+    await expect(probePhoneProviderEnabled(fetchFn)).resolves.toBe(false)
+  })
+  it('HTTP غير ناجح أو شبكة أو JSON فاسد = false (قفل آمن) بلا رمي', async () => {
+    const { fetchFn } = fetchReturning({}, false)
+    await expect(probePhoneProviderEnabled(fetchFn)).resolves.toBe(false)
+    const netFail = vi.fn(() =>
+      Promise.reject(new Error('network down')),
+    ) as unknown as typeof fetch
+    await expect(probePhoneProviderEnabled(netFail)).resolves.toBe(false)
+  })
+  it('بلا هدف إعدادات (وضع تجريبي) = false بلا أي طلب', async () => {
+    h.settingsTarget = null
+    const { mock, fetchFn } = fetchReturning({ external: { phone: true } })
+    await expect(probePhoneProviderEnabled(fetchFn)).resolves.toBe(false)
+    expect(mock.mock.calls.length).toBe(0)
+  })
+})
+
+describe('requestPhoneSmsOtp / verifyPhoneSmsOtp — عقد GoTrue', () => {
+  it('الطلب: signInWithOtp بـ shouldCreateUser=true وقناة sms', async () => {
+    setAuth({ message: 'ok' })
+    await requestPhoneSmsOtp('+201012345678')
+    expect(h.authCalls).toEqual([
+      {
+        args: {
+          phone: '+201012345678',
+          options: { shouldCreateUser: true, channel: 'sms' },
+        },
+      },
+    ])
+  })
+  it('الطلب بخطأ مزود مطفأ يرمي PhoneOtpError مصنّفاً', async () => {
+    setAuth(null, { message: 'Unsupported provider: provider is not enabled' })
+    const err = await requestPhoneSmsOtp('+201012345678').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(PhoneOtpError)
+    expect((err as PhoneOtpError).kind).toBe('provider_disabled')
+  })
+  it('التحقق: verifyOtp بنوع sms ويرجع معرّف المستخدم', async () => {
+    setAuth({ user: { id: 'u-1' }, session: { access_token: 'x' } })
+    await expect(verifyPhoneSmsOtp('+201012345678', ' 123456 ')).resolves.toEqual({
+      userId: 'u-1',
+    })
+    expect(h.authCalls).toEqual([
+      { args: { phone: '+201012345678', token: '123456', type: 'sms' } },
+    ])
+  })
+  it('التحقق بكود خاطئ يرمي PhoneOtpError بنوع invalid_code', async () => {
+    setAuth(null, { message: 'Token has expired or is invalid' })
+    const err = await verifyPhoneSmsOtp('+201012345678', '000000').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(PhoneOtpError)
+    expect((err as PhoneOtpError).kind).toBe('invalid_code')
   })
 })
