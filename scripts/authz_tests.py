@@ -8094,6 +8094,145 @@ def main():
                              f"owner_user_id = '{bk_admin_uid}'")
                     sql(ref, "delete from auth.users where "
                              f"id = '{bk_admin_uid}'")
+
+        # ---------- PLATFORM ADMIN TEAM (0120 — فجوة الجرد #6) ----------
+        # ⚠️ المهاجرة 0120 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود الدوال أولاً: إن
+        # غابت يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
+        # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: منح/سحب صفة الأدمن من اللوحة عبر RPCs موثّقة فقط —
+        # غير الأدمن لا يقرأ الفريق ولا يمنح ولا يسحب، والجدول نفسه
+        # يبقى بلا أي سياسة عميل (0055)، وكل فعل يترك سطر تدقيق.
+        # حارس «الأدمن الأخير» لا يُمارَس هنا عمداً: ممارسته تتطلب حذف
+        # أدمن حقيقيين من قاعدة الديمو (ممنوع) — إثباته في التحقق
+        # الدلالي على PostgreSQL مؤقت داخل الـPR نفسه.
+        print("PLATFORM ADMIN TEAM (0120):")
+        team_probe = sql(ref, "select to_regprocedure("
+                              "'public.platform_admin_team()') as f")
+        if not team_probe or not team_probe[0].get("f"):
+            print("  SKIP 0120 live section — migration 0120 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            pw_team_admin = secrets.token_urlsafe(18)
+            pw_team_user = secrets.token_urlsafe(18)
+            team_admin_uid = create_user_sql(
+                ref, "authz-team-admin@teacher-app.test", pw_team_admin)
+            team_user_uid = create_user_sql(
+                ref, "authz-team-user@teacher-app.test", pw_team_user)
+            try:
+                team_admin_jwt, _ = sign_in(
+                    url, anon, "authz-team-admin@teacher-app.test", pw_team_admin)
+                sql(ref, "insert into platform_admins (user_id, note) values "
+                         f"('{team_admin_uid}', 'authz team fixture')")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_team",
+                            body={})
+                check("0120 anon cannot list the admin team",
+                      s in (401, 403, 404), f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_team",
+                            jwt=other_jwt, body={})
+                check("0120 a teacher cannot list the admin team",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_grant",
+                            jwt=other_jwt,
+                            body={"p_email_or_user_id":
+                                  "authz-team-user@teacher-app.test"})
+                check("0120 a teacher cannot grant admin",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_revoke",
+                            jwt=other_jwt,
+                            body={"p_user_id": team_admin_uid})
+                check("0120 a teacher cannot revoke admin",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/platform_admins?select=user_id",
+                            jwt=other_jwt)
+                check("0120 platform_admins stays unreadable directly "
+                      "(zero client policies)",
+                      s == 200 and b == [], f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_team",
+                            jwt=team_admin_jwt, body={})
+                check("0120 admin lists the team with emails",
+                      s == 200 and isinstance(b, list)
+                      and any(r.get("user_id") == team_admin_uid
+                              and r.get("email")
+                              == "authz-team-admin@teacher-app.test"
+                              for r in b),
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_grant",
+                            jwt=team_admin_jwt,
+                            body={"p_email_or_user_id":
+                                  "authz-team-user@teacher-app.test",
+                                  "p_note": "authz fixture"})
+                check("0120 admin grants by email via the audited RPC",
+                      s == 200 and b == team_user_uid,
+                      f"got {s} {str(b)[:120]}")
+                audit = sql(ref, "select count(*) as c "
+                                 "from platform_audit_log "
+                                 "where action = 'admin_granted' "
+                                 "and details ->> 'target_user_id' = "
+                                 f"'{team_user_uid}'")
+                check("0120 the grant wrote one audit row",
+                      audit and int(audit[0]["c"]) == 1, f"got {audit}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_grant",
+                            jwt=team_admin_jwt,
+                            body={"p_email_or_user_id":
+                                  "authz-team-user@teacher-app.test"})
+                check("0120 granting an existing admin is refused",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_grant",
+                            jwt=team_admin_jwt,
+                            body={"p_email_or_user_id":
+                                  "authz-team-ghost@teacher-app.test"})
+                check("0120 granting an unknown account is refused",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_revoke",
+                            jwt=team_admin_jwt,
+                            body={"p_user_id": team_user_uid})
+                check("0120 admin revokes the granted user",
+                      s == 200 and b == team_user_uid,
+                      f"got {s} {str(b)[:120]}")
+                audit = sql(ref, "select count(*) as c "
+                                 "from platform_audit_log "
+                                 "where action = 'admin_revoked' "
+                                 "and details ->> 'target_user_id' = "
+                                 f"'{team_user_uid}'")
+                check("0120 the revoke wrote one audit row",
+                      audit and int(audit[0]["c"]) == 1, f"got {audit}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_admin_revoke",
+                            jwt=team_admin_jwt,
+                            body={"p_user_id": team_user_uid})
+                check("0120 revoking a non-admin is refused",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+            finally:
+                sql(ref, "delete from platform_audit_log "
+                         "where action in ('admin_granted', 'admin_revoked') "
+                         "and details ->> 'email' like 'authz-team-%'")
+                sql(ref, "delete from auth.users "
+                         f"where id in ('{team_admin_uid}', "
+                         f"'{team_user_uid}')")
+                left = sql(ref, "select "
+                                "(select count(*) from platform_admins "
+                                f"where user_id in ('{team_admin_uid}', "
+                                f"'{team_user_uid}')) as pa, "
+                                "(select count(*) from platform_audit_log "
+                                "where action in ('admin_granted', "
+                                "'admin_revoked') and details ->> 'email' "
+                                "like 'authz-team-%') as al")
+                check("0120 fixtures cleaned",
+                      left and int(left[0]["pa"]) == 0
+                      and int(left[0]["al"]) == 0, f"got {left}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
