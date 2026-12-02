@@ -16,6 +16,29 @@ abstract class AuthGateway {
   Future<void> signOut();
   Future<void> resetPasswordForEmail(String email);
 
+  /// طلب كود دخول بالهاتف — التوصيل عبر Send SMS Hook خادميًا
+  /// (دالة `send-whatsapp-otp`)؛ `shouldCreateUser: false` عمدًا:
+  /// الدخول لحساب قائم ربط رقمه فقط، فلا تُنشأ حسابات شبحية
+  /// (عقود §9-11-ب — مرآة `requestPhoneOtp` في الويب).
+  Future<void> signInWithPhoneOtp(String phoneE164);
+
+  /// تأكيد كود الدخول بالهاتف (نوع sms) ← جلسة.
+  Future<void> verifyPhoneOtp({
+    required String phoneE164,
+    required String code,
+  });
+
+  /// طلب ربط رقم هاتف بالحساب القائم (`updateUser`) — كود التأكيد
+  /// يصل عبر نفس الـ Hook؛ بلا الربط لا يعمل الدخول بالهاتف.
+  Future<void> linkPhone(String phoneE164);
+
+  /// تأكيد كود ربط الهاتف (نوع phone_change) — يكمل الربط لنفس
+  /// الحساب (مرآة `confirmPhoneLink` في الويب).
+  Future<void> confirmPhoneLink({
+    required String phoneE164,
+    required String code,
+  });
+
   /// true عند وجود جلسة، false عند غيابها/انتهائها.
   Stream<bool> get authStateChanges;
   String? get currentUserId;
@@ -59,6 +82,56 @@ class SupabaseAuthGateway implements AuthGateway {
   Future<void> resetPasswordForEmail(String email) async {
     try {
       await _auth.resetPasswordForEmail(email);
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> signInWithPhoneOtp(String phoneE164) async {
+    try {
+      await _auth.signInWithOtp(phone: phoneE164, shouldCreateUser: false);
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> verifyPhoneOtp({
+    required String phoneE164,
+    required String code,
+  }) async {
+    try {
+      await _auth.verifyOTP(
+        phone: phoneE164,
+        token: code,
+        type: OtpType.sms,
+      );
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> linkPhone(String phoneE164) async {
+    try {
+      await _auth.updateUser(UserAttributes(phone: phoneE164));
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> confirmPhoneLink({
+    required String phoneE164,
+    required String code,
+  }) async {
+    try {
+      await _auth.verifyOTP(
+        phone: phoneE164,
+        token: code,
+        type: OtpType.phoneChange,
+      );
     } catch (e) {
       throw mapSupabaseError(e);
     }

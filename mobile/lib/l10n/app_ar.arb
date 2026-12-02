@@ -362,6 +362,12 @@
   "auth_err_otp_expired": "الكود انتهت صلاحيته — اطلب كوداً جديداً.",
   "auth_err_otp_send_failed": "تعذّر إرسال كود التحقق دلوقتي — حاول تاني بعد شوية، أو ادخل بالبريد الإلكتروني.",
   "auth_err_code_length": "اكتب الكود كاملاً (6 أرقام).",
+  "auth_err_whatsapp_off": "الدخول بواتساب مش مفعّل لسه — ادخل بالإيميل وكلمة السر.",
+  "auth_err_wa_recovery_off": "قناة الاسترداد بواتساب مش مفعّلة لسه — كمّل الاسترداد بالإيميل من هنا.",
+  "auth_err_wa_recovery_rate": "طلبات كتير في وقت قصير — استنى شوية وحاول تاني.",
+  "auth_err_wa_recovery_invalid": "الكود غير صحيح أو انتهت صلاحيته — راجعه أو اطلب كوداً جديداً.",
+  "auth_err_wa_recovery_send_failed": "تعذّر إرسال كود الاستعادة دلوقتي — حاول تاني بعد شوية، أو استرد بالإيميل.",
+  "auth_err_wa_recovery_failed": "تعذّر إتمام الاسترداد دلوقتي — حاول تاني بعد شوية.",
   "common_loading": "بنحمّل…",
   "common_error_title": "حصلت مشكلة في التحميل",
   "common_retry": "إعادة المحاولة",
@@ -3795,6 +3801,24 @@
   },
   "@auth_err_code_length": {
     "description": "مصدر الويب: auth.errCodeLength"
+  },
+  "@auth_err_whatsapp_off": {
+    "description": "بوابة العميل F3-T14: FeatureFlags.whatsappOtp مطفأ — الدخول بواتساب مخفي أصلًا في الواجهة، والمفتاح لطبقة البيانات"
+  },
+  "@auth_err_wa_recovery_off": {
+    "description": "مصدر الويب: auth.errWaRecoveryOff"
+  },
+  "@auth_err_wa_recovery_rate": {
+    "description": "مصدر الويب: auth.errWaRecoveryRate"
+  },
+  "@auth_err_wa_recovery_invalid": {
+    "description": "مصدر الويب: auth.errWaRecoveryInvalid"
+  },
+  "@auth_err_wa_recovery_send_failed": {
+    "description": "مصدر الويب: auth.errWaRecoverySendFailed"
+  },
+  "@auth_err_wa_recovery_failed": {
+    "description": "مصدر الويب: auth.errWaRecoveryFailed"
   },
   "@common_loading": {
     "description": "مصدر الويب: common.loading"
