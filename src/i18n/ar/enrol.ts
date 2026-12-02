@@ -21,6 +21,10 @@ export const enrol = {
   cardCopied: 'اتنسخ',
   cardCopyLink: 'نسخ الرابط',
   cardShareWhatsapp: 'مشاركة واتساب',
+  groupLinkTitle: 'رابط حجز المجموعة',
+  groupLinkIntro: 'رابط مخصص لمجموعة «{name}» بس: ولي الأمر يفتحه يلاقي استمارة الحجز على المجموعة دي مباشرة. انسخه أو شاركه في أي وقت.',
+  groupLinkNoLink: 'لسه معملتش رابط حجز عام للسنتر — اعمله مرة واحدة من إعدادات صفحة الحجز وهيظهر هنا رابط مخصص لكل مجموعة.',
+  groupLinkOpenSettings: 'فتح إعدادات صفحة الحجز',
   cardCentreLinkNote:
     'نفس الرابط يفتح صفحة سنترك التعريفية العامة (الهوية والمجموعات ومواعيدها) وزرها ينقل الزائر لصفحة الحجز:',
   cardCopyCentreLink: 'نسخ رابط صفحة السنتر',
@@ -50,6 +54,7 @@ export const enrol = {
   pageStudentNamePlaceholder: 'اسم الطالب ثلاثي',
   pageGuardianPhoneLabel: 'موبايل ولي الأمر *',
   pageGroupLabel: 'المجموعة المطلوبة *',
+  pageGroupLockedNote: 'الرابط اللي فتحت منه الاستمارة مخصص للمجموعة دي، فهي مختارة جاهزة ومش هتحتاج تغيّرها.',
   pageGroupPlaceholder: 'اختر المجموعة…',
   pageGroupOption: '{name} — {days} — {time}',
   pageGroupSchedule: '{days}، الساعة {time}، مدة الحصة {duration} دقيقة',

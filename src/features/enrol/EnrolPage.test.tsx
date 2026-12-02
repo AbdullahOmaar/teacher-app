@@ -33,11 +33,11 @@ const PAGE_DATA = {
   ],
 }
 
-function renderPage() {
+function renderPage(entry = '/book?t=tok123') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/book?t=tok123']}>
+      <MemoryRouter initialEntries={[entry]}>
         <EnrolPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -77,6 +77,31 @@ describe('EnrolPage — حقول النموذج الحالية (توثيق ما 
     // خيارات المجموعات تأتي من سياق الصفحة (رمز السنتر)
     expect(screen.getByRole('option', { name: /مجموعة السبت/ })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /مجموعة الاثنين/ })).toBeInTheDocument()
+  })
+})
+
+describe('EnrolPage — رابط مجموعة مخصص (بند المالك 29)', () => {
+  it('‏?g= بيظبّط المجموعة ويقفل حقلها مع ملحوظة التخصيص', async () => {
+    renderPage('/book?t=tok123&g=g2')
+    const group = (await screen.findByLabelText(
+      t('enrol.pageGroupLabel'),
+    )) as HTMLSelectElement
+    await waitFor(() => expect(group.value).toBe('g2'))
+    expect(group).toBeDisabled()
+    expect(screen.getByText(t('enrol.pageGroupLockedNote'))).toBeInTheDocument()
+  })
+
+  it('معرّف مجموعة غريب بيُتجاهل: الحقل مفتوح وبلا اختيار', async () => {
+    renderPage('/book?t=tok123&g=nope')
+    const group = (await screen.findByLabelText(
+      t('enrol.pageGroupLabel'),
+    )) as HTMLSelectElement
+    await waitFor(() =>
+      expect(screen.getByRole('option', { name: /مجموعة السبت/ })).toBeInTheDocument(),
+    )
+    expect(group.value).toBe('')
+    expect(group).not.toBeDisabled()
+    expect(screen.queryByText(t('enrol.pageGroupLockedNote'))).not.toBeInTheDocument()
   })
 })
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -122,6 +122,19 @@ export function EnrolPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
+
+  // رابط مجموعة مخصص (بند المالك 29): ‎?g=<groupId>‎ بيظبّط المجموعة
+  // ويقفل حقلها — الرابط وصّل لاستمارة المجموعة دي مباشرة. معرّف مش
+  // موجود في قائمة الصفحة (مؤرشفة/غريبة) بيُتجاهل ويفضل التدفق العادي،
+  // والخادم بيتحقق من المجموعة عند الإرسال كالمعتاد في كل الأحوال.
+  const groupParam = params.get('g') ?? ''
+  const lockedGroupId =
+    groupParam && pageQ.data
+      ? (pageQ.data.groups.find((g) => g.id === groupParam)?.id ?? '')
+      : ''
+  useEffect(() => {
+    if (lockedGroupId) setGroupId(lockedGroupId)
+  }, [lockedGroupId])
 
   if (!credential) {
     return (
@@ -267,6 +280,7 @@ export function EnrolPage() {
         <Field label={t('enrol.pageGroupLabel')} error={fieldErrors.group}>
           <Select
             value={groupId}
+            disabled={Boolean(lockedGroupId)}
             onChange={(e) => {
               setGroupId(e.target.value)
               clearFieldError('group')
@@ -281,6 +295,10 @@ export function EnrolPage() {
             ))}
           </Select>
         </Field>
+
+        {lockedGroupId && (
+          <p className="text-muted text-[13px] -mt-1 mb-3">{t('enrol.pageGroupLockedNote')}</p>
+        )}
 
         {groupId && (
           <p className="text-muted text-[13.5px] -mt-1 mb-3 flex items-center gap-1.5">

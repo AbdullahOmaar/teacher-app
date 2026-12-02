@@ -36,9 +36,17 @@ export function buildEnrolLink(origin: string, rawToken: string): string {
 }
 
 /**
+ * رابط حجز مجموعة بعينها (بند المالك 29): نفس رمز السنتر + ‎?g=<groupId>‎ —
+ * صفحة الحجز بتظبّط المجموعة دي وتقفل حقلها (الخادم بيتحقق من كل شيء
+ * عند الإرسال كالمعتاد، والمعرّف الغريب/المؤرشف بيُتجاهل في الصفحة).
+ */
+export function buildGroupEnrolLink(origin: string, rawToken: string, groupId: string): string {
+  return `${buildEnrolLink(origin, rawToken)}&g=${encodeURIComponent(groupId)}`
+}
+
+/**
  * رابط صفحة السنتر العامة (مهمة 12 — ج10-4): نفس رمز رابط الحجز ونفس
- * الـRPC، بمسار /centre بدل /book. يُشتق من رابط الحجز الكامل لأن الرمز
- * الخام لا يظهر إلا لحظة الإنشاء/التجديد (القاعدة تخزن بصمته فقط).
+ * الـRPC، بمسار /centre بدل /book. يُشتق من رابط الحجز الكامل.
  * null إن لم يكن الرابط رابط حجز صالح البنية.
  */
 export function buildCentreLink(bookUrl: string): string | null {
