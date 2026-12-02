@@ -4,6 +4,7 @@ import { Card } from './Card'
 import { Button } from './Button'
 import { t } from '../../i18n'
 import { reportClientError } from '../../lib/errorReporter'
+import { claimCrashAutoReload } from '../../lib/resumeRecovery'
 import { readMascotMirror } from '../mascot/useMascotVisible'
 import oopsImg from '../../assets/mascot/oops.webp'
 
@@ -15,6 +16,8 @@ interface ErrorBoundaryState {
   failed: boolean
   /** فشل تحميل رسمة الأوبس نفسها — السقوط يرجع لدائرة الأيقونة */
   oopsFailed: boolean
+  /** إعادة تحميل تلقائية مجدولة (MR-D70) — سطرها يظهر فوق الزر */
+  autoReloading: boolean
 }
 
 /**
@@ -28,9 +31,14 @@ interface ErrorBoundaryState {
  * مزوّدات (لا QueryClient ولا جلسة)، فلا يستخدم مكوّن Mascot ولا أي
  * خطاف؛ رؤية الأوبس تتبع مرآة الجهاز المحلية ثم الافتراضي «يظهر» (نفس
  * نمط سبلاش الإقلاع الموثّق في 3A-303)، وسطر الخطأ من §٨ حرفياً.
+ *
+ * تعافٍ ذاتي (MR-D70 — بند مالك 2026-12-01): أول انهيار يعيد التحميل
+ * تلقائياً بعد ٢٫٥ ثانية بحارس lib/resumeRecovery (الرجوع من الخلفية
+ * بحالة فاسدة عابرة هو السيناريو الأصلي للعيب)؛ انهيار متكرر داخل
+ * النافذة يبقى على هذه البطاقة بزرّها اليدوي — لا حلقات أبداً.
  */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { failed: false, oopsFailed: false }
+  state: ErrorBoundaryState = { failed: false, oopsFailed: false, autoReloading: false }
 
   static getDerivedStateFromError(): Partial<ErrorBoundaryState> {
     return { failed: true }
@@ -42,6 +50,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     // لسجل error_reports عبر lib/errorReporter — لا يكسر الحدّ أبداً
     // ومصير فشله موثق هناك (إسقاط صامت حتى تُطبَّق 0053 عند البوابة)
     reportClientError('render', error, info.componentStack)
+    // تعافٍ ذاتي (MR-D70 — بند مالك 2026-12-01): أول انهيار يعيد
+    // التحميل تلقائياً بعد ثوانٍ (الانهيار عند الرجوع من الخلفية
+    // غالباً حالة فاسدة عابرة يصلحها ريلود نظيف) — والحارس في
+    // lib/resumeRecovery يمنع الحلقات: انهيار ثانٍ داخل النافذة
+    // يبقى على البطاقة اليدوية دي كما هي.
+    if (claimCrashAutoReload()) {
+      this.setState({ autoReloading: true })
+      setTimeout(() => window.location.reload(), 2500)
+    }
   }
 
   render(): ReactNode {
@@ -69,6 +86,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="type-section text-bad-text mb-1">{t('common.crashTitle')}</div>
           <p className="type-secondary mb-1">{t('mascot.error')}</p>
           <p className="text-muted type-secondary mb-4">{t('common.crashBody')}</p>
+          {this.state.autoReloading && (
+            <p className="type-secondary font-semibold mb-3" role="status">
+              {t('common.crashAutoReloading')}
+            </p>
+          )}
           <Button variant="soft" onClick={() => window.location.reload()}>
             <RotateCcw size={18} />
             {t('common.crashReload')}

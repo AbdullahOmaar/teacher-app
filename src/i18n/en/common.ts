@@ -17,6 +17,7 @@ export const common = {
   crashTitle: "An unexpected problem occurred",
   crashBody: "The app ran into a sudden error. Refresh the page and continue your work — your data is saved and synced safely.",
   crashReload: "Refresh page",
+  crashAutoReloading: "The app will reload automatically in a few seconds…",
   notFoundTitle: "This page is not in the book",
   notFoundHint: "This link does not exist or has changed — go back to home and continue from there.",
   notFoundHome: "Back to home",

@@ -22,6 +22,7 @@ import { FeatureGate } from '../../lib/features/FeatureGate'
 import { useTheme } from '../../hooks/useTheme'
 import { useLocale } from '../../hooks/useLocale'
 import { LANGUAGE_SWITCH_VISIBLE } from '../../lib/languageSwitch'
+import { useResumeRecovery } from '../../lib/resumeRecovery'
 import { prefetchRoute } from '../../lib/routePrefetch'
 import { safeImageUrl } from '../../lib/imageUrl'
 import { versionStampLine } from '../../lib/buildInfo'
@@ -122,6 +123,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const { toggle } = useTheme()
   const { toggle: toggleLanguage } = useLocale()
   const teacher = useCurrentTeacher()
+  // حارس الرجوع من الخلفية (MR-D70): فحص مسار التقديم بعد إخفاء
+  // طويل + إعادة تحميل محروسة واحدة عند فشله — انظر lib/resumeRecovery
+  useResumeRecovery()
   // حذف ناعم (0075 — F1): شاشة الحذف المصممة تحل محل المحتوى كله
   // متى كان الحساب معلّماً محذوفاً — فوق أي حالة حلّ هوية أخرى.
   const deletedAt = useAccountDeletedAt()
