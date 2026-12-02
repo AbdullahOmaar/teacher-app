@@ -378,6 +378,7 @@
   "common_crash_title": "An unexpected problem occurred",
   "common_crash_body": "The app ran into a sudden error. Refresh the page and continue your work — your data is saved and synced safely.",
   "common_crash_reload": "Refresh page",
+  "common_bootstrap_error_body": "The app couldn't start right now — please try again. Your data on the server is safe and nothing was lost.",
   "common_sign_in_first": "Sign in first",
   "common_sign_in_first_body": "This data belongs to your account and is protected — you must sign in to view it.",
   "common_sign_in": "Sign in",
@@ -3866,6 +3867,9 @@
   },
   "@common_crash_reload": {
     "description": "مصدر الويب: common.crashReload"
+  },
+  "@common_bootstrap_error_body": {
+    "description": "شاشة خطأ الإقلاع (OFF-01): جسم رسالة فشل بدء التطبيق — موبايل فقط، بلا مصدر ويب"
   },
   "@common_sign_in_first": {
     "description": "مصدر الويب: common.signInFirst"
