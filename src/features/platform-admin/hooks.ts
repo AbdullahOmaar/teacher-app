@@ -184,7 +184,8 @@ export function useRegistrationOpen(enabled: boolean) {
 
 /**
  * لحظة آخر نسخة ليلية ناجحة (3A-933) — null حتى تُفعَّل آلية النسخ
- * مع إعداد البرودكشن فتكتب مفتاح last_backup_at في platform_settings.
+ * مع إعداد البرودكشن فتختم مفتاح last_backup_at في platform_settings
+ * عبر platform_set_backup_stamp (‏0114 — service_role فقط).
  */
 export function useLastBackupAt(enabled: boolean) {
   return useQuery({
