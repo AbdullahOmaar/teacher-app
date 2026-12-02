@@ -203,6 +203,19 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     expect(scrollSpy).not.toHaveBeenCalled()
   })
 
+  it('the chat surface carries the patterned chat background on the page root (owner closure item 2026-12-02)', async () => {
+    renderPage()
+
+    const composer = await screen.findByTestId('assistant-composer')
+    // خلفية الشات على جذر الصفحة نفسه (كلاس chat-bg في index.css —
+    // نقش نقاط من توكن الحدود) وبتغلّف منطقة المحادثة والملحّن معاً،
+    // من غير أي لمس لموضع الملحّن المثبّت (MR-D74)
+    const surface = composer.closest('.chat-bg')
+    expect(surface).not.toBeNull()
+    expect(surface?.className).toContain('max-w-[720px]')
+    expect(composer.className).toContain('sticky')
+  })
+
   it('sending pins the view (first pin instant, then smooth) and the home suggestions disappear', async () => {
     api.sendAssistantMessage.mockResolvedValue({
       kind: 'answered',
