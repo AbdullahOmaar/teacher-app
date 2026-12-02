@@ -204,6 +204,30 @@ export async function fetchMyAnnouncements(): Promise<
   return parseAnnouncements(data)
 }
 
+/**
+ * إقرار قراءة إعلان (0118) — best-effort بتصميم مقصود: مصير أي خطأ
+ * هنا هو التجاهل الموثّق لا الإظهار، لأن الإقرار أثر جانبي لفتح
+ * الصفحة لا فعل يقصده المدرس؛ وغياب الدالة قبل تطبيق 0118 عند بوابة
+ * التجميد هو الحالة المتوقعة. لا يُبتلع الخطأ بصمت أعمى: الصفحة
+ * تطلب الإقرار من جديد في كل فتح، فأي فشل عابر يُستدرك في الفتح
+ * التالي تلقائياً — وكسر تجربة القراءة من أجل عدّاد قراءة مرفوض.
+ */
+export async function markAnnouncementRead(
+  announcementId: string,
+): Promise<void> {
+  const { error } = await db().rpc('mark_announcement_read', {
+    p_announcement_id: announcementId,
+  })
+  if (error) return
+}
+
+/** إقرار قراءة كل الإعلانات المعروضة — متوازٍ ومتحمّل الغياب كلياً */
+export async function markAnnouncementsRead(
+  announcementIds: string[],
+): Promise<void> {
+  await Promise.all(announcementIds.map((id) => markAnnouncementRead(id)))
+}
+
 /** فتح تذكرة دعم جديدة — يرجع id التذكرة وحالتها */
 export async function submitSupportTicket(
   teacherId: string,

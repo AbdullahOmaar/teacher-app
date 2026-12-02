@@ -225,6 +225,7 @@ export const platformAdmin = {
   announcementTitleRequired: "Write a title for the announcement first.",
   announcementBodyRequired: "Write the announcement text first.",
   announcementPublishedAt: "Published",
+  announcementReads: "Read by {reads} of {total} accounts",
   ticketsTitle: "Support tickets",
   ticketsEmpty: "No support tickets yet.",
   ticketStatusNew: "New",

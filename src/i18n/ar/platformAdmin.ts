@@ -250,6 +250,7 @@ export const platformAdmin = {
   announcementTitleRequired: 'اكتب عنواناً للإعلان الأول.',
   announcementBodyRequired: 'اكتب نص الإعلان الأول.',
   announcementPublishedAt: 'نُشر',
+  announcementReads: 'قُرئت من {reads} من {total} حساب',
 
   // تذاكر الدعم (0065 — القائمة والرد وتغيير الحالة من اللوحة)
   ticketsTitle: 'تذاكر الدعم',

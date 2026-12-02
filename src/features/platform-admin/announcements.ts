@@ -21,6 +21,8 @@ function isMissingRelation(error: {
 // إعلانات المنصة + تذاكر الدعم — سطح الأدمن (مهمة 17/23 — 0065، الخطوة 8)
 // • الإعلانات: نشر/حذف/قائمة عبر RPCs إدارية موثّقة في سجل التدقيق؛
 //   القراءة للمدرس عبر platform_announcements_for_me (في support/api).
+// • عدّادات القراءة (0118): platform_announcement_stats — غيابها قبل
+//   تطبيق 0118 يخفي سطر العدّاد وحده ولا يمسّ القائمة.
 // • التذاكر: قائمة الأدمن + تغيير الحالة عبر RPCs؛ قراءة الخيط والرد
 //   مشتركة مع طرف المدرس في support/api (الدور يُشتق خادمياً).
 // • قاعدة التسامح (دروس الخطوات 1–7): أي دالة/جدول غائب قبل تطبيق
@@ -183,6 +185,51 @@ export async function fetchAnnouncementsAdmin(): Promise<
     throw error
   }
   return parseAnnouncements(data)
+}
+
+/**
+ * عدّادات قراءة الإعلانات (0118): كم حساباً قرأ كل إعلان، وإجمالي
+ * الحسابات القائمة (المقام). الغياب قبل تطبيق 0118 حالة مصممة:
+ * fetchAnnouncementStats ترجع null فتخفي اللوحة سطر العدّاد وحده
+ * وتبقى قائمة الإعلانات نفسها (0065) شغالة — لا خطأ خام.
+ */
+export interface AnnouncementStats {
+  totalTeachers: number
+  /** عدد الحسابات القارئة لكل إعلان — بمفتاح id الإعلان */
+  readsByAnnouncement: Record<string, number>
+}
+
+/**
+ * تحويل حمولة platform_announcement_stats إلى شكل آمن — أي قيمة
+ * مشوّهة تسقط لصفر/غياب بدل كسر القسم؛ حمولة ليست كائناً أصلاً
+ * ترجع عدّادات فارغة بإجمالي صفر.
+ */
+export function parseAnnouncementStats(data: unknown): AnnouncementStats {
+  const r = (data ?? {}) as Record<string, unknown>
+  const readsByAnnouncement: Record<string, number> = {}
+  if (Array.isArray(r.announcements)) {
+    for (const row of r.announcements) {
+      const a = (row ?? {}) as Record<string, unknown>
+      if (typeof a.announcement_id !== 'string' || a.announcement_id === '') {
+        continue
+      }
+      readsByAnnouncement[a.announcement_id] = asCount(a.reads_count)
+    }
+  }
+  return {
+    totalTeachers: asCount(r.total_teachers),
+    readsByAnnouncement,
+  }
+}
+
+/** عدّادات قراءة الإعلانات للأدمن — null عند غياب الدالة (0118 غير مطبّقة) */
+export async function fetchAnnouncementStats(): Promise<AnnouncementStats | null> {
+  const { data, error } = await db().rpc('platform_announcement_stats')
+  if (error) {
+    if (isMissingRpcFunction(error) || isMissingRelation(error)) return null
+    throw error
+  }
+  return parseAnnouncementStats(data)
 }
 
 /** نشر إعلان جديد — يرجع id الإعلان المنشأ */
