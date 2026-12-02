@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   createStudent,
   createStudentWithEnrollments,
+  createStudentWithPublicCode,
   fetchStudentsCount,
   findFullGroupForRestore,
   importStudentsBulk,
@@ -24,6 +25,7 @@ const h = vi.hoisted(() => ({
   singleResult: { data: null as unknown, error: null as unknown },
   countResult: 0 as number | null,
   insertRows: [] as unknown[],
+  updateRows: [] as unknown[],
   upsertRows: [] as unknown[],
 }))
 
@@ -48,7 +50,10 @@ vi.mock('../../lib/supabase', () => ({
         h.insertRows.push(row)
         return chain
       }
-      chain.update = (_row: unknown) => chain
+      chain.update = (row: unknown) => {
+        h.updateRows.push(row)
+        return chain
+      }
       chain.upsert = (row: unknown) => {
         h.upsertRows.push(row)
         return chain
@@ -70,6 +75,7 @@ function resetMocks() {
   h.singleResult = { data: null, error: null }
   h.countResult = 0
   h.insertRows = []
+  h.updateRows = []
   h.upsertRows = []
 }
 
@@ -274,6 +280,122 @@ describe('updateStudent — التطبيع يمر في التحديث أيضاً
     await expect(
       updateStudent('t1', 's1', { ...input, guardian_phone: 'xyz789' }, '2026-11-28T10:00:00Z'),
     ).rejects.toThrow(t('students.formGuardianPhoneError'))
+  })
+})
+
+describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… في كل مسار كتابة', () => {
+  it('createStudent: «1012345678» ⇒ «01012345678» للطالب وولي الأمر معاً', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    await createStudent('t1', { ...input, phone: '1012345678', guardian_phone: '1012345678' })
+    expect(h.insertRows).toHaveLength(1)
+    expect(h.insertRows[0]).toMatchObject({
+      phone: '01012345678',
+      guardian_phone: '01012345678',
+    })
+  })
+
+  it('createStudent: صيغ +20 و0020 تتوحّد لنفس صيغة التخزين', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    await createStudent('t1', {
+      ...input,
+      phone: '+201012345678',
+      guardian_phone: '00201012345678',
+    })
+    expect(h.insertRows[0]).toMatchObject({
+      phone: '01012345678',
+      guardian_phone: '01012345678',
+    })
+  })
+
+  it('createStudent: الفارغ يبقى كما هو (null و«» — الحقلان اختياريان)', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    await createStudent('t1', { ...input, phone: null, guardian_phone: '' })
+    expect(h.insertRows[0]).toMatchObject({ phone: null, guardian_phone: '' })
+  })
+
+  it('updateStudent: «1012345678» ⇒ «01012345678» في حمولة التحديث نفسها', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    await updateStudent(
+      't1',
+      's1',
+      { ...input, phone: '1012345678', guardian_phone: '+201012345678' },
+      '2026-11-28T10:00:00Z',
+    )
+    expect(h.updateRows).toHaveLength(1)
+    expect(h.updateRows[0]).toMatchObject({
+      phone: '01012345678',
+      guardian_phone: '01012345678',
+    })
+  })
+
+  it('createStudentWithPublicCode: التطبيع يسري مع الكود الصريح', async () => {
+    resetMocks()
+    h.singleResult = { data: studentJson, error: null }
+    await createStudentWithPublicCode(
+      't1',
+      { ...input, phone: '1012345678', guardian_phone: '00201012345678' },
+      'XYZ12345',
+    )
+    expect(h.insertRows[0]).toMatchObject({
+      public_code: 'XYZ12345',
+      phone: '01012345678',
+      guardian_phone: '01012345678',
+    })
+  })
+
+  it('createStudentWithEnrollments: الجزء الوطني وحده يُطبّع في حمولة RPC', async () => {
+    resetMocks()
+    h.rpcResult = { data: studentJson, error: null }
+    await createStudentWithEnrollments(
+      't1',
+      { ...input, phone: '1012345678', guardian_phone: '1012345678' },
+      [{ group_id: 'g1', price_override: null, prepaid_sessions: null }],
+    )
+    const call = h.rpcCalls.find((c) => c.name === 'create_student_with_enrollments')
+    const args = call?.args as { p_student: { phone: string; guardian_phone: string } }
+    expect(args.p_student.phone).toBe('01012345678')
+    expect(args.p_student.guardian_phone).toBe('01012345678')
+  })
+
+  it('importStudentsBulk: حمولة RPC تُطبّع الموبايلات والفارغ يبقى فارغاً', async () => {
+    resetMocks()
+    const rows: BulkImportRow[] = [
+      {
+        rowNumber: 1,
+        student: { ...input, phone: '1012345678', guardian_phone: '+201112223334' },
+        enrollments: [{ group_id: 'g1', price_override: null, prepaid_sessions: null }],
+        publicCode: null,
+      },
+      {
+        rowNumber: 2,
+        student: { ...input, phone: '00201012345678', guardian_phone: '' },
+        enrollments: [{ group_id: 'g1', price_override: null, prepaid_sessions: null }],
+        publicCode: null,
+      },
+    ]
+    h.bulkQueue.push({
+      data: {
+        results: [
+          { row_number: 1, ok: true, student_id: 's1', public_code: 'C1', error: null },
+          { row_number: 2, ok: true, student_id: 's2', public_code: 'C2', error: null },
+        ],
+      },
+      error: null,
+    })
+    const out = await importStudentsBulk('t1', rows)
+    expect(out.map((r) => r.ok)).toEqual([true, true])
+    const call = h.rpcCalls.find((c) => c.name === 'import_students_bulk')
+    const payload = (
+      call?.args as { p_rows: { student: { phone: unknown; guardian_phone: unknown } }[] }
+    ).p_rows
+    expect(payload[0].student.phone).toBe('01012345678')
+    expect(payload[0].student.guardian_phone).toBe('01112223334')
+    expect(payload[1].student.phone).toBe('01012345678')
+    expect(payload[1].student.guardian_phone).toBe('')
   })
 })
 

@@ -96,6 +96,10 @@ export function waLink(phone: string | null | undefined): string | null {
   if (!digits) return null
   if (digits.startsWith('00')) digits = digits.slice(2)
   if (digits.startsWith('0')) digits = '20' + digits.slice(1)
+  // صفوف قديمة مخزّنة بالجزء الوطني وحده (10 أرقام تبدأ بـ 1 — MR-D82):
+  // لا صفر أول فلا قاعدة فوق تمسكها، فيخرج الرابط بلا كود دولة وينكسر.
+  // الحفظ الجديد مطبّع دائماً، وهذا دفاع في العمق للبيانات القديمة.
+  else if (digits.length === 10 && digits.startsWith('1')) digits = '20' + digits
   return `https://wa.me/${digits}`
 }
 

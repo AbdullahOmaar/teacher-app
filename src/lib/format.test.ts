@@ -100,6 +100,9 @@ describe('waLink', () => {
     expect(waLink('+20 101 234 5678')).toBe('https://wa.me/201012345678')
     expect(waLink('00201012345678')).toBe('https://wa.me/201012345678')
   })
+  it('جزء وطني وحده (10 أرقام — صف قديم MR-D82) يأخذ كود الدولة', () => {
+    expect(waLink('1012345678')).toBe('https://wa.me/201012345678')
+  })
   it('غياب الرقم = null', () => {
     expect(waLink(null)).toBeNull()
     expect(waLink('')).toBeNull()
