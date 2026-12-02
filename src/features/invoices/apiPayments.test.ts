@@ -301,6 +301,36 @@ describe('paymentInputError — تحقق مدخلات الدفعة', () => {
     expect(paymentInputError(100, TODAY, TODAY)).toBeNull()
     expect(paymentInputError(100, '2026-11-01', TODAY)).toBeNull()
   })
+  it('مبلغ أصغر من قرش يرجع رسالة الحد الأدنى — MR-D75', () => {
+    expect(paymentInputError(0.001, TODAY, TODAY)).toBe(t('invoices.apiErrorPaymentAmountTooSmall'))
+    expect(paymentInputError(0.004, TODAY, TODAY)).toBe(t('invoices.apiErrorPaymentAmountTooSmall'))
+  })
+  it('قرش واحد بالضبط (0.01) مقبول — أصغر مبلغ قابل للحفظ', () => {
+    expect(paymentInputError(0.01, TODAY, TODAY)).toBeNull()
+  })
+})
+
+describe('createPayment — الحد الأدنى للمبلغ (MR-D75)', () => {
+  it('مبلغ 0.001 يُرفض من تحقق العميل قبل حجز الرقم والإدراج', async () => {
+    h.balance = 450
+    const err = await catchErr(createPayment('t1', 'inv1', { ...INPUT, amount: 0.001 }))
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toBe(t('invoices.apiErrorPaymentAmountTooSmall'))
+    expect(h.rpcCalls).toBe(0)
+    expect(h.insertCalls).toBe(0)
+  })
+
+  it('رفض إدراج خادمي 23514 (قيد amount <> 0) يُترجم لرسالة الحد الأدنى لا العامة', async () => {
+    h.balance = 450
+    h.insertError = {
+      code: '23514',
+      message: 'new row for relation "payments" violates check constraint "payments_amount_check"',
+    }
+    const err = await catchErr(createPayment('t1', 'inv1', { ...INPUT, amount: 100 }))
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toBe(t('invoices.apiErrorPaymentAmountTooSmall'))
+    expect(h.insertCalls).toBe(1)
+  })
 })
 
 /**
