@@ -25,20 +25,17 @@ subprojects {
 // المشروع يعطّله صراحةً (‏android.builtInKotlin=false‎ في
 // ‏gradle.properties‎ لتوافق باقي الإضافات)، فلا تُترجم مصادر Kotlin في
 // وحدة ‏file_picker‎ أبدًا ويغيب ‏FilePickerPlugin‎ عن مسار ترجمة التطبيق.
-// نطبّق الإضافة هنا من جهة التطبيق بعد تقييم الوحدة (الترتيب القياسي:
-// ‏AGP‎ ثم ‏KGP‎) — وهو نفس منطق الإصلاح الرسمي اللاحق داخل
-// ‏android_file_picker‎ (يفحص ‏android.builtInKotlin‎ فعليًا).
+// نطبّق الإضافة هنا من جهة التطبيق أثناء تهيئة الوحدة (لا ‏afterEvaluate‎ —
+// ‏KGP 2.x‎ يرفض البدء في حالة ‏EXECUTING‎) — وهو نفس منطق الإصلاح الرسمي
+// اللاحق داخل ‏android_file_picker‎ (يفحص ‏android.builtInKotlin‎ فعليًا).
 // يُحذف هذا البلوك عند ترقية ‏file_picker‎ إلى الخطّ المتّحد (≥12) —
 // الترقية محجوبة الآن بتعارض ‏win32‎: كلّ إصدارات ‏windows_file_picker‎
 // تشترط ‏win32 ^6.3.0‎ بينما ‏device_info_plus‎ و‏share_plus‎ و
 // ‏flutter_secure_storage_windows‎ عند ‏win32 ^5.x‎ في الشجرة الحالية.
 subprojects {
-    if (name == "file_picker") {
-        afterEvaluate {
-            if (!pluginManager.hasPlugin("org.jetbrains.kotlin.android")) {
-                pluginManager.apply("org.jetbrains.kotlin.android")
-            }
-        }
+    if (name == "file_picker" &&
+        !pluginManager.hasPlugin("org.jetbrains.kotlin.android")) {
+        pluginManager.apply("org.jetbrains.kotlin.android")
     }
 }
 
