@@ -24,6 +24,8 @@ import 'package:mister/features/groups/ui/groups_list_view.dart';
 import 'package:mister/features/home/ui/home_view.dart';
 import 'package:mister/features/notifications/ui/notifications_view.dart';
 import 'package:mister/features/plan/ui/plan_view.dart';
+import 'package:mister/features/platform_admin/ui/platform_admin_view.dart';
+import 'package:mister/features/platform_admin/ui/workspace_manager_view.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/ui/exam_view.dart';
 import 'package:mister/features/portal/ui/portal_mode_view.dart';
@@ -284,6 +286,19 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/settings/centres',
       builder: (context, state) => const CentresView(),
+    ),
+    // F3-T7 — أدمن المنصة (عقود §9-4 v3.9): خارج القشرة،
+    // والدخول من صف في الإعدادات يظهر للأدمن بس (إخفاء عرض —
+    // البوابة داخل الشاشة بالترتيب الحرفي، والـRPC هو التفويض).
+    GoRoute(
+      path: '/platform-admin',
+      builder: (context, state) => const PlatformAdminView(),
+    ),
+    GoRoute(
+      path: '/platform-admin/workspace/:teacherId',
+      builder: (context, state) => WorkspaceManagerView(
+        teacherId: state.pathParameters['teacherId']!,
+      ),
     ),
   ],
 );
