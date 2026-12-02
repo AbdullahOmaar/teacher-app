@@ -8,7 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { TextInput } from '../../components/ui/form'
 import { LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
-import { useKeyboardBottomInset } from '../../hooks/useKeyboardBottomInset'
+import { useKeyboardComposerPin } from '../../hooks/useKeyboardComposerPin'
 import { formatDateTimeAr, formatMoney, formatTime12 } from '../../lib/format'
 import { INVALIDATION_SETS, invalidatePrefixes } from '../../lib/invalidate'
 import { t, type I18nKey } from '../../i18n'
@@ -458,10 +458,13 @@ export function AssistantPage() {
   const stopRequestedRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const pinnedOnceRef = useRef(false)
-  // ارتفاع لوحة المفاتيح حين تكون مفتوحة (0 حين تُغلق): الملّحن
-  // اللاصق يُحسَب ضد نافذة التخطيط لا المرئية، فبلا هذا التعويض
-  // يتحرك مع اللوحة بدل أن يجلس على حافتها (انظر الخطاف).
-  const keyboardInset = useKeyboardBottomInset()
+  // تثبيت الملّحن على حافة لوحة المفاتيح (MR-D74): الملّحن مثبّت
+  // (fixed) خارج تدفق الرسائل تحت lg، والخطاف يكتب إزاحته السفلية
+  // على العقدة مباشرة من visualViewport بلا حالة React (انظر
+  // الخطاف — #235 أبقاه sticky داخل التدفق وحرّكه بحالة React
+  // فدخل حلقة إزاحة مع المتصفح وقفز على الهواتف الحقيقية).
+  const composerRef = useRef<HTMLDivElement | null>(null)
+  useKeyboardComposerPin(composerRef)
 
   const nextId = () => ++idRef.current
   const push = (msg: ChatMessage) => setMessages((prev) => [...prev, msg])
@@ -923,18 +926,24 @@ export function AssistantPage() {
           )
         })}
         {busy && <TypingBubble />}
+        {/* حاجز حجز مكان الملّحن في التدفق على الموبايل: الملّحن نفسه
+            مثبّت (fixed) خارج التدفق تحت lg حتى لا تحكم موضعه حالة
+            التمرير، وهذا الحاجز بنفس ارتفاعه (74px) يبقي آخر رسالة
+            ظاهرة فوقه عند نهاية التمرير كما كان وهو داخل التدفق. */}
+        {chatReady && <div aria-hidden="true" className="h-[74px] shrink-0 lg:hidden" />}
         <div ref={bottomRef} />
-        {/* شريط إدخال لاصق أسفل المحادثة (3A-949): صندوق الكتابة في
-            بطاقة إدخال واحدة تطفو فوق شريط التبويبات على الموبايل
-            (نفس إزاحة SummaryBar) وتلتصق بأسفل الشاشة على الديسكتوب
-            بينما تمرّ الرسائل فوقها. وحين تفتح لوحة المفاتيح على
-            الموبايل يجلس على حافتها العليا بالضبط (keyboardInset)
-            بدل إزاحة الشريط — فلا يتحرك أثناء الكتابة. */}
+        {/* شريط إدخال المحادثة (3A-949): صندوق الكتابة في بطاقة
+            إدخال واحدة. على الديسكتوب لاصق (sticky) داخل التدفق
+            كما صُمم أصلًا. وعلى الموبايل مثبّت (fixed) خارج التدفق
+            فوق شريط التبويبات بنفس الإزاحة المصممة ومحاذيًا لعمود
+            المحادثة (720px + حشوة الصفحة)، وحين تفتح لوحة المفاتيح
+            يرفعه خطاف useKeyboardComposerPin إلى حافتها العليا
+            مباشرة (MR-D74) فلا يتحرك أثناء الكتابة. */}
         {chatReady && (
           <div
+            ref={composerRef}
             data-testid="assistant-composer"
-            style={keyboardInset > 0 ? { bottom: keyboardInset } : undefined}
-            className="sticky bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-4 z-10 flex flex-col gap-2 bg-bg pt-1"
+            className="sticky max-lg:fixed max-lg:inset-x-0 max-lg:mx-auto max-lg:w-full max-lg:max-w-[752px] max-lg:px-4 bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-4 z-10 flex flex-col gap-2 bg-bg pt-1"
           >
             <div className="bg-card border border-border shadow-raised rounded-2xl p-2">
               <div className="flex items-end gap-2">
