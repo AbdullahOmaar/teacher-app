@@ -27,10 +27,10 @@ const publicProfile = {
   ],
   articles: [],
   books: [
-    { id: 'b-1', title: 'كتاب التمارين', description: 'وصف الكتاب.', externalUrl: 'https://example.com/book' },
+    { id: 'b-1', title: 'كتاب التمارين', description: 'وصف الكتاب.', externalUrl: 'https://example.com/book', lessons: [] },
   ],
   courses: [
-    { id: 'c-1', title: 'كورس الجبر', description: 'وصف الكورس.', externalUrl: 'https://example.com/course' },
+    { id: 'c-1', title: 'كورس الجبر', description: 'وصف الكورس.', externalUrl: 'https://example.com/course', lessons: [] },
   ],
   playlists: [],
   ratingsCount: 2,

@@ -14,6 +14,7 @@ import {
   upsertMyProfile,
   validateBookPdfFile,
   validateContentInput,
+  validateLessonInput,
 } from './api'
 
 // اختبارات وحدة لمساعدات الصفحة الشخصية النقية (0074 — 3A-929):
@@ -147,6 +148,107 @@ describe('validateContentInput', () => {
         body: 'نص',
         externalUrl: null,
       }),
+    ).toBe(t('profile.errTitleRequired'))
+  })
+})
+
+describe('validateLessonInput — دروس الكورسات والقوائم (0113)', () => {
+  const base = {
+    courseId: 'c1',
+    title: 'الدرس الأول',
+    durationLabel: null,
+    isPublished: true,
+    sortOrder: 0,
+  }
+
+  it('فيديو يوتيوب سليم يُقبل تحت كورس أو قائمة', () => {
+    const input = {
+      ...base,
+      lessonKind: 'video' as const,
+      externalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      body: null,
+    }
+    expect(validateLessonInput(input, 'course')).toBeNull()
+    expect(validateLessonInput(input, 'playlist')).toBeNull()
+  })
+
+  it('فيديو برابط غير يوتيوب أو رابط قائمة يُرفض', () => {
+    expect(
+      validateLessonInput(
+        { ...base, lessonKind: 'video', externalUrl: 'https://vimeo.com/123456', body: null },
+        'course',
+      ),
+    ).toBe(t('profile.errLessonVideoInvalid'))
+    expect(
+      validateLessonInput(
+        {
+          ...base,
+          lessonKind: 'video',
+          externalUrl: 'https://youtube.com/playlist?list=PL1234567890',
+          body: null,
+        },
+        'course',
+      ),
+    ).toBe(t('profile.errLessonVideoInvalid'))
+    expect(
+      validateLessonInput(
+        { ...base, lessonKind: 'video', externalUrl: null, body: null },
+        'course',
+      ),
+    ).toBe(t('profile.errLessonVideoInvalid'))
+  })
+
+  it('قائمة التشغيل ترفض أي نوع غير الفيديو', () => {
+    expect(
+      validateLessonInput(
+        { ...base, lessonKind: 'pdf', externalUrl: 'https://example.com/a.pdf', body: null },
+        'playlist',
+      ),
+    ).toBe(t('profile.errLessonKindForPlaylist'))
+    expect(
+      validateLessonInput(
+        { ...base, lessonKind: 'article', externalUrl: null, body: 'نص' },
+        'playlist',
+      ),
+    ).toBe(t('profile.errLessonKindForPlaylist'))
+  })
+
+  it('الـPDF يحتاج رابطاً خارجياً صالحاً', () => {
+    expect(
+      validateLessonInput(
+        { ...base, lessonKind: 'pdf', externalUrl: 'ftp://x.com/a.pdf', body: null },
+        'course',
+      ),
+    ).toBe(t('profile.errUrlInvalid'))
+    expect(
+      validateLessonInput(
+        { ...base, lessonKind: 'pdf', externalUrl: 'https://example.com/a.pdf', body: null },
+        'course',
+      ),
+    ).toBeNull()
+  })
+
+  it('المقال يحتاج نصاً', () => {
+    expect(
+      validateLessonInput(
+        { ...base, lessonKind: 'article', externalUrl: null, body: '  ' },
+        'course',
+      ),
+    ).toBe(t('profile.errBodyRequired'))
+    expect(
+      validateLessonInput(
+        { ...base, lessonKind: 'article', externalUrl: null, body: 'نص الدرس' },
+        'course',
+      ),
+    ).toBeNull()
+  })
+
+  it('العنوان الفارغ مرفوض قبل أي فحص آخر', () => {
+    expect(
+      validateLessonInput(
+        { ...base, title: ' ', lessonKind: 'pdf', externalUrl: null, body: null },
+        'playlist',
+      ),
     ).toBe(t('profile.errTitleRequired'))
   })
 })
@@ -294,6 +396,89 @@ describe('parsePublicProfile', () => {
     expect(parsePublicProfile({ found: true, teacher: { slug: 'x' } })).toEqual({
       found: false,
     })
+  })
+
+  it('دروس الكورس المنشورة تُرسم بترتيبها والفاسد يُسقَط (0113)', () => {
+    const payload = {
+      ...VALID_PAYLOAD,
+      courses: [
+        {
+          id: 'c1',
+          title: 'كورس الجبر',
+          description: null,
+          external_url: 'https://youtube.com/playlist?list=PL1234567890',
+          lessons: [
+            {
+              id: 'l1',
+              title: 'مقدمة',
+              lesson_kind: 'video',
+              external_url: 'https://youtu.be/dQw4w9WgXcQ',
+              body: null,
+              duration_label: '10:00',
+            },
+            {
+              id: 'l2',
+              title: 'ملخص مكتوب',
+              lesson_kind: 'article',
+              external_url: null,
+              body: 'نص الملخص',
+              duration_label: null,
+            },
+            // فاسدة: فيديو بلا رابط
+            {
+              id: 'l3',
+              title: 'درس ناقص',
+              lesson_kind: 'video',
+              external_url: null,
+              body: null,
+              duration_label: null,
+            },
+            // فاسدة: نوع مجهول
+            {
+              id: 'l4',
+              title: 'درس غريب',
+              lesson_kind: 'quiz',
+              external_url: 'https://example.com/x',
+              body: null,
+              duration_label: null,
+            },
+            // فاسدة: بلا عنوان
+            {
+              id: 'l5',
+              title: '',
+              lesson_kind: 'pdf',
+              external_url: 'https://example.com/a.pdf',
+              body: null,
+              duration_label: null,
+            },
+          ],
+        },
+      ],
+    }
+    const out = parsePublicProfile(payload)
+    expect(out.found).toBe(true)
+    if (!out.found) return
+    expect(out.courses).toHaveLength(1)
+    const lessons = out.courses[0]?.lessons ?? []
+    expect(lessons.map((l) => l.id)).toEqual(['l1', 'l2'])
+    expect(lessons[0]).toEqual({
+      id: 'l1',
+      title: 'مقدمة',
+      kind: 'video',
+      externalUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      body: null,
+      durationLabel: '10:00',
+    })
+    expect(lessons[1]?.kind).toBe('article')
+    expect(lessons[1]?.body).toBe('نص الملخص')
+  })
+
+  it('الكتب بلا دروس دائماً (lessons: []) وحمولة بلا حقل دروس = [] (0113)', () => {
+    const out = parsePublicProfile(VALID_PAYLOAD)
+    expect(out.found).toBe(true)
+    if (!out.found) return
+    expect(out.books[0]?.lessons).toEqual([])
+    expect(out.playlists[0]?.lessons).toEqual([])
   })
 
   it('تقييم بنوع مراجع مجهول يُقرأ كطالب ولا يرمي', () => {    const payload = {
