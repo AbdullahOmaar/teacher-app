@@ -1,5 +1,6 @@
 import { Check, Crown, Lock } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { FEATURE_LIST } from '../../lib/features/registry'
 import { parseFeatureStates } from '../../lib/features/states'
@@ -37,7 +38,23 @@ export function SubscriptionCard() {
 
   if (!isOwner) return null
   const sub = subQ.data
-  if (!sub) return null
+  if (!sub) {
+    // حالة التحميل الموحدة (بند المالك 28): البطاقة كانت ترجع null
+    // أثناء التحميل فتومض الصفحة بلا أي حالة — دلوقتي دوفي الموحد.
+    // الخطأ/غياب البيانات بيضل null زي النهاردة (سلوك بلا تغيير).
+    if (subQ.isPending) {
+      return (
+        <Card>
+          <div className="flex items-center gap-2 mb-1">
+            <Crown size={20} className="text-primary" />
+            <span className="type-section">{t('settings.planCardTitle')}</span>
+          </div>
+          <LoadingState />
+        </Card>
+      )
+    }
+    return null
+  }
   const usage = usageQ.data ?? null
   // حالات الفيتشرز المحسومة (0100): تُقرأ من نفس حمولة الاستحقاقات
   // المجلوبة أعلاه (لا نداء إضافي) — قسم المزايا لا يُرسم إلا عندما

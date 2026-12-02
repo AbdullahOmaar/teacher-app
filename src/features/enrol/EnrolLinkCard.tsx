@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CalendarCheck2, Check, Copy, Link2, MessageCircle, RefreshCw } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
 import { Button } from '../../components/ui/Button'
 import { FormError } from '../../components/ui/form'
 import { useToast } from '../../components/ui/toast'
@@ -117,7 +118,7 @@ export function EnrolLinkCard() {
       {error && <FormError message={error} />}
 
       {linkQ.isPending ? (
-        <p className="text-muted text-[13.5px]">{t('enrol.cardLoadingLink')}</p>
+        <LoadingState label={t('enrol.cardLoadingLink')} />
       ) : !link ? (
         <>
           <p className="text-muted text-[13.5px]">{t('enrol.cardNoLink')}</p>

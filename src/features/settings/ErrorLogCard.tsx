@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bug, TriangleAlert } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
 import { Button } from '../../components/ui/Button'
 import { useToast } from '../../components/ui/toast'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
@@ -90,7 +91,7 @@ export function ErrorLogCard() {
       <p className="text-muted text-[13.5px] leading-[1.8] mt-0 mb-3">{t('errorLog.intro')}</p>
 
       {errorsQ.isPending ? (
-        <p className="text-muted text-[13.5px] mt-0 mb-3">…</p>
+        <LoadingState />
       ) : errorsQ.error ? (
         <p className="text-muted text-[13.5px] leading-[1.8] mt-0 mb-3">
           {t('errorLog.notActiveYet')}
