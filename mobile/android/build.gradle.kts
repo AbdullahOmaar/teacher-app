@@ -36,6 +36,13 @@ subprojects {
     if (name == "file_picker" &&
         !pluginManager.hasPlugin("org.jetbrains.kotlin.android")) {
         pluginManager.apply("org.jetbrains.kotlin.android")
+        // نفس الفرع المعطّل في ملف الحزمة كان يضبط أيضًا ‏jvmTarget = 17‎
+        // عبر ‏kotlinOptions‎ — بدونه يأخذ ‏KGP‎ هدف الـ‏JDK‎ الجاري (25)
+        // فيتعارض مع ‏compileOptions‎ ‏(17)‎ في وحدة ‏file_picker‎ نفسها.
+        extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidExtension> {
+            compilerOptions.jvmTarget.set(
+                org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
 }
 
