@@ -36,6 +36,7 @@ import { AttendanceSyncBridge } from '../../features/attendance/SyncBridge'
 import { AdminBarButton } from '../../features/platform-admin/AdminBarButton'
 import { OfflineStrip } from './OfflineStrip'
 import { SideNav } from './SideNav'
+import { TeacherAvatar } from './TeacherAvatar'
 import { InstallButton } from '../InstallButton'
 import { LoadingState } from '../ui/states'
 import { t } from '../../i18n'
@@ -252,13 +253,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0"
                 aria-label={t('shell.profile')}
               >
-                <span className="w-9 h-9 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center overflow-hidden">
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    avatarLetter
-                  )}
-                </span>
+                <TeacherAvatar
+                  avatarUrl={avatarUrl}
+                  avatarLetter={avatarLetter}
+                  className="w-9 h-9 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center overflow-hidden"
+                />
               </button>
             </>
           )}

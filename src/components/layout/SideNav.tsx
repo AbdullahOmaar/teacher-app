@@ -4,6 +4,7 @@ import { useTheme } from '../../hooks/useTheme'
 import { prefetchRoute } from '../../lib/routePrefetch'
 import { useFeedbackUnreadCount } from '../../features/feedback/hooks'
 import { Logo } from '../brand/Logo'
+import { TeacherAvatar } from './TeacherAvatar'
 import { t } from '../../i18n'
 import {
   SIDE_NAV_MAIN,
@@ -131,13 +132,11 @@ export function SideNav({
         onPointerDown={() => prefetchRoute('/settings')}
         className="mx-3 mt-3 min-h-[56px] px-3 rounded-xl flex items-center gap-3 bg-soft/60 hover:bg-soft border-0 cursor-pointer text-start shrink-0"
       >
-        <span className="w-10 h-10 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center overflow-hidden shrink-0">
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
-          ) : (
-            avatarLetter
-          )}
-        </span>
+        <TeacherAvatar
+          avatarUrl={avatarUrl}
+          avatarLetter={avatarLetter}
+          className="w-10 h-10 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center overflow-hidden shrink-0"
+        />
         <span className="flex-1 min-w-0">
           <span className="block font-bold text-[15px] truncate">
             {displayName ?? t('shell.appName')}

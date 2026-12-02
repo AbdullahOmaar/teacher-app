@@ -122,6 +122,20 @@ describe('AppShell — أفاتار غير آمن (MR-D52)', () => {
   })
 })
 
+describe('AppShell — أفاتار برابط ميت يسقط على حرف الاسم (MR-D79)', () => {
+  it('رابط سليم الشكل لكنه 404: فشل التحميل يعرض حرف الاسم بدل الصورة المكسورة', () => {
+    h.avatarUrl = 'https://cdn.example.com/dead.png'
+    renderShell()
+
+    const avatar = screen.getByRole('button', { name: 'الملف الشخصي' })
+    const img = avatar.querySelector('img')
+    expect(img).not.toBeNull()
+    fireEvent.error(img as HTMLImageElement)
+    expect(avatar.querySelector('img')).toBeNull()
+    expect(within(avatar).getByText('م')).toBeInTheDocument()
+  })
+})
+
 describe('AppShell — شارة الجرس تعدّ عناصر التنبيهات (MR-D46)', () => {
   const alert = (kind: AppAlert['kind'], silent = false): AppAlert => ({
     kind,
