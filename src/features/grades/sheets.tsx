@@ -25,12 +25,14 @@ import {
   OPTION_LETTERS,
   QUESTION_TYPES,
   fmtScore,
+  maxBelowRecordedScoreError,
   todayStr,
   validateAssessmentFields,
   validateQuestionInput,
 } from './api'
 import {
   useAddQuestion,
+  useAssessmentScores,
   useCreateAssessment,
   useDeleteAssessment,
   useDeleteQuestion,
@@ -82,15 +84,28 @@ export function AssessmentFormSheet({
   // parseFloat لها NaN فيُعطَّل الحفظ برسالة خطأ مضللة.
   const max = parseFloat(normalizeArabicNumberText(maxScore))
   const pass = parseFloat(normalizeArabicNumberText(passScore))
+  // درجات التقييم المحفوظة (MR-D81): عند التعديل فقط — أعلى درجة
+  // محفوظة أرضية لا تنزل النهائية تحتها. أثناء التحميل تبقى null
+  // فلا تعطيل مؤقتاً، وطبقة الـ API ترفض الخفض على أي حال.
+  const scoresQ = useAssessmentScores(initial ? teacherId : undefined, initial?.id)
+  const topScore = useMemo(() => {
+    if (!initial || !scoresQ.data || scoresQ.data.length === 0) return null
+    return scoresQ.data.reduce((m, s) => Math.max(m, Number(s.score) || 0), 0)
+  }, [initial, scoresQ.data])
   // التحقق مصدره الوحيد validateAssessmentFields (MR-D24): قيم غير
   // صالحة (سالبة/صفر/ضخمة/نجاح فوق النهائية) كانت تعطل زر الحفظ بصمت
   // بلا أي سبب ظاهر — كل حقل يعرض خطأه الخاص تحت خانته.
   const { maxError, passError } = validateAssessmentFields({ max_score: max, pass_score: pass })
+  // خفض النهائية تحت أعلى درجة محفوظة (MR-D81): خطأ حقل النهائية
+  // نفسه ويمنع الحفظ — منع صارم بنمط passAboveMax (3A-928).
+  const belowMaxError = maxBelowRecordedScoreError(max, topScore)
+  const maxFieldError = maxError ?? belowMaxError
   const valid =
     title.trim().length > 0 &&
     Boolean(groupId) &&
     Boolean(date) &&
     maxError === null &&
+    belowMaxError === null &&
     passError === null
 
   return (
@@ -167,7 +182,7 @@ export function AssessmentFormSheet({
           />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t('grades.formMaxLabel')} error={maxError ?? undefined}>
+          <Field label={t('grades.formMaxLabel')} error={maxFieldError ?? undefined}>
             <TextInput
               type="number"
               min="0"
