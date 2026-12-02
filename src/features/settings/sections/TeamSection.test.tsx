@@ -67,6 +67,8 @@ function renderTeam(overrides: Record<string, unknown> = {}) {
         handleEmailInvite={vi.fn()}
         invite={stubMutation(vi.fn())}
         inviteResolving={false}
+        addMethod="handle"
+        setAddMethod={vi.fn()}
         inviteByEmail={stubMutation(vi.fn())}
         cancelInvite={stubMutation(cancelMutate)}
         removeMember={stubMutation(removeMutate)}
@@ -206,5 +208,28 @@ describe('TeamSection — حدّ الفريق والإيقاف/التفعيل (T
       'm-1',
       expect.objectContaining({ onError: expect.any(Function) }),
     )
+  })
+})
+
+describe('TeamSection — طريقة الإضافة: يوزرنيم أو تليفون (بند المالك 24)', () => {
+  it('الوضع الافتراضي يوزرنيم: التسمية والعنصر النائب بتوع اليوزرنيم', () => {
+    renderTeam()
+    expect(screen.getByText(t('settings.assistantIdLabel'))).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(t('settings.assistantHandlePlaceholder'))).toBeInTheDocument()
+  })
+
+  it('وضع التليفون: التسمية والعنصر النائب ونوع الإدخال tel', () => {
+    renderTeam({ addMethod: 'phone' })
+    expect(screen.getByText(t('settings.assistantPhoneLabel'))).toBeInTheDocument()
+    const input = screen.getByPlaceholderText(t('settings.assistantPhonePlaceholder'))
+    expect(input).toBeInTheDocument()
+    expect(input).toHaveAttribute('type', 'tel')
+  })
+
+  it('الضغط على تبويب التليفون بينادي setAddMethod بـ phone', () => {
+    const setAddMethod = vi.fn()
+    renderTeam({ setAddMethod })
+    fireEvent.click(screen.getByRole('tab', { name: t('settings.addMethodPhone') }))
+    expect(setAddMethod).toHaveBeenCalledWith('phone')
   })
 })

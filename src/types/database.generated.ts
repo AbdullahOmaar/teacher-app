@@ -3717,6 +3717,12 @@ export type Database = {
           }
           Returns: Json
         }
+      find_account_by_phone: {
+          Args: {
+            p_phone: string
+          }
+          Returns: Json
+        }
       generate_group_sessions: {
           Args: {
             p_teacher_id: string

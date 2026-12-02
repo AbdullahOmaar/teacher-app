@@ -7182,6 +7182,125 @@ def main():
             check("0111 the public page RPC never returns token fields",
                   "token_plain" not in str(b) and "token_hash" not in str(b),
                   f"got {s} {str(b)[:160]}")
+
+        # ---------- ACCOUNT BY PHONE (0109 — بند مالك 2026-12-01) ----------
+        # إضافة العضو للفريق بقت بثلاث طرق: بريد/يوزرنيم (0104)/
+        # تليفون (0109). ‏find_account_by_phone مرآة 0104 بالعقد
+        # نفسه — الحلّ داخلي والـUUID لا يظهر في أي واجهة.
+        # نفس نمط 0104: غياب الدالة أو بقاء تنفيذ anon ⇒ تخطٍّ.
+        # القسم قراءة فقط: بيحلّ تليفون مدرس الديمو نفسه ورقماً وهمياً.
+        print("ACCOUNT BY PHONE (0109):")
+        fn0109 = sql(ref, "select to_regprocedure("
+                          "'public.find_account_by_phone(text)') as f")
+        if not fn0109 or not fn0109[0].get("f"):
+            print("  SKIP 0109 live section — find_account_by_phone is "
+                  "absent on this database (migration not applied yet)")
+        else:
+            priv0109 = sql(ref, "select has_function_privilege('anon', "
+                                 "'public.find_account_by_phone(text)', "
+                                 "'EXECUTE') as anon_exec")
+            prow = sql(ref, "select phone from teachers "
+                            f"where id = '{demo_teacher}'")
+            demo_phone = prow[0]["phone"] if prow else None
+            if not priv0109 or priv0109[0].get("anon_exec"):
+                print("  SKIP 0109 live section — migration 0109 is written "
+                      "but NOT applied (phase-freeze rule: application "
+                      "deferred to the Phase-2 freeze + QA gate)")
+            elif not demo_phone:
+                print("  SKIP 0109 live section — the demo teacher has "
+                      "no phone on file to resolve")
+            else:
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/find_account_by_phone",
+                            body={"p_phone": demo_phone})
+                check("0109 anon cannot call find_account_by_phone",
+                      s in (401, 403, 404) and demo_teacher not in str(b),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/find_account_by_phone",
+                            jwt=demo_jwt,
+                            body={"p_phone": demo_phone})
+                check("0109 authenticated resolves a known phone to "
+                      "its account",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("found") is True
+                      and b.get("account_id") == demo_teacher,
+                      f"got {s} {str(b)[:160]}")
+                intl0109 = "+20" + demo_phone.lstrip("0")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/find_account_by_phone",
+                            jwt=demo_jwt,
+                            body={"p_phone": intl0109})
+                check("0109 international-format input resolves the same",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("found") is True
+                      and b.get("account_id") == demo_teacher,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/find_account_by_phone",
+                            jwt=demo_jwt,
+                            body={"p_phone": "01000000000"})
+                check("0109 unknown phone returns found=false, no error",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("found") is False,
+                      f"got {s} {str(b)[:160]}")
+                # رقم مخزّن دولي (CR 7328130508 — العيب (أ)): مدرّس
+                # رقمه مخزّن بصيغة دولية لازم يتلاقى بإدخال وطني،
+                # وحسابان بنفس الرقم بصيغتين مختلفتين = found:false
+                # (لا اختيار صامت). صفوف مؤقتة تُمسح في finally
+                # الخاص بالمقطع — بلا أثر على خط الأساس.
+                intl_uid = dup_uid = None
+                try:
+                    intl_uid = create_user_sql(
+                        ref, "authz-0109-intl@teacher-app.test", pw_other)
+                    sql(ref, "insert into teachers (owner_user_id, "
+                             "display_name, phone) values "
+                             f"('{intl_uid}', 'authz 0109 intl', "
+                             "'+201111111111')")
+                    s, b = rest(url, anon, "POST",
+                                "/rest/v1/rpc/find_account_by_phone",
+                                jwt=demo_jwt,
+                                body={"p_phone": "01111111111"})
+                    check("0109 stored international number resolves "
+                          "by national input",
+                          s == 200 and isinstance(b, dict)
+                          and b.get("found") is True
+                          and b.get("account_id") == intl_uid,
+                          f"got {s} {str(b)[:160]}")
+                    dup_uid = create_user_sql(
+                        ref, "authz-0109-dup@teacher-app.test", pw_other)
+                    sql(ref, "insert into teachers (owner_user_id, "
+                             "display_name, phone) values "
+                             f"('{dup_uid}', 'authz 0109 dup', "
+                             "'01111111111')")
+                    s, b = rest(url, anon, "POST",
+                                "/rest/v1/rpc/find_account_by_phone",
+                                jwt=demo_jwt,
+                                body={"p_phone": "01111111111"})
+                    check("0109 same number in two formats returns "
+                          "found=false",
+                          s == 200 and isinstance(b, dict)
+                          and b.get("found") is False,
+                          f"got {s} {str(b)[:160]}")
+                finally:
+                    for u in (intl_uid, dup_uid):
+                        if u:
+                            sql(ref, "delete from teachers where "
+                                     f"owner_user_id = '{u}'")
+                            sql(ref, "delete from auth.users where "
+                                     f"id = '{u}'")
+                meta0109 = sql(ref, "select p.prosecdef as d, "
+                                    "has_function_privilege('authenticated', "
+                                    "'public.find_account_by_phone(text)', "
+                                    "'EXECUTE') as auth_exec "
+                                    "from pg_proc p where p.proname = "
+                                    "'find_account_by_phone' and "
+                                    "p.pronamespace = 'public'::regnamespace")
+                check("0109 function is SECURITY DEFINER and "
+                      "authenticated keeps EXECUTE",
+                      meta0109 and meta0109[0].get("d") in (True, 1)
+                      and meta0109[0].get("auth_exec") in (True, 1),
+                      f"got {meta0109}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]

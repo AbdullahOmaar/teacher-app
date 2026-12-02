@@ -10,7 +10,10 @@ import {
   INVITE_EMAIL_RE,
   PERMISSION_LABELS,
   findAccountByHandle,
+  findAccountByPhone,
+  isValidEgPhone,
   normalizeInviteEmail,
+  type FoundAccount,
 } from '../../auth/api'
 import { isValidHandle, normalizeHandleInput } from '../../../lib/handle'
 import {
@@ -65,6 +68,8 @@ export function TeamPage() {
   const [emailPerms, setEmailPerms] = useState<Record<string, boolean>>({ ...ASSISTANT_DEFAULT_PERMISSIONS })
   const [inviteMsg, setInviteMsg] = useState<string | null>(null)
   const [resolvingHandle, setResolvingHandle] = useState(false)
+  /** طريقة إضافة العضو الموجود (بند المالك 24): يوزرنيم أو تليفون */
+  const [addMethod, setAddMethod] = useState<'handle' | 'phone'>('handle')
   const [emailInviteMsg, setEmailInviteMsg] = useState<string | null>(null)
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null)
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null)
@@ -97,20 +102,39 @@ export function TeamPage() {
       return
     }
     const typed = assistantId.trim()
-    const handle = normalizeHandleInput(typed.startsWith('@') ? typed.slice(1) : typed)
-    if (!isValidHandle(handle)) {
-      setInviteMsg(t('settings.inviteInvalidId'))
-      return
+    // طريقة الحلّ (بند المالك 24): يوزرنيم (0104) أو رقم تليفون
+    // (0109) — والحلّ داخلي بالكامل في الحالتين، الـUUID لا يظهر
+    // للمستخدم أبداً؛ الذيل (فحص النفس + الدعوة) مشترك.
+    let resolve: () => Promise<FoundAccount | null>
+    let unavailableMsg: string
+    let notFoundMsg: string
+    if (addMethod === 'phone') {
+      if (!isValidEgPhone(typed)) {
+        setInviteMsg(t('settings.inviteInvalidPhone'))
+        return
+      }
+      resolve = () => findAccountByPhone(typed)
+      unavailableMsg = t('settings.invitePhoneUnavailable')
+      notFoundMsg = t('settings.invitePhoneNotFound')
+    } else {
+      const handle = normalizeHandleInput(typed.startsWith('@') ? typed.slice(1) : typed)
+      if (!isValidHandle(handle)) {
+        setInviteMsg(t('settings.inviteInvalidId'))
+        return
+      }
+      resolve = () => findAccountByHandle(handle)
+      unavailableMsg = t('settings.inviteHandleUnavailable')
+      notFoundMsg = t('settings.inviteHandleNotFound')
     }
     setResolvingHandle(true)
-    void findAccountByHandle(handle)
+    void resolve()
       .then((res) => {
         if (!res) {
-          setInviteMsg(t('settings.inviteHandleUnavailable'))
+          setInviteMsg(unavailableMsg)
           return
         }
         if (!res.found || !res.accountId) {
-          setInviteMsg(t('settings.inviteHandleNotFound'))
+          setInviteMsg(notFoundMsg)
           return
         }
         if (res.accountId === ownId) {
@@ -204,6 +228,8 @@ export function TeamPage() {
         handleEmailInvite={handleEmailInvite}
         invite={invite}
         inviteResolving={resolvingHandle}
+        addMethod={addMethod}
+        setAddMethod={setAddMethod}
         inviteByEmail={inviteByEmail}
         cancelInvite={cancelInvite}
         removeMember={removeMember}

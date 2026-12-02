@@ -3,7 +3,7 @@ import { markStaleClient } from '../../lib/staleClient'
 import { normalizeHandleInput } from '../../lib/handle'
 import { isSafeImageUrl } from '../../lib/imageUrl'
 import type { HandleAvailabilityReason } from '../../lib/handle'
-import { validateEgyptianMobile } from '../../lib/phone'
+import { toLatinDigits, validateEgyptianMobile } from '../../lib/phone'
 import { t } from '../../i18n'
 import type { Tables, TeacherMemberRow, TeacherRow, TeacherSettingsRow } from '../../types/database'
 import { logActivity } from '../activity/api'
@@ -817,6 +817,45 @@ export async function findAccountByHandle(
 ): Promise<FoundAccount | null> {
   const { data, error } = await db().rpc('find_account_by_handle', {
     p_handle: normalizeHandleInput(handle),
+  })
+  if (error) {
+    if (isMissingRpcFunction(error)) return null
+    throw error
+  }
+  return parseFindAccountByHandle(data)
+}
+
+/**
+ * تطبيع رقم تليفون مصري لصيغة وطنية (01xxxxxxxxx): أرقام عربية/
+ * مشرقية → لاتينية، حذف غير الأرقام، شيل بادئة 0020/20، وإرجاع
+ * الصفر الأول. مرآة تطبيع مهاجرة 0109 الخادمي — التحقق من الشكل
+ * هنا ودود، والحلّ نفسه خادمي دائماً.
+ */
+export function normalizeEgPhoneInput(raw: string): string {
+  let d = toLatinDigits(raw ?? '')
+  d = d.replace(/\D/g, '')
+  if (d.startsWith('0020')) d = d.slice(4)
+  else if (d.startsWith('20') && d.length === 12) d = d.slice(2)
+  if (d.length === 10 && d.startsWith('1')) d = `0${d}`
+  return d
+}
+
+/** رقم موبايل مصري صحيح الشكل بعد التطبيع (01[0125] + 8 أرقام) */
+export function isValidEgPhone(raw: string): boolean {
+  return /^01[0125]\d{8}$/.test(normalizeEgPhoneInput(raw))
+}
+
+/**
+ * حلّ حساب برقم التليفون (0109 — بند المالك 24): نفس عقد 0104
+ * بالضبط ({found, account_id, display_name, handle} — يُعاد استخدام
+ * محلّلها)، والحلّ داخلي: الـUUID لا يصل لأي واجهة أبداً.
+ * غياب الدالة (قبل تطبيق 0109) يرجع null = حالة «لسه مش مفعّلة».
+ */
+export async function findAccountByPhone(
+  phone: string,
+): Promise<FoundAccount | null> {
+  const { data, error } = await db().rpc('find_account_by_phone', {
+    p_phone: normalizeEgPhoneInput(phone),
   })
   if (error) {
     if (isMissingRpcFunction(error)) return null
