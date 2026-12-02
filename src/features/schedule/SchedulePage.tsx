@@ -1,5 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { t } from '../../i18n'
@@ -42,15 +42,18 @@ import {
 } from './hooks'
 import { ExtraSessionSheet, HolidaySheet, KindBadge, SessionDetailSheet } from './sheets'
 
-type ViewMode = 'week' | 'month'
+type ViewMode = 'day' | 'week' | 'month'
 
 /**
  * الجدول والتقويم (المواصفات §3.8 + خطوة الجدول):
- * مبدّل (أسبوعي/شهري/+ حصة إضافية)، عرض أسبوعي وتقويم شهري بالحصص الحقيقية
- * من جدول sessions بعد توليدها من جداول المجموعات عبر دالة المخطط،
- * تمييز بصري للملغاة/الإضافية/المنقولة وأيام الإجازات، تنقّل بين الأسابيع
- * والشهور، والنقر على حصة يفتح تفاصيلها وإجراءاتها (نقل/إلغاء/حضور)،
- * وقسم لإدارة الإجازات (إضافة نطاق/يوم — حذف يعيد حصص اليوم).
+ * مبدّل ثلاثي (يومي/أسبوعي/شهري — الافتراضي أسبوعي)، عرض يومي (قرار مدير
+ * #300 — تصميم بند ④ المعتمد: تنقّل باليوم + شريط أيام الأسبوع + كروت
+ * أغنى بمدى زمني كامل وفاصل «الآن») وعرض أسبوعي وتقويم شهري بالحصص
+ * الحقيقية من جدول sessions بعد توليدها من جداول المجموعات عبر دالة
+ * المخطط، تمييز بصري للملغاة/الإضافية/المنقولة وأيام الإجازات، تنقّل بين
+ * الأيام والأسابيع والشهور، والنقر على حصة يفتح تفاصيلها وإجراءاتها
+ * (نقل/إلغاء/حضور)، وقسم لإدارة الإجازات (إضافة نطاق/يوم — حذف يعيد
+ * حصص اليوم). بلا أي استعلامات جديدة للعرض اليومي: نفس حصص المدى.
  */
 export function SchedulePage() {
   const teacher = useCurrentTeacher()
@@ -59,6 +62,7 @@ export function SchedulePage() {
 
   const today = todayStr()
   const [view, setView] = useState<ViewMode>('week')
+  const [dayAnchor, setDayAnchor] = useState(today)
   const [weekAnchor, setWeekAnchor] = useState(today)
   const [monthCursor, setMonthCursor] = useState(() => monthStartStr(today))
   const [selectedDay, setSelectedDay] = useState(today)
@@ -79,8 +83,10 @@ export function SchedulePage() {
     () =>
       view === 'week'
         ? { from: weekStart, to: addDaysStr(weekStart, 6) }
-        : { from: monthGridStart, to: monthGridEnd },
-    [view, weekStart, monthGridStart, monthGridEnd],
+        : view === 'day'
+          ? { from: dayAnchor, to: dayAnchor }
+          : { from: monthGridStart, to: monthGridEnd },
+    [view, weekStart, monthGridStart, monthGridEnd, dayAnchor],
   )
 
   // شهور التوليد: النافذة الافتراضية (ماضٍ/حالي/قادم) + شهور مدى العرض —
@@ -136,6 +142,19 @@ export function SchedulePage() {
     toast(t('schedule.refreshedToast'))
   }
 
+  // إلغاء/استرجاع سريع من الكارت نفسه (العرض اليومي وقسم اليوم في الشهري)
+  const quickToggle = async (s: SessionWithGroup) => {
+    try {
+      await statusMut.mutateAsync({
+        sessionId: s.id,
+        status: s.status === 'cancelled' ? 'scheduled' : 'cancelled',
+      })
+      toast(s.status === 'cancelled' ? t('schedule.sessionRestoredToast') : t('schedule.sessionCancelledToast'))
+    } catch {
+      toast(t('schedule.genericError'))
+    }
+  }
+
   const originLabelFor = (s: SessionWithGroup): string | null => {
     if (!s.origin_session_id) return null
     const origin = sessions.find((x) => x.id === s.origin_session_id)
@@ -158,6 +177,7 @@ export function SchedulePage() {
         <div className="flex w-full bg-soft rounded-full p-1">
           {(
             [
+              { key: 'day', label: t('schedule.viewDay') },
               { key: 'week', label: t('schedule.viewWeek') },
               { key: 'month', label: t('schedule.viewMonth') },
             ] as { key: ViewMode; label: string }[]
@@ -205,7 +225,23 @@ export function SchedulePage() {
         </Card>
       ) : (
         <>
-          {view === 'week' ? (
+          {view === 'day' ? (
+            <DayView
+              dayAnchor={dayAnchor}
+              today={today}
+              daySessions={sessionsByDate.get(dayAnchor) ?? []}
+              holiday={holidayByDate.get(dayAnchor)}
+              holidayByDate={holidayByDate}
+              onPrevDay={() => setDayAnchor(addDaysStr(dayAnchor, -1))}
+              onNextDay={() => setDayAnchor(addDaysStr(dayAnchor, 1))}
+              onToday={() => setDayAnchor(today)}
+              onSelectDay={setDayAnchor}
+              onPick={(s) => setSelectedSession(s)}
+              onQuickToggle={quickToggle}
+              quickBusy={statusMut.isPending}
+              onAddExtra={() => setExtraOpen(true)}
+            />
+          ) : view === 'week' ? (
             <WeekView
               weekStart={weekStart}
               today={today}
@@ -249,17 +285,7 @@ export function SchedulePage() {
               }}
               holidayBusy={deleteHolidayMut.isPending}
               onPick={(s) => setSelectedSession(s)}
-              onQuickToggle={async (s) => {
-                try {
-                  await statusMut.mutateAsync({
-                    sessionId: s.id,
-                    status: s.status === 'cancelled' ? 'scheduled' : 'cancelled',
-                  })
-                  toast(s.status === 'cancelled' ? t('schedule.sessionRestoredToast') : t('schedule.sessionCancelledToast'))
-                } catch {
-                  toast(t('schedule.genericError'))
-                }
-              }}
+              onQuickToggle={quickToggle}
               quickBusy={statusMut.isPending}
             />
           )}
@@ -375,35 +401,15 @@ function WeekView({
     <div>
       {/* مدى الأسبوع طويل («15 نوفمبر – 21 نوفمبر 2026»): صف كامل على
           الموبايل والزرّان نصفان تحته بدل انضغاطه بينهما على سطرين */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <button
-          onClick={onPrev}
-          className="flex-1 min-[480px]:flex-none inline-flex items-center justify-center gap-1 text-[13.5px] font-bold text-primary bg-soft border-0 rounded-full px-3 min-h-[48px] cursor-pointer whitespace-nowrap"
-        >
-          <ChevronRight size={16} />
-          {t('schedule.prevWeek')}
-        </button>
-        <div className="order-first w-full min-[480px]:order-none min-[480px]:w-auto font-extrabold text-[15px] text-center">
-          {formatDayMonth(dates[0])} – {formatDayMonth(dates[6])}{' '}
-          {parseDate(dates[6]).getFullYear()}
-        </div>
-        <button
-          onClick={onNext}
-          className="flex-1 min-[480px]:flex-none inline-flex items-center justify-center gap-1 text-[13.5px] font-bold text-primary bg-soft border-0 rounded-full px-3 min-h-[48px] cursor-pointer whitespace-nowrap"
-        >
-          {t('schedule.nextWeek')}
-          <ChevronLeft size={16} />
-        </button>
-      </div>
+      <NavHeader
+        title={`${formatDayMonth(dates[0])} – ${formatDayMonth(dates[6])} ${parseDate(dates[6]).getFullYear()}`}
+        prevLabel={t('schedule.prevWeek')}
+        nextLabel={t('schedule.nextWeek')}
+        onPrev={onPrev}
+        onNext={onNext}
+      />
       {!isCurrentWeek && (
-        <div className="text-center mb-3">
-          <button
-            onClick={onToday}
-            className="inline-flex items-center text-[13.5px] font-bold text-primary bg-transparent border border-primary/40 rounded-full px-3 min-h-[48px] cursor-pointer"
-          >
-            {t('schedule.backToThisWeek')}
-          </button>
-        </div>
+        <BackToTodayButton label={t('schedule.backToThisWeek')} onClick={onToday} />
       )}
 
       {/* لوحة الأسبوع عند الديسكتوب (3A-930): الأيام السبعة أعمدة
@@ -497,39 +503,20 @@ function MonthView({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <button
-          onClick={onPrevMonth}
-          className="flex-1 min-[480px]:flex-none inline-flex items-center justify-center gap-1 text-[13.5px] font-bold text-primary bg-soft border-0 rounded-full px-3 min-h-[48px] cursor-pointer whitespace-nowrap"
-        >
-          <ChevronRight size={16} />
-          {t('schedule.prevMonth')}
-        </button>
-        <div className="order-first w-full text-center min-[480px]:order-none min-[480px]:w-auto font-extrabold text-[15px]">
-          {MONTH_NAMES[cursorDate.getMonth()]} {cursorDate.getFullYear()}
-        </div>
-        <button
-          onClick={onNextMonth}
-          className="flex-1 min-[480px]:flex-none inline-flex items-center justify-center gap-1 text-[13.5px] font-bold text-primary bg-soft border-0 rounded-full px-3 min-h-[48px] cursor-pointer whitespace-nowrap"
-        >
-          {t('schedule.nextMonth')}
-          <ChevronLeft size={16} />
-        </button>
-      </div>
+      <NavHeader
+        title={`${MONTH_NAMES[cursorDate.getMonth()]} ${cursorDate.getFullYear()}`}
+        prevLabel={t('schedule.prevMonth')}
+        nextLabel={t('schedule.nextMonth')}
+        onPrev={onPrevMonth}
+        onNext={onNextMonth}
+      />
       {!isCurrentMonth && (
-        <div className="text-center mb-3">
-          <button
-            onClick={onToday}
-            className="inline-flex items-center text-[13.5px] font-bold text-primary bg-transparent border border-primary/40 rounded-full px-3 min-h-[48px] cursor-pointer"
-          >
-            {t('schedule.todayBadge')}
-          </button>
-        </div>
+        <BackToTodayButton label={t('schedule.todayBadge')} onClick={onToday} />
       )}
 
       <Card className="rise-in">
         <div className="grid grid-cols-7 gap-1 mb-1">
-          {[t('schedule.weekdaySun'), t('schedule.weekdayMon'), t('schedule.weekdayTue'), t('schedule.weekdayWed'), t('schedule.weekdayThu'), t('schedule.weekdayFri'), t('schedule.weekdaySat')].map((n) => (
+          {weekdayLabels().map((n) => (
             <div key={n} className="text-center text-[12px] font-bold text-muted py-1">
               {n}
             </div>
@@ -607,27 +594,7 @@ function MonthView({
       ) : (
         selectedSessions.map((s, i) => (
           <SessionCard key={s.id} session={s} onPick={onPick} index={i}>
-            <div className="flex gap-2 mt-2.5">
-              {s.status !== 'cancelled' && (
-                <Link to={`/attendance?session=${s.id}`} className="no-underline flex-1" onClick={(e) => e.stopPropagation()}>
-                  <Button full variant="soft" className="min-h-[48px] text-[13.5px]">
-                    {t('schedule.attendanceBtn')}
-                  </Button>
-                </Link>
-              )}
-              <Button
-                full={s.status === 'cancelled'}
-                variant={s.status === 'cancelled' ? 'primary' : 'ghost'}
-                className="min-h-[48px] text-[13.5px] flex-1"
-                disabled={quickBusy}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onQuickToggle(s)
-                }}
-              >
-                {s.status === 'cancelled' ? t('schedule.restoreBtn') : t('schedule.cancelSessionBtn')}
-              </Button>
-            </div>
+            <SessionActionButtons session={s} onQuickToggle={onQuickToggle} quickBusy={quickBusy} />
           </SessionCard>
         ))
       )}
@@ -636,7 +603,314 @@ function MonthView({
 }
 
 // ---------------------------------------------------------------------------
-// بطاقة حصة — تُستخدم في العرضين؛ الضغط يفتح التفاصيل
+// مكوّنات مشتركة بين العروض الثلاثة
+// ---------------------------------------------------------------------------
+
+/** أسماء أيام الأسبوع المختصرة (أحد → سبت) بترتيب getDay() */
+function weekdayLabels(): string[] {
+  return [
+    t('schedule.weekdaySun'),
+    t('schedule.weekdayMon'),
+    t('schedule.weekdayTue'),
+    t('schedule.weekdayWed'),
+    t('schedule.weekdayThu'),
+    t('schedule.weekdayFri'),
+    t('schedule.weekdaySat'),
+  ]
+}
+
+/** رأس تنقّل: زر سابق + عنوان كامل بعرض الصف على الموبايل + زر تالٍ */
+function NavHeader({
+  title,
+  prevLabel,
+  nextLabel,
+  onPrev,
+  onNext,
+}: {
+  title: string
+  prevLabel: string
+  nextLabel: string
+  onPrev: () => void
+  onNext: () => void
+}) {
+  const btnCls =
+    'flex-1 min-[480px]:flex-none inline-flex items-center justify-center gap-1 text-[13.5px] font-bold text-primary bg-soft border-0 rounded-full px-3 min-h-[48px] cursor-pointer whitespace-nowrap'
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <button onClick={onPrev} className={btnCls}>
+        <ChevronRight size={16} />
+        {prevLabel}
+      </button>
+      <div className="order-first w-full min-[480px]:order-none min-[480px]:w-auto font-extrabold text-[15px] text-center">
+        {title}
+      </div>
+      <button onClick={onNext} className={btnCls}>
+        {nextLabel}
+        <ChevronLeft size={16} />
+      </button>
+    </div>
+  )
+}
+
+/** زر الرجوع لليوم/الأسبوع الحالي — يظهر عند التنقّل بعيداً عنه */
+function BackToTodayButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <div className="text-center mb-3">
+      <button
+        onClick={onClick}
+        className="inline-flex items-center text-[13.5px] font-bold text-primary bg-transparent border border-primary/40 rounded-full px-3 min-h-[48px] cursor-pointer"
+      >
+        {label}
+      </button>
+    </div>
+  )
+}
+
+/** زرارا الكارت: فتح الحضور (لغير الملغاة) + إلغاء/استرجاع سريع */
+function SessionActionButtons({
+  session: s,
+  onQuickToggle,
+  quickBusy,
+}: {
+  session: SessionWithGroup
+  onQuickToggle: (s: SessionWithGroup) => void
+  quickBusy: boolean
+}) {
+  return (
+    <div className="flex gap-2 mt-2.5">
+      {s.status !== 'cancelled' && (
+        <Link
+          to={`/attendance?session=${s.id}`}
+          className="no-underline flex-1"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button full variant="soft" className="min-h-[48px] text-[13.5px]">
+            {t('schedule.attendanceBtn')}
+          </Button>
+        </Link>
+      )}
+      <Button
+        full={s.status === 'cancelled'}
+        variant={s.status === 'cancelled' ? 'primary' : 'ghost'}
+        className="min-h-[48px] text-[13.5px] flex-1"
+        disabled={quickBusy}
+        onClick={(e) => {
+          e.stopPropagation()
+          onQuickToggle(s)
+        }}
+      >
+        {s.status === 'cancelled' ? t('schedule.restoreBtn') : t('schedule.cancelSessionBtn')}
+      </Button>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// العرض اليومي (قرار مدير #300 — تصميم بند ④ المعتمد): تنقّل باليوم
+// (أسهم + عنوان اليوم كامل + زر «اليوم») + شريط أيام الأسبوع + كروت
+// أغنى (شارة النوع قصاد شارة الحالة + مدى زمني كامل + شارة المدة +
+// القاعة والملحوظة + زرارا الحضور وإلغاء/استرجاع + فاصل «الآن») +
+// يوم فاضي بحالة مصممة بدوفي وزر «+ حصة إضافية» + بانر إجازة.
+// ---------------------------------------------------------------------------
+
+/** دقائق ميعاد البدء من منتصف الليل («16:30» → 990) */
+function startMinutes(startTime: string): number {
+  const [h, m] = startTime.split(':').map(Number)
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0)
+}
+
+/** ميعاد الانتهاء «HH:MM» من ميعاد البدء + المدة بالدقائق */
+function endTimeStr(startTime: string, durationMinutes: number): string {
+  const total = startMinutes(startTime) + durationMinutes
+  const eh = Math.floor(total / 60) % 24
+  const em = total % 60
+  return `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`
+}
+
+function DayView({
+  dayAnchor,
+  today,
+  daySessions,
+  holiday,
+  holidayByDate,
+  onPrevDay,
+  onNextDay,
+  onToday,
+  onSelectDay,
+  onPick,
+  onQuickToggle,
+  quickBusy,
+  onAddExtra,
+}: {
+  dayAnchor: string
+  today: string
+  daySessions: SessionWithGroup[]
+  holiday: { id: string; name: string | null } | undefined
+  holidayByDate: Map<string, { id: string; name: string | null }>
+  onPrevDay: () => void
+  onNextDay: () => void
+  onToday: () => void
+  onSelectDay: (d: string) => void
+  onPick: (s: SessionWithGroup) => void
+  onQuickToggle: (s: SessionWithGroup) => void
+  quickBusy: boolean
+  onAddExtra: () => void
+}) {
+  const stripDates = weekDates(weekStartStr(dayAnchor))
+  const labels = weekdayLabels()
+  const isToday = dayAnchor === today
+  const now = new Date()
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  // موضع فاصل «الآن»: قبل أول حصة لم تنتهِ بعد (اليوم الحالي فقط)
+  const nowIdx = isToday
+    ? daySessions.findIndex((s) => startMinutes(s.start_time) + s.duration_minutes > nowMin)
+    : -1
+
+  return (
+    <div>
+      {/* تنقّل اليوم: سهمان + عنوان اليوم كامل بعرض الصف (نمط تنقّل الأسبوع) */}
+      <NavHeader
+        title={formatDateLabel(dayAnchor)}
+        prevLabel={t('schedule.prevDay')}
+        nextLabel={t('schedule.nextDay')}
+        onPrev={onPrevDay}
+        onNext={onNextDay}
+      />
+      {!isToday && <BackToTodayButton label={t('schedule.todayBadge')} onClick={onToday} />}
+
+      {/* شريط أيام أسبوع اليوم المعروض — الضغط على يوم ينتقل إليه */}
+      <div className="grid grid-cols-7 gap-1 mb-3">
+        {stripDates.map((date) => {
+          const d = parseDate(date)
+          const selected = date === dayAnchor
+          const cellToday = date === today
+          const cellHoliday = holidayByDate.has(date)
+          return (
+            <button
+              key={date}
+              onClick={() => onSelectDay(date)}
+              className={`min-h-[48px] rounded-xl border cursor-pointer flex flex-col items-center justify-center gap-0.5 px-0.5 py-1 ${
+                selected
+                  ? 'border-primary bg-soft'
+                  : cellToday
+                    ? 'border-primary/50 bg-card'
+                    : 'border-transparent bg-transparent hover:bg-soft'
+              }`}
+            >
+              <span className="text-[12px] font-bold text-muted">{labels[d.getDay()]}</span>
+              <span
+                className={`text-[15px] leading-none ${cellToday ? 'font-extrabold text-primary' : 'font-bold'}`}
+              >
+                {d.getDate()}
+              </span>
+              {cellHoliday && <span className="w-1.5 h-1.5 rounded-full bg-warn" />}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* بانر الإجازة */}
+      {holiday && (
+        <div className="border border-warn/50 bg-warn/10 rounded-xl px-3 py-2 mb-3 text-[13.5px]">
+          {holiday.name
+            ? t('schedule.holidayLine', { name: holiday.name })
+            : t('schedule.selectedHolidayNote')}
+        </div>
+      )}
+
+      {daySessions.length === 0 ? (
+        <Card>
+          <EmptyState
+            mascot
+            icon={CalendarDays}
+            title={holiday ? t('schedule.dayHolidayEmpty') : t('schedule.dayEmptyTitle')}
+            hint={holiday ? undefined : t('schedule.dayEmptyHint')}
+            action={{ label: t('schedule.fabExtraLabel'), onClick: onAddExtra, icon: Plus }}
+          />
+        </Card>
+      ) : (
+        <>
+          {daySessions.map((s, i) => (
+            <Fragment key={s.id}>
+              {isToday && i === nowIdx && <NowDivider />}
+              <SessionCard
+                session={s}
+                index={i}
+                onPick={onPick}
+                badges={
+                  <>
+                    {s.kind === 'extra' && (
+                      <span className="text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
+                        {t('schedule.kindExtra')}
+                      </span>
+                    )}
+                    {s.kind === 'moved' && (
+                      <span className="text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
+                        {t('schedule.kindMoved')}
+                      </span>
+                    )}
+                  </>
+                }
+                trailing={
+                  s.status === 'cancelled' ? (
+                    <span className="shrink-0 text-[12px] font-bold bg-muted/15 text-muted border border-border rounded-full px-2 py-0.5">
+                      {t('schedule.badgeCancelled')}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
+                      {t('schedule.statusScheduled')}
+                    </span>
+                  )
+                }
+                meta={
+                  <div className="flex items-center gap-2 flex-wrap mt-1">
+                    <span className="text-[13.5px] font-semibold">
+                      {t('schedule.timeRange', {
+                        from: formatTime12(s.start_time),
+                        to: formatTime12(endTimeStr(s.start_time, s.duration_minutes)),
+                      })}
+                    </span>
+                    <span className="text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
+                      {t('schedule.durationBadge', { duration: s.duration_minutes })}
+                    </span>
+                    {(s.group_room || s.note) && (
+                      <span className="text-muted text-[13.5px]">
+                        {s.group_room}
+                        {s.group_room && s.note ? ' · ' : ''}
+                        {s.note}
+                      </span>
+                    )}
+                  </div>
+                }
+              >
+                <SessionActionButtons session={s} onQuickToggle={onQuickToggle} quickBusy={quickBusy} />
+              </SessionCard>
+            </Fragment>
+          ))}
+          {isToday && nowIdx === -1 && <NowDivider />}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** فاصل «الآن» في خط اليوم الزمني */
+function NowDivider() {
+  return (
+    <div className="flex items-center gap-2 my-1" aria-hidden>
+      <span className="flex-1 border-t-2 border-primary/50" />
+      <span className="text-[12px] font-bold bg-primary text-on-primary rounded-full px-2 py-0.5">
+        {t('schedule.nowLabel')}
+      </span>
+      <span className="flex-1 border-t-2 border-primary/50" />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// بطاقة حصة — تُستخدم في العروض الثلاثة؛ الضغط يفتح التفاصيل.
+// العرض اليومي يمرّر badges/trailing/meta أغنى (قرار #300): شارة النوع
+// قصاد شارة الحالة + مدى زمني كامل وشارة المدة.
 // ---------------------------------------------------------------------------
 
 function SessionCard({
@@ -644,11 +918,20 @@ function SessionCard({
   onPick,
   children,
   index = 0,
+  badges,
+  trailing,
+  meta,
 }: {
   session: SessionWithGroup
   onPick: (s: SessionWithGroup) => void
   children?: React.ReactNode
   index?: number
+  /** شارات بديلة بجانب اسم المجموعة (الافتراضي: KindBadge بالنوع والحالة) */
+  badges?: React.ReactNode
+  /** عنصر الطرف المقابل (الافتراضي: سهم التفاصيل) */
+  trailing?: React.ReactNode
+  /** سطر بيانات بديل تحت الاسم (الافتراضي: الميعاد · المدة · القاعة · الملحوظة) */
+  meta?: React.ReactNode
 }) {
   const cancelled = s.status === 'cancelled'
   return (
@@ -661,15 +944,17 @@ function SessionCard({
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-bold text-[15px]">{s.group_name}</span>
-            <KindBadge session={s} />
+            {badges ?? <KindBadge session={s} />}
           </div>
-          <div className="text-muted text-[13.5px] mt-0.5">
-            {t('schedule.sessionMeta', { time: formatTime12(s.start_time), duration: s.duration_minutes })}
-            {s.group_room ? ` · ${s.group_room}` : ''}
-            {s.note ? ` · ${s.note}` : ''}
-          </div>
+          {meta ?? (
+            <div className="text-muted text-[13.5px] mt-0.5">
+              {t('schedule.sessionMeta', { time: formatTime12(s.start_time), duration: s.duration_minutes })}
+              {s.group_room ? ` · ${s.group_room}` : ''}
+              {s.note ? ` · ${s.note}` : ''}
+            </div>
+          )}
         </div>
-        <ChevronLeft size={24} className="text-muted shrink-0" />
+        {trailing ?? <ChevronLeft size={24} className="text-muted shrink-0" />}
       </div>
       {children}
     </Card>
