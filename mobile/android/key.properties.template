@@ -1,0 +1,19 @@
+# قالب إعدادات توقيع الإنتاج (أندرويد) — موجة-0 #1.
+#
+# الاستخدام:
+#   1) انسخ هذا الملف إلى نفس المجلد باسم: key.properties
+#      (المسار النهائي: mobile/android/key.properties)
+#   2) املأ القيم الحقيقية من الخزنة الآمنة.
+#
+# تنبيهات ملزمة:
+#   - ملف key.properties الحقيقي مُتجاهَل في git (android/.gitignore:
+#     ‏key.properties + ‎**/*.jks‎ + ‎**/*.keystore‎) — ممنوع حفظ القيم
+#     الحقيقية أو ملف الـkeystore نفسه في الريبو أبدًا.
+#   - إنشاء الـkeystore نفسه وكلمات سره خطوة مالك، وتُحفظ قيمه في
+#     الخزنة الآمنة — هذا القالب فيه قيم وهمية للتوثيق فقط.
+#   - storeFile: مسار ملف الـkeystore — نسبي لمجلد android/ أو مطلق.
+
+storeFile=<path-to-upload-keystore.jks>
+storePassword=<store-password-from-vault>
+keyAlias=<key-alias>
+keyPassword=<key-password-from-vault>
