@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { t } from '../../i18n'
 import type { EnrollmentRow, GroupInput, GroupRow } from '../../types/database'
 import {
   addWaitlistEntry,
@@ -102,6 +103,58 @@ describe('addWaitlistEntry — تطبيع دفعة 11 (140/177/143)', () => {
     })
     expect(h.insertRows).toHaveLength(1)
     expect(h.insertRows[0]).toMatchObject({ name: 'ولي أمر', phone: '01000000098' })
+  })
+})
+
+describe('addWaitlistEntry — تحقق الموبايل (MR-D76)', () => {
+  it('موبايل غير صالح (12345) يُرفض برسالة فورم الطالب نفسها ولا يُحفَظ', async () => {
+    resetMocks()
+    await expect(
+      addWaitlistEntry('t1', 'g1', { name: 'منتظر', phone: '12345', note: null }),
+    ).rejects.toThrow(t('groups.wlPhoneError'))
+    expect(h.insertRows).toHaveLength(0)
+  })
+
+  it('موبايل مصري صالح يُقبل ويُحفَظ موحّداً', async () => {
+    resetMocks()
+    h.singleResult = {
+      data: {
+        id: 'w2',
+        teacher_id: 't1',
+        group_id: 'g1',
+        name: 'منتظر',
+        phone: '01012345678',
+        note: null,
+        source: 'manual',
+        wants_trial: false,
+        created_at: '2026-11-28T10:00:00Z',
+      },
+      error: null,
+    }
+    await addWaitlistEntry('t1', 'g1', { name: 'منتظر', phone: '+201012345678', note: null })
+    expect(h.insertRows).toHaveLength(1)
+    expect(h.insertRows[0]).toMatchObject({ phone: '01012345678' })
+  })
+
+  it('غياب الموبايل مسموح (الحقل اختياري)', async () => {
+    resetMocks()
+    h.singleResult = {
+      data: {
+        id: 'w3',
+        teacher_id: 't1',
+        group_id: 'g1',
+        name: 'منتظر',
+        phone: null,
+        note: null,
+        source: 'manual',
+        wants_trial: false,
+        created_at: '2026-11-28T10:00:00Z',
+      },
+      error: null,
+    }
+    await addWaitlistEntry('t1', 'g1', { name: 'منتظر', phone: null, note: null })
+    expect(h.insertRows).toHaveLength(1)
+    expect(h.insertRows[0]).toMatchObject({ phone: null })
   })
 })
 
