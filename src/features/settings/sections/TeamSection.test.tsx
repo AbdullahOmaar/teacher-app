@@ -42,6 +42,7 @@ function renderTeam(overrides: Record<string, unknown> = {}) {
       <ToastProvider>
         <TeamSection
         teamMembers={[memberStub({})]}
+        teamDirectory={new Map()}
         pendingInvites={[memberStub({ id: 'inv-1', status: 'invited' })]}
         membersQ={{ isPending: false, isError: false } as never}
         inviteMsg={null}
@@ -163,9 +164,9 @@ describe('TeamSection — حدّ الفريق والإيقاف/التفعيل (T
     expect(screen.queryByText(/أعضاء الفريق: /)).not.toBeInTheDocument()
   })
 
-  it('الضغط على «إيقاف العضو» يفتح وضع التأكيد بمعرّف العضو', () => {
+  it('الضغط على أيقونة «إيقاف العضو» يفتح وضع التأكيد بمعرّف العضو', () => {
     const { setConfirmSuspendId } = renderTeam()
-    fireEvent.click(screen.getByText(t('settings.suspendMember')))
+    fireEvent.click(screen.getByRole('button', { name: t('settings.suspendMember') }))
     expect(setConfirmSuspendId).toHaveBeenCalledWith('m-1')
   })
 
@@ -202,8 +203,8 @@ describe('TeamSection — حدّ الفريق والإيقاف/التفعيل (T
       created_at: '2026-11-22T00:00:00Z',
     } as unknown as TeacherMemberRow
     const { reactivateMutate } = renderTeam({ teamMembers: [suspended] })
-    expect(screen.queryByText(t('settings.suspendMember'))).not.toBeInTheDocument()
-    fireEvent.click(screen.getByText(t('settings.reactivateMember')))
+    expect(screen.queryByRole('button', { name: t('settings.suspendMember') })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t('settings.reactivateMember') }))
     expect(reactivateMutate).toHaveBeenCalledWith(
       'm-1',
       expect.objectContaining({ onError: expect.any(Function) }),
@@ -231,5 +232,30 @@ describe('TeamSection — طريقة الإضافة: يوزرنيم أو تلي�
     renderTeam({ setAddMethod })
     fireEvent.click(screen.getByRole('tab', { name: t('settings.addMethodPhone') }))
     expect(setAddMethod).toHaveBeenCalledWith('phone')
+  })
+})
+
+describe('TeamSection — هوية العضو: اسم + يوزرنيم، بلا ID (بند المالك 23)', () => {
+  it('عضو بدليل 0108 يظهر باسمه الحقيقي ويوزرنيمه — ولا أثر لأي معرّف', () => {
+    const directory = new Map([
+      ['m-1', { displayName: 'سارة عبد الرحمن', handle: 'sara_teacher' }],
+    ])
+    renderTeam({ teamDirectory: directory, pendingInvites: [] })
+    expect(screen.getByText('سارة عبد الرحمن')).toBeInTheDocument()
+    expect(screen.getByText('@sara_teacher')).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('11111111')
+    expect(document.body.textContent).not.toContain('assistant@example.com')
+  })
+
+  it('عضو بلا بريد وبلا دليل يظهر بوسم «مساعد» العام فقط — ممنوع الـshortId', () => {
+    renderTeam({ teamMembers: [memberStub({ invited_email: null })] })
+    expect(screen.getByText(t('settings.memberAssistantPrefix'))).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('11111111')
+  })
+
+  it('أزرار الإجراءات أيقونات موسومة: إيقاف + إزالة للعضو النشط', () => {
+    renderTeam()
+    expect(screen.getByRole('button', { name: t('settings.suspendMember') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('settings.removeFromTeam') })).toBeInTheDocument()
   })
 })

@@ -1,6 +1,6 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { AtSign, Handshake, Mail, Send, UserPlus } from 'lucide-react'
+import { AtSign, Handshake, Mail, PauseCircle, RotateCcw, Send, Trash2, UserPlus, type LucideIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Field, TextInput } from '../../../components/ui/form'
 import { EmptyState } from '../../../components/ui/EmptyState'
@@ -12,6 +12,7 @@ import {
   INVITE_EMAIL_RE,
   PERMISSION_LABELS,
   normalizeInviteEmail,
+  type TeamDirectoryEntry,
 } from '../../auth/api'
 import type {
   useCancelTeamInvite,
@@ -26,12 +27,12 @@ import type {
 import { TEAM_KEY } from '../../auth/hooks'
 import type { TeamLimitState } from '../teamLimits'
 import { PermChips } from './PermChips'
-import { shortId } from './helpers'
 import { t } from '../../../i18n'
 
 /** محتوى قسم «فريق العمل» — دعوات المساعدين (بريد/اسم مستخدم) + الأعضاء وصلاحياتهم */
 export function TeamSection({
   teamMembers,
+  teamDirectory,
   pendingInvites,
   membersQ,
   inviteMsg,
@@ -66,6 +67,8 @@ export function TeamSection({
   toggleMemberPerm,
 }: {
   teamMembers: TeacherMemberRow[]
+  /** دليل هوية الأعضاء (0108): اسم حقيقي + يوزرنيم بمفتاح معرّف العضوية */
+  teamDirectory: Map<string, TeamDirectoryEntry>
   pendingInvites: TeacherMemberRow[]
   membersQ: ReturnType<typeof useTeamMembers>
   inviteMsg: string | null
@@ -323,18 +326,39 @@ export function TeamSection({
           const memberPerms = (m.permissions ?? {}) as Record<string, unknown>
           return (
             <div key={m.id} className="border border-border rounded-xl p-3 mb-2">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="font-bold text-[15px] flex-1">
-                  {m.invited_email ? (
-                    <>{t('settings.memberAssistantPrefix')} <span dir="ltr">{m.invited_email}</span></>
-                  ) : (
-                    <>{t('settings.memberAssistantPrefix')} <span dir="ltr">{shortId(m.user_id ?? '')}</span></>
-                  )}
-                </span>
-                <span className="text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
-                  {m.status === 'active' ? t('settings.statusActive') : m.status === 'invited' ? t('settings.statusInvited') : t('settings.statusSuspended')}
-                </span>
-              </div>
+              {/* هوية العضو (بند المالك 23): الاسم الحقيقي + اليوزرنيم
+                  من دليل 0108 — والـID ما بيظهرش في التطبيق أبداً.
+                  غياب الدليل يرجع لبريد الدعوة، ثم لوسم «مساعد» العام */}
+              {(() => {
+                const dir = teamDirectory.get(m.id)
+                const displayName = dir?.displayName?.trim() || null
+                const handle = dir?.handle?.trim() || null
+                return (
+                  <div className="flex items-start gap-2 mb-1">
+                    <div className="flex-1 min-w-0">
+                      <span className="font-bold text-[15px] block truncate">
+                        {displayName ??
+                          (m.invited_email ? (
+                            <>
+                              {t('settings.memberAssistantPrefix')}{' '}
+                              <span dir="ltr">{m.invited_email}</span>
+                            </>
+                          ) : (
+                            t('settings.memberAssistantPrefix')
+                          ))}
+                      </span>
+                      {handle && (
+                        <span dir="ltr" className="block text-muted text-[13px] text-start">
+                          @{handle}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5 shrink-0">
+                      {m.status === 'active' ? t('settings.statusActive') : m.status === 'invited' ? t('settings.statusInvited') : t('settings.statusSuspended')}
+                    </span>
+                  </div>
+                )
+              })()}
               <div className="mb-2">
                 <PermChips
                   value={Object.fromEntries(
@@ -345,56 +369,34 @@ export function TeamSection({
                   note={false}
                 />
               </div>
-              {/* إيقاف/تفعيل العضو (T21 — 3A-896): الإيقاف يقطع الوصول
-                  خادمياً فوراً (سياسات المساعد تشترط active)؛ والموقوف
+              {/* إيقاف/تفعيل/إزالة العضو (T21 — 3A-896 + بند المالك 23):
+                  الإجراءات أزرار أيقونات بمسافة واضحة ووسم صوتي لكل زر،
+                  والتأكيدات المضمّنة النصية بتظهر مكان صف الأيقونات عند
+                  تسليحها. الإيقاف يقطع الوصول خادمياً فوراً؛ والموقوف
                   يبقى يشغل مقعداً في حدّ الفريق لأنه قابل للتفعيل. */}
-              {m.status === 'active' &&
-                (confirmSuspendId === m.id ? (
-                  <div className="flex gap-2 mb-2">
-                    <Button
-                      className="flex-1 min-h-[48px] text-[13.5px]"
-                      disabled={suspendMember.isPending}
-                      onClick={() =>
-                        suspendMember.mutate(m.id, {
-                          onSuccess: () => setConfirmSuspendId(null),
-                          onError: () => toast(t('settings.suspendMemberFailedToast'), 'error'),
-                        })
-                      }
-                    >
-                      {t('settings.confirmSuspendMember')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="flex-1 min-h-[48px] text-[13.5px]"
-                      onClick={() => setConfirmSuspendId(null)}
-                    >
-                      {t('settings.cancel')}
-                    </Button>
-                  </div>
-                ) : (
+              {confirmSuspendId === m.id ? (
+                <div className="flex gap-2">
+                  <Button
+                    className="flex-1 min-h-[48px] text-[13.5px]"
+                    disabled={suspendMember.isPending}
+                    onClick={() =>
+                      suspendMember.mutate(m.id, {
+                        onSuccess: () => setConfirmSuspendId(null),
+                        onError: () => toast(t('settings.suspendMemberFailedToast'), 'error'),
+                      })
+                    }
+                  >
+                    {t('settings.confirmSuspendMember')}
+                  </Button>
                   <Button
                     variant="ghost"
-                    className="min-h-[48px] text-[13.5px] mb-2"
-                    onClick={() => setConfirmSuspendId(m.id)}
+                    className="flex-1 min-h-[48px] text-[13.5px]"
+                    onClick={() => setConfirmSuspendId(null)}
                   >
-                    {t('settings.suspendMember')}
+                    {t('settings.cancel')}
                   </Button>
-                ))}
-              {m.status === 'suspended' && (
-                <Button
-                  variant="ghost"
-                  className="min-h-[48px] text-[13.5px] mb-2"
-                  disabled={reactivateMember.isPending}
-                  onClick={() =>
-                    reactivateMember.mutate(m.id, {
-                      onError: () => toast(t('settings.reactivateMemberFailedToast'), 'error'),
-                    })
-                  }
-                >
-                  {t('settings.reactivateMember')}
-                </Button>
-              )}
-              {confirmRemoveId === m.id ? (
+                </div>
+              ) : confirmRemoveId === m.id ? (
                 <div className="flex gap-2">
                   <Button
                     variant="danger"
@@ -418,18 +420,72 @@ export function TeamSection({
                   </Button>
                 </div>
               ) : (
-                <Button
-                  variant="ghost"
-                  className="min-h-[48px] text-[13.5px] text-bad-text"
-                  onClick={() => setConfirmRemoveId(m.id)}
-                >
-                  {t('settings.removeFromTeam')}
-                </Button>
+                <div className="flex items-center gap-3">
+                  {m.status === 'active' && (
+                    <MemberIconAction
+                      icon={PauseCircle}
+                      label={t('settings.suspendMember')}
+                      onClick={() => setConfirmSuspendId(m.id)}
+                    />
+                  )}
+                  {m.status === 'suspended' && (
+                    <MemberIconAction
+                      icon={RotateCcw}
+                      label={t('settings.reactivateMember')}
+                      disabled={reactivateMember.isPending}
+                      onClick={() =>
+                        reactivateMember.mutate(m.id, {
+                          onError: () => toast(t('settings.reactivateMemberFailedToast'), 'error'),
+                        })
+                      }
+                    />
+                  )}
+                  <MemberIconAction
+                    icon={Trash2}
+                    danger
+                    label={t('settings.removeFromTeam')}
+                    onClick={() => setConfirmRemoveId(m.id)}
+                  />
+                </div>
               )}
             </div>
           )
         })
       )}
     </>
+  )
+}
+
+/**
+ * زر إجراء عضو بأيقونة (بند المالك 23): ‏48px لمساً، وسم صوتي
+ * وتلميح بنفس نص الإجراء — الأيقونة وحدها في الواجهة، والاسم
+ * الكامل متاح لقارئ الشاشة وعند التمرير/الضغط المطوّل.
+ */
+function MemberIconAction({
+  icon: Icon,
+  label,
+  onClick,
+  disabled = false,
+  danger = false,
+}: {
+  icon: LucideIcon
+  label: string
+  onClick: () => void
+  disabled?: boolean
+  danger?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex items-center justify-center w-12 h-12 rounded-full border border-border bg-card cursor-pointer disabled:opacity-50 ${
+        danger ? 'text-bad-text' : 'text-muted'
+      }`}
+    >
+      <Icon size={20} />
+    </button>
   )
 }

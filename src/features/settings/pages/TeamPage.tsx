@@ -23,12 +23,17 @@ import {
   useReactivateTeamMember,
   useRemoveTeamMember,
   useSuspendTeamMember,
+  useTeamDirectory,
   useTeamMembers,
   useUpdateMemberPermissions,
 } from '../../auth/hooks'
 import type { TeacherMemberRow } from '../../../types/database'
 import { t } from '../../../i18n'
 import { SettingsSubPage } from '../SettingsSubPage'
+import type { TeamDirectoryEntry } from '../../auth/api'
+
+/** خريطة دليل فاضية ثابتة الهوية — قبل وصول دليل 0108 أو عند غيابه */
+const EMPTY_DIRECTORY = new Map<string, TeamDirectoryEntry>()
 import { TeamSection } from '../sections/TeamSection'
 import { fetchTeamLimitState, type TeamLimitState } from '../teamLimits'
 import { useManagedCentre } from '../useManagedCentre'
@@ -44,6 +49,7 @@ export function TeamPage() {
   // السنتر الأساسي (الصفحة لا تظهر إلا في مساحة مالك أصلاً)
   const teamTeacherId = isOwnerWorkspace && activeCentreId ? activeCentreId : ownId
   const membersQ = useTeamMembers(teamTeacherId || undefined, Boolean(ownTeacher))
+  const directoryQ = useTeamDirectory(teamTeacherId || undefined, Boolean(ownTeacher))
   const invite = useInviteAssistant(teamTeacherId)
   const inviteByEmail = useInviteAssistantByEmail(teamTeacherId)
   const cancelInvite = useCancelTeamInvite(teamTeacherId)
@@ -203,6 +209,7 @@ export function TeamPage() {
     <SettingsSubPage title={t('settings.sectionTeam')} icon={Handshake}>
       <TeamSection
         teamMembers={teamMembers}
+        teamDirectory={directoryQ.data ?? EMPTY_DIRECTORY}
         pendingInvites={pendingInvites}
         membersQ={membersQ}
         inviteMsg={inviteMsg}

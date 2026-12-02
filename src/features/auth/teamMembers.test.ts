@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   inviteAssistant,
+  parseTeamDirectory,
   reactivateTeamMember,
   suspendTeamMember,
   translateDbError,
@@ -211,5 +212,24 @@ describe('inviteAssistant — فحص وجود حساب المدرس قبل ال�
     await expect(
       inviteAssistant('t-1', assistantId, { can_take_attendance: true }),
     ).rejects.toThrow(t('auth.authApiAssistantAlreadyAdded'))
+  })
+})
+
+describe('parseTeamDirectory — دليل هوية الفريق (0108، بند المالك 23)', () => {
+  it('يحلّل الصفوف السليمة لخريطة member_id → اسم/يوزرنيم', () => {
+    const map = parseTeamDirectory([
+      { member_id: 'm-1', display_name: 'سارة عبد الرحمن', handle: 'sara_teacher' },
+      { member_id: 'm-2', display_name: null, handle: null },
+    ])
+    expect(map.get('m-1')).toEqual({ displayName: 'سارة عبد الرحمن', handle: 'sara_teacher' })
+    expect(map.get('m-2')).toEqual({ displayName: null, handle: null })
+    expect(map.size).toBe(2)
+  })
+
+  it('أي شكل غير متوقع = خريطة فاضية (تدهور آمن، لا معرّفات خام)', () => {
+    expect(parseTeamDirectory(null).size).toBe(0)
+    expect(parseTeamDirectory({}).size).toBe(0)
+    expect(parseTeamDirectory([{ display_name: 'بلا معرّف عضوية' }]).size).toBe(0)
+    expect(parseTeamDirectory('x').size).toBe(0)
   })
 })
