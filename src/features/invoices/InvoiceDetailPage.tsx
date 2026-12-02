@@ -196,8 +196,17 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
             </div>
             <div className="flex justify-between border-t border-border pt-1.5">
               <span className="font-extrabold">{t('invoices.remaining')}</span>
-              <b dir="ltr" className={invoice.balance > 0 ? 'text-warn-text' : 'text-ok-text'}>
-                {invoice.balance > 0 ? formatMoney(invoice.balance) : t('invoices.paidInFull')}
+              {/* (MR-D56): «مسدد بالكامل» لحالة paid وحدها عبر payStateOf —
+                  الملغاة حالة مستقلة ولو صفّر الـview رصيدها (apiHelpers)،
+                  فكانت التفاصيل تعرض «ملغاة» + «مسدد بالكامل» معاً. الملغاة
+                  تُظهر الرصيد رقماً بلون محايد (نمط شيت الإيصال نفسه) */}
+              <b
+                dir="ltr"
+                className={
+                  state === 'voided' ? 'text-muted' : invoice.balance > 0 ? 'text-warn-text' : 'text-ok-text'
+                }
+              >
+                {state === 'paid' ? t('invoices.paidInFull') : formatMoney(invoice.balance)}
               </b>
             </div>
           </div>

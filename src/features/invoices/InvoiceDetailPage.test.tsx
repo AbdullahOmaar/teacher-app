@@ -171,3 +171,34 @@ describe('InvoiceDetailPage — إلغاء الفاتورة (MR-D49)', () => {
     expect(spacer.className).toContain('h-[76px]')
   })
 })
+
+describe('InvoiceDetailPage — عرض الملغاة (MR-D56)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('فاتورة ملغاة رصيدها صفر في الـview: شارة «ملغاة» فقط — بلا «مسدد بالكامل»', () => {
+    renderPage({
+      ...baseInvoice,
+      total: 0,
+      paid: 0,
+      balance: 0,
+      is_paid: false,
+      status: 'voided',
+      voided_at: '2026-12-01T00:00:00Z',
+      void_reason: 'اختبار',
+    })
+    expect(screen.getByText('ملغاة')).toBeTruthy()
+    expect(screen.queryByText('مسدد بالكامل')).toBeNull()
+  })
+
+  it('فاتورة مسددة فعلاً ما زالت تعرض «مسدد بالكامل» (لا تصحيح زائد)', () => {
+    renderPage({ ...baseInvoice, paid: 300, balance: 0, is_paid: true })
+    expect(screen.getByText('مسدد بالكامل')).toBeTruthy()
+    expect(screen.queryByText('ملغاة')).toBeNull()
+  })
+})
