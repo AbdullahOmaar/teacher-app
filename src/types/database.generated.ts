@@ -2856,6 +2856,66 @@ export type Database = {
           },
         ]
       }
+      teacher_profile_lessons: {
+        Row: {
+          id: string
+          teacher_id: string
+          course_id: string
+          title: string
+          lesson_kind: string
+          external_url: string | null
+          body: string | null
+          duration_label: string | null
+          is_published: boolean
+          sort_order: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          teacher_id: string
+          course_id: string
+          title: string
+          lesson_kind: string
+          external_url?: string | null
+          body?: string | null
+          duration_label?: string | null
+          is_published?: boolean
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          teacher_id?: string
+          course_id?: string
+          title?: string
+          lesson_kind?: string
+          external_url?: string | null
+          body?: string | null
+          duration_label?: string | null
+          is_published?: boolean
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_profile_lessons_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_profile_lessons_course_fk"
+            columns: ["course_id", "teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teacher_profile_content"
+            referencedColumns: ["id", "teacher_id"]
+          },
+        ]
+      }
       teacher_profile_posts: {
         Row: {
           id: string
