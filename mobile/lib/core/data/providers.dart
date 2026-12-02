@@ -5,6 +5,7 @@ import 'package:mister/core/data/local_storage_service.dart';
 import 'package:mister/core/data/secure_storage_service.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/data/supabase_service.dart';
+import 'package:mister/core/router/session_guard.dart';
 import 'package:mister/core/theme/appearance_providers.dart';
 import 'package:mister/features/auth/data/app_lock_service.dart';
 import 'package:mister/features/backup/data/backup_file_picker.dart';
@@ -172,6 +173,37 @@ final authRepositoryProvider = Provider<AuthRepository>(
     ref.watch(supabaseServiceProvider),
   ),
 );
+
+/// هل عميل Supabase مهيأ في هذا البناء (قيم dart-define موجودة)؟
+/// شاشة الدخول تقرأه لتعطيل الإرسال مع ملاحظة «غير مربوط» المصممة
+/// في البناء الدخاني — ومزوّدٌ ليُحقَن في الاختبارات.
+final supabaseConfiguredProvider = Provider<bool>(
+  (ref) => AppConfig.supabaseUrl.isNotEmpty,
+);
+
+/// F1-T5 — حارس جلسة الملاحة: يغذّى من تيار أحداث المصادقة ويعيد
+/// تقييم توجيه الراوتر عند كل تغيّر جلسة (دخول/خروج/انتهاء).
+/// بلا عميل Supabase (بناء دخاني بلا dart-define، أو اختبارات بلا
+/// حقن) يفشل بناء سلسلة المصادقة هنا — نلتقطه عمدًا ونترك الحارس
+/// صامتًا بلا أي حدث: لا توجيه أبدًا، وتبقى حالات الشاشات المصممة
+/// لغياب الجلسة هي السلوك (كما كان قبل الحارس أصلًا).
+final sessionGuardProvider = Provider<SessionGuard>((ref) {
+  final guard = SessionGuard();
+  try {
+    final subscription =
+        ref.watch(authRepositoryProvider).authStateChanges.listen(
+              guard.update,
+              // خطأ في التيار نفسه لا يكسر الملاحة — الحارس يبقى
+              // على آخر حالة معروفة.
+              onError: (Object _) {},
+            );
+    ref.onDispose(subscription.cancel);
+  } catch (_) {
+    // بلا عميل: الحارس صامت كما هو موثّق أعلاه.
+  }
+  ref.onDispose(guard.dispose);
+  return guard;
+});
 
 final biometricGatewayProvider = Provider<BiometricGateway>(
   (ref) => LocalAuthGateway(),

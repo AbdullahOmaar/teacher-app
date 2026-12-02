@@ -25,6 +25,25 @@ class FakeScheduleRepository implements ScheduleRepository {
   }
 
   @override
+  Future<Session?> sessionById(String teacherId, String sessionId) async {
+    await _delay();
+    for (final s in _db.extraSessions) {
+      if (s.id == sessionId) return s;
+    }
+    // الحصص المنتظمة مولّدة حتميًا من القواعد — بحث في نافذة واسعة
+    // حول «اليوم» الوهمي يكفي كل روابط الاختبارات العميقة.
+    final now = FakeDatabase.nowFn();
+    final found = _db.sessionsInRange(
+      now.subtract(const Duration(days: 370)),
+      now.add(const Duration(days: 370)),
+    );
+    for (final s in found) {
+      if (s.id == sessionId) return s;
+    }
+    return null;
+  }
+
+  @override
   Future<List<Holiday>> holidays(String teacherId) async {
     await _delay();
     return List.of(_db.holidays);

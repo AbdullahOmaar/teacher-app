@@ -32,6 +32,17 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
   }
 
   @override
+  Future<Session?> sessionById(String teacherId, String sessionId) async {
+    final rows = await _service.select(
+      'sessions',
+      columns: sessionCols,
+      filters: {'teacher_id': teacherId, 'id': sessionId},
+    );
+    if (rows.isEmpty) return null;
+    return Session.fromJson(rows.first);
+  }
+
+  @override
   Future<List<Holiday>> holidays(String teacherId) async {
     final rows = await _service.select('holidays',
         columns: holidayCols, filters: {'teacher_id': teacherId},);

@@ -150,7 +150,7 @@ class MisterApp extends ConsumerWidget {
     // pushNotifications داخليًا: مطفأ = لا اشتراكات ولا نداءات).
     ref.watch(pushLifecycleServiceProvider);
     return MaterialApp.router(
-      routerConfig: appRouter,
+      routerConfig: ref.watch(appRouterProvider),
       locale: ref.watch(localeProvider),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
@@ -191,5 +191,5 @@ class SplashView extends StatelessWidget {
   }
 }
 
-/// الشاشات المؤقتة في lib/core/router/placeholder_views.dart —
-/// هياكلها الحقيقية عند الخط ب (F1-T3/F1-T6) على عقود F1-T1.
+/// كل الشاشات حقيقية الآن — آخرها الدخول (F1-T5) والحضور (F1-T7)
+/// على عقود F1-T1، وبلا أي شاشات مؤقتة.
