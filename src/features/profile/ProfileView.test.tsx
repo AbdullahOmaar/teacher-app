@@ -232,8 +232,8 @@ describe('ProfileView — شارات وصور دوفي للباقات (تجرب�
   })
 })
 
-describe('ProfileCoursesTab — مشغّل يوتيوب المدمج (قرار مالك 2026-12-01)', () => {
-  it('كورس رابطه فيديو يوتيوب ← مشغّل مدمج وبلا رابط خارجي', () => {
+describe('ProfileCoursesTab — محتوى غني بواجهة Facade (قرارا مالك 2026-12-01)', () => {
+  it('كورس فيديو يوتيوب ← مصغّرة + زر تشغيل، والضغط بيحمّل المشغّل بتشغيل تلقائي', () => {
     const { container } = render(
       <ProfileCoursesTab
         courses={[
@@ -247,15 +247,17 @@ describe('ProfileCoursesTab — مشغّل يوتيوب المدمج (قرار �
         emptyText="لا كورسات"
       />,
     )
-    const frame = container.querySelector('iframe')
-    expect(frame).not.toBeNull()
-    expect(frame?.getAttribute('src')).toBe(
-      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0',
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
     )
-    expect(container.querySelector('a')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'تشغيل: كورس الجبر' }))
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&autoplay=1',
+    )
   })
 
-  it('كورس رابطه قائمة يوتيوب ← مشغّل قائمة مدمج', () => {
+  it('كورس قائمة يوتيوب ← غلاف مصمم (بلا مصغّرة)، والضغط بيحمّل مشغّل القائمة', () => {
     const { container } = render(
       <ProfileCoursesTab
         courses={[
@@ -270,12 +272,16 @@ describe('ProfileCoursesTab — مشغّل يوتيوب المدمج (قرار �
         emptyText="لا كورسات"
       />,
     )
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByText('قائمة تشغيل يوتيوب')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'تشغيل: قائمة الهندسة' }))
     expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
-      'https://www.youtube-nocookie.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf',
+      'https://www.youtube-nocookie.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&autoplay=1',
     )
   })
 
-  it('كورس رابطه مش يوتيوب ← رابط خارجي عادي وبلا مشغّل', () => {
+  it('كورس رابطه مش يوتيوب ← معاينة رابط (نطاق) + رابط خارجي، بلا مشغّل', () => {
     const { container } = render(
       <ProfileCoursesTab
         courses={[
@@ -290,8 +296,32 @@ describe('ProfileCoursesTab — مشغّل يوتيوب المدمج (قرار �
       />,
     )
     expect(container.querySelector('iframe')).toBeNull()
+    expect(screen.getByText('example.com')).toBeTruthy()
     expect(container.querySelector('a')?.getAttribute('href')).toBe(
       'https://example.com/course',
     )
   })
+
+  it('كورس رابطه PDF ← بطاقة كتاب بمعاينة سريعة قابلة للتوسيع', () => {
+    const { container } = render(
+      <ProfileCoursesTab
+        courses={[
+          {
+            id: 'c-4',
+            title: 'ملخص الوحدة',
+            description: null,
+            externalUrl: 'https://example.com/files/unit.pdf',
+          },
+        ]}
+        emptyText="لا كورسات"
+      />,
+    )
+    expect(screen.getByText('كتاب PDF')).toBeTruthy()
+    expect(container.querySelector('iframe')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /معاينة سريعة/ }))
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
+      'https://example.com/files/unit.pdf',
+    )
+  })
 })
+

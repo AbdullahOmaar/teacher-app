@@ -68,8 +68,24 @@ export function parseYouTubeUrl(raw: string | null | undefined): YouTubeRef | nu
 }
 
 /** رابط التضمين الرسمي (نطاق nocookie) لمرجع يوتيوب مفهوم */
-export function youTubeEmbedUrl(ref: YouTubeRef): string {
+export function youTubeEmbedUrl(
+  ref: YouTubeRef,
+  opts?: { autoplay?: boolean },
+): string {
+  const base =
+    ref.kind === 'video'
+      ? `https://www.youtube-nocookie.com/embed/${ref.videoId}?rel=0`
+      : `https://www.youtube-nocookie.com/embed/videoseries?list=${ref.playlistId}`
+  return opts?.autoplay ? `${base}&autoplay=1` : base
+}
+
+/**
+ * الصورة المصغّرة الرسمية للفيديو (واجهة الكارت قبل التشغيل —
+ * نمط الـFacade). القوائم مالهاش مصغّرة رسمية بلا مفتاح API
+ * فبيرجع null والمكوّن بيرسم غلافًا مصممًا بدلًا منها.
+ */
+export function youTubeThumbnailUrl(ref: YouTubeRef): string | null {
   return ref.kind === 'video'
-    ? `https://www.youtube-nocookie.com/embed/${ref.videoId}?rel=0`
-    : `https://www.youtube-nocookie.com/embed/videoseries?list=${ref.playlistId}`
+    ? `https://i.ytimg.com/vi/${ref.videoId}/hqdefault.jpg`
+    : null
 }

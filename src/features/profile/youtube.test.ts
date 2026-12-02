@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseYouTubeUrl, youTubeEmbedUrl } from './youtube'
+import { parseYouTubeUrl, youTubeEmbedUrl, youTubeThumbnailUrl } from './youtube'
 
 // فهم روابط يوتيوب وبناء روابط التضمين (قرار مالك 2026-12-01:
 // الفيديوهات على يوتيوب والمشغّل مدمج جوه الصفحة). أي رابط مش
@@ -112,5 +112,26 @@ describe('youTubeEmbedUrl', () => {
     expect(youTubeEmbedUrl({ kind: 'playlist', playlistId: LIST })).toBe(
       `https://www.youtube-nocookie.com/embed/videoseries?list=${LIST}`,
     )
+  })
+
+  it('تشغيل تلقائي عند التفعيل بالضغط (واجهة Facade)', () => {
+    expect(youTubeEmbedUrl({ kind: 'video', videoId: VID }, { autoplay: true })).toBe(
+      `https://www.youtube-nocookie.com/embed/${VID}?rel=0&autoplay=1`,
+    )
+    expect(
+      youTubeEmbedUrl({ kind: 'playlist', playlistId: LIST }, { autoplay: true }),
+    ).toBe(`https://www.youtube-nocookie.com/embed/videoseries?list=${LIST}&autoplay=1`)
+  })
+})
+
+describe('youTubeThumbnailUrl — مصغّرة الواجهة', () => {
+  it('فيديو → مصغّرة i.ytimg الرسمية', () => {
+    expect(youTubeThumbnailUrl({ kind: 'video', videoId: VID })).toBe(
+      `https://i.ytimg.com/vi/${VID}/hqdefault.jpg`,
+    )
+  })
+
+  it('قائمة → null (مفيش مصغّرة رسمية — غلاف مصمم بدلًا منها)', () => {
+    expect(youTubeThumbnailUrl({ kind: 'playlist', playlistId: LIST })).toBeNull()
   })
 })
