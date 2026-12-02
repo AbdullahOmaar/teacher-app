@@ -682,7 +682,7 @@ export function AssistantPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3 max-w-[720px] mx-auto w-full min-w-0">
+    <div className="chat-bg flex flex-col gap-3 max-w-[720px] mx-auto w-full min-w-0">
       <FeatureIntro featureId="assistant-deterministic" />
       {/* رأس نحيف: عنوان + سطر حالة مضغوط واحد — بلا بطاقة تعريف */}
       <div className="min-w-0">

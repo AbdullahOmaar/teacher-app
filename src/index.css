@@ -382,6 +382,18 @@ body {
   mask-image: linear-gradient(to right, rgba(0, 0, 0, 0) 0, black 36px);
 }
 
+/*
+ * خلفية منطقة محادثة المساعد (بند تقفيل مالك 2026-12-02 — «الخلفية
+ * المتفق عليها مش موجودة»): نقش نقاط خفيف جداً مشتق من توكن الحدود
+ * نفسه، فيتبع الثيمين تلقائياً من غير أي قيمة لون يدوية في المكوّنات
+ * (انضباط التوكنز W6 — R-3). يُطبَّق على جذر صفحة المساعد فقط: صفر
+ * تغيير مقاسات أو مواضع، والملحّن المثبّت (MR-D74) خارج النطاق تماماً.
+ */
+.chat-bg {
+  background-image: radial-gradient(circle, var(--border) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
