@@ -15,6 +15,12 @@
   Cache-Control: no-cache
 /version.json
   Cache-Control: no-store
+# بديل الصحة الثابت (MR-D59): مرآة Cache-Control في دالّتَي health.ts
+# (no-store على كل رد) حتى لا يُخزَّن رد ‎/api/health‎ في أي طبقة وسيطة.
+/api/health
+  Cache-Control: no-store
+/api/health.json
+  Cache-Control: no-store
 /index.html
   Cache-Control: no-cache
 

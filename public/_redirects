@@ -1,7 +1,17 @@
 # Cloudflare Pages — مرآة إعادات كتابة vercel.json (بنفس الترتيب: أول تطابق يفوز).
 # ‎/health‎ ← ‎/api/health‎ (دالة Pages في functions/api/health.ts) — يسبق قاعدة الـSPA كما في vercel.json.
 /health /api/health 200
+# بديل ‎/api/health‎ الثابت (MR-D59): نشرات الرفع المباشر من لوحة Cloudflare
+# أصولٌ ثابتة فقط — دالة Pages لا تصل معها أصلاً، فتسقط ‎/api/health‎ إلى مظلة
+# الـSPA وترجع HTML. القاعدة التالية تخدم ‎api/health.json‎ الثابت (JSON حقيقي
+# بنفس هوية رد الدالة: status/app/version) على نفس المسار. وأينما نُشرت الدالة
+# فعلاً (Git/Wrangler) يسبق توجيه الدوال هذه القواعد فتظل الدالة هي المجيبة،
+# وعلى Vercel تجيب ‎api/health.ts‎ أصلاً — فالبديل لا يعمل إلا حيث لا دالة.
+# حقل version في health.json يطابق package.json مثل ملفَّي health.ts —
+# يُحدَّث مع كل إصدار.
+/api/health /api/health.json 200
 # مظلة الـSPA: أي مسار لا يطابق ملفاً ثابتاً يُقدَّم ‎/index.html‎ بحالة 200.
 # مسارات ‎/api/*‎ لا تبتلعها المظلة: توجيه دوال Pages يسبق الأصول الثابتة،
-# وهو ما يطابق استثناء ‎(?!api/)‎ في vercel.json.
+# وهو ما يطابق استثناء ‎(?!api/)‎ في vercel.json — و‎/api/health‎ تحديداً
+# تلتقطها قاعدة البديل الثابت أعلاه قبل المظلة.
 /* /index.html 200
