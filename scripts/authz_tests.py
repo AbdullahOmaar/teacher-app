@@ -7809,6 +7809,109 @@ def main():
                 else:
                     sql(ref, "delete from subscriptions where "
                              f"teacher_id = '{other_teacher_id}'")
+        # ---------- SUBSCRIPTION BOOTSTRAP GUARANTEE (0114 — جرد الأدمن 2026-12-02) ----------
+        # فجوة الاشتراكات: تعبئة 0058 الرجعية كانت لقطة لمرة واحدة،
+        # ومسارات إنشاء المدرّس (RPC التسجيل الذاتي + إدراج العميل
+        # المباشر الاحتياطي) لم تُنشئ صف اشتراك قط — فكل مدرّس سجّل
+        # بعد 0058 بلا باقة (على الديمو: 8 اشتراكات مقابل 20 مدرّساً).
+        # 0114 تضمن الصف بتريجر AFTER INSERT على teachers (مرآة عقد
+        # 0058: trial/active/بلا نهاية تجربة، وon conflict do nothing
+        # فلا يُمسّ صف قائم) + تعبئة رجعية بنفس العقد.
+        # ⚠️ المهاجرة مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة** بعد
+        # بقاعدة تجميد الفيز (أمر مالك 2026-11-25): القسم يفحص وجود
+        # التريجر أولاً — إن غاب يطبع تخطياً موثقاً (لا فشل — الغياب
+        # هو الحالة المتوقعة حتى البوابة)، وبعد التطبيق يشتغل كاملاً
+        # تلقائياً في نفس التشغيلة.
+        print("SUBSCRIPTION BOOTSTRAP GUARANTEE (0114):")
+        trg0114 = sql(ref, "select count(*) as c from pg_trigger "
+                           "where tgname = "
+                           "'teachers_subscription_bootstrap_trg' "
+                           "and not tgisinternal")
+        if not trg0114 or int(trg0114[0]["c"]) == 0:
+            print("  SKIP 0114 live section — migration 0114 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            uid0114 = uid0114b = uid0114c = None
+            try:
+                # المسار ١: إدراج مباشر بـSQL (مسار العميل الاحتياطي
+                # وإدراجات مفتاح الخدمة) — التريجر يزرع الصف فوراً.
+                uid0114 = create_user_sql(
+                    ref, "authz-0114@teacher-app.test", pw_other)
+                sql(ref, "insert into teachers (id, owner_user_id, "
+                         "display_name) values "
+                         f"('{uid0114}', '{uid0114}', 'authz 0114 direct')")
+                sub0114 = sql(ref, "select plan_slug, status, "
+                                   "trial_ends_at from subscriptions "
+                                   f"where teacher_id = '{uid0114}'")
+                check("0114: direct-insert teacher is born with a "
+                      "trial/active subscription",
+                      bool(sub0114) and sub0114[0]["plan_slug"] == "trial"
+                      and sub0114[0]["status"] == "active"
+                      and sub0114[0]["trial_ends_at"] is None,
+                      f"got {sub0114}")
+
+                # صف قائم لا يُمسّ: رقِّ باقة الأول ثم أنشئ مدرّساً
+                # ثانياً — اشتراك الأول يبقى كما رقّاه الأدمن.
+                sql(ref, "update subscriptions set plan_slug = 'pro' "
+                         f"where teacher_id = '{uid0114}'")
+                uid0114b = create_user_sql(
+                    ref, "authz-0114-b@teacher-app.test", pw_other)
+                sql(ref, "insert into teachers (id, owner_user_id, "
+                         "display_name) values "
+                         f"('{uid0114b}', '{uid0114b}', 'authz 0114 second')")
+                sub0114b = sql(ref, "select plan_slug from subscriptions "
+                                    f"where teacher_id = '{uid0114}'")
+                check("0114: an existing (admin-changed) subscription "
+                      "is never overwritten",
+                      bool(sub0114b) and sub0114b[0]["plan_slug"] == "pro",
+                      f"got {sub0114b}")
+
+                # المسار ٢: RPC التسجيل الذاتي بجلسة حقيقية — المدرّس
+                # يولد باشتراكه في نفس المعاملة. يُتخطى فرعياً فقط إن
+                # كان تسجيل القاعدة مغلقاً (بوابة 0057 قرار تشغيل).
+                reg0114 = sql(ref, "select (value)::text as v from "
+                                   "platform_settings where key = "
+                                   "'registration_open'")
+                if reg0114 and reg0114[0]["v"] != "true":
+                    print("  SKIP 0114 RPC sub-check — registration_open "
+                          "is false on this database (0057 gate)")
+                else:
+                    uid0114c = create_user_sql(
+                        ref, "authz-0114-c@teacher-app.test", pw_other)
+                    jwt0114, _ = sign_in(url, anon,
+                                         "authz-0114-c@teacher-app.test",
+                                         pw_other)
+                    s, b = rest(url, anon, "POST",
+                                "/rest/v1/rpc/"
+                                "create_teacher_profile_for_self",
+                                jwt=jwt0114,
+                                body={"p_display_name": "authz 0114 rpc",
+                                      "p_phone": "01000000114"})
+                    sub0114c = sql(ref, "select plan_slug, status from "
+                                        "subscriptions where teacher_id "
+                                        f"= '{uid0114c}'")
+                    check("0114: RPC self-signup teacher is born with "
+                          "a trial/active subscription",
+                          s == 200 and bool(sub0114c)
+                          and sub0114c[0]["plan_slug"] == "trial"
+                          and sub0114c[0]["status"] == "active",
+                          f"got {s} {str(b)[:120]} subs={sub0114c}")
+            finally:
+                for u in (uid0114, uid0114b, uid0114c):
+                    if u:
+                        sql(ref, "delete from teachers where "
+                                 f"owner_user_id = '{u}'")
+                        sql(ref, "delete from auth.users where "
+                                 f"id = '{u}'")
+            meta0114 = sql(ref, "select prosecdef as d from pg_proc "
+                                "where proname = "
+                                "'bootstrap_teacher_subscription' and "
+                                "pronamespace = "
+                                "'public'::regnamespace")
+            check("0114 bootstrap function is SECURITY DEFINER",
+                  bool(meta0114) and meta0114[0].get("d") in (True, 1),
+                  f"got {meta0114}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
