@@ -277,7 +277,6 @@ export const platformAdmin = {
   systemCopyLink: 'نسخ الرابط',
   systemCopied: 'اتنسخ',
   systemCopyFailed: 'تعذّر النسخ التلقائي — حدّد الرابط وانسخه يدوياً.',
-  systemVersionTitle: 'النسخة المنشورة',
   systemHealthTitle: 'الفحوص الحية',
   systemAppResponds: 'التطبيق بيرد',
   systemDbResponds: 'قاعدة البيانات بترد',

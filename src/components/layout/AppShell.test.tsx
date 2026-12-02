@@ -174,9 +174,9 @@ describe('AppShell — شارة الجرس تعدّ عناصر التنبيها�
   })
 })
 
-describe('AppShell — سطر ختم الإصدار داخل التطبيق (MR-D60)', () => {
-  it('يظهر سطر الإصدار في فوتر القشرة داخل التطبيق', () => {
+describe('AppShell — سطر ختم الإصدار محصور برّه القشرة (قرار المالك 2026-12-02)', () => {
+  it('لا يظهر سطر الإصدار في فوتر القشرة داخل التطبيق', () => {
     renderShell()
-    expect(screen.getByText(/الإصدار/)).toBeInTheDocument()
+    expect(screen.queryByText(/الإصدار/)).not.toBeInTheDocument()
   })
 })

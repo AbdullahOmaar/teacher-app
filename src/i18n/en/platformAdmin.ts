@@ -247,7 +247,6 @@ export const platformAdmin = {
   systemCopyLink: "Copy Link",
   systemCopied: "Copied",
   systemCopyFailed: "Automatic copy failed — select the link and copy it manually.",
-  systemVersionTitle: "Published version",
   systemHealthTitle: "Live checks",
   systemAppResponds: "The app responds",
   systemDbResponds: "The database responds",

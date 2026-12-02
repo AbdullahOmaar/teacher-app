@@ -7,7 +7,6 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Field, TextInput } from '../../components/ui/form'
 import { useAuth } from '../../lib/useAuth'
-import { versionStampLine } from '../../lib/buildInfo'
 import { useTheme } from '../../hooks/useTheme'
 import { Logo } from '../../components/brand/Logo'
 import { useMascotVisible } from '../../components/mascot/useMascotVisible'
@@ -782,13 +781,6 @@ export function LoginPage() {
             </p>
           )}
         </Card>
-
-        {/* فوتر ختم الإصدار ووقت النشر (قاعدة المالك 2026-11-25،
-            امتداد 3A-312): نفس السطر الموحّد في كل المواضع، مبني من
-            بيانات البناء عبر lib/buildInfo — يسهّل الدعم قبل الدخول */}
-        <p className="text-muted text-[13px] mt-4 mb-0 text-center">
-          {versionStampLine()}
-        </p>
       </div>
     </div>
   )
