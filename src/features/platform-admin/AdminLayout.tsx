@@ -1,13 +1,14 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { Layers, LayoutDashboard, LayoutGrid, ScrollText, ShieldCheck, Users } from 'lucide-react'
+import { Layers, LayoutDashboard, LayoutGrid, ScrollText, ShieldCheck, UserCog, Users } from 'lucide-react'
 import { t, type I18nKey } from '../../i18n'
 
 /**
  * هيكل منطقة أدمن المنصة (3A-949 — الدفعة 1 من توسيع الأدمن):
  * /admin لم تعد صفحة واحدة مكدّسة — هي منطقة بصفحات مستقلة وتنقّل
  * ثابت (نمط الإعدادات): لوحة القيادة / المدرسون / سجل التدقيق /
- * أقسام اللوحة. دفعات لاحقة تضيف صفحاتها (اشتراكات / تحكم المنصة /
- * الدعم / فريق الأدمن) كصفوف تنقّل ومسارات جديدة دون إعادة تصميم.
+ * أقسام اللوحة / فريق الأدمن (0120 — منح/سحب الصفة من اللوحة).
+ * دفعات لاحقة تضيف صفحاتها (اشتراكات / تحكم المنصة / الدعم)
+ * كصفوف تنقّل ومسارات جديدة دون إعادة تصميم.
  * الهيكل يُركَّب داخل RequirePlatformAdmin فقط — البوابة فوقه،
  * وكل RPC خلفه بحارسه الخادمي.
  */
@@ -22,6 +23,7 @@ const NAV_ITEMS: {
   { to: '/admin/plans', end: false, icon: Layers, labelKey: 'platformAdmin.navPlans' },
   { to: '/admin/audit', end: false, icon: ScrollText, labelKey: 'platformAdmin.navAudit' },
   { to: '/admin/sections', end: false, icon: LayoutGrid, labelKey: 'platformAdmin.navSections' },
+  { to: '/admin/team', end: false, icon: UserCog, labelKey: 'platformAdmin.navTeam' },
 ]
 
 export function AdminLayout() {

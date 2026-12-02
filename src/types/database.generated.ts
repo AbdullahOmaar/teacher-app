@@ -3971,6 +3971,23 @@ export type Database = {
           Args: Record<PropertyKey, never>
           Returns: Json
         }
+      platform_admin_grant: {
+          Args: {
+            p_email_or_user_id: string
+            p_note?: string | null
+          }
+          Returns: string
+        }
+      platform_admin_revoke: {
+          Args: {
+            p_user_id: string
+          }
+          Returns: string
+        }
+      platform_admin_team: {
+          Args: Record<PropertyKey, never>
+          Returns: Json
+        }
       platform_allowlist_add: {
           Args: {
             p_email?: string | null

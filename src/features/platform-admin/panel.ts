@@ -116,6 +116,8 @@ export const AUDIT_ACTIONS = [
   'allowlist_added',
   'allowlist_removed',
   'registration_open_changed',
+  'admin_granted',
+  'admin_revoked',
 ] as const
 
 /** حالة قسم في اللوحة — قرار نقي قابل للاختبار بلا تصيير */

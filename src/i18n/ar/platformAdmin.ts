@@ -337,6 +337,7 @@ export const platformAdmin = {
   navTeachers: 'المدرسون',
   navAudit: 'سجل التدقيق',
   navSections: 'أقسام اللوحة',
+  navTeam: 'فريق الأدمن',
 
   // لوحة القيادة (0090 — الدفعة 1)
   kpiActiveSubscriptions: 'اشتراكات نشطة',
@@ -367,6 +368,30 @@ export const platformAdmin = {
   trialExtend: 'تمديد التجربة',
   trialReasonLabel: 'سبب التمديد (اختياري — بيتحفظ في سجل تدقيق المنصة)',
   auditActionTrialExtended: 'تمديد تجربة',
+  auditActionAdminGranted: 'منح صفة أدمن',
+  auditActionAdminRevoked: 'سحب صفة أدمن',
+
+  // فريق أدمن المنصة (0120 — فجوة الجرد #6)
+  teamIntro:
+    'منح وسحب صفة أدمن المنصة من هنا — كل فعل موثّق في سجل التدقيق. المنح لحسابات مصادقة قائمة فقط، وبذرة الأدمن الأول تبقى يدوية عند الإعداد.',
+  teamYouBadge: 'أنت',
+  teamGrantedBy: 'منحه',
+  teamGrantedBySeed: 'بذرة يدوية عند الإعداد',
+  teamGrantedAt: 'تاريخ المنح',
+  teamNoteLabel: 'ملاحظة المنح',
+  teamRevoke: 'سحب الصفة',
+  teamLastAdminHint:
+    'الأدمن الأخير لا يمكن سحبه — المنصة لا تُترك بلا أدمن أبداً.',
+  teamGrantTitle: 'منح صفة أدمن',
+  teamGrantEmailLabel: 'بريد الحساب (أو معرّفه)',
+  teamGrantNoteLabel: 'ملاحظة (اختيارية)',
+  teamGrantSubmit: 'منح الصفة',
+  teamGrantDone: 'تم المنح — العضو الجديد ظاهر في القائمة.',
+  teamGrantNotFound:
+    'لا حساب مصادقة بهذا البريد/المعرّف — المنح لحسابات قائمة فقط.',
+  teamGrantAlready: 'الحساب ده أدمن منصة أصلاً.',
+  teamRevokeLastError: 'لا يمكن سحب الأدمن الأخير.',
+  teamEmpty: 'لا أعضاء في الفريق لسه.',
 
   // التفعيل = اعتماد + باقة (3A-956) + تسجيل مدرس من اللوحة
   planFree: 'مجاني',

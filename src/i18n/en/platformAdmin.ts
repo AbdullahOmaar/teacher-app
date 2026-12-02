@@ -295,6 +295,7 @@ export const platformAdmin = {
   navTeachers: "Teachers",
   navAudit: "Audit log",
   navSections: "Dashboard sections",
+  navTeam: "Admin team",
   kpiActiveSubscriptions: "Active subscriptions",
   kpiMonthlyRevenue: "Monthly revenue",
   momVs: "vs last month",
@@ -319,6 +320,30 @@ export const platformAdmin = {
   trialExtend: "Extend trial",
   trialReasonLabel: "Extension reason (optional — saved in the platform audit log)",
   auditActionTrialExtended: "Trial extended",
+  auditActionAdminGranted: "Admin granted",
+  auditActionAdminRevoked: "Admin revoked",
+
+  // Platform admin team (0120 — inventory gap #6)
+  teamIntro:
+    "Grant and revoke platform-admin access here — every action is written to the audit log. Granting works for existing auth accounts only, and the first-admin seed stays manual at setup.",
+  teamYouBadge: "You",
+  teamGrantedBy: "Granted by",
+  teamGrantedBySeed: "Manual seed at setup",
+  teamGrantedAt: "Granted on",
+  teamNoteLabel: "Grant note",
+  teamRevoke: "Revoke access",
+  teamLastAdminHint:
+    "The last admin cannot be revoked — the platform is never left without an admin.",
+  teamGrantTitle: "Grant admin access",
+  teamGrantEmailLabel: "Account email (or ID)",
+  teamGrantNoteLabel: "Note (optional)",
+  teamGrantSubmit: "Grant access",
+  teamGrantDone: "Granted — the new member is in the list.",
+  teamGrantNotFound:
+    "No auth account with this email/ID — granting works for existing accounts only.",
+  teamGrantAlready: "This account is already a platform admin.",
+  teamRevokeLastError: "The last platform admin cannot be revoked.",
+  teamEmpty: "No team members yet.",
   planFree: "Free",
   planCenter: "Centre",
   planProTrial: "Pro trial — 30 days",
