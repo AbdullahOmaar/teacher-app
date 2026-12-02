@@ -124,17 +124,23 @@ export function AppSettingsSection({
           </div>
 
           <Field label={t('settings.centreShareLabel')}>
-            <TextInput
-              type="number"
-              dir="ltr"
-              min={0}
-              max={100}
-              step="0.5"
-              value={
-                centerShare ?? String(Number(settingsRow?.center_share_percent) || 0)
-              }
-              onChange={(e) => setCenterShare(e.target.value)}
-            />
+            <div className="flex items-center gap-2">
+              <TextInput
+                type="number"
+                inputMode="decimal"
+                dir="ltr"
+                min={0}
+                max={100}
+                step="0.5"
+                className="max-w-[130px] text-center"
+                value={
+                  centerShare ?? String(Number(settingsRow?.center_share_percent) || 0)
+                }
+                onChange={(e) => setCenterShare(e.target.value)}
+              />
+              <span className="text-muted font-bold">%</span>
+            </div>
+            <p className="text-muted text-[12.5px] mt-1.5 mb-0">{t('settings.centreShareHint')}</p>
           </Field>
 
           <div className="mb-4">
