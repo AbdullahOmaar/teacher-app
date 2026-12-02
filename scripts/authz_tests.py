@@ -7244,6 +7244,51 @@ def main():
                       s == 200 and isinstance(b, dict)
                       and b.get("found") is False,
                       f"got {s} {str(b)[:160]}")
+                # رقم مخزّن دولي (CR 7328130508 — العيب (أ)): مدرّس
+                # رقمه مخزّن بصيغة دولية لازم يتلاقى بإدخال وطني،
+                # وحسابان بنفس الرقم بصيغتين مختلفتين = found:false
+                # (لا اختيار صامت). صفوف مؤقتة تُمسح في finally
+                # الخاص بالمقطع — بلا أثر على خط الأساس.
+                intl_uid = dup_uid = None
+                try:
+                    intl_uid = create_user_sql(
+                        ref, "authz-0109-intl@teacher-app.test", pw_other)
+                    sql(ref, "insert into teachers (owner_user_id, "
+                             "display_name, phone) values "
+                             f"('{intl_uid}', 'authz 0109 intl', "
+                             "'+201111111111')")
+                    s, b = rest(url, anon, "POST",
+                                "/rest/v1/rpc/find_account_by_phone",
+                                jwt=demo_jwt,
+                                body={"p_phone": "01111111111"})
+                    check("0109 stored international number resolves "
+                          "by national input",
+                          s == 200 and isinstance(b, dict)
+                          and b.get("found") is True
+                          and b.get("account_id") == intl_uid,
+                          f"got {s} {str(b)[:160]}")
+                    dup_uid = create_user_sql(
+                        ref, "authz-0109-dup@teacher-app.test", pw_other)
+                    sql(ref, "insert into teachers (owner_user_id, "
+                             "display_name, phone) values "
+                             f"('{dup_uid}', 'authz 0109 dup', "
+                             "'01111111111')")
+                    s, b = rest(url, anon, "POST",
+                                "/rest/v1/rpc/find_account_by_phone",
+                                jwt=demo_jwt,
+                                body={"p_phone": "01111111111"})
+                    check("0109 same number in two formats returns "
+                          "found=false",
+                          s == 200 and isinstance(b, dict)
+                          and b.get("found") is False,
+                          f"got {s} {str(b)[:160]}")
+                finally:
+                    for u in (intl_uid, dup_uid):
+                        if u:
+                            sql(ref, "delete from teachers where "
+                                     f"owner_user_id = '{u}'")
+                            sql(ref, "delete from auth.users where "
+                                     f"id = '{u}'")
                 meta0109 = sql(ref, "select p.prosecdef as d, "
                                     "has_function_privilege('authenticated', "
                                     "'public.find_account_by_phone(text)', "

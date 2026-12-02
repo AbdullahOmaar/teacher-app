@@ -43,41 +43,73 @@ begin
     return jsonb_build_object('found', false);
   end if;
 
+  -- التطبيع الكامل للرقم المخزّن داخل الاستعلام (CR 7328130508 —
+  -- العيب (أ)): نفس خط تطبيع المدخلات بالظبط (ترجمة ← أرقام فقط ←
+  -- شيل 0020 / شيل 20 لو الطول 12 ← إرجاع الصفر لو الطول 10
+  -- وبيبدأ بـ1)، ثم مساواة بـv_digits — تعبير واحد للجهتين.
+  -- مجموعة المرشحين القديمة ('20' || v_digits) كانت بتبني 13
+  -- رقماً بالصفر الأول، فالرقم الدولي المخزّن كان غير قابل
+  -- للإيجاد والمكررات عبر الصيغ كانت تُعدّ 1.
   select count(*)
     into v_count
-    from public.teachers t
-   where t.deleted_at is null
-     and t.phone is not null
-     and (
-       select regexp_replace(
-                translate(t.phone,
-                          '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹',
-                          '01234567890123456789'),
-                '\D', '', 'g')
-     ) in (
-       v_digits,
-       -- صيغ مخزّنة محتملة: دولي بلا + / بصفر وطني ناقص
-       '20' || v_digits,
-       '0020' || v_digits,
-       substr(v_digits, 2)
-     );
+    from (
+      select case
+               when length(d) = 10 and left(d, 1) = '1' then '0' || d
+               else d
+             end as n
+        from (
+          select case
+                   when left(s, 4) = '0020' then substr(s, 5)
+                   when left(s, 2) = '20' and length(s) = 12 then substr(s, 3)
+                   else s
+                 end as d
+            from (
+              select regexp_replace(
+                       translate(t.phone,
+                                 '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹',
+                                 '01234567890123456789'),
+                       '\D', '', 'g') as s
+                from public.teachers t
+               where t.deleted_at is null
+                 and t.phone is not null
+            ) raw
+        ) stripped
+    ) norm
+   where norm.n = v_digits;
 
   if v_count <> 1 then
     return jsonb_build_object('found', false);
   end if;
 
-  select t.owner_user_id as account_id, t.display_name, t.handle
+  select account_id, display_name, handle
     into v_row
-    from public.teachers t
-   where t.deleted_at is null
-     and t.phone is not null
-     and (
-       select regexp_replace(
-                translate(t.phone,
-                          '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹',
-                          '01234567890123456789'),
-                '\D', '', 'g')
-     ) in (v_digits, '20' || v_digits, '0020' || v_digits, substr(v_digits, 2))
+    from (
+      select owner_user_id as account_id, display_name, handle,
+             case
+               when length(d) = 10 and left(d, 1) = '1' then '0' || d
+               else d
+             end as n
+        from (
+          select owner_user_id, display_name, handle,
+                 case
+                   when left(s, 4) = '0020' then substr(s, 5)
+                   when left(s, 2) = '20' and length(s) = 12 then substr(s, 3)
+                   else s
+                 end as d
+            from (
+              select t.owner_user_id, t.display_name, t.handle,
+                     regexp_replace(
+                       translate(t.phone,
+                                 '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹',
+                                 '01234567890123456789'),
+                       '\D', '', 'g') as s
+                from public.teachers t
+               where t.deleted_at is null
+                 and t.phone is not null
+            ) raw
+        ) stripped
+    ) norm
+   where norm.n = v_digits
    limit 1;
 
   return jsonb_build_object(
