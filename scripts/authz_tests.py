@@ -8741,6 +8741,175 @@ def main():
                       and int(left121[0]["accts"]) == 0
                       and int(left121[0]["grps"]) == 0,
                       f"got {left121}")
+
+        # ---------- CENTRE EXCEL (0117 — تصدير مركز + استيراد طلاب الأدمن) --
+        # ⚠️ المهاجرة 0117 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود الدالة أولاً: إن
+        # غابت يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
+        # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: تصدير المركز للأدمن وحده مع سطر تدقيق، استيراد الأدمن
+        # عبر نقطة دخوله الموثّقة، بقاء نقطة دخول المدرس بحارسها الأصلي
+        # (مالك/عضو فقط — الأدمن نفسه مرفوض منها)، ومحرك الأساس بلا أي
+        # منحة تنفيذ لأدوار العميل. كل تركيبات القسم تُنظَّف في finally.
+        print("CENTRE EXCEL (0117):")
+        ce_probe = sql(ref, "select to_regprocedure("
+                            "'public.platform_centre_export(uuid)') as f")
+        if not ce_probe or not ce_probe[0].get("f"):
+            print("  SKIP 0117 live section — migration 0117 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate)")
+        else:
+            pw_ce_admin = secrets.token_urlsafe(18)
+            pw_ce_owner = secrets.token_urlsafe(18)
+            ce_admin_uid = create_user_sql(
+                ref, "authz-ce-admin@teacher-app.test", pw_ce_admin)
+            ce_owner_uid = create_user_sql(
+                ref, "authz-ce-owner@teacher-app.test", pw_ce_owner)
+            try:
+                ce_admin_jwt, _ = sign_in(
+                    url, anon, "authz-ce-admin@teacher-app.test", pw_ce_admin)
+                ce_owner_jwt, _ = sign_in(
+                    url, anon, "authz-ce-owner@teacher-app.test", pw_ce_owner)
+                sql(ref, "insert into platform_admins (user_id, note) values "
+                         f"('{ce_admin_uid}', 'authz 0117 fixture')")
+                ce_teacher_id = sql(
+                    ref, "insert into teachers (owner_user_id, display_name) "
+                         f"values ('{ce_owner_uid}', 'authz 0117 centre') "
+                         "returning id")[0]["id"]
+                ce_row = {
+                    "row_number": 2,
+                    "student": {
+                        "name": "طالب تدقيق 0117",
+                        "grade": None, "school": None, "phone": None,
+                        "guardian_name": "ولي أمر طالب تدقيق 0117",
+                        "guardian_phone": None, "level_note": None,
+                        "paused": False,
+                    },
+                    "enrollments": [], "public_code": None,
+                }
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_centre_export",
+                            jwt=ce_owner_jwt,
+                            body={"p_teacher_id": ce_teacher_id})
+                check("0117 a teacher cannot export a centre (even his own)",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_centre_export",
+                            body={"p_teacher_id": ce_teacher_id})
+                check("0117 anon cannot call platform_centre_export (no grant)",
+                      s in (401, 403, 404), f"got {s}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_centre_export",
+                            jwt=ce_admin_jwt,
+                            body={"p_teacher_id": ce_teacher_id})
+                check("0117 admin export returns the nine-key snapshot",
+                      s == 200 and isinstance(b, dict)
+                      and isinstance(b.get("students"), list)
+                      and isinstance(b.get("invoices"), list)
+                      and isinstance(b.get("invoice_balances"), list)
+                      and isinstance(b.get("expenses"), list),
+                      f"got {s} {str(b)[:160]}")
+                ce_audit = sql(
+                    ref, "select count(*) as c from platform_audit_log "
+                         "where action = 'centre_exported' "
+                         f"and admin_user_id = '{ce_admin_uid}' "
+                         f"and target_teacher_id = '{ce_teacher_id}'")
+                check("0117 admin export writes a centre_exported audit row",
+                      ce_audit and int(ce_audit[0]["c"]) >= 1,
+                      f"got {ce_audit}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_import_students_bulk",
+                            jwt=ce_owner_jwt,
+                            body={"p_teacher_id": ce_teacher_id,
+                                  "p_rows": [ce_row]})
+                check("0117 a teacher cannot use the admin import entry",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_import_students_bulk",
+                            jwt=ce_admin_jwt,
+                            body={"p_teacher_id": ce_teacher_id,
+                                  "p_rows": [ce_row]})
+                ce_results = (b.get("results") if isinstance(b, dict)
+                              else None) or []
+                check("0117 admin import creates the student via the engine",
+                      s == 200 and len(ce_results) == 1
+                      and ce_results[0].get("ok") is True,
+                      f"got {s} {str(b)[:160]}")
+                ce_students = sql(
+                    ref, "select count(*) as c from students "
+                         f"where teacher_id = '{ce_teacher_id}'")
+                check("0117 imported student landed under the target centre",
+                      ce_students and int(ce_students[0]["c"]) == 1,
+                      f"got {ce_students}")
+                ce_audit2 = sql(
+                    ref, "select count(*) as c from platform_audit_log "
+                         "where action = 'students_imported' "
+                         f"and admin_user_id = '{ce_admin_uid}' "
+                         f"and target_teacher_id = '{ce_teacher_id}'")
+                check("0117 admin import writes a students_imported audit row",
+                      ce_audit2 and int(ce_audit2[0]["c"]) >= 1,
+                      f"got {ce_audit2}")
+                ce_row2 = dict(ce_row, row_number=3)
+                ce_row2["student"] = dict(
+                    ce_row["student"], name="طالب تدقيق 0117 الثاني")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=ce_owner_jwt,
+                            body={"p_teacher_id": ce_teacher_id,
+                                  "p_rows": [ce_row2]})
+                ce_results2 = (b.get("results") if isinstance(b, dict)
+                               else None) or []
+                check("0117 teacher entry still works for the owner (wrapper)",
+                      s == 200 and len(ce_results2) == 1
+                      and ce_results2[0].get("ok") is True,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/import_students_bulk",
+                            jwt=ce_admin_jwt,
+                            body={"p_teacher_id": ce_teacher_id,
+                                  "p_rows": [ce_row]})
+                check("0117 an admin is rejected by the teacher import entry",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                ce_meta = sql(
+                    ref, "select p.proname as n, p.prosecdef as d, "
+                         "has_function_privilege('authenticated', "
+                         "p.oid::regprocedure::text, 'EXECUTE') as auth_exec, "
+                         "has_function_privilege('anon', "
+                         "p.oid::regprocedure::text, 'EXECUTE') as anon_exec "
+                         "from pg_proc p where p.pronamespace = "
+                         "'public'::regnamespace and p.proname in "
+                         "('platform_centre_export', "
+                         "'platform_import_students_bulk', "
+                         "'import_students_bulk', "
+                         "'import_students_bulk_core')")
+                ce_by_name = {r["n"]: r for r in (ce_meta or [])}
+                ce_core = ce_by_name.get("import_students_bulk_core") or {}
+                check("0117 core engine is DEFINER with NO client EXECUTE",
+                      ce_core.get("d") in (True, 1)
+                      and ce_core.get("auth_exec") in (False, 0)
+                      and ce_core.get("anon_exec") in (False, 0),
+                      f"got {ce_meta}")
+                check("0117 entry points are DEFINER + authenticated EXECUTE",
+                      all((ce_by_name.get(n) or {}).get("d") in (True, 1)
+                          and (ce_by_name.get(n) or {}).get("auth_exec")
+                          in (True, 1)
+                          for n in ("platform_centre_export",
+                                    "platform_import_students_bulk",
+                                    "import_students_bulk")),
+                      f"got {ce_meta}")
+            finally:
+                sql(ref, "delete from students where "
+                         "teacher_id in (select id from teachers where "
+                         f"owner_user_id = '{ce_owner_uid}')")
+                sql(ref, "delete from platform_audit_log where "
+                         f"admin_user_id = '{ce_admin_uid}'")
+                sql(ref, "delete from platform_admins where "
+                         f"user_id = '{ce_admin_uid}'")
+                sql(ref, "delete from teachers where "
+                         f"owner_user_id = '{ce_owner_uid}'")
+                sql(ref, "delete from auth.users where "
+                         f"id in ('{ce_admin_uid}', '{ce_owner_uid}')")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
