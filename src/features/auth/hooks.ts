@@ -7,6 +7,7 @@ import {
   fetchTeamDirectory,
   fetchTeamMembers,
   googleProviderEnabled,
+  phoneProviderEnabled,
   inviteAssistant,
   inviteAssistantByEmail,
   reactivateTeamMember,
@@ -32,6 +33,30 @@ export function useGoogleProviderGate(): GoogleGateState {
   useEffect(() => {
     let cancelled = false
     void googleProviderEnabled().then((enabled) => {
+      if (!cancelled) setState(enabled ? 'enabled' : 'unavailable')
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  return state
+}
+
+/** حالات بوابة الدخول بالهاتف (SMS) كما تراها الواجهة */
+export type PhoneGateState = 'checking' | 'enabled' | 'unavailable'
+
+/**
+ * بوابة مصادقة الهاتف للواجهة (بند المالك 10 — نمط بوابة جوجل):
+ * تستهلك فحص الإعداد المخزّن من api — «جارٍ الفحص» حتى يحسم،
+ * ثم «متاح» أو «غير متاح». عند «غير متاح» يعرض مكوّن الهاتف
+ * الحالة المصممة (errPhoneSignInNotEnabled) بدل النموذج، فلا
+ * يصل المستخدم لخطأ خام من مشروع لم يُفعَّل فيه المزوّد بعد.
+ */
+export function usePhoneProviderGate(): PhoneGateState {
+  const [state, setState] = useState<PhoneGateState>('checking')
+  useEffect(() => {
+    let cancelled = false
+    void phoneProviderEnabled().then((enabled) => {
       if (!cancelled) setState(enabled ? 'enabled' : 'unavailable')
     })
     return () => {
