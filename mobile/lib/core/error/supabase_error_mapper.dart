@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:mister/core/error/app_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -6,6 +8,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// لا يغادر هذه الطبقة أبدًا (يُسجَّل للتشخيص فقط عبر errorReporter لاحقًا).
 AppError mapSupabaseError(Object error) {
   if (error is AppError) return error;
+
+  // انقضاء مهلة الشبكة (سياسة NetworkPolicy — إصلاح OFF-02):
+  // فحص نوع صريح لا اسم runtimeType — أسماء الأنواع تُطمس في
+  // بناءات الويب المصغّرة فلا يُعوَّل على مطابقة الاسم تحت.
+  if (error is TimeoutException) return AppError.timeout();
 
   if (error is PostgrestException) {
     return AppError.fromPostgresCode(error.code ?? '');

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:mister/core/config/app_flavor.dart';
+import 'package:mister/core/data/network_policy.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/supabase_error_mapper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -53,6 +54,9 @@ class AppConfig {
 
 /// العميل الوحيد — نظير lib/supabase.ts في الويب.
 /// أي نداء Supabase في التطبيق يمر من هنا حصرًا (بوابة خروج F1-T4).
+/// كل نداء محكوم بمهلة [NetworkPolicy] (قراءة/كتابة/رفع/دوال) —
+/// انقضاؤها يخرج `AppError.timeout()` عبر [mapSupabaseError]،
+/// فلا نداء معلّق للأبد (إصلاح OFF-02).
 class SupabaseServiceImpl implements SupabaseService {
   SupabaseServiceImpl(this.client);
 
@@ -73,7 +77,7 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      final result = await query.order('created_at');
+      final result = await query.order('created_at').withReadTimeout();
       return (result as List).cast<Map<String, dynamic>>();
     } catch (e) {
       throw mapSupabaseError(e);
@@ -92,7 +96,7 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      final result = await query;
+      final result = await query.withReadTimeout();
       return (result as List).cast<Map<String, dynamic>>();
     } catch (e) {
       throw mapSupabaseError(e);
@@ -116,7 +120,8 @@ class SupabaseServiceImpl implements SupabaseService {
       final result = await query
           .gte(rangeColumn, from)
           .lte(rangeColumn, to)
-          .order('session_date');
+          .order('session_date')
+          .withReadTimeout();
       return (result as List).cast<Map<String, dynamic>>();
     } catch (e) {
       throw mapSupabaseError(e);
@@ -136,7 +141,7 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      final result = await query.inFilter(inColumn, inValues);
+      final result = await query.inFilter(inColumn, inValues).withReadTimeout();
       return (result as List).cast<Map<String, dynamic>>();
     } catch (e) {
       throw mapSupabaseError(e);
@@ -157,8 +162,10 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      final result =
-          await query.order(orderColumn, ascending: true).range(from, to);
+      final result = await query
+          .order(orderColumn, ascending: true)
+          .range(from, to)
+          .withReadTimeout();
       return (result as List).cast<Map<String, dynamic>>();
     } catch (e) {
       throw mapSupabaseError(e);
@@ -177,7 +184,7 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      return await query;
+      return await query.withReadTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -199,7 +206,8 @@ class SupabaseServiceImpl implements SupabaseService {
       }
       final result = await query
           .order(orderColumn, ascending: false)
-          .limit(limit);
+          .limit(limit)
+          .withReadTimeout();
       return (result as List).cast<Map<String, dynamic>>();
     } catch (e) {
       throw mapSupabaseError(e);
@@ -220,7 +228,10 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      await query.inFilter(inColumn, inValues).gte(rangeColumn, rangeFrom);
+      await query
+          .inFilter(inColumn, inValues)
+          .gte(rangeColumn, rangeFrom)
+          .withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -233,7 +244,10 @@ class SupabaseServiceImpl implements SupabaseService {
     required String onConflict,
   }) async {
     try {
-      await client.from(table).upsert(values, onConflict: onConflict);
+      await client
+          .from(table)
+          .upsert(values, onConflict: onConflict)
+          .withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -246,7 +260,12 @@ class SupabaseServiceImpl implements SupabaseService {
     Map<String, dynamic> values,
   ) async {
     try {
-      final result = await client.from(table).insert(values).select().single();
+      final result = await client
+          .from(table)
+          .insert(values)
+          .select()
+          .single()
+          .withWriteTimeout();
       return result;
     } catch (e) {
       throw mapSupabaseError(e);
@@ -264,7 +283,7 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      final result = await query.select().single();
+      final result = await query.select().single().withWriteTimeout();
       return result;
     } catch (e) {
       throw mapSupabaseError(e);
@@ -281,7 +300,7 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      await query;
+      await query.withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -298,7 +317,7 @@ class SupabaseServiceImpl implements SupabaseService {
       for (final entry in filters.entries) {
         query = query.eq(entry.key, entry.value);
       }
-      await query.isFilter(nullColumn, null);
+      await query.isFilter(nullColumn, null).withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -310,7 +329,8 @@ class SupabaseServiceImpl implements SupabaseService {
     Map<String, dynamic> params,
   ) async {
     try {
-      final result = await client.rpc<dynamic>(name, params: params);
+      final result =
+          await client.rpc<dynamic>(name, params: params).withReadTimeout();
       if (result is Map<String, dynamic>) return result;
       return null;
     } catch (e) {
@@ -325,7 +345,8 @@ class SupabaseServiceImpl implements SupabaseService {
     Map<String, dynamic> params,
   ) async {
     try {
-      final result = await client.rpc<dynamic>(name, params: params);
+      final result =
+          await client.rpc<dynamic>(name, params: params).withReadTimeout();
       if (result is List) return result.cast<Map<String, dynamic>>();
       return const [];
     } catch (e) {
@@ -336,7 +357,8 @@ class SupabaseServiceImpl implements SupabaseService {
   @override
   Future<T?> rpcScalar<T>(String name, Map<String, dynamic> params) async {
     try {
-      final result = await client.rpc<dynamic>(name, params: params);
+      final result =
+          await client.rpc<dynamic>(name, params: params).withReadTimeout();
       if (result is T) return result;
       return null;
     } catch (e) {
@@ -350,7 +372,8 @@ class SupabaseServiceImpl implements SupabaseService {
     try {
       return await client.storage
           .from(bucket)
-          .createSignedUrl(path, expiresInSeconds);
+          .createSignedUrl(path, expiresInSeconds)
+          .withReadTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -365,11 +388,14 @@ class SupabaseServiceImpl implements SupabaseService {
     bool upsert = false,
   }) async {
     try {
-      await client.storage.from(bucket).uploadBinary(
+      await client.storage
+          .from(bucket)
+          .uploadBinary(
             path,
             Uint8List.fromList(bytes),
             fileOptions: FileOptions(contentType: contentType, upsert: upsert),
-          );
+          )
+          .withUploadTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -378,7 +404,7 @@ class SupabaseServiceImpl implements SupabaseService {
   @override
   Future<void> removeStorageFiles(String bucket, List<String> paths) async {
     try {
-      await client.storage.from(bucket).remove(paths);
+      await client.storage.from(bucket).remove(paths).withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -395,7 +421,8 @@ class SupabaseServiceImpl implements SupabaseService {
     Map<String, dynamic> body,
   ) async {
     try {
-      final response = await client.functions.invoke(name, body: body);
+      final response =
+          await client.functions.invoke(name, body: body).withFunctionTimeout();
       return FunctionInvokeResult(
         data: response.data,
         status: response.status,

@@ -1,3 +1,4 @@
+import 'package:mister/core/data/network_policy.dart';
 import 'package:mister/core/error/supabase_error_mapper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -55,6 +56,8 @@ abstract class AuthGateway {
 }
 
 /// تنفيذ Supabase — نظير features/auth/api.ts في الويب (GoTrue، PKCE).
+/// نداءاتها محكومة بمهلة الكتابة من [NetworkPolicy] (إصلاح OFF-02) —
+/// انقضاؤها يخرج `AppError.timeout()` عبر [mapSupabaseError].
 class SupabaseAuthGateway implements AuthGateway {
   SupabaseAuthGateway(this._auth);
 
@@ -63,7 +66,9 @@ class SupabaseAuthGateway implements AuthGateway {
   @override
   Future<void> signInWithPassword({required String email, required String password}) async {
     try {
-      await _auth.signInWithPassword(email: email, password: password);
+      await _auth
+          .signInWithPassword(email: email, password: password)
+          .withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -72,7 +77,7 @@ class SupabaseAuthGateway implements AuthGateway {
   @override
   Future<void> signOut() async {
     try {
-      await _auth.signOut();
+      await _auth.signOut().withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -81,7 +86,7 @@ class SupabaseAuthGateway implements AuthGateway {
   @override
   Future<void> resetPasswordForEmail(String email) async {
     try {
-      await _auth.resetPasswordForEmail(email);
+      await _auth.resetPasswordForEmail(email).withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
