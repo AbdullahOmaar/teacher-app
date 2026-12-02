@@ -1,5 +1,5 @@
 import { t } from '../../i18n'
-import { normalizeStoredPhone } from '../../lib/phone'
+import { normalizeStoredPhone, validateEgyptianMobile } from '../../lib/phone'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
 import { cleanText } from '../../lib/text'
@@ -223,6 +223,18 @@ export async function addWaitlistEntry(
     name: cleanText(input.name),
     phone: normalizeStoredPhone(input.phone),
     note: input.note == null ? null : cleanText(input.note),
+  }
+  // MR-D76: تحقق الموبايل نفسه المطبق على فورم الطالب (validateStudentPhones
+  // عبر validateEgyptianMobile المشترك — MR-D44/MR-D53): قبله كان الرقم غير
+  // الصالح يمرّ خاماً من normalizeStoredPhone ويُحفَظ في قائمة الانتظار
+  // (12345 اتحفظ فعلياً في R16) بينما فورم الطالب يرفض القيمة نفسها.
+  // الفارغ مسموح (الحقل اختياري).
+  if (
+    normalized.phone != null &&
+    normalized.phone.trim() !== '' &&
+    validateEgyptianMobile(normalized.phone) === null
+  ) {
+    throw new Error(t('groups.wlPhoneError'))
   }
   const { data, error } = await db()
     .from('group_waitlist')
