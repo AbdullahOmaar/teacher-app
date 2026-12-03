@@ -1,5 +1,5 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Bell,
   ChevronRight,
@@ -173,6 +173,13 @@ export function AppShell({ children }: { children?: ReactNode }) {
     teacher.status === 'ready'
       ? safeImageUrl(teacher.teacher?.avatar_url)
       : null
+  // إكمال MR-D79: رابط سليم الشكل لكن مكسور التحميل (مخزّن ميت) يسقط
+  // هو الآخر على الصورة الافتراضية — حالة الكسر مربوطة بالمصدر نفسه
+  // فمصدر جديد يُعاد تجربته تلقائياً. SideNav يطبّق القاعدة نفسها
+  // بحالته المستقلة على القيمة نفسها.
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null)
+  const visibleAvatarUrl =
+    avatarUrl && avatarUrl !== failedAvatarSrc ? avatarUrl : null
 
   return (
     <div className="min-h-screen bg-bg text-text">
@@ -250,8 +257,13 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 aria-label={t('shell.profile')}
               >
                 <span className="w-9 h-9 rounded-full flex items-center justify-center overflow-hidden">
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+                  {visibleAvatarUrl ? (
+                    <img
+                      src={visibleAvatarUrl}
+                      alt=""
+                      className="w-full h-full object-cover"
+                      onError={() => setFailedAvatarSrc(visibleAvatarUrl)}
+                    />
                   ) : (
                     <img src={DEFAULT_TEACHER_AVATAR_SRC} alt="" className="w-full h-full object-cover" />
                   )}

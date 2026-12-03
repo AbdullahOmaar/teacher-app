@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Moon, Sun } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
@@ -60,6 +61,12 @@ export function SideNav({
   // والقراءة RLS للمالك فقط فلا شارة لمساعد أصلاً (كما في «المزيد»)
   const unreadQ = useFeedbackUnreadCount(teacherId)
   const feedbackUnread = unreadQ.data ?? 0
+  // إكمال MR-D79: نفس قاعدة الشريط العلوي — رابط سليم الشكل لكن
+  // مكسور التحميل يسقط على الصورة الافتراضية، والحالة مربوطة
+  // بالمصدر نفسه فمصدر جديد يُعاد تجربته تلقائياً.
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null)
+  const visibleAvatarUrl =
+    avatarUrl && avatarUrl !== failedAvatarSrc ? avatarUrl : null
 
   const renderItem = (item: SideNavItem | StatefulSideNavItem) => {
     const Icon = item.icon
@@ -131,8 +138,13 @@ export function SideNav({
         className="mx-3 mt-3 min-h-[56px] px-3 rounded-xl flex items-center gap-3 bg-soft/60 hover:bg-soft border-0 cursor-pointer text-start shrink-0"
       >
         <span className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden shrink-0">
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+          {visibleAvatarUrl ? (
+            <img
+              src={visibleAvatarUrl}
+              alt=""
+              className="w-full h-full object-cover"
+              onError={() => setFailedAvatarSrc(visibleAvatarUrl)}
+            />
           ) : (
             <img src={DEFAULT_TEACHER_AVATAR_SRC} alt="" className="w-full h-full object-cover" />
           )}

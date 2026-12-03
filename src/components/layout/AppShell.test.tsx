@@ -124,6 +124,17 @@ describe('AppShell — أفاتار غير آمن (MR-D52)', () => {
     expect(img).not.toBeNull()
     expect(img?.getAttribute('src')).toBe('https://cdn.example.com/a.png')
   })
+
+  it('رابط سليم الشكل لكن مكسور التحميل يسقط على الصورة الافتراضية (إكمال MR-D79)', () => {
+    h.avatarUrl = 'https://cdn.example.com/dead.png'
+    renderShell()
+
+    const avatar = screen.getByRole('button', { name: 'الملف الشخصي' })
+    const img = avatar.querySelector('img')
+    expect(img?.getAttribute('src')).toBe('https://cdn.example.com/dead.png')
+    fireEvent.error(img!)
+    expect(img?.getAttribute('src')).toBe(DEFAULT_TEACHER_AVATAR_SRC)
+  })
 })
 
 describe('AppShell — شارة الجرس تعدّ عناصر التنبيهات (MR-D46)', () => {
