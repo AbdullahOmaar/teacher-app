@@ -7912,6 +7912,66 @@ def main():
             check("0114 bootstrap function is SECURITY DEFINER",
                   bool(meta0114) and meta0114[0].get("d") in (True, 1),
                   f"got {meta0114}")
+        # ---------- BACKUP STAMP SETTER (0116 — بند جرد 2026-12-02) ----------
+        # ختم آخر نسخة ليلية: دالة كتابة ‏platform_settings.last_backup_at
+        # الوحيدة — التنفيذ service_role وحده (بوابة التنفيذ هي الحارس،
+        # نمط 0026): لا authenticated ولا anon ولا حتى جلسة أدمن منصة
+        # تقدر تختم. غياب الدالة ⇒ المهاجرة مش مطبقة ⇒ تخطٍّ موثّق.
+        print("BACKUP STAMP SETTER (0116):")
+        fn0116 = sql(ref, "select to_regprocedure("
+                          "'public.platform_set_backup_stamp(timestamptz)') as f")
+        if not fn0116 or not fn0116[0].get("f"):
+            print("  SKIP 0116 live section — platform_set_backup_stamp is "
+                  "absent on this database (migration not applied yet)")
+        else:
+            meta0116 = sql(ref, "select p.prosecdef as d, "
+                                "has_function_privilege('service_role', "
+                                "'public.platform_set_backup_stamp(timestamptz)', "
+                                "'EXECUTE') as svc_exec, "
+                                "has_function_privilege('authenticated', "
+                                "'public.platform_set_backup_stamp(timestamptz)', "
+                                "'EXECUTE') as auth_exec, "
+                                "has_function_privilege('anon', "
+                                "'public.platform_set_backup_stamp(timestamptz)', "
+                                "'EXECUTE') as anon_exec "
+                                "from pg_proc p where p.proname = "
+                                "'platform_set_backup_stamp' and "
+                                "p.pronamespace = 'public'::regnamespace")
+            check("0116 function is SECURITY DEFINER, service_role only",
+                  meta0116 and meta0116[0].get("d") in (True, 1)
+                  and meta0116[0].get("svc_exec") in (True, 1)
+                  and meta0116[0].get("auth_exec") in (False, 0)
+                  and meta0116[0].get("anon_exec") in (False, 0),
+                  f"got {meta0116}")
+            # لا جلسة عميل تقدر تستدعيها فعلياً (لا مدرس ولا أدمن):
+            s, _b = rest(url, anon, "POST",
+                         "/rest/v1/rpc/platform_set_backup_stamp",
+                         jwt=demo_jwt, body={})
+            check("0116 teacher JWT cannot call the stamp setter",
+                  s in (401, 403, 404),
+                  f"got {s}")
+            pw_bk_admin = secrets.token_urlsafe(18)
+            bk_admin_uid = create_user_sql(
+                ref, "authz-bkadmin@teacher-app.test", pw_bk_admin)
+            try:
+                bk_admin_jwt, _ = sign_in(
+                    url, anon, "authz-bkadmin@teacher-app.test",
+                    pw_bk_admin)
+                sql(ref, "insert into platform_admins (user_id, note) "
+                         f"values ('{bk_admin_uid}', 'authz fixture 0116')")
+                s, _b = rest(url, anon, "POST",
+                             "/rest/v1/rpc/platform_set_backup_stamp",
+                             jwt=bk_admin_jwt, body={})
+                check("0116 platform-admin JWT cannot call the stamp "
+                      "setter (service_role only)",
+                      s in (401, 403, 404),
+                      f"got {s}")
+            finally:
+                if bk_admin_uid:
+                    sql(ref, "delete from teachers where "
+                             f"owner_user_id = '{bk_admin_uid}'")
+                    sql(ref, "delete from auth.users where "
+                             f"id = '{bk_admin_uid}'")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]
