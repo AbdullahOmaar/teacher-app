@@ -34,7 +34,7 @@ describe('buildVersionLine — صياغة السطر الموحّدة', () => {
   })
 
   it('رقم الإصدار يظهر كما هو بلا أي إعادة تنسيق', () => {
-    const line = buildVersionLine('1.0.0', '2026-11-25T04:19:00.000Z')
-    expect(line.startsWith('الإصدار 1.0.0 — نُشر ')).toBe(true)
+    const line = buildVersionLine('2.0.0', '2026-11-25T04:19:00.000Z')
+    expect(line.startsWith('الإصدار 2.0.0 — نُشر ')).toBe(true)
   })
 })
