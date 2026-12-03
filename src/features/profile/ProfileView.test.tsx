@@ -257,8 +257,10 @@ describe('ProfileCoursesTab — محتوى غني بواجهة Facade (قرار�
       'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
     )
     fireEvent.click(screen.getByRole('button', { name: 'تشغيل: كورس الجبر' }))
+    // التضمين على النطاق الرئيسي www.youtube.com (إصلاح حجب nocookie —
+    // عيب مالك 2026-12-03، PR #292): rel=0 + enablejsapi + origin + autoplay
     expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
-      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&autoplay=1',
+      `https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&autoplay=1`,
     )
   })
 
@@ -281,8 +283,9 @@ describe('ProfileCoursesTab — محتوى غني بواجهة Facade (قرار�
     expect(container.querySelector('img')).toBeNull()
     expect(screen.getByText('قائمة تشغيل يوتيوب')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'تشغيل: قائمة الهندسة' }))
+    // نفس عقد التضمين على النطاق الرئيسي (PR #292) — مشغّل القائمة
     expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
-      'https://www.youtube-nocookie.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&autoplay=1',
+      `https://www.youtube.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&autoplay=1`,
     )
   })
 
