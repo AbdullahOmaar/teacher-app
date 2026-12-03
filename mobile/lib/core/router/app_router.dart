@@ -1,10 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/router/app_shell.dart';
-import 'package:mister/core/router/placeholder_views.dart';
+import 'package:mister/core/router/session_guard.dart';
 import 'package:mister/features/activity/ui/activity_view.dart';
+import 'package:mister/features/attendance/ui/attendance_session_view.dart';
+import 'package:mister/features/auth/ui/login_view.dart';
 import 'package:mister/features/analytics/ui/analytics_view.dart';
 import 'package:mister/features/assistant/ui/assistant_key_view.dart';
 import 'package:mister/features/assistant/ui/assistant_view.dart';
@@ -47,9 +51,16 @@ import 'package:mister/main.dart';
 
 /// جدول التنقّل — عقود F1-T1 v1.1 (§6). المسارات مطابقة لأسماء موديولز الويب.
 /// شاشات القلب الحقيقية من الخط ب (F1-T3/F1-T6) داخل قشرة سفلية بلا «المزيد»؛
-/// الدخول (F1-T5) والحضور (F1-T7) عند الخط أ — تبقى مؤقتة حتى تصل شاشاتهما.
-final GoRouter appRouter = GoRouter(
+/// الدخول (F1-T5) والحضور (F1-T7) صارا حقيقيين — وحارس الجلسة
+/// (SessionGuard) يوجّه غير المسجّل للدخول والمسجّل بعيدًا عنه.
+final appRouterProvider = Provider<GoRouter>(
+  (ref) => createAppRouter(ref.watch(sessionGuardProvider)),
+);
+
+GoRouter createAppRouter(SessionGuard guard) => GoRouter(
   initialLocation: '/splash',
+  refreshListenable: guard,
+  redirect: (context, state) => guard.redirect(state.uri.toString()),
   routes: [
     GoRoute(
       path: '/splash',
@@ -57,7 +68,7 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/login',
-      builder: (context, state) => const LoginPlaceholderView(),
+      builder: (context, state) => const LoginView(),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
@@ -123,7 +134,7 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/attendance/:sessionId',
-      builder: (context, state) => AttendancePlaceholderView(
+      builder: (context, state) => AttendanceSessionView(
         sessionId: state.pathParameters['sessionId']!,
       ),
     ),
@@ -321,7 +332,8 @@ final GoRouter appRouter = GoRouter(
 );
 
 /// بوابة السبلاش: تعرض SplashView (سطر الإصدار من بيانات البناء)
-/// ثم تنتقل للرئيسية — بلا منطق جلسة هنا (حارس الجلسة عند F1-T5).
+/// ثم تنتقل للرئيسية — وحارس الجلسة (redirect) يحوّل غير المسجّل
+/// منها للدخول تلقائيًا، فلا منطق جلسة هنا.
 class _SplashGate extends StatefulWidget {
   const _SplashGate();
 

@@ -11,6 +11,16 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'common_no_permission' => l10n.common_no_permission,
     'common_delete_blocked_by_links' => l10n.common_delete_blocked_by_links,
     'common_session_expired' => l10n.common_session_expired,
+    // F1-T5 — مفاتيح أخطاء الدخول (يرميها mapSupabaseError وكانت
+    // تسقط للاحتياطي العام — درس F2-T4): بيانات خاطئة / بريد غير
+    // مؤكد / محاولات كثيرة تُعرض برسائلها المصممة في شاشة الدخول.
+    'auth_invalid_credentials' => l10n.auth_invalid_credentials,
+    'auth_email_not_confirmed' => l10n.auth_email_not_confirmed,
+    'auth_too_many_attempts' => l10n.auth_too_many_attempts,
+    // F1-T7 — حصة الرابط غير موجودة (شاشة الحضور تتفرع على
+    // المفتاح نفسه لعرض حالتها المصممة).
+    'attendance_param_session_missing' =>
+      l10n.attendance_param_session_missing,
     'attendance_sync_failed_error' => l10n.attendance_sync_failed_error,
     'attendance_sync_pending_error' => l10n.attendance_sync_pending_error,
     // F2-T4 — مفاتيح تحقق الإعدادات (موجودة في ARB من فيز 1،
