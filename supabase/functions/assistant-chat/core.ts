@@ -1005,16 +1005,19 @@ export function buildPermissionMatrix(): AssistantPermissionMatrix {
 // لا نداء نموذج ولا مفتاح مزوّد. طبقات الفهم بالترتيب:
 // ١) الصيغ الحرفية المنمّطة (نحو المخطط الاختباري نفسه عبر
 //    planStrictAssistantCommand) — وأخطاؤها الصريحة تصل كما هي.
-// ٢) أوامر عربية منمّطة: كلمات مفتاحية فوق نص مُطبَّع (تشكيل/تطويل/
-//    همزات/تاء مربوطة/أرقام عربية)، والكيانات تُحلّ حتمياً: المجموعة
-//    بالاسم من قائمة السنتر، والشهر بعبارات ثابتة أو اسم شهر أو YYYY-MM،
-//    والفترة الصريحة بصيغة «من <تاريخ> إلى <تاريخ>».
-// ٢.٥) طبقة التشابه (المرحلة 2 — بند 6 «د»): صياغات حرة قريبة من نية
-//    معروفة تُسجَّل بمجموعات مرادفات وتشابه نصي على مستوى الكلمة
-//    (احتواء/مسافة تحرير) فوق النص المُطبَّع نفسه؛ فائز وحيد فوق عتبة
-//    صارمة وبهامش واضح يُوجَّه لمعالج النية نفسه، وتعادل القمة =
-//    توضيح مصمم بالخيارات، ودون العتبة = الطبقة ٣ كما هي. تعليم
-//    الواجب الحر يبقى للطبقة المنمّطة فقط (لا مسار تشابه لصياغته).
+// ٢) محرك تصنيف النوايا الاحتمالي (إعادة هيكلة 2026-12-03 — سجل
+//    INTENT_REGISTRY أسفل): كل صياغة عربية حرة تُسجَّل بدرجات ثقة
+//    مرجّحة لكل النوايا دفعة واحدة (لا أولوية لترتيب كود) — تجذيع
+//    صرفي وتشابه كلمات غنيّ (تحرير/ثنائيات/احتواء محدود النسبة)
+//    ومرادفات عامية مصرية كبيانات، وتحليل عبارات مركّبة عند «و»
+//    العطف. فائز فوق عتبة التوجيه وبهامش واضح يُوجَّه لمعالج نيته،
+//    وتعادل القمة = توضيح ببدائل مرتّبة بالثقة، ودون العتبة = لا
+//    توجيه. الكيانات تُحلّ داخل المعالجات: المجموعة بالاسم (حرفياً
+//    ثم ضبابياً)، والشهر بعبارات ثابتة أو اسم شهر أو YYYY-MM،
+//    والفترة الصريحة بصيغة «من <تاريخ> إلى <تاريخ>»، وأعداد الغياب
+//    أرقاماً أو حروفاً. متابعة مجتزأة قصيرة تُستكمل من سياق آخر
+//    طلب في المحادثة. تعليم الواجب الحر يبقى إرشاداً للصيغة
+//    المنمّطة فقط (حارس تنفيذي لا يعترض أسئلة القراءة).
 // ٣) الغموض أو غياب كيان لازم = إجابة توضيحية بخيارات سريعة (أزرار
 //    بأسماء الكيانات — لا تخمين)، وأي إدخال آخر = إجابة مصممة بشبكة
 //    القدرات أزراراً — لا خطأ خام ولا فهم مزيّف ولا جُمل عجز (تصحيح
@@ -1073,7 +1076,7 @@ export function deterministicCapabilitiesText(): string {
  * جملة «مقدرش» (قاعدة المالك: الفيتشر النايم حالة مصممة لا خطأ).
  */
 export function deterministicCapabilityOptions(): AssistantReplyOption[] {
-  const active: AssistantReplyOption[] = SIMILARITY_INTENTS.filter(
+  const active: AssistantReplyOption[] = INTENT_REGISTRY.filter(
     (s) => s.intent !== 'help',
   ).map((s) => ({ id: s.intent, label: s.label, message: s.example }))
   return [
@@ -1203,6 +1206,48 @@ function resolveGroupByName(
   if (matches.length === 1) return { status: 'one', group: matches[0] }
   if (matches.length > 1) return { status: 'many', matches }
   if (groups.length === 1) return { status: 'one', group: groups[0] }
+  return fuzzyGroupResolution(norm, groups)
+}
+
+/**
+ * حلّ مجموعة ضبابي عند فشل المطابقة الحرفية: اسم المجموعة (منزوعاً
+ * كلمة «مجموعة» العامة) يُقارن كلمةً كلمة بتشابه غني؛ اسم وحيد بدرجة
+ * ≥ 0.8 ومتقدّم على أقرب منافس = هو المقصود (خطأ إملائي واحد في
+ * اسم المجموعة لا يعود بصاحبه إلى حلقة توضيح). الغموض الحقيقي يبقى
+ * «none» فيسأل المخطط كما كان.
+ */
+function fuzzyGroupResolution(
+  norm: string,
+  groups: { id: string; name: string }[],
+): GroupResolution {
+  const tokens = similarityTokens(norm)
+  if (tokens.length === 0) return { status: 'none' }
+  let best: { id: string; name: string } | null = null
+  let bestScore = 0
+  let secondScore = 0
+  for (const g of groups) {
+    const nameTokens = similarityTokens(normalizeArabicText(g.name)).filter(
+      (t) => t !== 'مجموعه',
+    )
+    if (nameTokens.length === 0) continue
+    let sum = 0
+    for (const nt of nameTokens) {
+      let b = 0
+      for (const t of tokens) b = Math.max(b, richTokenSimilarity(t, nt))
+      sum += b
+    }
+    const score = sum / nameTokens.length
+    if (score > bestScore) {
+      secondScore = bestScore
+      bestScore = score
+      best = g
+    } else if (score > secondScore) {
+      secondScore = score
+    }
+  }
+  if (best && bestScore >= 0.8 && bestScore > secondScore) {
+    return { status: 'one', group: best }
+  }
   return { status: 'none' }
 }
 
@@ -1282,11 +1327,21 @@ export function extractAddedStudentName(raw: string): string {
       break
     }
   }
-  return rest
+  const cleaned = rest
     .replace(EGYPTIAN_PHONE_PATTERN, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[،,.\s]+|[،,.\s؟?]+$/g, '')
     .trim()
+  // كلمات حشو تسبق الاسم في الصياغات الحرة («طالب جديد اسمه كريم»)
+  // ليست من الاسم نفسه — تُنزع من أوله فقط وبقاء كلمة واحدة على الأقل
+  const parts = cleaned.split(' ')
+  while (
+    parts.length > 1 &&
+    ['جديد', 'جديده', 'اسمه', 'اسمها', 'باسم'].includes(normalizeArabicText(parts[0]))
+  ) {
+    parts.shift()
+  }
+  return parts.join(' ')
 }
 
 /** إرشاد تعليم الواجب الحر — نص واحد ثابت للطبقة المنمّطة */
@@ -1294,14 +1349,55 @@ export function setHomeworkGuidanceText(): string {
   return 'تعليم الواجب بيتم من نتيجة ملخص الواجب نفسه: اطلب ملخص واجب المجموعة الأول وعلّم من نتيجته — أو بالصيغة المنمّطة set-homework:<sessionId>:<studentId>:<1|0>، وبيظهر لك بطاقة تأكيد قبل أي تنفيذ.'
 }
 
-/** خطوة قراءة المتأخرات — بناء واحد للطبقة المنمّطة وطبقة التشابه */
+/** خطوة قراءة المتأخرات — بناء واحد لكل مسارات التوجيه */
 function unpaidReadStep(): PlannedStep {
   return { type: 'read', tool: 'unpaid_students', args: {} }
 }
 
-/** خطوة قراءة الغياب — الحد من أول رقم في الأمر، وافتراضياً 3 كالنحو الحرفي */
+/** أعداد مكتوبة بالحروف (عامية وفصحى) — «خمس مرات» تُقرأ كالرقم 5 */
+const ARABIC_NUMBER_WORDS: Record<string, number> = {
+  // وحدة العدّ والمثنى: «مرة» (مره بعد التطبيع) = 1 و«مرتين» = 2 —
+  // بلا هذين كان «غاب اكتر من مرتين» يسقط للحدّ الافتراضي 3
+  مره: 1,
+  مرتين: 2,
+  حصتين: 2,
+  جلستين: 2,
+  واحد: 1,
+  اتنين: 2,
+  اثنين: 2,
+  تلات: 3,
+  تلاته: 3,
+  ثلاث: 3,
+  اربع: 4,
+  اربعه: 4,
+  خمس: 5,
+  خمسه: 5,
+  ست: 6,
+  سته: 6,
+  سبع: 7,
+  سبعه: 7,
+  تمن: 8,
+  تمانيه: 8,
+  تسع: 9,
+  تسعه: 9,
+  عشر: 10,
+  عشره: 10,
+}
+
+/** أول عدد في النص: رقم صريح أولاً، وإلا عدد مكتوب بالحروف */
+function firstNumberIn(norm: string): number | null {
+  const digit = firstIntegerIn(norm)
+  if (digit !== null) return digit
+  for (const t of similarityTokens(norm)) {
+    const n = ARABIC_NUMBER_WORDS[t] ?? ARABIC_NUMBER_WORDS[stemArabicToken(t)]
+    if (n !== undefined) return n
+  }
+  return null
+}
+
+/** خطوة قراءة الغياب — الحد من أول عدد في الأمر، وافتراضياً 3 كالنحو الحرفي */
 function absenceReadStep(norm: string): PlannedStep {
-  const n = firstIntegerIn(norm)
+  const n = firstNumberIn(norm)
   return {
     type: 'read',
     tool: 'absence_summary',
@@ -1317,19 +1413,83 @@ function collectionReadStep(norm: string, nowMs: number): PlannedStep {
   return { type: 'read', tool: 'collection_summary', args: monthDateRange(month) }
 }
 
+/** صيغة سؤال (لا أمر تنفيذي): علامة استفهام أو أداة استفهام مصرية */
+function looksLikeQuestion(raw: string, norm: string): boolean {
+  if (/[؟?]/.test(raw)) return true
+  return /^(مين|هل|ايه|كام|ليه|ازاي)\b/.test(norm) || /\s(مين|هل)\s/.test(norm)
+}
+
+const MONTH_NAME_STRIP = Object.keys(AR_MONTH_NAMES)
+
+/**
+ * عبارات الشهر تُنزع من سياق الطلب السابق عند استكمال متابعة: شهر
+ * المتابعة نفسها (إن ذُكر) هو الحاكم، وشهر الطلب القديم ضجيج.
+ */
+function stripMonthPhrases(norm: string): string {
+  let out = norm
+    .replace(/الشهر (الجاي|القادم|اللي جاي|اللي فات|الماضي|السابق|ده|الحالي)/g, ' ')
+    .replace(/هذا الشهر/g, ' ')
+    .replace(/شهر\s+\d{1,2}\b/g, ' ')
+    .replace(/\b20\d{2}-\d{1,2}\b/g, ' ')
+    .replace(/\b20\d{2}\b/g, ' ')
+  for (const name of MONTH_NAME_STRIP) out = out.split(name).join(' ')
+  return out.replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * استكمال سياقي لرسالة مجتزأة: الرسالة القصيرة (≤ ٣ كلمات — شهر
+ * وحده/اسم مجموعة وحده) التي لا تُصنَّف وحدها تُلحق بآخر طلب مستخدم
+ * في المحادثة (منزوع عبارات الشهر) وتُصنَّف كمطلب واحد. رسالة أطول
+ * لا تُستكمل أبداً: سؤال جديد مكتمل لا يُختطف بسياق قديم.
+ */
+function augmentWithHistory(raw: string, history: ChatHistoryTurn[]): string | null {
+  if (similarityTokens(normalizeArabicText(raw)).length > 3) return null
+  const prevUser = [...history].reverse().find((t) => t.role === 'user')
+  if (!prevUser) return null
+  const prev = stripMonthPhrases(normalizeArabicText(prevUser.text))
+  if (!prev) return null
+  return `${raw} ${prev}`
+}
+
 // ----------------------------------------------------------------------------
-// طبقة التشابه — المرحلة 2 من تصنيف النية (بند 6 «د» — الوثيقة §9):
-// قواعد أعمق (مجموعات مرادفات لكل نية) + تشابه نصي على مستوى الكلمة
-// (احتواء/مسافة تحرير) فوق النص المُطبَّع نفسه. تعمل فقط بعد فشل كل
-// الطبقات المنمّطة، وتوجّه لمعالجات النيّات نفسها — فحلّ الكيانات
-// وآلة التأكيد والتوضيحات المصممة لا تتغير. فائز وحيد فوق العتبة
-// وبهامش واضح = توجيه؛ تعادل القمة = توضيح مصمم بالخيارات؛ دون
-// العتبة = لا شيء (الرد المصمم القائم يكمل). أولوية الطبقة المنمّطة
-// تنعكس بقاعدة كبح واحدة: توليد الحصص المؤهَّل يُخرج قراءة الحصص
-// من المنافسة (التوليد يُفحص قبل قراءة الحصص حرفياً هناك أيضاً).
+// محرك تصنيف النوايا الاحتمالي (إعادة هيكلة بند 6 — أمر المالك
+// 2026-12-03: «مش تحسينات جزئية — إعادة هيكلة كاملة من جوه»).
+//
+// التشخيص الذي بُنيت عليه إعادة الهيكلة (مقاس ببطارية الصياغات
+// scripts/assistant-phrasing-battery.mjs — الأساس 85.2%):
+// • الطبقة الحرفية القديمة: مطابقة substring بقائمة كلمات صغيرة ثابتة
+//   وأولوية بترتيب الكود — لا ترتيب ولا ثقة، فتخسر أي صياغة بمرادف أو
+//   تصريف أو خطأ إملائي غير مُدرج حرفياً، وتُسكت نية صحيحة لصالح من
+//   سبقها في الكود (قراءة الحصص كانت تلتهم «حضّر حصص» و«مين مبيجيش
+//   الحصص» لأن «حصص» تُفحص قبل الغياب/التوليد).
+// • لا تجذيع صرفي: «المتأخرين» ≠ «متأخر» على مستوى الكلمة، والاحتواء
+//   النصي كان يخفي العجز جزئياً فقط.
+// • طبقة التشابه القديمة: ليفنشتاين وحده بحدّ كلمة مرتفع (0.72) يقتل
+//   أخطاء الكلمات القصيرة والتبديلات، وعتبات (0.68/0.12) غير معايَرة.
+// • المخطط كان يتجاهل سياق المحادثة كلياً (input.history لا تُقرأ):
+//   أي متابعة مجتزأة («الشهر الجاي»، اسم مجموعة وحده) تسقط للرد العام.
+// • استخراج الكيانات: أرقام مكتوبة بالحروف لا تُقرأ («خمس مرات» = 3
+//   افتراضياً)، وحلّ المجموعة بالاسم حرفي فقط (خطأ واحد = حلقة توضيح).
+//
+// البنية الجديدة — إضافة نية = بيانات في السجل، لا كود متشابك:
+// ١) سجل نوايا معلَن (INTENT_REGISTRY): لكل نية مجموعات مفاهيم مرجّحة
+//    (AND — كل مجموعة شرط تأهُّل)، وبوابة أيٍّ منها (OR) عند الحاجة،
+//    وإشارات داعمة ترفع الثقة ولا تؤهِّل وحدها، وقاعدة كبح معلَنة.
+// ٢) درجة ثقة احتمالية: تغطية أدلّة مرجّحة — درجة كل مجموعة = أقوى
+//    إشارة فيها (وزن الإشارة × تشابهها)، وثقة النية = المتوسط المرجّح
+//    لمجموعاتها معدَّلاً باحتمالية الإشارات الداعمة. قرار بثلاث مناطق:
+//    ثقة ≥ عتبة التوجيه وهامش واضح عن أقرب منافس = توجيه؛ ثقة عالية
+//    بهامش ضيّق = توضيح ببدائل مرتّبة بالثقة؛ دونها = لا توجيه.
+// ٣) تشابه كلمات غني: تجذيع عربي خفيف (سوابق/لواحق) + مسافة تحرير +
+//    معامل ثنائيات الحروف (Dice) — يلتقط التصريفات والأخطاء والتبديل.
+// ٤) تحليل عبارات مركّبة: تُسجَّل النية على النص كله وعلى كل عبارة
+//    مفصولة بـ«و» العطف، وتُؤخذ الأقوى — سؤالان في رسالة يظهران
+//    بديلين مرتّبين في التوضيح بدل إسكات أحدهما.
+// نموذج الأمان لم يُمس: نفس الأدوات والصلاحيات، والكتابة لا تتم إلا
+// باقتراح + تأكيد بالهاش — التحسين في الفهم فقط.
 // ----------------------------------------------------------------------------
 
-/** أسماء النيّات القابلة للتوجيه بالتشابه */
+/** أسماء النيّات القابلة للتوجيه بالتصنيف الاحتمالي */
 export type SimilarityIntent =
   | 'help'
   | 'generate_sessions'
@@ -1340,22 +1500,59 @@ export type SimilarityIntent =
   | 'homework_summary'
   | 'sessions_overview'
 
-interface SimilarityIntentSpec {
+/** إشارة واحدة في سجل نية: نصها المُطبَّع ووزنها (قوة دليلها) */
+interface IntentCueSpec {
+  text: string
+  weight: number
+}
+
+/** مجموعة مفاهيم: أقوى إشارة فيها هي درجة المجموعة */
+interface IntentGroupSpec {
+  weight: number
+  cues: IntentCueSpec[]
+}
+
+interface IntentSpec {
   intent: SimilarityIntent
-  /** مجموعات مرادفات: كل مجموعة لازم توصل حدّها (نية مركّبة = مفهوم + فعل) */
-  anchorGroups: string[][]
-  /** إشارات داعمة تقوّي الدرجة بوزن صغير — لا تؤهِّل وحدها أبداً */
-  boosters: string[]
-  /** اسم النية ومثالها في توضيح التعادل */
+  /** مجموعات AND: كلها شرط تأهُّل (نية مركّبة = مفهوم + فعل) */
+  groups: IntentGroupSpec[]
+  /** بوابة OR اختيارية: مجموعة واحدة يكفي تجاوزها حدّ التأهُّل */
+  anyOf?: IntentGroupSpec
+  /** إشارات داعمة ترفع الثقة بوزن احتمالي — لا تؤهِّل وحدها أبداً */
+  boosters: IntentCueSpec[]
+  /** نوايا تُكبح حين تتأهّل هذه النية فوق عتبة التوجيه */
+  suppresses?: SimilarityIntent[]
+  /** اسم النية ومثالها في توضيح التعادل وشبكة القدرات */
   label: string
   example: string
 }
 
-const SIMILARITY_INTENTS: SimilarityIntentSpec[] = [
+const cue = (text: string, weight = 1): IntentCueSpec => ({ text, weight })
+const grp = (cues: IntentCueSpec[], weight = 1): IntentGroupSpec => ({ weight, cues })
+
+/**
+ * سجل النوايا — المصدر الوحيد لبيانات التصنيف. إضافة نية جديدة =
+ * إدخال هنا + معالج في جدول إرسال المخطط، بلا لمس منطق التسجيل.
+ * كل النصوص بصورتها المُطبَّعة (ة→ه، ى→ي، ئ→ي، ؤ→و، إ/أ/آ→ا).
+ */
+export const INTENT_REGISTRY: IntentSpec[] = [
   {
     intent: 'help',
-    anchorGroups: [
-      ['مساعده', 'ساعدني', 'الاوامر', 'ازاي استخدمك', 'بتعرف تعمل ايه', 'ايه اللي بتقدر'],
+    groups: [
+      grp([
+        cue('مساعده'),
+        cue('ساعدني'),
+        cue('الاوامر'),
+        cue('اوامر', 0.9),
+        cue('ازاي استخدمك'),
+        cue('بتعرف تعمل ايه'),
+        cue('ايه اللي بتقدر'),
+        cue('ايه اللي تقدر'),
+        cue('تقدر تعمل ايه'),
+        cue('انت تقدر تعمل ايه'),
+        cue('ممكن تعمل ايه', 0.95),
+        cue('قدراتك', 0.9),
+      ]),
     ],
     boosters: [],
     label: 'المساعدة والقدرات',
@@ -1363,19 +1560,42 @@ const SIMILARITY_INTENTS: SimilarityIntentSpec[] = [
   },
   {
     intent: 'generate_sessions',
-    anchorGroups: [
-      ['حصص', 'حصه', 'جلسات', 'جلسه'],
-      ['ولد', 'انشي', 'جهز', 'اعمل', 'طلع', 'نظم', 'حضر'],
+    groups: [
+      grp([cue('حصص'), cue('حصه'), cue('جلسات'), cue('جلسه'), cue('الحصص', 0.95)]),
+      grp([
+        cue('ولد'),
+        cue('انشي'),
+        cue('جهز'),
+        cue('اعمل'),
+        cue('طلع'),
+        cue('نظم'),
+        cue('حضر'),
+        cue('اولد'),
+        cue('انشا'),
+        cue('سوي', 0.9),
+      ]),
     ],
     boosters: [],
+    suppresses: ['sessions_overview'],
     label: 'توليد حصص',
     example: 'ولّد حصص مجموعة السبت الشهر الجاي',
   },
   {
     intent: 'add_student',
-    anchorGroups: [
-      ['طالب', 'طالبه', 'طلاب'],
-      ['اضف', 'ضيف', 'زود', 'سجل', 'دخل', 'انشا', 'حط'],
+    groups: [
+      grp([cue('طالب'), cue('طالبه'), cue('طلاب')]),
+      grp([
+        cue('اضف'),
+        cue('ضيف'),
+        cue('زود'),
+        cue('سجل'),
+        cue('دخل'),
+        cue('انشا'),
+        cue('حط'),
+        cue('اضافه', 0.95),
+        cue('ضيفلي', 0.9),
+        cue('جديد', 0.85),
+      ]),
     ],
     boosters: [],
     label: 'إضافة طالب',
@@ -1383,55 +1603,202 @@ const SIMILARITY_INTENTS: SimilarityIntentSpec[] = [
   },
   {
     intent: 'unpaid_students',
-    anchorGroups: [
-      ['متاخر', 'مديون', 'مديونيه', 'ديون', 'المستحقات', 'دفعش', 'اقساط'],
+    groups: [
+      grp([
+        cue('متاخر'),
+        cue('متاخرين', 0.95),
+        cue('مديون'),
+        cue('مديونيه'),
+        cue('ديون'),
+        cue('المستحقات'),
+        cue('دفعش'),
+        cue('مدفعش'),
+        cue('مدفعوش'),
+        cue('اقساط'),
+        cue('عليه فلوس'),
+        cue('عليهم فلوس'),
+        cue('لسه مدفع', 0.95),
+        cue('مخلصش', 0.9),
+      ]),
     ],
-    boosters: ['فلوس', 'عليه', 'لسه'],
+    boosters: [cue('فلوس'), cue('عليه'), cue('لسه')],
     label: 'المتأخرات والمستحقات',
     example: 'مين عليه متأخرات؟',
   },
   {
     intent: 'absence_summary',
-    anchorGroups: [
-      ['غياب', 'غاب', 'غايب', 'الغايبين', 'بيغيب', 'تغيب', 'متغيب', 'غيابات', 'انقطاع'],
+    groups: [
+      grp([
+        cue('غياب'),
+        cue('غاب'),
+        cue('غايب'),
+        cue('الغايبين'),
+        cue('غايبين', 0.95),
+        cue('بيغيب'),
+        cue('بيغيبوا', 0.95),
+        cue('تغيب'),
+        cue('متغيب'),
+        cue('غيابات'),
+        cue('انقطاع'),
+        cue('محضرش', 0.95),
+        cue('مبيجيش', 0.95),
+        cue('مبيحضرش', 0.95),
+        // نفي الحضور بالعامية: «مجاش» = لم يحضر — دليل غياب صريح كان
+        // غائباً فخسرت الصياغة أمام «حصص» («مين مجاش الحصص؟»)
+        cue('مجاش'),
+        cue('ماجاش', 0.95),
+        cue('مش بييجي', 0.95),
+      ]),
     ],
-    boosters: ['حضور', 'مرات', 'كتير'],
+    boosters: [cue('حضور'), cue('مرات'), cue('كتير')],
+    // سؤال غياب واضح لا تخطفه قراءة الحصص لمجرد ذكر «حصص» فيه
+    suppresses: ['sessions_overview'],
     label: 'الغياب',
     example: 'مين غاب أكتر من ٣ مرات؟',
   },
   {
     intent: 'collection_summary',
-    anchorGroups: [
-      ['تحصيل', 'حصلت', 'المحصل', 'جمعت', 'لميت', 'ايراد', 'ايرادات', 'قبضت', 'حصيله', 'المحصله'],
+    groups: [
+      grp([
+        cue('تحصيل'),
+        cue('حصلت'),
+        cue('المحصل'),
+        cue('المحصله'),
+        cue('جمعت'),
+        cue('لميت'),
+        cue('اتلمت', 0.95),
+        cue('ايراد'),
+        cue('ايرادات'),
+        cue('قبضت'),
+        cue('حصيله'),
+        cue('اتحصل', 0.95),
+      ]),
     ],
-    boosters: ['شهر', 'كام', 'فلوس'],
+    boosters: [cue('شهر'), cue('كام'), cue('فلوس')],
     label: 'التحصيل',
     example: 'حصّلت كام الشهر ده؟',
   },
   {
     intent: 'homework_summary',
-    anchorGroups: [['واجب', 'تكليف', 'فروض']],
-    boosters: ['مجموعه'],
+    groups: [
+      grp([
+        cue('واجب'),
+        cue('واجبات', 0.95),
+        cue('تكليف'),
+        cue('تكليفات', 0.95),
+        cue('فروض'),
+      ]),
+    ],
+    boosters: [cue('مجموعه')],
     label: 'واجب مجموعة',
     example: 'واجب مجموعة السبت',
   },
   {
     intent: 'sessions_overview',
-    anchorGroups: [['جدول', 'مواعيد', 'جلسات']],
-    boosters: ['حصص', 'حصه'],
+    groups: [],
+    anyOf: grp([
+      cue('جدول'),
+      cue('مواعيد'),
+      cue('جلسات'),
+      // «حصص» وحدها إشارة أضعف (قد تكون توليداً/غياباً) — وزنها أقل
+      // فتخسر أمام نية كاملة الثقة وتفوز حين لا منافس أقوى منها
+      cue('حصص', 0.85),
+      cue('حصه', 0.85),
+    ]),
+    boosters: [],
     label: 'حصص/مواعيد مجموعة',
     example: 'حصص مجموعة السبت الشهر ده',
   },
 ]
 
+/** حدّ تأهُّل مجموعة مفاهيم واحدة في محرك التصنيف */
+const INTENT_GROUP_FLOOR = 0.55
+/** عتبة التوجيه: ثقة الفائز الأدنى للتنفيذ/القراءة المباشرة */
+export const INTENT_ROUTE_CONFIDENCE = 0.66
+/**
+ * هامش التعادل الأقصى بين الفائز وأقرب منافس: الفعلي = 10% من ثقة
+ * الفائز بحدّ أدنى 0.08 وأقصى هذه القيمة — فإشارة مخفَّضة الوزن
+ * (0.85) لا تعادل نية شبه مؤكدة (0.95)، وتعادل التطابق التام (1/1)
+ * يبقى توضيحاً دائماً.
+ */
+export const INTENT_TIE_MARGIN = 0.12
+
+const STEM_PREFIXES = ['وال', 'فال', 'بال', 'كال', 'لل', 'ال']
+const STEM_SUFFIXES = ['هما', 'هم', 'ها', 'ين', 'ون', 'ات', 'ان', 'ني', 'نا', 'ت', 'ه']
+
+/**
+ * تجذيع عربي خفيف للمطابقة فقط (لا يُخزَّن ولا يُعرض): ينزع سابقة
+ * تعريف/عطف واحدة ولاصقة صرفية واحدة بشرط بقاء جذر من ٣ أحرف على
+ * الأقل — فيساوي «المتأخرين» بـ«متأخر» و«حصلنا» بـ«حصلت» عند المقارنة.
+ */
+export function stemArabicToken(token: string): string {
+  let s = token
+  for (const p of STEM_PREFIXES) {
+    if (s.startsWith(p) && s.length - p.length >= 3) {
+      s = s.slice(p.length)
+      break
+    }
+  }
+  for (const suf of STEM_SUFFIXES) {
+    if (s.endsWith(suf) && s.length - suf.length >= 3) {
+      s = s.slice(0, s.length - suf.length)
+      break
+    }
+  }
+  return s
+}
+
+/** معامل دايس على ثنائيات الحروف — يلتقط التبديلات والأخطاء الموضعية */
+function bigramDice(a: string, b: string): number {
+  if (a.length < 2 || b.length < 2) return 0
+  const grams = new Map<string, number>()
+  for (let i = 0; i < a.length - 1; i++) {
+    const g = a.slice(i, i + 2)
+    grams.set(g, (grams.get(g) ?? 0) + 1)
+  }
+  let inter = 0
+  for (let i = 0; i < b.length - 1; i++) {
+    const g = b.slice(i, i + 2)
+    const count = grams.get(g) ?? 0
+    if (count > 0) {
+      inter++
+      grams.set(g, count - 1)
+    }
+  }
+  return (2 * inter) / (a.length - 1 + (b.length - 1))
+}
+
+/** حدّ التشابه الغني للكلمة: أقل منه تُصفَّر المساهمة (ضد الضجيج) */
+const RICH_TOKEN_FLOOR = 0.55
+
+/**
+ * تشابه كلمتين غني (محرك التصنيف): تطابق = 1، جذر موحّد = 0.95،
+ * احتواء (بحدّ طول 3) = 0.9، وإلا الأعلى من نسبة مسافة التحرير
+ * ومعامل الثنائيات ونسبة التحرير على الجذور — بحدّ أدنى ضد الضجيج.
+ * (tokenSimilarity القديم باقٍ كما هو لتوافق الاختبارات المنشورة.)
+ */
+export function richTokenSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0
+  if (a === b) return 1
+  const sa = stemArabicToken(a)
+  const sb = stemArabicToken(b)
+  if (sa === sb && sa.length >= 2) return 0.95
+  // احتواء بحدّ نسبة: الكلمة القصيرة جزء معتبر من الطويلة (≥ 70%) —
+  // بلا الحدّ تلتقط المصادفات («مين» داخل «لمينا») كأنها تطابق
+  const shorter = Math.min(a.length, b.length)
+  const longer = Math.max(a.length, b.length)
+  if (shorter >= 3 && shorter / longer >= 0.7 && (a.includes(b) || b.includes(a))) {
+    return 0.9
+  }
+  const sim = Math.max(
+    1 - levenshtein(a, b) / Math.max(a.length, b.length),
+    bigramDice(a, b),
+  )
+  return sim >= RICH_TOKEN_FLOOR ? sim : 0
+}
+
 /** حدّ تشابه الكلمة الواحدة: أقل منه تُصفَّر المساهمة (ضد ضجيج الكلمات القصيرة) */
 const TOKEN_SIMILARITY_FLOOR = 0.72
-/** حدّ تأهُّل كل مجموعة مرادفات */
-const SIMILARITY_GROUP_FLOOR = 0.6
-/** عتبة الفوز الصارمة لدرجة النية */
-const SIMILARITY_WIN_THRESHOLD = 0.68
-/** الهامش الأدنى بين الفائز وأقرب منافس — أقل منه = تعادل وتوضيح */
-const SIMILARITY_WIN_MARGIN = 0.12
 
 /** مسافة ليفنشتاين — السلاسل كلمات قصيرة فالمصفوفة رخيصة */
 function levenshtein(a: string, b: string): number {
@@ -1475,62 +1842,127 @@ function similarityTokens(norm: string): string[] {
 }
 
 /**
- * تشابه عبارة إشارة واحدة مع النص: حضور حرفي داخل النص = 1؛ عبارة
- * من كلمة = أفضل تشابه كلمة؛ عبارة متعددة = متوسط أفضل تشابه لكل كلمة.
+ * درجة إشارة واحدة ضد نص: حضور حرفي = 1؛ إشارة من كلمة = أفضل تشابه
+ * غني لكلمة؛ عبارة متعددة = متوسط أفضل تشابه لكل كلماتها.
  */
-function cueSimilarity(norm: string, tokens: string[], cue: string): number {
-  if (norm.includes(cue)) return 1
-  const words = cue.split(' ').filter((w) => w.length > 0)
+function cueMatchScore(norm: string, tokens: string[], cueText: string): number {
+  if (norm.includes(cueText)) return 1
+  const words = cueText.split(' ').filter((w) => w.length > 0)
   if (words.length === 0) return 0
   let sum = 0
   for (const w of words) {
     let best = 0
-    for (const t of tokens) best = Math.max(best, tokenSimilarity(t, w))
+    for (const t of tokens) best = Math.max(best, richTokenSimilarity(t, w))
     sum += best
   }
   return sum / words.length
 }
 
+/** درجة مجموعة مفاهيم واحدة = أقوى إشاراتها (وزن الإشارة × تشابهها) */
+function groupMatchScore(
+  group: IntentGroupSpec,
+  norm: string,
+  tokens: string[],
+): number {
+  let best = 0
+  for (const c of group.cues) {
+    best = Math.max(best, c.weight * cueMatchScore(norm, tokens, c.text))
+  }
+  return best
+}
+
 /**
- * درجات النيّات المؤهَّلة لصياغة مُطبَّعة (مرتّبة تنازلياً): النية
- * مؤهَّلة = كل مجموعات مرادفاتها فوق حدّ المجموعة؛ درجتها = متوسط
- * المجموعات ممزوجاً بأقوى إشارة داعمة (وزن 20%) إن وُجدت. قاعدة
- * الكبح: توليد حصص مؤهَّل فوق العتبة يُخرج قراءة الحصص من المنافسة.
+ * ثقة نية واحدة على نص واحد، أو null إن لم تتأهّل: كل مجموعات AND
+ * وبوابة OR (إن وُجدت) فوق حدّ المجموعة شرط؛ الثقة = المتوسط المرجّح
+ * لدرجات المجموعات، ترفعها أقوى إشارة داعمة بنسبة من الفجوة إلى 1
+ * (إشارة داعمة وحدها لا تصنع ثقة من لا شيء: التأهُّل قبلها شرط).
+ */
+function intentConfidence(
+  spec: IntentSpec,
+  norm: string,
+  tokens: string[],
+): number | null {
+  const parts: { score: number; weight: number }[] = []
+  for (const g of spec.groups) {
+    const s = groupMatchScore(g, norm, tokens)
+    if (s < INTENT_GROUP_FLOOR) return null
+    parts.push({ score: s, weight: g.weight })
+  }
+  if (spec.anyOf) {
+    const s = groupMatchScore(spec.anyOf, norm, tokens)
+    if (s < INTENT_GROUP_FLOOR) return null
+    parts.push({ score: s, weight: spec.anyOf.weight })
+  }
+  if (parts.length === 0) return null
+  let totalWeight = 0
+  let weighted = 0
+  for (const p of parts) {
+    weighted += p.score * p.weight
+    totalWeight += p.weight
+  }
+  let confidence = weighted / totalWeight
+  if (spec.boosters.length > 0) {
+    let bestBooster = 0
+    for (const b of spec.boosters) {
+      bestBooster = Math.max(bestBooster, b.weight * cueMatchScore(norm, tokens, b.text))
+    }
+    if (bestBooster > 0) confidence += (1 - confidence) * 0.25 * bestBooster
+  }
+  return confidence
+}
+
+/**
+ * تقسيم النص المُطبَّع إلى عبارات عند «و» العطف الملتصقة ببداية كلمة
+ * (العامية تلصقها: «ومين») وعلامات الترقيم الفاصلة — لتحليل الأسئلة
+ * المركّبة: كل عبارة تُسجَّل وحدها وتُؤخذ أقوى نتيجة.
+ */
+function clauseTokenSets(tokens: string[]): string[][] {
+  const sets: string[][] = []
+  let current: string[] = []
+  for (const t of tokens) {
+    if (t.length > 1 && t.startsWith('و') && current.length > 0) {
+      sets.push(current)
+      current = [t.slice(1)]
+    } else {
+      current.push(t)
+    }
+  }
+  if (current.length > 0) sets.push(current)
+  return sets.filter((s) => s.length > 0)
+}
+
+/**
+ * درجات ثقة النيّات المؤهَّلة لصياغة مُطبَّعة (مرتّبة تنازلياً بالثقة):
+ * ثقة النية = الأقوى من تسجيلها على النص كله وعلى كل عبارة مركّبة
+ * فيه. الكبح معلَن في السجل: نية فوق عتبة التوجيه تُخرج مكبوحاتها
+ * من المنافسة (توليد الحصص يكبح قراءة الحصص).
  */
 export function scoreSimilarityIntents(
   norm: string,
 ): { intent: SimilarityIntent; score: number }[] {
   const tokens = similarityTokens(norm)
   if (tokens.length === 0) return []
+  const clauses = clauseTokenSets(tokens)
   const scored: { intent: SimilarityIntent; score: number }[] = []
-  for (const spec of SIMILARITY_INTENTS) {
-    let sum = 0
-    let eligible = true
-    for (const group of spec.anchorGroups) {
-      let best = 0
-      for (const cue of group) best = Math.max(best, cueSimilarity(norm, tokens, cue))
-      if (best < SIMILARITY_GROUP_FLOOR) {
-        eligible = false
-        break
-      }
-      sum += best
+  for (const spec of INTENT_REGISTRY) {
+    let best = intentConfidence(spec, norm, tokens)
+    for (const clause of clauses) {
+      if (clause.length === tokens.length) continue
+      const s = intentConfidence(spec, clause.join(' '), clause)
+      if (s !== null && (best === null || s > best)) best = s
     }
-    if (!eligible) continue
-    let score = sum / spec.anchorGroups.length
-    if (spec.boosters.length > 0) {
-      let bestBooster = 0
-      for (const b of spec.boosters) {
-        bestBooster = Math.max(bestBooster, cueSimilarity(norm, tokens, b))
-      }
-      if (bestBooster > 0) score = score * 0.8 + bestBooster * 0.2
-    }
-    scored.push({ intent: spec.intent, score })
+    if (best !== null) scored.push({ intent: spec.intent, score: best })
   }
-  const generate = scored.find((s) => s.intent === 'generate_sessions')
-  const out =
-    generate && generate.score >= SIMILARITY_WIN_THRESHOLD
-      ? scored.filter((s) => s.intent !== 'sessions_overview')
-      : scored
+  const out = scored.filter(
+    (s) =>
+      !scored.some((other) => {
+        if (other.intent === s.intent || other.score < INTENT_ROUTE_CONFIDENCE) {
+          return false
+        }
+        const spec = INTENT_REGISTRY.find((r) => r.intent === other.intent)
+        return (spec?.suppresses ?? []).includes(s.intent)
+      }),
+  )
   return out.sort((a, b) => b.score - a.score)
 }
 
@@ -1544,7 +1976,7 @@ function similarityTieOptions(
   tied: { intent: SimilarityIntent }[],
 ): AssistantReplyOption[] {
   return tied.map((t) => {
-    const spec = SIMILARITY_INTENTS.find((s) => s.intent === t.intent)
+    const spec = INTENT_REGISTRY.find((s) => s.intent === t.intent)
     return { id: t.intent, label: spec?.label ?? t.intent, message: spec?.example ?? '' }
   })
 }
@@ -1580,27 +2012,16 @@ export class DeterministicPlanner implements AssistantPlanner {
       }
       return groupsCache
     }
-    // المساعدة/القدرات — شبكة أزرار بالقدرات (تصحيح المالك 2026-12-03)
-    if (
-      includesAnyArabic(norm, [
-        'مساعده',
-        'ساعدني',
-        'الاوامر',
-        'تقدر تعمل ايه',
-        'ايه اللي تقدر',
-      ])
-    ) {
-      return {
-        type: 'answer',
-        text: deterministicCapabilitiesText(),
-        options: deterministicCapabilityOptions(),
-      }
-    }
-
     // تعليم الواجب يحتاج معرّفات من نتيجة سابقة — لا صياغة حرة له:
     // إرشاد صادق للصيغة المنمّطة بدل أي تنفيذ يُفهم خطأً، وزر يبدأ
-    // ملخص الواجب (الخطوة الأولى من نفس التدفق).
-    if (norm.includes('واجب') && includesAnyArabic(norm, ['علم', 'سلم الواجب'])) {
+    // ملخص الواجب (الخطوة الأولى من نفس التدفق). الحارس للأمر
+    // التنفيذي فقط: صيغة السؤال («مين سلّم الواجب؟») سؤال قراءة عن
+    // التسليم فيكمل لمحرك التصنيف ولا يُختطف هنا.
+    if (
+      norm.includes('واجب') &&
+      !looksLikeQuestion(raw, norm) &&
+      includesAnyArabic(norm, ['علم', 'سلم الواجب'])
+    ) {
       return {
         type: 'answer',
         text: setHomeworkGuidanceText(),
@@ -1610,54 +2031,28 @@ export class DeterministicPlanner implements AssistantPlanner {
       }
     }
 
-    // توليد الحصص (إجراء) — قبل قراءة الحصص لأن صياغته تحمل «حصص»
-    if (
-      norm.includes('حصص') &&
-      includesAnyArabic(norm, ['ولد', 'انشي', 'جهز حصص', 'طلع حصص', 'اعمل حصص'])
-    ) {
-      return this.planGenerateSessions(norm, loadGroupsOnce, now())
+    // ٢) محرك تصنيف النوايا الاحتمالي الموحّد (سجل INTENT_REGISTRY):
+    // فائز فوق عتبة الثقة وبهامش واضح = توجيه لمعالج نيته نفسه (نفس
+    // حلّ الكيانات وآلة التأكيد)؛ تعادل القمة = توضيح ببدائل مرتّبة
+    // بالثقة؛ دون العتبة = لا توجيه.
+    const routed = await this.routeByIntent(norm, raw, loadGroupsOnce, now())
+    if (routed) return routed
+
+    // ٣) متابعة سياقية: رسالة مجتزأة قصيرة (شهر وحده، اسم مجموعة
+    // وحده) بعد طلب سابق — تُستكمل من آخر طلب مستخدم وتُصنَّف من
+    // جديد، فلا تسقط المتابعات المشروعة للرد العام.
+    const augmented = augmentWithHistory(raw, input.history)
+    if (augmented) {
+      const step = await this.routeByIntent(
+        normalizeArabicText(augmented),
+        augmented,
+        loadGroupsOnce,
+        now(),
+      )
+      if (step) return step
     }
 
-    // إضافة طالب (إجراء): الاسم من النص الخام، والمجموعة بالاسم، ورقم
-    // الموبايل اختياري. غياب الاسم أو المجموعة = توضيح لا اقتراح ناقص.
-    if (
-      norm.includes('طالب') &&
-      includesAnyArabic(norm, ['اضف', 'ضيف', 'زود', 'سجل', 'دخل'])
-    ) {
-      return this.planAddStudent(norm, raw, loadGroupsOnce)
-    }
-
-    // المتأخرات (قراءة)
-    if (includesAnyArabic(norm, ['متاخر', 'مديون', 'عليه فلوس', 'المستحقات', 'دفعش'])) {
-      return unpaidReadStep()
-    }
-
-    // الغياب (قراءة) — الحد من أول رقم في الأمر، وافتراضياً 3 كالنحو الحرفي
-    if (includesAnyArabic(norm, ['غياب', 'غاب', 'الغايبين', 'بيغيب'])) {
-      return absenceReadStep(norm)
-    }
-
-    // التحصيل (قراءة): فترة صريحة، وإلا شهر العبارة، وإلا الشهر الحالي
-    if (includesAnyArabic(norm, ['تحصيل', 'حصلت', 'المحصل', 'جمعت', 'لميت'])) {
-      return collectionReadStep(norm, now())
-    }
-
-    // الواجب (قراءة) — يحتاج مجموعة محددة
-    if (norm.includes('واجب')) {
-      return this.planHomework(norm, loadGroupsOnce)
-    }
-
-    // حصص مجموعة في شهر (قراءة) — الشهر افتراضياً الحالي
-    if (includesAnyArabic(norm, ['حصص', 'حصه'])) {
-      return this.planSessions(norm, loadGroupsOnce, now())
-    }
-
-    // ٢.٥) طبقة التشابه (المرحلة 2): فائز وحيد واضح = توجيه لمعالج
-    // النية نفسه؛ تعادل القمة = توضيح مصمم؛ لا فائز = الطبقة ٣ كما هي.
-    const fuzzy = await this.planBySimilarity(norm, raw, loadGroupsOnce, now())
-    if (fuzzy) return fuzzy
-
-    // ٣) لا نية معروفة: الرد المصمم بشبكة القدرات أزراراً
+    // ٤) لا نية معروفة: الرد المصمم بشبكة القدرات أزراراً
     return {
       type: 'answer',
       text: deterministicFallbackText(),
@@ -1766,12 +2161,13 @@ export class DeterministicPlanner implements AssistantPlanner {
   }
 
   /**
-   * توجيه التشابه: فائز وحيد فوق العتبة وبهامش واضح يُمرَّر لمعالج
-   * نيته نفسه (نفس حلّ الكيانات وآلة التأكيد)؛ تعادل القمة (أكثر من
-   * نية داخل الهامش) = توضيح مصمم بالخيارات؛ دون العتبة = null
-   * فيكمل الرد المصمم القائم.
+   * توجيه التصنيف الاحتمالي (جدول إرسال النوايا): فائز وحيد فوق عتبة
+   * الثقة وبهامش واضح يُمرَّر لمعالج نيته نفسه (نفس حلّ الكيانات
+   * وآلة التأكيد)؛ تعادل القمة (أكثر من نية داخل الهامش) = توضيح
+   * مصمم ببدائل مرتّبة بالثقة؛ دون العتبة = null فيكمل الرد المصمم.
+   * إضافة نية جديدة = إدخال في INTENT_REGISTRY + سطر في هذا الجدول.
    */
-  private async planBySimilarity(
+  private async routeByIntent(
     norm: string,
     raw: string,
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
@@ -1780,8 +2176,12 @@ export class DeterministicPlanner implements AssistantPlanner {
     const scored = scoreSimilarityIntents(norm)
     if (scored.length === 0) return null
     const top = scored[0]
-    if (top.score < SIMILARITY_WIN_THRESHOLD) return null
-    const tied = scored.filter((s) => top.score - s.score < SIMILARITY_WIN_MARGIN)
+    if (top.score < INTENT_ROUTE_CONFIDENCE) return null
+    const tieMargin = Math.min(
+      INTENT_TIE_MARGIN,
+      Math.max(0.08, top.score * 0.1),
+    )
+    const tied = scored.filter((s) => top.score - s.score < tieMargin)
     if (tied.length > 1) {
       return {
         type: 'answer',
