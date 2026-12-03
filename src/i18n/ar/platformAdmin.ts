@@ -234,6 +234,30 @@ export const platformAdmin = {
   excelTemplateColPhone: 'الموبايل',
   excelTemplateColNote: 'ملاحظة',
 
+  // تصدير/استيراد مركز كامل من مدير مساحة العمل (0117)
+  centreExcelTitle: 'تصدير واستيراد المركز',
+  centreExcelIntro:
+    'نفس بيانات صفحة التصدير عند المدرس (طلاب وفواتير ومدفوعات وحضور ودرجات ومصروفات) — جلب اللقطة نفسها يُسجَّل في سجل تدقيق المنصة.',
+  centreExcelLoad: 'جلب بيانات المركز',
+  centreExcelComingSoon: 'تصدير واستيراد المركز الكامل بيجهز — هيتفعل قريباً.',
+  centreExcelExportTitle: 'تصدير المركز (CSV)',
+  centreExcelRows: '{count} صف',
+  centreExcelDownload: 'تنزيل',
+  centreExcelImportTitle: 'استيراد طلاب لهذا المركز',
+  centreExcelImportIntro:
+    'نفس ملف وقواعد استيراد المدرس — المكرر بالكود أو الاسم والموبايل يُكتشف قبل الإدراج، والاستيراد يُسجَّل في سجل التدقيق.',
+  centreExcelGroupLabel: 'إضافة الطلاب لمجموعة (اختياري)',
+  centreExcelNoGroup: 'من غير مجموعة',
+  centreExcelPreview:
+    'جاهز للاستيراد: {ready} — مكرر: {duplicates} — أخطاء: {errors}',
+  centreExcelRun: 'استيراد الطلاب',
+  centreExcelNoReady: 'مفيش صفوف جاهزة للاستيراد في الملف ده.',
+  centreExcelSummaryCreated: 'أُنشئ: {count}',
+  centreExcelSummaryEnrolled: 'سُجّل في المجموعة: {count}',
+  centreExcelSummarySkipped: 'تُخطي: {count}',
+  centreExcelSummaryFailed: 'فشل: {count}',
+  centreExcelError: 'تعذّرت العملية — حاول تاني.',
+
   // إعلانات المنصة (0065 — النشر والحذف من اللوحة)
   announcementsTitle: 'إعلانات المنصة',
   announcementsEmpty: 'لا توجد إعلانات منشورة لسه.',

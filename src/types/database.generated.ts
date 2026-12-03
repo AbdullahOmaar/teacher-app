@@ -3911,6 +3911,13 @@ export type Database = {
           }
           Returns: Json
         }
+      platform_import_students_bulk: {
+          Args: {
+            p_teacher_id: string
+            p_rows: Json
+          }
+          Returns: Json
+        }
       is_platform_admin: {
           Args: Record<PropertyKey, never>
           Returns: boolean
@@ -4097,6 +4104,12 @@ export type Database = {
             p_reason?: string
           }
           Returns: string
+        }
+      platform_centre_export: {
+          Args: {
+            p_teacher_id: string
+          }
+          Returns: Json
         }
       platform_dashboard: {
           Args: Record<PropertyKey, never>

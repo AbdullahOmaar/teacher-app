@@ -56,26 +56,18 @@ export interface CsvResult {
 
 const STUDENT_COLS =
   'id, teacher_id, public_code, name, grade, school, paused, phone, guardian_name, guardian_phone, level_note, created_at, updated_at'
-async function buildStudentsCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
-  const supa = db()
-  const students = await fetchPaged<Record<string, unknown>>((from, to) =>
-    supa
-      .from('students')
-      .select(STUDENT_COLS)
-      .eq('teacher_id', teacherId)
-      .order('created_at', { ascending: true })
-      .range(from, to),
-  )
-  const groups = await fetchGroups(teacherId)
+
+/**
+ * تشكيل صفوف CSV الطلاب من صفوف خام — دالة نقية مشتركة: مسار المدرس
+ * (استعلامات PostgREST) ولوحة الأدمن (لقطة platform_centre_export في
+ * 0117) يمرّان من هنا حتى لا تتفرع صيغة التصدير أبداً.
+ */
+export function shapeStudentsCsvRows(
+  students: Record<string, unknown>[],
+  groups: { id: string; name: string }[],
+  enrollments: { student_id: string; group_id: string }[],
+): { headers: string[]; rows: unknown[][] } {
   const groupName = new Map(groups.map((g) => [g.id, g.name]))
-  const enrollments = await fetchPaged<{ student_id: string; group_id: string }>((from, to) =>
-    supa
-      .from('enrollments')
-      .select('student_id, group_id')
-      .eq('teacher_id', teacherId)
-      .order('created_at', { ascending: true })
-      .range(from, to),
-  )
   const groupsByStudent = new Map<string, string[]>()
   for (const e of enrollments) {
     const list = groupsByStudent.get(e.student_id) ?? []
@@ -100,24 +92,33 @@ async function buildStudentsCsv(teacherId: string): Promise<{ headers: string[];
   }
 }
 
-async function buildInvoicesCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
+async function buildStudentsCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
   const supa = db()
-  const invoices = await fetchPaged<Record<string, unknown>>((from, to) =>
+  const students = await fetchPaged<Record<string, unknown>>((from, to) =>
     supa
-      .from('invoices')
-      .select('id, period_month, students(name, public_code), groups(name)')
+      .from('students')
+      .select(STUDENT_COLS)
       .eq('teacher_id', teacherId)
-      .order('period_month', { ascending: false })
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: true })
       .range(from, to),
   )
-  const balances = await fetchPaged<Record<string, unknown>>((from, to) =>
+  const groups = await fetchGroups(teacherId)
+  const enrollments = await fetchPaged<{ student_id: string; group_id: string }>((from, to) =>
     supa
-      .from('invoice_balances')
-      .select('invoice_id, total, paid, balance')
+      .from('enrollments')
+      .select('student_id, group_id')
       .eq('teacher_id', teacherId)
+      .order('created_at', { ascending: true })
       .range(from, to),
   )
+  return shapeStudentsCsvRows(students, groups, enrollments)
+}
+
+/** تشكيل صفوف CSV الفواتير من صفوف خام — نقية ومشتركة مع لوحة الأدمن (0117). */
+export function shapeInvoicesCsvRows(
+  invoices: Record<string, unknown>[],
+  balances: Record<string, unknown>[],
+): { headers: string[]; rows: unknown[][] } {
   const balById = new Map(balances.map((b) => [b.invoice_id as string, b]))
   return {
     // أعمدة المرجع §5.8 حرفياً: الشهر، الكود، الطالب، المجموعة، الإجمالي، المدفوع، المتبقي
@@ -139,16 +140,31 @@ async function buildInvoicesCsv(teacherId: string): Promise<{ headers: string[];
   }
 }
 
-async function buildPaymentsCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
-  const payments = await fetchPaged<Record<string, unknown>>((from, to) =>
-    db()
-      .from('payments')
-      .select('paid_on, receipt_no, amount, method, invoices(period_month, students(name))')
+async function buildInvoicesCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
+  const supa = db()
+  const invoices = await fetchPaged<Record<string, unknown>>((from, to) =>
+    supa
+      .from('invoices')
+      .select('id, period_month, students(name, public_code), groups(name)')
       .eq('teacher_id', teacherId)
-      .order('paid_on', { ascending: false })
+      .order('period_month', { ascending: false })
       .order('created_at', { ascending: false })
       .range(from, to),
   )
+  const balances = await fetchPaged<Record<string, unknown>>((from, to) =>
+    supa
+      .from('invoice_balances')
+      .select('invoice_id, total, paid, balance')
+      .eq('teacher_id', teacherId)
+      .range(from, to),
+  )
+  return shapeInvoicesCsvRows(invoices, balances)
+}
+
+/** تشكيل صفوف CSV المدفوعات من صفوف خام — نقية ومشتركة مع لوحة الأدمن (0117). */
+export function shapePaymentsCsvRows(
+  payments: Record<string, unknown>[],
+): { headers: string[]; rows: unknown[][] } {
   return {
     // أعمدة المرجع §5.8 حرفياً: التاريخ، رقم الإيصال، الطالب، الشهر، المبلغ، الطريقة
     headers: [t('settings.settingsApiColDate'), t('settings.settingsApiColReceiptNo'), t('settings.settingsApiColStudent'), t('settings.settingsApiColMonth'), t('settings.settingsApiColAmount'), t('settings.settingsApiColMethod')],
@@ -170,15 +186,23 @@ async function buildPaymentsCsv(teacherId: string): Promise<{ headers: string[];
   }
 }
 
-async function buildAttendanceCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
-  const rows = await fetchPaged<Record<string, unknown>>((from, to) =>
+async function buildPaymentsCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
+  const payments = await fetchPaged<Record<string, unknown>>((from, to) =>
     db()
-      .from('attendance')
-      .select('status, sessions!inner(session_date, groups(name)), students(name)')
+      .from('payments')
+      .select('paid_on, receipt_no, amount, method, invoices(period_month, students(name))')
       .eq('teacher_id', teacherId)
-      .not('status', 'is', null)
+      .order('paid_on', { ascending: false })
+      .order('created_at', { ascending: false })
       .range(from, to),
   )
+  return shapePaymentsCsvRows(payments)
+}
+
+/** تشكيل صفوف CSV الحضور من صفوف خام — نقية ومشتركة مع لوحة الأدمن (0117). */
+export function shapeAttendanceCsvRows(
+  rows: Record<string, unknown>[],
+): { headers: string[]; rows: unknown[][] } {
   const flat = rows.map((r) => {
     const se = (r.sessions ?? {}) as { session_date?: string; groups?: { name?: string } | null }
     const st = (r.students ?? {}) as { name?: string }
@@ -201,14 +225,22 @@ async function buildAttendanceCsv(teacherId: string): Promise<{ headers: string[
   }
 }
 
-async function buildScoresCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
+async function buildAttendanceCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
   const rows = await fetchPaged<Record<string, unknown>>((from, to) =>
     db()
-      .from('scores')
-      .select('score, assessments!inner(title, assess_date, max_score, groups(name)), students(name)')
+      .from('attendance')
+      .select('status, sessions!inner(session_date, groups(name)), students(name)')
       .eq('teacher_id', teacherId)
+      .not('status', 'is', null)
       .range(from, to),
   )
+  return shapeAttendanceCsvRows(rows)
+}
+
+/** تشكيل صفوف CSV الدرجات من صفوف خام — نقية ومشتركة مع لوحة الأدمن (0117). */
+export function shapeScoresCsvRows(
+  rows: Record<string, unknown>[],
+): { headers: string[]; rows: unknown[][] } {
   const flat = rows.map((r) => {
     const a = (r.assessments ?? {}) as {
       title?: string
@@ -237,6 +269,28 @@ async function buildScoresCsv(teacherId: string): Promise<{ headers: string[]; r
   }
 }
 
+async function buildScoresCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
+  const rows = await fetchPaged<Record<string, unknown>>((from, to) =>
+    db()
+      .from('scores')
+      .select('score, assessments!inner(title, assess_date, max_score, groups(name)), students(name)')
+      .eq('teacher_id', teacherId)
+      .range(from, to),
+  )
+  return shapeScoresCsvRows(rows)
+}
+
+/** تشكيل صفوف CSV المصروفات من صفوف خام — نقية ومشتركة مع لوحة الأدمن (0117). */
+export function shapeExpensesCsvRows(
+  expenses: Record<string, unknown>[],
+): { headers: string[]; rows: unknown[][] } {
+  return {
+    // أعمدة المرجع §5.8 حرفياً: التاريخ، النوع، المبلغ، ملاحظة
+    headers: [t('settings.settingsApiColDate'), t('settings.settingsApiColCategory'), t('settings.settingsApiColAmount'), t('settings.settingsApiColNote')],
+    rows: expenses.map((e) => [e.expense_date, e.category, Number(e.amount) || 0, e.note]),
+  }
+}
+
 async function buildExpensesCsv(teacherId: string): Promise<{ headers: string[]; rows: unknown[][] }> {
   const expenses = await fetchPaged<Record<string, unknown>>((from, to) =>
     db()
@@ -247,11 +301,7 @@ async function buildExpensesCsv(teacherId: string): Promise<{ headers: string[];
       .order('created_at', { ascending: false })
       .range(from, to),
   )
-  return {
-    // أعمدة المرجع §5.8 حرفياً: التاريخ، النوع، المبلغ، ملاحظة
-    headers: [t('settings.settingsApiColDate'), t('settings.settingsApiColCategory'), t('settings.settingsApiColAmount'), t('settings.settingsApiColNote')],
-    rows: expenses.map((e) => [e.expense_date, e.category, Number(e.amount) || 0, e.note]),
-  }
+  return shapeExpensesCsvRows(expenses)
 }
 
 const CSV_BUILDERS: Record<CsvKind, (teacherId: string) => Promise<{ headers: string[]; rows: unknown[][] }>> = {
@@ -263,12 +313,20 @@ const CSV_BUILDERS: Record<CsvKind, (teacherId: string) => Promise<{ headers: st
   expenses: buildExpensesCsv,
 }
 
-/** بناء ملف CSV جاهز للتنزيل (مع BOM) لنوع جدول واحد */
-export async function buildCsvFile(teacherId: string, kind: CsvKind): Promise<CsvResult> {
-  const { headers, rows } = await CSV_BUILDERS[kind](teacherId)
+/** تحويل أجزاء مشكّلة (عناوين + صفوف) إلى ملف CSV جاهز للتنزيل (مع BOM) */
+export function csvFileFromParts(
+  kind: CsvKind,
+  parts: { headers: string[]; rows: unknown[][] },
+): CsvResult {
   return {
     filename: `${kind}-${todayFileStamp()}.csv`,
-    content: '\uFEFF' + toCsv(headers, rows),
-    rowCount: rows.length,
+    content: '\uFEFF' + toCsv(parts.headers, parts.rows),
+    rowCount: parts.rows.length,
   }
+}
+
+/** بناء ملف CSV جاهز للتنزيل (مع BOM) لنوع جدول واحد */
+export async function buildCsvFile(teacherId: string, kind: CsvKind): Promise<CsvResult> {
+  const parts = await CSV_BUILDERS[kind](teacherId)
+  return csvFileFromParts(kind, parts)
 }

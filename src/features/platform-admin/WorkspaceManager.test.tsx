@@ -28,8 +28,10 @@ function queryStub(data: unknown = null) {
 vi.mock('./hooks', () => ({
   useAccountOverrides: () => queryStub([]),
   useApplyRoleTemplate: () => mutationStub(),
+  useCentreExport: () => queryStub(null),
   useEffectiveEntitlements: () => queryStub(null),
   useExtendTrial: () => mutationStub(),
+  useInvalidatePanel: () => () => {},
   useRevokeAccountOverride: () => mutationStub(),
   useRoleTemplates: () => queryStub([]),
   useSetAccountActivated: () => mutationStub(),

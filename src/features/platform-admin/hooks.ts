@@ -50,6 +50,7 @@ import {
   setWhatsappCentreSettings,
   type WhatsappCentreSettingsInput,
 } from './whatsapp'
+import { fetchCentreExport } from './centreExcel'
 import { fetchLastBackupAt } from './systemStatus'
 import {
   activateTeacher,
@@ -147,6 +148,23 @@ export function useUsageSummary(
     queryKey: [PLATFORM_ADMIN, 'usage', teacherId],
     enabled: enabled && Boolean(teacherId),
     queryFn: () => fetchUsageSummary(teacherId as string),
+  })
+}
+
+/**
+ * لقطة مركز كاملة لتصدير/استيراد Excel الأدمن (0117): الجلب عند
+ * الطلب فقط (enabled يتحكم فيه القسم) لأن النداء نفسه موثّق في
+ * سجل التدقيق — فتح المدير للكتلة صراحة هو ما يطلق الجلب. حتى
+ * تطبيق 0117 ترجع الدالة null فيعرض القسم حالة «قريباً».
+ */
+export function useCentreExport(
+  teacherId: string | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: [PLATFORM_ADMIN, 'centre-export', teacherId],
+    enabled: enabled && Boolean(teacherId),
+    queryFn: () => fetchCentreExport(teacherId as string),
   })
 }
 
