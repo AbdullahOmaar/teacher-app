@@ -15,11 +15,23 @@ export interface Button {
   data: string;
 }
 
+/**
+ * How a step's choices should be presented, decided by the neutral flow
+ * engine (core/engine.ts) from the official channel limits (research
+ * 2026-12-03): 'buttons' = up to 3 choices (WhatsApp reply buttons),
+ * 'list' = 4–10 choices (WhatsApp list message), 'paged' = more than one
+ * list page, 'none' = no choices (free text / plain message). Grid channels
+ * (Telegram) may ignore the hint and render the rows as an inline keyboard.
+ */
+export type Presentation = 'buttons' | 'list' | 'paged' | 'none';
+
 export interface BotReply {
   text: string;
   intent: string;
   /** Rows of buttons, in display order. Omit for a plain text reply. */
   buttons?: Button[][];
+  /** Engine presentation hint for choice steps. Adapters may infer it when absent. */
+  presentation?: Presentation;
 }
 
 export const btn = (label: string, data: string): Button => ({ label, data });

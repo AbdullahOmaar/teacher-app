@@ -2,6 +2,7 @@ import { MisterBot } from './bot.ts';
 import type { MisterData } from './data.ts';
 import type { MisterWrites } from './writes.ts';
 import { btn, type BotReply } from '../core/interactive.ts';
+import { viewStep, presentationForCount, type StepView } from '../core/engine.ts';
 import { normalize } from '../core/normalize.ts';
 import { isYes, isNo } from '../core/intent.ts';
 
@@ -10,13 +11,20 @@ import { isYes, isNo } from '../core/intent.ts';
  * step-by-step flows, shared by every channel (Telegram inline keyboards,
  * WhatsApp buttons/lists).
  *
+ * Every choice step is DECLARED and rendered by the neutral flow engine
+ * (core/engine.ts), which classifies it as buttons (<= 3), list (4–10) or
+ * paged from the official channel limits — the guide never renders per
+ * channel.
+ *
  * The owner's rule for every flow: free text ONLY for names (and a phone
  * number being dictated). Every enumerated value — group, day, time slot,
  * capacity, yes/no — is a button tap, never typed.
  *
  * Write flows (add student / add group) exist only when the channel session
- * is writes-enabled. WhatsApp enables them after phone-identity verification;
- * Telegram stays read-only.
+ * is writes-enabled, which BOTH channels enable the same way: after
+ * phone-identity verification (WhatsApp: sender/dictated number; Telegram:
+ * a verified own-contact share — see telegram/bot.ts). A session without
+ * verification is read-only and never sees write buttons.
  */
 
 export const DAY_NAMES = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
@@ -45,7 +53,7 @@ export interface GuideDeps {
   today: string;
   /** Write adapter; required for write flows. */
   writes?: MisterWrites;
-  /** True only for identity-verified sessions (WhatsApp). Default false. */
+  /** True only for identity-verified sessions (WhatsApp or Telegram). Default false. */
   writesEnabled?: boolean;
 }
 
@@ -80,18 +88,34 @@ export class MisterGuide {
   }
 
   menu(text = 'أهلاً يا مستر! اختار من الأزرار، أو اكتب سؤالك:'): BotReply {
-    return { intent: 'menu', text, buttons: this.menuButtons() };
+    const buttons = this.menuButtons();
+    return { intent: 'menu', text, buttons, presentation: presentationForCount(buttons.flat().length) };
   }
 
   private withMenu(r: { text: string; intent: string }): BotReply {
-    return { ...r, buttons: [[btn('🏠 القائمة', 'menu')]] };
+    return { ...r, buttons: [[btn('🏠 القائمة', 'menu')]], presentation: 'buttons' };
   }
 
-  private groupPicker(prefix: string, includeAll: boolean, prompt: string): BotReply {
-    const rows = this.data.groups().map((g) => [btn(g.name, `${prefix}:${g.id}`)]);
-    if (includeAll) rows.push([btn('الكل', `${prefix}:all`)]);
-    rows.push([btn('❌ إلغاء', 'nav:cancel')]);
-    return { intent: 'pick_group', text: prompt, buttons: rows };
+  /** Wrap an engine step view as a guide reply. */
+  private step(intent: string, view: StepView): BotReply {
+    return { intent, text: view.text, buttons: view.buttons, presentation: view.presentation };
+  }
+
+  private groupPicker(prefix: string, includeAll: boolean, prompt: string, page = 0): BotReply {
+    const options = this.data.groups().map((g) => ({ label: g.name, data: `${prefix}:${g.id}` }));
+    if (includeAll) options.push({ label: 'الكل', data: `${prefix}:all` });
+    const view = viewStep({
+      prompt, options, columns: 1, page,
+      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+      pageData: (p) => `${prefix}:pg:${p}`,
+    });
+    return this.step('pick_group', view);
+  }
+
+  /** Re-render a picker page for a stateless read picker (cnt/sch) after a page tap. */
+  private groupPickerPage(prefix: string, page: number): BotReply {
+    if (prefix === 'cnt') return this.groupPicker('cnt', true, 'عدد طلاب أنهي مجموعة؟', page);
+    return this.groupPicker('sch', true, 'جدول أنهي مجموعة؟', page);
   }
 
   private groupName(id: string): string {
@@ -113,7 +137,8 @@ export class MisterGuide {
     const r = this.bot.reply(text);
     if (r.intent === 'greet') return this.menu(r.text);
     if (r.intent === 'fallback') {
-      return { intent: 'fallback', text: 'مفهمتش. اختار من الأزرار دي، أو اسألني بصياغة تانية:', buttons: this.menuButtons() };
+      const buttons = this.menuButtons();
+      return { intent: 'fallback', text: 'مفهمتش. اختار من الأزرار دي، أو اسألني بصياغة تانية:', buttons, presentation: presentationForCount(buttons.flat().length) };
     }
     return this.withMenu(r);
   }
@@ -138,7 +163,7 @@ export class MisterGuide {
         const name = this.cleanName(text);
         if (!name) return this.reprompt(session, flow, 'اكتب اسم المجموعة الجديدة:');
         session.flow = { kind: 'add_group_day', name };
-        return { intent: 'flow_step', text: `تمام، المجموعة «${name}». اختار اليوم:`, buttons: this.dayButtons() };
+        return this.step('flow_step', this.dayButtons(`تمام، المجموعة «${name}». اختار اليوم:`));
       }
       case 'add_student_phone': {
         const digits = normalize(text).replace(/[^0-9]/g, '');
@@ -181,6 +206,8 @@ export class MisterGuide {
       session.flow = { kind: 'ask_student_name' };
       return { intent: 'flow_step', text: 'اكتب اسم الطالب:', buttons: [[btn('❌ إلغاء', 'nav:cancel')]] };
     }
+    if (data.startsWith('cnt:pg:')) return this.groupPickerPage('cnt', Number(data.slice(7)));
+    if (data.startsWith('sch:pg:')) return this.groupPickerPage('sch', Number(data.slice(7)));
     if (data.startsWith('cnt:')) return this.withMenu(this.countAnswer(data.slice(4)));
     if (data.startsWith('sch:')) return this.withMenu(this.scheduleAnswer(data.slice(4)));
     if (data === 'flow:add_student') {
@@ -197,6 +224,9 @@ export class MisterGuide {
   private flowCallback(session: GuideSession, flow: GuideFlow, data: string): BotReply | undefined {
     switch (flow.kind) {
       case 'add_student_group': {
+        if (data.startsWith('pick:group:pg:')) {
+          return this.groupPicker('pick:group', false, `تمام، الطالب «${flow.name}». اختار مجموعته:`, Number(data.slice('pick:group:pg:'.length)));
+        }
         if (!data.startsWith('pick:group:')) return undefined;
         const groupId = data.slice('pick:group:'.length);
         if (!this.data.groups().some((g) => g.id === groupId)) return undefined;
@@ -217,14 +247,14 @@ export class MisterGuide {
         const day = Number(data.slice('pick:day:'.length));
         if (!Number.isInteger(day) || day < 0 || day > 6) return undefined;
         session.flow = { kind: 'add_group_time', name: flow.name, day };
-        return { intent: 'flow_step', text: `اليوم: ${DAY_NAMES[day]}. اختار الميعاد:`, buttons: this.timeButtons() };
+        return this.step('flow_step', this.timeButtons(`اليوم: ${DAY_NAMES[day]}. اختار الميعاد:`));
       }
       case 'add_group_time': {
         if (!data.startsWith('pick:time:')) return undefined;
         const idx = Number(data.slice('pick:time:'.length));
         if (!Number.isInteger(idx) || idx < 0 || idx >= TIME_SLOTS.length) return undefined;
         session.flow = { kind: 'add_group_capacity', name: flow.name, day: flow.day, time: TIME_SLOTS[idx] };
-        return { intent: 'flow_step', text: `الميعاد: ${TIME_SLOTS[idx]}. اختار سعة المجموعة (عدد الأماكن):`, buttons: this.capacityButtons() };
+        return this.step('flow_step', this.capacityButtons(`الميعاد: ${TIME_SLOTS[idx]}. اختار سعة المجموعة (عدد الأماكن):`));
       }
       case 'add_group_capacity': {
         if (!data.startsWith('pick:cap:')) return undefined;
@@ -257,19 +287,17 @@ export class MisterGuide {
   }
 
   private studentConfirm(flow: Extract<GuideFlow, { kind: 'add_student_confirm' }>): BotReply {
-    return {
-      intent: 'flow_step',
-      text: `تأكيد الإضافة:\n• الطالب: ${flow.name}\n• المجموعة: ${this.groupName(flow.groupId)}\n• التليفون: ${flow.phone ?? '—'}\nأضيفه؟`,
-      buttons: [[btn('✅ أيوه، أضف', 'cfm:yes'), btn('❌ لا', 'cfm:no')]],
-    };
+    return this.step('flow_step', viewStep({
+      prompt: `تأكيد الإضافة:\n• الطالب: ${flow.name}\n• المجموعة: ${this.groupName(flow.groupId)}\n• التليفون: ${flow.phone ?? '—'}\nأضيفه؟`,
+      options: [{ label: '✅ أيوه، أضف', data: 'cfm:yes' }, { label: '❌ لا', data: 'cfm:no' }],
+    }));
   }
 
   private groupConfirm(flow: Extract<GuideFlow, { kind: 'add_group_confirm' }>): BotReply {
-    return {
-      intent: 'flow_step',
-      text: `تأكيد الإضافة:\n• المجموعة: ${flow.name}\n• اليوم: ${DAY_NAMES[flow.day]}\n• الميعاد: ${flow.time}\n• السعة: ${flow.capacity} طالب\nأضيفها؟`,
-      buttons: [[btn('✅ أيوه، أضف', 'cfm:yes'), btn('❌ لا', 'cfm:no')]],
-    };
+    return this.step('flow_step', viewStep({
+      prompt: `تأكيد الإضافة:\n• المجموعة: ${flow.name}\n• اليوم: ${DAY_NAMES[flow.day]}\n• الميعاد: ${flow.time}\n• السعة: ${flow.capacity} طالب\nأضيفها؟`,
+      options: [{ label: '✅ أيوه، أضف', data: 'cfm:yes' }, { label: '❌ لا', data: 'cfm:no' }],
+    }));
   }
 
   private confirm(session: GuideSession, flow: Extract<GuideFlow, { kind: 'add_student_confirm' | 'add_group_confirm' }>): BotReply {
@@ -278,33 +306,37 @@ export class MisterGuide {
     try {
       if (flow.kind === 'add_student_confirm') {
         const s = this.writes.addStudent({ name: flow.name, groupId: flow.groupId, phone: flow.phone });
-        return { intent: 'flow_done', text: `تمت إضافة الطالب «${s.name}» في «${this.groupName(s.groupId)}» ✅`, buttons: this.menuButtons() };
+        const buttons = this.menuButtons();
+        return { intent: 'flow_done', text: `تمت إضافة الطالب «${s.name}» في «${this.groupName(s.groupId)}» ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
       }
       const g = this.writes.addGroup({ name: flow.name, day: flow.day, time: flow.time, capacity: flow.capacity });
-      return { intent: 'flow_done', text: `تمت إضافة المجموعة «${g.name}» — ${DAY_NAMES[g.day]} ${g.time} ✅`, buttons: this.menuButtons() };
+      const buttons = this.menuButtons();
+      return { intent: 'flow_done', text: `تمت إضافة المجموعة «${g.name}» — ${DAY_NAMES[g.day]} ${g.time} ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
     } catch (e) {
       // Surfaced to the teacher, never swallowed: the write did not happen.
-      return { intent: 'flow_failed', text: `معرفتش أكمل الإضافة (${(e as Error).message}). البيانات زي ما هي، جرّب تاني من القائمة.`, buttons: this.menuButtons() };
+      const buttons = this.menuButtons();
+      return { intent: 'flow_failed', text: `معرفتش أكمل الإضافة (${(e as Error).message}). البيانات زي ما هي، جرّب تاني من القائمة.`, buttons, presentation: presentationForCount(buttons.flat().length) };
     }
   }
 
   private cancel(session: GuideSession): BotReply {
     const had = session.flow !== undefined;
     session.flow = undefined;
-    return { intent: 'flow_cancelled', text: had ? 'تمام، لغيت العملية. متعملش حاجة.' : 'تمام.', buttons: this.menuButtons() };
+    const buttons = this.menuButtons();
+    return { intent: 'flow_cancelled', text: had ? 'تمام، لغيت العملية. متعملش حاجة.' : 'تمام.', buttons, presentation: presentationForCount(buttons.flat().length) };
   }
 
   private reprompt(session: GuideSession, flow: GuideFlow, text: string): BotReply {
     // Re-send the current step with its own buttons.
     switch (flow.kind) {
       case 'add_student_group': return { ...this.groupPicker('pick:group', false, text), intent: 'flow_reprompt' };
-      case 'add_group_day': return { intent: 'flow_reprompt', text, buttons: this.dayButtons() };
-      case 'add_group_time': return { intent: 'flow_reprompt', text, buttons: this.timeButtons() };
-      case 'add_group_capacity': return { intent: 'flow_reprompt', text, buttons: this.capacityButtons() };
-      case 'add_student_phone': return { intent: 'flow_reprompt', text, buttons: [[btn('⏭️ تخطي', 'pick:skip_phone')], [btn('❌ إلغاء', 'nav:cancel')]] };
+      case 'add_group_day': return { ...this.step('flow_reprompt', this.dayButtons(text)) };
+      case 'add_group_time': return { ...this.step('flow_reprompt', this.timeButtons(text)) };
+      case 'add_group_capacity': return { ...this.step('flow_reprompt', this.capacityButtons(text)) };
+      case 'add_student_phone': return { intent: 'flow_reprompt', text, buttons: [[btn('⏭️ تخطي', 'pick:skip_phone')], [btn('❌ إلغاء', 'nav:cancel')]], presentation: 'buttons' };
       case 'add_student_confirm': return { ...this.studentConfirm(flow), intent: 'flow_reprompt', text: `${text}\n${this.studentConfirm(flow).text}` };
       case 'add_group_confirm': return { ...this.groupConfirm(flow), intent: 'flow_reprompt', text: `${text}\n${this.groupConfirm(flow).text}` };
-      default: return { intent: 'flow_reprompt', text, buttons: [[btn('❌ إلغاء', 'nav:cancel')]] };
+      default: return { intent: 'flow_reprompt', text, buttons: [[btn('❌ إلغاء', 'nav:cancel')]], presentation: 'buttons' };
     }
   }
 
@@ -325,28 +357,33 @@ export class MisterGuide {
     return { intent: 'schedule', text: `الجدول:\n• ${g.name}: ${DAY_NAMES[g.day]} ${g.time}` };
   }
 
-  // ---------- button sets ----------
+  // ---------- choice steps (declared, rendered by the engine) ----------
 
-  private dayButtons() {
-    return [
-      [btn('الأحد', 'pick:day:0'), btn('الاتنين', 'pick:day:1'), btn('التلات', 'pick:day:2')],
-      [btn('الأربع', 'pick:day:3'), btn('الخميس', 'pick:day:4'), btn('الجمعة', 'pick:day:5')],
-      [btn('السبت', 'pick:day:6'), btn('❌ إلغاء', 'nav:cancel')],
-    ];
+  private dayButtons(prompt: string): StepView {
+    return viewStep({
+      prompt,
+      options: DAY_NAMES.map((d, i) => ({ label: d, data: `pick:day:${i}` })),
+      columns: 3,
+      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+    });
   }
 
-  private timeButtons() {
-    const rows = TIME_SLOTS.map((t, i) => [btn(t, `pick:time:${i}`)]);
-    rows.push([btn('❌ إلغاء', 'nav:cancel')]);
-    return rows;
+  private timeButtons(prompt: string): StepView {
+    return viewStep({
+      prompt,
+      options: TIME_SLOTS.map((t, i) => ({ label: t, data: `pick:time:${i}` })),
+      columns: 1,
+      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+    });
   }
 
-  private capacityButtons() {
-    return [
-      CAPACITIES.slice(0, 3).map((c) => btn(`${c}`, `pick:cap:${c}`)),
-      CAPACITIES.slice(3).map((c) => btn(`${c}`, `pick:cap:${c}`)),
-      [btn('❌ إلغاء', 'nav:cancel')],
-    ];
+  private capacityButtons(prompt: string): StepView {
+    return viewStep({
+      prompt,
+      options: CAPACITIES.map((c) => ({ label: `${c}`, data: `pick:cap:${c}` })),
+      columns: 3,
+      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+    });
   }
 
   private cleanName(text: string): string | undefined {

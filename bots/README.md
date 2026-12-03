@@ -16,7 +16,7 @@ Needs Node 22.18+ (runs TypeScript directly). No installs.
 Store bot: order status by number (remembers the last order), price/stock/list, new order with explicit confirmation and stock update, cancel with confirmation (not when shipped), human handoff, typo tolerance.
 Mister bot: late payers with totals, one student's balance, attendance summary, who is absent today, today's/all schedule, student counts per group, free seats.
 Mister bot is **fully interactive** on Telegram and WhatsApp (docs/INTERACTIVE.md): every capability is a button, and guided flows follow one rule — free text only for names; groups/days/times/capacities are taps.
-On **WhatsApp** the teacher is identified by phone number (docs/WHATSAPP.md): an unmatched number gets nothing, and a verified teacher can also ADD students and groups from chat, every write behind a confirmation tap. On Telegram and the web demo the Mister bot stays read-only — write requests are refused there.
+On **WhatsApp and Telegram alike** the teacher is identified by phone number (docs/WHATSAPP.md, docs/TELEGRAM.md): an unmatched number gets nothing, and a verified teacher can also ADD students and groups from chat, every write behind a confirmation tap. Telegram verifies by a shared contact card whose user_id must match the sender (a typed number is never proof there). The web demo and the legacy Telegram mode stay read-only.
 
 ## Limits (honest)
 - Keyword rules: unusual phrasing falls back to the button menu.

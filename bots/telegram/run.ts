@@ -1,8 +1,11 @@
 import { TelegramAdapter } from './adapter.ts';
+import { TelegramMisterBot } from './bot.ts';
 import { StoreBot, type Session } from '../store/bot.ts';
 import { DemoStoreData } from '../store/data.ts';
 import { MisterGuide, type GuideSession } from '../mister/guide.ts';
 import { DemoMisterData, DEMO_TODAY, type MisterData } from '../mister/data.ts';
+import { WritableDemoMisterData, type MisterWrites } from '../mister/writes.ts';
+import { DemoTeacherDirectory, type TeacherDirectory } from '../whatsapp/identity.ts';
 import { ImportedMisterData } from '../mister/import.ts';
 
 /** Tokens come from env only: TELEGRAM_STORE_TOKEN, TELEGRAM_MISTER_TOKEN. Start whichever is set. */
@@ -17,9 +20,36 @@ export function buildStore(token: string, fetchImpl?: typeof fetch) {
   });
 }
 
-export function buildMister(token: string, allowedChatIds: number[], data: MisterData, today: string, fetchImpl?: typeof fetch) {
+export interface MisterBotOptions {
+  /** Write adapter over the same dataset the guide reads (parity mode). */
+  writes?: MisterWrites;
+  /**
+   * Teacher directory for phone identity (parity mode). Providing it turns
+   * the Mister bot into the full-parity build: any chat may start, but it
+   * gets nothing until its shared contact card verifies against the
+   * directory — then reads AND writes unlock, exactly like WhatsApp.
+   * Without it the legacy allow-list read-only build is produced.
+   */
+  directory?: TeacherDirectory;
+}
+
+export function buildMister(token: string, allowedChatIds: number[], data: MisterData, today: string, fetchImpl?: typeof fetch, opts?: MisterBotOptions) {
+  if (opts?.directory) {
+    if (!opts.writes) throw new Error('Mister parity mode requires a writes adapter (opts.writes)');
+    const bot = new TelegramMisterBot({ data, writes: opts.writes, today, directory: opts.directory });
+    return new TelegramAdapter({
+      token, fetchImpl,
+      ...(allowedChatIds.length ? { allowedChatIds } : {}),
+      startText: 'أهلاً بيك في مساعد مستر. ابعت أي رسالة وهنبدأ التحقق برقم تليفونك — هتشاركه بزرار «مشاركة رقمي» اللي هيظهرلك.',
+      helpText: 'بعد التحقق برقمك: ابعت «القائمة» للأزرار، أو أمثلة: «مين متأخر في الدفع؟» · «حضور أحمد سمير» · «جدول النهارده» · «أضف طالب»',
+      handler: (chatId, text) => bot.handleText(chatId, text),
+      onCallback: (chatId, data) => bot.handleCallback(chatId, data),
+      onContact: (chatId, fromId, contact) => bot.handleContact(chatId, fromId, contact),
+    });
+  }
   if (!allowedChatIds.length) throw new Error('Mister bot requires MISTER_ALLOWED_CHAT_IDS (teacher chat ids)');
-  // Interactive guide, read-only on Telegram: no writes, no write buttons.
+  // Legacy mode: interactive guide, read-only on Telegram: no writes, no
+  // write buttons; the chat allow-list is the only access control.
   const guide = new MisterGuide({ data, today });
   const sessions = new Map<number, GuideSession>();
   const session = (chatId: number): GuideSession => {
@@ -42,9 +72,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (e.TELEGRAM_STORE_TOKEN) runners.push(buildStore(e.TELEGRAM_STORE_TOKEN));
   if (e.TELEGRAM_MISTER_TOKEN) {
     const ids = (e.MISTER_ALLOWED_CHAT_IDS ?? '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n !== 0);
-    const data = e.MISTER_CSV_DIR ? ImportedMisterData.fromCsvDir(e.MISTER_CSV_DIR) : e.MISTER_JSON ? ImportedMisterData.fromJsonFile(e.MISTER_JSON) : new DemoMisterData();
-    const today = e.MISTER_CSV_DIR || e.MISTER_JSON ? (e.MISTER_TODAY ?? new Date().toISOString().slice(0, 10)) : DEMO_TODAY;
-    runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, today));
+    if (e.MISTER_TELEGRAM_IDENTITY === '1') {
+      // Parity mode (demo data only in this form): phone identity via
+      // contact share + full read/write guide, like WhatsApp. The allow-list
+      // becomes optional defense-in-depth; the identity gate is the control.
+      const data = new WritableDemoMisterData();
+      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: new DemoTeacherDirectory() }));
+    } else {
+      const data = e.MISTER_CSV_DIR ? ImportedMisterData.fromCsvDir(e.MISTER_CSV_DIR) : e.MISTER_JSON ? ImportedMisterData.fromJsonFile(e.MISTER_JSON) : new DemoMisterData();
+      const today = e.MISTER_CSV_DIR || e.MISTER_JSON ? (e.MISTER_TODAY ?? new Date().toISOString().slice(0, 10)) : DEMO_TODAY;
+      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, today));
+    }
   }
   if (!runners.length) { console.error('Set TELEGRAM_STORE_TOKEN and/or TELEGRAM_MISTER_TOKEN'); process.exit(1); }
   process.on('SIGINT', () => { runners.forEach((r) => r.stop()); process.exit(0); });

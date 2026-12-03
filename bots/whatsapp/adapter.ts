@@ -1,4 +1,5 @@
 import { flatButtons, type BotReply } from '../core/interactive.ts';
+import { presentationForCount, WA_MAX_BUTTONS, WA_MAX_LIST_ROWS } from '../core/engine.ts';
 
 /**
  * WhatsApp Cloud API adapter (Meta) — transport layer only.
@@ -106,21 +107,29 @@ export class WhatsAppAdapter implements WaTransport {
     }
   }
 
-  /** Send a BotReply: plain text, a button message (<= 3 buttons), or a list message (more choices). */
+  /**
+   * Send a BotReply: plain text, a button message, or a list message.
+   * The engine's presentation hint decides (buttons <= 3 / list 4–10 /
+   * paged); without a hint it is inferred from the count. The official Meta
+   * limits are hard-enforced here as a last line of defense: a button
+   * message never carries more than 3 buttons, a list never more than 10
+   * rows (button titles <= 20 chars, row titles <= 24).
+   */
   async sendReply(to: string, reply: BotReply): Promise<void> {
     const buttons = flatButtons(reply);
     if (!buttons.length) {
       await this.send({ to, type: 'text', text: { body: reply.text } });
       return;
     }
-    if (buttons.length <= 3) {
+    const presentation = reply.presentation ?? presentationForCount(buttons.length);
+    if (presentation === 'buttons') {
       await this.send({
         to,
         type: 'interactive',
         interactive: {
           type: 'button',
           body: { text: reply.text },
-          action: { buttons: buttons.map((b) => ({ type: 'reply', reply: { id: b.data, title: b.label.slice(0, 20) } })) },
+          action: { buttons: buttons.slice(0, WA_MAX_BUTTONS).map((b) => ({ type: 'reply', reply: { id: b.data, title: b.label.slice(0, 20) } })) },
         },
       });
       return;
@@ -133,7 +142,7 @@ export class WhatsAppAdapter implements WaTransport {
         body: { text: reply.text },
         action: {
           button: 'اختار',
-          sections: [{ title: 'الاختيارات', rows: buttons.map((b) => ({ id: b.data, title: b.label.slice(0, 24) })) }],
+          sections: [{ title: 'الاختيارات', rows: buttons.slice(0, WA_MAX_LIST_ROWS).map((b) => ({ id: b.data, title: b.label.slice(0, 24) })) }],
         },
       },
     });
