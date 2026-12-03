@@ -51,3 +51,77 @@ export function phraseMatches(toks: string[], phrase: string): boolean {
   }
   return false;
 }
+
+// ---------------------------------------------------------------------------
+// Rich word similarity for the intent classifier (core/intent.ts), ported
+// from the assistant brain (PR #309) and adapted to this module's normalize:
+// light Arabic stemming + edit distance + character-bigram Dice. Matching
+// only — stems are never stored or displayed.
+// ---------------------------------------------------------------------------
+
+const STEM_PREFIXES = ['وال', 'فال', 'بال', 'كال', 'لل', 'ال'];
+const STEM_SUFFIXES = ['هما', 'هم', 'ها', 'ين', 'ون', 'ات', 'ان', 'ني', 'نا', 'ت', 'ه', 'ي'];
+
+/**
+ * Light Arabic stem for comparison only: strips one definite/conjunction
+ * prefix and one inflectional suffix (possessive ي included — «حصصي» →
+ * «حصص»), keeping a root of at least 3 letters, so «المتأخرين» compares
+ * equal to «متأخر» and «عددهم» to «عدد».
+ */
+export function stemArabicToken(token: string): string {
+  let s = token;
+  for (const p of STEM_PREFIXES) {
+    if (s.startsWith(p) && s.length - p.length >= 3) {
+      s = s.slice(p.length);
+      break;
+    }
+  }
+  for (const suf of STEM_SUFFIXES) {
+    if (s.endsWith(suf) && s.length - suf.length >= 3) {
+      s = s.slice(0, s.length - suf.length);
+      break;
+    }
+  }
+  return s;
+}
+
+/** Dice coefficient over character bigrams — catches transpositions and typos. */
+export function bigramDice(a: string, b: string): number {
+  if (a.length < 2 || b.length < 2) return 0;
+  const grams = new Map<string, number>();
+  for (let i = 0; i < a.length - 1; i++) {
+    const g = a.slice(i, i + 2);
+    grams.set(g, (grams.get(g) ?? 0) + 1);
+  }
+  let inter = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    const g = b.slice(i, i + 2);
+    const count = grams.get(g) ?? 0;
+    if (count > 0) {
+      inter++;
+      grams.set(g, count - 1);
+    }
+  }
+  return (2 * inter) / (a.length - 1 + (b.length - 1));
+}
+
+/** Similarity floor: below it a word pair contributes nothing (noise guard). */
+const RICH_TOKEN_FLOOR = 0.55;
+
+/**
+ * Rich similarity of two normalized words: exact = 1, same stem = 0.95,
+ * bounded containment (shorter is ≥ 70% of longer, min length 3) = 0.9,
+ * otherwise the better of edit-distance ratio and bigram Dice, floored.
+ */
+export function richTokenSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const sa = stemArabicToken(a);
+  const sb = stemArabicToken(b);
+  if (sa === sb && sa.length >= 2) return 0.95;
+  const shorter = Math.min(a.length, b.length);
+  const longer = Math.max(a.length, b.length);
+  if (shorter >= 3 && shorter / longer >= 0.7 && (a.includes(b) || b.includes(a))) return 0.9;
+  const sim = Math.max(1 - levenshtein(a, b) / Math.max(a.length, b.length), bigramDice(a, b));
+  return sim >= RICH_TOKEN_FLOOR ? sim : 0;
+}
