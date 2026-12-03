@@ -133,31 +133,37 @@ export function GroupsPage() {
                 className={`rise-in p-2 lg:h-full lg:mb-0 ${g.archived_at != null ? 'opacity-70' : ''}`}
                 style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
               >
-                {/* (إصلاح MR-D41 — جولات إعادة الاختبار 11–16: الشارة
-                    كانت سطراً مستقلاً تحت الاسم فبقي العيب مفتوحاً
-                    بهندسة «الشارة تحت الاسم لا جنبه» 2/2): شارة
-                    «مساعد: …» كبسولة في سطر الاسم نفسه جنب الاسم —
-                    مع بقاء ضمانَي تصحيح 2026-11-30 كاملين: لا قصّ
-                    بنقاط لأي نص في الكارت؛ الاسم يلتف عند طوله
-                    (break-words) والشارة تلتف داخل كبسولتها عند
-                    طولها (max-w + break-words — لا truncate ولا
-                    سقف 38% الصامت القديم)، فالاسمان كاملان دائماً
-                    والشارة في سطر الاسم لا تحته. */}
-                <div className="flex items-center gap-x-3">
+                {/* (قاعدة المالك الثابتة 2026-12-03 — تصحيح 06:07: اسم
+                    المساعد في سطر مستقل تحت اسم المجموعة مباشرة، لا
+                    قصاده ولا جنبه أبداً): الشارة كبسولة في سطرها الخاص
+                    أسفل سطر الاسم داخل عمود الاسم نفسه. القاعدة دي
+                    بتحل محل موضع MR-D41 (الشارة جنب الاسم في سطر الاسم
+                    نفسه) — مع بقاء ضمانَي تصحيح 2026-11-30 كاملين: لا
+                    قصّ بنقاط لأي نص في الكارت؛ الاسم يلتف عند طوله
+                    (break-words) والشارة تلتف داخل كبسولتها عند طولها
+                    (break-words — لا truncate ولا سقف صامت)، فالاسمان
+                    كاملان دائماً. شارة «مؤرشفة» وحدها تبقى في سطر الاسم. */}
+                <div className="flex items-start gap-x-3">
                   <span className="shrink-0 w-10 h-10 rounded-full bg-soft text-primary flex items-center justify-center">
                     <Users size={20} />
                   </span>
-                  <span className="font-bold text-[16px] flex-1 min-w-0 break-words">{g.name}</span>
-                  {displayAssistantName(g.assistant_name ?? '') ? (
-                    <span className="shrink-0 max-w-[50%] break-words text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
-                      {t('groups.detailAssistant', { name: displayAssistantName(g.assistant_name ?? '') })}
-                    </span>
-                  ) : null}
-                  {g.archived_at != null && (
-                    <span className="shrink-0 text-[12px] font-bold bg-warn/15 text-warn-text border border-warn/40 rounded-full px-2 py-0.5 whitespace-nowrap">
-                      {t('groups.badgeArchived')}
-                    </span>
-                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-x-3">
+                      <span className="font-bold text-[16px] flex-1 min-w-0 break-words">{g.name}</span>
+                      {g.archived_at != null && (
+                        <span className="shrink-0 text-[12px] font-bold bg-warn/15 text-warn-text border border-warn/40 rounded-full px-2 py-0.5 whitespace-nowrap">
+                          {t('groups.badgeArchived')}
+                        </span>
+                      )}
+                    </div>
+                    {displayAssistantName(g.assistant_name ?? '') ? (
+                      <div className="mt-1">
+                        <span className="inline-block max-w-full break-words text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
+                          {t('groups.detailAssistant', { name: displayAssistantName(g.assistant_name ?? '') })}
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
                 {/* البيانات الوصفية سطراً سطراً (قاعدة المالك نفسها):
                     سطر الوصف (نظام الفوترة · السعر · الميعاد والمدة ·

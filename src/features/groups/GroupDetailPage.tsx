@@ -214,6 +214,10 @@ export function GroupDetailPage() {
           </p>
         )}
         <div className="text-muted text-[13.5px] mt-1 leading-relaxed">
+          {/* قاعدة المالك الثابتة 2026-12-03: اسم المساعد هو السطر
+              الأول تحت اسم المجموعة مباشرة — قبل الفوترة والمواعيد
+              والقاعة — لا في آخر كتلة البيانات ولا جنب الاسم. */}
+          {displayAssistantName(group.assistant_name ?? '') ? <>{t('groups.detailAssistant', { name: displayAssistantName(group.assistant_name ?? '') })}<br /></> : null}
           {BILLING_LABELS[group.billing_type]} · {formatMoney(group.price)}
           <br />
           {groupSlotsOf(group).map((s, i) => (
@@ -224,7 +228,6 @@ export function GroupDetailPage() {
           ))}
           {group.room ? <br /> : null}
           {group.room ? (<span className="inline-flex items-center gap-1"><MapPin size={16} /> {group.room}</span>) : ''}
-          {displayAssistantName(group.assistant_name ?? '') ? <><br />{t('groups.detailAssistant', { name: displayAssistantName(group.assistant_name ?? '') })}</> : null}
         </div>
         {group.capacity != null && pct != null && (
           <div className="mt-2">
