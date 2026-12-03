@@ -62,6 +62,11 @@ import {
   type FeatureStateValue,
   type PageFeatureKey,
 } from './plans'
+import {
+  fetchPlatformAdminTeam,
+  grantPlatformAdmin,
+  revokePlatformAdmin,
+} from './team'
 import type { PlanLimits } from './subscription'
 
 export const PLATFORM_ADMIN = 'platform-admin'
@@ -613,6 +618,40 @@ export function useSetFeatureState() {
       state: FeatureStateValue
       reason: string
     }) => setFeatureState(input),
+    onSuccess: invalidate,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// فريق أدمن المنصة (0120 — فجوة الجرد #6): القائمة ترجع null قبل
+// تطبيق المهاجرة فتعرض الصفحة «قريباً» المصممة؛ والمنح/السحب عبر
+// RPCs موثّقة بسطور admin_granted / admin_revoked — بلا مسار ثانٍ.
+// ---------------------------------------------------------------------------
+
+/** فريق أدمن المنصة — null قبل تطبيق 0120 */
+export function usePlatformAdminTeam(enabled: boolean) {
+  return useQuery({
+    queryKey: [PLATFORM_ADMIN, 'admin-team'],
+    enabled,
+    queryFn: fetchPlatformAdminTeam,
+  })
+}
+
+/** منح صفة أدمن منصة لحساب قائم (0120) */
+export function useGrantPlatformAdmin() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: { emailOrUserId: string; note: string }) =>
+      grantPlatformAdmin(input),
+    onSuccess: invalidate,
+  })
+}
+
+/** سحب صفة أدمن منصة (0120) — حارس الأخير يرفض خادمياً */
+export function useRevokePlatformAdmin() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (userId: string) => revokePlatformAdmin(userId),
     onSuccess: invalidate,
   })
 }

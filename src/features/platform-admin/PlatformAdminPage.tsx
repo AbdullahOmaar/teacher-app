@@ -1090,6 +1090,10 @@ function auditActionLabel(action: string): string {
       return t('platformAdmin.auditActionAllowlistRemoved')
     case 'registration_open_changed':
       return t('platformAdmin.auditActionRegistrationOpenChanged')
+    case 'admin_granted':
+      return t('platformAdmin.auditActionAdminGranted')
+    case 'admin_revoked':
+      return t('platformAdmin.auditActionAdminRevoked')
     default:
       return action
   }

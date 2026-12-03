@@ -86,6 +86,11 @@ const AdminSectionsPage = lazy(() =>
     default: m.AdminSectionsPage,
   })),
 )
+const AdminTeamPage = lazy(() =>
+  import('./features/platform-admin/pages/TeamPage').then((m) => ({
+    default: m.TeamPage,
+  })),
+)
 const StudentsPage = lazy(() =>
   import('./features/students/StudentsPage').then((m) => ({ default: m.StudentsPage })),
 )
@@ -488,6 +493,14 @@ export default function App() {
                   element={
                     <LazyRoute>
                       <AdminSectionsPage />
+                    </LazyRoute>
+                  }
+                />
+                <Route
+                  path="team"
+                  element={
+                    <LazyRoute>
+                      <AdminTeamPage />
                     </LazyRoute>
                   }
                 />

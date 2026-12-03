@@ -15,6 +15,7 @@
 | `allowlist_added` / `allowlist_removed` | RPCs 0066 (`platform_allowlist_add` / `platform_allowlist_remove`) | ✅ سدّته هذه الخطوة — كان كتابة جدول مباشرة بلا أثر |
 | `registration_open_changed` | RPC 0066 (`platform_set_registration_open`) | ✅ سدّته هذه الخطوة — لم يوجد له مسار موثّق أصلاً |
 | مفاتيح التأكيد الأربعة (0060) | عبر `set_account_override` — تُوثَّق كـ `override_set` | ✅ تلقائياً، بلا RPC خاص |
+| `admin_granted` / `admin_revoked` | RPCs 0120 (`platform_admin_grant` / `platform_admin_revoke`) | ✅ سدّتها 0120 (فجوة الجرد #6) — كان منح/سحب الأدمن SQL يدوياً بلا أثر جلسة |
 
 ## بلا تدقيق بالتصميم
 
@@ -25,10 +26,10 @@
   لا فعل أدمن — لا سطر لها.
 - **الخدمة الذاتية (0057)**: `can_self_register` /
   `create_teacher_profile_for_self` فعل المدرس نفسه، لا فعل أدمن.
-- **منح حسابات الأدمن**: إدراج service role / SQL فقط بلا جلسة عميل
-  — لا RPC موثّق لها؛ إجراء البذرة في
-  `docs/PLATFORM-ADMIN-FOUNDATION.md` يسجّل المنح يدوياً في ملاحظة
-  البذرة نفسها.
+- **بذرة الأدمن الأول فقط**: إدراج service role / SQL عند الإعداد —
+  لا أدمن قبل الأول أصلاً فلا RPC بحارس أدمن يحلّها؛ إجراء البذرة
+  في `docs/PLATFORM-ADMIN-FOUNDATION.md` يسجّلها يدوياً. أما منح/سحب
+  الصفة بعد وجود أول أدمن فموثّق من 0120 (انظر المصفوفة أعلاه).
 
 ## ما بنته 0066
 
