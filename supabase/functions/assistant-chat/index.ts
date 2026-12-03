@@ -52,6 +52,7 @@ import {
   resolvePlatformKeyConfig,
   type AddStudentPayload,
   type AssistantDeps,
+  type CreateGroupPayload,
   type AssistantEnv,
   type CallerContext,
   type ConfirmOutcome,
@@ -248,6 +249,55 @@ function makeDeps(req: Request): AssistantDeps {
         throw new Error(`enrollment insert failed: ${enrollError.message}`)
       }
       return { student_id: studentId }
+    },
+    insertGroup: async (teacherId: string, payload: CreateGroupPayload) => {
+      const client = db()
+      // المرايا القديمة مشتقة من المواعيد في نقطة واحدة — نفس قاعدة
+      // slotsToMirrors في التطبيق: days فريدة مرتبة، والوقت/المدة من
+      // أول موعد (بترتيب اليوم ثم الوقت).
+      const sorted = [...payload.slots].sort(
+        (a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time),
+      )
+      const row = {
+        teacher_id: teacherId,
+        name: payload.name,
+        billing_type: payload.billing_type,
+        price: payload.price,
+        days: [...new Set(sorted.map((s) => s.day))],
+        start_time: sorted[0].start_time,
+        duration_minutes: sorted[0].duration_minutes,
+        slots: payload.slots,
+        room: null,
+        capacity: null,
+        assistant_name: null,
+        links: [] as string[],
+      }
+      const { data, error } = await client
+        .from('groups')
+        .insert(row)
+        .select('id')
+        .single()
+      if (error || !data) {
+        // قاعدة بلا عمود slots (قبل 0070): المرايا في الحمولة تكفي —
+        // نسقط العمود ونعيد (نفس سقوط عميل الويب في groups/api).
+        if (error && (error.code === 'PGRST204' || (error.message ?? '').includes('slots'))) {
+          const { slots: _dropped, ...withoutSlots } = row
+          void _dropped
+          const retry = await client
+            .from('groups')
+            .insert(withoutSlots)
+            .select('id')
+            .single()
+          if (retry.error || !retry.data) {
+            throw new Error(
+              `group insert failed: ${retry.error?.message ?? 'no row returned'}`,
+            )
+          }
+          return { group_id: String(retry.data.id) }
+        }
+        throw new Error(`group insert failed: ${error?.message ?? 'no row returned'}`)
+      }
+      return { group_id: String(data.id) }
     },
     beginRead: async (teacherId, tool, request, result) => {
       const { data, error } = await db().rpc('assistant_begin_read', {

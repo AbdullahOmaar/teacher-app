@@ -486,6 +486,47 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
     expect(screen.queryByRole('button', { name: /تأكيد التنفيذ/ })).not.toBeInTheDocument()
     expect(screen.getAllByText('اتنفذ بنجاح.').length).toBeGreaterThanOrEqual(1)
   })
+
+  it('a create-group proposal renders name, schedule and billing as designed lines (owner items 21/22)', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-15',
+      tool: 'create_group',
+      payload: {
+        name: 'فيزياء تالتة ثانوي',
+        slots: [
+          { day: 2, start_time: '17:00', duration_minutes: 90 },
+          { day: 6, start_time: '17:00', duration_minutes: 90 },
+        ],
+        billing_type: 'monthly_fixed',
+        price: 300,
+      },
+      payloadHash: 'hash-2',
+      expiresAt: '',
+    })
+    api.confirmAssistantProposal.mockResolvedValue({ tool: 'create_group', result: {} })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'أنشئ مجموعة فيزياء تالتة ثانوي' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    // بطاقة الاقتراح: الاسم + المواعيد بتسميات الأيام والوقت + الدفع والسعر
+    expect(await screen.findByText('إنشاء مجموعة جديدة')).toBeInTheDocument()
+    expect(screen.getByText('فيزياء تالتة ثانوي')).toBeInTheDocument()
+    expect(screen.getByText(/الثلاثاء/)).toBeInTheDocument()
+    expect(screen.getByText(/السبت/)).toBeInTheDocument()
+    expect(screen.getByText('شهري ثابت')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد التنفيذ/ }))
+
+    expect(api.confirmAssistantProposal).toHaveBeenCalledWith('t-1', 'r-15', 'hash-2')
+    await waitFor(() =>
+      expect(
+        screen.queryByText('إجراء مقترح — مش هيتنفذ إلا بتأكيدك'),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getAllByText('اتنفذ بنجاح.').length).toBeGreaterThanOrEqual(1)
+  })
 })
 
 // ============================================================================

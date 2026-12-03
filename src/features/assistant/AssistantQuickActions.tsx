@@ -7,6 +7,7 @@ import {
   CalendarX2,
   ReceiptText,
   UserPlus,
+  Users,
   Wallet,
 } from 'lucide-react'
 import { t } from '../../i18n'
@@ -164,6 +165,14 @@ export function AssistantQuickActions({
       icon: UserPlus,
       label: t('assistant.quickAddStudent'),
       run: () => onPrefill(t('assistant.quickAddStudentPrefix')),
+    },
+    {
+      // إنشاء مجموعة: قالب في الملّحن (الاسم نص حر) وبعده التدفق
+      // الموجّه بالخيارات في الدالة (أيام/موعد/مدة/دفع/سعر أزراراً)
+      key: 'create-group',
+      icon: Users,
+      label: t('assistant.quickCreateGroup'),
+      run: () => onPrefill(t('assistant.quickCreateGroupPrefix')),
     },
   ]
 
