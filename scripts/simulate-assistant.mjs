@@ -39,6 +39,7 @@ import {
   PlannerError,
   ProviderPlanner,
   buildPermissionMatrix,
+  buildReadAnswerText,
   computeAbsence,
   computeCollection,
   computeHomeworkSummary,
@@ -1346,6 +1347,97 @@ console.log('AI GATE — PLATFORM KEY ALLOWLIST:')
   check('AI limit reached → 429 before the gate, provider never called',
     limited.status === 429 && limitedBody.error.code === 'limit_reached' && okCalls === beforeF,
     JSON.stringify(limitedBody).slice(0, 200))
+}
+
+// ============================================================================
+// نص الإجابة المختصر (بند 6 «هـ»): buildReadAnswerText دالة نقية فوق
+// بيانات القراءة — عنوان + إجماليات + أول 5 أسطر + «…وN كمان» — وتُرفق
+// بالرد في answer_text فقط: حمولة التدقيق تبقى البيانات الكاملة.
+// ============================================================================
+console.log('REPLY SHORTENING (item 6e):')
+{
+  const sevenUnpaid = {
+    count: 7,
+    total_balance: 700,
+    overdue_total: 0,
+    students: Array.from({ length: 7 }, (_, i) => ({
+      student_id: `x${i + 1}`,
+      name: `طالب ${i + 1}`,
+      balance: 100,
+      overdue_balance: 0,
+      open_invoices: 1,
+    })),
+  }
+  const capped = buildReadAnswerText('unpaid_students', sevenUnpaid)
+  const cappedLines = capped ? capped.split('\n') : []
+  check('answer text: headline + totals + exactly 5 lines + «…و2 كمان»',
+    cappedLines.length === 8
+      && cappedLines[0] === 'المتأخرات الحالية'
+      && cappedLines[1] === 'الإجمالي: 700 ج — على 7 طالب'
+      && cappedLines.filter((l) => l.startsWith('•')).length === 5
+      && cappedLines[7] === '…و2 كمان',
+    String(capped))
+  const three = buildReadAnswerText('unpaid_students', {
+    ...sevenUnpaid,
+    count: 3,
+    students: sevenUnpaid.students.slice(0, 3),
+  })
+  check('answer text: at/under the cap there is no rest line',
+    three !== null && !three.includes('كمان') && three.split('\n').length === 5,
+    String(three))
+  check('answer text: empty unpaid read gets its designed empty text',
+    buildReadAnswerText('unpaid_students', { count: 0, total_balance: 0, students: [] })
+      === 'المتأخرات الحالية\nمفيش طلاب عليهم متأخرات.')
+  const coll = buildReadAnswerText('collection_summary', {
+    from: '2026-11-01', to: '2026-11-30', total: 150, count: 2,
+    by_method: { cash: 100, instapay: 50 },
+  })
+  check('answer text: collection methods render with Arabic labels',
+    coll !== null && coll.includes('• كاش: 100 ج') && coll.includes('• إنستاباي: 50 ج')
+      && coll.includes('الإجمالي: 150 ج من 2 دفعة'),
+    String(coll))
+  check('answer text: homework without a session gets its designed text',
+    buildReadAnswerText('homework_summary', { group_id: GROUP, session: null, attended: 0, submitted: 0, pending: 0, pending_students: [] })
+      === 'المجموعة دي لسه ما عندهاش حصص.')
+  const sevenSessions = buildReadAnswerText('sessions_overview', {
+    group_id: GROUP, month: '2026-11', count: 7,
+    sessions: Array.from({ length: 7 }, (_, i) => ({
+      id: `ss${i + 1}`, session_date: `2026-11-0${i + 1}`, start_time: '17:00:00', kind: 'regular', status: 'scheduled',
+    })),
+  })
+  check('answer text: sessions cap at 5 lines with the rest line and HH:MM times',
+    sevenSessions !== null && sevenSessions.split('\n').length === 8
+      && sevenSessions.includes('• 2026-11-01 — 17:00')
+      && sevenSessions.endsWith('…و2 كمان'),
+    String(sevenSessions))
+  check('answer text: unknown tool / malformed data → null (client keeps structured rendering)',
+    buildReadAnswerText('future_tool', { a: 1 }) === null
+      && buildReadAnswerText('unpaid_students', null) === null
+      && buildReadAnswerText('unpaid_students', 'x') === null)
+
+  // تكامل عبر المعالج: الرد يحمل answer_text وحمولة التدقيق هي
+  // البيانات الكاملة نفسها بلا الحقل الجديد
+  const { world, deps } = makeWorld()
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW,
+  })
+  const DET_ON = { ASSISTANT_ENABLED: 'true', ASSISTANT_PLANNER: 'deterministic' }
+  const resp = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'unpaid' }),
+    DET_ON, deps, det, quiet)
+  const body = await resp.json()
+  const auditRun = world.runs.find((r) => r.id === body.run_id)
+  check('handler: read response carries answer_text built from the same data',
+    resp.status === 200 && typeof body.answer_text === 'string'
+      && body.answer_text.startsWith('المتأخرات الحالية')
+      && body.answer_text.includes(
+        `${body.result.total_balance.toLocaleString('en-US')} ج`),
+    JSON.stringify(body).slice(0, 300))
+  check('handler: audit payload stays the full data — no answer_text inside',
+    !!auditRun && JSON.stringify(auditRun.result) === JSON.stringify(body.result)
+      && !('answer_text' in (auditRun.result ?? {})),
+    JSON.stringify(auditRun?.result ?? null).slice(0, 200))
 }
 
 console.log(failures === 0 ? '\nALL SIMULATION CHECKS PASSED' : `\n${failures} SIMULATION CHECK(S) FAILED`)

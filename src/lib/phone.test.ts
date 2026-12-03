@@ -4,6 +4,7 @@ import {
   normalizeEgyptianLocal,
   normalizeEgyptianPhone,
   normalizeStoredPhone,
+  phoneSignInEnabledFromEnv,
   toLatinDigits,
   validateEgyptianMobile,
 } from './phone'
@@ -147,5 +148,15 @@ describe('validateEgyptianMobile', () => {
     expect(validateEgyptianMobile('+447911123456')).toBeNull()
     expect(validateEgyptianMobile('')).toBeNull()
     expect(validateEgyptianMobile('   ')).toBeNull()
+  })
+})
+
+describe('phoneSignInEnabledFromEnv — علم الدخول بالهاتف عبر SMS', () => {
+  it("لا يفتح إلا بالقيمة 'true' حرفياً", () => {
+    expect(phoneSignInEnabledFromEnv({ VITE_PHONE_SIGNIN_ENABLED: 'true' })).toBe(true)
+    expect(phoneSignInEnabledFromEnv({ VITE_PHONE_SIGNIN_ENABLED: 'false' })).toBe(false)
+    expect(phoneSignInEnabledFromEnv({ VITE_PHONE_SIGNIN_ENABLED: '1' })).toBe(false)
+    expect(phoneSignInEnabledFromEnv({})).toBe(false)
+    expect(phoneSignInEnabledFromEnv({ VITE_PHONE_SIGNIN_ENABLED: true })).toBe(false)
   })
 })

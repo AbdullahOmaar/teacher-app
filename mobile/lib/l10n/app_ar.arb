@@ -378,6 +378,7 @@
   "common_crash_title": "حصلت مشكلة غير متوقعة",
   "common_crash_body": "التطبيق واجه خطأ مفاجئاً. حدّث الصفحة وكمل شغلك — بياناتك محفوظة ومتزامنة بأمان.",
   "common_crash_reload": "تحديث الصفحة",
+  "common_bootstrap_error_body": "تعذّر بدء التطبيق دلوقتي — جرّب إعادة المحاولة. بياناتك على الخادم محفوظة ومفيش حاجة ضاعت.",
   "common_sign_in_first": "سجل الدخول أولاً",
   "common_sign_in_first_body": "البيانات دي خاصة بحسابك ومحمية — لازم تسجل دخول علشان تظهر.",
   "common_sign_in": "تسجيل الدخول",
@@ -3868,6 +3869,9 @@
   },
   "@common_crash_reload": {
     "description": "مصدر الويب: common.crashReload"
+  },
+  "@common_bootstrap_error_body": {
+    "description": "شاشة خطأ الإقلاع (OFF-01): جسم رسالة فشل بدء التطبيق — موبايل فقط، بلا مصدر ويب"
   },
   "@common_sign_in_first": {
     "description": "مصدر الويب: common.signInFirst"

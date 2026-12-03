@@ -11,12 +11,15 @@ import { isSafeImageUrl, safeImageUrl } from '../../lib/imageUrl'
 import { isMissingRpcFunction } from '../auth/api'
 import type {
   ProfileContentKind,
+  ProfileLessonKind,
   ProfileReviewerKind,
   TeacherProfileContentRow,
+  TeacherProfileLessonRow,
   TeacherProfilePostRow,
   TeacherProfileRatingRow,
   TeacherProfileRow,
 } from '../../types/database'
+import { parseYouTubeUrl } from './youtube'
 
 // ===========================================================================
 // صفحة المدرّس الشخصية العامة (3A-929 — migration ‏0074).
@@ -122,6 +125,50 @@ export function buildPublicProfileUrl(origin: string, slug: string): string {
   return `${origin}/t/${encodeURIComponent(slug)}`
 }
 
+export interface LessonInput {
+  courseId: string
+  title: string
+  lessonKind: ProfileLessonKind
+  externalUrl: string | null
+  body: string | null
+  durationLabel: string | null
+  isPublished: boolean
+  sortOrder: number
+}
+
+/**
+ * تحقق إدخال درس (0113) — مرآة قيود المخطط ومشغّل الحارس: العنوان
+ * أولاً، ثم قاعدة «القائمة فيديوهات بس»، ثم شكل كل نوع: الفيديو
+ * رابط يوتيوب لفيديو فعلي (لا قائمة)، والـPDF رابط خارجي صالح،
+ * والمقال نص غير فارغ. يرجع رسالة i18n أو null (عقد validateContentInput).
+ */
+export function validateLessonInput(
+  input: LessonInput,
+  parentKind: ProfileContentKind,
+): string | null {
+  if (input.title.trim() === '' || input.title.length > 160) {
+    return t('profile.errTitleRequired')
+  }
+  if (parentKind === 'playlist' && input.lessonKind !== 'video') {
+    return t('profile.errLessonKindForPlaylist')
+  }
+  if (input.lessonKind === 'video') {
+    const ref = input.externalUrl ? parseYouTubeUrl(input.externalUrl) : null
+    if (!ref || ref.kind !== 'video') {
+      return t('profile.errLessonVideoInvalid')
+    }
+  } else if (input.lessonKind === 'pdf') {
+    if (!input.externalUrl || !isValidExternalUrl(input.externalUrl)) {
+      return t('profile.errUrlInvalid')
+    }
+  } else {
+    if (!input.body || input.body.trim() === '') {
+      return t('profile.errBodyRequired')
+    }
+  }
+  return null
+}
+
 // ---------------------------------------------------------------------------
 // جهة العامة — الحمولة المصفّاة
 // ---------------------------------------------------------------------------
@@ -141,11 +188,23 @@ export interface PublicProfileArticle {
   createdAt: string
 }
 
+/** درس منشور داخل كورس/قائمة في الحمولة العامة (0113) */
+export interface PublicProfileLesson {
+  id: string
+  title: string
+  kind: ProfileLessonKind
+  externalUrl: string | null
+  body: string | null
+  durationLabel: string | null
+}
+
 export interface PublicProfileLinkItem {
   id: string
   title: string
   description: string | null
   externalUrl: string
+  /** دروس العنصر المنشورة (0113) — الكتب دائماً بلا دروس ([]) */
+  lessons: PublicProfileLesson[]
 }
 
 export interface PublicProfileRatingItem {
@@ -205,7 +264,67 @@ function parseLinkItems(v: unknown): PublicProfileLinkItem[] {
     const title = asString(r.title)
     const url = asString(r.external_url)
     if (!id || !title || !url) continue
-    out.push({ id, title, description: asString(r.description), externalUrl: url })
+    out.push({
+      id,
+      title,
+      description: asString(r.description),
+      externalUrl: url,
+      lessons: [],
+    })
+  }
+  return out
+}
+
+const LESSON_KINDS: ProfileLessonKind[] = ['video', 'pdf', 'article']
+
+/**
+ * محلّل دروس صارم (0113): الدرس يحتاج معرّفاً وعنواناً ونوعاً
+ * معروفاً، والفيديو/PDF يحتاجان رابطاً والمقال يحتاج نصاً — أي
+ * درس ناقص يُسقَط وحده ولا يُسقط الكورس كله.
+ */
+function parseLessons(v: unknown): PublicProfileLesson[] {
+  if (!Array.isArray(v)) return []
+  const out: PublicProfileLesson[] = []
+  for (const item of v) {
+    const r = asRecord(item)
+    if (!r) continue
+    const id = asString(r.id)
+    const title = asString(r.title)
+    const kind = LESSON_KINDS.find((k) => k === r.lesson_kind) ?? null
+    if (!id || !title || !kind) continue
+    const externalUrl = asString(r.external_url)
+    const body = asString(r.body)
+    if (kind === 'article' ? body === null : externalUrl === null) continue
+    out.push({
+      id,
+      title,
+      kind,
+      externalUrl,
+      body,
+      durationLabel: asString(r.duration_label),
+    })
+  }
+  return out
+}
+
+/** عناصر كورس/قائمة: نفس صرامة parseLinkItems + دروسها المنشورة */
+function parseCourseItems(v: unknown): PublicProfileLinkItem[] {
+  if (!Array.isArray(v)) return []
+  const out: PublicProfileLinkItem[] = []
+  for (const item of v) {
+    const r = asRecord(item)
+    if (!r) continue
+    const id = asString(r.id)
+    const title = asString(r.title)
+    const url = asString(r.external_url)
+    if (!id || !title || !url) continue
+    out.push({
+      id,
+      title,
+      description: asString(r.description),
+      externalUrl: url,
+      lessons: parseLessons(r.lessons),
+    })
   }
   return out
 }
@@ -296,8 +415,8 @@ export function parsePublicProfile(data: unknown): PublicProfileResult {
     posts,
     articles,
     books: parseLinkItems(root.books),
-    courses: parseLinkItems(root.courses),
-    playlists: parseLinkItems(root.playlists),
+    courses: parseCourseItems(root.courses),
+    playlists: parseCourseItems(root.playlists),
     ratingsCount:
       ratings && typeof ratings.count === 'number' ? ratings.count : 0,
     ratingsAverage:
@@ -715,6 +834,103 @@ export async function deleteContent(id: string): Promise<void> {
   if (error) throw error
   const oldUrl = (oldRow as { external_url: string | null } | null)?.external_url ?? null
   if (oldUrl) await removeUploadedBookFile(oldUrl)
+}
+
+// ---------------------------------------------------------------------------
+// دروس الكورسات والقوائم (0113 — teacher_profile_lessons): إدارة
+// مباشرة بسياسات المالك زي المحتوى بالظبط، وملف PDF الدرس المرفوع
+// عندنا بيتنضّف بنفس نمط ملفات الكتب (0105) عند الاستبدال/الحذف.
+// ---------------------------------------------------------------------------
+
+const LESSON_COLS =
+  'id, teacher_id, course_id, title, lesson_kind, external_url, body, duration_label, is_published, sort_order, created_at, updated_at'
+
+export async function fetchMyLessons(
+  teacherId: string,
+): Promise<TeacherProfileLessonRow[]> {
+  const { data, error } = await db()
+    .from('teacher_profile_lessons')
+    .select(LESSON_COLS)
+    .eq('teacher_id', teacherId)
+    .order('course_id', { ascending: true })
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true })
+  if (error) throw error
+  return (data ?? []) as TeacherProfileLessonRow[]
+}
+
+export async function createLesson(
+  teacherId: string,
+  input: LessonInput,
+): Promise<void> {
+  const { error } = await db().from('teacher_profile_lessons').insert({
+    teacher_id: teacherId,
+    course_id: input.courseId,
+    title: input.title,
+    lesson_kind: input.lessonKind,
+    external_url: input.lessonKind === 'article' ? null : input.externalUrl,
+    body: input.lessonKind === 'article' ? input.body : null,
+    duration_label: input.durationLabel,
+    is_published: input.isPublished,
+    sort_order: input.sortOrder,
+  })
+  if (error) throw error
+}
+
+export async function updateLesson(id: string, input: LessonInput): Promise<void> {
+  // ملف PDF درس مرفوع عندنا واستُبدل: نظّف القديم أفضل جهد بعد
+  // نجاح التحديث (نفس نمط updateContent/0105).
+  const { data: oldRow } = await db()
+    .from('teacher_profile_lessons')
+    .select('external_url')
+    .eq('id', id)
+    .maybeSingle()
+  const { error } = await db()
+    .from('teacher_profile_lessons')
+    .update({
+      course_id: input.courseId,
+      title: input.title,
+      lesson_kind: input.lessonKind,
+      external_url: input.lessonKind === 'article' ? null : input.externalUrl,
+      body: input.lessonKind === 'article' ? input.body : null,
+      duration_label: input.durationLabel,
+      is_published: input.isPublished,
+      sort_order: input.sortOrder,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+  if (error) throw error
+  const oldUrl = (oldRow as { external_url: string | null } | null)?.external_url ?? null
+  const newUrl = input.lessonKind === 'article' ? null : input.externalUrl
+  if (oldUrl && oldUrl !== newUrl) await removeUploadedBookFile(oldUrl)
+}
+
+export async function deleteLesson(id: string): Promise<void> {
+  // ملف PDF الدرس المرفوع عندنا يموت مع درسه (أفضل جهد — 0105).
+  const { data: oldRow } = await db()
+    .from('teacher_profile_lessons')
+    .select('external_url')
+    .eq('id', id)
+    .maybeSingle()
+  const { error } = await db().from('teacher_profile_lessons').delete().eq('id', id)
+  if (error) throw error
+  const oldUrl = (oldRow as { external_url: string | null } | null)?.external_url ?? null
+  if (oldUrl) await removeUploadedBookFile(oldUrl)
+}
+
+/** رفع ملف PDF لدرس — نفس عقد uploadBookPdf بمسار الدروس */
+export async function uploadLessonPdf(teacherId: string, file: File): Promise<string> {
+  const invalid = validateBookPdfFile(file)
+  if (invalid) throw new Error(invalid)
+  const unique = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  const path = `${teacherId}/lessons/${unique}.pdf`
+  const supa = db()
+  const { error } = await supa.storage
+    .from(CONTENT_BUCKET)
+    .upload(path, file, { contentType: 'application/pdf', upsert: false })
+  if (error) throw new Error(t('profile.errPdfUploadFailed'))
+  const { data } = supa.storage.from(CONTENT_BUCKET).getPublicUrl(path)
+  return data.publicUrl
 }
 
 export async function fetchMyRatings(

@@ -136,6 +136,18 @@ export const auth = {
   errOtpExpired: "The code has expired — request a new one.",
   errOtpSendFailed: "Could not send the verification code right now — try again shortly, or sign in by email.",
   errCodeLength: "Enter the full code (6 digits).",
+  // Phone sign-in/sign-up via SMS — native Supabase phone auth
+  // (owner item 10 — 2026-12-02): a separate surface from the
+  // WhatsApp OTP above, behind VITE_PHONE_SIGNIN_ENABLED and a
+  // live settings gate
+  phoneSmsSubtitle: "Sign in or create a new account with your mobile number — you'll receive a verification code by SMS",
+  phoneSmsSendCode: "Send verification code by SMS",
+  phoneSmsCodeSentNotice: "We sent a 6-digit verification code by SMS to this number — enter it here within 10 minutes.",
+  phoneSmsSignupNote:
+    "A number already registered with us signs you into your account, and a new number starts creating an account in the same step — your name and the rest of setup come after sign-in.",
+  errPhoneSignInNotEnabled:
+    "Phone sign-in is not enabled on the platform yet — sign in with email and password for now.",
+  errOtpRateLimited: "Too many attempts in a short time — wait a bit and try again.",
   emailCodeSentNotice: "We sent a 6-digit confirmation code to your email — type it here to finish creating your account and sign you in right away.",
   recoveryCodeSentNotice: "If this email is registered with us, a 6-digit recovery code will reach it — type it here to set a new password.",
   emailCodeResentNotice: "We sent a new code to your email — type the latest code that reaches you here.",

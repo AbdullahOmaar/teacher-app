@@ -460,6 +460,202 @@ export async function confirmPhoneLink(phoneE164: string, code: string): Promise
   if (error) throw new Error(translateAuthError(error.message))
 }
 
+// ---------------------------------------------------------------------------
+// الدخول/التسجيل برقم الهاتف عبر SMS — مصادقة هاتف Supabase الأصلية
+// (بند المالك 10 — 2026-12-02؛ docs/PHONE-SIGNIN.md)
+//
+// مسار مستقل عن نموذج واتساب الاختياري فوق: هنا التوصيل عبر مزوّد
+// SMS المضبوط على المشروع نفسه (Phone provider في إعدادات Auth)،
+// وshouldCreateUser=true عمداً — الرقم الجديد يُنشئ حساباً ويسقط في
+// نفس عقد ما بعد التسجيل الذي يسقط فيه مسجّل البريد وجوجل (ادعاء
+// الدعوات ← شاشة الإكمال ← إنشاء الملف عبر RPC البوابة 0057 ←
+// بوابة التفعيل 0091 ← تعيين الباقة من الأدمن). الواجهة خلف علم
+// العميل VITE_PHONE_SIGNIN_ENABLED (lib/phone.ts) وبوابة إعداد
+// حية تحت — فدمج هذا الكود لا يغيّر أي سلوك حي.
+//
+// ⚠️ تفاعل موثّق: إن كان Send SMS Hook مفعّلاً على المشروع يوجّه
+// GoTrue كل إرسالات OTP الهاتفية للـ Hook لا للمزوّد — قرار
+// المزوّد/الـ Hook خطوة تفعيل واحدة لاحقة (على الديمو: أرقام
+// اختبار OTP الثابتة تتجاوز الإرسال أصلاً فالتحقق الكامل مجاني).
+// ---------------------------------------------------------------------------
+
+/** أنواع فشل مسار هاتف SMS كما تعرضها الواجهة برسائل مصممة */
+export type PhoneOtpErrorKind =
+  | 'provider_disabled'
+  | 'invalid_phone'
+  | 'invalid_code'
+  | 'expired_code'
+  | 'rate_limited'
+  | 'send_failed'
+  | 'network'
+  | 'unknown'
+
+/** خطأ مُصنّف من مسار هاتف SMS — الواجهة تترجم النوع لا النص الخام */
+export class PhoneOtpError extends Error {
+  readonly kind: PhoneOtpErrorKind
+  constructor(kind: PhoneOtpErrorKind) {
+    super(kind)
+    this.name = 'PhoneOtpError'
+    this.kind = kind
+  }
+}
+
+/**
+ * تصنيف رسالة خطأ GoTrue الخام في مسار الهاتف لأنواع الواجهة —
+ * دالة نقية. الترتيب مقصود: «المزوّد غير مفعّل» أولاً (حالته
+ * المصممة تختلف عن فشل إرسال عابر)، ثم حدود المعدّل (فيها صيغة
+ * «for security purposes» الخاصة بفاصل إرسال SMS عند GoTrue)،
+ * ثم صيغة الرقم، ثم فشل الإرسال، ثم أكواد التحقق.
+ */
+export function classifyPhoneOtpError(message: string): PhoneOtpErrorKind {
+  const m = message.toLowerCase()
+  if (
+    m.includes('provider is not enabled') ||
+    m.includes('unsupported provider') ||
+    m.includes('phone signups are disabled') ||
+    (m.includes('not enabled') &&
+      (m.includes('sms') || m.includes('phone') || m.includes('provider')))
+  ) {
+    return 'provider_disabled'
+  }
+  if (
+    m.includes('rate limit') ||
+    m.includes('too many requests') ||
+    m.includes('over request rate limit') ||
+    m.includes('for security purposes')
+  ) {
+    return 'rate_limited'
+  }
+  if (m.includes('invalid phone number') || m.includes('phone number format')) {
+    return 'invalid_phone'
+  }
+  if (
+    m.includes('error sending') ||
+    (m.includes('sending') && m.includes('sms'))
+  ) {
+    return 'send_failed'
+  }
+  // صيغة GoTrue للكود الخاطئ «Token has expired or is invalid» —
+  // على اصطلاح translateAuthError القائم تُقرأ كوداً غير صحيح،
+  // والانتهاء الصريح وحده هو «منتهٍ».
+  if (m.includes('expired or is invalid')) return 'invalid_code'
+  if (m.includes('token has expired') || m.includes('otp expired')) {
+    return 'expired_code'
+  }
+  if (m.includes('invalid') && (m.includes('token') || m.includes('otp'))) {
+    return 'invalid_code'
+  }
+  if (m.includes('network') || m.includes('fetch')) return 'network'
+  return 'unknown'
+}
+
+/** رسالة الواجهة المصممة لنوع فشل — لا نص خام يصل للمستخدم أبداً */
+export function phoneOtpErrorMessage(
+  kind: PhoneOtpErrorKind,
+  phase: 'send' | 'verify',
+): string {
+  switch (kind) {
+    case 'provider_disabled':
+      return t('auth.errPhoneSignInNotEnabled')
+    case 'invalid_phone':
+      return t('auth.errInvalidPhone')
+    case 'rate_limited':
+      return t('auth.errOtpRateLimited')
+    case 'network':
+      return t('auth.authApiNetworkError')
+    case 'invalid_code':
+      return t('auth.errOtpInvalid')
+    case 'expired_code':
+      return t('auth.errOtpExpired')
+    case 'send_failed':
+      return t('auth.errOtpSendFailed')
+    case 'unknown':
+      return phase === 'verify'
+        ? t('auth.errOtpInvalid')
+        : t('auth.errOtpSendFailed')
+  }
+}
+
+/** تفسير جسم إعدادات GoTrue: الهاتف متاح فقط بقول صريح true */
+export function phoneEnabledFromSettings(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false
+  const external = (body as { external?: unknown }).external
+  if (typeof external !== 'object' || external === null) return false
+  return (external as { phone?: unknown }).phone === true
+}
+
+const PHONE_SETTINGS_TIMEOUT_MS = 4000
+
+/**
+ * فحص حي واحد لإتاحة مصادقة الهاتف على المشروع — على نمط بوابة
+ * جوجل حرفياً: true فقط بإثبات صريح من /auth/v1/settings، وكل
+ * فشل (لا بيئة/HTTP/JSON/شبكة/مهلة) مصيره المعلن false — القفل
+ * الآمن، فتعرض الواجهة الحالة المصممة بدل نموذج يرمي خطأً خاماً.
+ */
+export async function probePhoneProviderEnabled(
+  fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  const target = authSettingsTarget()
+  if (!target) return false
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), PHONE_SETTINGS_TIMEOUT_MS)
+  const probeHeaders: Record<string, string> = {}
+  probeHeaders['apikey'] = target.anonKey
+  try {
+    const res = await fetchFn(target.settingsUrl, {
+      headers: probeHeaders,
+      signal: controller.signal,
+    })
+    if (!res.ok) return false
+    return phoneEnabledFromSettings(await res.json())
+  } catch {
+    // مصير واضح: فشل الفحص = «غير متاح» والحالة المصممة تظهر.
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+let phoneGatePromise: Promise<boolean> | null = null
+
+/** نتيجة بوابة الهاتف مخزّنة لعمر الصفحة (فحص واحد عند أول حاجة) */
+export function phoneProviderEnabled(): Promise<boolean> {
+  phoneGatePromise ??= probePhoneProviderEnabled()
+  return phoneGatePromise
+}
+
+/**
+ * طلب كود تحقق برسالة SMS للرقم (E.164) — دخول وتسجيل معاً:
+ * shouldCreateUser=true فينشئ GoTrue حساباً لرقم جديد، ويرجع
+ * بجلسة قائمة لرقم مسجّل. الفشل يُرمى PhoneOtpError مصنّفاً.
+ */
+export async function requestPhoneSmsOtp(phoneE164: string): Promise<void> {
+  const { error } = await db().auth.signInWithOtp({
+    phone: phoneE164,
+    options: { shouldCreateUser: true, channel: 'sms' },
+  })
+  if (error) throw new PhoneOtpError(classifyPhoneOtpError(error.message))
+}
+
+/**
+ * التحقق من كود SMS وإصدار الجلسة — يعيد معرّف المستخدم.
+ * بعد النجاح يكمل المتصل عقد ما بعد الدخول/التسجيل نفسه
+ * (ادعاء دعوات + إبطال كاش الهوية)، والملف يُنشأ من شاشة
+ * الإكمال للمستخدم الجديد كما في مسار جوجل تماماً.
+ */
+export async function verifyPhoneSmsOtp(
+  phoneE164: string,
+  token: string,
+): Promise<{ userId: string | null }> {
+  const { data, error } = await db().auth.verifyOtp({
+    phone: phoneE164,
+    token: token.trim(),
+    type: 'sms',
+  })
+  if (error) throw new PhoneOtpError(classifyPhoneOtpError(error.message))
+  return { userId: data.user?.id ?? null }
+}
+
 /** تعيين كلمة مرور جديدة داخل جلسة الاستعادة (أو من داخل الحساب) */
 export async function updatePassword(newPassword: string): Promise<void> {
   const { error } = await db().auth.updateUser({ password: newPassword })

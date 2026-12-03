@@ -32,8 +32,9 @@ import { HandleField, type HandleCheckState } from './HandleField'
 import { suggestHandles } from '../../lib/handle'
 import { useGoogleProviderGate } from './hooks'
 import { t } from '../../i18n'
-import { WHATSAPP_OTP_ENABLED } from '../../lib/phone'
+import { PHONE_SIGNIN_ENABLED, WHATSAPP_OTP_ENABLED } from '../../lib/phone'
 import { PhoneAuth } from './PhoneAuth'
+import { PhoneSmsAuth } from './PhoneSmsAuth'
 import {
   captchaConfig,
   removeCaptcha,
@@ -96,7 +97,8 @@ export function LoginPage() {
 
   const [mode, setMode] = useState<Mode>('signin')
   // طريقة الدخول: البريد افتراضياً دائماً؛ الهاتف لا يظهر إلا بعلم
-  // WHATSAPP_OTP_ENABLED (P5-3) — عند قفله لا أثر لهذا الحقل مرئياً
+  // WHATSAPP_OTP_ENABLED (P5-3) أو PHONE_SIGNIN_ENABLED (SMS —
+  // بند المالك 10) — عند قفل العلمين لا أثر لهذا الحقل مرئياً
   const [method, setMethod] = useState<Method>('email')
   const [displayName, setDisplayName] = useState('')
   const [phone, setPhone] = useState('')
@@ -489,7 +491,9 @@ export function LoginPage() {
           <h1 className="type-screen m-0">{t('auth.appTitle')}</h1>
           <p className="text-muted text-[13.5px] mt-1">
             {method === 'phone'
-              ? t('auth.phoneSubtitle')
+              ? PHONE_SIGNIN_ENABLED
+                ? t('auth.phoneSmsSubtitle')
+                : t('auth.phoneSubtitle')
               : mode === 'signin'
                 ? t('auth.signInSubtitle')
                 : mode === 'signup'
@@ -498,7 +502,7 @@ export function LoginPage() {
           </p>
         </div>
 
-        {WHATSAPP_OTP_ENABLED && !pendingConfirmEmail && (
+        {(WHATSAPP_OTP_ENABLED || PHONE_SIGNIN_ENABLED) && !pendingConfirmEmail && (
           <div className="flex bg-soft rounded-xl p-1 mb-4 rise-in" style={{ animationDelay: '50ms' }} role="tablist" aria-label={t('auth.methodLabel')}>
             <button
               type="button"
@@ -576,7 +580,16 @@ export function LoginPage() {
               backLabel={t('auth.changeEmail')}
             />
           ) : method === 'phone' ? (
-            <PhoneAuth />
+            // مساران للهاتف خلف علمين مستقلين: SMS الأصلي (بند
+            // المالك 10 — دخول وتسجيل) له الأسبقية عند فتح علمه،
+            // وإلا OTP واتساب الاختياري (P5-3 — دخول فقط لحساب
+            // مربوط). خادمياً هما إعدادا توصيل متنافيان أصلاً
+            // (مزوّد SMS × Send SMS Hook) فلا تعايش حيّاً بينهما.
+            PHONE_SIGNIN_ENABLED ? (
+              <PhoneSmsAuth />
+            ) : (
+              <PhoneAuth />
+            )
           ) : mode === 'signin' ? (
             <form noValidate onSubmit={handleSignIn}>
               <Field label={t('auth.emailLabel')}>

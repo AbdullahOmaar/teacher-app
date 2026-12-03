@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlarmClock,
   CheckCircle2,
+  ChevronRight,
   ClipboardList,
   Link2Off,
+  LogIn,
   RotateCcw,
   Send,
   Timer,
@@ -18,13 +20,27 @@ import { SkeletonCards } from '../../components/ui/states'
 import { PublicPageShell } from '../../components/PublicPageShell'
 import { t } from '../../i18n'
 import { fmtScore } from '../grades/api'
+import { PortalLoginForm } from '../portal/accessUi'
+import {
+  clearPortalSessionToken,
+  loadPortalSessionToken,
+  portalLogout,
+  portalSessionStudents,
+  type PortalLoginResult,
+  type PortalSessionInfo,
+} from '../portal/accounts'
 import {
   examErrorInfo,
   type ExamBrand,
   type ExamStartResult,
   type ExamSubmitResult,
 } from './api'
-import { useExamInfo, useStartExamAttempt, useSubmitExamAttempt } from './hooks'
+import {
+  useExamInfo,
+  useStartExamAttempt,
+  useStartExamAttemptAccount,
+  useSubmitExamAttempt,
+} from './hooks'
 
 /**
  * صفحة الامتحان الإلكتروني العامة — Phase 3 خطوة 4 (migration ‏0010).
@@ -45,10 +61,13 @@ function ExamShell({
   children,
   brand,
   title,
+  backButton,
 }: {
   children: React.ReactNode
   brand?: ExamBrand | null
   title?: string
+  /** زر الرجوع الواضح (إضافة المالك 2026-12-03) — يُمرَّر في كل الشاشات حتى لا يُحبس الطالب في الصفحة */
+  backButton?: React.ReactNode
 }) {
   // (COD-5: الصدفة نفسها مشتركة في PublicPageShell — الفروق المحفوظة
   // هنا: العنوان الفرعي هو عنوان الامتحان نفسه (يُقصّ truncate) وبلا دُفّي.)
@@ -60,8 +79,30 @@ function ExamShell({
       subtitle={title ?? null}
       subtitleTruncate
     >
+      {backButton}
       {children}
     </PublicPageShell>
+  )
+}
+
+/**
+ * زر رجوع واضح أعلى محتوى الصفحة (نفس لغة زر رجوع التطبيق:
+ * ChevronRight + «رجوع»). الوجهة يحسبها المستدعي: من دخل بحسابه
+ * يرجع لصفحته (بوابة الطالب)، ومن دخل بكود/رابط مباشر يرجع
+ * للصفحة السابقة في السجل مع سقوط آمن لبوابة الطالب.
+ */
+function ExamBackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="mb-3">
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex items-center gap-1 min-h-[40px] rounded-full border border-border bg-card px-3.5 text-[13.5px] font-bold text-text cursor-pointer"
+      >
+        <ChevronRight size={18} />
+        {t('shell.back')}
+      </button>
+    </div>
   )
 }
 
@@ -93,14 +134,44 @@ function loadSavedAnswers(attemptId: string): Record<string, string> {
 
 export function ExamPage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const rawToken = searchParams.get('t') ?? searchParams.get('token')
 
   const infoQ = useExamInfo(rawToken)
   const startMut = useStartExamAttempt(rawToken)
+  const accountStartMut = useStartExamAttemptAccount(rawToken)
   const submitMut = useSubmitExamAttempt(rawToken)
 
   const [code, setCode] = useState('')
   const [attempt, setAttempt] = useState<ExamStartResult | null>(null)
+  // طريق الدخول الذي بدأ المحاولة الحالية — يوجّه زر الرجوع (حساب
+  // الطالب → صفحته؛ كود/رابط → السجل) ويُضبط عند كل بدء ناجح.
+  const [entryVia, setEntryVia] = useState<'code' | 'account' | null>(null)
+  // خطأ محلي لبطاقة الحساب (دخول ولي أمر بالخطأ) — فشل بدء الحساب
+  // نفسه يأتي من accountStartMut ويُعرض بنفس البطاقة.
+  const [accountError, setAccountError] = useState<string | null>(null)
+  // جلسة حساب طالب محفوظة على هذا المتصفح (بوابة الطالب): تُقرأ
+  // مرة عند التحميل وتُتحقق خادمياً — نفس نمط StudentPortalPage.
+  const [savedToken] = useState(() => loadPortalSessionToken('student'))
+  const [liveToken, setLiveToken] = useState<string | null>(null)
+  const [sessionInfo, setSessionInfo] = useState<PortalSessionInfo | null>(null)
+
+  useEffect(() => {
+    if (!savedToken) return
+    let alive = true
+    portalSessionStudents(savedToken)
+      .then((info) => {
+        if (!alive) return
+        if (info.role === 'student' && info.student_id) setSessionInfo(info)
+        else clearPortalSessionToken('student')
+      })
+      .catch(() => {
+        if (alive) clearPortalSessionToken('student')
+      })
+    return () => {
+      alive = false
+    }
+  }, [savedToken])
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [result, setResult] = useState<ExamSubmitResult | null>(null)
   // فشل التسليم التلقائي عند انتهاء الوقت (PAT-2): يحتاج لافتة بارزة
@@ -160,18 +231,86 @@ export function ExamPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remainingMs, attempt, result])
 
+  const beginAttempt = (res: ExamStartResult, via: 'code' | 'account') => {
+    setAttempt(res)
+    setResult(null)
+    setEntryVia(via)
+    autoSubmittedRef.current = null
+    // استئناف محاولة جارية يستعيد إجابات هذا الجهاز إن وُجدت
+    setAnswers(loadSavedAnswers(res.attempt_id))
+    setNowMs(Date.now())
+  }
+
   const beginWithCode = (studentCode: string) => {
     startMut.mutate(studentCode.trim(), {
-      onSuccess: (res) => {
-        setAttempt(res)
-        setResult(null)
-        autoSubmittedRef.current = null
-        // استئناف محاولة جارية يستعيد إجابات هذا الجهاز إن وُجدت
-        setAnswers(loadSavedAnswers(res.attempt_id))
-        setNowMs(Date.now())
+      onSuccess: (res) => beginAttempt(res, 'code'),
+    })
+  }
+
+  const beginWithAccount = (sessionToken: string) => {
+    setAccountError(null)
+    accountStartMut.mutate(sessionToken, {
+      onSuccess: (res) => beginAttempt(res, 'account'),
+      onError: (err) => {
+        // جلسة ماتت بين التحقق والبدء: تُمسح حتى يعود نموذج الدخول
+        // بدل زر متابعة بجلسة ميتة (والرسالة المعروضة من
+        // examErrorInfo تشرح للطالب يسجّل دخوله من تاني).
+        if (err instanceof Error && err.message.includes('portal session invalid')) {
+          clearPortalSessionToken('student')
+          setSessionInfo(null)
+          setLiveToken(null)
+        }
       },
     })
   }
+
+  const handleLoggedIn = (res: PortalLoginResult) => {
+    if (res.role !== 'student' || !res.student_id) {
+      // حساب ولي أمر: نموذج الدخول حفظ جلسته تحت مفتاح الطالب قبل
+      // إعلان النتيجة — تُبطَل وتُمسح فوراً، فالامتحان لا يبدأ إلا
+      // بحساب الطالب نفسه (والخادم يرفضه أصلاً برسالة مصممة).
+      void portalLogout(res.session_token)
+      clearPortalSessionToken('student')
+      setAccountError(examErrorInfo(new Error('student account required')).hint)
+      return
+    }
+    setLiveToken(res.session_token)
+    setSessionInfo({
+      role: res.role,
+      username: res.username,
+      teacher_id: res.teacher_id,
+      student_id: res.student_id,
+      students: res.students,
+    })
+    beginWithAccount(res.session_token)
+  }
+
+  const switchAccount = () => {
+    const tok = liveToken ?? savedToken
+    if (tok) void portalLogout(tok)
+    clearPortalSessionToken('student')
+    setSessionInfo(null)
+    setLiveToken(null)
+    setAccountError(null)
+  }
+
+  const sessionStudentName =
+    sessionInfo?.students.find((s) => s.id === sessionInfo.student_id)?.name ??
+    sessionInfo?.students[0]?.name ??
+    ''
+
+  // الرجوع (إضافة المالك 2026-12-03): من دخل بحسابه وجهته صفحته
+  // في بوابة الطالب؛ ومن دخل بكود أو رابط مباشر يرجع لصفحته
+  // السابقة في السجل، وبوابة الطالب هي السقوط الآمن عند غيابه
+  // (طالب بلا حساب ولا سجل — صفحة دخول البوابة أنفع له من أي
+  // صفحة عامة أخرى).
+  const goBack = () => {
+    const viaAccount = entryVia === 'account' || (entryVia === null && sessionInfo !== null)
+    if (viaAccount) navigate('/student-portal')
+    else if (window.history.length > 1) navigate(-1)
+    else navigate('/student-portal')
+  }
+  const backButton = <ExamBackButton onClick={goBack} />
 
   const answeredCount = useMemo(
     () => (attempt ? attempt.presentation.filter((q) => answers[q.id]).length : 0),
@@ -180,7 +319,7 @@ export function ExamPage() {
 
   if (!rawToken) {
     return (
-      <ExamShell>
+      <ExamShell backButton={backButton}>
         <Card className="text-center py-8">
           <div className="mx-auto mb-3 w-14 h-14 rounded-full bg-soft text-primary flex items-center justify-center">
             <Link2Off size={28} />
@@ -196,7 +335,7 @@ export function ExamPage() {
 
   if (infoQ.isPending) {
     return (
-      <ExamShell>
+      <ExamShell backButton={backButton}>
         <SkeletonCards cards={2} />
       </ExamShell>
     )
@@ -205,7 +344,7 @@ export function ExamPage() {
   if (infoQ.isError || !infoQ.data) {
     const info = examErrorInfo(infoQ.error)
     return (
-      <ExamShell>
+      <ExamShell backButton={backButton}>
         <Card className="text-center py-8">
           <div className="mx-auto mb-3 w-14 h-14 rounded-full bg-soft text-primary flex items-center justify-center">
             <Link2Off size={28} />
@@ -226,7 +365,7 @@ export function ExamPage() {
   if (result && attempt) {
     const reviewByQ = new Map((result.review ?? []).map((r) => [r.question_id, r]))
     return (
-      <ExamShell brand={brand} title={info.title}>
+      <ExamShell brand={brand} title={info.title} backButton={backButton}>
         <Card className="rise-in text-center py-6">
           <div
             className={`mx-auto mb-3 w-16 h-16 rounded-full flex items-center justify-center ${
@@ -322,9 +461,18 @@ export function ExamPage() {
     const total = attempt.presentation.length
     const lowTime = remainingMs != null && remainingMs <= 60_000
     return (
-      <ExamShell brand={brand} title={attempt.exam_title}>
+      <ExamShell brand={brand} title={attempt.exam_title} backButton={backButton}>
         <div className="sticky top-[52px] z-10 -mx-4 px-4 py-2 bg-bg/95 backdrop-blur border-b border-border mb-3">
           <div className="max-w-[640px] lg:max-w-[860px] mx-auto flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={goBack}
+              aria-label={t('shell.back')}
+              className="shrink-0 inline-flex items-center gap-0.5 text-[12.5px] font-bold text-primary cursor-pointer bg-transparent border-0 p-1 -ms-1"
+            >
+              <ChevronRight size={17} />
+              {t('shell.back')}
+            </button>
             <span className="flex-1 min-w-0 text-[13.5px] font-bold truncate">
               {t('exams.pageAttemptHeader', { name: attempt.student_name, no: attempt.attempt_no })}
             </span>
@@ -456,7 +604,7 @@ export function ExamPage() {
           : null
 
   return (
-    <ExamShell brand={brand} title={info.title}>
+    <ExamShell brand={brand} title={info.title} backButton={backButton}>
       <Card className="rise-in">
         <div className="text-[19px] font-extrabold leading-[1.7]">{info.title}</div>
         <div className="text-muted text-[13.5px] mt-0.5">
@@ -516,6 +664,54 @@ export function ExamPage() {
           </form>
         )}
       </Card>
+
+      {/* الدخول بحساب الطالب (0121 — قرار المالك 2026-12-03): نفس
+          نموذج دخول البوابة ونفس جلستها، لا نموذج ثانٍ. البطاقة
+          تختفي مع ملاحظة النافذة المغلقة — البدء مستحيل بالطريقين
+          والخادم يرفضه أصلاً. */}
+      {!windowNote && (
+        <Card>
+          <div className="font-bold text-[15px] mb-1 flex items-center gap-2">
+            <LogIn size={19} className="text-primary" /> {t('exams.pageAccountTitle')}
+          </div>
+          <p className="text-muted text-[13.5px] mt-0">{t('exams.pageAccountHint')}</p>
+          {sessionInfo ? (
+            <>
+              <Button
+                full
+                disabled={accountStartMut.isPending}
+                onClick={() => {
+                  const tok = liveToken ?? savedToken
+                  if (tok) beginWithAccount(tok)
+                }}
+              >
+                <ClipboardList size={20} />
+                {accountStartMut.isPending
+                  ? t('exams.pageStarting')
+                  : t('exams.pageAccountContinue', { name: sessionStudentName })}
+              </Button>
+              <button
+                type="button"
+                onClick={switchAccount}
+                className="mt-2.5 text-[13px] text-primary font-semibold cursor-pointer bg-transparent border-0 p-0"
+              >
+                {t('exams.pageAccountSwitch')}
+              </button>
+            </>
+          ) : (
+            <PortalLoginForm
+              role="student"
+              usernameLabel={t('studentPortal.loginUsernameCode')}
+              usernamePlaceholder={t('studentPortal.loginUsernamePlaceholder')}
+              onLoggedIn={handleLoggedIn}
+            />
+          )}
+          {accountError && <FormError message={accountError} />}
+          {accountStartMut.isError && (
+            <FormError message={examErrorInfo(accountStartMut.error).hint} />
+          )}
+        </Card>
+      )}
 
       <p className="text-center text-muted text-[12px] mt-5 mb-0">
         {t('exams.pageFooterNote')}

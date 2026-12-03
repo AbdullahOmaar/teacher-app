@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SettingsPage } from './SettingsPage'
@@ -260,5 +260,90 @@ describe('SettingsPage — نقطة دخول إدارة المنصة (3A-950)', 
 
     expect(screen.queryByText('إدارة المنصة')).not.toBeInTheDocument()
     expect(screen.queryByText('لوحة أدمن المنصة')).not.toBeInTheDocument()
+  })
+})
+
+// ============================================================================
+// السحب للتحديث (إصلاح عيب مالك 2026-12-03): فهرس الإعدادات لم يكن
+// ملفوفاً بآلية السحب أصلاً. خطافات الصفحة مُحاكاة هنا (كبقية
+// الملف) فلا تسجّل استعلامات حقيقية — المسابير أدناه تسجّل مفاتيح
+// قراءات الفهرس نفسها في نفس عميل الاستعلامات، والإيماءة الحقيقية
+// يجب أن تعيد جلبها كلها.
+// ============================================================================
+
+const ptrProbeCounts = vi.hoisted(() => ({ settings: 0, admin: 0, feedback: 0, teacher: 0 }))
+
+function PtrProbes() {
+  // ملحوظة: مفتاح ['settings','teacher-settings',…] نفسه تستعمله
+  // مرآة دُفّي (useMascotVisible داخل مؤشر السحب) بدالة جلب أخرى —
+  // فالمسبار هنا على مفتاح إعدادات آخر تحت نفس البادئة حتى لا
+  // يتقاسم الاستعلامَين مراقبٌ واحد بدالة مختلفة.
+  useQuery({
+    queryKey: ['settings', 'whatsapp-templates', 'c-1'],
+    queryFn: async () => {
+      ptrProbeCounts.settings += 1
+      return null
+    },
+  })
+  useQuery({
+    queryKey: ['platform-admin', 'is-admin'],
+    queryFn: async () => {
+      ptrProbeCounts.admin += 1
+      return true
+    },
+  })
+  useQuery({
+    queryKey: ['feedback', 'unread', 'c-1'],
+    queryFn: async () => {
+      ptrProbeCounts.feedback += 1
+      return 0
+    },
+  })
+  useQuery({
+    queryKey: ['current-teacher', 'u-1', null],
+    queryFn: async () => {
+      ptrProbeCounts.teacher += 1
+      return null
+    },
+  })
+  return null
+}
+
+function touchEvent(type: 'touchstart' | 'touchmove' | 'touchend', x: number, y: number) {
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'touches', {
+    value: type === 'touchend' ? [] : [{ clientX: x, clientY: y }],
+  })
+  return event
+}
+
+describe('SettingsPage — السحب للتحديث (إصلاح 2026-12-03)', () => {
+  it('الإفلات فوق العتبة يعيد جلب قراءات الفهرس الأربع', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <PtrProbes />
+        <MemoryRouter initialEntries={['/settings']}>
+          <Routes>
+            <Route path="/settings" element={<SettingsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('teacher@example.com')).toBeInTheDocument()
+    await waitFor(() => expect(ptrProbeCounts.settings).toBe(1))
+
+    const node = screen.getByText('teacher@example.com')
+    fireEvent(node, touchEvent('touchstart', 100, 100))
+    fireEvent(node, touchEvent('touchmove', 100, 140))
+    fireEvent(node, touchEvent('touchmove', 100, 320))
+    fireEvent(node, touchEvent('touchend', 100, 320))
+
+    await waitFor(() => {
+      expect(ptrProbeCounts.settings).toBe(2)
+      expect(ptrProbeCounts.admin).toBe(2)
+      expect(ptrProbeCounts.feedback).toBe(2)
+      expect(ptrProbeCounts.teacher).toBe(2)
+    })
   })
 })

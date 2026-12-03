@@ -1972,6 +1972,144 @@ export function computeHomeworkSummary(
 }
 
 // ----------------------------------------------------------------------------
+// نص الإجابة المختصر (بند 6 «هـ» — تقصير الردود): من بيانات القراءة نفسها
+// يُبنى نص عربي واحد — عنوان + سطر إجماليات + أول 5 أسطر تفصيلية +
+// «…وN كمان» عند التجاوز — ويُرفق بردّ القراءة في حقل answer_text
+// الإضافي. حمولة التدقيق تبقى البيانات الكاملة كما هي بلا مساس،
+// والعميل يعرض النص عند حضوره ويرجع للعرض الهيكلي عند غيابه (نشر
+// أقدم) — نفس تسامح needs_key في طبقة BYOK. الصياغات مرآة مفاتيح
+// assistant.read* في العميل حرفياً قدر الإمكان.
+// ----------------------------------------------------------------------------
+
+/** أقصى أسطر تفصيلية في نص الإجابة المختصر */
+export const READ_ANSWER_MAX_LINES = 5
+
+const READ_METHOD_LABELS: Record<string, string> = {
+  cash: 'كاش',
+  instapay: 'إنستاباي',
+  wallet: 'محفظة',
+  card: 'كارت',
+}
+
+function answerRecord(v: unknown): Record<string, unknown> | null {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null
+}
+
+function answerRows(v: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(v)) return []
+  const rows: Record<string, unknown>[] = []
+  for (const item of v) {
+    const rec = answerRecord(item)
+    if (rec) rows.push(rec)
+  }
+  return rows
+}
+
+function answerNum(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0
+}
+
+function answerStr(v: unknown): string {
+  return typeof v === 'string' ? v : ''
+}
+
+function answerName(row: Record<string, unknown>): string {
+  return answerStr(row.name) || answerStr(row.student_id)
+}
+
+function answerMoney(n: number): string {
+  return `${n.toLocaleString('en-US')} ج`
+}
+
+/** سطر «…وN كمان» عند تجاوز الأسطر حدّ النص المختصر — أو null */
+function answerRestLine(total: number): string | null {
+  const rest = total - READ_ANSWER_MAX_LINES
+  return rest > 0 ? `…و${rest} كمان` : null
+}
+
+export function buildReadAnswerText(tool: string, data: unknown): string | null {
+  const d = answerRecord(data)
+  if (!d) return null
+  if (tool === 'unpaid_students') {
+    const rows = answerRows(d.students)
+    if (rows.length === 0) return 'المتأخرات الحالية\nمفيش طلاب عليهم متأخرات.'
+    const lines = rows.slice(0, READ_ANSWER_MAX_LINES).map((r) => {
+      const base = `• ${answerName(r)}: ${answerMoney(answerNum(r.balance))}`
+      return answerNum(r.overdue_balance) > 0
+        ? `${base} (منها متأخرة ${answerMoney(answerNum(r.overdue_balance))})`
+        : base
+    })
+    const rest = answerRestLine(rows.length)
+    return [
+      'المتأخرات الحالية',
+      `الإجمالي: ${answerMoney(answerNum(d.total_balance))} — على ${answerNum(d.count)} طالب`,
+      ...lines,
+      ...(rest ? [rest] : []),
+    ].join('\n')
+  }
+  if (tool === 'absence_summary') {
+    const rows = answerRows(d.students)
+    if (rows.length === 0) return 'الغياب المتكرر\nمفيش طالب عدّى حد الغياب.'
+    const lines = rows
+      .slice(0, READ_ANSWER_MAX_LINES)
+      .map((r) => `• ${answerName(r)}: غاب ${answerNum(r.absences)} مرة`)
+    const rest = answerRestLine(rows.length)
+    return [
+      'الغياب المتكرر',
+      `إجمالي الغياب: ${answerNum(d.total_absences)} مرة`,
+      ...lines,
+      ...(rest ? [rest] : []),
+    ].join('\n')
+  }
+  if (tool === 'collection_summary') {
+    const byMethod = answerRecord(d.by_method) ?? {}
+    const entries = Object.entries(byMethod)
+    const lines = entries
+      .slice(0, READ_ANSWER_MAX_LINES)
+      .map(
+        ([method, amount]) =>
+          `• ${READ_METHOD_LABELS[method] ?? 'أخرى'}: ${answerMoney(answerNum(amount))}`,
+      )
+    const rest = answerRestLine(entries.length)
+    return [
+      'التحصيل في الفترة',
+      `الإجمالي: ${answerMoney(answerNum(d.total))} من ${answerNum(d.count)} دفعة`,
+      ...lines,
+      ...(rest ? [rest] : []),
+    ].join('\n')
+  }
+  if (tool === 'homework_summary') {
+    const session = answerRecord(d.session)
+    if (!session) return 'المجموعة دي لسه ما عندهاش حصص.'
+    const pending = answerRows(d.pending_students)
+    const lines = pending.slice(0, READ_ANSWER_MAX_LINES).map((r) => `• ${answerName(r)}`)
+    const rest = answerRestLine(pending.length)
+    return [
+      `واجب آخر حصة (${answerStr(session.session_date)})`,
+      `حضر ${answerNum(d.attended)} — سلّم ${answerNum(d.submitted)} — لسه ${answerNum(d.pending)}`,
+      ...(pending.length > 0 ? ['لسه ما سلّمش:', ...lines] : []),
+      ...(rest ? [rest] : []),
+    ].join('\n')
+  }
+  if (tool === 'sessions_overview') {
+    const rows = answerRows(d.sessions)
+    const lines = rows
+      .slice(0, READ_ANSWER_MAX_LINES)
+      .map((r) => `• ${answerStr(r.session_date)} — ${answerStr(r.start_time).slice(0, 5)}`)
+    const rest = answerRestLine(rows.length)
+    return [
+      `حصص ${answerStr(d.month)}`,
+      `عدد الحصص: ${answerNum(d.count)}`,
+      ...lines,
+      ...(rest ? [rest] : []),
+    ].join('\n')
+  }
+  return null
+}
+
+// ----------------------------------------------------------------------------
 // تشفير مفتاح المزوّد (BYOK) — AES-GCM خادمي فقط. مفتاح التشفير (32 بايت،
 // base64) من بيئة الدالة حصراً؛ الدوال هنا نقية وتأخذ البايتات صراحةً
 // حتى تُختبر في المحاكاة، وindex.ts هو من يقرأ البيئة.
@@ -2344,10 +2482,19 @@ async function handleMessage(
     if (spec.kind !== 'read') return jsonError(422, `tool ${step.tool} is not a read tool`)
     const result = await runReadTool(step.tool, step.args, teacherId, deps)
     if (!result.ok) return jsonError(400, result.error)
-    // لا إجابة بلا تدقيق: فشل القيد يوقف الرد كله
+    // لا إجابة بلا تدقيق: فشل القيد يوقف الرد كله — حمولة التدقيق هي
+    // البيانات الكاملة كما هي؛ نص الإجابة المختصر (بند 6 «هـ») يُبنى
+    // منها ويُرفق بالرد فقط، فلا يدخل التدقيق ولا يغيّر عقد النتيجة.
     const runId = await deps.beginRead(teacherId, step.tool, message, result.data)
     if (!runId) return jsonError(500, 'audit write failed')
-    return json(200, { status: 'answered', run_id: runId, tool: step.tool, result: result.data })
+    const answerText = buildReadAnswerText(step.tool, result.data)
+    return json(200, {
+      status: 'answered',
+      run_id: runId,
+      tool: step.tool,
+      result: result.data,
+      ...(answerText ? { answer_text: answerText } : {}),
+    })
   }
 
   // إجراء: تحقق شكلي من الحمولة ثم اقتراح فقط — صفر كتابات أعمال هنا
