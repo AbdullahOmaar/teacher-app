@@ -2219,6 +2219,8 @@
   "students_form_name_placeholder": "اسم الطالب",
   "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_name_required": "اسم الطالب إلزامي",
+  "students_form_phone_error": "موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)",
+  "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_grade_placeholder": "مثال: 3 ثانوي",
   "students_form_level_note_label": "ملاحظات المستوى",
   "students_form_groups_title": "التسجيل في المجموعات",
@@ -10970,6 +10972,12 @@
   },
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
+  },
+  "@students_form_phone_error": {
+    "description": "مصدر الويب: students.formPhoneError"
+  },
+  "@students_form_guardian_phone_error": {
+    "description": "مصدر الويب: students.formGuardianPhoneError"
   },
   "@students_form_grade_placeholder": {
     "description": "مصدر الويب: students.formGradePlaceholder"
