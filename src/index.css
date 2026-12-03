@@ -251,6 +251,25 @@
 .mascot-type { transform-origin: 50% 100%; animation: mascot-type-kf 0.9s ease-in-out infinite alternate; }
 
 /*
+ * تلويح دوفي في التحميل (بند المالك ٣٤): طبقتا ذراع التلويح والقلم في
+ * MascotLoader (مقصوصتان من رسمة التحميل الأصلية نفسها) تدوران حول
+ * محور الكتف/قاعدة القلم (transform-origin مضبوط في المكوّن). حركة
+ * مرسومة حقيقية فوق تمايل الجسم في اللوتي، لا تمدد/تصغير للصورة
+ * كلها. قاعدة prefers-reduced-motion العامة أسفل الملف تُسطّحها،
+ * ومسار تقليل الحركة في المكوّن لا يعرض الطبقتين أصلاً.
+ */
+@keyframes doffy-wave-arm-kf {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+.doffy-wave-arm { animation: doffy-wave-arm-kf 1.5s ease-in-out infinite; }
+@keyframes doffy-wave-pencil-kf {
+  0%, 100% { transform: rotate(2deg); }
+  50% { transform: rotate(-2deg); }
+}
+.doffy-wave-pencil { animation: doffy-wave-pencil-kf 2.3s ease-in-out infinite; }
+
+/*
  * حركات دخول التنقّل والمحتوى (3A-312 — بند ٤): انتقال صفحة خفيف عند
  * كل تنقّل (route-in على غلاف المحتوى في AppShell) وظهور متدرج لكتل
  * المحتوى (rise-in بتأخيرات animation-delay على الحاويات الطرفية).
