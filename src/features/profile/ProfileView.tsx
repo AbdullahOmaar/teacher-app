@@ -8,7 +8,6 @@ import { t } from '../../i18n'
 import { formatDateTimeAr } from '../../lib/format'
 import { groupThemeFor } from './groupTheme'
 import { safeImageUrl } from '../../lib/imageUrl'
-import { planTierAvatarSrc, planTierFor } from '../../lib/planTier'
 import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { StarsRow } from './Stars'
 import { ContentMedia } from './ContentMedia'
@@ -58,11 +57,12 @@ export function PlanBadge({ planSlug }: { planSlug: string | null | undefined })
  * (planSlug = null — كما في حمولة عامة أقدم من 0107).
  *
  * تجربة مالك 2026-11-30 (شارات دوفي للباقات — lib/planTier): بجانب
- * شارة النص شارة دوفي مصغّرة لباقتَي سنتر/برو، وعند غياب الصورة
- * الشخصية تُعرض صورة دوفي الافتراضية لمستوى الباقة (المجاني =
- * الأيقونة الأصلية) بدل أفاتار الأحرف — كلاهما مشروط بوجود مصدر
- * باقة في السياق. العرض العام كان بلا مصدر حتى 0107 (بند مالك
- * 2026-12-01: plan_slug في الحمولة العامة) فانضم لنفس السلوك.
+ * شارة النص شارة دوفي مصغّرة لباقتَي سنتر/برو — الشارة وحدها باقية
+ * من تلك التجربة. أما بديل غياب الصورة الشخصية فموحّد منذ إصلاح
+ * بند 19 (2026-12-03): الصورة الافتراضية المصمّمة الواحدة
+ * (DEFAULT_TEACHER_AVATAR_SRC) في الترويسة كما في شريط التطبيق
+ * وبقية الأسطح — صورة مستوى الباقة الافتراضية أُحيلت للتقاعد لأنها
+ * جعلت صورة الترويسة تختلف عن صورة شريط التطبيق لنفس المدرّس.
  *
  * سياق المالك فقط (عند تمرير onEditCover/onEditAvatar): زر كاميرا
  * على الغلاف نفسه وشارة كاميرا على الأفاتار — التعديل من مكانه
@@ -97,13 +97,16 @@ export function ProfileHeader({
   // parsePublicProfile — فالتعقيم هنا مكرر بلا ضرر).
   const safeCover = safeImageUrl(coverImageUrl)
   const safeAvatar = safeImageUrl(avatarUrl)
-  // صورة دوفي الافتراضية بحسب الباقة (تجربة مالك 2026-11-30): عند غياب
-  // الصورة الشخصية (أو سقوطها بحارس MR-D52) تُعرض صورة مستوى الباقة
-  // بدل أفاتار الأحرف — وبلا مصدر باقة (planSlug = null، كحمولة عامة
-  // أقدم من 0107) تُعرض الصورة الافتراضية العامة المصمّمة
-  // (DEFAULT_TEACHER_AVATAR_SRC — قرار مالك 2026-12-02، MR-D79):
-  // لا مستوى يُخترع بلا مصدر، ولا حرف اسم في أي سطح مدرّس.
-  const tier = planTierFor(planSlug)
+  // بديل غياب/كسر الصورة الشخصية موحّد في كل الأسطح (بند 19 —
+  // 2026-12-03): الصورة الافتراضية المصمّمة الواحدة
+  // (DEFAULT_TEACHER_AVATAR_SRC — قرار مالك 2026-12-02، MR-D79)
+  // كما في شريط التطبيق والشريط الجانبي تماماً، ورابط سليم الشكل
+  // لكن مكسور التحميل يسقط عليها هو الآخر (نمط إكمال MR-D79 في
+  // القشرة — حالة الكسر مربوطة بالمصدر نفسه فمصدر جديد يُعاد
+  // تجربته تلقائياً). لا بديل ثانياً بحسب الباقة ولا حرف اسم.
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null)
+  const visibleAvatar =
+    safeAvatar && safeAvatar !== failedAvatarSrc ? safeAvatar : null
   return (
     <>
       {/* الغلاف — صورة الغلاف الحقيقية أو تدرّج مصمّم بديلاً (بلا عمود جديد).
@@ -147,16 +150,11 @@ export function ProfileHeader({
           className={`relative inline-flex${onEditAvatar ? ' cursor-pointer' : ''}`}
           onClick={onEditAvatar}
         >
-          {safeAvatar ? (
+          {visibleAvatar ? (
             <img
-              src={safeAvatar}
+              src={visibleAvatar}
               alt=""
-              className="w-24 h-24 rounded-full object-cover border-4 border-white bg-card"
-            />
-          ) : tier ? (
-            <img
-              src={planTierAvatarSrc(tier)}
-              alt=""
+              onError={() => setFailedAvatarSrc(visibleAvatar)}
               className="w-24 h-24 rounded-full object-cover border-4 border-white bg-card"
             />
           ) : (
