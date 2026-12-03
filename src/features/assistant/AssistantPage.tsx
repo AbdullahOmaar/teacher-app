@@ -1,7 +1,24 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, Send, Sparkles, Square, X } from 'lucide-react'
+import {
+  BookOpen,
+  CalendarDays,
+  CalendarPlus,
+  CalendarX2,
+  Check,
+  CheckSquare,
+  ChevronDown,
+  Clock,
+  ReceiptText,
+  Send,
+  Sparkles,
+  Square,
+  UserPlus,
+  Wallet,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { TextInput } from '../../components/ui/form'
@@ -24,6 +41,7 @@ import {
   statusErrorKind,
   stopAssistantRun,
   type AssistantReply,
+  type AssistantReplyOption,
   type ChatHistoryTurn,
 } from './apiAssistant'
 import { fetchAiUsage } from './aiUsage'
@@ -58,6 +76,14 @@ import { FeatureIntro } from '../newFeatures/FeatureIntro'
 // (أيقونة المساعد / صورة المدرّس أو أفاتار حرف اسمه). والملحّن
 // خانة كتابة واحدة فقط. صفر تغيير في المنطق: الطبقة الحتمية
 // والدالة وآلة التأكيد والحالات المصممة كما هي.
+//
+// الردود التفاعلية (تصحيح المالك 2026-12-03 — من معاينته الحية:
+// المساعد كان بيرد فقرات بصياغة عجز): الردود النصية للدالة تحمل
+// خيارات سريعة (حقل options الإضافي) تُرسم حبوباً تحت أحدث رد —
+// شبكة قدرات لطلب المساعدة/الرد الاحتياطي، وأزرار كيانات في
+// التوضيحات — وضغطها يرسل رسالتها في نفس sendText. القدرة غير
+// الجاهزة زر معطّل بشارة «قريبًا»، ومفيش صياغة «مقدرش/مش فاهم»
+// في أي نسخة (حارسها assistantCopy.test + قسم المحاكاة الجديد).
 // ============================================================================
 
 type ProposalState = 'pending' | 'executed' | 'cancelled' | 'stopped' | 'failed'
@@ -69,7 +95,14 @@ interface ProposalLine {
 
 type ChatMessage =
   | { id: number; role: 'user'; text: string }
-  | { id: number; role: 'assistant'; kind: 'text'; text: string }
+  | {
+      id: number
+      role: 'assistant'
+      kind: 'text'
+      text: string
+      /** خيارات سريعة تحت الرد (تصحيح المالك 2026-12-03) — أزرار تفاعلية */
+      options?: AssistantReplyOption[]
+    }
   | { id: number; role: 'assistant'; kind: 'read'; tool: string; result: Record<string, unknown> }
   | {
       id: number
@@ -338,6 +371,61 @@ function TypingBubble() {
   )
 }
 
+/** أيقونات خيارات الرد المعروفة (نفس لغة أيقونات الإجراءات السريعة) */
+const OPTION_ICONS: Record<string, LucideIcon> = {
+  unpaid_students: ReceiptText,
+  absence_summary: CalendarX2,
+  collection_summary: Wallet,
+  homework_summary: BookOpen,
+  sessions_overview: CalendarDays,
+  generate_sessions: CalendarPlus,
+  add_student: UserPlus,
+  set_homework: CheckSquare,
+}
+
+/**
+ * أزرار خيارات الرد السريعة (تصحيح المالك 2026-12-03 — المساعد
+ * تفاعلي): حبوب مدوّرة بعرض محتواها متراكبة عمودياً تحت فقاعة الرد
+ * (لغة ChoicePill نفسها في الإجراءات السريعة). ضغط زر نشط يرسل
+ * رسالته في مسار المحادثة نفسه، والقدرة غير الجاهزة زر معطّل بشارة
+ * «قريبًا» — حالة مصممة، لا جملة عجز أبداً.
+ */
+function ReplyOptions({
+  options,
+  onPick,
+}: {
+  options: AssistantReplyOption[]
+  onPick: (message: string) => void
+}) {
+  return (
+    <div className="flex flex-col items-start gap-2 mt-2" data-testid="reply-options">
+      {options.map((opt) => {
+        const Icon = OPTION_ICONS[opt.id]
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            disabled={opt.disabled || !opt.message}
+            onClick={() => {
+              if (opt.message) onPick(opt.message)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-soft px-3 min-h-[36px] text-[13.5px] cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {Icon && <Icon size={15} className="text-primary shrink-0" />}
+            {opt.label}
+            {opt.soon && (
+              <span className="inline-flex items-center gap-1 text-[11.5px] text-muted">
+                <Clock size={12} />
+                {t('assistant.soonBadge')}
+              </span>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** معاينة حرفية للاقتراح: أسماء المجموعة/الطالب/الحصة محلولة من البيانات */
 async function resolveProposal(
   teacherId: string,
@@ -557,6 +645,7 @@ export function AssistantPage() {
             role: 'assistant',
             kind: 'text',
             text: str(reply.result.text),
+            options: reply.options,
           })
         } else {
           push({
@@ -810,10 +899,24 @@ export function AssistantPage() {
             )
           }
           if (m.kind === 'text') {
+            // الخيارات السريعة تُعرض تحت أحدث رد فقط (هي موجّه الخطوة
+            // الجاية) — الردود الأقدم تبقى نصاً نظيفاً في السجل
+            const showOptions =
+              m.id === messages[messages.length - 1]?.id &&
+              !busy &&
+              (m.options?.length ?? 0) > 0
             return (
               <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
-                <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
-                  <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{m.text}</p>
+                <div className="min-w-0">
+                  <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
+                    <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{m.text}</p>
+                  </div>
+                  {showOptions && m.options && (
+                    <ReplyOptions
+                      options={m.options}
+                      onPick={(message) => void sendText(message)}
+                    />
+                  )}
                 </div>
                 <AssistantAvatar />
               </div>

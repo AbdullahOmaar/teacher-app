@@ -252,3 +252,63 @@ describe('sendAssistantMessage — proposed payload resolution (preview/payload)
     expect(reply.payload).toEqual({})
   })
 })
+
+describe('sendAssistantMessage — reply options (owner 2026-12-03)', () => {
+  it('parses the top-level options field of an answered reply', async () => {
+    setInvoke({
+      status: 'answered',
+      run_id: 'run-9',
+      tool: 'assistant_answer',
+      result: { text: 'اختار إجراء من الأزرار دي' },
+      options: [
+        { id: 'unpaid_students', label: 'المتأخرات والمستحقات', message: 'مين عليه متأخرات؟' },
+        { id: 'soon_reminders', label: 'إرسال التذكيرات', disabled: true, badge: 'soon' },
+      ],
+    })
+    const reply = await sendAssistantMessage('t-1', 'مساعدة', [])
+    if (reply.kind !== 'answered') throw new Error('expected an answered reply')
+    expect(reply.options).toEqual([
+      {
+        id: 'unpaid_students',
+        label: 'المتأخرات والمستحقات',
+        message: 'مين عليه متأخرات؟',
+        disabled: false,
+        soon: false,
+      },
+      {
+        id: 'soon_reminders',
+        label: 'إرسال التذكيرات',
+        message: null,
+        disabled: true,
+        soon: true,
+      },
+    ])
+  })
+
+  it('drops malformed option entries instead of breaking the reply', async () => {
+    setInvoke({
+      status: 'answered',
+      run_id: 'run-10',
+      tool: 'assistant_answer',
+      result: { text: 'تمام' },
+      options: [{ id: 7, label: 'x' }, 'junk', { id: 'ok', label: 'اختيار' }],
+    })
+    const reply = await sendAssistantMessage('t-1', 'مساعدة', [])
+    if (reply.kind !== 'answered') throw new Error('expected an answered reply')
+    expect(reply.options).toEqual([
+      { id: 'ok', label: 'اختيار', message: null, disabled: false, soon: false },
+    ])
+  })
+
+  it('absent options field (older function deploy) → empty list, text reply unchanged', async () => {
+    setInvoke({
+      status: 'answered',
+      run_id: 'run-11',
+      tool: 'assistant_answer',
+      result: { text: 'رد نصي' },
+    })
+    const reply = await sendAssistantMessage('t-1', 'مساعدة', [])
+    if (reply.kind !== 'answered') throw new Error('expected an answered reply')
+    expect(reply.options).toEqual([])
+  })
+})

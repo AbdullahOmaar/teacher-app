@@ -6,7 +6,9 @@ import { isMissingRpcFunction } from '../auth/api'
 // الأدمن): قراءة الملخص عبر RPC ‏usage_summary وحده + فحص مفتاح واحد
 // عبر ‏check_usage_limit — لا قراءة مباشرة لجدول usage_counters
 // إطلاقاً (بلا سياسة قراءة للعميل بالتصميم: المالك يرى ملخصه عبر
-// الدالة فقط). حتى تُطبَّق 0062 عند بوابة تجميد فيز 2 ترجع الدوال
+// الدالة فقط). حارس الدالة نفسه يشمل أدمن المنصة (is_platform_admin
+// في 0062/0094) فتقرأ اللوحة ملخص أي مساحة عمل بنفس العقد بلا دالة
+// إدارية موازية. حتى تُطبَّق 0062 عند بوابة تجميد فيز 2 ترجع الدوال
 // ‏null (الملخص يُخفى، والفحص المسبق يُتخطى) — والإنفاذ الخادمي
 // (تريجر الطلاب) لا يوجد أصلاً قبل التطبيق. لا قيم مخترعة.
 // ---------------------------------------------------------------------------
@@ -140,6 +142,50 @@ export function usageEntryFor(
     case 'max_ai_messages_month':
       return summary.aiMessagesMonth
   }
+}
+
+/** صف عرض استخدام واحد في كتلة اللوحة: مفتاح الحد + أرقامه المشتقة */
+export interface UsageRow {
+  key: UsageKey
+  used: number
+  limit: number | null
+  remaining: number | null
+  atLimit: boolean
+  /**
+   * نسبة المستهلك من الحد (0..1) لشريط التقدم — null عند غياب الحد
+   * (بلا حد فلا شريط)؛ حدّ صفري = نسبة كاملة بالتعريف (الاستخدام
+   * عنده أو فوقه دائماً).
+   */
+  percentUsed: number | null
+}
+
+/**
+ * تشكيل صفوف عرض الاستخدام الخمسة بترتيب USAGE_KEYS الثابت — كل
+ * الأرقام من الملخص نفسه (المستخدم/الحد/المتبقي/عند الحد كما اشتُقّت
+ * في parseUsageEntry)؛ المشتق الوحيد هنا نسبة الشريط مسقوفة عند 1.
+ */
+export function buildUsageRows(summary: UsageSummary): UsageRow[] {
+  return USAGE_KEYS.map((key) => {
+    const entry = usageEntryFor(summary, key)
+    return {
+      key,
+      used: entry.used,
+      limit: entry.limit,
+      remaining: entry.remaining,
+      atLimit: entry.atLimit,
+      percentUsed:
+        entry.limit === null
+          ? null
+          : entry.limit === 0
+            ? 1
+            : Math.min(entry.used / entry.limit, 1),
+    }
+  })
+}
+
+/** لا استهلاك مسجلاً في أي مفتاح — لعرض سطر «لا استهلاك» المصمم */
+export function isUsageEmpty(summary: UsageSummary): boolean {
+  return buildUsageRows(summary).every((row) => row.used === 0)
 }
 
 function isUsageKey(key: string): key is UsageKey {
