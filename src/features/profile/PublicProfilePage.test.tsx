@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PublicProfilePage } from './PublicProfilePage'
+import type { PublicProfileLinkItem } from './api'
 
 // ============================================================================
 // الصفحة العامة /t/:handle (توحيد 2026-11-29): نفس تصميم صفحة المالك
@@ -56,12 +57,7 @@ const teacherRow = {
 
 const h = vi.hoisted(() => ({
   owner: false,
-  playlists: [] as {
-    id: string
-    title: string
-    description: string | null
-    externalUrl: string
-  }[],
+  playlists: [] as PublicProfileLinkItem[],
   headerArgs: null as { onCoverNeedsSheet?: () => void } | null,
 }))
 
@@ -295,12 +291,15 @@ describe('PublicProfilePage — الصفحة العامة الموحّدة', () 
 // شكل بيانات الديمو الحية: قائمة تشغيل يوتيوب منشورة (رابط قائمة
 // بلا دروس) — لازم تترسم في سكرول «نبذة» للزائر وللمالك نفسه على
 // حد سواء (عيب مالك 2026-12-03: المالك لا يجد قائمته في صفحته).
-const demoPlaylist = {
+const demoPlaylist: PublicProfileLinkItem = {
   id: 'pl-1',
   title: 'قائمة تشغيل: الشبكات العصبية والتعلم العميق (3Blue1Brown)',
   description: null,
   externalUrl:
     'https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi',
+  // «بلا دروس» في شكل البيانات الحقيقي = قائمة فاضية — المحلّلات في
+  // api.ts تضمن lessons دائماً مصفوفة (parseLinkItems/parseCourseItems)
+  lessons: [],
 }
 
 describe('PublicProfilePage — قائمة التشغيل المنشورة (بيانات الديمو)', () => {

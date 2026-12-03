@@ -3,7 +3,7 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:mister/features/students/domain/models/bulk_import.dart';
 import 'package:mister/features/students/domain/models/student.dart';
-import 'package:mister/features/students/domain/phone_validation.dart';
+import 'package:mister/features/students/domain/student_phone_rules.dart';
 
 /// تنفيذ StudentsRepository — أعمدة الويب حرفيًا (features/students/api.ts).
 class StudentsRepositoryImpl implements StudentsRepository {
@@ -36,9 +36,24 @@ class StudentsRepositoryImpl implements StudentsRepository {
     return rows.isEmpty ? null : Student.fromJson(rows.first);
   }
 
+  /// تطبيع الموبايلات ثم التحقق منها قبل أي كتابة — مرآة مسار
+  /// الويب في `students/api.ts` (normalizeStudentInput ثم
+  /// validateStudentPhones): غير الصالح يرمي AppError بمفتاح ARB
+  /// فتعرضه الواجهة رسالة مصممة، ولا يُحفَظ رقم خام أبدًا (PAR-03).
+  StudentInput _normalizeAndValidatePhones(StudentInput input) {
+    final normalized = normalizeStudentInputPhones(input);
+    final errorKey = studentPhoneErrorKey(normalized);
+    if (errorKey != null) {
+      throw AppError(kind: AppErrorKind.validation, arbKey: errorKey);
+    }
+    return normalized;
+  }
+
   @override
   Future<Student> create(String teacherId, StudentInput input) async {
-    final row = await _service.insertRow('students', input.toJson(teacherId));
+    final normalized = _normalizeAndValidatePhones(input);
+    final row =
+        await _service.insertRow('students', normalized.toJson(teacherId));
     return Student.fromJson(row);
   }
 
@@ -48,9 +63,10 @@ class StudentsRepositoryImpl implements StudentsRepository {
     String studentId,
     StudentInput input,
   ) async {
+    final normalized = _normalizeAndValidatePhones(input);
     final row = await _service.updateRow(
       'students',
-      input.toJson(teacherId),
+      normalized.toJson(teacherId),
       filters: {'teacher_id': teacherId, 'id': studentId},
     );
     return Student.fromJson(row);
@@ -170,7 +186,7 @@ class StudentsRepositoryImpl implements StudentsRepository {
     List<AtomicEnrollmentInput> enrollments, {
     String? publicCode,
   }) async {
-    final phoneErrorKey = validateStudentPhones(
+    final phoneErrorKey = studentPhonesErrorKey(
       phone: input.phone,
       guardianPhone: input.guardianPhone,
     );
