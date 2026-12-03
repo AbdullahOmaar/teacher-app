@@ -347,6 +347,7 @@ export const platformAdmin = {
   navAudit: "Audit log",
   navSections: "Dashboard sections",
   navTeam: "Admin team",
+  navExitToApp: "Back to the app",
   kpiActiveSubscriptions: "Active subscriptions",
   kpiMonthlyRevenue: "Monthly revenue",
   momVs: "vs last month",
