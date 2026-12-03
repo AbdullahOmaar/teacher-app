@@ -28,6 +28,8 @@ import {
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { PullToRefresh } from '../../components/ui/PullToRefresh'
+import { invalidatePrefixes } from '../../lib/invalidate'
 import { LoadingState } from '../../components/ui/states'
 import { useAuth } from '../../lib/useAuth'
 import { useTheme } from '../../hooks/useTheme'
@@ -266,23 +268,32 @@ export function SettingsPage() {
     .filter((g) => g.rows.length > 0)
 
   return (
-    <SettingsIndex
-      groups={visibleGroups}
-      profile={
-        managedCentre
-          ? {
-              name: managedCentre.display_name,
-              email: user?.email ?? '',
-              // MR-D52: رابط أفاتار غير آمن يسقط على null فيتولّى أفاتار
-              // الأحرف مكانه في بطاقة البروفايل.
-              avatarUrl: safeImageUrl(managedCentre.avatar_url),
-            }
-          : null
+    // السحب للتحديث (إصلاح عيب مالك 2026-12-03): الفهرس لم يكن
+    // ملفوفاً بآلية السحب أصلاً — الإفلات يعيد جلب قراءات الفهرس
+    // نفسها (إعدادات المدرس، فحص الأدمن، عدّاد الملاحظات، الهوية).
+    <PullToRefresh
+      onRefresh={() =>
+        invalidatePrefixes(qc, ['settings', 'platform-admin', 'feedback', 'current-teacher'])
       }
-      signingOut={signingOut}
-      onSignOut={handleSignOut}
-      onNavigate={(path) => navigate(path)}
-    />
+    >
+      <SettingsIndex
+        groups={visibleGroups}
+        profile={
+          managedCentre
+            ? {
+                name: managedCentre.display_name,
+                email: user?.email ?? '',
+                // MR-D52: رابط أفاتار غير آمن يسقط على null فيتولّى أفاتار
+                // الأحرف مكانه في بطاقة البروفايل.
+                avatarUrl: safeImageUrl(managedCentre.avatar_url),
+              }
+            : null
+        }
+        signingOut={signingOut}
+        onSignOut={handleSignOut}
+        onNavigate={(path) => navigate(path)}
+      />
+    </PullToRefresh>
   )
 }
 

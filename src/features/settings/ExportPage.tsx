@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '../../components/ui/Card'
+import { PullToRefresh } from '../../components/ui/PullToRefresh'
+import { invalidatePrefixes } from '../../lib/invalidate'
 import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { Banknote, Calculator, CalendarCheck2, DatabaseBackup, FileDown, FileSpreadsheet, FileUp, NotebookPen, ReceiptText, Upload, Users, type LucideIcon } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -33,6 +36,7 @@ const KIND_ICONS: Record<CsvKind, LucideIcon> = {
 
 export function ExportPage() {
   const teacher = useCurrentTeacher()
+  const qc = useQueryClient()
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : ''
 
@@ -91,6 +95,13 @@ export function ExportPage() {
   const pendingKind = exportCsv.isPending ? exportCsv.variables : undefined
 
   return (
+    // السحب للتحديث (إصلاح عيب مالك 2026-12-03): الصفحة لم تكن
+    // ملفوفة بآلية السحب — قراءاتها الخادمية هي الهوية وإعدادات
+    // المدرس (طابع آخر تصدير) فالإفلات يعيد جلبهما؛ نص الاستيراد
+    // السريع محلي ولا يفكّكه الإبطال فيبقى كما هو.
+    <PullToRefresh
+      onRefresh={() => invalidatePrefixes(qc, ['settings', 'current-teacher'])}
+    >
     <div className="lg:grid lg:grid-cols-2 lg:gap-x-4 lg:items-start [&>*]:min-w-0">
       <Card className="rise-in">
         <h2 className="type-section mt-0 mb-1 flex items-center gap-2"><FileUp size={22} className="text-primary" /> {t('settings.exportCsvTitle')}</h2>
@@ -200,5 +211,6 @@ export function ExportPage() {
         </Link>
       </Card>
     </div>
+    </PullToRefresh>
   )
 }

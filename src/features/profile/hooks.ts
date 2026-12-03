@@ -3,19 +3,24 @@ import { INVALIDATION_SETS, useInvalidatePrefixes } from '../../lib/invalidate'
 import type { ProfileContentKind } from '../../types/database'
 import {
   createContent,
+  createLesson,
   createPost,
   deleteContent,
+  deleteLesson,
   deletePost,
   fetchMyContent,
+  fetchMyLessons,
   fetchMyPersonalPageStatus,
   fetchMyPosts,
   fetchMyProfile,
   fetchMyRatings,
   setRatingHidden,
   updateContent,
+  updateLesson,
   updatePost,
   upsertMyProfile,
   type ContentInput,
+  type LessonInput,
   type PostInput,
   type ProfileUpsertInput,
 } from './api'
@@ -121,6 +126,39 @@ export function useDeleteContent() {
   const invalidate = useInvalidatePrefixes(INVALIDATION_SETS.profile)
   return useMutation({
     mutationFn: (id: string) => deleteContent(id),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useMyLessons(teacherId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [PROFILE, 'lessons', teacherId],
+    enabled: Boolean(teacherId) && enabled,
+    queryFn: () => fetchMyLessons(teacherId!),
+  })
+}
+
+export function useCreateLesson(teacherId: string) {
+  const invalidate = useInvalidatePrefixes(INVALIDATION_SETS.profile)
+  return useMutation({
+    mutationFn: (input: LessonInput) => createLesson(teacherId, input),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useUpdateLesson() {
+  const invalidate = useInvalidatePrefixes(INVALIDATION_SETS.profile)
+  return useMutation({
+    mutationFn: (input: { id: string; data: LessonInput }) =>
+      updateLesson(input.id, input.data),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useDeleteLesson() {
+  const invalidate = useInvalidatePrefixes(INVALIDATION_SETS.profile)
+  return useMutation({
+    mutationFn: (id: string) => deleteLesson(id),
     onSuccess: () => invalidate(),
   })
 }

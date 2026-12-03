@@ -19,6 +19,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { MascotLoader } from '../../components/mascot/MascotLoader'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { TextInput } from '../../components/ui/form'
@@ -103,7 +104,14 @@ type ChatMessage =
       /** خيارات سريعة تحت الرد (تصحيح المالك 2026-12-03) — أزرار تفاعلية */
       options?: AssistantReplyOption[]
     }
-  | { id: number; role: 'assistant'; kind: 'read'; tool: string; result: Record<string, unknown> }
+  | {
+      id: number
+      role: 'assistant'
+      kind: 'read'
+      tool: string
+      result: Record<string, unknown>
+      answerText: string | null
+    }
   | {
       id: number
       role: 'assistant'
@@ -155,9 +163,23 @@ const METHOD_KEYS: Record<string, I18nKey> = {
   card: 'assistant.methodCard',
 }
 
-function ReadResult({ tool, result }: { tool: string; result: Record<string, unknown> }) {
+function ReadResult({
+  tool,
+  result,
+  answerText,
+}: {
+  tool: string
+  result: Record<string, unknown>
+  answerText?: string | null
+}) {
   if (tool === 'assistant_answer') {
     return <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{str(result.text)}</p>
+  }
+  // نص الإجابة المختصر من الدالة (بند 6 «هـ»): عند حضوره يُعرض نصاً
+  // واحداً بدل التفكيك الهيكلي؛ غيابه (نشر أقدم للدالة) يبقي العرض
+  // الهيكلي بالأسفل كما هو — نفس تسامح الحقول الإضافية (needs_key).
+  if (answerText) {
+    return <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{answerText}</p>
   }
   if (tool === 'unpaid_students') {
     const lines = recs(result.students)
@@ -345,26 +367,20 @@ function UserAvatar({ photoUrl }: { photoUrl: string | null }) {
   )
 }
 
-/** فقاعة انتظار الرد (مرجع حالات التحميل — حزمة مرجع الواجهة ٤):
- * نقاط كتابة نابضة + شريط وميض يوحي بنص يُكتب — بدل أي فراغ أو
- * سبينر عام أثناء شغل المساعد على الرد. */
+/** فقاعة انتظار الرد (طلب المالك 2026-12-03): لودنج دُفّي نفسه —
+ * MascotLoader (لوجو التحميل المتحرك بتاع التطبيق في السبلاش وكل
+ * تحميل عام) + نص «جارٍ الشغل…» القائم — بدل نقاط الكتابة وأي مؤشر
+ * عام أثناء شغل المساعد على الرد. */
 function TypingBubble() {
   return (
     <div className="self-end max-w-[92%] flex items-start gap-2">
       <div
-        className="bg-card border border-border rounded-2xl px-3 py-2"
+        className="bg-card border border-border rounded-2xl px-3 py-2 flex items-center gap-2"
         role="status"
         aria-label={t('assistant.sending')}
       >
-        <span className="flex items-center gap-1" aria-hidden="true">
-          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:0ms]" />
-          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:150ms]" />
-          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:300ms]" />
-        </span>
-        <span
-          className="block mt-2 h-2 w-32 max-w-full rounded-full bg-soft animate-pulse"
-          aria-hidden="true"
-        />
+        <MascotLoader size={48} />
+        <span className="text-muted text-[13.5px]">{t('assistant.sending')}</span>
       </div>
       <AssistantAvatar />
     </div>
@@ -654,6 +670,7 @@ export function AssistantPage() {
             kind: 'read',
             tool: reply.tool,
             result: reply.result,
+            answerText: reply.answerText,
           })
         }
       } else {
@@ -939,7 +956,7 @@ export function AssistantPage() {
             return (
               <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
                 <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
-                  <ReadResult tool={m.tool} result={m.result} />
+                  <ReadResult tool={m.tool} result={m.result} answerText={m.answerText} />
                 </div>
                 <AssistantAvatar />
               </div>

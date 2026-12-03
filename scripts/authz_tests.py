@@ -8499,6 +8499,248 @@ def main():
                 check("0119 fixtures cleaned",
                       left and int(left[0]["pa"]) == 0
                       and int(left[0]["au"]) == 0, f"got {left}")
+
+        # ---------- EXAM ACCOUNT LOGIN (0121 — قرار المالك 2026-12-03) ----------
+        # بدء محاولة الامتحان بحساب الطالب نفسه (جلسة بوابة الطالب)
+        # بدل الكود وحده: exam_start_attempt_account تتحقق من الجلسة
+        # داخلياً (portal_resolve_session_account) ثم تفوّض إلى
+        # exam_start_attempt بكود الطالب صاحب الجلسة — فكل قواعد
+        # مسار الكود (نشر/نافذة/خنق/إيقاف/مجموعة/حد محاولات) تنطبق
+        # حرفياً، والمحاولة تتربط بصف الطالب صاحب الحساب. رفض
+        # الجمهور مصمم {error} بلا أي محتوى وبلا محاولة تُنشأ.
+        # نفس نمط 0113: غياب الدالة ⇒ تخطٍّ ذاتي.
+        print("EXAM ACCOUNT LOGIN (0121):")
+        fn121 = sql(ref, "select to_regprocedure("
+                         "'public.exam_start_attempt_account(text,text)') as f")
+        if not fn121 or not fn121[0].get("f"):
+            print("  SKIP 0121 live section — exam_start_attempt_account "
+                  "is absent on this database (migration not applied yet)")
+        else:
+            import hashlib as _hl121
+            pw121 = "Authz121!student"
+            pw121x = "Authz121!other"
+            pw121g = "Authz121!guardian"
+            grp121 = stu121_id = stu121_code = None
+            asmt121 = q121 = exam121 = None
+            stu121x_id = grd121 = other_teacher121 = None
+            att121 = None
+            try:
+                grp121 = sql(ref, "insert into groups (teacher_id, name, "
+                                  "start_time) values "
+                                  f"('{demo_teacher}', 'authz-0121', '10:00') "
+                                  "returning id")[0]["id"]
+                stu121 = sql(ref, "insert into students (teacher_id, name) "
+                                  f"values ('{demo_teacher}', 'authz-0121') "
+                                  "returning id, public_code")[0]
+                stu121_id, stu121_code = stu121["id"], stu121["public_code"]
+                sql(ref, "insert into enrollments (teacher_id, student_id, "
+                         f"group_id) values ('{demo_teacher}', "
+                         f"'{stu121_id}', '{grp121}')")
+                asmt121 = sql(ref, "insert into assessments (teacher_id, "
+                                   "group_id, title, max_score) values "
+                                   f"('{demo_teacher}', '{grp121}', "
+                                   "'authz-0121 exam', 5) returning id")[0]["id"]
+                q121 = sql(ref, "insert into assessment_questions "
+                                "(teacher_id, assessment_id, type, text, "
+                                "options, correct_answer, points) values "
+                                f"('{demo_teacher}', '{asmt121}', 'mcq', "
+                                "'authz-0121 q1', "
+                                "'[\"authz121-yes\", \"authz121-no\"]'::jsonb, "
+                                "'authz121-yes', 5) returning id")[0]["id"]
+                exam121 = sql(ref, "insert into online_exams (teacher_id, "
+                                   "assessment_id, group_id, status, "
+                                   "max_attempts) values "
+                                   f"('{demo_teacher}', '{asmt121}', "
+                                   f"'{grp121}', 'published', 3) "
+                                   "returning id")[0]["id"]
+                raw121 = "authz121-raw-token"
+                hash121 = _hl121.sha256(raw121.encode()).hexdigest()
+                sql(ref, "insert into online_exam_tokens (teacher_id, "
+                         "exam_id, token_hash, expires_at) values "
+                         f"('{demo_teacher}', '{exam121}', '{hash121}', "
+                         "now() + interval '1 day')")
+                # حساب الطالب وجلسته عبر مسار البوابة الحقيقي نفسه
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_account_upsert",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_role": "student",
+                                  "p_target_id": stu121_id,
+                                  "p_password": pw121})
+                check("0121 fixture: student portal account created",
+                      s == 200, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login",
+                            body={"p_username": stu121_code,
+                                  "p_password": pw121})
+                sess121 = b.get("session_token") if isinstance(b, dict) else None
+                check("0121 fixture: student login issues a session",
+                      s == 200 and bool(sess121), f"got {s} {str(b)[:120]}")
+                # (1) البدء بالحساب ينجح للطالب المسجّل في مجموعة الامتحان
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/exam_start_attempt_account",
+                            body={"p_token": raw121,
+                                  "p_session_token": sess121})
+                check("0121 account start succeeds for the enrolled student",
+                      s == 200 and isinstance(b, dict)
+                      and bool(b.get("attempt_id"))
+                      and (b.get("student") or {}).get("name") == "authz-0121",
+                      f"got {s} {str(b)[:160]}")
+                att121 = b.get("attempt_id") if isinstance(b, dict) else None
+                bound121 = sql(ref, "select student_id from exam_attempts "
+                                    f"where id = '{att121}'") if att121 else []
+                check("0121 attempt is bound to the session's own student row",
+                      bool(bound121)
+                      and bound121[0]["student_id"] == stu121_id,
+                      f"got {bound121}")
+                pres121 = (json.dumps(b.get("presentation"))
+                           if isinstance(b, dict) else "")
+                check("0121 presentation carries options but no correct answers",
+                      "correct_answer" not in pres121
+                      and "authz121-yes" in pres121,
+                      f"got {pres121[:160]}")
+                # (2) مسار الكود كما هو: يستأنف المحاولة نفسها
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/exam_start_attempt",
+                            body={"p_token": raw121,
+                                  "p_student_code": stu121_code})
+                check("0121 code path still resumes the same attempt",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("attempt_id") == att121,
+                      f"got {s} {str(b)[:160]}")
+                # (3) التسليم من محاولة بدأت بالحساب يُصحَّح ويتربط
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/exam_submit_attempt",
+                            body={"p_token": raw121,
+                                  "p_attempt_id": att121,
+                                  "p_answers": {q121: "authz121-yes"}})
+                check("0121 account-started attempt submits with full marks",
+                      s == 200 and isinstance(b, dict)
+                      and float(b.get("score", -1)) == 5.0,
+                      f"got {s} {str(b)[:160]}")
+                # (4) طالب مدرّس آخر (حساب وجلسة حقيقيان): رفض مصمم
+                # ولا محاولة تُنشأ على امتحان مش امتحانه
+                other_teacher121 = sql(
+                    ref, "select id from teachers where "
+                         f"owner_user_id = '{other_uid}'")[0]["id"]
+                stu121x = sql(ref, "insert into students (teacher_id, name) "
+                                   f"values ('{other_teacher121}', "
+                                   "'authz-0121-x') returning id, "
+                                   "public_code")[0]
+                stu121x_id = stu121x["id"]
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_account_upsert",
+                            jwt=other_jwt,
+                            body={"p_teacher_id": other_teacher121,
+                                  "p_role": "student",
+                                  "p_target_id": stu121x_id,
+                                  "p_password": pw121x})
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login",
+                            body={"p_username": stu121x["public_code"],
+                                  "p_password": pw121x})
+                sess121x = (b.get("session_token")
+                            if isinstance(b, dict) else None)
+                before121x = sql(ref, "select count(*) as c from "
+                                      "exam_attempts where "
+                                      f"exam_id = '{exam121}'")[0]["c"]
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/exam_start_attempt_account",
+                            body={"p_token": raw121,
+                                  "p_session_token": sess121x})
+                after121x = sql(ref, "select count(*) as c from "
+                                     "exam_attempts where "
+                                     f"exam_id = '{exam121}'")[0]["c"]
+                check("0121 a student of another teacher is denied, "
+                      "no attempt created",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("error") == "student not in exam group"
+                      and int(after121x) == int(before121x),
+                      f"got {s} {str(b)[:160]}")
+                # (5) جلسة ولي أمر: الامتحان لحساب الطالب نفسه فقط
+                grd121 = sql(ref, "insert into guardians (teacher_id, "
+                                   "display_name, phone) values "
+                                   f"('{demo_teacher}', 'authz-0121-g', "
+                                   "'01012101210') returning id")[0]["id"]
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_account_upsert",
+                            jwt=demo_jwt,
+                            body={"p_teacher_id": demo_teacher,
+                                  "p_role": "guardian",
+                                  "p_target_id": grd121,
+                                  "p_password": pw121g})
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login",
+                            body={"p_username": "01012101210",
+                                  "p_password": pw121g})
+                sess121g = (b.get("session_token")
+                            if isinstance(b, dict) else None)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/exam_start_attempt_account",
+                            body={"p_token": raw121,
+                                  "p_session_token": sess121g})
+                check("0121 a guardian session is refused "
+                      "(student account required)",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("error") == "student account required",
+                      f"got {s} {str(b)[:160]}")
+                # (6) توكن جلسة وهمي: رفض جلسة مصمم، لا خطأ خام
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/exam_start_attempt_account",
+                            body={"p_token": raw121,
+                                  "p_session_token": "bogus-session-121"})
+                check("0121 a bogus session token is refused as invalid",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("error") == "portal session invalid",
+                      f"got {s} {str(b)[:160]}")
+            except Exception as exc:
+                # انهيار إعداد/تنظيف القسم يُسجَّل فشلاً باسمه (نمط 0074)
+                check("0121 section crashed", False, f"{exc}")
+            finally:
+                # تنظيف بنطاق الفيكستشر (الجلسات تتسلسل من الحسابات)
+                if exam121:
+                    sql(ref, "delete from exam_attempts where "
+                             f"exam_id = '{exam121}'")
+                    sql(ref, "delete from exam_start_throttle where "
+                             f"exam_id = '{exam121}'")
+                    sql(ref, "delete from online_exam_tokens where "
+                             f"exam_id = '{exam121}'")
+                    sql(ref, "delete from online_exams where "
+                             f"id = '{exam121}'")
+                if asmt121:
+                    sql(ref, "delete from assessment_questions where "
+                             f"assessment_id = '{asmt121}'")
+                    sql(ref, "delete from assessments where "
+                             f"id = '{asmt121}'")
+                for sid121 in (stu121_id, stu121x_id):
+                    if sid121:
+                        sql(ref, "delete from portal_accounts where "
+                                 f"student_id = '{sid121}'")
+                if grd121:
+                    sql(ref, "delete from portal_accounts where "
+                             f"guardian_id = '{grd121}'")
+                    sql(ref, "delete from guardians where "
+                             f"id = '{grd121}'")
+                if grp121:
+                    sql(ref, "delete from enrollments where "
+                             f"group_id = '{grp121}'")
+                    sql(ref, "delete from groups where "
+                             f"id = '{grp121}'")
+                for sid121 in (stu121_id, stu121x_id):
+                    if sid121:
+                        sql(ref, "delete from students where "
+                                 f"id = '{sid121}'")
+                left121 = sql(
+                    ref, "select "
+                         "(select count(*) from exam_attempts where "
+                         f"exam_id = '{exam121}') as atts, "
+                         "(select count(*) from portal_accounts where "
+                         "student_id in ('" + str(stu121_id) + "', '"
+                         + str(stu121x_id) + "')) as accts, "
+                         "(select count(*) from groups where "
+                         f"id = '{grp121}') as grps")
+                check("0121 fixtures cleaned",
+                      left121 and int(left121[0]["atts"]) == 0
+                      and int(left121[0]["accts"]) == 0
+                      and int(left121[0]["grps"]) == 0,
+                      f"got {left121}")
     finally:
         # ---------- cleanup ----------
         ids = [u for u in (other_uid, asst_uid, self_uid) if u]

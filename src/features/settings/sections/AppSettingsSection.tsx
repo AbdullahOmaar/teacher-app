@@ -1,8 +1,8 @@
-import { useRef, type Dispatch, type FormEvent, type SetStateAction, type SyntheticEvent } from 'react'
+import { useRef, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import { Save } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
-import { Chip, Field, TextArea, TextInput } from '../../../components/ui/form'
+import { Chip, Field, TextInput } from '../../../components/ui/form'
 import { ErrorState, LoadingState } from '../../../components/ui/states'
 import type { ThemeMode, useTheme } from '../../../hooks/useTheme'
 import type { Locale } from '../../../hooks/useLocale'
@@ -11,12 +11,7 @@ import type { TeacherSettingsRow } from '../../../types/database'
 import { DEFAULT_WA_TEMPLATE, RECEIPT_TEMPLATE_KEYS } from '../../invoices/api'
 import { formatDateLabel } from '../../schedule/api'
 import { REMINDER_OPTIONS, THEME_MODES } from '../api'
-import {
-  expandRangeToSpans,
-  insertTemplateKey,
-  reconcileAtomicEdit,
-  snapCaretOut,
-} from '../templateInsert'
+import { TemplateTextEditor, type TemplateTextEditorHandle } from '../TemplateTextEditor'
 import type { useTeacherSettings, useUpdateTeacherSettings } from '../hooks'
 import { t } from '../../../i18n'
 
@@ -54,44 +49,14 @@ export function AppSettingsSection({
   handleSettingsSave: (e: FormEvent) => void
   updateSettings: ReturnType<typeof useUpdateTeacherSettings>
 }) {
-  // (ملاحظات المالك 2026-11-28 — بند ٣): منتقي مفاتيح القالب — بنتتبع
-  // عنصر النص وتحديده من أحداثه نفسها (بلا ref عابر للمكوّن المشترك)،
-  // وضغطة أي شريحة بتدرج مفتاحها مكان المؤشر وترجّع التركيز والمؤشر.
-  const taRef = useRef<HTMLTextAreaElement | null>(null)
-  const selRef = useRef<{ start: number; end: number } | null>(null)
-  const trackSelection = (e: SyntheticEvent<HTMLTextAreaElement>) => {
-    const el = e.currentTarget
-    taRef.current = el
-    const rawStart = el.selectionStart ?? el.value.length
-    const rawEnd = el.selectionEnd ?? el.value.length
-    // ذرّية المتغيرات (بند المالك 25): المؤشر المطوي ما يقفش جوه
-    // متغير أبداً (بيتنقل لأقرب حافة)، والتحديد الجزئي على متغير
-    // بيتمدد لحدوده الكاملة — فالحذف/الاستبدال/الإدراج دايماً على
-    // الوحدة كلها.
-    if (rawStart === rawEnd) {
-      const snapped = snapCaretOut(el.value, rawStart)
-      if (snapped !== rawStart) el.setSelectionRange(snapped, snapped)
-      selRef.current = { start: snapped, end: snapped }
-    } else {
-      const exp = expandRangeToSpans(el.value, rawStart, rawEnd)
-      if (exp.start !== rawStart || exp.end !== rawEnd) {
-        el.setSelectionRange(exp.start, exp.end)
-      }
-      selRef.current = { start: exp.start, end: exp.end }
-    }
-  }
+  // (ملاحظات المالك 2026-11-28 — بند ٣): منتقي مفاتيح القالب — ضغطة
+  // أي شريحة بتدرج متغيرها عند مؤشر المحرر وترجّع التركيز إليه.
+  // (إصلاح المالك 2026-12-03): المحرر بقى بيعرض المتغيرات شرائحَ
+  // موسومة بالعربية زي شرائح المنتقي بالظبط — والمفاتيح الخام ما
+  // بتظهرش في أي موضع مرئي (ولا جوه النص ولا على الشرائح نفسها).
+  const tplEditorRef = useRef<TemplateTextEditorHandle | null>(null)
   const insertKey = (key: string) => {
-    const current = waTpl ?? settingsRow?.whatsapp_template ?? DEFAULT_WA_TEMPLATE
-    const sel = selRef.current
-    const { value, caret } = insertTemplateKey(current, key, sel?.start ?? null, sel?.end ?? null)
-    setWaTpl(value)
-    requestAnimationFrame(() => {
-      const el = taRef.current
-      if (!el) return
-      el.focus()
-      el.setSelectionRange(caret, caret)
-      selRef.current = { start: caret, end: caret }
-    })
+    tplEditorRef.current?.insertVariable(key)
   }
   return (
     <>
@@ -110,34 +75,11 @@ export function AppSettingsSection({
       ) : (
         <form noValidate onSubmit={handleSettingsSave}>
           <Field label={t('settings.waTemplateLabel')}>
-            <TextArea
-              rows={3}
+            <TemplateTextEditor
+              ref={tplEditorRef}
+              ariaLabel={t('settings.waTemplateLabel')}
               value={waTpl ?? settingsRow?.whatsapp_template ?? DEFAULT_WA_TEMPLATE}
-              onChange={(e) => {
-                // تسوية الذرّية (بند المالك 25): أي تعديل خام يقطع
-                // متغيراً جزئياً (مسح حرف من آخره بلوحة مفاتيح
-                // موبايل، لصق فوق نصفه...) بيتحول لمسح/استبدال
-                // المتغير كله — المتغير ما يتعدلش من جواه أبداً.
-                const prev = waTpl ?? settingsRow?.whatsapp_template ?? DEFAULT_WA_TEMPLATE
-                const rec = reconcileAtomicEdit(prev, e.target.value)
-                if (rec) {
-                  taRef.current = e.currentTarget
-                  setWaTpl(rec.value)
-                  requestAnimationFrame(() => {
-                    const el = taRef.current
-                    if (!el) return
-                    el.setSelectionRange(rec.caret, rec.caret)
-                    selRef.current = { start: rec.caret, end: rec.caret }
-                  })
-                } else {
-                  trackSelection(e)
-                  setWaTpl(e.target.value)
-                }
-              }}
-              onSelect={trackSelection}
-              onFocus={trackSelection}
-              onClick={trackSelection}
-              onKeyUp={trackSelection}
+              onChange={(raw) => setWaTpl(raw)}
             />
           </Field>
           <div className="text-[12.5px] text-muted mb-1.5 -mt-1">
@@ -152,9 +94,6 @@ export function AppSettingsSection({
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full bg-soft text-primary text-[12.5px] font-semibold cursor-pointer border border-transparent active:bg-primary/10"
               >
                 {t(labelKey)}
-                <code dir="ltr" className="text-[12px] font-bold">
-                  {key}
-                </code>
               </button>
             ))}
           </div>

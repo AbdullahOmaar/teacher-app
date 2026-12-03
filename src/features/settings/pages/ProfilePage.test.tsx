@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProfilePage } from './ProfilePage'
@@ -259,10 +259,17 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     // الغلاف البديل متدرّج (بلا صورة غلاف)
     expect(container.querySelector('.bg-gradient-to-b')).not.toBeNull()
     // بلا صورة شخصية مخزّنة: الصور الوحيدة هي صورة دوفي البرو
-    // الافتراضية + شارتها بجانب الاسم (تجربة مالك 2026-11-30)
-    const imgSrcs = [...container.querySelectorAll('img')].map(
-      (img) => img.getAttribute('src') ?? '',
+    // الافتراضية + شارتها بجانب الاسم (تجربة مالك 2026-11-30).
+    // طبقة مؤشر السحب للتحديث (دُفّي اللابتوب الثابتة المخفية —
+    // كروم الآلية منذ إصلاح 2026-12-03) ليست صورة محتوى فتُستبعد
+    // وحدها؛ شارة الباقة نفسها aria-hidden زخرفية أصلاً لكنها
+    // صورة محتوى مقصودة بهذا الفحص فتبقى داخله.
+    const ptrLayer = [...container.querySelectorAll('div[aria-hidden="true"]')].find(
+      (el) => el.classList.contains('fixed'),
     )
+    const imgSrcs = [...container.querySelectorAll('img')]
+      .filter((img) => !ptrLayer?.contains(img))
+      .map((img) => img.getAttribute('src') ?? '')
     expect(imgSrcs.length).toBeGreaterThan(0)
     expect(imgSrcs.every((s) => s.includes('doffy-pro-'))).toBe(true)
     expect(imgSrcs.some((s) => s.includes('doffy-pro-avatar'))).toBe(true)
@@ -397,5 +404,96 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     // الحفظ في الشيت غير متزامن (ادعاء الاسم عبر RPC قبل التحديث) — انتظار النداء
     await vi.waitFor(() => expect(h.mutateCalls).toHaveLength(1))
     expect(h.mutateCalls[0]).toMatchObject({ phone: '01112223334' })
+  })
+})
+
+// ============================================================================
+// السحب للتحديث (إصلاح عيب مالك 2026-12-03): مسار نجاح هذه الصفحة
+// لا يمر بقشرة الإعدادات الفرعية أصلاً فبقي بلا آلية سحب. خطافات
+// البيانات مُحاكاة في هذا الملف فلا تسجّل استعلامات حقيقية —
+// المسابير تسجّل مفاتيح قراءات الصفحة نفسها في نفس عميل
+// الاستعلامات، والإيماءة الحقيقية يجب أن تعيد جلبها كلها.
+// ============================================================================
+
+const ptrCounts = vi.hoisted(() => ({ profile: 0, sg: 0, schedule: 0, admin: 0, teacher: 0 }))
+
+function PtrProbes() {
+  useQuery({
+    queryKey: ['profile', 'mine', 'c-1'],
+    queryFn: async () => {
+      ptrCounts.profile += 1
+      return null
+    },
+  })
+  useQuery({
+    queryKey: ['sg', 'groups', 'c-1'],
+    queryFn: async () => {
+      ptrCounts.sg += 1
+      return null
+    },
+  })
+  useQuery({
+    queryKey: ['schedule', 'sessions', 'c-1'],
+    queryFn: async () => {
+      ptrCounts.schedule += 1
+      return null
+    },
+  })
+  useQuery({
+    queryKey: ['platform-admin', 'entitlements', 'c-1'],
+    queryFn: async () => {
+      ptrCounts.admin += 1
+      return null
+    },
+  })
+  useQuery({
+    queryKey: ['current-teacher', 'u-1', null],
+    queryFn: async () => {
+      ptrCounts.teacher += 1
+      return null
+    },
+  })
+  return null
+}
+
+function touchEvent(type: 'touchstart' | 'touchmove' | 'touchend', x: number, y: number) {
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'touches', {
+    value: type === 'touchend' ? [] : [{ clientX: x, clientY: y }],
+  })
+  return event
+}
+
+describe('ProfilePage — السحب للتحديث (إصلاح 2026-12-03)', () => {
+  it('الإفلات فوق العتبة يعيد جلب قراءات الصفحة الخمس', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <PtrProbes />
+        <MemoryRouter initialEntries={['/settings/profile']}>
+          <Routes>
+            <Route path="/settings/profile" element={<ProfilePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'مدرس تجريبي' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(ptrCounts.profile).toBe(1))
+
+    const node = screen.getByRole('heading', { level: 1, name: 'مدرس تجريبي' })
+    fireEvent(node, touchEvent('touchstart', 100, 100))
+    fireEvent(node, touchEvent('touchmove', 100, 140))
+    fireEvent(node, touchEvent('touchmove', 100, 320))
+    fireEvent(node, touchEvent('touchend', 100, 320))
+
+    await waitFor(() => {
+      expect(ptrCounts.profile).toBe(2)
+      expect(ptrCounts.sg).toBe(2)
+      expect(ptrCounts.schedule).toBe(2)
+      expect(ptrCounts.admin).toBe(2)
+      expect(ptrCounts.teacher).toBe(2)
+    })
   })
 })

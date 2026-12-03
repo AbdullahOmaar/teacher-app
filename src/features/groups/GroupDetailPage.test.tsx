@@ -14,6 +14,12 @@ import { t } from '../../i18n'
 // القائمة هنا بالتشريح الأصلي (2026-11-20) تنكسر داخل سطر الاسم.
 // هذه الحالات تثبّت: الشارة تظهر للطالب الموقوف فقط، وبتشريح الكبسولة
 // الكامل المطابق لقائمة الطلاب (inline-flex + nowrap + leading-none).
+//
+// وموضعها (حكم المالك المصحَّح 2026-12-03 06:07 — يلغي ملحوظة 06:05):
+// #275 أصلح التشريح لكن الشارة بقيت ملزوقة في الاسم على نفس السطر
+// (ms-2 بعده مباشرة) فزحمته (مثال المالك: سارة فاطمة شعبان). الحكم:
+// سطر الاسم صف flex مبرَّر — الاسم في طرف والشارة مثبّتة في الطرف
+// الآخر من نفس السطر؛ لا ملزوقة في الاسم ولا نازلة في سطر التفاصيل.
 // ===========================================================================
 
 type RosterRow = {
@@ -78,6 +84,10 @@ const roster: RosterRow[] = [
 const queryStub = (data: unknown) => ({ data, isPending: false, error: null })
 const mutationStub = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })
 
+// مجموعة قابلة للتبديل لكل اختبار (افتراضياً الثابتة فوق بلا مساعد) —
+// لاختبارات موضع اسم المساعد في ترويسة التفاصيل.
+const groupOverride = vi.hoisted(() => ({ current: null as GroupRow | null }))
+
 vi.mock('../../hooks/useCurrentTeacher', () => ({
   useCurrentTeacher: () => ({
     status: 'ready',
@@ -95,7 +105,7 @@ vi.mock('./hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./hooks')>()
   return {
     ...actual,
-    useGroup: () => queryStub(group),
+    useGroup: () => queryStub(groupOverride.current ?? group),
     useGroups: () => queryStub([group]),
     useGroupRoster: () => queryStub(roster),
     useWaitlist: () => queryStub([]),
@@ -158,11 +168,62 @@ describe('GroupDetailPage — شارة «موقوف» في قائمة الطلا
     expect(badge.closest('a')?.getAttribute('href')).toBe('/students/st-paused')
   })
 
+  it('الموضع المصحَّح (06:07): الشارة في آخر سطر الاسم نفسه — صف flex مبرَّر، لا ملزوقة ولا في سطر التفاصيل', () => {
+    renderPage()
+    const badge = screen.getAllByText(t('groups.badgePaused'))[0]!
+
+    // سطر الاسم صف flex بـjustify-between: الاسم طرف والشارة الطرف الآخر
+    const line = badge.parentElement
+    expect(line?.className).toContain('flex')
+    expect(line?.className).toContain('justify-between')
+    // الاسم أول عنصر في السطر والشارة آخر عنصر فيه
+    expect(line?.firstElementChild?.textContent).toBe('سارة فاطمة شعبان')
+    expect(line?.lastElementChild).toBe(badge)
+    // مش ملزوقة في الاسم: لا هامش بداية يلصقها بالنص مباشرة
+    expect(badge.className).not.toContain('ms-2')
+    // ومش في سطر التفاصيل: سطر التفاصيل هو الشقيق التالي لحاوية العنوان
+    // داخل عمود الصف، والشارة ليست من ذريته
+    const detailsLine = line?.parentElement?.nextElementSibling
+    expect(detailsLine).not.toBeNull()
+    expect(detailsLine?.contains(badge)).toBe(false)
+  })
+
   it('صف الموقوف باهت (opacity-60) وصف النشط لا — سلوك قائم لا يتغيّر', () => {
     renderPage()
     const pausedLink = screen.getByText('سارة فاطمة شعبان').closest('a')
     const activeLink = screen.getByText('ريم حسن شعبان').closest('a')
     expect(pausedLink?.innerHTML).toContain('opacity-60')
     expect(activeLink?.innerHTML).not.toContain('opacity-60')
+  })
+})
+
+describe('GroupDetailPage — موضع اسم المساعد في الترويسة (قاعدة 2026-12-03)', () => {
+  afterEach(() => {
+    groupOverride.current = null
+  })
+
+  it('اسم المساعد هو أول سطر في كتلة البيانات تحت اسم المجموعة مباشرة — قبل الفوترة والمواعيد', () => {
+    groupOverride.current = { ...group, assistant_name: 'أستاذة منى' }
+    renderPage()
+
+    const assistantLine = t('groups.detailAssistant', { name: 'أستاذة منى' })
+    const nameEl = screen.getByText(group.name)
+    // كتلة البيانات هي العنصر التالي بعد صف الترويسة (الاسم + زر التعديل)
+    const meta = nameEl.parentElement!.nextElementSibling!
+    expect(meta).not.toBeNull()
+    // السطر الأول في الكتلة هو اسم المساعد — يسبق سطر الفوترة/السعر
+    expect(meta.textContent!.startsWith(assistantLine)).toBe(true)
+    expect(meta.textContent!.indexOf(assistantLine)).toBeLessThan(
+      meta.textContent!.indexOf(t('format.billingMonthlyFixed')),
+    )
+  })
+
+  it('بلا مساعد لا يظهر سطر المساعد وتبدأ الكتلة بالفوترة كما هي', () => {
+    renderPage()
+
+    const nameEl = screen.getByText(group.name)
+    const meta = nameEl.parentElement!.nextElementSibling!
+    expect(meta.textContent).not.toContain('مساعد:')
+    expect(meta.textContent!.startsWith(t('format.billingMonthlyFixed'))).toBe(true)
   })
 })

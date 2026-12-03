@@ -17,6 +17,32 @@ export const WHATSAPP_OTP_ENABLED =
   import.meta.env.VITE_WHATSAPP_OTP_ENABLED === 'true'
 
 /**
+ * قراءة علم الدخول برقم الهاتف عبر SMS (بند المالك 10 — 2026-12-02)
+ * من بيئة البناء — نقية وقابلة للاختبار على نمط captchaConfig.
+ * المسار مختلف عن OTP واتساب فوق: مصادقة هاتف Supabase الأصلية
+ * (signInWithOtp بقناة sms عبر مزوّد SMS مضبوط على المشروع) —
+ * دخول **وتسجيل** برقم الهاتف نفسه (shouldCreateUser=true)، فيسقط
+ * المسجّل الجديد في نفس عقد ما بعد التسجيل (إنشاء الملف عبر RPC
+ * البوابة 0057 ← بوابة التفعيل 0091 ← تعيين الباقة من الأدمن) —
+ * انظر docs/PHONE-SIGNIN.md.
+ */
+export function phoneSignInEnabledFromEnv(
+  env: Record<string, unknown> = import.meta.env as Record<string, unknown>,
+): boolean {
+  return env.VITE_PHONE_SIGNIN_ENABLED === 'true'
+}
+
+/**
+ * علم الدخول/التسجيل برقم الهاتف عبر SMS: مقفل افتراضياً ولا يُفتح
+ * إلا بضبط VITE_PHONE_SIGNIN_ENABLED=true في بيئة البناء بعد خطوة
+ * المزوّد على المشروع (تفعيل Phone + مزوّد SMS — على الديمو بأرقام
+ * اختبار OTP ثابتة بلا أي إرسال فعلي، وفي الإنتاج بمزوّد مموّل:
+ * خطوة مدفوعة محفوظة لقرار بوس — docs/PHONE-SIGNIN.md). عند قفله
+ * لا يتغيّر أي سلوك مرئي في صفحة الدخول إطلاقاً.
+ */
+export const PHONE_SIGNIN_ENABLED = phoneSignInEnabledFromEnv()
+
+/**
  * علم قناة التأكيد عبر واتساب (3A-905 — تجهيز فقط، بلا إرسال):
  * مقفل افتراضياً، ويُفتح بضبط
  * ‏VITE_WHATSAPP_VERIFICATION_ENABLED=true في بيئة البناء فقط بعد
