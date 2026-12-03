@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../i18n'
-import { fmtScore, parseScoreRaw, passPctOf, pctOf, pctTone, questionInputError, scoreWaUrl, updateQuestion, validateAssessmentFields, validateAssessmentInput, validateQuestionInput, validateScoreEntries } from './api'
+import { fmtScore, maxBelowRecordedScoreError, parseScoreRaw, passPctOf, pctOf, pctTone, questionInputError, scoreWaUrl, updateAssessment, updateQuestion, validateAssessmentFields, validateAssessmentInput, validateQuestionInput, validateScoreEntries } from './api'
 import type { RosterStudent } from '../attendance/api'
-import type { AssessmentQuestionRow, QuestionInput } from '../../types/database'
+import type { AssessmentInput, AssessmentQuestionRow, QuestionInput } from '../../types/database'
 
 describe('نسب الدرجات', () => {
   it('pctOf يقرب للنسبة الصحيحة، وnull عند نهاية صفرية', () => {
@@ -253,6 +253,9 @@ const h = vi.hoisted(() => ({
   updateRow: null as Record<string, unknown> | null,
   updateError: null as unknown,
   eqCalls: [] as Array<[string, unknown]>,
+  scoreRows: [] as Array<Record<string, unknown>>,
+  scoresError: null as unknown,
+  scoreEqCalls: [] as Array<[string, unknown]>,
 }))
 
 vi.mock('../../lib/supabase', () => {
@@ -271,7 +274,24 @@ vi.mock('../../lib/supabase', () => {
     c.single = async () => ({ data: h.updateRow, error: h.updateError })
     return c
   }
-  return { db: () => ({ from: () => chain() }) }
+  // قراءة scores في updateAssessment (MR-D81): السلسلة تُنتَظر مباشرة
+  // (thenable) كما في supabase-js — بلا .single()
+  function scoresChain() {
+    const c: Record<string, unknown> = {}
+    c.select = () => c
+    c.eq = (col: string, val: unknown) => {
+      h.scoreEqCalls.push([col, val])
+      return c
+    }
+    c.then = (resolve: (v: { data: unknown; error: unknown }) => unknown) =>
+      resolve({ data: h.scoreRows, error: h.scoresError })
+    return c
+  }
+  return {
+    db: () => ({
+      from: (table: string) => (table === 'scores' ? scoresChain() : chain()),
+    }),
+  }
 })
 
 describe('updateQuestion — تعديل في مكانه (3A-952)', () => {
@@ -331,5 +351,87 @@ describe('updateQuestion — تعديل في مكانه (3A-952)', () => {
     h.updateError = { code: '42501', message: 'permission denied' }
     await expect(updateQuestion('t1', 'q1', validInput)).rejects.toThrow()
     expect(h.updateCalls).toBe(1)
+  })
+})
+
+describe('maxBelowRecordedScoreError — قاعدة النهائية فوق الدرجات المحفوظة (MR-D81)', () => {
+  it('نهائية أقل من أعلى درجة محفوظة = رسالة تذكر القيمتين', () => {
+    expect(maxBelowRecordedScoreError(15, 18)).toBe(
+      t('grades.maxBelowRecordedScore', { top: '18', max: '15' }),
+    )
+  })
+  it('نهائية تساوي أعلى درجة أو تتجاوزها = لا خطأ', () => {
+    expect(maxBelowRecordedScoreError(18, 18)).toBeNull()
+    expect(maxBelowRecordedScoreError(20, 18)).toBeNull()
+  })
+  it('بلا درجات محفوظة (null) = لا خطأ مهما كانت النهائية', () => {
+    expect(maxBelowRecordedScoreError(5, null)).toBeNull()
+  })
+})
+
+describe('updateAssessment — خفض النهائية تحت درجة محفوظة ممنوع (MR-D81)', () => {
+  const assessmentRow = (max: number): Record<string, unknown> => ({
+    id: 'a1',
+    teacher_id: 't1',
+    group_id: 'g1',
+    title: 'امتحان تجريبي',
+    type: 'exam',
+    assess_date: '2026-11-17',
+    max_score: max,
+    pass_score: 10,
+    created_at: '2026-11-17T00:00:00.000Z',
+    updated_at: '2026-11-17T00:00:00.000Z',
+  })
+  const input = (max: number): AssessmentInput => ({
+    group_id: 'g1',
+    title: 'امتحان تجريبي',
+    type: 'exam',
+    assess_date: '2026-11-17',
+    max_score: max,
+    pass_score: 10,
+  })
+
+  beforeEach(() => {
+    h.updateCalls = 0
+    h.updatePayload = null
+    h.updateRow = assessmentRow(20)
+    h.updateError = null
+    h.eqCalls = []
+    h.scoreRows = []
+    h.scoresError = null
+    h.scoreEqCalls = []
+  })
+
+  it('الحالة المرصودة حية: أعلى درجة 18 ونهائية جديدة 15 تُرفض بالرسالة وبلا أي تحديث', async () => {
+    h.scoreRows = [{ score: 12 }, { score: 18 }, { score: 9 }]
+    await expect(updateAssessment('t1', 'a1', input(15))).rejects.toThrow(
+      t('grades.maxBelowRecordedScore', { top: '18', max: '15' }),
+    )
+    expect(h.updateCalls).toBe(0)
+    // القراءة مقيدة بالمدرس والتقييم معاً
+    expect(h.scoreEqCalls).toContainEqual(['teacher_id', 't1'])
+    expect(h.scoreEqCalls).toContainEqual(['assessment_id', 'a1'])
+  })
+
+  it('نهائية 18 تساوي أعلى درجة محفوظة: تُحفظ', async () => {
+    h.scoreRows = [{ score: 18 }, { score: 7 }]
+    h.updateRow = assessmentRow(18)
+    const out = await updateAssessment('t1', 'a1', input(18))
+    expect(h.updateCalls).toBe(1)
+    expect(out.max_score).toBe(18)
+  })
+
+  it('لا درجات محفوظة أصلاً: خفض النهائية حر', async () => {
+    h.scoreRows = []
+    h.updateRow = assessmentRow(15)
+    const out = await updateAssessment('t1', 'a1', input(15))
+    expect(h.updateCalls).toBe(1)
+    expect(out.max_score).toBe(15)
+  })
+
+  it('خطأ قراءة الدرجات يُرمى ولا يمرّ التحديث بصمت', async () => {
+    h.scoresError = { code: '42501', message: 'permission denied' }
+    await expect(updateAssessment('t1', 'a1', input(15))).rejects.toThrow()
+    expect(h.updateCalls).toBe(0)
   })
 })

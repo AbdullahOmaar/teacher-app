@@ -261,6 +261,42 @@ export async function createAssessment(
   return toAssessment(data)
 }
 
+/**
+ * رسالة رفض خفض النهائية تحت أعلى درجة محفوظة (MR-D81) أو null.
+ * منع صارم بنمط 3A-928: الدرجات المحفوظة لا تتغيّر بتعديل التقييم،
+ * فالنهائية لا تنزل تحت أعلاها أبداً — وإلا ظهرت نسب فوق 100%
+ * (18/15 = 120%) وشارات نجاح زائفة.
+ */
+export function maxBelowRecordedScoreError(
+  maxScore: number,
+  topScore: number | null,
+): string | null {
+  if (topScore === null || !Number.isFinite(maxScore) || maxScore >= topScore) return null
+  return t('grades.maxBelowRecordedScore', {
+    top: fmtScore(topScore),
+    max: fmtScore(maxScore),
+  })
+}
+
+/** أعلى درجة محفوظة فعلياً لتقييم من جدول scores — null عند غياب أي درجة */
+export async function fetchTopRecordedScore(
+  teacherId: string,
+  assessmentId: string,
+): Promise<number | null> {
+  const { data, error } = await db()
+    .from('scores')
+    .select('score')
+    .eq('teacher_id', teacherId)
+    .eq('assessment_id', assessmentId)
+  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  let top: number | null = null
+  for (const r of data ?? []) {
+    const v = Number(r.score) || 0
+    if (top === null || v > top) top = v
+  }
+  return top
+}
+
 export async function updateAssessment(
   teacherId: string,
   assessmentId: string,
@@ -268,6 +304,13 @@ export async function updateAssessment(
 ): Promise<AssessmentRow> {
   const invalid = validateAssessmentInput(input)
   if (invalid) throw new Error(invalid)
+  // منع صارم (MR-D81): خفض النهائية تحت أعلى درجة محفوظة كان يُحفظ
+  // بصمت (PATCH 200) — نرفض هنا قبل أي كتابة مهما كان مصدر النداء.
+  const below = maxBelowRecordedScoreError(
+    input.max_score,
+    await fetchTopRecordedScore(teacherId, assessmentId),
+  )
+  if (below) throw new Error(below)
   const { data, error } = await db()
     .from('assessments')
     .update(input)
