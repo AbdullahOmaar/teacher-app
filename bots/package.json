@@ -1,0 +1,14 @@
+{
+  "name": "3a-bots",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rule-based Arabic chat bots (store orders, Mister teachers). Demo data only.",
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "store": "node store/server.ts",
+    "mister": "node mister/server.ts",
+    "typecheck": "tsc --noEmit",
+    "telegram": "node telegram/run.ts"
+  }
+}
