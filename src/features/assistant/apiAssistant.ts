@@ -94,6 +94,7 @@ export type AssistantReply =
       tool: string
       result: Record<string, unknown>
       options: AssistantReplyOption[]
+      answerText: string | null
     }
   | {
       kind: 'proposed'
@@ -260,6 +261,12 @@ export async function sendAssistantMessage(
       tool: String(data.tool ?? ''),
       result: isRecord(data.result) ? data.result : {},
       options: parseReplyOptions(data.options),
+      // نص الإجابة المختصر (بند 6 «هـ»): حقل إضافي من الدالة — غيابه
+      // (نشر أقدم) يرجع null فيعرض العميل النتيجة هيكلياً كما كان.
+      answerText:
+        typeof data.answer_text === 'string' && data.answer_text !== ''
+          ? data.answer_text
+          : null,
     }
   }
   if (data.status === 'proposed') {
