@@ -11,6 +11,7 @@ import {
   fetchOnlineExam,
   revokeExamToken,
   startExamAttempt,
+  startExamAttemptWithAccount,
   submitExamAttempt,
   updateOnlineExam,
 } from './api'
@@ -118,6 +119,13 @@ export function useExamInfo(rawToken: string | null) {
 export function useStartExamAttempt(rawToken: string | null) {
   return useMutation({
     mutationFn: (studentCode: string) => startExamAttempt(rawToken!, studentCode),
+  })
+}
+
+/** بدء المحاولة بجلسة حساب الطالب (0121) — نفس عقد مسار الكود */
+export function useStartExamAttemptAccount(rawToken: string | null) {
+  return useMutation({
+    mutationFn: (sessionToken: string) => startExamAttemptWithAccount(rawToken!, sessionToken),
   })
 }
 
