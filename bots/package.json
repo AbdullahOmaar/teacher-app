@@ -9,6 +9,7 @@
     "store": "node store/server.ts",
     "mister": "node mister/server.ts",
     "typecheck": "tsc --noEmit",
-    "telegram": "node telegram/run.ts"
+    "telegram": "node telegram/run.ts",
+    "whatsapp": "node whatsapp/run.ts"
   }
 }

@@ -4,15 +4,29 @@
  * - Private chats and text only; everything else is ignored.
  * - Optional allow-list of chat ids (deny by default when provided, required for the Mister bot).
  */
+import type { Button } from '../core/interactive.ts';
+
 export interface TgUpdate {
   update_id: number;
   message?: { message_id: number; text?: string; chat: { id: number; type: string }; from?: { id: number; is_bot?: boolean } };
+  callback_query?: {
+    id: string;
+    data?: string;
+    from: { id: number; is_bot?: boolean };
+    message?: { message_id: number; chat: { id: number; type: string } };
+  };
 }
-export type Handler = (chatId: number, text: string) => string | Promise<string>;
+
+/** A reply is plain text, or text plus inline-keyboard button rows. */
+export interface TgReply { text: string; buttons?: Button[][] }
+export type Handler = (chatId: number, text: string) => string | TgReply | Promise<string | TgReply>;
+export type CallbackHandler = (chatId: number, data: string) => string | TgReply | Promise<string | TgReply>;
 
 export interface AdapterOptions {
   token: string;
   handler: Handler;
+  /** Handles inline-keyboard taps (callback_query). Without it, taps are acknowledged and ignored. */
+  onCallback?: CallbackHandler;
   /** If set, only these chat ids get answers; others get a fixed refusal. */
   allowedChatIds?: number[];
   startText: string;
@@ -56,13 +70,42 @@ export class TelegramAdapter {
     return j.result;
   }
 
-  async send(chatId: number, text: string): Promise<void> {
-    for (const part of chunk(text)) await this.api('sendMessage', { chat_id: chatId, text: part });
+  async send(chatId: number, text: string, buttons?: Button[][]): Promise<void> {
+    const parts = chunk(text);
+    for (let i = 0; i < parts.length; i++) {
+      const body: Record<string, unknown> = { chat_id: chatId, text: parts[i] };
+      if (buttons?.length && i === parts.length - 1) {
+        body.reply_markup = {
+          inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.label, callback_data: b.data }))),
+        };
+      }
+      await this.api('sendMessage', body);
+    }
+  }
+
+  async sendReply(chatId: number, r: string | TgReply): Promise<void> {
+    if (typeof r === 'string') return this.send(chatId, r);
+    return this.send(chatId, r.text, r.buttons);
+  }
+
+  private async answerCallback(id: string): Promise<void> {
+    try { await this.api('answerCallbackQuery', { callback_query_id: id }); }
+    catch (e) { this.log(`answerCallbackQuery failed: ${(e as Error).message}`); }
   }
 
   /** Handles one update. Never throws: a bad update must not kill the poll loop. */
   async handleUpdate(u: TgUpdate): Promise<void> {
     try {
+      const cq = u.callback_query;
+      if (cq) {
+        await this.answerCallback(cq.id);
+        const chat = cq.message?.chat;
+        if (!chat || chat.type !== 'private' || cq.from?.is_bot || typeof cq.data !== 'string') return;
+        const allow = this.o.allowedChatIds;
+        if (allow && !allow.includes(chat.id)) { await this.send(chat.id, this.o.deniedText ?? 'غير مصرح لك باستخدام هذا البوت.'); return; }
+        if (this.o.onCallback) await this.sendReply(chat.id, await this.o.onCallback(chat.id, cq.data));
+        return;
+      }
       const m = u.message;
       if (!m || typeof m.text !== 'string' || m.chat.type !== 'private' || m.from?.is_bot) return;
       const chatId = m.chat.id;
@@ -73,7 +116,7 @@ export class TelegramAdapter {
       if (/^\/start(@\w+)?(\s|$)/.test(text)) { await this.send(chatId, this.o.startText); return; }
       if (/^\/help(@\w+)?(\s|$)/.test(text)) { await this.send(chatId, this.o.helpText); return; }
       if (text.length > MAX_INPUT) { await this.send(chatId, 'الرسالة طويلة قوي. اكتب سؤالك باختصار.'); return; }
-      await this.send(chatId, await this.o.handler(chatId, text));
+      await this.sendReply(chatId, await this.o.handler(chatId, text));
     } catch (e) {
       this.log(`update ${u.update_id} failed: ${(e as Error).message}`);
     }
@@ -81,7 +124,7 @@ export class TelegramAdapter {
 
   /** One poll round. Returns number of updates handled. */
   async pollOnce(timeoutSec = 30): Promise<number> {
-    const updates = await this.api<TgUpdate[]>('getUpdates', { offset: this.offset, timeout: timeoutSec, allowed_updates: ['message'] });
+    const updates = await this.api<TgUpdate[]>('getUpdates', { offset: this.offset, timeout: timeoutSec, allowed_updates: ['message', 'callback_query'] });
     for (const u of updates) { this.offset = Math.max(this.offset, u.update_id + 1); await this.handleUpdate(u); }
     return updates.length;
   }

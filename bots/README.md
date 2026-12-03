@@ -5,19 +5,23 @@ Rule-based Arabic (Egyptian) chat bots. Demo data only. Not AI: keywords, fuzzy 
 ## Run
 Needs Node 22.18+ (runs TypeScript directly). No installs.
 
-    npm test            # 72 tests
+    npm test            # 107 tests
     npm run store       # http://127.0.0.1:3101
     npm run mister      # http://127.0.0.1:3102
+    node telegram/run.ts    # Telegram bots (needs tokens in env)
+    node whatsapp/run.ts    # WhatsApp Mister bot, demo data (needs WhatsApp env)
     node tools/record.mjs URL OUTDIR tools/script-store.json   # screen recording frames (needs google-chrome)
 
 ## What works
 Store bot: order status by number (remembers the last order), price/stock/list, new order with explicit confirmation and stock update, cancel with confirmation (not when shipped), human handoff, typo tolerance.
-Mister bot (read-only): late payers with totals, one student's balance, attendance summary, who is absent today, today's/all schedule, student counts per group, free seats. Any write request ("سجل", "امسح"...) is refused.
+Mister bot: late payers with totals, one student's balance, attendance summary, who is absent today, today's/all schedule, student counts per group, free seats.
+Mister bot is **fully interactive** on Telegram and WhatsApp (docs/INTERACTIVE.md): every capability is a button, and guided flows follow one rule — free text only for names; groups/days/times/capacities are taps.
+On **WhatsApp** the teacher is identified by phone number (docs/WHATSAPP.md): an unmatched number gets nothing, and a verified teacher can also ADD students and groups from chat, every write behind a confirmation tap. On Telegram and the web demo the Mister bot stays read-only — write requests are refused there.
 
 ## Limits (honest)
-- Keyword rules: unusual phrasing falls back to a help message.
+- Keyword rules: unusual phrasing falls back to the button menu.
 - Data is fake and in memory. Nothing is saved between restarts.
-- Web chat and Telegram (Telegram not yet run against the real API). No WhatsApp, no rate limiting.
-- Mister bot has no real teacher authentication and no connection to the real app.
+- Telegram/WhatsApp adapters are test-driven against mocks, not yet run against the live APIs; going live needs the owner steps in docs/WHATSAPP.md (platform number, Meta setup, vault tokens).
+- No rate limiting yet; sessions are in-memory per process.
 
 See ARCHITECTURE.md for the path to production.
