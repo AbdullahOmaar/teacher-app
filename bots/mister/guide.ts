@@ -1,4 +1,4 @@
-import { MisterBot } from './bot.ts';
+import { MisterBot, MISTER_INTENT_EXAMPLES } from './bot.ts';
 import type { MisterData } from './data.ts';
 import type { MisterWrites } from './writes.ts';
 import { btn, type BotReply } from '../core/interactive.ts';
@@ -42,10 +42,16 @@ export type GuideFlow =
   | { kind: 'add_group_day'; name: string }
   | { kind: 'add_group_time'; name: string; day: number }
   | { kind: 'add_group_capacity'; name: string; day: number; time: string }
-  | { kind: 'add_group_confirm'; name: string; day: number; time: string; capacity: number };
+  | { kind: 'add_group_confirm'; name: string; day: number; time: string; capacity: number }
+  | { kind: 'add_session_group' }
+  | { kind: 'add_session_date'; groupId: string }
+  | { kind: 'add_session_time'; groupId: string; date: string }
+  | { kind: 'add_session_confirm'; groupId: string; date: string; time: string };
 
 export interface GuideSession {
   flow?: GuideFlow;
+  /** Last routed intent — conversation context for follow-up fragments. */
+  lastIntent?: string;
 }
 
 export interface GuideDeps {
@@ -60,16 +66,19 @@ export interface GuideDeps {
 const MENU_WORDS = ['القايمه', 'ابدا', 'الرئيسيه', 'menu'];
 const ADD_STUDENT_WORDS = ['ضيف طالب', 'اضف طالب', 'أضف طالب', 'طالب جديد', 'اضافه طالب'];
 const ADD_GROUP_WORDS = ['ضيف مجموعه', 'اضف مجموعه', 'أضف مجموعة', 'مجموعه جديده', 'اضافه مجموعه'];
+const ADD_SESSION_WORDS = ['ضيف حصه', 'اضف حصه', 'أضف حصة', 'حصه اضافيه', 'حصة إضافية', 'حصه جديده', 'اعمل حصه'];
 
 export class MisterGuide {
   private bot: MisterBot;
   private data: MisterData;
+  private today: string;
   private writes?: MisterWrites;
   private writesEnabled: boolean;
 
   constructor(deps: GuideDeps) {
     this.bot = new MisterBot({ data: deps.data, today: deps.today });
     this.data = deps.data;
+    this.today = deps.today;
     this.writes = deps.writes;
     this.writesEnabled = deps.writesEnabled === true;
   }
@@ -78,7 +87,7 @@ export class MisterGuide {
 
   private menuButtons() {
     const rows = [
-      [btn('💰 المتأخرين في الدفع', 'cap:late_payers')],
+      [btn('💰 المتأخرين في الدفع', 'cap:late_payers'), btn('📋 ملخص اليوم', 'cap:daily')],
       [btn('🚫 غياب النهارده', 'cap:absent_today'), btn('📅 جدول النهارده', 'cap:schedule_today')],
       [btn('👥 عدد الطلاب', 'cap:count'), btn('📋 الجدول كله', 'cap:schedule')],
       [btn('🪑 الأماكن الفاضية', 'cap:capacity'), btn('🔎 اسأل عن طالب', 'cap:ask_student')],
@@ -133,19 +142,29 @@ export class MisterGuide {
     if (!text || MENU_WORDS.includes(n)) return this.menu();
     if (this.writesEnabled && ADD_STUDENT_WORDS.some((w) => n.includes(normalize(w)))) return this.startAddStudent(session);
     if (this.writesEnabled && ADD_GROUP_WORDS.some((w) => n.includes(normalize(w)))) return this.startAddGroup(session);
+    if (this.writesEnabled && ADD_SESSION_WORDS.some((w) => n.includes(normalize(w)))) return this.startAddSession(session);
 
-    const r = this.bot.reply(text);
+    const r = this.bot.reply(text, { lastIntent: session.lastIntent });
     if (r.intent === 'greet') return this.menu(r.text);
+    if (r.intent === 'clarify' && r.clarify?.length) {
+      // Ranked clarification: one button per candidate intent (≤ 3 by
+      // classifier construction — fits the WhatsApp button limit), each
+      // tap re-asks with that intent's canonical example.
+      const buttons = r.clarify.map((cand) => [btn(cand.label, `clar:${cand.name}`)]);
+      buttons.push([btn('🏠 القائمة', 'menu')]);
+      return { intent: 'clarify', text: r.text, buttons, presentation: presentationForCount(buttons.flat().length) };
+    }
     if (r.intent === 'fallback') {
       const buttons = this.menuButtons();
       return { intent: 'fallback', text: 'مفهمتش. اختار من الأزرار دي، أو اسألني بصياغة تانية:', buttons, presentation: presentationForCount(buttons.flat().length) };
     }
+    session.lastIntent = r.intent.startsWith('compound:') ? r.intent.slice('compound:'.length).split('+')[0] : r.intent;
     return this.withMenu(r);
   }
 
   private flowText(session: GuideSession, flow: GuideFlow, text: string): BotReply {
     // Cancel words work at every step.
-    if (isNo(text) && flow.kind !== 'add_student_confirm' && flow.kind !== 'add_group_confirm') return this.cancel(session);
+    if (isNo(text) && flow.kind !== 'add_student_confirm' && flow.kind !== 'add_group_confirm' && flow.kind !== 'add_session_confirm') return this.cancel(session);
 
     switch (flow.kind) {
       case 'ask_student_name': {
@@ -172,7 +191,8 @@ export class MisterGuide {
         return this.studentConfirm(session.flow);
       }
       case 'add_student_confirm':
-      case 'add_group_confirm': {
+      case 'add_group_confirm':
+      case 'add_session_confirm': {
         if (isYes(text)) return this.confirm(session, flow);
         if (isNo(text)) return this.cancel(session);
         return this.reprompt(session, flow, 'دوس «أيوه» للتأكيد أو «لا» للإلغاء:');
@@ -200,6 +220,12 @@ export class MisterGuide {
     if (data === 'cap:absent_today') return this.withMenu(this.bot.reply('مين غايب النهارده؟'));
     if (data === 'cap:schedule_today') return this.withMenu(this.bot.reply('جدول النهارده'));
     if (data === 'cap:capacity') return this.withMenu(this.bot.reply('فاضل كام مكان؟'));
+    if (data === 'cap:daily') return this.withMenu(this.bot.reply('ملخص اليوم'));
+    if (data.startsWith('clar:')) {
+      const example = MISTER_INTENT_EXAMPLES[data.slice('clar:'.length)];
+      if (example) return this.withMenu(this.bot.reply(example));
+      return this.menu('اختيار مش معروف. دي القائمة:');
+    }
     if (data === 'cap:count') return this.groupPicker('cnt', true, 'عدد طلاب أنهي مجموعة؟');
     if (data === 'cap:schedule') return this.groupPicker('sch', true, 'جدول أنهي مجموعة؟');
     if (data === 'cap:ask_student') {
@@ -217,6 +243,10 @@ export class MisterGuide {
     if (data === 'flow:add_group') {
       if (!this.writesEnabled) return this.withMenu({ intent: 'write_request', text: 'الإضافة متاحة من واتساب بعد التحقق برقم تليفونك. من هنا أنا للقراءة والاستعلام بس.' });
       return this.startAddGroup(session);
+    }
+    if (data === 'flow:add_session') {
+      if (!this.writesEnabled) return this.withMenu({ intent: 'write_request', text: 'الإضافة متاحة من واتساب بعد التحقق برقم تليفونك. من هنا أنا للقراءة والاستعلام بس.' });
+      return this.startAddSession(session);
     }
     return this.menu('اختيار مش معروف. دي القائمة:');
   }
@@ -263,8 +293,34 @@ export class MisterGuide {
         session.flow = { kind: 'add_group_confirm', name: flow.name, day: flow.day, time: flow.time, capacity };
         return this.groupConfirm(session.flow);
       }
+      case 'add_session_group': {
+        if (data.startsWith('pick:sess:pg:')) {
+          return this.groupPicker('pick:sess', false, 'الحصة الإضافية لمجموعة إيه؟', Number(data.slice('pick:sess:pg:'.length)));
+        }
+        if (!data.startsWith('pick:sess:')) return undefined;
+        const groupId = data.slice('pick:sess:'.length);
+        if (!this.data.groups().some((g) => g.id === groupId)) return undefined;
+        session.flow = { kind: 'add_session_date', groupId };
+        return this.step('flow_step', this.sessionDateButtons(`المجموعة: «${this.groupName(groupId)}». الحصة يوم إيه؟`));
+      }
+      case 'add_session_date': {
+        if (!data.startsWith('pick:sessdate:')) return undefined;
+        const offset = Number(data.slice('pick:sessdate:'.length));
+        if (!Number.isInteger(offset) || offset < 0 || offset > 2) return undefined;
+        const date = this.addDays(this.today, offset);
+        session.flow = { kind: 'add_session_time', groupId: flow.groupId, date };
+        return this.step('flow_step', this.sessionTimeButtons(`اليوم: ${date.slice(8)}/${date.slice(5, 7)}. اختار الميعاد:`));
+      }
+      case 'add_session_time': {
+        if (!data.startsWith('pick:sesstime:')) return undefined;
+        const idx = Number(data.slice('pick:sesstime:'.length));
+        if (!Number.isInteger(idx) || idx < 0 || idx >= TIME_SLOTS.length) return undefined;
+        session.flow = { kind: 'add_session_confirm', groupId: flow.groupId, date: flow.date, time: TIME_SLOTS[idx] };
+        return this.sessionConfirm(session.flow);
+      }
       case 'add_student_confirm':
-      case 'add_group_confirm': {
+      case 'add_group_confirm':
+      case 'add_session_confirm': {
         if (data === 'cfm:yes') return this.confirm(session, flow);
         if (data === 'cfm:no') return this.cancel(session);
         return undefined;
@@ -286,6 +342,11 @@ export class MisterGuide {
     return { intent: 'flow_start', text: 'تمام، هنعمل مجموعة جديدة. اكتب اسمها:', buttons: [[btn('❌ إلغاء', 'nav:cancel')]] };
   }
 
+  private startAddSession(session: GuideSession): BotReply {
+    session.flow = { kind: 'add_session_group' };
+    return this.groupPicker('pick:sess', false, 'تمام، هنعمل حصة إضافية. لمجموعة إيه؟');
+  }
+
   private studentConfirm(flow: Extract<GuideFlow, { kind: 'add_student_confirm' }>): BotReply {
     return this.step('flow_step', viewStep({
       prompt: `تأكيد الإضافة:\n• الطالب: ${flow.name}\n• المجموعة: ${this.groupName(flow.groupId)}\n• التليفون: ${flow.phone ?? '—'}\nأضيفه؟`,
@@ -300,7 +361,14 @@ export class MisterGuide {
     }));
   }
 
-  private confirm(session: GuideSession, flow: Extract<GuideFlow, { kind: 'add_student_confirm' | 'add_group_confirm' }>): BotReply {
+  private sessionConfirm(flow: Extract<GuideFlow, { kind: 'add_session_confirm' }>): BotReply {
+    return this.step('flow_step', viewStep({
+      prompt: `تأكيد الحصة الإضافية:\n• المجموعة: ${this.groupName(flow.groupId)}\n• اليوم: ${flow.date.slice(8)}/${flow.date.slice(5, 7)}\n• الميعاد: ${flow.time}\nأضيفها؟`,
+      options: [{ label: '✅ أيوه، أضف', data: 'cfm:yes' }, { label: '❌ لا', data: 'cfm:no' }],
+    }));
+  }
+
+  private confirm(session: GuideSession, flow: Extract<GuideFlow, { kind: 'add_student_confirm' | 'add_group_confirm' | 'add_session_confirm' }>): BotReply {
     session.flow = undefined;
     if (!this.writes) return this.menu('الإضافة مش مفعّلة في القناة دي.');
     try {
@@ -308,6 +376,11 @@ export class MisterGuide {
         const s = this.writes.addStudent({ name: flow.name, groupId: flow.groupId, phone: flow.phone });
         const buttons = this.menuButtons();
         return { intent: 'flow_done', text: `تمت إضافة الطالب «${s.name}» في «${this.groupName(s.groupId)}» ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
+      }
+      if (flow.kind === 'add_session_confirm') {
+        const x = this.writes.addExtraSession({ groupId: flow.groupId, date: flow.date, time: flow.time });
+        const buttons = this.menuButtons();
+        return { intent: 'flow_done', text: `تمت إضافة حصة إضافية لـ«${this.groupName(x.groupId)}» يوم ${x.date.slice(8)}/${x.date.slice(5, 7)} ${x.time} ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
       }
       const g = this.writes.addGroup({ name: flow.name, day: flow.day, time: flow.time, capacity: flow.capacity });
       const buttons = this.menuButtons();
@@ -336,6 +409,10 @@ export class MisterGuide {
       case 'add_student_phone': return { intent: 'flow_reprompt', text, buttons: [[btn('⏭️ تخطي', 'pick:skip_phone')], [btn('❌ إلغاء', 'nav:cancel')]], presentation: 'buttons' };
       case 'add_student_confirm': return { ...this.studentConfirm(flow), intent: 'flow_reprompt', text: `${text}\n${this.studentConfirm(flow).text}` };
       case 'add_group_confirm': return { ...this.groupConfirm(flow), intent: 'flow_reprompt', text: `${text}\n${this.groupConfirm(flow).text}` };
+      case 'add_session_group': return { ...this.groupPicker('pick:sess', false, text), intent: 'flow_reprompt' };
+      case 'add_session_date': return { ...this.step('flow_reprompt', this.sessionDateButtons(text)) };
+      case 'add_session_time': return { ...this.step('flow_reprompt', this.sessionTimeButtons(text)) };
+      case 'add_session_confirm': return { ...this.sessionConfirm(flow), intent: 'flow_reprompt', text: `${text}\n${this.sessionConfirm(flow).text}` };
       default: return { intent: 'flow_reprompt', text, buttons: [[btn('❌ إلغاء', 'nav:cancel')]], presentation: 'buttons' };
     }
   }
@@ -384,6 +461,31 @@ export class MisterGuide {
       columns: 3,
       footer: [[btn('❌ إلغاء', 'nav:cancel')]],
     });
+  }
+
+  private sessionDateButtons(prompt: string): StepView {
+    const labels = ['النهارده', 'بكرة', 'بعد بكرة'];
+    return viewStep({
+      prompt,
+      options: labels.map((label, i) => ({ label, data: `pick:sessdate:${i}` })),
+      columns: 3,
+      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+    });
+  }
+
+  private sessionTimeButtons(prompt: string): StepView {
+    return viewStep({
+      prompt,
+      options: TIME_SLOTS.map((t, i) => ({ label: t, data: `pick:sesstime:${i}` })),
+      columns: 1,
+      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+    });
+  }
+
+  private addDays(iso: string, days: number): string {
+    const d = new Date(iso + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
   }
 
   private cleanName(text: string): string | undefined {

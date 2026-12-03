@@ -77,7 +77,7 @@ export class TelegramMisterBot {
 
   constructor(deps: TelegramBotDeps) {
     this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true });
-    this.audience = new AudienceGuide({ data: deps.data });
+    this.audience = new AudienceGuide({ data: deps.data, today: deps.today });
     this.identity = new RoleIdentity({ persons: deps.persons, teachers: deps.directory });
   }
 
