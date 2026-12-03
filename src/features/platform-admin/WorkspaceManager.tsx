@@ -28,7 +28,9 @@ import {
   useSetAccountActivated,
   useSetAccountOverride,
   useSetSubscriptionPlan,
+  useUsageSummary,
 } from './hooks'
+import { buildUsageRows, isUsageEmpty } from './usage'
 import { ActivateTeacherControl } from './ActivateTeacherControl'
 import {
   confirmationChannelLabel,
@@ -62,7 +64,8 @@ const OVERRIDE_FEATURE_KEYS: readonly string[] = [
 /**
  * إدارة مساحة عمل واحدة من لوحة الأدمن (مهمة 17 — الخطوة 7):
  * تفعيل/إيقاف الحساب (0061)، تعيين الباقة (0061)، الاستحقاقات
- * الفعّالة (0059)، والتجاوزات الفردية قراءةً وإعداداً وإلغاءً
+ * الفعّالة (0059)، استخدام مساحة العمل قراءةً (0062/0094)،
+ * والتجاوزات الفردية قراءةً وإعداداً وإلغاءً
  * (0059). كل فعل خادمي بحارس أدمن + سطر تدقيق — الواجهة هنا مجرد
  * سطح؛ وأي فشل فعل يظهر برسالة مصممة (actionError) لا خطأ خام.
  */
@@ -96,6 +99,7 @@ export function WorkspaceManager({ workspace }: { workspace: PlatformWorkspace }
       <PlanBlock workspace={workspace} />
       <TrialBlock workspace={workspace} />
       <EntitlementsBlock teacherId={workspace.teacherId} />
+      <UsageBlock teacherId={workspace.teacherId} />
       <OverridesBlock teacherId={workspace.teacherId} />
       <TemplateApplyBlock teacherId={workspace.teacherId} />
     </Card>
@@ -454,6 +458,91 @@ function EntitlementsBlock({ teacherId }: { teacherId: string }) {
                   )
                 })
                 .join(t('format.daysSeparator'))}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// استخدام مساحة العمل (0062/0094) — عدّادات شهر العدّ الحالي مقابل
+// الحدود الفعّالة، قراءة فقط. نفس عقد usage_summary الذي يقرأه
+// المدرس عن نفسه: حارس الدالة يشمل أدمن المنصة فلا دالة إدارية
+// موازية. قبل تطبيق المهاجرة ترجع الدالة null فتظهر حالة «قريباً»
+// المصممة — لا أرقام مخترعة ولا خطأ خام.
+// ---------------------------------------------------------------------------
+
+function UsageBlock({ teacherId }: { teacherId: string }) {
+  const usageQ = useUsageSummary(teacherId, true)
+  const usage = usageQ.data
+
+  return (
+    <div className="border-t border-border pt-4">
+      <h4 className="font-semibold text-[15px] mb-3">
+        {t('platformAdmin.usageTitle')}
+      </h4>
+      {usageQ.isPending ? (
+        <LoadingState />
+      ) : usageQ.isError ? (
+        <p className="text-muted type-secondary mb-0">
+          {t('platformAdmin.sectionLoadError')}
+        </p>
+      ) : !usage ? (
+        <p className="text-muted type-secondary mb-0">
+          {t('platformAdmin.comingSoonHint')}
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {usage.periodMonth !== '' && (
+            <p className="text-muted type-secondary mb-0">
+              {t('platformAdmin.usagePeriodLabel')}:{' '}
+              {formatDate(usage.periodMonth)}
+            </p>
+          )}
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-3 mb-0">
+            {buildUsageRows(usage).map((row) => (
+              <div key={row.key} className="flex flex-col">
+                <dt className="text-muted text-[12.5px]">
+                  {limitKeyLabel(row.key)}
+                </dt>
+                <dd className="text-[15px] font-semibold mb-0">
+                  {row.used.toLocaleString('ar-EG')} /{' '}
+                  {formatLimit(row.limit)}
+                  {row.atLimit && (
+                    <span className="text-warn-text text-[12.5px]">
+                      {' · '}
+                      {t('platformAdmin.usageAtLimit')}
+                    </span>
+                  )}
+                </dd>
+                {row.percentUsed !== null && (
+                  <div
+                    className="h-2 rounded-full bg-soft overflow-hidden mt-1.5"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(row.percentUsed * 100)}
+                  >
+                    <div
+                      className={`h-full rounded-full ${row.atLimit ? 'bg-warn' : 'bg-ok'}`}
+                      style={{ width: `${row.percentUsed * 100}%` }}
+                    />
+                  </div>
+                )}
+                {row.remaining !== null && (
+                  <span className="text-muted text-[12.5px]">
+                    {t('platformAdmin.usageRemainingLabel')}:{' '}
+                    {row.remaining.toLocaleString('ar-EG')}
+                  </span>
+                )}
+              </div>
+            ))}
+          </dl>
+          {isUsageEmpty(usage) && (
+            <p className="text-muted type-secondary mb-0">
+              {t('platformAdmin.usageEmpty')}
             </p>
           )}
         </div>

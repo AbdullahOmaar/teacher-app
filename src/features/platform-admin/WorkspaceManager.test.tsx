@@ -12,6 +12,7 @@ import type { PlatformWorkspace } from './panel'
 // ============================================================================
 
 const activateMutate = vi.hoisted(() => vi.fn())
+const usageSummaryData = vi.hoisted(() => ({ current: null as unknown }))
 
 afterEach(() => {
   cleanup()
@@ -35,6 +36,7 @@ vi.mock('./hooks', () => ({
   useSetAccountOverride: () => mutationStub(),
   useSetSubscriptionPlan: () => mutationStub(),
   useActivateTeacher: () => mutationStub(activateMutate),
+  useUsageSummary: () => queryStub(usageSummaryData.current),
 }))
 
 function workspace(partial: Partial<PlatformWorkspace>): PlatformWorkspace {
@@ -78,6 +80,47 @@ describe('WorkspaceManager — بوابات الأفعال حسب حالة ال�
       />,
     )
     expect(screen.getByRole('button', { name: 'تمديد التجربة' })).toBeTruthy()
+  })
+})
+
+describe('WorkspaceManager — كتلة استخدام مساحة العمل (0062/0094)', () => {
+  const SUMMARY = {
+    teacherId: 't-1',
+    periodMonth: '2026-11-01',
+    students: { limit: 50, used: 42, remaining: 8, atLimit: false },
+    messagesMonth: { limit: 500, used: 500, remaining: 0, atLimit: true },
+    storageMb: { limit: null, used: 120, remaining: null, atLimit: false },
+    teamMembers: { limit: 1, used: 1, remaining: 0, atLimit: true },
+    aiMessagesMonth: { limit: 100, used: 3, remaining: 97, atLimit: false },
+  }
+
+  it('بيانات متاحة: العدّادات مقابل الحدود + شارة بلوغ الحد + أشرطة للمحدود فقط', () => {
+    usageSummaryData.current = SUMMARY
+    try {
+      render(<WorkspaceManager workspace={workspace({})} />)
+      expect(screen.getByText('استخدام مساحة العمل')).toBeTruthy()
+      // الطلاب: مستخدم/حد + المتبقي
+      expect(screen.getByText(/٤٢ \/ ٥٠/)).toBeTruthy()
+      expect(screen.getByText(/المتبقي: ٨/)).toBeTruthy()
+      // الرسائل عند الحد: الشارة ظاهرة
+      expect(screen.getByText(/٥٠٠ \/ ٥٠٠/)).toBeTruthy()
+      expect(screen.getAllByText(/بلغ الحد/).length).toBeGreaterThanOrEqual(1)
+      // التخزين بلا حد: «بلا حد» وبلا شريط — الأشرطة للمفاتيح الأربعة المحدودة فقط
+      expect(screen.getByText(/١٢٠ \/ بلا حد/)).toBeTruthy()
+      expect(screen.getAllByRole('progressbar')).toHaveLength(4)
+    } finally {
+      usageSummaryData.current = null
+    }
+  })
+
+  it('الملخص غائب (المهاجرة غير مطبّقة): حالة «قريباً» المصممة بلا خطأ خام', () => {
+    usageSummaryData.current = null
+    render(<WorkspaceManager workspace={workspace({})} />)
+    expect(screen.getByText('استخدام مساحة العمل')).toBeTruthy()
+    // تلميح «قريباً» يظهر لكتلة الاستخدام (ولكتلة الاستحقاقات بنفس الغياب)
+    expect(
+      screen.getAllByText(/لسه مش مفعّل على المنصة/).length,
+    ).toBeGreaterThanOrEqual(2)
   })
 })
 
