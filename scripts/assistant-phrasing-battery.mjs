@@ -118,6 +118,48 @@ const CASES = [
   // --- مركّبة (compound) ---
   ['مين غاب كتير ومين عليه متأخرات؟', 'compound:absence_summary+unpaid_students'],
   ['مين عليه ديون ومين تغيب كتير؟', 'compound:unpaid_students+absence_summary'],
+  // --- ملخص اليوم (daily_brief — الجيل التالي) ---
+  ['ملخص اليوم', 'daily_brief'],
+  ['ملخص يومي', 'daily_brief'],
+  ['ايه عندي النهارده؟', 'daily_brief'],
+  ['عندي ايه النهارده؟', 'daily_brief'],
+  ['وريني ملخص اليوم', 'daily_brief'],
+  ['ملخص النهارده', 'daily_brief'],
+  // --- تقرير مجموعة مركّب (group_report — الجيل التالي) ---
+  ['تقرير مجموعة السبت', 'group_report'],
+  ['عايز تقرير مجموعة السبت', 'group_report'],
+  ['تقرير شامل لمجموعة السبت', 'group_report'],
+  ['اديني تقرير مجموعة السبت الشهر ده', 'group_report'],
+  // --- مهام متسلسلة بتأكيد واحد مجمّع (batch — الجيل التالي) ---
+  ['ولّد حصص مجموعة السبت الشهر الجاي وضيف طالب كريم سامي في مجموعة السبت', 'batch:generate_sessions+add_student'],
+  ['ضيف طالب كريم سامي في مجموعة السبت وولّد حصص مجموعة السبت الشهر الجاي', 'batch:add_student+generate_sessions'],
+]
+
+// حالات مقارنة مجموعتين: [الرسالة، المجموعتان المتوقعتان] — بمجموعتين
+const COMPARE_CASES = [
+  ['قارن بين مجموعة السبت ومجموعة الاثنين', ['g-sat', 'g-mon']],
+  ['قارن بين مجموعة السبت ومجموعة الاثنين في الواجب', ['g-sat', 'g-mon']],
+  ['ايه الفرق بين مجموعة السبت ومجموعة الاثنين في الحضور؟', ['g-sat', 'g-mon']],
+  ['مقارنة مجموعة السبت ومجموعة الاثنين', ['g-sat', 'g-mon']],
+]
+
+// حالات استخراج إضافة طالب وحارس التخمين الصامت (عيب حي 2026-12-04):
+// الاسم يقف عند محدّد المجموعة بأي إملاء (مجموعة/مجموعه)، ومجموعة
+// وحيدة باسم مختلف عن المسمّاة صراحة = توضيح لا تنفيذ صامت عليها
+const OTHER_GROUP = [{ id: 'g-ar', name: 'عربي أولى ثانوي' }]
+const STUDENT_CASES = [
+  { message: 'أضف طالب كريم سامي في مجموعة السبت', groups: oneGroup, expect: 'add', name: 'كريم سامي', group: GROUP },
+  { message: 'أضف طالب كريم سامي في مجموعه السبت', groups: oneGroup, expect: 'add', name: 'كريم سامي', group: GROUP },
+  { message: 'أضف طالب كريم سامي في مجموعة السبت', groups: OTHER_GROUP, expect: 'clarify' },
+  { message: 'واجب مجموعة السبت', groups: OTHER_GROUP, expect: 'clarify' },
+]
+
+// حالات إحالة لمجموعة أخرى: [طلب سابق, الرسالة, الأداة, معرّف المجموعة]
+const REFERENCE_CASES = [
+  { prevUser: 'واجب مجموعة السبت', message: 'ومجموعة الاثنين؟', expect: 'homework_summary', group: 'g-mon' },
+  { prevUser: 'حصص مجموعة السبت الشهر ده', message: 'ومجموعة الاثنين؟', expect: 'sessions_overview', group: 'g-mon' },
+  { prevUser: 'واجب مجموعة السبت', message: 'والتانية؟', expect: 'homework_summary', group: 'g-mon' },
+  { prevUser: 'واجب مجموعة الاثنين', message: 'ومجموعة السبت؟', expect: 'homework_summary', group: 'g-sat' },
 ]
 
 // حالات سياقية: [سياق (رسائل مستخدم سابقة), الرسالة, التوقع, مجموعات]
@@ -143,6 +185,50 @@ const CONTEXT_CASES = [
     expect: 'collection_summary',
     groups: oneGroup,
   },
+  // تصحيح ذاتي: الشهر المقصود غير شهر الطلب السابق
+  {
+    prevUser: 'حصّلت كام الشهر ده؟',
+    prevAssistant: 'تحصيل الشهر الحالي',
+    message: 'لا قصدي الشهر اللي فات',
+    expect: 'collection_summary',
+    groups: oneGroup,
+  },
+  // تصحيح ذاتي: المجموعة المقصودة غير مجموعة الطلب السابق
+  {
+    prevUser: 'واجب مجموعة السبت',
+    prevAssistant: 'واجب آخر حصة',
+    message: 'لا قصدي مجموعة الاثنين',
+    expect: 'homework_summary',
+    groups: twoGroups,
+  },
+  // تصحيح ذاتي: نية مختلفة كلياً عن الطلب السابق
+  {
+    prevUser: 'مين غاب كتير؟',
+    prevAssistant: 'الغياب المتكرر',
+    message: 'لا قصدي مين عليه متأخرات',
+    expect: 'unpaid_students',
+    groups: oneGroup,
+  },
+  // تصحيح شهر التوليد بعد سؤال المخطط عن الشهر
+  {
+    prevUser: 'ولّد حصص مجموعة السبت',
+    prevAssistant: 'لأي شهر أولّد الحصص؟',
+    message: 'لا قصدي الشهر الجاي',
+    expect: 'generate_sessions',
+    groups: oneGroup,
+  },
+  // متابعة متباعدة: سؤال شهر يعود لطلب التحصيل رغم سؤال متأخرات بينهما
+  {
+    history: [
+      { role: 'user', text: 'حصّلت كام الشهر ده؟' },
+      { role: 'assistant', text: 'تحصيل الشهر الحالي' },
+      { role: 'user', text: 'مين عليه متأخرات؟' },
+      { role: 'assistant', text: 'المتأخرات الحالية' },
+    ],
+    message: 'والشهر اللي فات؟',
+    expect: 'collection_summary',
+    groups: oneGroup,
+  },
 ]
 
 function judge(step, expect) {
@@ -151,6 +237,12 @@ function judge(step, expect) {
   }
   if (expect === 'help') {
     return step.type === 'answer' && (step.options ?? []).some((o) => o.id === 'unpaid_students')
+  }
+  if (expect.startsWith('batch:')) {
+    const tools = expect.slice('batch:'.length).split('+').sort()
+    if (step.type !== 'action' || step.tool !== 'batch_actions') return false
+    const subs = (step.payload?.steps ?? []).map((s) => s.tool).sort()
+    return JSON.stringify(subs) === JSON.stringify(tools)
   }
   if (expect.startsWith('compound:')) {
     const [a, b] = expect.slice('compound:'.length).split('+')
@@ -187,16 +279,53 @@ for (const [message, expect] of CASES) {
 }
 for (const c of CONTEXT_CASES) {
   const d = new DeterministicPlanner({ loadGroups: async () => c.groups, now: () => NOW })
-  const history = [
+  const history = c.history ?? [
     { role: 'user', text: c.prevUser },
     { role: 'assistant', text: c.prevAssistant },
   ]
   const step = await d.plan({ message: c.message, teacherId: TEACHER, history })
   if (judge(step, c.expect)) pass++
-  else misses.push(`  ✗ [سياق] «${c.message}» بعد «${c.prevUser}» → توقّع ${c.expect}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
+  else misses.push(`  ✗ [سياق] «${c.message}» بعد «${c.prevUser ?? 'محادثة'}» → توقّع ${c.expect}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
+}
+{
+  const d = new DeterministicPlanner({ loadGroups: async () => twoGroups, now: () => NOW })
+  for (const [message, groups] of COMPARE_CASES) {
+    const step = await d.plan({ message, teacherId: TEACHER, history: [] })
+    const ok =
+      step.type === 'read' &&
+      step.tool === 'compare_groups' &&
+      JSON.stringify([step.args.group_id_a, step.args.group_id_b].sort()) ===
+        JSON.stringify([...groups].sort())
+    if (ok) pass++
+    else misses.push(`  ✗ [مقارنة] «${message}» → توقّع compare_groups ${groups}, فعلي ${JSON.stringify(step).slice(0, 120)}`)
+  }
+  for (const c of REFERENCE_CASES) {
+    const history = [
+      { role: 'user', text: c.prevUser },
+      { role: 'assistant', text: 'نتيجة الطلب السابق' },
+    ]
+    const step = await d.plan({ message: c.message, teacherId: TEACHER, history })
+    const ok = step.type === 'read' && step.tool === c.expect && step.args.group_id === c.group
+    if (ok) pass++
+    else misses.push(`  ✗ [إحالة] «${c.message}» بعد «${c.prevUser}» → توقّع ${c.expect} لمجموعة ${c.group}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
+  }
+}
+for (const c of STUDENT_CASES) {
+  const d = new DeterministicPlanner({ loadGroups: async () => c.groups, now: () => NOW })
+  const step = await d.plan({ message: c.message, teacherId: TEACHER, history: [] })
+  const ok =
+    c.expect === 'add'
+      ? step.type === 'action' &&
+        step.tool === 'add_student' &&
+        step.payload.name === c.name &&
+        step.payload.group_id === c.group
+      : step.type === 'answer'
+  if (ok) pass++
+  else misses.push(`  ✗ [طالب] «${c.message}» → توقّع ${c.expect}${c.name ? ` «${c.name}»` : ''}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
 }
 
-const total = CASES.length + CONTEXT_CASES.length
+const total =
+  CASES.length + CONTEXT_CASES.length + COMPARE_CASES.length + REFERENCE_CASES.length + STUDENT_CASES.length
 console.log(`\nنتيجة البطارية: ${pass}/${total} = ${((pass / total) * 100).toFixed(1)}%`)
 if (misses.length > 0) {
   console.log('الإخفاقات:')

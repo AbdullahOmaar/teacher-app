@@ -45,8 +45,10 @@ import {
   computeHomeworkSummary,
   computeUnpaid,
   deterministicCapabilitiesText,
+  batchStepsOf,
   deterministicCapabilityOptions,
   deterministicFallbackText,
+  followUpOptionsFor,
   extractAddedStudentName,
   handleAssistantChat,
   hashPayload,
@@ -748,9 +750,9 @@ console.log('PLATFORM KEY + PERMISSION MATRIX (T22):')
   // buildPermissionMatrix: مشتقة من سجل الأدوات نفسه — لا قوائم مكررة
   const matrix = buildPermissionMatrix()
   check('matrix derives reads/direct/confirm from the tool registry',
-    matrix.reads.length === 5 && matrix.direct.length === 5 && matrix.confirm.length === 3
+    matrix.reads.length === 8 && matrix.direct.length === 8 && matrix.confirm.length === 4
       && matrix.reads.every((e) => e.tool && e.description)
-      && matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions',
+      && matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions,batch_actions',
     JSON.stringify(matrix))
 
   const { world, deps } = makeWorld()
@@ -761,7 +763,7 @@ console.log('PLATFORM KEY + PERMISSION MATRIX (T22):')
   const permBody = await perm.json()
   check('permissions action works while disabled → 200 + full matrix',
     perm.status === 200 && permBody.status === 'ok'
-      && permBody.matrix.reads.length === 5 && permBody.matrix.confirm.length === 3,
+      && permBody.matrix.reads.length === 8 && permBody.matrix.confirm.length === 4,
     JSON.stringify(permBody).slice(0, 300))
 
   // status: مفتاح المنصة وحده → key_source platform
@@ -1526,6 +1528,169 @@ console.log('REPLY SHORTENING (item 6e):')
     !!auditRun && JSON.stringify(auditRun.result) === JSON.stringify(body.result)
       && !('answer_text' in (auditRun.result ?? {})),
     JSON.stringify(auditRun?.result ?? null).slice(0, 200))
+}
+
+// --- الجيل التالي: قراءات مركّبة + إجراء مجمّع + اقتراحات متابعة ------------
+console.log('NEXT-GEN — COMPOSITE READS, BATCH ACTIONS, FOLLOW-UPS:')
+{
+  const { world, deps } = makeWorld()
+  const GROUP2 = '55555555-5555-4555-8555-555555555555'
+  world.groups.push({ id: GROUP2, name: 'مجموعة الاثنين' })
+  world.sessions.push(
+    { id: 'sess-mon', group_id: GROUP2, session_date: '2026-11-24', start_time: '18:00', kind: 'regular', status: 'held' },
+    { id: 'sess-today', group_id: GROUP, session_date: '2026-11-25', start_time: '16:00', kind: 'regular', status: 'scheduled' },
+  )
+  world.homeworkRows.push(
+    { session_id: 'sess-mon', student_id: 's1', status: 'p', homework_done: true, starred: false },
+    { session_id: 'sess-mon', student_id: 's2', status: 'p', homework_done: true, starred: false },
+    { session_id: 'sess-today', student_id: 's1', status: 'p', homework_done: true, starred: false },
+    { session_id: 'sess-today', student_id: 's4', status: 'p', homework_done: false, starred: false },
+  )
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW,
+  })
+  const DET_ON = { ASSISTANT_ENABLED: 'true', ASSISTANT_PLANNER: 'deterministic' }
+  const send = (token, message) =>
+    handleAssistantChat(
+      req(token, { action: 'message', teacher_id: TEACHER, message }),
+      DET_ON, deps, det, quiet)
+
+  // ملخص اليوم: حصص النهاردة + تحصيل + إجمالي متأخرات في قراءة واحدة
+  // (fetchPayments الوهمية ترجع كل الصفوف كاختبارات التحصيل القائمة)
+  const brief = await send('owner-token', 'ملخص اليوم')
+  const briefBody = await brief.json()
+  check('next-gen: «ملخص اليوم» → daily_brief with today sessions and totals',
+    brief.status === 200 && briefBody.tool === 'daily_brief'
+      && briefBody.result.date === '2026-11-25'
+      && briefBody.result.sessions_count === 1
+      && briefBody.result.sessions[0].group_name === 'مجموعة السبت'
+      && briefBody.result.collection.total === 300
+      && briefBody.result.unpaid.count === 2
+      && briefBody.result.unpaid.total_balance === 1050
+      && typeof briefBody.answer_text === 'string'
+      && briefBody.answer_text.startsWith('ملخص اليوم'),
+    JSON.stringify(briefBody).slice(0, 300))
+  check('next-gen: read responses carry follow-up options (التالي المحتمل)',
+    Array.isArray(briefBody.options)
+      && briefBody.options.some((o) => o.id === 'unpaid_students')
+      && briefBody.options.some((o) => o.id === 'absence_summary')
+      && followUpOptionsFor('unpaid_students').some((o) => o.id === 'daily_brief')
+      && followUpOptionsFor('no_such_tool').length === 0,
+    JSON.stringify(briefBody.options ?? null))
+
+  // تقرير مجموعة مركّب: حصص الشهر + واجب آخر حصة + متأخرات المجموعة
+  const report = await send('owner-token', 'تقرير مجموعة السبت')
+  const reportBody = await report.json()
+  check('next-gen: «تقرير مجموعة السبت» → group_report composing sessions+homework+unpaid',
+    report.status === 200 && reportBody.tool === 'group_report'
+      && reportBody.result.group_name === 'مجموعة السبت'
+      && reportBody.result.sessions_count === 3
+      && reportBody.result.homework.attended === 2
+      && reportBody.result.homework.submitted === 1
+      && reportBody.result.unpaid.count === 2
+      && reportBody.result.unpaid.total_balance === 1050
+      && typeof reportBody.answer_text === 'string'
+      && reportBody.answer_text.startsWith('تقرير مجموعة السبت'),
+    JSON.stringify(reportBody).slice(0, 300))
+
+  // مقارنة مجموعتين جنباً لجنب مع حكم الأعلى في تسليم الواجب
+  const cmp = await send('owner-token', 'قارن بين مجموعة السبت ومجموعة الاثنين')
+  const cmpBody = await cmp.json()
+  check('next-gen: compare → per-group standing and a verdict line',
+    cmp.status === 200 && cmpBody.tool === 'compare_groups'
+      && cmpBody.result.groups.length === 2
+      && cmpBody.result.groups[0].sessions_count === 3
+      && cmpBody.result.groups[1].sessions_count === 1
+      && cmpBody.result.groups[1].homework.rate === 100
+      && typeof cmpBody.answer_text === 'string'
+      && cmpBody.answer_text.includes('الأعلى في تسليم الواجب: مجموعة الاثنين'),
+    JSON.stringify(cmpBody).slice(0, 300))
+
+  // بوابات التقاطع: عضو الحضور فقط لا يلمس أي قراءة مركّبة
+  for (const [label, message] of [
+    ['daily_brief', 'ملخص اليوم'],
+    ['group_report', 'تقرير مجموعة السبت'],
+    ['compare_groups', 'قارن بين مجموعة السبت ومجموعة الاثنين'],
+  ]) {
+    const denied = await send('member-token', message)
+    check(`next-gen: member without the full permission intersection → 403 (${label})`,
+      denied.status === 403, `status=${denied.status}`)
+  }
+
+  // إجراء مجمّع: اقتراح واحد بهاش واحد ينفّذ خطوتين بعد التأكيد فقط
+  check('next-gen: batchStepsOf rejects nested batches and single-step payloads',
+    batchStepsOf({ steps: [{ tool: 'batch_actions', payload: {} }, { tool: 'add_student', payload: {} }] }) === null
+      && batchStepsOf({ steps: [{ tool: 'add_student', payload: {} }] }) === null
+      && batchStepsOf({ steps: [{ tool: 'add_student', payload: {} }, { tool: 'generate_sessions', payload: {} }] }) !== null)
+  const studentsBefore = world.insertedStudents.length
+  const monthsBefore = world.generatedMonths.size
+  const batchMsg = await send(
+    'owner-token',
+    'ولّد حصص مجموعة السبت الشهر الجاي وضيف طالب كريم سامي في مجموعة السبت')
+  const batchBody = await batchMsg.json()
+  check('next-gen: compound actions → ONE batch proposal, zero writes before confirm',
+    batchMsg.status === 200 && batchBody.status === 'proposed'
+      && batchBody.tool === 'batch_actions'
+      && Array.isArray(batchBody.preview?.steps) && batchBody.preview.steps.length === 2
+      && batchBody.preview.steps.map((s) => s.tool).sort().join(',')
+        === 'add_student,generate_sessions'
+      && world.insertedStudents.length === studentsBefore
+      && world.generatedMonths.size === monthsBefore,
+    JSON.stringify(batchBody).slice(0, 300))
+  const wrongHash = await handleAssistantChat(
+    req('owner-token', {
+      action: 'confirm', teacher_id: TEACHER,
+      run_id: batchBody.run_id, payload_hash: 'deadbeef',
+    }),
+    DET_ON, deps, det, quiet)
+  check('next-gen: batch confirm with a wrong hash → 409 and still zero writes',
+    wrongHash.status === 409
+      && world.insertedStudents.length === studentsBefore
+      && world.generatedMonths.size === monthsBefore,
+    `status=${wrongHash.status}`)
+  const confirmed = await handleAssistantChat(
+    req('owner-token', {
+      action: 'confirm', teacher_id: TEACHER,
+      run_id: batchBody.run_id, payload_hash: batchBody.payload_hash,
+    }),
+    DET_ON, deps, det, quiet)
+  const confBody = await confirmed.json()
+  check('next-gen: batch confirm executes both steps once, in one run',
+    confirmed.status === 200 && confBody.status === 'executed'
+      && Array.isArray(confBody.result?.steps) && confBody.result.steps.length === 2
+      && world.insertedStudents.length === studentsBefore + 1
+      && world.insertedStudents[world.insertedStudents.length - 1].name === 'كريم سامي'
+      && world.generatedMonths.has(`${GROUP}:2026-12`),
+    JSON.stringify(confBody).slice(0, 300))
+  const memberBatch = await send(
+    'member-token',
+    'ولّد حصص مجموعة السبت الشهر الجاي وضيف طالب كريم سامي في مجموعة السبت')
+  check('next-gen: member missing a sub-step permission → batch refused 403, zero writes',
+    memberBatch.status === 403
+      && world.insertedStudents.length === studentsBefore + 1,
+    `status=${memberBatch.status}`)
+
+  // عيب حي (اختبار المالك 2026-12-04): استخراج اسم الطالب يقف عند
+  // محدّد المجموعة بأي إملاء، ومجموعة وحيدة باسم مختلف عن المسمّاة
+  // صراحة لا تُخمَّن صامتاً — توضيح بدل التنفيذ عليها
+  check('defect: student name stops at the group marker in both spellings (مجموعة/مجموعه)',
+    extractAddedStudentName('أضف طالب كريم سامي في مجموعة السبت') === 'كريم سامي'
+      && extractAddedStudentName('أضف طالب كريم سامي في مجموعه السبت') === 'كريم سامي',
+    extractAddedStudentName('أضف طالب كريم سامي في مجموعه السبت'))
+  const detOther = new DeterministicPlanner({
+    loadGroups: async () => [{ id: 'g-ar', name: 'عربي أولى ثانوي' }],
+    now: () => NOW,
+  })
+  const misAdd = await detOther.plan({
+    message: 'أضف طالب كريم سامي في مجموعة السبت', teacherId: TEACHER, history: [],
+  })
+  const misHw = await detOther.plan({
+    message: 'واجب مجموعة السبت', teacherId: TEACHER, history: [],
+  })
+  check('defect: an explicitly named group that does not match the only group → clarification, never a silent guess',
+    misAdd.type === 'answer' && misHw.type === 'answer',
+    JSON.stringify({ misAdd, misHw }).slice(0, 200))
 }
 
 console.log(failures === 0 ? '\nALL SIMULATION CHECKS PASSED' : `\n${failures} SIMULATION CHECK(S) FAILED`)
