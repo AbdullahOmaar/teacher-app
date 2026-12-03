@@ -508,3 +508,103 @@ describe('AssistantPage — guided steps flow (2026-11-30)', () => {
     expect(api.sendAssistantMessage).not.toHaveBeenCalled()
   })
 })
+
+// ============================================================================
+// الردود التفاعلية (تصحيح المالك 2026-12-03): خيارات الرد أزرار تحت
+// أحدث رد نصي — ضغط زر نشط يرسل رسالته في نفس مسار المحادثة، والقدرة
+// غير الجاهزة زر معطّل بشارة «قريبًا» (حالة مصممة — لا جملة عجز).
+// ============================================================================
+
+describe('AssistantPage — interactive reply options (owner 2026-12-03)', () => {
+  beforeEach(() => {
+    api.fetchAssistantStatus.mockResolvedValue(READY_STATUS)
+    api.sendAssistantMessage.mockReset()
+  })
+
+  const GRID_REPLY = {
+    kind: 'answered',
+    runId: 'r-grid',
+    tool: 'assistant_answer',
+    result: { text: 'اختار إجراء من الأزرار دي أو اكتب طلبه زي أمثلتها' },
+    options: [
+      {
+        id: 'unpaid_students',
+        label: 'المتأخرات والمستحقات',
+        message: 'مين عليه متأخرات؟',
+        disabled: false,
+        soon: false,
+      },
+      {
+        id: 'soon_reminders',
+        label: 'إرسال التذكيرات',
+        message: null,
+        disabled: true,
+        soon: true,
+      },
+    ],
+  }
+
+  async function sendGrid() {
+    api.sendAssistantMessage.mockResolvedValueOnce(GRID_REPLY)
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+    fireEvent.change(input, { target: { value: 'مساعدة' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    return screen.findByTestId('reply-options')
+  }
+
+  it('an answered reply renders its options as pill buttons under the bubble', async () => {
+    const options = await sendGrid()
+
+    const active = screen.getByRole('button', { name: /المتأخرات والمستحقات/ })
+    expect(active.className).toContain('rounded-full')
+    expect((active as HTMLButtonElement).disabled).toBe(false)
+    expect(options.contains(active)).toBe(true)
+
+    // القدرة غير الجاهزة: زر معطّل بشارة «قريبًا» — لا نص عجز في أي مكان
+    const soon = screen.getByRole('button', { name: /إرسال التذكيرات/ })
+    expect((soon as HTMLButtonElement).disabled).toBe(true)
+    expect(soon.textContent).toContain('قريبًا')
+    expect(document.body.textContent).not.toMatch(/مقدرش|مبيعرفش|مش فاهم/)
+  })
+
+  it('tapping an active option sends its message through the same send flow', async () => {
+    await sendGrid()
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'answered',
+      runId: 'r-2',
+      tool: 'unpaid_students',
+      result: { students: [], count: 0, total_balance: 0 },
+      options: [],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /المتأخرات والمستحقات/ }))
+
+    expect(await screen.findByText('مين عليه متأخرات؟')).toBeInTheDocument()
+    expect(api.sendAssistantMessage).toHaveBeenCalledTimes(2)
+    expect(api.sendAssistantMessage).toHaveBeenLastCalledWith(
+      't-1',
+      'مين عليه متأخرات؟',
+      expect.anything(),
+    )
+    // أزرار الرد القديم بتختفي مع وصول الرد الجديد (الأحدث بس بيحمل خيارات)
+    expect(screen.queryByTestId('reply-options')).not.toBeInTheDocument()
+  })
+
+  it('a reply without options renders as plain text — no option row', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'answered',
+      runId: 'r-plain',
+      tool: 'assistant_answer',
+      result: { text: 'رد بلا أزرار' },
+      options: [],
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+    fireEvent.change(input, { target: { value: 'سؤال' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText('رد بلا أزرار')).toBeInTheDocument()
+    expect(screen.queryByTestId('reply-options')).not.toBeInTheDocument()
+  })
+})
