@@ -8,6 +8,7 @@ import { formatMoney } from '../../lib/format'
 import type { DailyClosingRow } from '../../types/database'
 import { diffState, DIFF_TEXT_CLS, type DaySummary } from './cashboxApi'
 import { useUpsertDailyClosing } from './cashboxHooks'
+import { AMOUNT_ERROR_KEY, amountError, parseAmount } from './amountValidation'
 import { t } from '../../i18n'
 
 function DiffPreviewRow({
@@ -81,11 +82,20 @@ export function ClosingFormSheet({
 
   const upsert = useUpsertDailyClosing(teacherId)
 
-  const cashVal = countedCash.trim() === '' ? null : parseFloat(countedCash)
-  const elecVal = countedElectronic.trim() === '' ? null : parseFloat(countedElectronic)
-  const cashOk = cashVal != null && Number.isFinite(cashVal) && cashVal >= 0
-  const elecOk = elecVal != null && Number.isFinite(elecVal) && elecVal >= 0
+  // MR-D86: المعدود بيعدّي على مدقق المبلغ المشترك بوضع «الصفر مسموح»
+  // — كل حالة غير صالحة ليها سبب مصمم ظاهر، والمبلغ الضخم بيقف عند سقف
+  // المخطط بدل ما يوصل القاعدة ويرجع «خطأ غير متوقع».
+  const cashErr = amountError(countedCash, { allowZero: true })
+  const elecErr = amountError(countedElectronic, { allowZero: true })
+  const cashVal = parseAmount(countedCash)
+  const elecVal = parseAmount(countedElectronic)
+  const cashOk = cashErr === null
+  const elecOk = elecErr === null
   const valid = cashOk && elecOk
+  const liveErr =
+    (countedCash.trim() !== '' ? cashErr : null) ??
+    (countedElectronic.trim() !== '' ? elecErr : null)
+  const shownError = error ?? (liveErr ? t(AMOUNT_ERROR_KEY[liveErr]) : null)
   const totalDiff =
     valid && cashVal != null && elecVal != null
       ? cashVal + elecVal - (summary.cash + summary.electronic)
@@ -103,7 +113,7 @@ export function ClosingFormSheet({
             full
             type="submit"
             form="closing-form"
-            disabled={upsert.isPending || !valid}
+            disabled={upsert.isPending}
           >
             <Save size={18} />
             {upsert.isPending ? t('money.closingSaving') : isEdit ? t('money.closingSaveEdit') : t('money.closingSave')}
@@ -118,7 +128,11 @@ export function ClosingFormSheet({
         id="closing-form"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!valid || cashVal == null || elecVal == null) return
+          if (!valid || cashVal == null || elecVal == null) {
+            const firstErr = cashErr ?? elecErr
+            if (firstErr) setError(t(AMOUNT_ERROR_KEY[firstErr]))
+            return
+          }
           setError(null)
           upsert.mutate(
             {
@@ -202,7 +216,7 @@ export function ClosingFormSheet({
             {t('money.closingEditNote')}
           </p>
         )}
-        {error && <FormError message={error} />}
+        {shownError && <FormError message={shownError} />}
       </form>
     </Sheet>
   )
