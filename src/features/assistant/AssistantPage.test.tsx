@@ -247,6 +247,48 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     expect(screen.getByTestId('assistant-composer').className).toContain('sticky')
   })
 
+  it('while the reply is pending the waiting bubble is the Doffy loader, and the reply replaces it', async () => {
+    let resolveSend!: (value: {
+      kind: string
+      runId: string
+      tool: string
+      result: { text: string }
+    }) => void
+    api.sendAssistantMessage.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSend = resolve
+        }),
+    )
+    renderPage()
+    await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.click(screen.getByRole('button', { name: /المتأخرات/ }))
+
+    // أثناء الانتظار: لودنج دُفّي نفسه (MascotLoader — عنصر img باسم
+    // الماسكوت) + نص «جارٍ الشغل…» في فقاعة الحالة — لا مؤشر عام
+    expect(
+      await screen.findByRole('img', { name: 'دُفّي — ماسكوت تطبيق المدرس' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'جارٍ الشغل…' })).toBeInTheDocument()
+    expect(screen.getByText('جارٍ الشغل…')).toBeInTheDocument()
+
+    resolveSend({
+      kind: 'answered',
+      runId: 'r-doffy',
+      tool: 'assistant_answer',
+      result: { text: 'رد المساعد' },
+    })
+
+    // الرد وصل: الفقاعة النصية تحل محل لودنج الانتظار نهائياً
+    expect(await screen.findByText('رد المساعد')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('img', { name: 'دُفّي — ماسكوت تطبيق المدرس' }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
   it('typing + Enter sends through the same pinned composer and pins the view', async () => {
     api.sendAssistantMessage.mockResolvedValue({
       kind: 'answered',
