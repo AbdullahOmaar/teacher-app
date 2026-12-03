@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { YouTubeEmbed } from './YouTubeEmbed'
 
 // بديل حجب التضمين (عيب مالك 2026-12-03): فيديو ممنوع من التضمين
@@ -65,5 +65,68 @@ describe('YouTubeEmbed — التضمين وبديل الحجب', () => {
 
     expect(container.querySelector('iframe')).not.toBeNull()
     expect(screen.queryByRole('link', { name: /شاهد على يوتيوب/ })).toBeNull()
+  })
+})
+
+describe('YouTubeEmbed — مؤقّت الجاهزية (حجب صامت بلا أي حدث)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  function play(container: HTMLElement) {
+    fireEvent.click(screen.getByRole('button', { name: 'تشغيل: درس' }))
+    const frame = container.querySelector('iframe')
+    expect(frame).not.toBeNull()
+    return frame
+  }
+
+  it('صمت كامل من المشغّل: انقضاء المؤقّت يبدّل للغلاف + زر المشاهدة', () => {
+    const { container } = render(<YouTubeEmbed url={VIDEO_URL} title="درس" />)
+    play(container)
+
+    // لا onError ولا onReady أبدًا — وثيقة خطأ «المحتوى محظور»
+    act(() => vi.advanceTimersByTime(5000))
+
+    expect(container.querySelector('iframe')).toBeNull()
+    const watch = screen.getByRole('link', { name: /شاهد على يوتيوب/ })
+    expect(watch).toHaveAttribute('href', VIDEO_URL)
+  })
+
+  it('onReady في وقته: المؤقّت يتفكّ والمشغّل يفضل شغّالًا', () => {
+    const { container } = render(<YouTubeEmbed url={VIDEO_URL} title="درس" />)
+    const frame = play(container)
+
+    emitPlayerMessage(JSON.stringify({ event: 'onReady', id: frame?.id }))
+    act(() => vi.advanceTimersByTime(30000))
+
+    expect(container.querySelector('iframe')).not.toBeNull()
+    expect(screen.queryByRole('link', { name: /شاهد على يوتيوب/ })).toBeNull()
+  })
+
+  it('onReady متأخر بعد التبديل لا يُحيي الـiframe', () => {
+    const { container } = render(<YouTubeEmbed url={VIDEO_URL} title="درس" />)
+    const frame = play(container)
+
+    act(() => vi.advanceTimersByTime(5000))
+    expect(container.querySelector('iframe')).toBeNull()
+
+    emitPlayerMessage(JSON.stringify({ event: 'onReady', id: frame?.id }))
+
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: /شاهد على يوتيوب/ }),
+    ).toHaveAttribute('href', VIDEO_URL)
+  })
+
+  it('حدث من مشغّل آخر (id مختلف) لا يفكّ المؤقّت', () => {
+    const { container } = render(<YouTubeEmbed url={VIDEO_URL} title="درس" />)
+    play(container)
+
+    emitPlayerMessage(JSON.stringify({ event: 'onReady', id: 'مشغل-آخر' }))
+    act(() => vi.advanceTimersByTime(5000))
+
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: /شاهد على يوتيوب/ }),
+    ).toHaveAttribute('href', VIDEO_URL)
   })
 })
