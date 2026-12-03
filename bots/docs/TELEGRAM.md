@@ -4,12 +4,15 @@
 
 **Parity mode (current, recommended)** — `MISTER_TELEGRAM_IDENTITY=1`:
 the Mister bot has FULL parity with WhatsApp. Any chat may start it, but
-an unverified chat gets nothing: the bot asks the teacher to share his
+an unverified chat gets nothing: the bot asks the user to share their
 contact card (reply-keyboard `request_contact` button), accepts it only
 when `contact.user_id` equals the sender's Telegram id, and matches the
-number against the teacher directory. After verification, reads AND writes
-(add student / add group, behind a confirmation tap) unlock — see
-INTERACTIVE.md. A number typed as text never verifies on Telegram.
+number against the person directory (teacher directory as fallback).
+After verification, the person lands on their role's menu — teacher,
+student or guardian (multi-role persons pick by tap; see docs/ROLES.md) —
+and for the teacher role reads AND writes (add student / add group,
+behind a confirmation tap) unlock — see INTERACTIVE.md. A number typed
+as text never verifies on Telegram.
 Demo data + demo directory in this form; the chat allow-list
 (`MISTER_ALLOWED_CHAT_IDS`) becomes optional defense-in-depth.
 

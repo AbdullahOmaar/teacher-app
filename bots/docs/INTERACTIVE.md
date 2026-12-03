@@ -31,6 +31,16 @@ adapter hard-enforces the same limits again at send time. Designing to the
 lowest common denominator (3 / 10) is what lets one flow run unchanged on
 both channels.
 
+## Roles — teacher, student, guardian (owner, 2026-12-03)
+
+The bot serves **every role** behind the same phone-identity gate: a
+number resolves to a person and their roles (`mister/roles.ts`); a
+multi-role person picks a role by tap before anything role-scoped shows.
+The teacher runs the guide below; students and guardians run the read-only
+audience guide (`mister/audience.ts`), scoped to their own record / their
+own children only — guardian isolation is re-validated before every read
+and test-enforced. Full role map and capability lists: **docs/ROLES.md**.
+
 ## The rule (owner, 2026-12-03)
 
 Free text is ONLY for names (and a phone number being dictated on WhatsApp,

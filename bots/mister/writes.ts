@@ -1,4 +1,4 @@
-import { DemoMisterData, type MisterData, type Student, type Group, type Invoice, type Attendance } from './data.ts';
+import { DemoMisterData, type MisterData, type Student, type Group, type Invoice, type Attendance, type Grade, type Homework, type Submission } from './data.ts';
 
 /**
  * Write capability for the Mister bot — DEMO DATA ONLY.
@@ -23,18 +23,27 @@ export class WritableDemoMisterData implements MisterData, MisterWrites {
   private g: Group[];
   private i: Invoice[];
   private a: Attendance[];
+  private gr: Grade[];
+  private hw: Homework[];
+  private sub: Submission[];
 
   constructor(base: MisterData = new DemoMisterData()) {
     this.s = [...base.students()];
     this.g = [...base.groups()];
     this.i = [...base.invoices()];
     this.a = [...base.attendance()];
+    this.gr = [...base.grades()];
+    this.hw = [...base.homework()];
+    this.sub = [...base.submissions()];
   }
 
   students() { return this.s; }
   groups() { return this.g; }
   invoices() { return this.i; }
   attendance() { return this.a; }
+  grades() { return this.gr; }
+  homework() { return this.hw; }
+  submissions() { return this.sub; }
 
   addStudent(input: { name: string; groupId: string; phone?: string }): Student {
     const name = input.name.trim();

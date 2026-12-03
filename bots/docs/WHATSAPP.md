@@ -3,6 +3,12 @@
 > The Telegram channel now has FULL parity with this one (same identity
 > gate, same guide, same write flows) — see TELEGRAM.md and
 > INTERACTIVE.md. This document covers the WhatsApp side only.
+>
+> The bot now serves **every role** (teacher, student, guardian) through
+> the multi-role person directory (`mister/roles.ts`, injected as
+> `persons` in `whatsapp/run.ts`); the teacher directory below remains the
+> fallback for teacher-only resolution. See **docs/ROLES.md** for the role
+> map, per-role capabilities and the guardian isolation rule.
 
 ## What is built (demo data only)
 
