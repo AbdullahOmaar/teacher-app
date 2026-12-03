@@ -105,6 +105,13 @@ export const platformAdmin = {
   limitMaxTeamMembers: 'حد أعضاء الفريق',
   limitMaxAiMessagesMonth: 'حد رسائل الذكاء شهرياً',
 
+  // استخدام مساحة العمل (0062/0094 — قراءة الأدمن بنفس عقد usage_summary)
+  usageTitle: 'استخدام مساحة العمل',
+  usagePeriodLabel: 'شهر العدّ',
+  usageRemainingLabel: 'المتبقي',
+  usageAtLimit: 'بلغ الحد',
+  usageEmpty: 'لا استهلاك مسجلاً في شهر العدّ الحالي.',
+
   // قوالب الأدوار الجاهزة (0063 — التطبيق من اللوحة)
   templatesTitle: 'قوالب الأدوار الجاهزة',
   templatesEmpty: 'لا قوالب بعد — أنشئ أول قالب من هنا.',
