@@ -102,25 +102,36 @@ describe('parseYouTubeUrl — الرفض الآمن', () => {
 })
 
 describe('youTubeEmbedUrl', () => {
-  it('فيديو → embed على نطاق nocookie', () => {
+  it('فيديو → embed على نطاق youtube.com الرئيسي مع enablejsapi (قناة كشف الحجب)', () => {
     expect(youTubeEmbedUrl({ kind: 'video', videoId: VID })).toBe(
-      `https://www.youtube-nocookie.com/embed/${VID}?rel=0`,
+      `https://www.youtube.com/embed/${VID}?rel=0&enablejsapi=1`,
     )
   })
 
   it('قائمة → videoseries', () => {
     expect(youTubeEmbedUrl({ kind: 'playlist', playlistId: LIST })).toBe(
-      `https://www.youtube-nocookie.com/embed/videoseries?list=${LIST}`,
+      `https://www.youtube.com/embed/videoseries?list=${LIST}&enablejsapi=1`,
     )
   })
 
   it('تشغيل تلقائي عند التفعيل بالضغط (واجهة Facade)', () => {
     expect(youTubeEmbedUrl({ kind: 'video', videoId: VID }, { autoplay: true })).toBe(
-      `https://www.youtube-nocookie.com/embed/${VID}?rel=0&autoplay=1`,
+      `https://www.youtube.com/embed/${VID}?rel=0&enablejsapi=1&autoplay=1`,
     )
     expect(
       youTubeEmbedUrl({ kind: 'playlist', playlistId: LIST }, { autoplay: true }),
-    ).toBe(`https://www.youtube-nocookie.com/embed/videoseries?list=${LIST}&autoplay=1`)
+    ).toBe(`https://www.youtube.com/embed/videoseries?list=${LIST}&enablejsapi=1&autoplay=1`)
+  })
+
+  it('الأصل يُلحق مثبّتاً لما يتوفّر (تقييد أوامر المشغّل على أصل الصفحة)', () => {
+    expect(
+      youTubeEmbedUrl(
+        { kind: 'video', videoId: VID },
+        { origin: 'https://mister-demo.pages.dev' },
+      ),
+    ).toBe(
+      `https://www.youtube.com/embed/${VID}?rel=0&enablejsapi=1&origin=https%3A%2F%2Fmister-demo.pages.dev`,
+    )
   })
 })
 

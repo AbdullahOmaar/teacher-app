@@ -90,6 +90,7 @@ export const profile = {
   contentUrlLabel: "External link",
   ytPlay: 'Play: {title}',
   ytPlaylist: 'YouTube playlist',
+  ytWatchOnYouTube: 'Watch on YouTube',
   contentPdfLabel: 'PDF book',
   openBookPdf: 'Open the book (PDF)',
   pdfPreview: 'Quick preview',

@@ -67,16 +67,27 @@ export function parseYouTubeUrl(raw: string | null | undefined): YouTubeRef | nu
   return null
 }
 
-/** رابط التضمين الرسمي (نطاق nocookie) لمرجع يوتيوب مفهوم */
+/** رابط التضمين الرسمي لمرجع يوتيوب مفهوم.
+ *
+ * نطاق التضمين هو www.youtube.com نفسه (لا youtube-nocookie):
+ * النطاق البديل كان مصدر حجبٍ يمكن تجنّبه — فيديوهات بتتضمّن
+ * عادي على النطاق الرئيسي وبتقابل رسالة «المحتوى محظور» على
+ * nocookie (عيب مالك 2026-12-03). و`enablejsapi=1` بيفتح قناة
+ * رسائل المشغّل (نفس نقل الـIFrame API) عشان الواجهة تسمع خطأ
+ * الحجب (onError ‏101/150) وتبدّل لبديل المشاهدة بدل ما تعرض
+ * رسالة الحجب الخام. و`origin` بيقيّد قبول المشغّل للأوامر على
+ * أصل الصفحة الجارية. */
 export function youTubeEmbedUrl(
   ref: YouTubeRef,
-  opts?: { autoplay?: boolean },
+  opts?: { autoplay?: boolean; origin?: string },
 ): string {
   const base =
     ref.kind === 'video'
-      ? `https://www.youtube-nocookie.com/embed/${ref.videoId}?rel=0`
-      : `https://www.youtube-nocookie.com/embed/videoseries?list=${ref.playlistId}`
-  return opts?.autoplay ? `${base}&autoplay=1` : base
+      ? `https://www.youtube.com/embed/${ref.videoId}?rel=0&enablejsapi=1`
+      : `https://www.youtube.com/embed/videoseries?list=${ref.playlistId}&enablejsapi=1`
+  let out = base
+  if (opts?.origin) out += `&origin=${encodeURIComponent(opts.origin)}`
+  return opts?.autoplay ? `${out}&autoplay=1` : out
 }
 
 /**

@@ -95,6 +95,7 @@ export const profile = {
   contentUrlLabel: 'الرابط الخارجي',
   ytPlay: 'تشغيل: {title}',
   ytPlaylist: 'قائمة تشغيل يوتيوب',
+  ytWatchOnYouTube: 'شاهد على يوتيوب',
   contentPdfLabel: 'كتاب PDF',
   openBookPdf: 'افتح الكتاب (PDF)',
   pdfPreview: 'معاينة سريعة',
