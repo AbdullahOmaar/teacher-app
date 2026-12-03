@@ -107,7 +107,7 @@ Future<void> bootstrap(AppFlavor flavor) async {
           ? SupabaseClientErrorReporter(
               SupabaseServiceImpl(Supabase.instance.client),
               routeResolver: () =>
-                  appRouter.routeInformationProvider.value.uri.path,
+                  liveAppRouter?.routeInformationProvider.value.uri.path,
             )
           : null;
   _installGlobalErrorHandlers(reporter);
