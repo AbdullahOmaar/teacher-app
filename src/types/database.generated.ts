@@ -1574,6 +1574,76 @@ export type Database = {
         }
         Relationships: []
       }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0119 (قسم واتساب المنصة)
+      platform_whatsapp_centre_settings: {
+        Row: {
+          teacher_id: string
+          channel_enabled: boolean
+          monthly_cap: number | null
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          teacher_id: string
+          channel_enabled?: boolean
+          monthly_cap?: number | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          teacher_id?: string
+          channel_enabled?: boolean
+          monthly_cap?: number | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_whatsapp_centre_settings_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: true
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0119 (قسم واتساب المنصة)
+      platform_whatsapp_settings: {
+        Row: {
+          id: number
+          display_number: string | null
+          phone_number_id: string | null
+          waba_id: string | null
+          channel_enabled: boolean
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          display_number?: string | null
+          phone_number_id?: string | null
+          waba_id?: string | null
+          channel_enabled?: boolean
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          display_number?: string | null
+          phone_number_id?: string | null
+          waba_id?: string | null
+          channel_enabled?: boolean
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       portal_accounts: {
         Row: {
           id: string
@@ -4071,6 +4141,30 @@ export type Database = {
         }
       platform_workspaces: {
           Args: Record<PropertyKey, never>
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0119 (قسم واتساب المنصة)
+      platform_whatsapp_overview: {
+          Args: Record<PropertyKey, never>
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0119 (قسم واتساب المنصة)
+      platform_whatsapp_set_centre: {
+          Args: {
+            p_teacher_id: string
+            p_channel_enabled: boolean
+            p_monthly_cap: number | null
+          }
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0119 (قسم واتساب المنصة)
+      platform_whatsapp_set_number: {
+          Args: {
+            p_display_number: string | null
+            p_phone_number_id: string | null
+            p_waba_id: string | null
+            p_channel_enabled: boolean
+          }
           Returns: Json
         }
       portal_account_apply_password: {

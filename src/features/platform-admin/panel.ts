@@ -118,6 +118,8 @@ export const AUDIT_ACTIONS = [
   'registration_open_changed',
   'admin_granted',
   'admin_revoked',
+  'whatsapp_number_changed',
+  'whatsapp_centre_settings_changed',
 ] as const
 
 /** حالة قسم في اللوحة — قرار نقي قابل للاختبار بلا تصيير */
@@ -142,15 +144,17 @@ export function panelSectionState(input: {
 }
 
 /**
- * حالة قسم إعدادات واتساب المنصة: لا رقم منصة مسجّلاً بعد (لا مصدر
- * بيانات له أصلاً — الرقم قرار مالك ق4 والعدّادات مع الخطوة 5/T24)
- * فالحالة «قريباً» دائماً في هذه الخطوة. القرار نقي حتى تُبنى
- * القناة لاحقاً فوقه بلا تغيير في الواجهة.
+ * حالة قسم واتساب المنصة (0119): قرار panelSectionState العام نفسه —
+ * «قريباً» فقط عندما تكون دوال القسم غائبة (0119 لم تُطبَّق بعد)،
+ * لا لأن الرقم غير مسجّل: غياب الرقم حالة مصممة داخل القسم الجاهز
+ * (بطاقة «لا يوجد رقم مسجل بعد» + نموذج التسجيل)، لا قسم نائم.
  */
 export function whatsappSectionState(input: {
-  platformNumberRegistered: boolean
+  pending: boolean
+  failed: boolean
+  missing: boolean
 }): PanelSectionState {
-  return input.platformNumberRegistered ? 'ready' : 'coming-soon'
+  return panelSectionState(input)
 }
 
 /** قيمة عددية آمنة من حمولة jsonb غير موثوقة الشكل: رقم صحيح ≥ 0 أو 0 */

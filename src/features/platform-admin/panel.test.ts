@@ -135,14 +135,20 @@ describe('panelSectionState — «قريباً» تسبق الخطأ', () => {
   })
 })
 
-describe('whatsappSectionState — لا رقم منصة = قريباً دائماً', () => {
-  it('بلا رقم مسجّل: قريباً؛ برقم: جاهز', () => {
-    expect(whatsappSectionState({ platformNumberRegistered: false })).toBe(
-      'coming-soon',
-    )
-    expect(whatsappSectionState({ platformNumberRegistered: true })).toBe(
-      'ready',
-    )
+describe('whatsappSectionState — قرار حالة القسم العام (0119)', () => {
+  it('غياب دوال 0119 فقط هو «قريباً» — غياب الرقم حالة داخل القسم', () => {
+    expect(
+      whatsappSectionState({ pending: true, failed: false, missing: true }),
+    ).toBe('loading')
+    expect(
+      whatsappSectionState({ pending: false, failed: false, missing: true }),
+    ).toBe('coming-soon')
+    expect(
+      whatsappSectionState({ pending: false, failed: true, missing: false }),
+    ).toBe('error')
+    expect(
+      whatsappSectionState({ pending: false, failed: false, missing: false }),
+    ).toBe('ready')
   })
 })
 
