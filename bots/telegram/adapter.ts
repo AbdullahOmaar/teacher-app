@@ -55,6 +55,13 @@ export interface AdapterOptions {
   onCallback?: CallbackHandler;
   /** Handles shared contact cards (identity step). Without it, contact messages are ignored. */
   onContact?: ContactHandler;
+  /**
+   * Handles /start instead of the static startText. Bots that keep session
+   * state use it to reset per-session state (e.g. the Mister identity gate
+   * clears its verification attempts/lock) — without it, a locked session
+   * could never recover, because /start never reached the bot.
+   */
+  onStart?: Handler;
   /** If set, only these chat ids get answers; others get a fixed refusal. */
   allowedChatIds?: number[];
   startText: string;
@@ -174,7 +181,10 @@ export class TelegramAdapter {
       if (allow && !allow.includes(chatId)) { await this.send(chatId, this.o.deniedText ?? 'غير مصرح لك باستخدام هذا البوت.'); return; }
       const text = m.text.trim();
       if (!text) return;
-      if (/^\/start(@\w+)?(\s|$)/.test(text)) { await this.send(chatId, this.o.startText); return; }
+      if (/^\/start(@\w+)?(\s|$)/.test(text)) {
+        if (this.o.onStart) { await this.sendReply(chatId, await this.o.onStart(chatId, text)); return; }
+        await this.send(chatId, this.o.startText); return;
+      }
       if (/^\/help(@\w+)?(\s|$)/.test(text)) { await this.send(chatId, this.o.helpText); return; }
       if (text.length > MAX_INPUT) { await this.send(chatId, 'الرسالة طويلة قوي. اكتب سؤالك باختصار.'); return; }
       await this.sendReply(chatId, await this.o.handler(chatId, text));
