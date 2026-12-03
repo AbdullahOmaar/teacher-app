@@ -7354,6 +7354,107 @@ def main():
             check("0111 the public page RPC never returns token fields",
                   "token_plain" not in str(b) and "token_hash" not in str(b),
                   f"got {s} {str(b)[:160]}")
+            # استرجاع فعلي + عزل + حلّ عام (بند المالك 27 — تأكيد المالك
+            # 2026-12-03 بعد معاينة حية رأى فيها روابط قديمة بلا نص):
+            # إنشاء بكتابة تحمل الخام (نفس كتابة العميل الوحيدة) ثم:
+            # المالك يقرأ الخام راجعاً، ومدرّس آخر لا يراه، والرابط
+            # المنشأ يحلّ على الصفحة العامة، والرابط القديم
+            # (token_plain = null) يفضل يحلّ — فالبصمة وحدها هي
+            # الاعتماد العام دايماً والخام طبقة عرض للمالك فقط.
+            # اشتراك other يُرفع لـpro داخل المقطع فقط (بوابة إنشاء
+            # 0112 ترفض المقفول) ويُرجع في finally، وصف الرابط
+            # الأصلي — إن وُجد — يُحفظ ويُرجع كما كان.
+            raw0111 = "authz-0111-retrieval-token"
+            hash0111 = hashlib.sha256(raw0111.encode()).hexdigest()
+            saved_sub0111 = sql(ref, "select plan_slug, status, "
+                                     "trial_ends_at from subscriptions "
+                                     f"where teacher_id = "
+                                     f"'{other_teacher_id}'")
+            saved_link0111 = sql(ref, "select token_hash, token_plain, "
+                                      "enabled from enrolment_links "
+                                      f"where teacher_id = "
+                                      f"'{other_teacher_id}'")
+            try:
+                sql(ref, "insert into subscriptions (teacher_id, "
+                         "plan_slug, status, trial_ends_at) values "
+                         f"('{other_teacher_id}', 'pro', 'active', NULL) "
+                         "on conflict (teacher_id) do update set "
+                         "plan_slug = 'pro', status = 'active', "
+                         "trial_ends_at = NULL")
+                sql(ref, "delete from enrolment_links where "
+                         f"teacher_id = '{other_teacher_id}'")
+                s, b = rest(url, anon, "POST", "/rest/v1/enrolment_links",
+                            jwt=other_jwt,
+                            body={"teacher_id": other_teacher_id,
+                                  "token_hash": hash0111,
+                                  "token_plain": raw0111,
+                                  "enabled": True})
+                check("0111 creation stores token_plain alongside the "
+                      "hash",
+                      s in (200, 201) and isinstance(b, list)
+                      and len(b) == 1
+                      and b[0].get("token_plain") == raw0111,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/enrolment_links?select=token_plain"
+                            f"&teacher_id=eq.{other_teacher_id}",
+                            jwt=other_jwt)
+                check("0111 the owner reads back the stored token_plain",
+                      s == 200 and isinstance(b, list) and len(b) == 1
+                      and b[0].get("token_plain") == raw0111,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/enrolment_links?select=token_plain"
+                            f"&teacher_id=eq.{other_teacher_id}",
+                            jwt=demo_jwt)
+                check("0111 another teacher cannot read the stored "
+                      "plain",
+                      s == 200 and b == [],
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/enrolment_page_by_token",
+                            body={"p_token": raw0111})
+                check("0111 a stored link resolves on the public page",
+                      s == 200 and isinstance(b, dict) and "brand" in b
+                      and "token_plain" not in str(b)
+                      and "token_hash" not in str(b),
+                      f"got {s} {str(b)[:160]}")
+                sql(ref, "update enrolment_links set token_plain = null "
+                         f"where teacher_id = '{other_teacher_id}'")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/enrolment_page_by_token",
+                            body={"p_token": raw0111})
+                check("0111 a legacy link (no stored plain) still "
+                      "resolves publicly",
+                      s == 200 and isinstance(b, dict) and "brand" in b,
+                      f"got {s} {str(b)[:160]}")
+            finally:
+                sql(ref, "delete from enrolment_links where "
+                         f"teacher_id = '{other_teacher_id}'")
+                if saved_link0111:
+                    r0 = saved_link0111[0]
+                    tp0 = ("NULL" if r0.get("token_plain") is None
+                           else f"'{r0['token_plain']}'")
+                    sql(ref, "insert into enrolment_links (teacher_id, "
+                             "token_hash, token_plain, enabled) values "
+                             f"('{other_teacher_id}', "
+                             f"'{r0['token_hash']}', {tp0}, "
+                             f"{bool(r0['enabled'])})")
+                if saved_sub0111:
+                    r0 = saved_sub0111[0]
+                    te0 = ("NULL" if not r0.get("trial_ends_at")
+                           else f"'{r0['trial_ends_at']}'")
+                    sql(ref, "insert into subscriptions (teacher_id, "
+                             "plan_slug, status, trial_ends_at) values "
+                             f"('{other_teacher_id}', "
+                             f"'{r0['plan_slug']}', '{r0['status']}', "
+                             f"{te0}) on conflict (teacher_id) do update "
+                             f"set plan_slug = '{r0['plan_slug']}', "
+                             f"status = '{r0['status']}', "
+                             f"trial_ends_at = {te0}")
+                else:
+                    sql(ref, "delete from subscriptions where "
+                             f"teacher_id = '{other_teacher_id}'")
 
         # ---------- ACCOUNT BY PHONE (0109 — بند مالك 2026-12-01) ----------
         # إضافة العضو للفريق بقت بثلاث طرق: بريد/يوزرنيم (0104)/

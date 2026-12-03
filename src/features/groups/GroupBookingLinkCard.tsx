@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Copy, Link2, MessageCircle } from 'lucide-react'
+import { Check, Copy, Link2, MessageCircle, Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
@@ -77,8 +77,9 @@ export function GroupBookingLinkCard({
           <p className="text-muted text-[13.5px]">{t('enrol.groupLinkNoLink')}</p>
           <Link
             to="/settings/booking-link"
-            className="inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-[48px] text-[15px] font-semibold bg-primary text-white hover:opacity-90"
+            className="mt-3 inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-[48px] text-[15px] font-semibold bg-primary text-white hover:opacity-90"
           >
+            <Settings2 size={18} />
             {t('enrol.groupLinkOpenSettings')}
           </Link>
         </>
@@ -89,8 +90,9 @@ export function GroupBookingLinkCard({
           </p>
           <Link
             to="/settings/booking-link"
-            className="inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-[44px] text-[14px] font-semibold bg-soft text-primary hover:opacity-90"
+            className="mt-3 inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-[44px] text-[14px] font-semibold bg-soft text-primary hover:opacity-90"
           >
+            <Settings2 size={17} />
             {t('enrol.groupLinkOpenSettings')}
           </Link>
         </>
