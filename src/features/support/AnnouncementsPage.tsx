@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Megaphone, Wrench, Info } from 'lucide-react'
 import { t } from '../../i18n'
 import { Card } from '../../components/ui/Card'
@@ -12,7 +13,11 @@ import {
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { invalidatePrefixes } from '../../lib/invalidate'
 import { useQueryClient } from '@tanstack/react-query'
-import { announcementKindLabel, type AnnouncementKind } from './api'
+import {
+  announcementKindLabel,
+  markAnnouncementsRead,
+  type AnnouncementKind,
+} from './api'
 import { SUPPORT, useMyAnnouncements } from './hooks'
 import { FeatureIntro } from '../newFeatures/FeatureIntro'
 import { formatDateLabel } from '../schedule/api'
@@ -32,6 +37,15 @@ export function AnnouncementsPage() {
   const teacher = useCurrentTeacher()
   const qc = useQueryClient()
   const listQ = useMyAnnouncements(teacher.status === 'ready')
+
+  // إقرار القراءة (0118): كل إعلان معروض يُقرّ باسم حساب المدرس —
+  // best-effort ومتحمّل غياب المهاجرة كلياً (انظر markAnnouncementRead)،
+  // ويُعاد الطلب عند تغيّر قائمة المعروض فقط.
+  const shownIds = (listQ.data ?? []).map((a) => a.id).join(',')
+  useEffect(() => {
+    if (shownIds === '') return
+    void markAnnouncementsRead(shownIds.split(','))
+  }, [shownIds])
 
   if (teacher.status === 'loading') return <LoadingState />
   if (teacher.status === 'signed-out') return <SignInRequired />

@@ -30,6 +30,7 @@ import {
   useAdminTickets,
   useAdminTicketThread,
   useAllowlist,
+  useAnnouncementStats,
   useAnnouncementsAdmin,
   useAuditLog,
   useCreateRoleTemplate,
@@ -1222,6 +1223,8 @@ export function AuditLogSection() {
 
 function AnnouncementsSection() {
   const listQ = useAnnouncementsAdmin(true)
+  // عدّادات القراءة (0118) — غيابها قبل التطبيق يخفي سطر العدّاد وحده
+  const statsQ = useAnnouncementStats(true)
   const publishM = usePublishAnnouncement()
   const deleteM = useDeleteAnnouncement()
   const [title, setTitle] = useState('')
@@ -1295,6 +1298,14 @@ function AnnouncementsSection() {
                   {t('platformAdmin.announcementPublishedAt')}:{' '}
                   {new Date(a.publishedAt).toLocaleDateString('ar-EG')}
                 </div>
+                {statsQ.data ? (
+                  <div className="text-muted text-[12.5px]">
+                    {t('platformAdmin.announcementReads', {
+                      reads: statsQ.data.readsByAnnouncement[a.id] ?? 0,
+                      total: statsQ.data.totalTeachers,
+                    })}
+                  </div>
+                ) : null}
                 <Button
                   size="sm"
                   variant="ghost"

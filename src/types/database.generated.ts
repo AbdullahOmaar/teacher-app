@@ -3861,6 +3861,12 @@ export type Database = {
           }
           Returns: string
         }
+      mark_announcement_read: {
+          Args: {
+            p_announcement_id: string
+          }
+          Returns: boolean
+        }
       member_has_permission: {
           Args: {
             p_teacher_id: string
@@ -3952,6 +3958,10 @@ export type Database = {
             p_scheduled_at?: string | null
           }
           Returns: string
+        }
+      platform_announcement_stats: {
+          Args: Record<PropertyKey, never>
+          Returns: Json
         }
       platform_announcements_for_me: {
           Args: Record<PropertyKey, never>

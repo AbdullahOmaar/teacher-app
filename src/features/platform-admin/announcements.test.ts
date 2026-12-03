@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   parseAdminTickets,
   parseAnnouncement,
+  parseAnnouncementStats,
   parseAnnouncements,
 } from './announcements'
 
@@ -31,6 +32,37 @@ describe('parseAnnouncement — صف إعلان آمن', () => {
       'general',
     )
     expect(parseAnnouncements(null)).toEqual([])
+  })
+})
+
+describe('parseAnnouncementStats — عدّادات قراءة الإعلانات (0118)', () => {
+  it('يحوّل الحمولة الصالحة: إجمالي + قراءات بمفتاح id الإعلان', () => {
+    const stats = parseAnnouncementStats({
+      total_teachers: 12,
+      announcements: [
+        { announcement_id: 'a1', reads_count: 5 },
+        { announcement_id: 'a2', reads_count: 0 },
+      ],
+    })
+    expect(stats.totalTeachers).toBe(12)
+    expect(stats.readsByAnnouncement).toEqual({ a1: 5, a2: 0 })
+  })
+
+  it('حمولة غائبة/مشوّهة تسقط لعدّادات فارغة آمنة', () => {
+    expect(parseAnnouncementStats(null)).toEqual({
+      totalTeachers: 0,
+      readsByAnnouncement: {},
+    })
+    const stats = parseAnnouncementStats({
+      total_teachers: 'many',
+      announcements: [
+        { announcement_id: '', reads_count: 3 },
+        { announcement_id: 'a3', reads_count: -2 },
+        'garbage',
+      ],
+    })
+    expect(stats.totalTeachers).toBe(0)
+    expect(stats.readsByAnnouncement).toEqual({ a3: 0 })
   })
 })
 

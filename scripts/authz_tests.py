@@ -3978,6 +3978,128 @@ def main():
                       and int(left[0]["tk"]) == 0
                       and int(left[0]["pa"]) == 0, f"got {left}")
 
+        # ---------- ANNOUNCEMENT READS (0118 — إقرار قراءة الإعلانات) ----------
+        # ⚠️ المهاجرة 0118 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
+        # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند
+        # بوابة تجميد فيز 2 + QA فقط. القسم يفحص وجود الجدول أولاً: إن
+        # غاب يطبع تخطياً موثقاً (لا فشل — الغياب هو الحالة المتوقعة حتى
+        # البوابة)، وبعد التطبيق يشتغل كاملاً تلقائياً في نفس التشغيلة.
+        # الغرض: الإقرار على مستوى الحساب لا المستخدم — المدرس يُقرّ
+        # لحساباته هو فقط (الدالة بلا معامل حساب أصلاً فلا إقرار نيابةً
+        # عن الغير)، والتكرار لا يضيف صفوفاً، والإدراج المباشر باسم
+        # حساب آخر ترفضه RLS، وعدّادات القراءة للأدمن وحده.
+        # كل ما يُنشأ هنا يُحذف في finally (حذف الإعلان يكفي — الإقرارات
+        # تذهب cascade)؛ باقة الديمو نفسها لا تتغير إطلاقاً.
+        print("ANNOUNCEMENT READS (0118):")
+        ar_probe = sql(ref, "select to_regclass('public.platform_announcement_reads') as t")
+        if not ar_probe or not ar_probe[0].get("t"):
+            print("  SKIP 0118 live section — migration 0118 is written but NOT "
+                  "applied (phase-freeze rule 2026-11-25: application deferred "
+                  "to the Phase-2 freeze + QA gate — docs/PLATFORM-ADMIN-ANNOUNCEMENTS-TICKETS.md)")
+        else:
+            pw_ar_admin = secrets.token_urlsafe(18)
+            ar_admin_uid = create_user_sql(
+                ref, "authz-ar-admin@teacher-app.test", pw_ar_admin)
+            ar_ann_id = None
+            try:
+                ar_admin_jwt, _ = sign_in(
+                    url, anon, "authz-ar-admin@teacher-app.test", pw_ar_admin)
+                sql(ref, "insert into platform_admins (user_id, note) values "
+                         f"('{ar_admin_uid}', 'authz announcement-reads fixture')")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_announcement_publish",
+                            jwt=ar_admin_jwt,
+                            body={"p_title": "authz reads announcement",
+                                  "p_body": "authz fixture body",
+                                  "p_kind": "general"})
+                ar_ann_id = b if isinstance(b, str) and b else None
+                check("admin publishes the reads-fixture announcement",
+                      s == 200 and ar_ann_id, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/mark_announcement_read",
+                            jwt=demo_jwt,
+                            body={"p_announcement_id": ar_ann_id})
+                check("a teacher acknowledges reading the announcement",
+                      s == 200 and b is True, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/mark_announcement_read",
+                            jwt=demo_jwt,
+                            body={"p_announcement_id": ar_ann_id})
+                rows = sql(ref, "select count(*) as c "
+                                "from platform_announcement_reads "
+                                f"where announcement_id = '{ar_ann_id}' "
+                                f"and teacher_id = '{demo_teacher}'")
+                check("re-acknowledging is idempotent (still one row)",
+                      s == 200 and rows and int(rows[0]["c"]) == 1,
+                      f"got {s} rows={rows}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/mark_announcement_read",
+                            jwt=other_jwt,
+                            body={"p_announcement_id": ar_ann_id})
+                rows = sql(ref, "select teacher_id, count(*) as c "
+                                "from platform_announcement_reads "
+                                f"where announcement_id = '{ar_ann_id}' "
+                                "group by teacher_id")
+                by_teacher = {r["teacher_id"]: int(r["c"]) for r in rows}
+                check("another teacher's ack lands on HIS workspace only "
+                      "(cannot ack as teacher A)",
+                      s == 200 and by_teacher.get(demo_teacher) == 1
+                      and by_teacher.get(other_teacher_id) == 1
+                      and len(by_teacher) == 2,
+                      f"got {s} by_teacher={by_teacher}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/platform_announcement_reads",
+                            jwt=other_jwt,
+                            body={"announcement_id": ar_ann_id,
+                                  "teacher_id": demo_teacher,
+                                  "user_id": other_uid})
+                check("a direct insert acking as another teacher is refused",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/platform_announcement_reads"
+                            f"?select=teacher_id&announcement_id=eq.{ar_ann_id}",
+                            jwt=other_jwt)
+                check("a teacher reads only his own ack rows directly",
+                      s == 200 and isinstance(b, list) and len(b) == 1
+                      and b[0].get("teacher_id") == other_teacher_id,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_announcement_stats",
+                            jwt=demo_jwt, body={})
+                check("a teacher cannot read announcement read-stats",
+                      s >= 400, f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/platform_announcement_stats",
+                            jwt=ar_admin_jwt, body={})
+                stat_row = None
+                if isinstance(b, dict) and isinstance(b.get("announcements"), list):
+                    stat_row = next(
+                        (x for x in b["announcements"]
+                         if isinstance(x, dict)
+                         and x.get("announcement_id") == ar_ann_id), None)
+                check("admin stats show both acks + a teacher denominator",
+                      s == 200 and stat_row is not None
+                      and int(stat_row.get("reads_count", 0)) == 2
+                      and int(b.get("total_teachers", 0)) >= 2,
+                      f"got {s} {str(b)[:200]}")
+            finally:
+                if ar_ann_id:
+                    sql(ref, "delete from platform_announcements "
+                             f"where id = '{ar_ann_id}'")
+                sql(ref, "delete from platform_audit_log "
+                         "where action = 'announcement_published' "
+                         f"and details->>'announcement_id' = '{ar_ann_id}'")
+                sql(ref, "delete from auth.users "
+                         f"where id = '{ar_admin_uid}'")
+                left = sql(ref, "select "
+                                "(select count(*) from platform_announcement_reads "
+                                f"where announcement_id = '{ar_ann_id}') as rd, "
+                                "(select count(*) from platform_admins "
+                                f"where user_id = '{ar_admin_uid}') as pa")
+                check("0118 fixtures cleaned",
+                      left and int(left[0]["rd"]) == 0
+                      and int(left[0]["pa"]) == 0, f"got {left}")
+
         # ---------- AUDIT INTEGRATION (0066 — T23 الخطوة 6) ----------
         # ⚠️ المهاجرة 0066 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
         # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند

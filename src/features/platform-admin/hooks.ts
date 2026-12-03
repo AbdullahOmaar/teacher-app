@@ -3,6 +3,7 @@ import { fetchIsPlatformAdmin, fetchPlatformOverview } from './api'
 import {
   deleteAnnouncement,
   fetchAdminTickets,
+  fetchAnnouncementStats,
   fetchAnnouncementsAdmin,
   publishAnnouncement,
   setTicketStatus,
@@ -386,6 +387,15 @@ export function useAnnouncementsAdmin(enabled: boolean) {
     queryKey: [PLATFORM_ADMIN, 'announcements'],
     enabled,
     queryFn: fetchAnnouncementsAdmin,
+  })
+}
+
+/** عدّادات قراءة الإعلانات (0118) — null حتى التطبيق فيُخفى سطر العدّاد فقط */
+export function useAnnouncementStats(enabled: boolean) {
+  return useQuery({
+    queryKey: [PLATFORM_ADMIN, 'announcement-stats'],
+    enabled,
+    queryFn: fetchAnnouncementStats,
   })
 }
 
