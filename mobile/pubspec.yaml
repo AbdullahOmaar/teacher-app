@@ -23,7 +23,6 @@ dependencies:
   # ربط drift/wasm (قرار #225): منفّذ الويب يستورد `package:sqlite3/wasm.dart`
   # مباشرةً (`WasmSqlite3` + ‏`IndexedDbFileSystem`) — اعتماد مباشر بدل عابر.
   sqlite3: ^3.9.2
-  sqlite3_flutter_libs: ^0.5.0
   connectivity_plus: ^6.0.3
   path_provider: ^2.1.2
   path: ^1.9.0
