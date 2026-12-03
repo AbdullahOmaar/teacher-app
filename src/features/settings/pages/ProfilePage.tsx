@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { GraduationCap } from 'lucide-react'
+import { PullToRefresh } from '../../../components/ui/PullToRefresh'
+import { invalidatePrefixes } from '../../../lib/invalidate'
 import { LoadingState, NoTeacherProfile } from '../../../components/ui/states'
 import { useToast } from '../../../components/ui/toast'
 import { t } from '../../../i18n'
@@ -69,6 +72,7 @@ export function ProfilePage() {
   const { teacher, managedCentre, managedCentreId, isOwnerWorkspace } = useManagedCentre()
   const toast = useToast()
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const [tab, setTab] = useState<ProfileTabId>('about')
   const [editFocus, setEditFocus] = useState<ProfileEditFocus>(null)
   const [editOpen, setEditOpen] = useState(false)
@@ -234,6 +238,16 @@ export function ProfilePage() {
   })
 
   return (
+    // السحب للتحديث (إصلاح عيب مالك 2026-12-03): مسار النجاح هنا لا
+    // يمر بقشرة SettingsSubPage أصلاً (جذر <div> مباشر) فبقي بلا
+    // آلية سحب — الإفلات يعيد جلب قراءات الصفحة نفسها (الملف
+    // والمحتوى والتقييمات، المجموعات/الطلاب، الجدول، الاستحقاق).
+    // حالة التبويب المحلية لا تُفكَّك بالإبطال فتبقى كما هي.
+    <PullToRefresh
+      onRefresh={() =>
+        invalidatePrefixes(qc, ['profile', 'sg', 'schedule', 'platform-admin', 'current-teacher'])
+      }
+    >
     <div>
       <ProfileHeader
         coverImageUrl={profile?.cover_image_url ?? null}
@@ -321,5 +335,6 @@ export function ProfilePage() {
         }
       />
     </div>
+    </PullToRefresh>
   )
 }

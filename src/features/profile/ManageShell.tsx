@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Crown, Eye, FileText, LayoutTemplate, Star } from 'lucide-react'
 import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { Card } from '../../components/ui/Card'
+import { PullToRefresh } from '../../components/ui/PullToRefresh'
+import { INVALIDATION_SETS, invalidatePrefixes } from '../../lib/invalidate'
 import {
   LoadingState,
   NoTeacherProfile,
@@ -40,6 +43,7 @@ export function ProfileManageShell({
 }) {
   const teacher = useCurrentTeacher()
   const location = useLocation()
+  const qc = useQueryClient()
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
   const entQ = useEffectiveEntitlements(teacherId, isOwner)
@@ -65,6 +69,20 @@ export function ProfileManageShell({
     : false
 
   return (
+    // السحب للتحديث (إصلاح عيب مالك 2026-12-03): قشرة شاشات إدارة
+    // الصفحة الأربع لم تكن تلفّ المحتوى بآلية السحب أصلاً — الإفلات
+    // يعيد جلب قراءات الأسطح الأربعة (كلها تحت بادئة profile) +
+    // استحقاق القشرة وهوية المدرس. قفل اتجاه الآلية يحمي تمرير
+    // شريط أقسام القشرة الأفقي كما في بقية الصفحات.
+    <PullToRefresh
+      onRefresh={() =>
+        invalidatePrefixes(qc, [
+          ...INVALIDATION_SETS.profile,
+          'platform-admin',
+          'current-teacher',
+        ])
+      }
+    >
     <div>
       <div className="flex gap-1.5 mb-4 overflow-x-auto">
         {SECTIONS.map(({ path, label, Icon }) => {
@@ -102,6 +120,7 @@ export function ProfileManageShell({
 
       {children({ teacherId, entitled })}
     </div>
+    </PullToRefresh>
   )
 }
 

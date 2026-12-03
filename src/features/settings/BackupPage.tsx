@@ -1,5 +1,8 @@
 import { useRef, useState, type ChangeEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '../../components/ui/Card'
+import { PullToRefresh } from '../../components/ui/PullToRefresh'
+import { invalidatePrefixes } from '../../lib/invalidate'
 import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Database, DatabaseBackup, Download, Upload } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -38,6 +41,7 @@ function lastExportLabel(iso: string | null | undefined): string {
  */
 export function BackupPage() {
   const teacher = useCurrentTeacher()
+  const qc = useQueryClient()
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : ''
 
@@ -108,6 +112,13 @@ export function BackupPage() {
   const countedTables = BACKUP_TABLES.filter((tok) => (counts[tok.key] ?? 0) > 0)
 
   return (
+    // السحب للتحديث (إصلاح عيب مالك 2026-12-03): الصفحة لم تكن
+    // ملفوفة بآلية السحب — الإفلات يعيد جلب إعدادات المدرس (طابع
+    // آخر تصدير) والهوية فقط؛ نص اللصق وحالة التحقق/التقرير محلية
+    // ولا يفكّكها الإبطال فتبقى كما هي.
+    <PullToRefresh
+      onRefresh={() => invalidatePrefixes(qc, ['settings', 'current-teacher'])}
+    >
     <div className="lg:grid lg:grid-cols-2 lg:gap-x-4 lg:items-start [&>*]:min-w-0">
       {/* حالة النسخ الاحتياطي */}
       <Card className="rise-in">
@@ -326,5 +337,6 @@ export function BackupPage() {
         )}
       </Card>
     </div>
+    </PullToRefresh>
   )
 }
