@@ -376,16 +376,8 @@ export async function fetchExamInfo(rawToken: string): Promise<ExamInfo> {
   }
 }
 
-/** بدء محاولة أو استئناف الجارية — الرد يحمل لقطة العرض فقط (بلا إجابات صحيحة) */
-export async function startExamAttempt(
-  rawToken: string,
-  studentCode: string,
-): Promise<ExamStartResult> {
-  const { data, error } = await db().rpc('exam_start_attempt', {
-    p_token: rawToken,
-    p_student_code: studentCode,
-  })
-  if (error) throw error
+/** تحويل حمولة بدء المحاولة — مشترك بين مساري الدخول (الكود/الحساب) */
+function mapExamStartResult(data: unknown): ExamStartResult {
   // أخطاء العمل من الدالة تأتي كـ {error} ملتزِمة (0025 — حتى تبقى
   // سجلات حد المعدل رغم فشل المحاولة): تُرمى هنا فتُترجم كأي خطأ RPC
   if (data && typeof data === 'object' && 'error' in (data as Record<string, unknown>)) {
@@ -423,6 +415,37 @@ export async function startExamAttempt(
       options: Array.isArray(q.options) ? q.options.map(String) : [],
     })),
   }
+}
+
+/** بدء محاولة أو استئناف الجارية — الرد يحمل لقطة العرض فقط (بلا إجابات صحيحة) */
+export async function startExamAttempt(
+  rawToken: string,
+  studentCode: string,
+): Promise<ExamStartResult> {
+  const { data, error } = await db().rpc('exam_start_attempt', {
+    p_token: rawToken,
+    p_student_code: studentCode,
+  })
+  if (error) throw error
+  return mapExamStartResult(data)
+}
+
+/**
+ * بدء محاولة بجلسة حساب الطالب (0121): الخادم يتحقق من الجلسة
+ * (portal_resolve_session_account) ويشترط حساب طالب عند مدرّس
+ * الامتحان نفسه، ثم يفوّض لمسار الكود بكود صاحب الجلسة — فكل
+ * فحوص الجمهور وحدوده تنطبق حرفياً والمحاولة ترتبط بملف الطالب.
+ */
+export async function startExamAttemptWithAccount(
+  rawToken: string,
+  sessionToken: string,
+): Promise<ExamStartResult> {
+  const { data, error } = await db().rpc('exam_start_attempt_account', {
+    p_token: rawToken,
+    p_session_token: sessionToken,
+  })
+  if (error) throw error
+  return mapExamStartResult(data)
 }
 
 /** تسليم المحاولة — التصحيح كله خادمي؛ الرد هو النتيجة (والمراجعة إن سُمح بها) */
@@ -533,6 +556,18 @@ export function examErrorInfo(error: unknown): { title: string; hint: string } {
     return {
       title: t('exams.apiErrTimeExpiredTitle'),
       hint: t('exams.apiErrTimeExpiredHint'),
+    }
+  }
+  if (msg.includes('portal session invalid')) {
+    return {
+      title: t('exams.apiErrSessionInvalidTitle'),
+      hint: t('exams.apiErrSessionInvalidHint'),
+    }
+  }
+  if (msg.includes('student account required')) {
+    return {
+      title: t('exams.apiErrStudentAccountTitle'),
+      hint: t('exams.apiErrStudentAccountHint'),
     }
   }
   return {

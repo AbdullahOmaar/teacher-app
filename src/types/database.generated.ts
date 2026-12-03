@@ -3836,6 +3836,14 @@ export type Database = {
           }
           Returns: Json
         }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0121 (قرار مالك 2026-12-03)
+      exam_start_attempt_account: {
+          Args: {
+            p_token: string
+            p_session_token: string
+          }
+          Returns: Json
+        }
       exam_submit_attempt: {
           Args: {
             p_token: string
