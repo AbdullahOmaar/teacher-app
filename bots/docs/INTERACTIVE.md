@@ -118,5 +118,13 @@ own/forwarded/missing-user_id cards, typed number, lockout — end-to-end
 writes on Telegram, adapter contact routing, guide paging),
 `tests/whatsapp.test.ts` (identity + end-to-end writes),
 `tests/telegram.test.ts` (legacy read-only mode, inline keyboards, denied
-chats). 129 tests total, all green; the original 107 are untouched in
-behavior.
+chats), `tests/roles.test.ts` (multi-role identity, student views,
+guardian child picking + forged-tap isolation, role switching, both
+channels in all-roles mode). 149 tests total, all green; the original 129
+are untouched in behavior.
+
+## All roles (teacher / student / guardian)
+
+The bots are not teacher-only: a verified number binds a PERSON who may
+also be a student or a guardian, each role with its own button menu and
+strictly its own data. Full map: docs/ROLES.md.

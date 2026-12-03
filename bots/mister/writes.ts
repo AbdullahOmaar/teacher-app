@@ -1,4 +1,8 @@
-import { DemoMisterData, type MisterData, type Student, type Group, type Invoice, type Attendance } from './data.ts';
+import {
+  DemoMisterData, extrasOf, type MisterData, type MisterExtras,
+  type Student, type Group, type Invoice, type Attendance,
+  type Grade, type Homework, type HomeworkSubmission,
+} from './data.ts';
 
 /**
  * Write capability for the Mister bot — DEMO DATA ONLY.
@@ -18,23 +22,33 @@ export interface MisterWrites {
  * In-memory writable copy of the fake demo dataset. Mutations never touch the
  * shared DemoMisterData arrays, and nothing survives a restart.
  */
-export class WritableDemoMisterData implements MisterData, MisterWrites {
+export class WritableDemoMisterData implements MisterData, MisterWrites, MisterExtras {
   private s: Student[];
   private g: Group[];
   private i: Invoice[];
   private a: Attendance[];
+  private gr: Grade[];
+  private hw: Homework[];
+  private sub: HomeworkSubmission[];
 
   constructor(base: MisterData = new DemoMisterData()) {
     this.s = [...base.students()];
     this.g = [...base.groups()];
     this.i = [...base.invoices()];
     this.a = [...base.attendance()];
+    const ex = extrasOf(base);
+    this.gr = ex ? [...ex.grades()] : [];
+    this.hw = ex ? [...ex.homework()] : [];
+    this.sub = ex ? [...ex.homeworkSubmissions()] : [];
   }
 
   students() { return this.s; }
   groups() { return this.g; }
   invoices() { return this.i; }
   attendance() { return this.a; }
+  grades() { return this.gr; }
+  homework() { return this.hw; }
+  homeworkSubmissions() { return this.sub; }
 
   addStudent(input: { name: string; groupId: string; phone?: string }): Student {
     const name = input.name.trim();

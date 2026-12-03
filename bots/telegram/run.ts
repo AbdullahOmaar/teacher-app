@@ -5,6 +5,7 @@ import { DemoStoreData } from '../store/data.ts';
 import { MisterGuide, type GuideSession } from '../mister/guide.ts';
 import { DemoMisterData, DEMO_TODAY, type MisterData } from '../mister/data.ts';
 import { WritableDemoMisterData, type MisterWrites } from '../mister/writes.ts';
+import { DemoPeopleDirectory, type PeopleDirectory } from '../mister/people.ts';
 import { DemoTeacherDirectory, type TeacherDirectory } from '../whatsapp/identity.ts';
 import { ImportedMisterData } from '../mister/import.ts';
 
@@ -31,12 +32,22 @@ export interface MisterBotOptions {
    * Without it the legacy allow-list read-only build is produced.
    */
   directory?: TeacherDirectory;
+  /**
+   * Multi-role people directory (all-roles mode, docs/ROLES.md). Providing
+   * it (with writes) supersedes `directory`: a verified card binds a
+   * PERSON — teacher, student or guardian — with per-role capabilities.
+   */
+  people?: PeopleDirectory;
 }
 
 export function buildMister(token: string, allowedChatIds: number[], data: MisterData, today: string, fetchImpl?: typeof fetch, opts?: MisterBotOptions) {
-  if (opts?.directory) {
+  if (opts?.directory || opts?.people) {
     if (!opts.writes) throw new Error('Mister parity mode requires a writes adapter (opts.writes)');
-    const bot = new TelegramMisterBot({ data, writes: opts.writes, today, directory: opts.directory });
+    const bot = new TelegramMisterBot({
+      data, writes: opts.writes, today,
+      directory: opts.directory ?? new DemoTeacherDirectory(),
+      ...(opts.people ? { people: opts.people } : {}),
+    });
     return new TelegramAdapter({
       token, fetchImpl,
       ...(allowedChatIds.length ? { allowedChatIds } : {}),
@@ -73,11 +84,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (e.TELEGRAM_MISTER_TOKEN) {
     const ids = (e.MISTER_ALLOWED_CHAT_IDS ?? '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n !== 0);
     if (e.MISTER_TELEGRAM_IDENTITY === '1') {
-      // Parity mode (demo data only in this form): phone identity via
-      // contact share + full read/write guide, like WhatsApp. The allow-list
-      // becomes optional defense-in-depth; the identity gate is the control.
+      // All-roles mode (demo data only in this form): phone identity via
+      // contact share; a verified number binds a person — teacher, student
+      // or guardian — like WhatsApp. The allow-list becomes optional
+      // defense-in-depth; the identity gate is the control.
       const data = new WritableDemoMisterData();
-      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: new DemoTeacherDirectory() }));
+      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: new DemoTeacherDirectory(), people: new DemoPeopleDirectory() }));
     } else {
       const data = e.MISTER_CSV_DIR ? ImportedMisterData.fromCsvDir(e.MISTER_CSV_DIR) : e.MISTER_JSON ? ImportedMisterData.fromJsonFile(e.MISTER_JSON) : new DemoMisterData();
       const today = e.MISTER_CSV_DIR || e.MISTER_JSON ? (e.MISTER_TODAY ?? new Date().toISOString().slice(0, 10)) : DEMO_TODAY;

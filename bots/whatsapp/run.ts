@@ -3,6 +3,7 @@ import { WhatsAppAdapter, parseWebhook } from './adapter.ts';
 import { WhatsAppMisterBot } from './bot.ts';
 import { WritableDemoMisterData } from '../mister/writes.ts';
 import { DEMO_TODAY } from '../mister/data.ts';
+import { DemoPeopleDirectory } from '../mister/people.ts';
 import { DemoTeacherDirectory } from './identity.ts';
 
 /**
@@ -22,6 +23,8 @@ export function buildWhatsAppBot() {
     writes: data,
     today: process.env.MISTER_TODAY ?? DEMO_TODAY,
     directory: new DemoTeacherDirectory(),
+    // All-roles mode: teachers, students and guardians by phone number.
+    people: new DemoPeopleDirectory(),
   });
 }
 
