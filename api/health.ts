@@ -22,7 +22,7 @@ type HealthResponse = {
 }
 
 // يطابق "version" في package.json — يُحدَّث مع كل إصدار (نظام الفيز/الإصدار).
-const APP_VERSION = '1.0.0'
+const APP_VERSION = '2.0.0'
 const SUPABASE_TIMEOUT_MS = 3000
 
 async function checkSupabase(): Promise<'ok' | 'unreachable' | 'not_configured'> {
