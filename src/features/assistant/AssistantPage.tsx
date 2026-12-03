@@ -19,6 +19,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { MascotLoader } from '../../components/mascot/MascotLoader'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { TextInput } from '../../components/ui/form'
@@ -345,26 +346,20 @@ function UserAvatar({ photoUrl }: { photoUrl: string | null }) {
   )
 }
 
-/** فقاعة انتظار الرد (مرجع حالات التحميل — حزمة مرجع الواجهة ٤):
- * نقاط كتابة نابضة + شريط وميض يوحي بنص يُكتب — بدل أي فراغ أو
- * سبينر عام أثناء شغل المساعد على الرد. */
+/** فقاعة انتظار الرد (طلب المالك 2026-12-03): لودنج دُفّي نفسه —
+ * MascotLoader (لوجو التحميل المتحرك بتاع التطبيق في السبلاش وكل
+ * تحميل عام) + نص «جارٍ الشغل…» القائم — بدل نقاط الكتابة وأي مؤشر
+ * عام أثناء شغل المساعد على الرد. */
 function TypingBubble() {
   return (
     <div className="self-end max-w-[92%] flex items-start gap-2">
       <div
-        className="bg-card border border-border rounded-2xl px-3 py-2"
+        className="bg-card border border-border rounded-2xl px-3 py-2 flex items-center gap-2"
         role="status"
         aria-label={t('assistant.sending')}
       >
-        <span className="flex items-center gap-1" aria-hidden="true">
-          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:0ms]" />
-          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:150ms]" />
-          <span className="w-2 h-2 rounded-full bg-muted animate-bounce [animation-delay:300ms]" />
-        </span>
-        <span
-          className="block mt-2 h-2 w-32 max-w-full rounded-full bg-soft animate-pulse"
-          aria-hidden="true"
-        />
+        <MascotLoader size={48} />
+        <span className="text-muted text-[13.5px]">{t('assistant.sending')}</span>
       </div>
       <AssistantAvatar />
     </div>
