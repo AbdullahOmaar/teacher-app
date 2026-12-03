@@ -1,5 +1,7 @@
 import { Check, Crown, Lock } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
+import { Button } from '../../components/ui/Button'
 import { LoadingState } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { FEATURE_LIST } from '../../lib/features/registry'
@@ -18,11 +20,15 @@ import {
 import { t } from '../../i18n'
 
 /**
- * بطاقة «باقتك الحالية» في الإعدادات (مهمة 19 — 0058): عرض قراءة
- * فقط لباقة مساحة العمل وحدودها وحالتها — بلا زر ترقية ولا إنفاذ
- * حدود (الخطوة 5) ولا دفع. مالك فقط.
+ * بطاقة «باقتك الحالية» في صفحة الباقة (مهمة 19 — 0058؛ إعادة صياغة
+ * بند المالك 2026-12-01 رقم 32): الباقة وحالتها أولاً، ثم استخدام
+ * المدرّس مقابل حدوده بأشرطة تقدّم، ثم المزايا، ثم طريق الترقية
+ * الواضح (عن طريق إدارة المنصة — زر للدعم). قراءة فقط: لا دفع ولا
+ * تغيير باقة من هنا. مالك فقط.
  * حتى تُطبَّق 0058 عند بوابة تجميد فيز 2 ترجع الدالة null فتُخفى
  * البطاقة بأدب — لا باقة افتراضية مخترعة ولا رسالة خطأ مزعجة.
+ * وأثناء الجلب تظهر حالة التحميل الموحّدة (دوفي) بدل غياب البطاقة
+ * ثم ظهورها فجأة (بند المالك 28 — تحميل الإعدادات الموحّد).
  */
 export function SubscriptionCard() {
   const teacher = useCurrentTeacher()
@@ -37,6 +43,13 @@ export function SubscriptionCard() {
   const usageQ = useUsageSummary(teacherId || undefined, isOwner)
 
   if (!isOwner) return null
+  if (subQ.isPending) {
+    return (
+      <Card>
+        <LoadingState label={t('settings.planCardTitle')} />
+      </Card>
+    )
+  }
   const sub = subQ.data
   if (!sub) {
     // حالة التحميل الموحدة (بند المالك 28): البطاقة كانت ترجع null
@@ -89,6 +102,12 @@ export function SubscriptionCard() {
         : sub.status === 'cancelled'
           ? t('settings.planStatusCancelled')
           : t('settings.planStatusTrial')
+
+  const trialDaysLeft = sub.trialEndsAt
+    ? Math.ceil(
+        (new Date(sub.trialEndsAt).getTime() - Date.now()) / 86_400_000,
+      )
+    : null
 
   const rows: Array<{
     label: string
@@ -143,54 +162,76 @@ export function SubscriptionCard() {
 
   return (
     <Card>
-      <div className="flex items-center gap-2 mb-1">
-        <Crown size={20} className="text-primary" />
-        <span className="type-section">{t('settings.planCardTitle')}</span>
-      </div>
-      <p className="text-muted text-[13.5px] mb-3">{t('settings.planCardIntro')}</p>
-
-      <div className="flex items-center gap-2 mb-3">
-        <span className="font-bold text-[15px]">{sub.planName}</span>
-        <span className="text-muted text-[13.5px]">({statusLabel})</span>
+      {/* ترويسة الباقة: الاسم والحالة أول ما تقع عليه العين — عنوان
+          «باقتك الحالية» نفسه في ترويسة الصفحة فلا يتكرر هنا */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <Crown size={22} className="text-primary shrink-0" />
+        <span className="font-bold text-[17px]">{sub.planName}</span>
+        <span className="text-[12px] font-semibold text-primary-d bg-soft rounded-full px-2 py-0.5">
+          {statusLabel}
+        </span>
         {sub.isPilot && (
           <span className="text-[12px] font-semibold text-primary-d bg-soft rounded-full px-2 py-0.5">
             {t('settings.planPilotBadge')}
           </span>
         )}
       </div>
-
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 mb-0">
-        {rows.map((row) => {
-          const entry = usage ? usageEntryFor(usage, row.usageKey) : null
-          return (
-            <div key={row.label} className="flex flex-col">
-              <dt className="text-muted text-[12.5px]">{row.label}</dt>
-              <dd className="text-[15px] font-semibold mb-0">
-                {entry
-                  ? formatUsage(entry, row.unit)
-                  : formatLimit(row.limit, row.unit)}
-              </dd>
-            </div>
-          )
-        })}
-      </dl>
-
-      {anyAtLimit && (
-        <p className="text-warn-text text-[13.5px] font-semibold mt-3 mb-0">
-          {t('settings.planUsageReached')}
-        </p>
-      )}
+      <p className="text-muted text-[13.5px] mt-1 mb-3">{t('settings.planCardIntro')}</p>
 
       {sub.trialEndsAt && (
-        <p className="text-muted text-[13.5px] mt-3 mb-0">
+        <p className="text-[13.5px] font-semibold mb-3">
           {t('settings.planTrialEnds')}:{' '}
           {new Date(sub.trialEndsAt).toLocaleDateString('ar-EG')}
+          {trialDaysLeft !== null && trialDaysLeft >= 0 && (
+            <span className="text-muted font-normal">
+              {' '}
+              ({t('settings.planTrialDaysLeft', { days: trialDaysLeft })})
+            </span>
+          )}
         </p>
       )}
 
       {hasOverride && (
-        <p className="text-primary text-[13.5px] font-semibold mt-3 mb-0">
+        <p className="text-primary text-[13.5px] font-semibold mb-3">
           {t('settings.planOverrideNote')}
+        </p>
+      )}
+
+      {/* الاستخدام مقابل الحدود: شريط تقدّم لكل بند له استخدام وحدّ */}
+      <div className="type-section mb-2">{t('settings.planUsageTitle')}</div>
+      <div className="flex flex-col gap-3">
+        {rows.map((row) => {
+          const entry = usage ? usageEntryFor(usage, row.usageKey) : null
+          const pct =
+            entry && entry.limit !== null && entry.limit > 0
+              ? Math.min(100, Math.round((entry.used / entry.limit) * 100))
+              : null
+          return (
+            <div key={row.label}>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-muted text-[13px]">{row.label}</span>
+                <span className="text-[14.5px] font-semibold">
+                  {entry
+                    ? formatUsage(entry, row.unit)
+                    : formatLimit(row.limit, row.unit)}
+                </span>
+              </div>
+              {pct !== null && (
+                <div className="h-1.5 rounded-full bg-soft mt-1 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${entry?.atLimit ? 'bg-warn' : 'bg-primary'}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {anyAtLimit && (
+        <p className="text-warn-text text-[13.5px] font-semibold mt-3 mb-0">
+          {t('settings.planUsageReached')}
         </p>
       )}
 
@@ -223,6 +264,20 @@ export function SubscriptionCard() {
               )
             })}
           </ul>
+        </div>
+      )}
+
+      {/* طريق الترقية: واضح ومباشر — التفعيل عند إدارة المنصة عبر
+          الدعم (لا دفع داخل التطبيق في v1)؛ أعلى باقة بلا قسم ترقية */}
+      {sub.planSlug !== 'center' && (
+        <div className="mt-5 border-t border-border pt-4">
+          <div className="type-section mb-1">{t('settings.planUpgradeTitle')}</div>
+          <p className="text-muted text-[13.5px] mb-0">
+            {t('settings.planUpgradeBody')}
+          </p>
+          <Link to="/support">
+            <Button className="mt-3">{t('settings.planUpgradeCta')}</Button>
+          </Link>
         </div>
       )}
     </Card>
