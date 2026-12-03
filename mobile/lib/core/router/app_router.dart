@@ -53,9 +53,25 @@ import 'package:mister/main.dart';
 /// شاشات القلب الحقيقية من الخط ب (F1-T3/F1-T6) داخل قشرة سفلية بلا «المزيد»؛
 /// الدخول (F1-T5) والحضور (F1-T7) صارا حقيقيين — وحارس الجلسة
 /// (SessionGuard) يوجّه غير المسجّل للدخول والمسجّل بعيدًا عنه.
-final appRouterProvider = Provider<GoRouter>(
-  (ref) => createAppRouter(ref.watch(sessionGuardProvider)),
-);
+/// النسخة الحيّة الحالية من الموجّه — يضبطها [appRouterProvider] عند
+/// إنشائه ويصفّرها عند إتلاف النسخة نفسها. جسر قراءة فقط لمُرسِل سجل
+/// الأخطاء (F3-T16): المُرسِل يُبنى في `bootstrap` قبل الشجرة فلا يملك
+/// `Ref`، ومحلّله كسول — لا يُستدعى إلا عند إبلاغ فعلي، أي بعد إقلاع
+/// التطبيق ووجود الموجّه. قبل أول إنشاء (أو بعد الإتلاف) يبقى `null`
+/// فيصل البلاغ بلا مسار، كما يسمح عقد المُرسِل أصلًا.
+GoRouter? _liveAppRouter;
+
+/// الموجّه الحيّ الحالي إن أُنشئ، وإلا `null`.
+GoRouter? get liveAppRouter => _liveAppRouter;
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final router = createAppRouter(ref.watch(sessionGuardProvider));
+  _liveAppRouter = router;
+  ref.onDispose(() {
+    if (identical(_liveAppRouter, router)) _liveAppRouter = null;
+  });
+  return router;
+});
 
 GoRouter createAppRouter(SessionGuard guard) => GoRouter(
   initialLocation: '/splash',
