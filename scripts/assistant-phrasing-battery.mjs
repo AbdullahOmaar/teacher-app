@@ -1,0 +1,204 @@
+// ============================================================================
+// بطارية صياغات المساعد الحتمي — قياس نسبة نجاح تصنيف النوايا قبل/بعد
+// ----------------------------------------------------------------------------
+// مجموعة صياغات مصرية متنوعة لكل نية (سليمة، عامية، مختصرة، فيها أخطاء
+// إملائية، بصياغات غير مباشرة) + حالات سياق/متابعة ومركّبة وسقوط مصمم.
+// النجاح = التوجيه للنية المتوقعة (type+tool)، وللمركّبة = توضيح مصمم
+// بخياري النيتين أو تنفيذ إحداهما، وللسقوط = الرد المصمم بشبكة القدرات.
+//
+// التشغيل: node scripts/assistant-phrasing-battery.mjs
+// ============================================================================
+import { DeterministicPlanner } from '../supabase/functions/assistant-chat/core.ts'
+
+const TEACHER = '33333333-3333-4333-8333-333333333333'
+const GROUP = '44444444-4444-4444-8444-444444444444'
+const NOW = Date.parse('2026-11-25T10:00:00Z')
+
+const oneGroup = [{ id: GROUP, name: 'مجموعة السبت' }]
+const twoGroups = [
+  { id: 'g-sat', name: 'مجموعة السبت' },
+  { id: 'g-mon', name: 'مجموعة الاثنين' },
+]
+
+// كل حالة: [الرسالة، التوقع] — التوقع: اسم الأداة، أو 'fallback'، أو
+// 'compound:a+b' (توضيح بالخيارين أو تنفيذ أحدهما)، أو {history, tool}
+const CASES = [
+  // --- المتأخرات (unpaid_students) ---
+  ['مين عليه متأخرات؟', 'unpaid_students'],
+  ['مين لسه مدفعش؟', 'unpaid_students'],
+  ['مين مادفعش لحد دلوقتي؟', 'unpaid_students'],
+  ['الطلاب اللي عليهم فلوس', 'unpaid_students'],
+  ['مين عليه فلوس لسه؟', 'unpaid_students'],
+  ['وريني المتأخرين في الدفع', 'unpaid_students'],
+  ['عايز اعرف مين متأخر في الدفع', 'unpaid_students'],
+  ['المديونين مين؟', 'unpaid_students'],
+  ['مين عليه مستحقات؟', 'unpaid_students'],
+  ['مين مدفعش الشهر ده؟', 'unpaid_students'],
+  ['مين عليه متاخرت؟', 'unpaid_students'],
+  ['ديون الطلاب', 'unpaid_students'],
+  // --- الغياب (absence_summary) ---
+  ['مين غاب كتير؟', 'absence_summary'],
+  ['مين بيغيب كتير؟', 'absence_summary'],
+  ['الغايبين مين؟', 'absence_summary'],
+  ['مين غايب على طول؟', 'absence_summary'],
+  ['وريني اللي بيغيبوا', 'absence_summary'],
+  ['مين انقطع عن الحضور؟', 'absence_summary'],
+  ['مين غااب كتير؟', 'absence_summary'],
+  ['مين غاب اكتر من خمس مرات؟', 'absence_summary:5'],
+  ['اللي غابوا كتير مين؟', 'absence_summary'],
+  ['مين متغيب كتير؟', 'absence_summary'],
+  ['حالات الغياب المتكرر', 'absence_summary'],
+  ['مين مبيجيش الحصص؟', 'absence_summary'],
+  // --- التحصيل (collection_summary) ---
+  ['حصّلت كام الشهر ده؟', 'collection_summary'],
+  ['حصلنا كام الشهر اللي فات؟', 'collection_summary'],
+  ['الايرادات كام؟', 'collection_summary'],
+  ['جمعت كام الشهر ده؟', 'collection_summary'],
+  ['لميت كام؟', 'collection_summary'],
+  ['كام اتحصل الشهر ده؟', 'collection_summary'],
+  ['محصلة الشهر ده', 'collection_summary'],
+  ['تحسيل الشهر ده كام؟', 'collection_summary'],
+  ['ايرادات نوفمبر كام؟', 'collection_summary'],
+  ['كام حصيلة الشهر ده؟', 'collection_summary'],
+  ['اجمالي التحصيل الشهر ده', 'collection_summary'],
+  ['الفلوس اللي اتلمت الشهر ده كام؟', 'collection_summary'],
+  // --- الواجب (homework_summary) ---
+  ['واجب مجموعة السبت', 'homework_summary'],
+  ['الواجب بتاع مجموعة السبت', 'homework_summary'],
+  ['مين عمل الواجب في مجموعة السبت؟', 'homework_summary'],
+  ['تكليف مجموعة السبت', 'homework_summary'],
+  ['فروض مجموعة السبت', 'homework_summary'],
+  ['وريني واجب مجموعة السبت', 'homework_summary'],
+  ['واجب مجوعة السبت', 'homework_summary'],
+  ['الواجب', 'homework_summary'],
+  ['مين سلم الواجب؟ مجموعة السبت', 'homework_summary'],
+  ['واجبات مجموعة السبت', 'homework_summary'],
+  // --- الحصص/المواعيد (sessions_overview) ---
+  ['حصص مجموعة السبت الشهر ده', 'sessions_overview'],
+  ['مواعيد مجموعة السبت', 'sessions_overview'],
+  ['جدول مجموعة السبت', 'sessions_overview'],
+  ['حصص مجموعة السبت في ديسمبر', 'sessions_overview'],
+  ['جلسات مجموعة السبت', 'sessions_overview'],
+  ['ايه حصص مجموعة السبت؟', 'sessions_overview'],
+  ['حصص مجوعة السبت', 'sessions_overview'],
+  ['مواعيد حصص مجموعة السبت الشهر اللي فات', 'sessions_overview'],
+  // --- توليد الحصص (generate_sessions) ---
+  ['ولّد حصص مجموعة السبت الشهر الجاي', 'generate_sessions'],
+  ['جهز حصص مجموعة السبت الشهر ده', 'generate_sessions'],
+  ['اعمل حصص مجموعة السبت الشهر الجاي', 'generate_sessions'],
+  ['انشئ حصص مجموعة السبت الشهر ده', 'generate_sessions'],
+  ['طلع حصص مجموعة السبت الشهر الجاي', 'generate_sessions'],
+  ['نظم جلسات مجموعة السبت الشهر ده', 'generate_sessions'],
+  ['حضر حصص مجموعة السبت ديسمبر', 'generate_sessions'],
+  ['عايز اولد حصص مجموعة السبت الشهر الجاي', 'generate_sessions'],
+  ['ولد حصص مجوعة السبت الشهر الجاي', 'generate_sessions'],
+  // --- إضافة طالب (add_student) ---
+  ['أضف طالب كريم سامي في مجموعة السبت', 'add_student'],
+  ['ضيف طالب أحمد محمد في مجموعة السبت', 'add_student'],
+  ['سجل طالب يوسف علي في مجموعة السبت', 'add_student'],
+  ['دخل طالب عمر خالد في مجموعة السبت', 'add_student'],
+  ['حط طالب كريم سامي في مجموعة السبت', 'add_student'],
+  ['زود طالب سارة أحمد في مجموعة السبت', 'add_student'],
+  ['عايز اضيف طالب كريم سامي لمجموعة السبت', 'add_student'],
+  ['اضافة طالب جديد كريم سامي مجموعة السبت', 'add_student'],
+  ['اضف طالب كريم سامي في مجوعة السبت', 'add_student'],
+  ['طالب جديد اسمه كريم سامي في مجموعة السبت', 'add_student'],
+  // --- المساعدة (help) ---
+  ['مساعدة', 'help'],
+  ['ازاي استخدمك؟', 'help'],
+  ['بتعرف تعمل ايه؟', 'help'],
+  ['ايه الاوامر؟', 'help'],
+  ['ساعدني', 'help'],
+  ['انت تقدر تعمل ايه؟', 'help'],
+  ['ممكن تعمل ايه؟', 'help'],
+  // --- سقوط مصمم (fallback) ---
+  ['ايه اخبار الطقس النهاردة؟', 'fallback'],
+  ['عاوز أطلب أجازة بكرة', 'fallback'],
+  ['شكرا', 'fallback'],
+  // --- مركّبة (compound) ---
+  ['مين غاب كتير ومين عليه متأخرات؟', 'compound:absence_summary+unpaid_students'],
+  ['مين عليه ديون ومين تغيب كتير؟', 'compound:unpaid_students+absence_summary'],
+]
+
+// حالات سياقية: [سياق (رسائل مستخدم سابقة), الرسالة, التوقع, مجموعات]
+const CONTEXT_CASES = [
+  {
+    prevUser: 'ولد حصص مجموعة السبت',
+    prevAssistant: 'لأي شهر أولّد الحصص؟',
+    message: 'الشهر الجاي',
+    expect: 'generate_sessions',
+    groups: oneGroup,
+  },
+  {
+    prevUser: 'الواجب',
+    prevAssistant: 'محتاج اسم المجموعة في الأمر',
+    message: 'مجموعة الاثنين',
+    expect: 'homework_summary',
+    groups: twoGroups,
+  },
+  {
+    prevUser: 'حصّلت كام الشهر ده؟',
+    prevAssistant: 'تحصيل الشهر الحالي',
+    message: 'والشهر اللي فات؟',
+    expect: 'collection_summary',
+    groups: oneGroup,
+  },
+]
+
+function judge(step, expect) {
+  if (expect === 'fallback') {
+    return step.type === 'answer' && (step.options ?? []).length >= 7
+  }
+  if (expect === 'help') {
+    return step.type === 'answer' && (step.options ?? []).some((o) => o.id === 'unpaid_students')
+  }
+  if (expect.startsWith('compound:')) {
+    const [a, b] = expect.slice('compound:'.length).split('+')
+    if (step.type === 'read') return step.tool === a || step.tool === b
+    if (step.type === 'answer') {
+      const ids = (step.options ?? []).map((o) => o.id)
+      return ids.includes(a) && ids.includes(b)
+    }
+    return false
+  }
+  const [tool, argStr] = expect.split(':')
+  if (tool === 'absence_summary') {
+    if (step.type !== 'read' || step.tool !== tool) return false
+    if (argStr) return step.args.min_absences === Number(argStr)
+    return true
+  }
+  if (tool === 'generate_sessions' || tool === 'add_student') {
+    return step.type === 'action' && step.tool === tool
+  }
+  return step.type === 'read' && step.tool === tool
+}
+
+const det = new DeterministicPlanner({
+  loadGroups: async () => oneGroup,
+  now: () => NOW,
+})
+
+let pass = 0
+const misses = []
+for (const [message, expect] of CASES) {
+  const step = await det.plan({ message, teacherId: TEACHER, history: [] })
+  if (judge(step, expect)) pass++
+  else misses.push(`  ✗ «${message}» → توقّع ${expect}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
+}
+for (const c of CONTEXT_CASES) {
+  const d = new DeterministicPlanner({ loadGroups: async () => c.groups, now: () => NOW })
+  const history = [
+    { role: 'user', text: c.prevUser },
+    { role: 'assistant', text: c.prevAssistant },
+  ]
+  const step = await d.plan({ message: c.message, teacherId: TEACHER, history })
+  if (judge(step, c.expect)) pass++
+  else misses.push(`  ✗ [سياق] «${c.message}» بعد «${c.prevUser}» → توقّع ${c.expect}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
+}
+
+const total = CASES.length + CONTEXT_CASES.length
+console.log(`\nنتيجة البطارية: ${pass}/${total} = ${((pass / total) * 100).toFixed(1)}%`)
+if (misses.length > 0) {
+  console.log('الإخفاقات:')
+  for (const m of misses) console.log(m)
+}

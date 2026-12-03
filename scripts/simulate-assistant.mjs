@@ -54,7 +54,9 @@ import {
   normalizeArabicText,
   parseAiTeacherIds,
   resolvePlatformKeyConfig,
+  richTokenSimilarity,
   scoreSimilarityIntents,
+  stemArabicToken,
   setHomeworkGuidanceText,
   tokenSimilarity,
 } from '../supabase/functions/assistant-chat/core.ts'
@@ -1103,6 +1105,92 @@ console.log('DETERMINISTIC PLANNER — PHASE-2 SIMILARITY (item 6d):')
     fuzzyAmbiguous.type === 'answer' && fuzzyAmbiguous.text.includes('بيطابق أكتر من مجموعة')
       && (fuzzyAmbiguous.options ?? []).some((o) => o.label === 'مجموعة السبت والثلاثاء'),
     JSON.stringify(fuzzyAmbiguous))
+}
+
+// --- محرك التصنيف الاحتمالي (إعادة هيكلة 2026-12-03) ---------------------------
+// تجذيع/تشابه غني، أعداد بالحروف، حلّ مجموعات ضبابي، حارس واجب لا يعترض
+// الأسئلة، متابعات سياقية مجتزأة، وأسئلة مركّبة ببدائل مرتّبة.
+console.log('DETERMINISTIC PLANNER — PROBABILISTIC ENGINE (restructure 2026-12-03):')
+{
+  const { world } = makeWorld()
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW, // 2026-11-25
+  })
+  const plan = (message, history = []) =>
+    det.plan({ message, teacherId: TEACHER, history })
+
+  check('stem: «المتأخرين» and «حصلنا» unify with their base cues',
+    stemArabicToken('المتاخرين') === 'متاخر' && stemArabicToken('حصلنا') === 'حصل'
+      && stemArabicToken('حصلت') === 'حصل',
+    `${stemArabicToken('المتاخرين')}/${stemArabicToken('حصلنا')}`)
+  check('rich similarity: inflection = 0.95, substring accident («مين» in «لمينا») stays weak',
+    richTokenSimilarity('حصلنا', 'حصلت') === 0.95
+      && richTokenSimilarity('مين', 'لمينا') < 0.7,
+    `${richTokenSimilarity('حصلنا', 'حصلت')}/${richTokenSimilarity('مين', 'لمينا')}`)
+
+  const inflected = await plan('حصلنا كام الشهر اللي فات؟')
+  check('«حصلنا» (inflected verb) → collection 2026-10',
+    inflected.type === 'read' && inflected.tool === 'collection_summary'
+      && inflected.args.from === '2026-10-01', JSON.stringify(inflected))
+  const wordNumber = await plan('مين غاب اكتر من خمس مرات؟')
+  check('«خمس مرات» (number word) → absence_summary min 5',
+    wordNumber.type === 'read' && wordNumber.tool === 'absence_summary'
+      && wordNumber.args.min_absences === 5, JSON.stringify(wordNumber))
+  const noHijack = await plan('مين مبيجيش الحصص؟')
+  check('«مين مبيجيش الحصص؟» → absence (sessions weak cue does not veto a full intent)',
+    noHijack.type === 'read' && noHijack.tool === 'absence_summary',
+    JSON.stringify(noHijack))
+  const questionHw = await plan('مين سلم الواجب؟ مجموعة السبت')
+  check('«مين سلّم الواجب؟» (question form) → homework read, not the set-homework guard',
+    questionHw.type === 'read' && questionHw.tool === 'homework_summary'
+      && questionHw.args.group_id === GROUP, JSON.stringify(questionHw))
+  const compound = await plan('مين غاب كتير ومين عليه متأخرات؟')
+  check('compound question → both intents survive (one read or a ranked clarification)',
+    (compound.type === 'read'
+      && ['absence_summary', 'unpaid_students'].includes(compound.tool))
+      || (compound.type === 'answer'
+        && (compound.options ?? []).some((o) => o.id === 'absence_summary')
+        && (compound.options ?? []).some((o) => o.id === 'unpaid_students')),
+    JSON.stringify(compound).slice(0, 200))
+
+  // متابعات سياقية: جزء مجتزأ بعد سؤال/طلب سابق يكمل من السياق
+  const monthFollow = await plan('الشهر الجاي', [
+    { role: 'user', text: 'ولد حصص مجموعة السبت' },
+    { role: 'assistant', text: 'لأي شهر أولّد الحصص؟' },
+  ])
+  check('follow-up «الشهر الجاي» after a generate request → generate_sessions 2026-12',
+    monthFollow.type === 'action' && monthFollow.tool === 'generate_sessions'
+      && monthFollow.payload.month === '2026-12', JSON.stringify(monthFollow))
+  const collFollow = await plan('والشهر اللي فات؟', [
+    { role: 'user', text: 'حصّلت كام الشهر ده؟' },
+    { role: 'assistant', text: 'تحصيل الشهر الحالي' },
+  ])
+  check('follow-up «والشهر اللي فات؟» after a collection read → collection 2026-10',
+    collFollow.type === 'read' && collFollow.tool === 'collection_summary'
+      && collFollow.args.from === '2026-10-01', JSON.stringify(collFollow))
+  const freshLong = await plan('ايه اخبار الطقس النهاردة؟', [
+    { role: 'user', text: 'حصّلت كام الشهر ده؟' },
+    { role: 'assistant', text: 'تحصيل الشهر الحالي' },
+  ])
+  check('a full new question is never hijacked by old context → designed fallback',
+    freshLong.type === 'answer' && freshLong.text.includes('اختار إجراء من الأزرار دي'),
+    JSON.stringify(freshLong).slice(0, 160))
+
+  // حلّ ضبابي لاسم مجموعة مكتوب بخطأ (مجموعتان — الحرفي لا يكفي)
+  const detTypo = new DeterministicPlanner({
+    loadGroups: async () => [
+      { id: 'g-sat', name: 'مجموعة السبت' },
+      { id: 'g-mon', name: 'مجموعة الاثنين' },
+    ],
+    now: () => NOW,
+  })
+  const typoGroup = await detTypo.plan({
+    message: 'واجب مجوعة السبت', teacherId: TEACHER, history: [],
+  })
+  check('«واجب مجوعة السبت» (typo in the group name) → homework for مجموعة السبت',
+    typoGroup.type === 'read' && typoGroup.tool === 'homework_summary'
+      && typoGroup.args.group_id === 'g-sat', JSON.stringify(typoGroup))
 }
 
 // --- الردود التفاعلية (تصحيح المالك 2026-12-03: أزرار لا فقرات) ------------------
