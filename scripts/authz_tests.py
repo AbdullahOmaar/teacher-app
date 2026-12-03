@@ -7461,10 +7461,22 @@ def main():
                     ref, "select count(*) as c from "
                          "teacher_profile_lessons where title = "
                          "'authz 0113 foreign insert'")
+                # تشخيص موثّق (تحقق حي على الديمو بعد تطبيق 0113):
+                # حارس نوع الأب ليس SECURITY DEFINER، فبحثه عن الأب
+                # يعمل تحت رؤية RLS للمتصل — المدرّس الأجنبي لا يرى
+                # كورس غيره أصلًا، فيرفع الحارس P0001 «lesson parent
+                # not found» ويرد PostgREST بـ400 قبل أن يظهر رفض
+                # الـRLS (401/403). السلوك آمن: الأب الأجنبي لا يتميّز
+                # عن غير الموجود، والثابت الحقيقي هو صفر صفوف هبطت
+                # (يُفحص أسفله) — لا قبول عام لأي 4xx.
+                guard400 = (
+                    s == 400 and isinstance(b, dict)
+                    and b.get("code") == "P0001"
+                    and "lesson parent not found" in str(b.get("message", "")))
                 check("0113: a foreign teacher cannot add a lesson",
-                      s in (401, 403)
+                      (s in (401, 403) or guard400)
                       and int(foreign113[0]["c"]) == 0,
-                      f"got {s} rows={foreign113}")
+                      f"got {s} {str(b)[:120]} rows={foreign113}")
                 # المالك يكتب درسه ويقرأ دروسه.
                 s, b = rest(url, anon, "POST",
                             "/rest/v1/teacher_profile_lessons",
