@@ -56,11 +56,17 @@ const teacherRow = {
 
 const h = vi.hoisted(() => ({
   owner: false,
+  playlists: [] as {
+    id: string
+    title: string
+    description: string | null
+    externalUrl: string
+  }[],
   headerArgs: null as { onCoverNeedsSheet?: () => void } | null,
 }))
 
 vi.mock('./api', () => ({
-  fetchPublicProfile: async () => publicProfile,
+  fetchPublicProfile: async () => ({ ...publicProfile, playlists: h.playlists }),
   fetchMyProfile: async (teacherId: string) =>
     teacherId === 'c-1'
       ? {
@@ -180,6 +186,7 @@ function renderPublic() {
 afterEach(() => {
   cleanup()
   h.owner = false
+  h.playlists = []
   h.headerArgs = null
 })
 
@@ -282,5 +289,48 @@ describe('PublicProfilePage — الصفحة العامة الموحّدة', () 
     })
     // الورقة انفتحت على حقل الغلاف — الرفع يصير داخلها لا من الترويسة
     expect(await screen.findByText('صورة الغلاف (اختياري)')).toBeInTheDocument()
+  })
+})
+
+// شكل بيانات الديمو الحية: قائمة تشغيل يوتيوب منشورة (رابط قائمة
+// بلا دروس) — لازم تترسم في سكرول «نبذة» للزائر وللمالك نفسه على
+// حد سواء (عيب مالك 2026-12-03: المالك لا يجد قائمته في صفحته).
+const demoPlaylist = {
+  id: 'pl-1',
+  title: 'قائمة تشغيل: الشبكات العصبية والتعلم العميق (3Blue1Brown)',
+  description: null,
+  externalUrl:
+    'https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi',
+}
+
+describe('PublicProfilePage — قائمة التشغيل المنشورة (بيانات الديمو)', () => {
+  it('الزائر: قسم قوائم التشغيل بالعنوان وواجهة المشغّل', async () => {
+    h.playlists = [demoPlaylist]
+    renderPublic()
+
+    expect(await screen.findByText('قوائم تشغيل')).toBeInTheDocument()
+    expect(screen.getByText(demoPlaylist.title)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: `تشغيل: ${demoPlaylist.title}` }),
+    ).toBeInTheDocument()
+  })
+
+  it('المالك نفسه: القائمة مرسومة كمان تحت أدوات الإدارة (لا تُستبدل بها)', async () => {
+    h.owner = true
+    h.playlists = [demoPlaylist]
+    renderPublic()
+
+    // أدوات الإدارة قائمة (نستنى تحقّق المالك زي اختبار الإدارة نفسه —
+    // مهلة أطول صراحة: سلسلة استعلامين متتاليين بتتأخر في بيئات
+    // التشغيل البطيئة، والانتظار هنا لتحقّق الهوية لا لسلوك جديد)…
+    expect(
+      await screen.findByRole('button', { name: /منشور جديد/ }, { timeout: 10000 }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /عنصر جديد/ })).toBeInTheDocument()
+    // …والقائمة المنشورة مرسومة تحتها زي ما الزائر بيشوفها
+    expect(screen.getByText(demoPlaylist.title)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: `تشغيل: ${demoPlaylist.title}` }),
+    ).toBeInTheDocument()
   })
 })

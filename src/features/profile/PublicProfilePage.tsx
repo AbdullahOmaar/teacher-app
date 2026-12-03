@@ -382,6 +382,12 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
                 <div className="mt-6">
                   <ContentManager teacherId={ownerTeacher.id} />
                 </div>
+                {/* المحتوى المنشور كما يراه الزائر بالظبط — تحت أدوات
+                    الإدارة (عيب مالك 2026-12-03: المالك كان بيفتح صفحته
+                    فلا يلاقي قائمة التشغيل/المقالات/الكتب مرسومة لأن
+                    فرع المالك كان بيستبدل أقسام الزائر بالإدارة كلها؛
+                    دلوقتي الإدارة فوق والمعاينة المنشورة تحتها) */}
+                {contentSections}
               </>
             ) : (
               <ProfilePostsTab
