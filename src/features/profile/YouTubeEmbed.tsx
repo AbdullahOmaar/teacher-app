@@ -20,7 +20,24 @@ import { parseYouTubeUrl, youTubeEmbedUrl, youTubeThumbnailUrl } from './youtube
  * listening على الـiframe بـenablejsapi=1). عند أي خطأ من المشغّل
  * بنبدّل فوراً للبديل المحترم: الغلاف + زر «شاهد على يوتيوب»
  * بيفتح الرابط الأصلي — رسالة الحجب الخام لا تصل للمشاهد أبداً.
+ *
+ * مؤقّت الجاهزية (بند مالك 18، 2026-12-03 18:16 — تكرار بند 8):
+ * في نمط حجب تاني يوتيوب بيقدّم وثيقة خطأ جوه الـiframe نفسه
+ * («This content is blocked») فالمشغّل لا يبقى API أصلاً — لا
+ * onError ولا onReady بيوصلوا، وبديل onError لوحده بيستنّى حدثًا
+ * مش جاي. فمع تشغيل المشغّل بيشتغل مؤقّت جاهزية: أي حدث صالح من
+ * المشغّل (onReady/onStateChange...) دليل حياة وبيفكّ المؤقّت
+ * نهائيًا لهذا التشغيل، وانعدام أي حدث لحد انقضاء المؤقّت =
+ * المشغّل ميت ⇒ نفس البديل المحترم. الواجهة الأولى (الـFacade)
+ * برّه هذا كله ولم تُمسّ — الحجب بيظهر عند التشغيل فقط، والإصلاح
+ * محصور في نافذة ما بعد الضغطة (تصحيح مالك 18:16).
  */
+
+/** مهلة إثبات حياة المشغّل بعد ضغطة التشغيل: صفحة التضمين +
+ * مصافحة الـAPI بتكتمل عادة في أقل من ثانيتين حتى على اتصال
+ * متواضع، فخمس ثوانٍ هامش بأكثر من الضعف — وفي أسوأ حال (اتصال
+ * بطيء جدًا) التبديل الخاطئ بيروح لبديل محترم لا لطريق مسدود. */
+const PLAYER_READY_TIMEOUT_MS = 5000
 export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
   const [active, setActive] = useState(false)
   const [blocked, setBlocked] = useState(false)
@@ -28,11 +45,26 @@ export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const playerId = useId().replace(/[^A-Za-z0-9_-]/g, '')
   const ref = parseYouTubeUrl(url)
+  const embedSrc = ref
+    ? youTubeEmbedUrl(ref, {
+        autoplay: true,
+        origin:
+          typeof window !== 'undefined' ? window.location.origin : undefined,
+      })
+    : ''
 
-  // الاستماع لخطأ المشغّل أثناء نشاطه: رسالة من أصل يوتيوب حصراً،
-  // بمعرّف المشغّل ده، وحدثها onError ⇒ التضمين محجوب/فاشل.
+  // قناة المشغّل أثناء نشاطه + مؤقّت الجاهزية: رسالة من أصل يوتيوب
+  // حصراً وبمعرّف المشغّل ده — ‏onError ⇒ التضمين محجوب/فاشل فوراً،
+  // وأي حدث صالح آخر (onReady...) دليل حياة بيفكّ المؤقّت نهائيًا
+  // لهذا التشغيل. وانقضاء المؤقّت بلا أي حدث = المشغّل قدّم وثيقة
+  // خطأ ولم يبقَ API (نمط «المحتوى محظور» الصامت) ⇒ نفس البديل.
+  // تغيير الفيديو (embedSrc) بيعيد تسليح المؤقّت من الصفر.
   useEffect(() => {
-    if (!active || blocked) return
+    if (!active || blocked || !embedSrc) return
+    let alive = false
+    const timer = window.setTimeout(() => {
+      if (!alive) setBlocked(true)
+    }, PLAYER_READY_TIMEOUT_MS)
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== 'https://www.youtube.com') return
       let data: unknown = e.data
@@ -45,13 +77,21 @@ export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
       }
       if (typeof data !== 'object' || data === null) return
       const msg = data as { event?: unknown; id?: unknown }
-      if (msg.event !== 'onError') return
       if (msg.id !== undefined && msg.id !== playerId) return
-      setBlocked(true)
+      if (typeof msg.event !== 'string') return
+      if (msg.event === 'onError') {
+        setBlocked(true)
+        return
+      }
+      alive = true
+      window.clearTimeout(timer)
     }
     window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
-  }, [active, blocked, playerId])
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('message', onMessage)
+    }
+  }, [active, blocked, playerId, embedSrc])
 
   if (!ref) return null
 
@@ -84,11 +124,7 @@ export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
         <iframe
           ref={frameRef}
           id={playerId}
-          src={youTubeEmbedUrl(ref, {
-            autoplay: true,
-            origin:
-              typeof window !== 'undefined' ? window.location.origin : undefined,
-          })}
+          src={embedSrc}
           title={title}
           onLoad={() => {
             // مصافحة قناة الـIFrame API: من غيرها المشغّل لا يبث أحداثه
