@@ -243,7 +243,7 @@ export const settings = {
   save: 'حفظ',
   loadingSettingsForm: 'بنحمّل إعداداتك…',
   waTemplateLabel: 'قالب رسالة واتساب للإيصال (بيستخدم في زر إرسال الإيصال)',
-  waTemplateVarsHint: 'اضغط أي متغير عشان يتحط مكان المؤشر في نص الرسالة:',
+  waTemplateVarsHint: 'اضغط أي متغير عشان يتحط مكان المؤشر في نص الرسالة — وكل متغير وحدة واحدة: بيتمسح كله بضغطة واحدة وما يتعدلش من جواه:',
   waVarGuardian: 'ولي الأمر',
   waVarStudent: 'اسم الطالب',
   waVarPeriod: 'الشهر',

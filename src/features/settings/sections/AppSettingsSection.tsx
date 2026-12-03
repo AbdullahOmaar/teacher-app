@@ -11,7 +11,12 @@ import type { TeacherSettingsRow } from '../../../types/database'
 import { DEFAULT_WA_TEMPLATE, RECEIPT_TEMPLATE_KEYS } from '../../invoices/api'
 import { formatDateLabel } from '../../schedule/api'
 import { REMINDER_OPTIONS, THEME_MODES } from '../api'
-import { insertTemplateKey } from '../templateInsert'
+import {
+  expandRangeToSpans,
+  insertTemplateKey,
+  reconcileAtomicEdit,
+  snapCaretOut,
+} from '../templateInsert'
 import type { useTeacherSettings, useUpdateTeacherSettings } from '../hooks'
 import { t } from '../../../i18n'
 
@@ -55,10 +60,24 @@ export function AppSettingsSection({
   const taRef = useRef<HTMLTextAreaElement | null>(null)
   const selRef = useRef<{ start: number; end: number } | null>(null)
   const trackSelection = (e: SyntheticEvent<HTMLTextAreaElement>) => {
-    taRef.current = e.currentTarget
-    selRef.current = {
-      start: e.currentTarget.selectionStart ?? e.currentTarget.value.length,
-      end: e.currentTarget.selectionEnd ?? e.currentTarget.value.length,
+    const el = e.currentTarget
+    taRef.current = el
+    const rawStart = el.selectionStart ?? el.value.length
+    const rawEnd = el.selectionEnd ?? el.value.length
+    // ذرّية المتغيرات (بند المالك 25): المؤشر المطوي ما يقفش جوه
+    // متغير أبداً (بيتنقل لأقرب حافة)، والتحديد الجزئي على متغير
+    // بيتمدد لحدوده الكاملة — فالحذف/الاستبدال/الإدراج دايماً على
+    // الوحدة كلها.
+    if (rawStart === rawEnd) {
+      const snapped = snapCaretOut(el.value, rawStart)
+      if (snapped !== rawStart) el.setSelectionRange(snapped, snapped)
+      selRef.current = { start: snapped, end: snapped }
+    } else {
+      const exp = expandRangeToSpans(el.value, rawStart, rawEnd)
+      if (exp.start !== rawStart || exp.end !== rawEnd) {
+        el.setSelectionRange(exp.start, exp.end)
+      }
+      selRef.current = { start: exp.start, end: exp.end }
     }
   }
   const insertKey = (key: string) => {
@@ -95,8 +114,25 @@ export function AppSettingsSection({
               rows={3}
               value={waTpl ?? settingsRow?.whatsapp_template ?? DEFAULT_WA_TEMPLATE}
               onChange={(e) => {
-                trackSelection(e)
-                setWaTpl(e.target.value)
+                // تسوية الذرّية (بند المالك 25): أي تعديل خام يقطع
+                // متغيراً جزئياً (مسح حرف من آخره بلوحة مفاتيح
+                // موبايل، لصق فوق نصفه...) بيتحول لمسح/استبدال
+                // المتغير كله — المتغير ما يتعدلش من جواه أبداً.
+                const prev = waTpl ?? settingsRow?.whatsapp_template ?? DEFAULT_WA_TEMPLATE
+                const rec = reconcileAtomicEdit(prev, e.target.value)
+                if (rec) {
+                  taRef.current = e.currentTarget
+                  setWaTpl(rec.value)
+                  requestAnimationFrame(() => {
+                    const el = taRef.current
+                    if (!el) return
+                    el.setSelectionRange(rec.caret, rec.caret)
+                    selRef.current = { start: rec.caret, end: rec.caret }
+                  })
+                } else {
+                  trackSelection(e)
+                  setWaTpl(e.target.value)
+                }
               }}
               onSelect={trackSelection}
               onFocus={trackSelection}
