@@ -5,6 +5,8 @@ export interface Attendance { studentId: string; date: string; status: 'present'
 export interface Grade { studentId: string; title: string; score: number; max: number; date: string }
 export interface Homework { id: string; groupId: string; title: string; due: string }
 export interface Submission { homeworkId: string; studentId: string; status: 'submitted' | 'missing' }
+/** A one-off extra session for a group, on a specific date (created via the guided bot flow). */
+export interface ExtraSession { groupId: string; date: string; time: string }
 
 /** READ-ONLY data adapter. No write method exists on purpose (attendance writes trigger invoice settlement in the real app). */
 export interface MisterData {
@@ -15,6 +17,8 @@ export interface MisterData {
   grades(): Grade[];
   homework(): Homework[];
   submissions(): Submission[];
+  /** Extra one-off sessions, when the adapter's dataset carries them. */
+  extraSessions?(): ExtraSession[];
 }
 
 /** FAKE demo data only. Names and numbers are invented. */
