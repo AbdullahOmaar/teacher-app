@@ -47,6 +47,8 @@ import {
   normalizeArabicText,
   parseAiTeacherIds,
   resolvePlatformKeyConfig,
+  scoreSimilarityIntents,
+  tokenSimilarity,
 } from '../supabase/functions/assistant-chat/core.ts'
 
 const OWNER = '11111111-1111-4111-8111-111111111111'
@@ -991,6 +993,100 @@ console.log('DETERMINISTIC PLANNER (3A-924):')
     addConfirm.status === 200 && world.insertedStudents.length === 1
       && world.insertedStudents[0].name === 'كريم سامي',
     JSON.stringify(world.insertedStudents))
+}
+
+// --- طبقة التشابه: تصنيف النية مرحلة 2 (بند 6 «د» — الوثيقة §9) ----------------
+// تعمل فقط بعد فشل الطبقات المنمّطة، وتوجّه لمعالجات النيّات نفسها.
+console.log('DETERMINISTIC PLANNER — PHASE-2 SIMILARITY (item 6d):')
+{
+  const { world } = makeWorld()
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW, // 2026-11-25
+  })
+  const plan = (message) => det.plan({ message, teacherId: TEACHER, history: [] })
+
+  // وحدة التشابه نفسها: إملاء زائد حرف = 0.75، وكلمة بعيدة = 0
+  check('tokenSimilarity: one-char typo scores 0.75, unrelated word scores 0',
+    tokenSimilarity('غااب', 'غاب') === 0.75 && tokenSimilarity('كتاب', 'غاب') === 0,
+    `${tokenSimilarity('غااب', 'غاب')}/${tokenSimilarity('كتاب', 'غاب')}`)
+  const tieScores = scoreSimilarityIntents(normalizeArabicText('ديون وتغيب الطلاب'))
+  check('scoring: two synonym-only intents both reach 1.0 (tie setup)',
+    tieScores.length === 2 && tieScores.every((s) => s.score === 1)
+      && tieScores.some((s) => s.intent === 'unpaid_students')
+      && tieScores.some((s) => s.intent === 'absence_summary'),
+    JSON.stringify(tieScores))
+
+  // مرادفات تفتح النية من غير أي كلمة منمّطة
+  const fuzzyUnpaid = await plan('مين عنده ديون لسه؟')
+  check('«ديون» (synonym only) → read unpaid_students',
+    fuzzyUnpaid.type === 'read' && fuzzyUnpaid.tool === 'unpaid_students',
+    JSON.stringify(fuzzyUnpaid))
+  const fuzzyAbsence = await plan('مين تغيب النهارده؟')
+  check('«تغيب» (synonym only) → absence_summary min 3 (default)',
+    fuzzyAbsence.type === 'read' && fuzzyAbsence.tool === 'absence_summary'
+      && fuzzyAbsence.args.min_absences === 3, JSON.stringify(fuzzyAbsence))
+  const fuzzyAbsenceTypo = await plan('مين غااب أكتر من 4 مرات؟')
+  check('«غااب» (typo, edit distance) → absence_summary min 4',
+    fuzzyAbsenceTypo.type === 'read' && fuzzyAbsenceTypo.tool === 'absence_summary'
+      && fuzzyAbsenceTypo.args.min_absences === 4, JSON.stringify(fuzzyAbsenceTypo))
+  const fuzzyColl = await plan('ايرادات الشهر اللي فات كام؟')
+  check('«ايرادات الشهر اللي فات» → collection 2026-10 full month',
+    fuzzyColl.type === 'read' && fuzzyColl.tool === 'collection_summary'
+      && fuzzyColl.args.from === '2026-10-01' && fuzzyColl.args.to === '2026-10-31',
+    JSON.stringify(fuzzyColl))
+  const fuzzySessions = await plan('مواعيد مجموعة السبت')
+  check('«مواعيد مجموعة السبت» → sessions_overview current month',
+    fuzzySessions.type === 'read' && fuzzySessions.tool === 'sessions_overview'
+      && fuzzySessions.args.group_id === GROUP && fuzzySessions.args.month === '2026-11',
+    JSON.stringify(fuzzySessions))
+  const fuzzyHw = await plan('تكليف مجموعة السبت')
+  check('«تكليف مجموعة السبت» → homework_summary for the named group',
+    fuzzyHw.type === 'read' && fuzzyHw.tool === 'homework_summary'
+      && fuzzyHw.args.group_id === GROUP, JSON.stringify(fuzzyHw))
+  const fuzzyHelp = await plan('ازاي استخدمك؟')
+  check('«ازاي استخدمك؟» → capabilities answer via similarity',
+    fuzzyHelp.type === 'answer' && fuzzyHelp.text.includes('مساعد إجراءات سريع'),
+    JSON.stringify(fuzzyHelp).slice(0, 200))
+
+  // إجراءات بالتشابه تبقى اقتراحات (آلة التأكيد نفسها — لا تنفيذ مباشر)
+  const fuzzyGen = await plan('جهز جلسات مجموعة السبت الشهر الجاي')
+  check('«جهز جلسات .. الشهر الجاي» → action generate_sessions 2026-12 (proposal)',
+    fuzzyGen.type === 'action' && fuzzyGen.tool === 'generate_sessions'
+      && fuzzyGen.payload.group_id === GROUP && fuzzyGen.payload.month === '2026-12',
+    JSON.stringify(fuzzyGen))
+  const fuzzyAdd = await plan('حط طالب كريم سامي في مجموعة السبت')
+  check('«حط طالب ..» → action add_student, raw name preserved (proposal)',
+    fuzzyAdd.type === 'action' && fuzzyAdd.tool === 'add_student'
+      && fuzzyAdd.payload.name === 'كريم سامي' && fuzzyAdd.payload.group_id === GROUP,
+    JSON.stringify(fuzzyAdd))
+
+  // الصدق: تعادل القمة = توضيح بالخيارات، ودون العتبة = الرد المصمم نفسه
+  const tie = await plan('ديون وتغيب الطلاب')
+  check('tied top intents → designed clarification listing both (no guess, no read)',
+    tie.type === 'answer' && tie.text.includes('قريبة من أكتر من أمر')
+      && tie.text.includes('مين عليه متأخرات؟') && tie.text.includes('مين غاب أكتر من ٣ مرات؟'),
+    JSON.stringify(tie).slice(0, 300))
+  const below = await plan('عاوز أطلب أجازة بكرة')
+  check('below threshold → the same designed fallback (never fake understanding)',
+    below.type === 'answer' && below.text.includes('مش فاهم الصياغة دي'),
+    JSON.stringify(below).slice(0, 200))
+
+  // غموض المجموعة داخل مسار التشابه يبقى توضيحاً بالقائمة
+  const detTwo = new DeterministicPlanner({
+    loadGroups: async () => [
+      { id: 'g-sat', name: 'مجموعة السبت' },
+      { id: 'g-sat-tue', name: 'مجموعة السبت والثلاثاء' },
+    ],
+    now: () => NOW,
+  })
+  const fuzzyAmbiguous = await detTwo.plan({
+    message: 'مواعيد مجموعة السبت والثلاثاء', teacherId: TEACHER, history: [],
+  })
+  check('similarity path + two matching groups → clarification listing both',
+    fuzzyAmbiguous.type === 'answer' && fuzzyAmbiguous.text.includes('بيطابق أكتر من مجموعة')
+      && fuzzyAmbiguous.text.includes('مجموعة السبت والثلاثاء'),
+    JSON.stringify(fuzzyAmbiguous))
 }
 
 // --- بوابة تجربة ذكاء المنصة (قائمة سماح — أمر مالك 2026-11-30) ----------------

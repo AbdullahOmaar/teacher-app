@@ -992,6 +992,12 @@ export function buildPermissionMatrix(): AssistantPermissionMatrix {
 //    همزات/تاء مربوطة/أرقام عربية)، والكيانات تُحلّ حتمياً: المجموعة
 //    بالاسم من قائمة السنتر، والشهر بعبارات ثابتة أو اسم شهر أو YYYY-MM،
 //    والفترة الصريحة بصيغة «من <تاريخ> إلى <تاريخ>».
+// ٢.٥) طبقة التشابه (المرحلة 2 — بند 6 «د»): صياغات حرة قريبة من نية
+//    معروفة تُسجَّل بمجموعات مرادفات وتشابه نصي على مستوى الكلمة
+//    (احتواء/مسافة تحرير) فوق النص المُطبَّع نفسه؛ فائز وحيد فوق عتبة
+//    صارمة وبهامش واضح يُوجَّه لمعالج النية نفسه، وتعادل القمة =
+//    توضيح مصمم بالخيارات، ودون العتبة = الطبقة ٣ كما هي. تعليم
+//    الواجب الحر يبقى للطبقة المنمّطة فقط (لا مسار تشابه لصياغته).
 // ٣) الغموض أو غياب كيان لازم = إجابة توضيحية بالقائمة (لا تخمين)،
 //    وأي إدخال آخر = إجابة مصممة بقائمة القدرات — لا خطأ خام ولا فهم
 //    مزيّف. الإجراءات تمرّ بآلة التأكيد نفسها (اقتراح ← هاش ← تأكيد).
@@ -1221,6 +1227,262 @@ export function extractAddedStudentName(raw: string): string {
     .trim()
 }
 
+/** إرشاد تعليم الواجب الحر — نص واحد ثابت للطبقة المنمّطة */
+export function setHomeworkGuidanceText(): string {
+  return 'تعليم الواجب بيحتاج معرّف الحصة والطالب من نتيجة سابقة: اطلب ملخص واجب المجموعة الأول، وبعدين استخدم الصيغة المنمّطة set-homework:<sessionId>:<studentId>:<1|0> — وهيظهر لك بطاقة تأكيد قبل أي تنفيذ.'
+}
+
+/** خطوة قراءة المتأخرات — بناء واحد للطبقة المنمّطة وطبقة التشابه */
+function unpaidReadStep(): PlannedStep {
+  return { type: 'read', tool: 'unpaid_students', args: {} }
+}
+
+/** خطوة قراءة الغياب — الحد من أول رقم في الأمر، وافتراضياً 3 كالنحو الحرفي */
+function absenceReadStep(norm: string): PlannedStep {
+  const n = firstIntegerIn(norm)
+  return {
+    type: 'read',
+    tool: 'absence_summary',
+    args: { min_absences: n !== null && n >= 1 ? n : 3 },
+  }
+}
+
+/** خطوة قراءة التحصيل: فترة صريحة، وإلا شهر العبارة، وإلا الشهر الحالي */
+function collectionReadStep(norm: string, nowMs: number): PlannedStep {
+  const explicit = parseExplicitDateRange(norm)
+  if (explicit) return { type: 'read', tool: 'collection_summary', args: explicit }
+  const month = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
+  return { type: 'read', tool: 'collection_summary', args: monthDateRange(month) }
+}
+
+// ----------------------------------------------------------------------------
+// طبقة التشابه — المرحلة 2 من تصنيف النية (بند 6 «د» — الوثيقة §9):
+// قواعد أعمق (مجموعات مرادفات لكل نية) + تشابه نصي على مستوى الكلمة
+// (احتواء/مسافة تحرير) فوق النص المُطبَّع نفسه. تعمل فقط بعد فشل كل
+// الطبقات المنمّطة، وتوجّه لمعالجات النيّات نفسها — فحلّ الكيانات
+// وآلة التأكيد والتوضيحات المصممة لا تتغير. فائز وحيد فوق العتبة
+// وبهامش واضح = توجيه؛ تعادل القمة = توضيح مصمم بالخيارات؛ دون
+// العتبة = لا شيء (الرد المصمم القائم يكمل). أولوية الطبقة المنمّطة
+// تنعكس بقاعدة كبح واحدة: توليد الحصص المؤهَّل يُخرج قراءة الحصص
+// من المنافسة (التوليد يُفحص قبل قراءة الحصص حرفياً هناك أيضاً).
+// ----------------------------------------------------------------------------
+
+/** أسماء النيّات القابلة للتوجيه بالتشابه */
+export type SimilarityIntent =
+  | 'help'
+  | 'generate_sessions'
+  | 'add_student'
+  | 'unpaid_students'
+  | 'absence_summary'
+  | 'collection_summary'
+  | 'homework_summary'
+  | 'sessions_overview'
+
+interface SimilarityIntentSpec {
+  intent: SimilarityIntent
+  /** مجموعات مرادفات: كل مجموعة لازم توصل حدّها (نية مركّبة = مفهوم + فعل) */
+  anchorGroups: string[][]
+  /** إشارات داعمة تقوّي الدرجة بوزن صغير — لا تؤهِّل وحدها أبداً */
+  boosters: string[]
+  /** اسم النية ومثالها في توضيح التعادل */
+  label: string
+  example: string
+}
+
+const SIMILARITY_INTENTS: SimilarityIntentSpec[] = [
+  {
+    intent: 'help',
+    anchorGroups: [
+      ['مساعده', 'ساعدني', 'الاوامر', 'ازاي استخدمك', 'بتعرف تعمل ايه', 'ايه اللي بتقدر'],
+    ],
+    boosters: [],
+    label: 'المساعدة والقدرات',
+    example: 'مساعدة',
+  },
+  {
+    intent: 'generate_sessions',
+    anchorGroups: [
+      ['حصص', 'حصه', 'جلسات', 'جلسه'],
+      ['ولد', 'انشي', 'جهز', 'اعمل', 'طلع', 'نظم', 'حضر'],
+    ],
+    boosters: [],
+    label: 'توليد حصص',
+    example: 'ولّد حصص مجموعة السبت الشهر الجاي',
+  },
+  {
+    intent: 'add_student',
+    anchorGroups: [
+      ['طالب', 'طالبه', 'طلاب'],
+      ['اضف', 'ضيف', 'زود', 'سجل', 'دخل', 'انشا', 'حط'],
+    ],
+    boosters: [],
+    label: 'إضافة طالب',
+    example: 'أضف طالب كريم سامي في مجموعة السبت',
+  },
+  {
+    intent: 'unpaid_students',
+    anchorGroups: [
+      ['متاخر', 'مديون', 'مديونيه', 'ديون', 'المستحقات', 'دفعش', 'اقساط'],
+    ],
+    boosters: ['فلوس', 'عليه', 'لسه'],
+    label: 'المتأخرات والمستحقات',
+    example: 'مين عليه متأخرات؟',
+  },
+  {
+    intent: 'absence_summary',
+    anchorGroups: [
+      ['غياب', 'غاب', 'غايب', 'الغايبين', 'بيغيب', 'تغيب', 'متغيب', 'غيابات', 'انقطاع'],
+    ],
+    boosters: ['حضور', 'مرات', 'كتير'],
+    label: 'الغياب',
+    example: 'مين غاب أكتر من ٣ مرات؟',
+  },
+  {
+    intent: 'collection_summary',
+    anchorGroups: [
+      ['تحصيل', 'حصلت', 'المحصل', 'جمعت', 'لميت', 'ايراد', 'ايرادات', 'قبضت', 'حصيله', 'المحصله'],
+    ],
+    boosters: ['شهر', 'كام', 'فلوس'],
+    label: 'التحصيل',
+    example: 'حصّلت كام الشهر ده؟',
+  },
+  {
+    intent: 'homework_summary',
+    anchorGroups: [['واجب', 'تكليف', 'فروض']],
+    boosters: ['مجموعه'],
+    label: 'واجب مجموعة',
+    example: 'واجب مجموعة السبت',
+  },
+  {
+    intent: 'sessions_overview',
+    anchorGroups: [['جدول', 'مواعيد', 'جلسات']],
+    boosters: ['حصص', 'حصه'],
+    label: 'حصص/مواعيد مجموعة',
+    example: 'حصص مجموعة السبت الشهر ده',
+  },
+]
+
+/** حدّ تشابه الكلمة الواحدة: أقل منه تُصفَّر المساهمة (ضد ضجيج الكلمات القصيرة) */
+const TOKEN_SIMILARITY_FLOOR = 0.72
+/** حدّ تأهُّل كل مجموعة مرادفات */
+const SIMILARITY_GROUP_FLOOR = 0.6
+/** عتبة الفوز الصارمة لدرجة النية */
+const SIMILARITY_WIN_THRESHOLD = 0.68
+/** الهامش الأدنى بين الفائز وأقرب منافس — أقل منه = تعادل وتوضيح */
+const SIMILARITY_WIN_MARGIN = 0.12
+
+/** مسافة ليفنشتاين — السلاسل كلمات قصيرة فالمصفوفة رخيصة */
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0
+  if (a.length === 0) return b.length
+  if (b.length === 0) return a.length
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(
+        prev[j] + 1,
+        cur[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      )
+    }
+    prev = cur
+  }
+  return prev[b.length]
+}
+
+/**
+ * تشابه كلمتين مُطبَّعتين: تطابق = 1، احتواء (بحدّ طول 3) = 0.9،
+ * وإلا نسبة مسافة التحرير. تُصفَّر النتيجة دون حدّ الكلمة.
+ */
+export function tokenSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0
+  if (a === b) return 1
+  let sim: number
+  if (a.length >= 3 && b.length >= 3 && (a.includes(b) || b.includes(a))) {
+    sim = 0.9
+  } else {
+    sim = 1 - levenshtein(a, b) / Math.max(a.length, b.length)
+  }
+  return sim >= TOKEN_SIMILARITY_FLOOR ? sim : 0
+}
+
+/** كلمات النص المُطبَّع (الفواصل: أي حرف ليس حرفاً ولا رقماً) */
+function similarityTokens(norm: string): string[] {
+  return norm.split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 0)
+}
+
+/**
+ * تشابه عبارة إشارة واحدة مع النص: حضور حرفي داخل النص = 1؛ عبارة
+ * من كلمة = أفضل تشابه كلمة؛ عبارة متعددة = متوسط أفضل تشابه لكل كلمة.
+ */
+function cueSimilarity(norm: string, tokens: string[], cue: string): number {
+  if (norm.includes(cue)) return 1
+  const words = cue.split(' ').filter((w) => w.length > 0)
+  if (words.length === 0) return 0
+  let sum = 0
+  for (const w of words) {
+    let best = 0
+    for (const t of tokens) best = Math.max(best, tokenSimilarity(t, w))
+    sum += best
+  }
+  return sum / words.length
+}
+
+/**
+ * درجات النيّات المؤهَّلة لصياغة مُطبَّعة (مرتّبة تنازلياً): النية
+ * مؤهَّلة = كل مجموعات مرادفاتها فوق حدّ المجموعة؛ درجتها = متوسط
+ * المجموعات ممزوجاً بأقوى إشارة داعمة (وزن 20%) إن وُجدت. قاعدة
+ * الكبح: توليد حصص مؤهَّل فوق العتبة يُخرج قراءة الحصص من المنافسة.
+ */
+export function scoreSimilarityIntents(
+  norm: string,
+): { intent: SimilarityIntent; score: number }[] {
+  const tokens = similarityTokens(norm)
+  if (tokens.length === 0) return []
+  const scored: { intent: SimilarityIntent; score: number }[] = []
+  for (const spec of SIMILARITY_INTENTS) {
+    let sum = 0
+    let eligible = true
+    for (const group of spec.anchorGroups) {
+      let best = 0
+      for (const cue of group) best = Math.max(best, cueSimilarity(norm, tokens, cue))
+      if (best < SIMILARITY_GROUP_FLOOR) {
+        eligible = false
+        break
+      }
+      sum += best
+    }
+    if (!eligible) continue
+    let score = sum / spec.anchorGroups.length
+    if (spec.boosters.length > 0) {
+      let bestBooster = 0
+      for (const b of spec.boosters) {
+        bestBooster = Math.max(bestBooster, cueSimilarity(norm, tokens, b))
+      }
+      if (bestBooster > 0) score = score * 0.8 + bestBooster * 0.2
+    }
+    scored.push({ intent: spec.intent, score })
+  }
+  const generate = scored.find((s) => s.intent === 'generate_sessions')
+  const out =
+    generate && generate.score >= SIMILARITY_WIN_THRESHOLD
+      ? scored.filter((s) => s.intent !== 'sessions_overview')
+      : scored
+  return out.sort((a, b) => b.score - a.score)
+}
+
+/** توضيح التعادل المصمم: الخيارات المتعادلة بأمثلتها — لا تخمين */
+function similarityTieText(tied: { intent: SimilarityIntent }[]): string {
+  const lines = tied.map((t) => {
+    const spec = SIMILARITY_INTENTS.find((s) => s.intent === t.intent)
+    return `• «${spec?.example ?? ''}» (${spec?.label ?? ''})`
+  })
+  return ['الصياغة دي قريبة من أكتر من أمر — حدد قصدك بواحدة من الصياغات دي:', ...lines].join(
+    '\n',
+  )
+}
+
 const STRICT_COMMAND_PATTERN =
   /^(?:unpaid|absence(?::.*)?|collect:.*|add-student:.*|homework:.*|sessions:.*|set-homework:.*|gen-sessions:.*)$/s
 
@@ -1264,9 +1526,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     // تعليم الواجب يحتاج معرّفات من نتيجة سابقة — لا صياغة حرة له:
     // إرشاد صادق للصيغة المنمّطة بدل أي تنفيذ يُفهم خطأً.
     if (norm.includes('واجب') && includesAnyArabic(norm, ['علم', 'سلم الواجب'])) {
-      return answer(
-        'تعليم الواجب بيحتاج معرّف الحصة والطالب من نتيجة سابقة: اطلب ملخص واجب المجموعة الأول، وبعدين استخدم الصيغة المنمّطة set-homework:<sessionId>:<studentId>:<1|0> — وهيظهر لك بطاقة تأكيد قبل أي تنفيذ.',
-      )
+      return answer(setHomeworkGuidanceText())
     }
 
     // توليد الحصص (إجراء) — قبل قراءة الحصص لأن صياغته تحمل «حصص»
@@ -1274,22 +1534,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       norm.includes('حصص') &&
       includesAnyArabic(norm, ['ولد', 'انشي', 'جهز حصص', 'طلع حصص', 'اعمل حصص'])
     ) {
-      const groups = await loadGroupsOnce()
-      const res = resolveGroupByName(norm, groups)
-      if (res.status !== 'one') {
-        return answer(groupClarificationText('ولّد حصص مجموعة السبت الشهر الجاي', groups, res))
-      }
-      const month = resolveMonthPhrase(norm, now())
-      if (!month) {
-        return answer(
-          'لأي شهر أولّد الحصص؟ اكتب الشهر في الأمر — «الشهر ده» أو «الشهر الجاي» أو اسم شهر (ديسمبر) أو صيغة 2026-12.',
-        )
-      }
-      return {
-        type: 'action',
-        tool: 'generate_sessions',
-        payload: { group_id: res.group.id, month },
-      }
+      return this.planGenerateSessions(norm, loadGroupsOnce, now())
     }
 
     // إضافة طالب (إجراء): الاسم من النص الخام، والمجموعة بالاسم، ورقم
@@ -1298,71 +1543,178 @@ export class DeterministicPlanner implements AssistantPlanner {
       norm.includes('طالب') &&
       includesAnyArabic(norm, ['اضف', 'ضيف', 'زود', 'سجل', 'دخل'])
     ) {
-      const groups = await loadGroupsOnce()
-      const res = resolveGroupByName(norm, groups)
-      const name = extractAddedStudentName(raw)
-      if (!name) {
-        return answer('اكتب اسم الطالب في الأمر — مثال: «أضف طالب كريم سامي في مجموعة السبت».')
-      }
-      if (res.status !== 'one') {
-        return answer(groupClarificationText('أضف طالب كريم سامي في مجموعة السبت', groups, res))
-      }
-      const payload: Record<string, unknown> = { name, group_id: res.group.id }
-      const phone = extractEgyptianPhone(raw)
-      if (phone) payload.phone = phone
-      return { type: 'action', tool: 'add_student', payload }
+      return this.planAddStudent(norm, raw, loadGroupsOnce)
     }
 
     // المتأخرات (قراءة)
     if (includesAnyArabic(norm, ['متاخر', 'مديون', 'عليه فلوس', 'المستحقات', 'دفعش'])) {
-      return { type: 'read', tool: 'unpaid_students', args: {} }
+      return unpaidReadStep()
     }
 
     // الغياب (قراءة) — الحد من أول رقم في الأمر، وافتراضياً 3 كالنحو الحرفي
     if (includesAnyArabic(norm, ['غياب', 'غاب', 'الغايبين', 'بيغيب'])) {
-      const n = firstIntegerIn(norm)
-      return {
-        type: 'read',
-        tool: 'absence_summary',
-        args: { min_absences: n !== null && n >= 1 ? n : 3 },
-      }
+      return absenceReadStep(norm)
     }
 
     // التحصيل (قراءة): فترة صريحة، وإلا شهر العبارة، وإلا الشهر الحالي
     if (includesAnyArabic(norm, ['تحصيل', 'حصلت', 'المحصل', 'جمعت', 'لميت'])) {
-      const explicit = parseExplicitDateRange(norm)
-      if (explicit) return { type: 'read', tool: 'collection_summary', args: explicit }
-      const month = resolveMonthPhrase(norm, now()) ?? currentMonthKey(now())
-      return { type: 'read', tool: 'collection_summary', args: monthDateRange(month) }
+      return collectionReadStep(norm, now())
     }
 
     // الواجب (قراءة) — يحتاج مجموعة محددة
     if (norm.includes('واجب')) {
-      const groups = await loadGroupsOnce()
-      const res = resolveGroupByName(norm, groups)
-      if (res.status !== 'one') {
-        return answer(groupClarificationText('واجب مجموعة السبت', groups, res))
-      }
-      return { type: 'read', tool: 'homework_summary', args: { group_id: res.group.id } }
+      return this.planHomework(norm, loadGroupsOnce)
     }
 
     // حصص مجموعة في شهر (قراءة) — الشهر افتراضياً الحالي
     if (includesAnyArabic(norm, ['حصص', 'حصه'])) {
-      const groups = await loadGroupsOnce()
-      const res = resolveGroupByName(norm, groups)
-      if (res.status !== 'one') {
-        return answer(groupClarificationText('حصص مجموعة السبت الشهر ده', groups, res))
-      }
-      const month = resolveMonthPhrase(norm, now()) ?? currentMonthKey(now())
-      return {
-        type: 'read',
-        tool: 'sessions_overview',
-        args: { group_id: res.group.id, month },
-      }
+      return this.planSessions(norm, loadGroupsOnce, now())
     }
+
+    // ٢.٥) طبقة التشابه (المرحلة 2): فائز وحيد واضح = توجيه لمعالج
+    // النية نفسه؛ تعادل القمة = توضيح مصمم؛ لا فائز = الطبقة ٣ كما هي.
+    const fuzzy = await this.planBySimilarity(norm, raw, loadGroupsOnce, now())
+    if (fuzzy) return fuzzy
 
     // ٣) لا نية معروفة: الرد المصمم بقائمة القدرات
     return answer(deterministicFallbackText())
+  }
+
+  /** توليد الحصص: مجموعة بالاسم + شهر لازم (غيابه = سؤال، لا تخمين) */
+  private async planGenerateSessions(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep> {
+    const groups = await loadGroupsOnce()
+    const res = resolveGroupByName(norm, groups)
+    if (res.status !== 'one') {
+      return {
+        type: 'answer',
+        text: groupClarificationText('ولّد حصص مجموعة السبت الشهر الجاي', groups, res),
+      }
+    }
+    const month = resolveMonthPhrase(norm, nowMs)
+    if (!month) {
+      return {
+        type: 'answer',
+        text: 'لأي شهر أولّد الحصص؟ اكتب الشهر في الأمر — «الشهر ده» أو «الشهر الجاي» أو اسم شهر (ديسمبر) أو صيغة 2026-12.',
+      }
+    }
+    return {
+      type: 'action',
+      tool: 'generate_sessions',
+      payload: { group_id: res.group.id, month },
+    }
+  }
+
+  /**
+   * إضافة طالب: الاسم من النص الخام (لا المُطبَّع)، والمجموعة بالاسم،
+   * ورقم الموبايل اختياري. غياب الاسم أو المجموعة = توضيح لا اقتراح ناقص.
+   */
+  private async planAddStudent(
+    norm: string,
+    raw: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+  ): Promise<PlannedStep> {
+    const groups = await loadGroupsOnce()
+    const res = resolveGroupByName(norm, groups)
+    const name = extractAddedStudentName(raw)
+    if (!name) {
+      return {
+        type: 'answer',
+        text: 'اكتب اسم الطالب في الأمر — مثال: «أضف طالب كريم سامي في مجموعة السبت».',
+      }
+    }
+    if (res.status !== 'one') {
+      return {
+        type: 'answer',
+        text: groupClarificationText('أضف طالب كريم سامي في مجموعة السبت', groups, res),
+      }
+    }
+    const payload: Record<string, unknown> = { name, group_id: res.group.id }
+    const phone = extractEgyptianPhone(raw)
+    if (phone) payload.phone = phone
+    return { type: 'action', tool: 'add_student', payload }
+  }
+
+  /** ملخص واجب مجموعة — يحتاج مجموعة محددة بالاسم */
+  private async planHomework(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+  ): Promise<PlannedStep> {
+    const groups = await loadGroupsOnce()
+    const res = resolveGroupByName(norm, groups)
+    if (res.status !== 'one') {
+      return {
+        type: 'answer',
+        text: groupClarificationText('واجب مجموعة السبت', groups, res),
+      }
+    }
+    return { type: 'read', tool: 'homework_summary', args: { group_id: res.group.id } }
+  }
+
+  /** حصص مجموعة في شهر — الشهر افتراضياً الحالي */
+  private async planSessions(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep> {
+    const groups = await loadGroupsOnce()
+    const res = resolveGroupByName(norm, groups)
+    if (res.status !== 'one') {
+      return {
+        type: 'answer',
+        text: groupClarificationText('حصص مجموعة السبت الشهر ده', groups, res),
+      }
+    }
+    const month = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
+    return {
+      type: 'read',
+      tool: 'sessions_overview',
+      args: { group_id: res.group.id, month },
+    }
+  }
+
+  /**
+   * توجيه التشابه: فائز وحيد فوق العتبة وبهامش واضح يُمرَّر لمعالج
+   * نيته نفسه (نفس حلّ الكيانات وآلة التأكيد)؛ تعادل القمة (أكثر من
+   * نية داخل الهامش) = توضيح مصمم بالخيارات؛ دون العتبة = null
+   * فيكمل الرد المصمم القائم.
+   */
+  private async planBySimilarity(
+    norm: string,
+    raw: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep | null> {
+    const scored = scoreSimilarityIntents(norm)
+    if (scored.length === 0) return null
+    const top = scored[0]
+    if (top.score < SIMILARITY_WIN_THRESHOLD) return null
+    const tied = scored.filter((s) => top.score - s.score < SIMILARITY_WIN_MARGIN)
+    if (tied.length > 1) {
+      return { type: 'answer', text: similarityTieText(tied) }
+    }
+    switch (top.intent) {
+      case 'help':
+        return { type: 'answer', text: deterministicCapabilitiesText() }
+      case 'generate_sessions':
+        return this.planGenerateSessions(norm, loadGroupsOnce, nowMs)
+      case 'add_student':
+        return this.planAddStudent(norm, raw, loadGroupsOnce)
+      case 'unpaid_students':
+        return unpaidReadStep()
+      case 'absence_summary':
+        return absenceReadStep(norm)
+      case 'collection_summary':
+        return collectionReadStep(norm, nowMs)
+      case 'homework_summary':
+        return this.planHomework(norm, loadGroupsOnce)
+      case 'sessions_overview':
+        return this.planSessions(norm, loadGroupsOnce, nowMs)
+    }
+    return null
   }
 }
 
