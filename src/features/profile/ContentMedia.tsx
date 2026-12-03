@@ -6,19 +6,44 @@ import { parseYouTubeUrl } from './youtube'
 import { YouTubeEmbed } from './YouTubeEmbed'
 
 /**
+ * زر «افتح الرابط» الواضح (عيب مالك 2026-12-03): كل محتوى برابط
+ * خارجي لازم يبقى له فتح صريح للرابط نفسه — المشغّل المدمج بيشغّل
+ * المحتوى جوه الصفحة، والزر ده بيفتح الرابط الأصلي في تبويب جديد.
+ */
+function OpenLinkButton({ url, className = '' }: { url: string; className?: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`inline-flex items-center gap-1.5 rounded-full bg-soft px-3.5 py-2 text-[13.5px] font-semibold text-primary ${className}`}
+    >
+      <ExternalLink size={16} />
+      {t('profile.openExternal')}
+    </a>
+  )
+}
+
+/**
  * جسم المحتوى الغني داخل كارت أي عنصر (بند مالك 2026-12-01 15:31:
  * العنصر يعرض محتواه نفسه مش عنوانًا بس):
  * - رابط يوتيوب (فيديو/قائمة) ⇒ واجهة المشغّل بالمصغّرة (Facade).
  * - رابط PDF (كتاب مرفوع أو خارجي) ⇒ بطاقة ملف + «افتح» + «معاينة»
  *   بتتوسع بمشاهد داخلي.
  * - أي رابط تاني ⇒ شريط معاينة (أيقونة الموقع + نطاقه) + زر الفتح.
+ * وكل الأشكال تحتها زر فتح واضح للرابط الأصلي (عيب مالك 2026-12-03).
  */
 export function ContentMedia({ url, title }: { url: string; title: string }) {
   const [previewOpen, setPreviewOpen] = useState(false)
   const [faviconFailed, setFaviconFailed] = useState(false)
 
   if (parseYouTubeUrl(url)) {
-    return <YouTubeEmbed url={url} title={title} />
+    return (
+      <div>
+        <YouTubeEmbed url={url} title={title} />
+        <OpenLinkButton url={url} className="mt-3" />
+      </div>
+    )
   }
 
   if (isPdfUrl(url)) {
@@ -95,15 +120,7 @@ export function ContentMedia({ url, title }: { url: string; title: string }) {
           <span dir="ltr">{preview.host}</span>
         </div>
       ) : null}
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-primary"
-      >
-        <ExternalLink size={16} />
-        {t('profile.openExternal')}
-      </a>
+      <OpenLinkButton url={url} />
     </div>
   )
 }
