@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { BookOpen, Building2, CalendarDays, Camera, ImagePlus, Pencil, Share2 } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
@@ -12,6 +12,9 @@ import { planTierAvatarSrc, planTierFor } from '../../lib/planTier'
 import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { StarsRow } from './Stars'
 import { ContentMedia } from './ContentMedia'
+import { CourseSheet } from './CourseSheet'
+import { totalDurationLabel } from './lessons'
+import type { PublicProfileLesson } from './api'
 
 // ===========================================================================
 // مكوّنات عرض الصفحة الشخصية المشتركة (توحيد 2026-11-29 — أمر مالك):
@@ -627,6 +630,8 @@ export interface ProfileCourseItem {
   externalUrl: string
   /** شارة «مسودة» لسياق المالك فقط — الزائر لا يرى إلا المنشور أصلاً */
   isDraft?: boolean
+  /** دروس الكورس المنشورة (0113) — بحضورها يتحول الكارت لمشغّل كورس */
+  lessons?: PublicProfileLesson[]
 }
 
 /**
@@ -642,6 +647,7 @@ export function ProfileCoursesTab({
   courses: ProfileCourseItem[]
   emptyText: string
 }) {
+  const [openCourse, setOpenCourse] = useState<ProfileCourseItem | null>(null)
   if (courses.length === 0) {
     return (
       <Card className="text-center py-6">
@@ -651,24 +657,56 @@ export function ProfileCoursesTab({
   }
   return (
     <div>
-      {courses.map((item) => (
-        <Card key={item.id} className="mb-3">
-          <div className="flex items-start justify-between gap-2 mb-1">
-            <div className="type-section">{item.title}</div>
-            {item.isDraft ? (
-              <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5 shrink-0">
-                {t('profile.draftChip')}
-              </span>
+      {courses.map((item) => {
+        const hasLessons = (item.lessons?.length ?? 0) > 0
+        const total = hasLessons
+          ? totalDurationLabel(
+              (item.lessons ?? []).map((l) => ({ durationLabel: l.durationLabel })),
+            )
+          : null
+        return (
+          <Card key={item.id} className="mb-3">
+            <div className="flex items-start justify-between gap-2 mb-1">
+              <div className="type-section">{item.title}</div>
+              {item.isDraft ? (
+                <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5 shrink-0">
+                  {t('profile.draftChip')}
+                </span>
+              ) : null}
+            </div>
+            {item.description ? (
+              <p className="text-muted type-secondary mb-3">{item.description}</p>
             ) : null}
-          </div>
-          {item.description ? (
-            <p className="text-muted type-secondary mb-3">{item.description}</p>
-          ) : null}
-          {/* بند مالك 15:31: العنصر يعرض محتواه نفسه — مشغّل
-              بالمصغّرة لليوتيوب، بطاقة/معاينة للـPDF، معاينة للرابط */}
-          <ContentMedia url={item.externalUrl} title={item.title} />
-        </Card>
-      ))}
+            {hasLessons ? (
+              <>
+                {/* كورس بدروس (0113): ملخص + زر فتح المشغّل بدل
+                    رابط العنصر الخارجي نفسه */}
+                <p className="text-muted type-secondary mb-3">
+                  {t('profile.courseLessonsCount', {
+                    count: item.lessons?.length ?? 0,
+                  })}
+                  {total ? <span dir="ltr">{` · ${total}`}</span> : null}
+                </p>
+                <Button variant="soft" size="sm" onClick={() => setOpenCourse(item)}>
+                  {t('profile.courseOpen')}
+                </Button>
+              </>
+            ) : (
+              /* بند مالك 15:31: العنصر يعرض محتواه نفسه — مشغّل
+                 بالمصغّرة لليوتيوب، بطاقة/معاينة للـPDF، معاينة للرابط */
+              <ContentMedia url={item.externalUrl} title={item.title} />
+            )}
+          </Card>
+        )
+      })}
+      {openCourse?.lessons ? (
+        <CourseSheet
+          open
+          onClose={() => setOpenCourse(null)}
+          title={openCourse.title}
+          lessons={openCourse.lessons}
+        />
+      ) : null}
     </div>
   )
 }

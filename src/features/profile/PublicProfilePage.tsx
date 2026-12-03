@@ -28,6 +28,8 @@ import {
 } from './api'
 import { nextSessionFromDays } from './nextSession'
 import { ContentMedia } from './ContentMedia'
+import { CourseSheet } from './CourseSheet'
+import { totalDurationLabel } from './lessons'
 import { useHeaderImageUpload } from './useProfileImageUpload'
 import { ContentManager } from './ProfileContentPage'
 import {
@@ -90,15 +92,40 @@ function Paragraphs({ text }: { text: string }) {
 }
 
 function LinkItemCard({ item }: { item: PublicProfileLinkItem }) {
-  // بند مالك 2026-12-01 15:31: العنصر بيعرض محتواه نفسه —
-  // مشغّل يوتيوب بالمصغّرة، بطاقة PDF بمعاينة، أو معاينة رابط.
+  const [courseOpen, setCourseOpen] = useState(false)
+  // قائمة بدروس منشورة (0113): ملخص + مشغّل كورس زي تبويب
+  // الكورسات بالظبط — والكتب دائماً بلا دروس فتبقى كما هي.
+  const hasLessons = item.lessons.length > 0
+  const total = hasLessons
+    ? totalDurationLabel(item.lessons.map((l) => ({ durationLabel: l.durationLabel })))
+    : null
   return (
     <Card className="rise-in">
       <div className="type-section mb-1">{item.title}</div>
       {item.description ? (
         <p className="text-muted type-secondary mb-3">{item.description}</p>
       ) : null}
-      <ContentMedia url={item.externalUrl} title={item.title} />
+      {hasLessons ? (
+        <>
+          <p className="text-muted type-secondary mb-3">
+            {t('profile.courseLessonsCount', { count: item.lessons.length })}
+            {total ? <span dir="ltr">{` · ${total}`}</span> : null}
+          </p>
+          <Button variant="soft" size="sm" onClick={() => setCourseOpen(true)}>
+            {t('profile.courseOpen')}
+          </Button>
+          <CourseSheet
+            open={courseOpen}
+            onClose={() => setCourseOpen(false)}
+            title={item.title}
+            lessons={item.lessons}
+          />
+        </>
+      ) : (
+        // بند مالك 2026-12-01 15:31: العنصر بيعرض محتواه نفسه —
+        // مشغّل يوتيوب بالمصغّرة، بطاقة PDF بمعاينة، أو معاينة رابط.
+        <ContentMedia url={item.externalUrl} title={item.title} />
+      )}
     </Card>
   )
 }
@@ -222,6 +249,7 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
     title: item.title,
     description: item.description,
     externalUrl: item.externalUrl,
+    lessons: item.lessons,
   }))
 
   const postItems: ProfilePostItem[] = profile.posts.map((p) => ({

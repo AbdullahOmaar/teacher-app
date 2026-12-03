@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { ListVideo, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/form'
@@ -20,6 +20,7 @@ import {
   useMyContent,
   useUpdateContent,
 } from './hooks'
+import { LessonsManager } from './LessonsManager'
 import { ProfileComingSoon, ProfileManageShell } from './ManageShell'
 
 /**
@@ -56,6 +57,7 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
   const [published, setPublished] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<TeacherProfileContentRow | null>(null)
+  const [lessonsFor, setLessonsFor] = useState<TeacherProfileContentRow | null>(null)
   const [uploadingPdf, setUploadingPdf] = useState(false)
   const [uploadedName, setUploadedName] = useState<string | null>(null)
   const pdfInputRef = useRef<HTMLInputElement | null>(null)
@@ -201,6 +203,12 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
                 <Pencil size={15} />
                 {t('profile.editAction')}
               </Button>
+              {item.kind === 'course' || item.kind === 'playlist' ? (
+                <Button variant="soft" size="sm" onClick={() => setLessonsFor(item)}>
+                  <ListVideo size={15} />
+                  {t('profile.lessonsManage')}
+                </Button>
+              ) : null}
               <Button variant="ghost" size="sm" onClick={() => togglePublish(item)}>
                 {item.is_published
                   ? t('profile.unpublishAction')
@@ -321,6 +329,14 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
         }}
         onClose={() => setDeleting(null)}
       />
+
+      {lessonsFor ? (
+        <LessonsManager
+          teacherId={teacherId}
+          parent={lessonsFor}
+          onClose={() => setLessonsFor(null)}
+        />
+      ) : null}
     </div>
   )
 }

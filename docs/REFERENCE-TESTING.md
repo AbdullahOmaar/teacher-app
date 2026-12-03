@@ -1297,7 +1297,7 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **السيناريو:** «false الصريحة وحدها تُخفي — أي قيمة أخرى = ظاهر» — **الخطوات:** قيم مختلطة — **المتوقع:** الإخفاء عند false فقط.
 - **السيناريو:** «قيم غير كائن تُهمل بأمان» — **الخطوات:** مدخل غير كائن — **المتوقع:** إهمال آمن بلا كسر.
 
-**الملف:** `src/features/profile/api.test.ts` — الحالة: أوتوماتيك (22 حالة) — 3A-929 (0074)
+**الملف:** `src/features/profile/api.test.ts` — الحالة: أوتوماتيك (30 حالة) — 3A-929 (0074)
 
 - **السيناريو:** «سلاج سليم يُقبل» (isValidProfileSlug) — **الخطوات:** صيغ صحيحة متنوعة — **المتوقع:** قبول.
 - **السيناريو:** «سلاج قصير/طويل يُرفض» — **الخطوات:** حرفان و41 حرفاً — **المتوقع:** رفض عند حدّي 3..40.
@@ -1321,6 +1321,25 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **السيناريو:** «رابط غلاف data: وvbscript: يُرفضان أيضاً» — **الخطوات:** حفظ غلاف بالمخططين — **المتوقع:** نفس الرفض المصمّم.
 - **السيناريو:** «تقييمي الحالي يُرسم» (parseMyRating) — **الخطوات:** نجوم + تعليق/غيابه — **المتوقع:** الكائن كما هو.
 - **السيناريو:** «غياب/تشوّه تقييمي = null» — **الخطوات:** null وكائن فارغ ونجوم نصية — **المتوقع:** null.
+- **السيناريو:** «فيديو يوتيوب سليم يُقبل تحت كورس أو قائمة» (validateLessonInput — 0113) — **الخطوات:** درس فيديو برابط مشاهدة يوتيوب تحت أب كورس ثم قائمة — **المتوقع:** قبول (null) للاثنين.
+- **السيناريو:** «فيديو برابط غير يوتيوب أو رابط قائمة يُرفض» — **الخطوات:** رابط Vimeo ورابط playlist يوتيوب وغياب الرابط — **المتوقع:** `profile.errLessonVideoInvalid` للثلاثة.
+- **السيناريو:** «قائمة التشغيل ترفض أي نوع غير الفيديو» — **الخطوات:** درس PDF ودرس مقال تحت أب قائمة — **المتوقع:** `profile.errLessonKindForPlaylist`.
+- **السيناريو:** «الـPDF يحتاج رابطاً خارجياً صالحاً» — **الخطوات:** رابط ftp ثم رابط https سليم — **المتوقع:** `profile.errUrlInvalid` ثم قبول.
+- **السيناريو:** «مقال الدرس يحتاج نصاً» — **الخطوات:** نص فراغات ثم نص فعلي — **المتوقع:** `profile.errBodyRequired` ثم قبول.
+- **السيناريو:** «عنوان الدرس الفارغ مرفوض قبل أي فحص آخر» — **الخطوات:** عنوان فراغات مع نوع/أب مخالفين معاً — **المتوقع:** `profile.errTitleRequired` أولاً.
+- **السيناريو:** «دروس الكورس المنشورة تُرسم بترتيبها والفاسد يُسقَط» (parsePublicProfile — 0113) — **الخطوات:** كورس بخمسة دروس: فيديو ومقال سليمان + فيديو بلا رابط + نوع مجهول + بلا عنوان — **المتوقع:** درسان بس بترتيبهما وحقولهما المرسومة (kind/externalUrl/body/durationLabel).
+- **السيناريو:** «الكتب بلا دروس دائماً وحمولة بلا حقل دروس = []» — **الخطوات:** الحمولة السليمة القائمة (بلا حقل lessons) — **المتوقع:** `lessons: []` للكتب والقوائم.
+
+**الملف:** `src/features/profile/lessons.test.ts` — الحالة: أوتوماتيك (8 حالات) — مساعدات مدة الدروس (0113)
+
+- **السيناريو:** «يفهم M:SS» (parseDurationLabelSeconds) — **الخطوات:** «12:30» و«0:45» ومسافات حول «7:05» — **المتوقع:** 750 و45 و425 ثانية.
+- **السيناريو:** «يفهم H:MM:SS» — **الخطوات:** «1:05:00» و«2:00:09» — **المتوقع:** 3900 و7209.
+- **السيناريو:** «يفهم الأرقام العربية المشرقية» — **الخطوات:** «١٢:٣٠» و«١:٠٥:٠٠» — **المتوقع:** نفس قيم ASCII.
+- **السيناريو:** «يرفض النص الحر والأشكال الفاسدة بـ null» — **الخطوات:** «١٥ دقيقة» و«12:60» و«1:2:3:4» و«12:5» ونص وفارغ وnull — **المتوقع:** null للكل.
+- **السيناريو:** «ينسّق تحت الساعة M:SS وفوقها H:MM:SS» (formatDurationSeconds) — **الخطوات:** 45 و750 و3900 — **المتوقع:** «0:45» و«12:30» و«1:05:00».
+- **السيناريو:** «يجمع التسميات القابلة للفهم ويتخطى النص الحر» (totalDurationLabel) — **الخطوات:** «10:00» + «٢:٣٠» + «١٥ دقيقة» + null — **المتوقع:** «12:30».
+- **السيناريو:** «الإجمالي فوق الساعة يتنسّق H:MM:SS» — **الخطوات:** «40:00» + «30:00» — **المتوقع:** «1:10:00».
+- **السيناريو:** «لا تسمية قابلة للفهم ⇒ null» — **الخطوات:** قائمة فارغة وnull ونص حر — **المتوقع:** null (لا صفر مضلّل).
 
 **الملف:** `src/features/profile/PublicProfilePage.test.tsx` — الحالة: أوتوماتيك (8 حالات) — الصفحة العامة الموحّدة مع صفحة المالك (توحيد 2026-11-29)
 
@@ -2111,6 +2130,7 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 - **القسم: PLATFORM ADMIN TEAM (0120 — صفحة فريق الأدمن)** — الفحوص: «0120 anon cannot list the admin team» · «0120 a teacher cannot list the admin team» · «0120 a teacher cannot grant admin» · «0120 a teacher cannot revoke admin» · «0120 platform_admins stays unreadable directly» · «0120 admin lists the team with emails» · «0120 admin grants by email via the audited RPC» · «0120 the grant wrote one audit row» · «0120 granting an existing admin is refused» · «0120 granting an unknown account is refused» · «0120 admin revokes the granted user» · «0120 the revoke wrote one audit row» · «0120 revoking a non-admin is refused» · «0120 fixtures cleaned» — **المتوقع:** إدارة الفريق للأدمن وحده عبر RPCs موثّقة — الزائر والمدرس مرفوضان سرداً ومنحاً وسحباً، والجدول نفسه غير قابل للقراءة المباشرة، والمنح/السحب بالإيميل وكلٌّ منهما يكتب صف تدقيق واحداً، ومنح أدمن قائم أو حساب مجهول أو سحب غير أدمن مرفوض. **القسم يتخطى نفسه بنعومة حتى تُطبَّق 0120 عند بوابة التجميد** (نفس نمط 0106).
 
 - **القسم: PERSONAL PAGE STATUS (0106 — MR-D71)** — الفحوص: «0106 anon cannot call my_personal_page_status» · «0106 owner reads his own page status shape» · «0106 a foreign teacher id reads all-false, no leak» — **المتوقع:** حالة الصفحة الشخصية (استحقاق/وجود/ظهور) بتتحسب خادميًا للمالك بس: anon ممنوع، والمالك بيقرأ شكل حالته هو، ومعرّف مدرّس تاني بيرجع أصفارًا كلها بلا أي تسريب. **القسم يتخطى نفسه بنعومة حتى تُطبَّق 0106 عند بوابة التجميد** (نفس نمط 0102).
+- **القسم: PROFILE LESSONS (0113 — دروس الكورسات والقوائم، بند المالك 13ب)** — الفحوص: «0113: anon reads no lessons rows» · «0113: anon cannot insert a lesson» · «0113: a foreign teacher reads no lessons» · «0113: a foreign teacher cannot add a lesson» · «0113: the owner inserts his own lesson» · «0113: the owner reads his course lessons» · «0113: a lesson under a book is refused» · «0113: a non-video lesson under a playlist is refused» · «0113: public payload nests published lessons only» · «0113 section crashed» · «0113 fixtures cleaned» — **المتوقع:** دروس `teacher_profile_lessons` للمالك بس قراءة وكتابة (RLS ‏is_teacher_owner): الزائر والغريب صفر قراءة ورفض إدخال، والمالك يدخل ويقرأ دروس كورسه، ودرس تحت كتاب مرفوض ودرس غير فيديو تحت قائمة مرفوض (مشغّل الحارس)، والحمولة العامة بتعشّش المنشورة بس داخل الكورس/القائمة؛ وتحطّم المقطع يُسجَّل كفشل واحد بلا قتل التشغيلة (حارس عزل). **القسم يتخطى نفسه بنعومة حتى تُطبَّق 0113 عند بوابة التجميد** (نفس نمط 0106).
 - **القسم: PLATFORM PANEL (0061)** — الفحوص: «a teacher cannot list platform workspaces» · «a teacher cannot read platform indicators» · «a teacher cannot flip account activation» · «anon cannot list platform workspaces» · «admin lists workspaces incl. the demo teacher» · «admin reads indicators; revenue stays null (no prices)» · «admin flips the demo activation flag» · «the flip landed in teachers.account_activated» · «the flip wrote a platform audit row» · «assigning an unknown plan is rejected» · «0061 fixtures cleaned + demo state restored».
 - **القسم: TEACHER PERSONAL PAGE (0074 — 3A-929)** — الفحوص: «0074: anon reads no teacher_profiles rows» · «0074: anon reads no teacher_profile_ratings rows» · «0074: teacher_has_personal_page is not client-callable» · «0074: public+entitled profile is found» · «0074: payload carries published items only» · «0074: payload leaks no private fields» · «0074: hidden profile reads as not found» · «0074: unknown slug reads as not found» · «0074: unentitled profile reads as not found» · «0074: booking page opens by profile slug» · «0074: booking by a hidden slug is refused» · «0074: rating with a bogus token is refused» · «0074: stars outside 1..5 are refused» · «0074: enrolled guardian submits a rating» · «0074: re-submitting updates the same rating row» · «0074: guardian reads back his own rating» · «0074: enrolled student submits his own rating» · «0074: a foreign student cannot be rated through this guardian link» · «0074: a non-owner cannot hide a rating» · «0074: the owner hides a rating» · «0074: a hidden rating leaves the public payload» · «0074: the teacher cannot delete a rating» · «0074: the teacher cannot edit a rating's text» · «0074 section crashed» · «0074 fixtures cleaned» — **المتوقع:** الظهور = (مفعّل + مستحق برو) معاً، والحمولة بلا أي حقل خاص، والتقييم من رابط حقيقي لمسجّل فعلي فقط بلا تكرار، والإشراف إخفاء فقط، وتحطّم المقطع يُسجَّل كفشل واحد بلا قتل التشغيلة كلها (حارس عزل، قرار #275 (د)). يتخطى نفسه حتى تُطبَّق 0074 عند بوابة التجميد. **تصليب (MR-D71 — مدرس الديمو بقى عنده صفحة حقيقية ‏me_tagryby + تجاوز ‏personal_page دائم + منشورات حقيقية): القسم بيحفظ أي صف/تجاوز حقيقي موجود مسبقًا وبيحرر المفتاح مؤقتًا وبيعكس الاستحقاق بقلب القيمة بدل المسح، وكل فيكستشراته وتنظيفه وعدّ «fixtures cleaned» بنطاق الفيكستشر (slug/عناوين/طالب الفيكستشر) مع تحقق إن الصفوف المحفوظة اترجعت كاملة — فالتشغيلة ما تدمّرش بيانات الصفحة الحقيقية أبدًا.**
 - **القسم: WHATSAPP RECOVERY (0076 — أكواد استرداد واتساب، 3A-927)** — الفحوص: «anon reads no recovery codes» · «a teacher reads no recovery codes» · «anon cannot insert a recovery code» · «a teacher cannot insert a recovery code» · «anon cannot execute the phone lookup rpc» · «a teacher cannot execute the phone lookup rpc» · «a teacher cannot execute the attempts rpc» · «0076 fixtures cleaned» — **المتوقع:** الجدول سجلّ أمني خادمي صرف (RLS بلا سياسات): لا تسرب قراءة ولا كتابة لأي دور عميل، والدالتان الداخليتان service_role فقط. يتخطى نفسه حتى تطبيق 0076 عند بوابة التجميد.
@@ -2233,8 +2253,8 @@ oxlint (lint) ← tsc -b strict + vite build ← بوابة i18n
 | وحدات المال (§6.6) | 9 | 93 | أوتوماتيك — CI |
 | وحدات رئيسية/تحليلات/معرّضون/إشعارات (§6.7) | 7 | 65 | أوتوماتيك — CI |
 | وحدات المساعد (§6.8) | 3 | 48 | أوتوماتيك — CI |
-| وحدات البوابات (§6.9) | 13 | 138 | أوتوماتيك — CI |
-| **مجموع الوحدات** | **121 ملفاً** | **1227 مسمّاة / 1260 تشغيلاً** | |
+| وحدات البوابات (§6.9) | 14 | 154 | أوتوماتيك — CI |
+| **مجموع الوحدات** | **122 ملفاً** | **1243 مسمّاة / 1276 تشغيلاً** | |
 | عقود الدوال الحدّية (§6.13) | 1 | 51 سيناريو (220 فحصاً) | أوتوماتيك — CI |
 | حدود المعدّل (§6.14) | 1 | 12 فحصاً | أوتوماتيك — CI |
 | حقن الأعطال (§6.15) | 1 | 9 سيناريوهات | أوتوماتيك — CI |
