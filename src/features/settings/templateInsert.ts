@@ -116,3 +116,83 @@ export function reconcileAtomicEdit(
   const value = oldText.slice(0, expanded.start) + inserted + oldText.slice(expanded.end)
   return { value, caret: expanded.start + inserted.length }
 }
+
+// ===========================================================================
+// عرض المتغيرات شرائحَ موسومة بالعربية (إصلاح مالك 2026-12-03 من
+// معاينته الحية): المتغير جوه نص القالب كان بيظهر خاماً بأقواسه واسمه
+// الإنجليزي ({guardian}…) فبقى بيظهر بشريحة بلون الشرائح وكلمته
+// العربية بس — بلا أقواس ولا أسماء إنجليزية في أي موضع مرئي. ده
+// تغيير طبقة عرض فقط: النص المخزَّن وخط التعويض بيضلوا بالمفاتيح
+// الخام، والمحرر الجديد (TemplateTextEditor) بيبني محتواه من المقاطع
+// تحت وبيسلسل محتواه راجعاً بنفس الصيغة بالظبط (ذهاب وعودة متطابقان).
+// ===========================================================================
+
+export type TemplateSegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'var'; key: string }
+
+/**
+ * تقطيع نص القالب لمقاطع عرض: كل متغير معروف (ضمن knownKeys) مقطع
+ * مستقل، وكل ما عداه نص — بما فيه أي {…} غير معروف (بيفضل نصاً
+ * حرفياً زي ما هو في التخزين وفي التعويض). النصوص المتجاورة مدموجة.
+ */
+export function parseTemplateSegments(
+  text: string,
+  knownKeys: ReadonlySet<string>,
+): TemplateSegment[] {
+  const segments: TemplateSegment[] = []
+  const pushText = (chunk: string) => {
+    if (!chunk) return
+    const last = segments[segments.length - 1]
+    if (last?.kind === 'text') last.text += chunk
+    else segments.push({ kind: 'text', text: chunk })
+  }
+  let cursor = 0
+  for (const span of findTemplateSpans(text)) {
+    if (!knownKeys.has(span.key)) continue
+    pushText(text.slice(cursor, span.start))
+    segments.push({ kind: 'var', key: span.key })
+    cursor = span.end
+  }
+  pushText(text.slice(cursor))
+  return segments
+}
+
+/** عكس parseTemplateSegments: إعادة بناء النص المخزَّن من المقاطع */
+export function serializeTemplateSegments(
+  segments: readonly TemplateSegment[],
+): string {
+  return segments.map((s) => (s.kind === 'text' ? s.text : s.key)).join('')
+}
+
+/** اسم خاصية البيانات الحاملة للمفتاح الخام على عنصر شريحة المتغير */
+export const TEMPLATE_KEY_ATTR = 'data-template-key'
+
+/**
+ * تسلسل محتوى محرر القالب (DOM) راجعاً للنص المخزَّن: عقدة نصية =
+ * نصها، وعنصر شريحة (حامل TEMPLATE_KEY_ATTR) = مفتاحه الخام كاملاً،
+ * و<br> = سطر جديد، وأي عنصر آخر = تسلسل أولاده بالترتيب.
+ */
+export function serializeEditorContent(root: Node): string {
+  let out = ''
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      out += node.textContent ?? ''
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    const el = node as HTMLElement
+    const key = el.getAttribute(TEMPLATE_KEY_ATTR)
+    if (key) {
+      out += key
+      return
+    }
+    if (el.tagName === 'BR') {
+      out += '\n'
+      return
+    }
+    node.childNodes.forEach(walk)
+  }
+  root.childNodes.forEach(walk)
+  return out
+}

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { RECEIPT_TEMPLATE_KEYS } from '../invoices/apiReceipt'
 import {
+  TEMPLATE_KEY_ATTR,
   expandRangeToSpans,
   findTemplateSpans,
   insertTemplateKey,
+  parseTemplateSegments,
   reconcileAtomicEdit,
+  serializeEditorContent,
+  serializeTemplateSegments,
   snapCaretOut,
 } from './templateInsert'
 
@@ -92,5 +97,75 @@ describe('المتغيرات وحدات ذرّية (بند المالك 25)', ()
     // كتابة ملاصقة لحافة متغير (قبل {name} مباشرة) مش تعديل جوه المتغير
     const i = TEXT.indexOf('{name}')
     expect(reconcileAtomicEdit(TEXT, `${TEXT.slice(0, i)}x${TEXT.slice(i)}`)).toBeNull()
+  })
+})
+
+describe('مقاطع العرض الموسومة (إصلاح المالك 2026-12-03)', () => {
+  const KNOWN: ReadonlySet<string> = new Set(RECEIPT_TEMPLATE_KEYS.map(({ key }) => key))
+  const ALL_TOKENS =
+    'أهلاً {guardian}، إيصال الطالب {name} عن {period}: المدفوع {paid} من {total}، والمتبقي {balance}. شكراً لك.'
+
+  it('parseTemplateSegments بيقطع كل متغير معروف مقطعاً مستقلاً بالترتيب', () => {
+    const segs = parseTemplateSegments(ALL_TOKENS, KNOWN)
+    expect(segs.filter((s) => s.kind === 'var').map((s) => s.key)).toEqual([
+      '{guardian}',
+      '{name}',
+      '{period}',
+      '{paid}',
+      '{total}',
+      '{balance}',
+    ])
+    // النصوص بين المتغيرات محفوظة حرفياً
+    expect(segs[0]).toEqual({ kind: 'text', text: 'أهلاً ' })
+    expect(segs[segs.length - 1]).toEqual({ kind: 'text', text: '. شكراً لك.' })
+  })
+
+  it('الذهاب والعودة متطابقان: serialize(parse(x)) === x لأي نص', () => {
+    const cases = [
+      ALL_TOKENS,
+      'نص عادي بلا أي متغير',
+      '',
+      '{name}',
+      '{name}{paid}',
+      'سطر أول {name}\nسطر تانٍ {total}',
+      'قوس { مش متغير ولا {unknown} معروف',
+    ]
+    for (const c of cases) {
+      expect(serializeTemplateSegments(parseTemplateSegments(c, KNOWN))).toBe(c)
+    }
+  })
+
+  it('متغير غير معروف {unknown} بيفضل نصاً حرفياً مش مقطع متغير', () => {
+    const segs = parseTemplateSegments('أهلاً {unknown} و{name}', KNOWN)
+    expect(segs).toEqual([
+      { kind: 'text', text: 'أهلاً {unknown} و' },
+      { kind: 'var', key: '{name}' },
+    ])
+  })
+
+  it('serializeEditorContent بيرجع النص الخام من DOM فيه شرائح وأسطر', () => {
+    const root = document.createElement('div')
+    root.appendChild(document.createTextNode('أهلاً '))
+    const chip = document.createElement('span')
+    chip.setAttribute(TEMPLATE_KEY_ATTR, '{guardian}')
+    chip.textContent = 'ولي الأمر' // التسمية المعروضة لا تدخل التسلسل أبداً
+    root.appendChild(chip)
+    root.appendChild(document.createTextNode('، الإجمالي '))
+    const chip2 = document.createElement('span')
+    chip2.setAttribute(TEMPLATE_KEY_ATTR, '{total}')
+    chip2.textContent = 'الإجمالي'
+    root.appendChild(chip2)
+    root.appendChild(document.createElement('br'))
+    root.appendChild(document.createTextNode('شكراً'))
+    expect(serializeEditorContent(root)).toBe('أهلاً {guardian}، الإجمالي {total}\nشكراً')
+  })
+
+  it('serializeEditorContent بيتجاهل تسميات الشرائح تماماً وبياخد المفاتيح من الخاصية بس', () => {
+    const root = document.createElement('div')
+    const chip = document.createElement('span')
+    chip.setAttribute(TEMPLATE_KEY_ATTR, '{paid}')
+    chip.textContent = '{paid}' // حتى لو التسمية اتلخبطت، التسلسل من الخاصية
+    root.appendChild(chip)
+    expect(serializeEditorContent(root)).toBe('{paid}')
   })
 })
