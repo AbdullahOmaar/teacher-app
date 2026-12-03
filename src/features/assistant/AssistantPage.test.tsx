@@ -309,6 +309,47 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     expect(scrollSpy).toHaveBeenCalled()
   })
 
+  it('the send control is an icon-only circular button labelled إرسال, disabled until text is typed (floating composer polish)', async () => {
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    const send = screen.getByRole('button', { name: /^إرسال$/ })
+    // زر أيقونة فقط: لا نص ظاهر أبداً، جواه رسم الإرسال، ودائري ثابت المقاس
+    expect(send.textContent).toBe('')
+    expect(send.querySelector('svg')).not.toBeNull()
+    expect(send.className).toContain('rounded-full')
+    expect(send.className).toContain('w-12')
+    expect(send.className).toContain('h-12')
+    // الشريط كبسولة عائمة: حدّ + ظلّ مرفوع + تركيز الحقل يلوّن الشريط كله
+    const bar = screen.getByTestId('assistant-composer').firstElementChild
+    expect(bar?.className).toContain('rounded-full')
+    expect(bar?.className).toContain('shadow-raised')
+    expect(bar?.className).toContain('focus-within:ring-2')
+
+    // حالة التعطيل ظاهرة والخانة فاضية — وبتزول مع أول كتابة
+    expect(send).toBeDisabled()
+    expect(send.className).toContain('disabled:opacity-40')
+    fireEvent.change(input, { target: { value: 'سؤال' } })
+    expect(send).toBeEnabled()
+  })
+
+  it('while a reply is streaming there is no live send control — the circular stop control takes its place', async () => {
+    api.sendAssistantMessage.mockImplementation(() => new Promise(() => {}))
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'سؤال حر' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    // أثناء البث: زر الإرسال غائب أصلاً (لا مسار إرسال حي)، وزر الإيقاف
+    // الدائري بنفس مقاس ولغة الملّحن الجديد مكانه ومتاح للضغط
+    const stop = await screen.findByRole('button', { name: /^إيقاف$/ })
+    expect(stop.className).toContain('rounded-full')
+    expect(stop.className).toContain('w-12')
+    expect(stop).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /^إرسال$/ })).not.toBeInTheDocument()
+  })
+
   it('a picker suggestion line opens the guided group step (same send flow as before)', async () => {
     renderPage()
     await screen.findByPlaceholderText('اكتب طلبك هنا…')

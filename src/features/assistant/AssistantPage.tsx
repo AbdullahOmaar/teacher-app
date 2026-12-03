@@ -22,7 +22,6 @@ import {
 import { MascotLoader } from '../../components/mascot/MascotLoader'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { TextInput } from '../../components/ui/form'
 import { LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useKeyboardComposerPin } from '../../hooks/useKeyboardComposerPin'
@@ -1058,10 +1057,16 @@ export function AssistantPage() {
             data-testid="assistant-composer"
             className="sticky max-lg:fixed max-lg:inset-x-0 max-lg:mx-auto max-lg:w-full max-lg:max-w-[752px] max-lg:px-4 bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-4 z-10 flex flex-col gap-2 bg-bg pt-1"
           >
-            <div className="bg-card border border-border shadow-raised rounded-2xl p-2">
-              <div className="flex items-end gap-2">
+            {/* ملّحن عائم عصري (طلب مالك 2026-12-03): شريط كبسولة
+                مرفوع بظلّ القشرة نفسها، الحقل مدمج فيه بلا حدود، وزرّ
+                الإرسال دائرة أيقونة بلون العلامة تنعكس في RTL — وتركيز
+                الحقل يلوّن الشريط كله بحدّ الأساسي وحلقته (نمط تركيز
+                الحقول الموحّد). الارتفاع الكلي كما كان (74px) فحاجز
+                الحجز فوقه لم يتغيّر، وسلوك الإرسال/الإيقاف حرفي. */}
+            <div className="bg-card border border-border shadow-raised rounded-full p-2 transition focus-within:border-primary-d focus-within:ring-2 focus-within:ring-primary-d/35">
+              <div className="flex items-center gap-2">
                 <div className="grow">
-                  <TextInput
+                  <input
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -1072,23 +1077,30 @@ export function AssistantPage() {
                     }}
                     placeholder={t('assistant.inputPlaceholder')}
                     aria-label={t('assistant.inputPlaceholder')}
+                    className="w-full bg-transparent border-none rounded-full ps-3 pe-1 min-h-[52px] text-text text-[15px] leading-[1.75] outline-none placeholder:text-muted"
                   />
                 </div>
                 {busy ? (
-                  <Button
-                    variant="danger"
+                  <button
+                    type="button"
+                    aria-label={t('assistant.stop')}
                     onClick={() => {
                       stopRequestedRef.current = true
                     }}
+                    className="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-full bg-bad text-on-status cursor-pointer transition hover:opacity-90 active:scale-95"
                   >
-                    <Square size={16} />
-                    {t('assistant.stop')}
-                  </Button>
+                    <Square size={18} />
+                  </button>
                 ) : (
-                  <Button onClick={() => void handleSend()} disabled={!input.trim()}>
-                    <Send size={18} />
-                    {t('assistant.send')}
-                  </Button>
+                  <button
+                    type="button"
+                    aria-label={t('assistant.send')}
+                    onClick={() => void handleSend()}
+                    disabled={!input.trim()}
+                    className="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary text-on-primary cursor-pointer transition hover:bg-primary-d active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-primary disabled:active:scale-100"
+                  >
+                    <Send size={20} className="rtl:-scale-x-100" />
+                  </button>
                 )}
               </div>
             </div>
