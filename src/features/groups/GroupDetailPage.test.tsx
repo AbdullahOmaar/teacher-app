@@ -14,6 +14,12 @@ import { t } from '../../i18n'
 // القائمة هنا بالتشريح الأصلي (2026-11-20) تنكسر داخل سطر الاسم.
 // هذه الحالات تثبّت: الشارة تظهر للطالب الموقوف فقط، وبتشريح الكبسولة
 // الكامل المطابق لقائمة الطلاب (inline-flex + nowrap + leading-none).
+//
+// وموضعها (حكم المالك المصحَّح 2026-12-03 06:07 — يلغي ملحوظة 06:05):
+// #275 أصلح التشريح لكن الشارة بقيت ملزوقة في الاسم على نفس السطر
+// (ms-2 بعده مباشرة) فزحمته (مثال المالك: سارة فاطمة شعبان). الحكم:
+// سطر الاسم صف flex مبرَّر — الاسم في طرف والشارة مثبّتة في الطرف
+// الآخر من نفس السطر؛ لا ملزوقة في الاسم ولا نازلة في سطر التفاصيل.
 // ===========================================================================
 
 type RosterRow = {
@@ -156,6 +162,26 @@ describe('GroupDetailPage — شارة «موقوف» في قائمة الطلا
     expect(badge.className).toContain('leading-none')
     // الشارة داخل صف الطالبة الموقوفة نفسها (رابط ملفها) مش أي صف تاني
     expect(badge.closest('a')?.getAttribute('href')).toBe('/students/st-paused')
+  })
+
+  it('الموضع المصحَّح (06:07): الشارة في آخر سطر الاسم نفسه — صف flex مبرَّر، لا ملزوقة ولا في سطر التفاصيل', () => {
+    renderPage()
+    const badge = screen.getAllByText(t('groups.badgePaused'))[0]!
+
+    // سطر الاسم صف flex بـjustify-between: الاسم طرف والشارة الطرف الآخر
+    const line = badge.parentElement
+    expect(line?.className).toContain('flex')
+    expect(line?.className).toContain('justify-between')
+    // الاسم أول عنصر في السطر والشارة آخر عنصر فيه
+    expect(line?.firstElementChild?.textContent).toBe('سارة فاطمة شعبان')
+    expect(line?.lastElementChild).toBe(badge)
+    // مش ملزوقة في الاسم: لا هامش بداية يلصقها بالنص مباشرة
+    expect(badge.className).not.toContain('ms-2')
+    // ومش في سطر التفاصيل: سطر التفاصيل هو الشقيق التالي لحاوية العنوان
+    // داخل عمود الصف، والشارة ليست من ذريته
+    const detailsLine = line?.parentElement?.nextElementSibling
+    expect(detailsLine).not.toBeNull()
+    expect(detailsLine?.contains(badge)).toBe(false)
   })
 
   it('صف الموقوف باهت (opacity-60) وصف النشط لا — سلوك قائم لا يتغيّر', () => {

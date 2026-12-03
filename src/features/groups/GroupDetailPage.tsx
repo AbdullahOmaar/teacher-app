@@ -297,19 +297,22 @@ export function GroupDetailPage() {
                 className={r.student_paused ? 'opacity-60' : ''}
                 leading={<Avatar name={r.student_name} />}
                 title={
-                  <>
-                    {r.student_name}
+                  /* (موضع الشارة — حكم المالك المصحَّح 2026-12-03 06:07،
+                     يلغي ملحوظة 06:05 عن «سطر التفاصيل»): سطر الاسم صف
+                     flex مبرَّر — الاسم في طرف والشارة مثبّتة في الطرف
+                     الآخر من نفس السطر: لا ملزوقة في الاسم (كانت span
+                     بـms-2 بعده مباشرة فزحمته — بلاغ المالك من المعاينة
+                     الحية) ولا نازلة تحت الاسم. تشريح الكبسولة نفسه من
+                     إصلاح #275/3A-651 (inline-flex + nowrap + ‏leading-none)
+                     بلا أي تغيير، والتعتيم وشرط الإيقاف كما هما */
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">{r.student_name}</span>
                     {r.student_paused && (
-                      /* (3A-651 — تشريح الشارة): نفس تشريح شارة «موقوف» في
-                         قائمة الطلاب — inline-flex بدل span inline حتى لا
-                         تنكسر الكبسولة داخل سطر الاسم. سطح المجموعة فاته
-                         إصلاح 3A-651 وبقي بالتشريح الأصلي فانكسرت الكلمة
-                         هنا (بلاغ المالك 2026-12-02 على بناء 8a8fb82) */
-                      <span className="ms-2 inline-flex items-center whitespace-nowrap leading-none type-badge bg-warn-soft text-warn-text border border-warn/40 rounded-full px-2 py-1 align-middle">
+                      <span className="inline-flex shrink-0 items-center whitespace-nowrap leading-none type-badge bg-warn-soft text-warn-text border border-warn/40 rounded-full px-2 py-1">
                         {t('groups.badgePaused')}
                       </span>
                     )}
-                  </>
+                  </span>
                 }
                 secondary={
                   /* مقاطع ذرّية لا تنكسر (3A-384 — ٥-و: «حصة» كانت
