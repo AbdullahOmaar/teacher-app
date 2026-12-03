@@ -41,6 +41,7 @@ export const assistant = {
   quickAddStudentPrefix: "Add student ",
   quickPickGroup: "Pick a group:",
   quickNoGroups: "No groups registered yet.",
+  soonBadge: "Soon",
   keySourceLabel: "Key in use",
   keySourceByok: "Your own key",
   keySourcePlatform: "Platform key",

@@ -56,8 +56,45 @@ export interface AssistantPermissionMatrix {
   confirm: PermissionMatrixEntry[]
 }
 
+/**
+ * خيار سريع في رد المساعد (تصحيح المالك 2026-12-03): زر تحت الرد —
+ * ضغطه يرسل `message` كرسالة جديدة. الخيار المعطّل (disabled) قدرة
+ * مخططة غير مبنية، و`soon` يعرض شارة «قريبًا». حقل إضافي على السلك:
+ * غيابه (نشر دالة أقدم) = لا أزرار، والنص يُعرض كما هو.
+ */
+export interface AssistantReplyOption {
+  id: string
+  label: string
+  message: string | null
+  disabled: boolean
+  soon: boolean
+}
+
+function parseReplyOptions(value: unknown): AssistantReplyOption[] {
+  if (!Array.isArray(value)) return []
+  const out: AssistantReplyOption[] = []
+  for (const raw of value) {
+    if (!isRecord(raw)) continue
+    if (typeof raw.id !== 'string' || typeof raw.label !== 'string') continue
+    out.push({
+      id: raw.id,
+      label: raw.label,
+      message: typeof raw.message === 'string' ? raw.message : null,
+      disabled: raw.disabled === true,
+      soon: raw.badge === 'soon',
+    })
+  }
+  return out
+}
+
 export type AssistantReply =
-  | { kind: 'answered'; runId: string; tool: string; result: Record<string, unknown> }
+  | {
+      kind: 'answered'
+      runId: string
+      tool: string
+      result: Record<string, unknown>
+      options: AssistantReplyOption[]
+    }
   | {
       kind: 'proposed'
       runId: string
@@ -222,6 +259,7 @@ export async function sendAssistantMessage(
       runId: String(data.run_id ?? ''),
       tool: String(data.tool ?? ''),
       result: isRecord(data.result) ? data.result : {},
+      options: parseReplyOptions(data.options),
     }
   }
   if (data.status === 'proposed') {

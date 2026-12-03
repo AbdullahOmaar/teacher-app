@@ -255,10 +255,27 @@ export interface AssistantDeps {
 // وصلة المخطط (provider seam) — الواجهة التي سيركب عليها مخطط المزوّد بعد ق5
 // ----------------------------------------------------------------------------
 
+/**
+ * خيار سريع في رد المساعد (تصحيح المالك 2026-12-03 — المساعد تفاعلي
+ * بأزرار لا فقرات): زر يعرضه العميل تحت الرد، وضغطه يرسل `message`
+ * كرسالة مدرّس جديدة في نفس مسار المحادثة. الخيار المعطّل يُعرض
+ * للعرض فقط (قدرة مخططة غير مبنية) وبشارة 'soon' = «قريبًا» —
+ * لا جُمل عجز في أي نسخة رد أبداً.
+ */
+export interface AssistantReplyOption {
+  id: string
+  label: string
+  /** الرسالة المرسلة عند الضغط — غائبة في الخيارات المعروضة فقط */
+  message?: string
+  disabled?: boolean
+  /** شارة حالة للقدرات غير الجاهزة: 'soon' = «قريبًا» */
+  badge?: 'soon'
+}
+
 export type PlannedStep =
   | { type: 'read'; tool: string; args: Record<string, unknown> }
   | { type: 'action'; tool: string; payload: Record<string, unknown> }
-  | { type: 'answer'; text: string }
+  | { type: 'answer'; text: string; options?: AssistantReplyOption[] }
 
 export interface ChatHistoryTurn {
   role: 'user' | 'assistant'
@@ -998,9 +1015,11 @@ export function buildPermissionMatrix(): AssistantPermissionMatrix {
 //    صارمة وبهامش واضح يُوجَّه لمعالج النية نفسه، وتعادل القمة =
 //    توضيح مصمم بالخيارات، ودون العتبة = الطبقة ٣ كما هي. تعليم
 //    الواجب الحر يبقى للطبقة المنمّطة فقط (لا مسار تشابه لصياغته).
-// ٣) الغموض أو غياب كيان لازم = إجابة توضيحية بالقائمة (لا تخمين)،
-//    وأي إدخال آخر = إجابة مصممة بقائمة القدرات — لا خطأ خام ولا فهم
-//    مزيّف. الإجراءات تمرّ بآلة التأكيد نفسها (اقتراح ← هاش ← تأكيد).
+// ٣) الغموض أو غياب كيان لازم = إجابة توضيحية بخيارات سريعة (أزرار
+//    بأسماء الكيانات — لا تخمين)، وأي إدخال آخر = إجابة مصممة بشبكة
+//    القدرات أزراراً — لا خطأ خام ولا فهم مزيّف ولا جُمل عجز (تصحيح
+//    المالك 2026-12-03: المساعد تفاعلي بأزرار وخيارات سريعة).
+//    الإجراءات تمرّ بآلة التأكيد نفسها (اقتراح ← هاش ← تأكيد).
 // ----------------------------------------------------------------------------
 
 export interface DeterministicPlannerDeps {
@@ -1038,20 +1057,39 @@ function includesAnyArabic(norm: string, keywords: string[]): boolean {
   return keywords.some((k) => norm.includes(k))
 }
 
-/** نص القدرات المصمم — يُبنى من سجل أدوات المساعد نفسه فلا ينحرف عنه */
+/**
+ * نص القدرات المصمم (تصحيح المالك 2026-12-03): سطر عنوان واحد قصير —
+ * القدرات نفسها أزرار في شبكة الخيارات (deterministicCapabilityOptions)
+ * لا فقرات نصية، ولا صياغة عجز/عدم فهم في أي رد.
+ */
 export function deterministicCapabilitiesText(): string {
-  const lines = ASSISTANT_TOOL_SCHEMAS.map((s) => `• ${s.description}`)
-  return [
-    'أنا مساعد إجراءات سريع: بنفّذ أوامر محددة بقواعد ثابتة — من غير نموذج لغوي، فمش هفهم أي صياغة حرة. اللي أقدر أعمله:',
-    ...lines,
-    'أي إجراء بيغيّر بيانات بيظهر لك بطاقة تأكيد قبل التنفيذ — مفيش تنفيذ من غير موافقتك.',
-    'أمثلة: «مين عليه متأخرات؟» — «مين غاب كتير؟» — «حصّلت كام الشهر ده؟» — «واجب مجموعة السبت» — «حصص مجموعة السبت الشهر الجاي» — «أضف طالب كريم سامي في مجموعة السبت».',
-  ].join('\n')
+  return 'اختار إجراء من الأزرار دي أو اكتب طلبه زي أمثلتها — القراءات بتظهر فوراً، وأي تعديل بيظهر لك بطاقة تأكيد قبل التنفيذ.'
 }
 
-/** رد الإدخال غير المفهوم: تصريح صريح + قائمة القدرات (لا فهم مزيّف) */
+/**
+ * شبكة قدرات المساعد: كل نية حقيقية في المخطط زر نشط بصياغتها المثال
+ * (من سجل نيّات التشابه نفسه فلا تنحرف عنه)، والقدرات المخططة غير
+ * المبنية بعد أزرار معطّلة بشارة «قريبًا» — عرض مصمم صادق بدل أي
+ * جملة «مقدرش» (قاعدة المالك: الفيتشر النايم حالة مصممة لا خطأ).
+ */
+export function deterministicCapabilityOptions(): AssistantReplyOption[] {
+  const active: AssistantReplyOption[] = SIMILARITY_INTENTS.filter(
+    (s) => s.intent !== 'help',
+  ).map((s) => ({ id: s.intent, label: s.label, message: s.example }))
+  return [
+    ...active,
+    { id: 'set_homework', label: 'تعليم الواجب', message: 'علّم الواجب' },
+    // قدرات مخططة غير مبنية (تعليم الواجب بصياغة حرة — وثيقة
+    // DETERMINISTIC-ASSISTANT §9: تحتاج حلّ كيانات من سياق المحادثة)
+    { id: 'soon_set_homework_free', label: 'تعليم الواجب بصياغة حرة', disabled: true, badge: 'soon' },
+    { id: 'soon_attendance_mark', label: 'تسجيل الحضور', disabled: true, badge: 'soon' },
+    { id: 'soon_reminders', label: 'إرسال التذكيرات', disabled: true, badge: 'soon' },
+  ]
+}
+
+/** رد الإدخال غير المفهوم: سطر قصير يعرض الإجراء + شبكة القدرات أزراراً */
 export function deterministicFallbackText(): string {
-  return `مش فاهم الصياغة دي. ${deterministicCapabilitiesText()}`
+  return 'اختار إجراء من الأزرار دي، أو اكتب طلبك بصياغة زي أمثلتها:'
 }
 
 const AR_MONTH_NAMES: Record<string, number> = {
@@ -1168,27 +1206,51 @@ function resolveGroupByName(
   return { status: 'none' }
 }
 
-/** سؤال التوضيح عند غياب/غموض المجموعة — بالقائمة، لا تخمين */
+/** سؤال التوضيح عند غياب/غموض المجموعة — سطر قصير، والأسماء أزرار */
 function groupClarificationText(
-  example: string,
   groups: { id: string; name: string }[],
   res: GroupResolution,
 ): string {
   if (res.status === 'many') {
-    return [
-      'الاسم ده بيطابق أكتر من مجموعة — حدد واحدة باسمها الكامل:',
-      ...res.matches.map((g) => `• ${g.name}`),
-      `مثال: «${example}»`,
-    ].join('\n')
+    return 'الاسم ده بيطابق أكتر من مجموعة — اختار واحدة من الأزرار دي:'
   }
   if (groups.length === 0) {
     return 'مش لاقي مجموعات مسجلة للسنتر ده أقدر أشتغل عليها — راجع صفحة المجموعات الأول.'
   }
-  return [
-    'محتاج اسم المجموعة في الأمر. المجموعات المتاحة:',
-    ...groups.map((g) => `• ${g.name}`),
-    `مثال: «${example}»`,
-  ].join('\n')
+  return 'محتاج اسم المجموعة في الأمر — اختار واحدة من الأزرار دي:'
+}
+
+/**
+ * أزرار توضيح المجموعة: زر لكل مجموعة مرشّحة (المطابقات عند الغموض،
+ * وكل المجموعات عند الغياب)، ورسالة كل زر أمر كامل باسم مجموعته —
+ * ضغطه يعيد التخطيط فيصل للمقصودة مباشرة (نفس حلّ الكيانات).
+ */
+function groupClarificationOptions(
+  groups: { id: string; name: string }[],
+  res: GroupResolution,
+  messageFor: (groupName: string) => string,
+): AssistantReplyOption[] {
+  const candidates =
+    res.status === 'many' ? res.matches : res.status === 'none' ? groups : []
+  return candidates.map((g) => ({
+    id: `group:${g.id}`,
+    label: g.name,
+    message: messageFor(g.name),
+  }))
+}
+
+/** خطوة توضيح المجموعة كاملة: سطر السؤال + أزرار المرشّحات */
+function groupClarificationStep(
+  groups: { id: string; name: string }[],
+  res: GroupResolution,
+  messageFor: (groupName: string) => string,
+): PlannedStep {
+  const options = groupClarificationOptions(groups, res, messageFor)
+  return {
+    type: 'answer',
+    text: groupClarificationText(groups, res),
+    ...(options.length > 0 ? { options } : {}),
+  }
 }
 
 const EGYPTIAN_PHONE_PATTERN = /01[0125][0-9٠-٩]{8}/
@@ -1229,7 +1291,7 @@ export function extractAddedStudentName(raw: string): string {
 
 /** إرشاد تعليم الواجب الحر — نص واحد ثابت للطبقة المنمّطة */
 export function setHomeworkGuidanceText(): string {
-  return 'تعليم الواجب بيحتاج معرّف الحصة والطالب من نتيجة سابقة: اطلب ملخص واجب المجموعة الأول، وبعدين استخدم الصيغة المنمّطة set-homework:<sessionId>:<studentId>:<1|0> — وهيظهر لك بطاقة تأكيد قبل أي تنفيذ.'
+  return 'تعليم الواجب بيتم من نتيجة ملخص الواجب نفسه: اطلب ملخص واجب المجموعة الأول وعلّم من نتيجته — أو بالصيغة المنمّطة set-homework:<sessionId>:<studentId>:<1|0>، وبيظهر لك بطاقة تأكيد قبل أي تنفيذ.'
 }
 
 /** خطوة قراءة المتأخرات — بناء واحد للطبقة المنمّطة وطبقة التشابه */
@@ -1472,15 +1534,19 @@ export function scoreSimilarityIntents(
   return out.sort((a, b) => b.score - a.score)
 }
 
-/** توضيح التعادل المصمم: الخيارات المتعادلة بأمثلتها — لا تخمين */
-function similarityTieText(tied: { intent: SimilarityIntent }[]): string {
-  const lines = tied.map((t) => {
+/** توضيح التعادل المصمم: سطر قصير + خيارات المتعادلات أزراراً بأمثلتها */
+function similarityTieText(_tied: { intent: SimilarityIntent }[]): string {
+  return 'الصياغة دي قريبة من أكتر من أمر — اختار قصدك من الأزرار دي:'
+}
+
+/** أزرار توضيح التعادل: زر لكل نية متعادلة — اسمه اسمها ورسالته مثالها */
+function similarityTieOptions(
+  tied: { intent: SimilarityIntent }[],
+): AssistantReplyOption[] {
+  return tied.map((t) => {
     const spec = SIMILARITY_INTENTS.find((s) => s.intent === t.intent)
-    return `• «${spec?.example ?? ''}» (${spec?.label ?? ''})`
+    return { id: t.intent, label: spec?.label ?? t.intent, message: spec?.example ?? '' }
   })
-  return ['الصياغة دي قريبة من أكتر من أمر — حدد قصدك بواحدة من الصياغات دي:', ...lines].join(
-    '\n',
-  )
 }
 
 const STRICT_COMMAND_PATTERN =
@@ -1498,7 +1564,13 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (STRICT_COMMAND_PATTERN.test(raw)) return planStrictAssistantCommand(raw)
 
     const norm = normalizeArabicText(raw)
-    if (!norm) return { type: 'answer', text: deterministicFallbackText() }
+    if (!norm) {
+      return {
+        type: 'answer',
+        text: deterministicFallbackText(),
+        options: deterministicCapabilityOptions(),
+      }
+    }
     const now = this.deps.now ?? (() => Date.now())
 
     let groupsCache: { id: string; name: string }[] | null = null
@@ -1508,9 +1580,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       }
       return groupsCache
     }
-    const answer = (text: string): PlannedStep => ({ type: 'answer', text })
-
-    // المساعدة/القدرات
+    // المساعدة/القدرات — شبكة أزرار بالقدرات (تصحيح المالك 2026-12-03)
     if (
       includesAnyArabic(norm, [
         'مساعده',
@@ -1520,13 +1590,24 @@ export class DeterministicPlanner implements AssistantPlanner {
         'ايه اللي تقدر',
       ])
     ) {
-      return answer(deterministicCapabilitiesText())
+      return {
+        type: 'answer',
+        text: deterministicCapabilitiesText(),
+        options: deterministicCapabilityOptions(),
+      }
     }
 
     // تعليم الواجب يحتاج معرّفات من نتيجة سابقة — لا صياغة حرة له:
-    // إرشاد صادق للصيغة المنمّطة بدل أي تنفيذ يُفهم خطأً.
+    // إرشاد صادق للصيغة المنمّطة بدل أي تنفيذ يُفهم خطأً، وزر يبدأ
+    // ملخص الواجب (الخطوة الأولى من نفس التدفق).
     if (norm.includes('واجب') && includesAnyArabic(norm, ['علم', 'سلم الواجب'])) {
-      return answer(setHomeworkGuidanceText())
+      return {
+        type: 'answer',
+        text: setHomeworkGuidanceText(),
+        options: [
+          { id: 'homework_summary', label: 'ملخص واجب مجموعة', message: 'واجب مجموعة' },
+        ],
+      }
     }
 
     // توليد الحصص (إجراء) — قبل قراءة الحصص لأن صياغته تحمل «حصص»
@@ -1576,8 +1657,12 @@ export class DeterministicPlanner implements AssistantPlanner {
     const fuzzy = await this.planBySimilarity(norm, raw, loadGroupsOnce, now())
     if (fuzzy) return fuzzy
 
-    // ٣) لا نية معروفة: الرد المصمم بقائمة القدرات
-    return answer(deterministicFallbackText())
+    // ٣) لا نية معروفة: الرد المصمم بشبكة القدرات أزراراً
+    return {
+      type: 'answer',
+      text: deterministicFallbackText(),
+      options: deterministicCapabilityOptions(),
+    }
   }
 
   /** توليد الحصص: مجموعة بالاسم + شهر لازم (غيابه = سؤال، لا تخمين) */
@@ -1589,16 +1674,25 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const res = resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
-      return {
-        type: 'answer',
-        text: groupClarificationText('ولّد حصص مجموعة السبت الشهر الجاي', groups, res),
-      }
+      return groupClarificationStep(groups, res, (name) => `ولّد حصص ${name} الشهر ده`)
     }
     const month = resolveMonthPhrase(norm, nowMs)
     if (!month) {
       return {
         type: 'answer',
-        text: 'لأي شهر أولّد الحصص؟ اكتب الشهر في الأمر — «الشهر ده» أو «الشهر الجاي» أو اسم شهر (ديسمبر) أو صيغة 2026-12.',
+        text: 'لأي شهر أولّد الحصص؟ اختار من الأزرار دي أو اكتب الشهر في الأمر — «الشهر الجاي» أو اسم شهر (ديسمبر) أو صيغة 2026-12.',
+        options: [
+          {
+            id: 'month_current',
+            label: 'الشهر ده',
+            message: `ولّد حصص ${res.group.name} الشهر ده`,
+          },
+          {
+            id: 'month_next',
+            label: 'الشهر الجاي',
+            message: `ولّد حصص ${res.group.name} الشهر الجاي`,
+          },
+        ],
       }
     }
     return {
@@ -1620,6 +1714,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const res = resolveGroupByName(norm, groups)
     const name = extractAddedStudentName(raw)
+    const phone = extractEgyptianPhone(raw)
     if (!name) {
       return {
         type: 'answer',
@@ -1627,13 +1722,13 @@ export class DeterministicPlanner implements AssistantPlanner {
       }
     }
     if (res.status !== 'one') {
-      return {
-        type: 'answer',
-        text: groupClarificationText('أضف طالب كريم سامي في مجموعة السبت', groups, res),
-      }
+      return groupClarificationStep(
+        groups,
+        res,
+        (groupName) => `أضف طالب ${name} في ${groupName}${phone ? ` ${phone}` : ''}`,
+      )
     }
     const payload: Record<string, unknown> = { name, group_id: res.group.id }
-    const phone = extractEgyptianPhone(raw)
     if (phone) payload.phone = phone
     return { type: 'action', tool: 'add_student', payload }
   }
@@ -1646,10 +1741,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const res = resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
-      return {
-        type: 'answer',
-        text: groupClarificationText('واجب مجموعة السبت', groups, res),
-      }
+      return groupClarificationStep(groups, res, (name) => `واجب ${name}`)
     }
     return { type: 'read', tool: 'homework_summary', args: { group_id: res.group.id } }
   }
@@ -1663,10 +1755,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const res = resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
-      return {
-        type: 'answer',
-        text: groupClarificationText('حصص مجموعة السبت الشهر ده', groups, res),
-      }
+      return groupClarificationStep(groups, res, (name) => `حصص ${name} الشهر ده`)
     }
     const month = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
     return {
@@ -1694,11 +1783,19 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (top.score < SIMILARITY_WIN_THRESHOLD) return null
     const tied = scored.filter((s) => top.score - s.score < SIMILARITY_WIN_MARGIN)
     if (tied.length > 1) {
-      return { type: 'answer', text: similarityTieText(tied) }
+      return {
+        type: 'answer',
+        text: similarityTieText(tied),
+        options: similarityTieOptions(tied),
+      }
     }
     switch (top.intent) {
       case 'help':
-        return { type: 'answer', text: deterministicCapabilitiesText() }
+        return {
+          type: 'answer',
+          text: deterministicCapabilitiesText(),
+          options: deterministicCapabilityOptions(),
+        }
       case 'generate_sessions':
         return this.planGenerateSessions(norm, loadGroupsOnce, nowMs)
       case 'add_student':
@@ -2219,7 +2316,9 @@ async function handleMessage(
     throw e
   }
 
-  // إجابة نصية من المخطط (بلا أدوات): تُدقَّق كقراءة ولا تلمس بيانات
+  // إجابة نصية من المخطط (بلا أدوات): تُدقَّق كقراءة ولا تلمس بيانات.
+  // الخيارات السريعة (إن وُجدت) حقل إضافي أعلى الرد — العملاء الأقدم
+  // يتجاهلونه بأمان ويرون النص وحده (نمط الحقول الإضافية نفسه).
   if (step.type === 'answer') {
     const runId = await deps.beginRead(teacherId, 'assistant_answer', message, {
       text: step.text,
@@ -2230,6 +2329,7 @@ async function handleMessage(
       run_id: runId,
       tool: 'assistant_answer',
       result: { text: step.text },
+      ...(step.options && step.options.length > 0 ? { options: step.options } : {}),
     })
   }
 

@@ -25,7 +25,10 @@
 // قائمة سماح بمفتاح المنصة — المدرج يُخدم بالمزوّد، وفشل المزوّد يرجع
 // حتمياً في نفس الطلب، وغير المدرج/القائمة الفارغة/غياب المفتاح =
 // حتمي حرفي والمزوّد لا يُستدعى، والحالة تُبلِّغ provider للمدرج فقط،
-// وحد الذكاء يسبق البوابة.
+// وحد الذكاء يسبق البوابة. والردود التفاعلية (تصحيح المالك
+// 2026-12-03): خيارات سريعة في الردود النصية (شبكة قدرات لطلب
+// المساعدة، أزرار كيانات في التوضيحات، أزرار أشهر في توليد الحصص)
+// + تدقيق نسخ يمنع أي صياغة عجز/إنكار فهم في نصوص الردود المصممة.
 //
 // التشغيل: node scripts/simulate-assistant.mjs
 // ============================================================================
@@ -40,6 +43,9 @@ import {
   computeCollection,
   computeHomeworkSummary,
   computeUnpaid,
+  deterministicCapabilitiesText,
+  deterministicCapabilityOptions,
+  deterministicFallbackText,
   extractAddedStudentName,
   handleAssistantChat,
   hashPayload,
@@ -48,6 +54,7 @@ import {
   parseAiTeacherIds,
   resolvePlatformKeyConfig,
   scoreSimilarityIntents,
+  setHomeworkGuidanceText,
   tokenSimilarity,
 } from '../supabase/functions/assistant-chat/core.ts'
 
@@ -887,9 +894,10 @@ console.log('DETERMINISTIC PLANNER (3A-924):')
   const ambiguous = await detTwo.plan({
     message: 'واجب مجموعة السبت والثلاثاء', teacherId: TEACHER, history: [],
   })
-  check('name matching two groups → clarification listing both (no guess)',
+  check('name matching two groups → clarification with both as option buttons (no guess)',
     ambiguous.type === 'answer' && ambiguous.text.includes('بيطابق أكتر من مجموعة')
-      && ambiguous.text.includes('مجموعة السبت والثلاثاء'), JSON.stringify(ambiguous))
+      && (ambiguous.options ?? []).some((o) => o.label === 'مجموعة السبت والثلاثاء'
+        && o.message === 'واجب مجموعة السبت والثلاثاء'), JSON.stringify(ambiguous))
   const detNoName = new DeterministicPlanner({
     loadGroups: async () => [
       { id: 'g-sat', name: 'مجموعة السبت' },
@@ -898,17 +906,20 @@ console.log('DETERMINISTIC PLANNER (3A-924):')
     now: () => NOW,
   })
   const noName = await detNoName.plan({ message: 'الواجب', teacherId: TEACHER, history: [] })
-  check('group intent without a name (2 groups) → clarification listing groups',
+  check('group intent without a name (2 groups) → clarification with group option buttons',
     noName.type === 'answer' && noName.text.includes('محتاج اسم المجموعة')
-      && noName.text.includes('مجموعة الاثنين'), JSON.stringify(noName))
+      && (noName.options ?? []).some((o) => o.label === 'مجموعة الاثنين'
+        && o.message === 'واجب مجموعة الاثنين'), JSON.stringify(noName))
   const help = await plan('مساعدة')
-  check('«مساعدة» → capabilities answer built from the tool registry',
-    help.type === 'answer' && help.text.includes('مساعد إجراءات سريع')
-      && help.text.includes('المتأخرون'), JSON.stringify(help).slice(0, 200))
+  check('«مساعدة» → short capabilities headline + capability button grid',
+    help.type === 'answer' && help.text.includes('اختار إجراء من الأزرار')
+      && help.text.includes('بطاقة تأكيد')
+      && (help.options ?? []).some((o) => o.id === 'unpaid_students' && Boolean(o.message)),
+    JSON.stringify(help).slice(0, 200))
   const unknown = await plan('إيه أخبار الطقس النهاردة؟')
-  check('unknown input → designed fallback answer (never a throw, never fake understanding)',
-    unknown.type === 'answer' && unknown.text.includes('مش فاهم الصياغة دي')
-      && unknown.text.includes('بطاقة تأكيد'), JSON.stringify(unknown).slice(0, 200))
+  check('unknown input → designed fallback headline + grid (never a throw, never inability copy)',
+    unknown.type === 'answer' && unknown.text.includes('اختار إجراء من الأزرار دي')
+      && (unknown.options ?? []).length >= 7, JSON.stringify(unknown).slice(0, 200))
   const setHw = await plan('علّم واجب أحمد')
   check('natural set-homework → honest patterned-form hint (no execution)',
     setHw.type === 'answer' && setHw.text.includes('set-homework:'),
@@ -964,10 +975,11 @@ console.log('DETERMINISTIC PLANNER (3A-924):')
     req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'كلام مش مفهوم خالص' }),
     DET_ON, deps, det, quiet)
   const unkBody = await unkMsg.json()
-  check('handler: unknown input → 200 answered assistant_answer with the fallback text',
+  check('handler: unknown input → 200 answered assistant_answer with the fallback headline + grid',
     unkMsg.status === 200 && unkBody.status === 'answered'
       && unkBody.tool === 'assistant_answer'
-      && unkBody.result.text.includes('مش فاهم الصياغة دي'),
+      && unkBody.result.text.includes('اختار إجراء من الأزرار دي')
+      && Array.isArray(unkBody.options) && unkBody.options.length >= 7,
     JSON.stringify(unkBody).slice(0, 200))
   const memberMsg = await handleAssistantChat(
     req('member-token', { action: 'message', teacher_id: TEACHER, message: 'مين عليه متأخرات؟' }),
@@ -1045,8 +1057,9 @@ console.log('DETERMINISTIC PLANNER — PHASE-2 SIMILARITY (item 6d):')
     fuzzyHw.type === 'read' && fuzzyHw.tool === 'homework_summary'
       && fuzzyHw.args.group_id === GROUP, JSON.stringify(fuzzyHw))
   const fuzzyHelp = await plan('ازاي استخدمك؟')
-  check('«ازاي استخدمك؟» → capabilities answer via similarity',
-    fuzzyHelp.type === 'answer' && fuzzyHelp.text.includes('مساعد إجراءات سريع'),
+  check('«ازاي استخدمك؟» → capabilities headline + grid via similarity',
+    fuzzyHelp.type === 'answer' && fuzzyHelp.text.includes('اختار إجراء من الأزرار')
+      && (fuzzyHelp.options ?? []).length >= 7,
     JSON.stringify(fuzzyHelp).slice(0, 200))
 
   // إجراءات بالتشابه تبقى اقتراحات (آلة التأكيد نفسها — لا تنفيذ مباشر)
@@ -1063,13 +1076,15 @@ console.log('DETERMINISTIC PLANNER — PHASE-2 SIMILARITY (item 6d):')
 
   // الصدق: تعادل القمة = توضيح بالخيارات، ودون العتبة = الرد المصمم نفسه
   const tie = await plan('ديون وتغيب الطلاب')
-  check('tied top intents → designed clarification listing both (no guess, no read)',
+  check('tied top intents → designed clarification with both as option buttons (no guess, no read)',
     tie.type === 'answer' && tie.text.includes('قريبة من أكتر من أمر')
-      && tie.text.includes('مين عليه متأخرات؟') && tie.text.includes('مين غاب أكتر من ٣ مرات؟'),
+      && (tie.options ?? []).some((o) => o.id === 'unpaid_students' && o.message === 'مين عليه متأخرات؟')
+      && (tie.options ?? []).some((o) => o.id === 'absence_summary' && o.message === 'مين غاب أكتر من ٣ مرات؟'),
     JSON.stringify(tie).slice(0, 300))
   const below = await plan('عاوز أطلب أجازة بكرة')
-  check('below threshold → the same designed fallback (never fake understanding)',
-    below.type === 'answer' && below.text.includes('مش فاهم الصياغة دي'),
+  check('below threshold → the same designed fallback + grid (never fake understanding)',
+    below.type === 'answer' && below.text.includes('اختار إجراء من الأزرار دي')
+      && (below.options ?? []).length >= 7,
     JSON.stringify(below).slice(0, 200))
 
   // غموض المجموعة داخل مسار التشابه يبقى توضيحاً بالقائمة
@@ -1083,10 +1098,100 @@ console.log('DETERMINISTIC PLANNER — PHASE-2 SIMILARITY (item 6d):')
   const fuzzyAmbiguous = await detTwo.plan({
     message: 'مواعيد مجموعة السبت والثلاثاء', teacherId: TEACHER, history: [],
   })
-  check('similarity path + two matching groups → clarification listing both',
+  check('similarity path + two matching groups → clarification with both as option buttons',
     fuzzyAmbiguous.type === 'answer' && fuzzyAmbiguous.text.includes('بيطابق أكتر من مجموعة')
-      && fuzzyAmbiguous.text.includes('مجموعة السبت والثلاثاء'),
+      && (fuzzyAmbiguous.options ?? []).some((o) => o.label === 'مجموعة السبت والثلاثاء'),
     JSON.stringify(fuzzyAmbiguous))
+}
+
+// --- الردود التفاعلية (تصحيح المالك 2026-12-03: أزرار لا فقرات) ------------------
+console.log('INTERACTIVE REPLIES — OPTION BUTTONS + COPY AUDIT (owner 2026-12-03):')
+{
+  const { world, deps } = makeWorld()
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW, // 2026-11-25
+  })
+  const plan = (message) => det.plan({ message, teacherId: TEACHER, history: [] })
+
+  // شبكة القدرات: كل نية حقيقية زر نشط برسالة قابلة للإرسال،
+  // والقدرات المخططة أزرار معطّلة بشارة «قريبًا» بلا رسالة إرسال
+  const grid = deterministicCapabilityOptions()
+  const activeGrid = grid.filter((o) => !o.disabled)
+  const soonGrid = grid.filter((o) => o.disabled)
+  check('capability grid: every real intent is an active button with a sendable message',
+    ['unpaid_students', 'absence_summary', 'collection_summary', 'homework_summary',
+      'sessions_overview', 'generate_sessions', 'add_student', 'set_homework']
+      .every((id) => activeGrid.some(
+        (o) => o.id === id && typeof o.message === 'string' && o.message.length > 0)),
+    JSON.stringify(grid.map((o) => o.id)))
+  check('capability grid: planned capabilities are disabled soon-badged buttons (designed state)',
+    soonGrid.length >= 1 && soonGrid.every((o) => o.badge === 'soon' && !o.message),
+    JSON.stringify(soonGrid))
+
+  // توضيح الشهر في التوليد: زرا الشهر الحالي/الجاي برسائل كاملة باسم المجموعة
+  const monthClar = await plan('ولّد حصص مجموعة السبت')
+  check('generate without a month → month option buttons with full group commands',
+    monthClar.type === 'answer'
+      && (monthClar.options ?? []).some(
+        (o) => o.id === 'month_current' && o.message === 'ولّد حصص مجموعة السبت الشهر ده')
+      && (monthClar.options ?? []).some(
+        (o) => o.id === 'month_next' && o.message === 'ولّد حصص مجموعة السبت الشهر الجاي'),
+    JSON.stringify(monthClar))
+
+  // سلسلة تفاعلية كاملة: ضغط زر توضيح مجموعة يصل لمجموعته فعلاً
+  const detTwo = new DeterministicPlanner({
+    loadGroups: async () => [
+      { id: 'g-sat', name: 'مجموعة السبت' },
+      { id: 'g-mon', name: 'مجموعة الاثنين' },
+    ],
+    now: () => NOW,
+  })
+  const clar = await detTwo.plan({ message: 'الواجب', teacherId: TEACHER, history: [] })
+  const monOption = (clar.options ?? []).find((o) => o.label === 'مجموعة الاثنين')
+  const followed = monOption
+    ? await detTwo.plan({ message: monOption.message ?? '', teacherId: TEACHER, history: [] })
+    : null
+  check('tapping a group clarification button routes to that group (homework read)',
+    followed !== null && followed.type === 'read' && followed.tool === 'homework_summary'
+      && followed.args.group_id === 'g-mon',
+    JSON.stringify({ clar, followed }))
+
+  // إرشاد تعليم الواجب يحمل زر الخطوة الأولى (ملخص الواجب)
+  const guidance = await plan('علّم واجب أحمد')
+  check('set-homework guidance carries the homework-summary starter button',
+    guidance.type === 'answer'
+      && (guidance.options ?? []).some(
+        (o) => o.id === 'homework_summary' && o.message === 'واجب مجموعة'),
+    JSON.stringify(guidance))
+
+  // العقد على السلك: الرد النصي يحمل الخيارات أعلى جسم الرد (حقل إضافي)
+  const helpMsg = await handleAssistantChat(
+    req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'مساعدة' }),
+    { ASSISTANT_ENABLED: 'true', ASSISTANT_PLANNER: 'deterministic' }, deps, det, quiet)
+  const helpBody = await helpMsg.json()
+  check('handler: «مساعدة» → answered with the options grid as a top-level additive field',
+    helpMsg.status === 200 && helpBody.status === 'answered'
+      && helpBody.tool === 'assistant_answer'
+      && Array.isArray(helpBody.options) && helpBody.options.length === grid.length
+      && helpBody.result.text === deterministicCapabilitiesText(),
+    JSON.stringify(helpBody).slice(0, 300))
+
+  // تدقيق النسخ: لا صياغة عجز أو إنكار فهم في أي نص رد مصمم أو اسم زر
+  const BANNED_REPLY_COPY =
+    /مقدرش|مبيعرفش|لا أستطيع|مش هقدر|مش بقدر|لا يمكنني|غير قادر|مش فاهم|لا أفهم|can't|cannot|unable|don'?t understand/i
+  const replyTexts = [
+    deterministicCapabilitiesText(),
+    deterministicFallbackText(),
+    setHomeworkGuidanceText(),
+    monthClar.text,
+    clar.text,
+    guidance.text,
+  ]
+  check('copy audit: no inability / understanding-denial phrasing in designed reply texts or button labels',
+    replyTexts.every((tx) => !BANNED_REPLY_COPY.test(tx))
+      && grid.every((o) => !BANNED_REPLY_COPY.test(o.label)),
+    JSON.stringify(replyTexts))
 }
 
 // --- بوابة تجربة ذكاء المنصة (قائمة سماح — أمر مالك 2026-11-30) ----------------
@@ -1162,9 +1267,9 @@ console.log('AI GATE — PLATFORM KEY ALLOWLIST:')
     req('owner-token', { action: 'message', teacher_id: TEACHER, message: 'كلام حر لا يفهمه الحتمي' }),
     AI_ENV, platDeps, gated(providerFail), quiet)
   const fbFreeBody = await fbFree.json()
-  check('provider failure on free text → designed deterministic fallback text',
+  check('provider failure on free text → designed deterministic fallback headline + grid',
     fbFree.status === 200 && fbFreeBody.tool === 'assistant_answer'
-      && fbFreeBody.result.text.includes('مش فاهم الصياغة دي') && failCalls === 2,
+      && fbFreeBody.result.text.includes('اختار إجراء من الأزرار دي') && failCalls === 2,
     JSON.stringify(fbFreeBody).slice(0, 200))
 
   // (ج) غير مدرج + مفتاح مضبوط → حتمي حرفياً والمزوّد لا يُستدعى إطلاقاً
