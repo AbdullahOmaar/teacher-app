@@ -3,7 +3,7 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:mister/features/students/domain/models/bulk_import.dart';
 import 'package:mister/features/students/domain/models/student.dart';
-import 'package:mister/features/students/domain/phone_validation.dart';
+import 'package:mister/features/students/domain/student_phone_rules.dart';
 
 /// تنفيذ وهمي لـ StudentsRepository بنفس واجهة عقد F1-T1 v1.1 حرفيًا —
 /// لوضع تطوير الواجهة (USE_FAKE_DATA) فقط؛ البيانات في الذاكرة وقابلة
@@ -32,21 +32,33 @@ class FakeStudentsRepository implements StudentsRepository {
     return null;
   }
 
+  /// نفس قاعدة التنفيذ الحقيقي حرفيًا (تطبيع ثم تحقق قبل الحفظ)
+  /// حتى لا يختلف سلوك وضع البيانات الوهمية عن الإنتاج (PAR-03).
+  StudentInput _normalizeAndValidatePhones(StudentInput input) {
+    final normalized = normalizeStudentInputPhones(input);
+    final errorKey = studentPhoneErrorKey(normalized);
+    if (errorKey != null) {
+      throw AppError(kind: AppErrorKind.validation, arbKey: errorKey);
+    }
+    return normalized;
+  }
+
   @override
   Future<Student> create(String teacherId, StudentInput input) async {
+    final normalized = _normalizeAndValidatePhones(input);
     await _delay();
     final now = DateTime.now();
     final student = Student(
       id: 's-new-${now.microsecondsSinceEpoch}',
       teacherId: teacherId,
       publicCode: 'ST${9000 + _db.students.length}XY',
-      name: input.name,
-      grade: input.grade,
-      school: input.school,
-      phone: input.phone,
-      guardianName: input.guardianName,
-      guardianPhone: input.guardianPhone,
-      levelNote: input.levelNote,
+      name: normalized.name,
+      grade: normalized.grade,
+      school: normalized.school,
+      phone: normalized.phone,
+      guardianName: normalized.guardianName,
+      guardianPhone: normalized.guardianPhone,
+      levelNote: normalized.levelNote,
       createdAt: now,
       updatedAt: now,
     );
@@ -60,6 +72,7 @@ class FakeStudentsRepository implements StudentsRepository {
     String studentId,
     StudentInput input,
   ) async {
+    final normalized = _normalizeAndValidatePhones(input);
     await _delay();
     final index = _db.students.indexWhere((s) => s.id == studentId);
     final old = _db.students[index];
@@ -67,14 +80,14 @@ class FakeStudentsRepository implements StudentsRepository {
       id: old.id,
       teacherId: old.teacherId,
       publicCode: old.publicCode,
-      name: input.name,
-      grade: input.grade ?? old.grade,
-      school: input.school ?? old.school,
+      name: normalized.name,
+      grade: normalized.grade ?? old.grade,
+      school: normalized.school ?? old.school,
       paused: old.paused,
-      phone: input.phone ?? old.phone,
-      guardianName: input.guardianName ?? old.guardianName,
-      guardianPhone: input.guardianPhone ?? old.guardianPhone,
-      levelNote: input.levelNote ?? old.levelNote,
+      phone: normalized.phone ?? old.phone,
+      guardianName: normalized.guardianName ?? old.guardianName,
+      guardianPhone: normalized.guardianPhone ?? old.guardianPhone,
+      levelNote: normalized.levelNote ?? old.levelNote,
       createdAt: old.createdAt,
       updatedAt: DateTime.now(),
     );
@@ -161,7 +174,7 @@ class FakeStudentsRepository implements StudentsRepository {
     String? publicCode,
   }) async {
     await _delay();
-    final phoneErrorKey = validateStudentPhones(
+    final phoneErrorKey = studentPhonesErrorKey(
       phone: input.phone,
       guardianPhone: input.guardianPhone,
     );

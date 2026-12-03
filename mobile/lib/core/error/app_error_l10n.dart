@@ -156,6 +156,13 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'feedback_status_error' => l10n.feedback_status_error,
     // F3-T9 — خطأ الإرسال (عقود v3.8 §9-6): كما في القائمة/الحالة.
     'feedback_send_error' => l10n.feedback_send_error,
+    // PAR-03 — مفتاحا تحقق موبايلات الطالب عند الحفظ (مرآة
+    // students.formPhoneError/formGuardianPhoneError في الويب):
+    // ترميهما طبقة بيانات الطلاب قبل أي كتابة، فيُعرضان بمفتاحهما
+    // لا بالاحتياطي العام (درس F2-T4).
+    'students_form_phone_error' => l10n.students_form_phone_error,
+    'students_form_guardian_phone_error' =>
+      l10n.students_form_guardian_phone_error,
     'enrol_card_create_error' => l10n.enrol_card_create_error,
     'enrol_card_toggle_error' => l10n.enrol_card_toggle_error,
     'enrol_no_origin' => l10n.enrol_no_origin,
