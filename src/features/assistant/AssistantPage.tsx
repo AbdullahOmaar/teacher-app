@@ -15,6 +15,7 @@ import {
   Sparkles,
   Square,
   UserPlus,
+  Users,
   Wallet,
   X,
   type LucideIcon,
@@ -26,7 +27,14 @@ import { TextInput } from '../../components/ui/form'
 import { LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useKeyboardComposerPin } from '../../hooks/useKeyboardComposerPin'
-import { formatDateTimeAr, formatMoney, formatTime12 } from '../../lib/format'
+import {
+  BILLING_LABELS,
+  DAY_NAMES,
+  formatDateTimeAr,
+  formatMoney,
+  formatTime12,
+} from '../../lib/format'
+import type { BillingType } from '../../types/database'
 import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
 import { INVALIDATION_SETS, invalidatePrefixes } from '../../lib/invalidate'
 import { t, type I18nKey } from '../../i18n'
@@ -396,6 +404,7 @@ const OPTION_ICONS: Record<string, LucideIcon> = {
   sessions_overview: CalendarDays,
   generate_sessions: CalendarPlus,
   add_student: UserPlus,
+  create_group: Users,
   set_homework: CheckSquare,
 }
 
@@ -481,6 +490,34 @@ async function resolveProposal(
       lines: [
         { label: t('assistant.fieldGroup'), value: groupName ?? str(p.group_id) },
         { label: t('assistant.fieldMonth'), value: str(p.month) },
+      ],
+    }
+  }
+  if (reply.tool === 'create_group') {
+    // المواعيد أسطر «يوم + وقت + مدة» بتسميات التطبيق نفسها، ونظام
+    // الدفع بتسميته من سجل التسميات — لا قيمة خام على البطاقة أبداً.
+    const schedule = recs(p.slots)
+      .map((s) => {
+        const day = DAY_NAMES[num(s.day)] ?? ''
+        const time = formatTime12(str(s.start_time))
+        const duration = num(s.duration_minutes)
+        return [day, time, duration ? `${duration} ${t('assistant.minutesUnit')}` : '']
+          .filter(Boolean)
+          .join(' · ')
+      })
+      .filter(Boolean)
+      .join(t('settings.joinSeparator'))
+    const billingRaw = str(p.billing_type)
+    const billing = Object.prototype.hasOwnProperty.call(BILLING_LABELS, billingRaw)
+      ? BILLING_LABELS[billingRaw as BillingType]
+      : billingRaw
+    return {
+      title: t('assistant.proposalCreateGroup'),
+      lines: [
+        { label: t('assistant.fieldName'), value: str(p.name) },
+        { label: t('assistant.fieldSchedule'), value: schedule },
+        { label: t('assistant.fieldBilling'), value: billing },
+        { label: t('assistant.fieldPrice'), value: formatMoney(num(p.price)) },
       ],
     }
   }
@@ -743,6 +780,12 @@ export function AssistantPage() {
           kind: 'text',
           text: t('assistant.executedCreated', { count: num(result.created) }),
         })
+      } else if (msg.tool === 'create_group') {
+        await invalidatePrefixes(qc, [
+          ...INVALIDATION_SETS.groups,
+          ...INVALIDATION_SETS.schedule,
+        ])
+        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.executedMsg') })
       } else {
         push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.executedMsg') })
       }

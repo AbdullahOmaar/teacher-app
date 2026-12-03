@@ -116,6 +116,7 @@ function makeWorld() {
     keyRow: null,
     groups: [{ id: GROUP, name: 'مجموعة السبت' }],
     insertedStudents: [],
+    insertedGroups: [],
     enrollments: [],
     runs: [],
     balancesFetched: 0,
@@ -149,6 +150,12 @@ function makeWorld() {
       world.insertedStudents.push({ id, ...payload })
       world.enrollments.push({ student_id: id, group_id: payload.group_id })
       return { student_id: id }
+    },
+    insertGroup: async (_t, payload) => {
+      const id = `group-new-${world.insertedGroups.length + 1}`
+      world.insertedGroups.push({ id, ...payload })
+      world.groups.push({ id, name: payload.name })
+      return { group_id: id }
     },
     beginRead: async (teacherId, tool, request, result) => {
       const id = `run-${++runSeq}`
@@ -746,9 +753,10 @@ console.log('PLATFORM KEY + PERMISSION MATRIX (T22):')
   // buildPermissionMatrix: مشتقة من سجل الأدوات نفسه — لا قوائم مكررة
   const matrix = buildPermissionMatrix()
   check('matrix derives reads/direct/confirm from the tool registry',
-    matrix.reads.length === 5 && matrix.direct.length === 5 && matrix.confirm.length === 3
+    matrix.reads.length === 5 && matrix.direct.length === 5 && matrix.confirm.length === 4
       && matrix.reads.every((e) => e.tool && e.description)
-      && matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions',
+      && matrix.confirm.map((e) => e.tool).join(',')
+        === 'add_student,create_group,set_homework,generate_sessions',
     JSON.stringify(matrix))
 
   const { world, deps } = makeWorld()
@@ -759,7 +767,7 @@ console.log('PLATFORM KEY + PERMISSION MATRIX (T22):')
   const permBody = await perm.json()
   check('permissions action works while disabled → 200 + full matrix',
     perm.status === 200 && permBody.status === 'ok'
-      && permBody.matrix.reads.length === 5 && permBody.matrix.confirm.length === 3,
+      && permBody.matrix.reads.length === 5 && permBody.matrix.confirm.length === 4,
     JSON.stringify(permBody).slice(0, 300))
 
   // status: مفتاح المنصة وحده → key_source platform
@@ -1122,7 +1130,7 @@ console.log('INTERACTIVE REPLIES — OPTION BUTTONS + COPY AUDIT (owner 2026-12-
   const soonGrid = grid.filter((o) => o.disabled)
   check('capability grid: every real intent is an active button with a sendable message',
     ['unpaid_students', 'absence_summary', 'collection_summary', 'homework_summary',
-      'sessions_overview', 'generate_sessions', 'add_student', 'set_homework']
+      'sessions_overview', 'generate_sessions', 'add_student', 'create_group', 'set_homework']
       .every((id) => activeGrid.some(
         (o) => o.id === id && typeof o.message === 'string' && o.message.length > 0)),
     JSON.stringify(grid.map((o) => o.id)))
@@ -1193,6 +1201,154 @@ console.log('INTERACTIVE REPLIES — OPTION BUTTONS + COPY AUDIT (owner 2026-12-
     replyTexts.every((tx) => !BANNED_REPLY_COPY.test(tx))
       && grid.every((o) => !BANNED_REPLY_COPY.test(o.label)),
     JSON.stringify(replyTexts))
+}
+
+// --- إنشاء مجموعة: تدفق موجّه بالخيارات (بندا المالك 21/22) ----------------------
+// قاعدة «الكتابة للأسماء بس»: الاسم نص حر، وكل حقل منظم (يوم/موعد/
+// مدة/نظام دفع) زر يحمل الأمر المتراكم كاملاً — السلسلة هنا تضغط
+// الأزرار فعلياً وتعيد إرسال رسائلها كما يفعل العميل حرفياً.
+console.log('CREATE GROUP — GUIDED OPTION FLOW (owner items 21/22):')
+{
+  const { world, deps } = makeWorld()
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW, // 2026-11-25
+  })
+  const plan = (message) => det.plan({ message, teacherId: TEACHER, history: [] })
+  const pick = (step, prefix) => (step.options ?? []).find((o) => o.id.startsWith(prefix))
+
+  // شبكة القدرات: أزرار الإجراءات تبدأ تدفقاتها — لا أوامر مثال وهمية
+  const grid = deterministicCapabilityOptions()
+  check('capability grid: action buttons start their flows (no fake example commands)',
+    grid.some((o) => o.id === 'create_group' && o.message === 'أنشئ مجموعة')
+      && grid.some((o) => o.id === 'add_student' && o.message === 'أضف طالب')
+      && grid.some((o) => o.id === 'generate_sessions' && o.message === 'ولّد حصص'),
+    JSON.stringify(grid.map((o) => [o.id, o.message])))
+
+  // الخطوة 1: الأمر العاري يسأل عن الاسم — نص حر، بلا أزرار كيانات
+  const start = await plan('أنشئ مجموعة')
+  check('create group: bare command → asks for the name (free-text step)',
+    start.type === 'answer' && start.text.includes('اكتب اسم المجموعة')
+      && (start.options ?? []).length === 0, JSON.stringify(start))
+
+  // الخطوة 2: الاسم → أزرار الأيام السبعة
+  const named = await plan('أنشئ مجموعة فيزياء تالتة ثانوي')
+  const satOption = pick(named, 'cg_day:6')
+  check('create group: name → the 7 weekday option buttons',
+    named.type === 'answer' && (named.options ?? []).length === 7
+      && satOption?.label === 'السبت'
+      && satOption?.message === 'أنشئ مجموعة فيزياء تالتة ثانوي يوم السبت',
+    JSON.stringify(named))
+
+  // الخطوة 3: ضغط يوم يعرض باقي الأيام + زر «خلاص» (أيام متعددة)
+  const afterDay = await plan(satOption.message)
+  const tueOption = pick(afterDay, 'cg_day:2')
+  check('create group: a picked day → remaining days + the done button',
+    afterDay.type === 'answer' && Boolean(tueOption)
+      && Boolean(pick(afterDay, 'cg_days_done'))
+      && !(afterDay.options ?? []).some((o) => o.id === 'cg_day:6'),
+    JSON.stringify(afterDay))
+  const afterDay2 = await plan(tueOption.message)
+  const doneOption = pick(afterDay2, 'cg_days_done')
+  check('create group: second day accumulates in the command text',
+    doneOption?.message
+      === 'أنشئ مجموعة فيزياء تالتة ثانوي يوم الثلاثاء والسبت تمام',
+    JSON.stringify(afterDay2))
+
+  // الخطوة 4: «خلاص» → أزرار الموعد، ثم المدة، ثم نظام الدفع
+  const afterDone = await plan(doneOption.message)
+  const timeOption = pick(afterDone, 'cg_time:17:00')
+  check('create group: done → start-time option buttons',
+    afterDone.type === 'answer' && Boolean(timeOption), JSON.stringify(afterDone))
+  const afterTime = await plan(timeOption.message)
+  const durOption = pick(afterTime, 'cg_duration:90')
+  check('create group: time → duration option buttons',
+    afterTime.type === 'answer' && Boolean(durOption), JSON.stringify(afterTime))
+  const afterDur = await plan(durOption.message)
+  const billOption = pick(afterDur, 'cg_billing:monthly_fixed')
+  check('create group: duration → billing option buttons (app labels)',
+    afterDur.type === 'answer' && Boolean(billOption)
+      && billOption?.label === 'شهري ثابت', JSON.stringify(afterDur))
+
+  // الخطوة 5: نظام الدفع → سؤال السعر مع زر «من غير سعر»
+  const afterBill = await plan(billOption.message)
+  const freeOption = pick(afterBill, 'cg_price_free')
+  check('create group: billing → price step with a no-price option',
+    afterBill.type === 'answer' && Boolean(freeOption), JSON.stringify(afterBill))
+
+  // الاكتمال بسعر مكتوب (قيمة حرة) → اقتراح create_group بالحمولة الكاملة
+  const pricedText = freeOption.message.replace(' سعر 0', ' سعر 300')
+  const complete = await plan(pricedText)
+  check('create group: complete command → create_group action, one slot per picked day',
+    complete.type === 'action' && complete.tool === 'create_group'
+      && complete.payload.name === 'فيزياء تالتة ثانوي'
+      && complete.payload.billing_type === 'monthly_fixed'
+      && complete.payload.price === 300
+      && Array.isArray(complete.payload.slots) && complete.payload.slots.length === 2
+      && complete.payload.slots.every(
+        (s) => s.start_time === '17:00' && s.duration_minutes === 90)
+      && complete.payload.slots.map((s) => s.day).join(',') === '2,6',
+    JSON.stringify(complete))
+
+  // أمر كامل مكتوب دفعة واحدة (بلا أزرار) يصل للاقتراح مباشرة
+  const oneShot = await plan(
+    'أنشئ مجموعة رياضيات يوم الأحد الساعة 16:00 مدة 60 دفع باقة أسبوعية سعر 200')
+  check('create group: one-shot typed command → action directly',
+    oneShot.type === 'action' && oneShot.tool === 'create_group'
+      && oneShot.payload.name === 'رياضيات'
+      && oneShot.payload.slots.length === 1 && oneShot.payload.slots[0].day === 0
+      && oneShot.payload.billing_type === 'weekly_package'
+      && oneShot.payload.price === 200, JSON.stringify(oneShot))
+
+  // «أضف طالب» لا يلتهمه تدفق المجموعة أبداً (حارس «طالب»)
+  const notGroup = await plan('أضف طالب كريم سامي في مجموعة السبت')
+  check('create group: add-student command is never hijacked by the group flow',
+    notGroup.type === 'action' && notGroup.tool === 'add_student',
+    JSON.stringify(notGroup))
+
+  // عبر المعالج الكامل: اقتراح بلا أي كتابة ← تأكيد ينفّذ مرة واحدة
+  const DET_ON = { ASSISTANT_ENABLED: 'true', ASSISTANT_PLANNER: 'deterministic' }
+  const cgMsg = await handleAssistantChat(
+    req('owner-token', {
+      action: 'message', teacher_id: TEACHER,
+      message: 'أنشئ مجموعة رياضيات يوم الأحد الساعة 16:00 مدة 60 دفع باقة أسبوعية سعر 200',
+    }),
+    DET_ON, deps, det, quiet)
+  const cgBody = await cgMsg.json()
+  check('handler: create-group → proposal only, zero business writes',
+    cgMsg.status === 200 && cgBody.status === 'proposed'
+      && cgBody.tool === 'create_group' && world.insertedGroups.length === 0,
+    JSON.stringify(cgBody).slice(0, 200))
+  const cgConfirm = await handleAssistantChat(
+    req('owner-token', {
+      action: 'confirm', teacher_id: TEACHER,
+      run_id: cgBody.run_id, payload_hash: cgBody.payload_hash,
+    }),
+    DET_ON, deps, det, quiet)
+  check('handler: confirming the create-group proposal executes exactly once',
+    cgConfirm.status === 200 && world.insertedGroups.length === 1
+      && world.insertedGroups[0].name === 'رياضيات'
+      && world.insertedGroups[0].slots[0].day === 0,
+    JSON.stringify(world.insertedGroups))
+  const cgMember = await handleAssistantChat(
+    req('member-token', {
+      action: 'message', teacher_id: TEACHER,
+      message: 'أنشئ مجموعة رياضيات يوم الأحد الساعة 16:00 مدة 60 دفع باقة أسبوعية سعر 200',
+    }),
+    DET_ON, deps, det, quiet)
+  check('handler: member without can_manage_groups → 403 on create-group',
+    cgMember.status === 403 && world.insertedGroups.length === 1,
+    String(cgMember.status))
+
+  // تدقيق نسخ خطوات التدفق: لا صياغة عجز في أي سطر سؤال أو اسم زر
+  const BANNED_FLOW_COPY =
+    /مقدرش|مبيعرفش|لا أستطيع|مش هقدر|مش بقدر|لا يمكنني|غير قادر|مش فاهم|لا أفهم/
+  const flowTexts = [start, named, afterDay, afterDone, afterTime, afterDur, afterBill]
+  check('copy audit: create-group step texts and button labels carry no inability phrasing',
+    flowTexts.every(
+      (s) => !BANNED_FLOW_COPY.test(s.text)
+        && (s.options ?? []).every((o) => !BANNED_FLOW_COPY.test(o.label))),
+    JSON.stringify(flowTexts.map((s) => s.text)))
 }
 
 // --- بوابة تجربة ذكاء المنصة (قائمة سماح — أمر مالك 2026-11-30) ----------------

@@ -150,6 +150,11 @@ export interface AssistantDeps {
     teacherId: string,
     payload: AddStudentPayload,
   ) => Promise<{ student_id: string }>
+  /** تنفيذ create_group بعميل المستدعي: صف مجموعة بمواعيده ومراياه (نمط إنشاء التطبيق) */
+  insertGroup: (
+    teacherId: string,
+    payload: CreateGroupPayload,
+  ) => Promise<{ group_id: string }>
   /** RPC ‏assistant_begin_read — قيد قراءة مجابة أو null عند الفشل */
   beginRead: (
     teacherId: string,
@@ -661,6 +666,39 @@ export const ASSISTANT_TOOL_SCHEMAS: ToolSchema[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'create_group',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): إنشاء مجموعة جديدة باسم ومواعيد أسبوعية ونظام دفع وسعر',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'اسم المجموعة' },
+        slots: {
+          type: 'array',
+          description: 'المواعيد الأسبوعية: يوم (0=الأحد..6=السبت) + وقت بداية HH:MM + مدة بالدقائق',
+          items: {
+            type: 'object',
+            properties: {
+              day: { type: 'integer', description: 'يوم الأسبوع 0..6 (0=الأحد)' },
+              start_time: { type: 'string', description: 'وقت البداية بصيغة HH:MM' },
+              duration_minutes: { type: 'integer', description: 'مدة الحصة بالدقائق (30..480)' },
+            },
+            required: ['day', 'start_time', 'duration_minutes'],
+            additionalProperties: false,
+          },
+        },
+        billing_type: {
+          type: 'string',
+          description:
+            'نظام الدفع: monthly_fixed (شهري ثابت) / per_session_prepaid (بالحصة مدفوعة مسبقاً) / per_session_attended (بالحصة حسب الحضور) / weekly_package (باقة أسبوعية)',
+        },
+        price: { type: 'number', description: 'سعر المجموعة (0 = بلا سعر)' },
+      },
+      required: ['name', 'slots'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 export function buildSystemPrompt(groups: { id: string; name: string }[]): string {
@@ -671,9 +709,9 @@ export function buildSystemPrompt(groups: { id: string; name: string }[]): strin
     'أنت المساعد الذكي داخل تطبيق إدارة سنتر دروس خصوصية في مصر. تتكلم العربية دائماً وباختصار ووضوح.',
     'قواعد صارمة:',
     '1) أي رقم أو معلومة عن السنتر (متأخرات، غياب، تحصيل، واجب، حصص) لا تأتي إلا من استدعاء أداة — لا تخترع أرقاماً أو أسماء أبداً.',
-    '2) أدوات الإجراء (إضافة طالب، تعليم واجب، توليد حصص) تُقترح فقط: النظام يعرضها على المستخدم ويطلب تأكيده قبل أي تنفيذ — لا تدّعِ أن إجراءً نُفّذ.',
+    '2) أدوات الإجراء (إضافة طالب، إنشاء مجموعة، تعليم واجب، توليد حصص) تُقترح فقط: النظام يعرضها على المستخدم ويطلب تأكيده قبل أي تنفيذ — لا تدّعِ أن إجراءً نُفّذ.',
     '3) خطوة واحدة في كل رد: استدعِ أداة واحدة كحد أقصى، أو أجب نصياً.',
-    '4) لو كان الطلب خارج أدواتك، اشرح باختصار ما تستطيع فعله بدلاً من التنفيذ.',
+    '4) لو كان الطلب خارج أدواتك، اشرح باختصار في سطر واحد ما تستطيع فعله بدلاً من التنفيذ — بلا قوائم طويلة.',
     '5) استخدم معرّفات المجموعات من القائمة التالية حرفياً عند الحاجة:',
     groupLines,
   ].join('\n')
@@ -941,6 +979,33 @@ export interface AddStudentPayload {
   grade?: string
 }
 
+/** موعد أسبوعي واحد في حمولة إنشاء مجموعة — مرآة GroupSlot في التطبيق */
+export interface CreateGroupSlot {
+  /** يوم الأسبوع برقم dow (0=الأحد..6=السبت — نفس ترقيم groups.days) */
+  day: number
+  /** وقت البداية بصيغة "HH:MM" */
+  start_time: string
+  duration_minutes: number
+}
+
+export type GroupBillingType =
+  | 'monthly_fixed'
+  | 'per_session_prepaid'
+  | 'per_session_attended'
+  | 'weekly_package'
+
+/**
+ * حمولة إنشاء مجموعة (بند مالك 22): الاسم + موعد واحد على الأقل +
+ * نظام دفع + سعر — نفس الحقول الأساسية الإلزامية في نموذج المجموعة
+ * بالتطبيق (الاختيارية: قاعة/سعة/مساعد/روابط تبقى للنموذج الكامل).
+ */
+export interface CreateGroupPayload {
+  name: string
+  slots: CreateGroupSlot[]
+  billing_type: GroupBillingType
+  price: number
+}
+
 interface ToolSpec {
   kind: 'read' | 'action'
   permission: string
@@ -953,6 +1018,7 @@ export const ASSISTANT_TOOLS: Record<string, ToolSpec> = {
   homework_summary: { kind: 'read', permission: 'can_take_attendance' },
   sessions_overview: { kind: 'read', permission: 'can_manage_groups' },
   add_student: { kind: 'action', permission: 'can_manage_students' },
+  create_group: { kind: 'action', permission: 'can_manage_groups' },
   set_homework: { kind: 'action', permission: 'can_take_attendance' },
   generate_sessions: { kind: 'action', permission: 'can_manage_groups' },
 }
@@ -1001,7 +1067,7 @@ export function buildPermissionMatrix(): AssistantPermissionMatrix {
 
 // ----------------------------------------------------------------------------
 // المخطط الحتمي الإنتاجي (3A-924 — أساس المساعد من غير API): قواعد ثابتة
-// فوق سطح التنفيذ الحالي نفسه (5 قراءات + 3 إجراءات من سجل الأدوات) —
+// فوق سطح التنفيذ الحالي نفسه (5 قراءات + 4 إجراءات من سجل الأدوات) —
 // لا نداء نموذج ولا مفتاح مزوّد. طبقات الفهم بالترتيب:
 // ١) الصيغ الحرفية المنمّطة (نحو المخطط الاختباري نفسه عبر
 //    planStrictAssistantCommand) — وأخطاؤها الصريحة تصل كما هي.
@@ -1067,15 +1133,34 @@ export function deterministicCapabilitiesText(): string {
 }
 
 /**
- * شبكة قدرات المساعد: كل نية حقيقية في المخطط زر نشط بصياغتها المثال
- * (من سجل نيّات التشابه نفسه فلا تنحرف عنه)، والقدرات المخططة غير
- * المبنية بعد أزرار معطّلة بشارة «قريبًا» — عرض مصمم صادق بدل أي
- * جملة «مقدرش» (قاعدة المالك: الفيتشر النايم حالة مصممة لا خطأ).
+ * رسائل بدء التدفق للإجراءات متعددة الخطوات (بنود المالك 21/22):
+ * زر الإجراء بيبدأ تدفقه الموجّه (يسأل عن الاسم/المجموعة بالخيارات)
+ * ولا يرسل صياغة المثال كأمر حقيقي — المثال فيه أسماء توضيحية
+ * (طالب/مجموعة بأسماء افتراضية) وضغطه كان سيقترح كياناً وهمياً.
+ * القراءات وحدها ترسل مثالها مباشرة (تنفيذ قراءة آمن بلا كيانات
+ * مخترعة، وغياب الكيان فيها يرجع توضيحاً بالخيارات).
+ */
+const INTENT_START_MESSAGES: Partial<Record<SimilarityIntent, string>> = {
+  add_student: 'أضف طالب',
+  generate_sessions: 'ولّد حصص',
+  create_group: 'أنشئ مجموعة',
+}
+
+/**
+ * شبكة قدرات المساعد: كل نية حقيقية في المخطط زر نشط (من سجل نيّات
+ * التشابه نفسه فلا تنحرف عنه) — رسالته مثال القراءة أو بداية تدفق
+ * الإجراء، والقدرات المخططة غير المبنية بعد أزرار معطّلة بشارة
+ * «قريبًا» — عرض مصمم صادق بدل أي جملة «مقدرش» (قاعدة المالك:
+ * الفيتشر النايم حالة مصممة لا خطأ).
  */
 export function deterministicCapabilityOptions(): AssistantReplyOption[] {
   const active: AssistantReplyOption[] = SIMILARITY_INTENTS.filter(
     (s) => s.intent !== 'help',
-  ).map((s) => ({ id: s.intent, label: s.label, message: s.example }))
+  ).map((s) => ({
+    id: s.intent,
+    label: s.label,
+    message: INTENT_START_MESSAGES[s.intent] ?? s.example,
+  }))
   return [
     ...active,
     { id: 'set_homework', label: 'تعليم الواجب', message: 'علّم الواجب' },
@@ -1253,6 +1338,222 @@ function groupClarificationStep(
   }
 }
 
+// ----------------------------------------------------------------------------
+// إنشاء مجموعة — تدفق موجّه بالخيارات (بندا المالك 21/22 — قاعدة
+// «الكتابة للأسماء بس»): الاسم نص حر، وكل حقل منظم (يوم/موعد/مدة/
+// نظام دفع/سعر) اختيار من أزرار. المخطط بلا حالة، فكل زر يحمل الأمر
+// المتراكم كاملاً بصيغة عربية ثابتة يعيد تحليلها النحو نفسه — نفس
+// نمط أزرار توضيح المجموعة/الشهر القائم. النحو (على النص المُطبَّع):
+//   أنشئ مجموعة <الاسم> [يوم <يوم>[ و<يوم>…]] [تمام] [الساعة HH:MM]
+//   [مدة <دقيقة>] [دفع <عبارة النظام>] [سعر <رقم>]
+// «تمام» علامة انتهاء اختيار الأيام (حتى تُتاح أيام متعددة)، وحضور
+// أي حقل لاحق (وقت/مدة/دفع/سعر) يعني ضمناً أن الأيام اكتملت.
+// ----------------------------------------------------------------------------
+
+/** أسماء الأيام بصيغة العرض — الفهرس = dow (0=الأحد..6=السبت) */
+const GROUP_DAY_LABELS = [
+  'الأحد',
+  'الاثنين',
+  'الثلاثاء',
+  'الأربعاء',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+]
+/** أسماء الأيام بصورتها المُطبَّعة للمطابقة — نفس ترتيب GROUP_DAY_LABELS */
+const GROUP_DAY_NORM = [
+  'الاحد',
+  'الاثنين',
+  'الثلاثاء',
+  'الاربعاء',
+  'الخميس',
+  'الجمعه',
+  'السبت',
+]
+/** صور عامية شائعة لأسماء أيام → فهرسها */
+const GROUP_DAY_ALIASES: Record<string, number> = { التلاتاء: 2, التلات: 2 }
+
+/** عبارات نظام الدفع في الأمر المتراكم (تُطابَع مُطبَّعة في التحليل) */
+const GROUP_BILLING_PHRASES: Record<GroupBillingType, string> = {
+  monthly_fixed: 'شهري ثابت',
+  per_session_prepaid: 'بالحصة مقدماً',
+  per_session_attended: 'بالحصة حسب الحضور',
+  weekly_package: 'باقة أسبوعية',
+}
+/** تسميات نظام الدفع على الأزرار — نفس تسميات نموذج المجموعة بالتطبيق */
+const GROUP_BILLING_LABELS: Record<GroupBillingType, string> = {
+  monthly_fixed: 'شهري ثابت',
+  per_session_prepaid: 'بالحصة (مدفوعة مسبقاً)',
+  per_session_attended: 'بالحصة (حسب الحضور)',
+  weekly_package: 'باقة أسبوعية',
+}
+const GROUP_BILLING_TYPES = Object.keys(GROUP_BILLING_PHRASES) as GroupBillingType[]
+
+/** أوقات بداية شائعة على الأزرار — والوقت الحر يُكتب في الأمر أيضاً */
+const GROUP_TIME_OPTIONS: { time: string; label: string }[] = [
+  { time: '15:00', label: 'الساعة 3 عصرًا' },
+  { time: '16:00', label: 'الساعة 4 عصرًا' },
+  { time: '17:00', label: 'الساعة 5 مساءً' },
+  { time: '18:00', label: 'الساعة 6 مساءً' },
+  { time: '19:00', label: 'الساعة 7 مساءً' },
+  { time: '20:00', label: 'الساعة 8 مساءً' },
+]
+/** مدد شائعة على الأزرار (دقائق — داخل نطاق نموذج التطبيق 30..480) */
+const GROUP_DURATION_OPTIONS: { minutes: number; label: string }[] = [
+  { minutes: 30, label: 'نص ساعة' },
+  { minutes: 60, label: 'ساعة' },
+  { minutes: 90, label: 'ساعة ونص' },
+  { minutes: 120, label: 'ساعتين' },
+]
+
+const CREATE_GROUP_VERB = '(?:انشئ|انشي|انشا|انشاء|اعمل|اضف|ضيف|سجل|كون|اسس)'
+const CREATE_GROUP_TRIGGER = new RegExp(`${CREATE_GROUP_VERB}\\s+(?:مجموعه|جروب)`)
+
+/** مسودة إنشاء مجموعة كما تُحلّ من الأمر المتراكم — null في الحقول = لسه */
+export interface CreateGroupDraft {
+  name: string
+  days: number[]
+  time: string | null
+  duration: number | null
+  billing: GroupBillingType | null
+  price: number | null
+  /** علامة انتهاء اختيار الأيام صراحة (زر «خلاص») */
+  done: boolean
+}
+
+/** نظام الدفع من عبارته المُطبَّعة — أطول/أخصّ عبارة أولاً فلا يبتلع العامُّ الخاصَّ */
+function billingTypeOfPhrase(phrase: string): GroupBillingType | null {
+  if (phrase.includes('مقدما') || phrase.includes('مسبقا')) return 'per_session_prepaid'
+  if (phrase.includes('حسب الحضور')) return 'per_session_attended'
+  if (phrase.includes('اسبوعي')) return 'weekly_package'
+  if (phrase.includes('شهري')) return 'monthly_fixed'
+  return null
+}
+
+/**
+ * تحليل أمر إنشاء مجموعة (نص مُطبَّع) إلى مسودة — أو null إن لم يكن
+ * أمر إنشاء أصلاً (لا فعل إنشاء ملاصق لـ«مجموعة/جروب»). المقاطع
+ * المنظمة تُستخرج وتُحذف واحداً واحداً، والباقي هو الاسم.
+ */
+export function parseCreateGroupCommand(norm: string): CreateGroupDraft | null {
+  const m = norm.match(CREATE_GROUP_TRIGGER)
+  if (!m || m.index === undefined) return null
+  let rest = norm.slice(m.index + m[0].length)
+  const draft: CreateGroupDraft = {
+    name: '',
+    days: [],
+    time: null,
+    duration: null,
+    billing: null,
+    price: null,
+    done: false,
+  }
+  // السعر: «سعر <رقم>»
+  const priceMatch = rest.match(/سعر\s*(\d+(?:\.\d+)?)/)
+  if (priceMatch) {
+    draft.price = Number(priceMatch[1])
+    rest = rest.replace(priceMatch[0], ' ')
+  }
+  // نظام الدفع: من «دفع» حتى أقرب علامة مقطع تالية أو نهاية النص
+  const billIdx = rest.indexOf(' دفع ')
+  if (billIdx >= 0) {
+    const after = rest.slice(billIdx + ' دفع '.length)
+    let cut = after.length
+    for (const marker of [' الساعه ', ' مده ', ' سعر ', ' تمام', ' يوم ']) {
+      const at = after.indexOf(marker)
+      if (at >= 0 && at < cut) cut = at
+    }
+    const billing = billingTypeOfPhrase(after.slice(0, cut))
+    if (billing) {
+      draft.billing = billing
+      rest = rest.slice(0, billIdx) + ' ' + after.slice(cut)
+    }
+  }
+  // المدة: «مدة <دقائق>» — خارج نطاق النموذج (30..480) تُتجاهل فتُسأل
+  const durMatch = rest.match(/مده\s*(\d{1,3})/)
+  if (durMatch) {
+    const n = Number(durMatch[1])
+    if (n >= 30 && n <= 480) draft.duration = n
+    rest = rest.replace(durMatch[0], ' ')
+  }
+  // الوقت: «الساعة H[:MM]» مع لاحقة مساء/صباح اختيارية
+  const timeMatch = rest.match(/الساعه\s*(\d{1,2})(?::(\d{2}))?\s*(مساء|صباحا|م|ص)?/)
+  if (timeMatch) {
+    let hour = Number(timeMatch[1])
+    const minute = timeMatch[2] ? Number(timeMatch[2]) : 0
+    if ((timeMatch[3] === 'مساء' || timeMatch[3] === 'م') && hour < 12) hour += 12
+    if (hour <= 23 && minute <= 59) {
+      draft.time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+    }
+    rest = rest.replace(timeMatch[0], ' ')
+  }
+  // علامة انتهاء الأيام (حدود مسافات صريحة — \b اللاتينية لا ترى
+  // حدود الكلمات العربية)
+  if (/(^|\s)تمام(\s|$)/.test(rest)) {
+    draft.done = true
+    rest = rest.replace(/(^|\s)تمام(\s|$)/, ' ')
+  }
+  // الأيام: كل ما بعد «يوم» (المقاطع اللاحقة حُذفت فوق فالمقطع أخير)
+  const dayIdx = rest.indexOf(' يوم ')
+  if (dayIdx >= 0 || rest.trimStart().startsWith('يوم ')) {
+    const at = dayIdx >= 0 ? dayIdx : rest.indexOf('يوم ')
+    const segment = rest.slice(at + ' يوم '.length)
+    const days = new Set<number>()
+    GROUP_DAY_NORM.forEach((label, day) => {
+      if (segment.includes(label)) days.add(day)
+    })
+    for (const [alias, day] of Object.entries(GROUP_DAY_ALIASES)) {
+      if (segment.includes(alias)) days.add(day)
+    }
+    draft.days = [...days].sort((a, b) => a - b)
+    rest = rest.slice(0, at)
+  }
+  // الباقي هو الاسم: قصّ + إسقاط «باسم» الافتتاحية ووصف «جديدة» الوحيد
+  let name = rest.replace(/\s+/g, ' ').replace(/^[،,.\s]+|[،,.\s؟?]+$/g, '').trim()
+  if (name.startsWith('باسم ')) name = name.slice('باسم '.length).trim()
+  if (name === 'جديده' || name === 'جديد') name = ''
+  draft.name = name
+  return draft
+}
+
+/**
+ * اسم المجموعة من النص الخام (لا المُطبَّع — الاسم يُخزَّن كما كتبه
+ * المدرّس، نفس قاعدة اسم الطالب): ما بعد فعل الإنشاء حتى أول علامة
+ * مقطع منظم (يوم/الساعة/مدة/دفع/سعر/تمام) بصورها الخام أو المُطبَّعة.
+ */
+export function extractCreateGroupName(raw: string): string {
+  const m = raw.match(/(?:أنشئ|انشي|إنشاء|اعمل|أضف|ضيف|سجل|كوّن|أسس)\s+(?:مجموعة|جروب)/)
+  if (!m || m.index === undefined) return ''
+  const rest = raw.slice(m.index + m[0].length)
+  let cut = rest.length
+  for (const marker of [' يوم ', ' الساعة ', ' الساعه ', ' مدة ', ' مده ', ' دفع ', ' سعر ', ' تمام']) {
+    const at = rest.indexOf(marker)
+    if (at >= 0 && at < cut) cut = at
+  }
+  let name = rest
+    .slice(0, cut)
+    .replace(/\s+/g, ' ')
+    .replace(/^[،,.\s]+|[،,.\s؟?]+$/g, '')
+    .trim()
+  if (name.startsWith('باسم ')) name = name.slice('باسم '.length).trim()
+  if (name === 'جديدة' || name === 'جديد') name = ''
+  return name
+}
+
+/** الأمر المتراكم بصيغته الثابتة من مسودة — رسالة كل زر في التدفق */
+export function createGroupCommandText(draft: CreateGroupDraft): string {
+  let out = `أنشئ مجموعة ${draft.name}`.trim()
+  if (draft.days.length > 0) {
+    out += ` يوم ${draft.days.map((day) => GROUP_DAY_LABELS[day]).join(' و')}`
+  }
+  if (draft.done) out += ' تمام'
+  if (draft.time) out += ` الساعة ${draft.time}`
+  if (draft.duration !== null) out += ` مدة ${draft.duration}`
+  if (draft.billing) out += ` دفع ${GROUP_BILLING_PHRASES[draft.billing]}`
+  if (draft.price !== null) out += ` سعر ${draft.price}`
+  return out
+}
+
 const EGYPTIAN_PHONE_PATTERN = /01[0125][0-9٠-٩]{8}/
 
 /** رقم موبايل مصري داخل النص الخام (أرقامه قد تكون عربية) أو null */
@@ -1334,6 +1635,7 @@ export type SimilarityIntent =
   | 'help'
   | 'generate_sessions'
   | 'add_student'
+  | 'create_group'
   | 'unpaid_students'
   | 'absence_summary'
   | 'collection_summary'
@@ -1380,6 +1682,16 @@ const SIMILARITY_INTENTS: SimilarityIntentSpec[] = [
     boosters: [],
     label: 'إضافة طالب',
     example: 'أضف طالب كريم سامي في مجموعة السبت',
+  },
+  {
+    intent: 'create_group',
+    anchorGroups: [
+      ['مجموعه', 'جروب'],
+      ['انشي', 'انشا', 'انشاء', 'اعمل', 'اضف', 'سجل', 'كون', 'جديد', 'جديده'],
+    ],
+    boosters: [],
+    label: 'إنشاء مجموعة',
+    example: 'أنشئ مجموعة',
   },
   {
     intent: 'unpaid_students',
@@ -1539,13 +1851,21 @@ function similarityTieText(_tied: { intent: SimilarityIntent }[]): string {
   return 'الصياغة دي قريبة من أكتر من أمر — اختار قصدك من الأزرار دي:'
 }
 
-/** أزرار توضيح التعادل: زر لكل نية متعادلة — اسمه اسمها ورسالته مثالها */
+/**
+ * أزرار توضيح التعادل: زر لكل نية متعادلة — اسمه اسمها ورسالته
+ * مثالها للقراءات، وبداية تدفقها للإجراءات (نفس قاعدة شبكة القدرات:
+ * لا أمر مثال بأسماء توضيحية يُرسل كتنفيذ).
+ */
 function similarityTieOptions(
   tied: { intent: SimilarityIntent }[],
 ): AssistantReplyOption[] {
   return tied.map((t) => {
     const spec = SIMILARITY_INTENTS.find((s) => s.intent === t.intent)
-    return { id: t.intent, label: spec?.label ?? t.intent, message: spec?.example ?? '' }
+    return {
+      id: t.intent,
+      label: spec?.label ?? t.intent,
+      message: INTENT_START_MESSAGES[t.intent] ?? spec?.example ?? '',
+    }
   })
 }
 
@@ -1616,6 +1936,13 @@ export class DeterministicPlanner implements AssistantPlanner {
       includesAnyArabic(norm, ['ولد', 'انشي', 'جهز حصص', 'طلع حصص', 'اعمل حصص'])
     ) {
       return this.planGenerateSessions(norm, loadGroupsOnce, now())
+    }
+
+    // إنشاء مجموعة (إجراء): تدفق موجّه بالخيارات — الاسم نص حر وكل
+    // حقل منظم اختيار (بندا المالك 21/22). قبله توليد الحصص (فعل +
+    // «حصص»)، ووجود «طالب» في الأمر يحسمه لإضافة طالب دائماً.
+    if (!norm.includes('طالب') && parseCreateGroupCommand(norm) !== null) {
+      return this.planCreateGroup(norm, raw)
     }
 
     // إضافة طالب (إجراء): الاسم من النص الخام، والمجموعة بالاسم، ورقم
@@ -1746,6 +2073,143 @@ export class DeterministicPlanner implements AssistantPlanner {
     return { type: 'read', tool: 'homework_summary', args: { group_id: res.group.id } }
   }
 
+  /**
+   * إنشاء مجموعة — التدفق الموجّه (بندا المالك 21/22): كل خطوة سؤال
+   * واحد وأزراره تحمل الأمر المتراكم كاملاً، فلا حالة تُحفظ بين
+   * الرسائل. الاسم وحده نص حر؛ الأيام (واحداً تلو الآخر مع زر
+   * «خلاص»)، والموعد، والمدة، ونظام الدفع، و«من غير سعر» اختيارات —
+   * والسعر الرقمي يُكتب في الأمر لأنه قيمة حرة لا عدّ لها. اكتمال
+   * الحقول = اقتراح create_group بآلة التأكيد نفسها.
+   */
+  private planCreateGroup(norm: string, raw: string): PlannedStep {
+    const parsed = parseCreateGroupCommand(norm) ?? {
+      name: '',
+      days: [],
+      time: null,
+      duration: null,
+      billing: null,
+      price: null,
+      done: false,
+    }
+    // الاسم من النص الخام دائماً (يُخزَّن كما كُتب) — المُطبَّع احتياطي
+    const draft: CreateGroupDraft = {
+      ...parsed,
+      name: extractCreateGroupName(raw) || parsed.name,
+    }
+    if (!draft.name) {
+      return {
+        type: 'answer',
+        text: 'اكتب اسم المجموعة في الأمر — مثال: «أنشئ مجموعة فيزياء تالتة ثانوي».',
+      }
+    }
+    const dayOptions = (base: CreateGroupDraft): AssistantReplyOption[] =>
+      GROUP_DAY_LABELS.map((label, day) => ({
+        id: `cg_day:${day}`,
+        label,
+        message: createGroupCommandText({ ...base, days: [...base.days, day] }),
+      }))
+    if (draft.days.length === 0) {
+      return {
+        type: 'answer',
+        text: `تمام — مجموعة «${draft.name}»: اختار يوم الحصة من الأزرار دي (تقدر تزود أيام بعدها):`,
+        options: dayOptions({ ...draft, days: [] }),
+      }
+    }
+    // حضور أي حقل لاحق يعني ضمناً أن اختيار الأيام اكتمل
+    const daysDone =
+      draft.done ||
+      draft.time !== null ||
+      draft.duration !== null ||
+      draft.billing !== null ||
+      draft.price !== null
+    if (!daysDone) {
+      const remaining = GROUP_DAY_LABELS.map((label, day) => ({ label, day })).filter(
+        ({ day }) => !draft.days.includes(day),
+      )
+      return {
+        type: 'answer',
+        text: `أيام مجموعة «${draft.name}»: ${draft.days
+          .map((day) => GROUP_DAY_LABELS[day])
+          .join(' و')} — تزود يوم تاني ولا نختار الموعد؟`,
+        options: [
+          ...remaining.map(({ label, day }) => ({
+            id: `cg_day:${day}`,
+            label,
+            message: createGroupCommandText({ ...draft, days: [...draft.days, day] }),
+          })),
+          {
+            id: 'cg_days_done',
+            label: 'خلاص — اختار الموعد',
+            message: createGroupCommandText({ ...draft, done: true }),
+          },
+        ],
+      }
+    }
+    if (!draft.time) {
+      return {
+        type: 'answer',
+        text: 'الساعة كام تبدأ الحصة؟ اختار من الأزرار دي أو اكتب الوقت في الأمر (مثلاً: الساعة 17:30).',
+        options: GROUP_TIME_OPTIONS.map(({ time, label }) => ({
+          id: `cg_time:${time}`,
+          label,
+          message: createGroupCommandText({ ...draft, time }),
+        })),
+      }
+    }
+    if (draft.duration === null) {
+      return {
+        type: 'answer',
+        text: 'مدة الحصة قد إيه؟',
+        options: GROUP_DURATION_OPTIONS.map(({ minutes, label }) => ({
+          id: `cg_duration:${minutes}`,
+          label,
+          message: createGroupCommandText({ ...draft, duration: minutes }),
+        })),
+      }
+    }
+    if (!draft.billing) {
+      return {
+        type: 'answer',
+        text: 'نظام الدفع إيه؟',
+        options: GROUP_BILLING_TYPES.map((billing) => ({
+          id: `cg_billing:${billing}`,
+          label: GROUP_BILLING_LABELS[billing],
+          message: createGroupCommandText({ ...draft, billing }),
+        })),
+      }
+    }
+    if (draft.price === null) {
+      return {
+        type: 'answer',
+        text: 'سعر المجموعة كام؟ اكتبه في الأمر (مثلاً: «سعر 300») أو اختار من الأزرار دي:',
+        options: [
+          {
+            id: 'cg_price_free',
+            label: 'من غير سعر',
+            message: createGroupCommandText({ ...draft, price: 0 }),
+          },
+        ],
+      }
+    }
+    const slots: CreateGroupSlot[] = [...draft.days]
+      .sort((a, b) => a - b)
+      .map((day) => ({
+        day,
+        start_time: draft.time as string,
+        duration_minutes: draft.duration as number,
+      }))
+    return {
+      type: 'action',
+      tool: 'create_group',
+      payload: {
+        name: draft.name,
+        slots,
+        billing_type: draft.billing,
+        price: draft.price,
+      },
+    }
+  }
+
   /** حصص مجموعة في شهر — الشهر افتراضياً الحالي */
   private async planSessions(
     norm: string,
@@ -1800,6 +2264,8 @@ export class DeterministicPlanner implements AssistantPlanner {
         return this.planGenerateSessions(norm, loadGroupsOnce, nowMs)
       case 'add_student':
         return this.planAddStudent(norm, raw, loadGroupsOnce)
+      case 'create_group':
+        return this.planCreateGroup(norm, raw)
       case 'unpaid_students':
         return unpaidReadStep()
       case 'absence_summary':
@@ -2544,12 +3010,69 @@ function validateGenerateSessionsPayload(
   return { group_id: groupId, month }
 }
 
+const GROUP_BILLING_TYPE_SET: ReadonlySet<string> = new Set(GROUP_BILLING_TYPES)
+
+/**
+ * تحقق حمولة إنشاء مجموعة — نفس قواعد نموذج التطبيق: اسم لازم،
+ * و1..14 موعداً (يوم 0..6 + وقت HH:MM صالح + مدة 30..480)، ونظام
+ * دفع من الأربعة (غيابه = شهري ثابت كافتراضي القاعدة)، وسعر ≥ 0
+ * (غيابه = 0). المواعيد تُرجع منقّاة بلا أي حقول زائدة.
+ */
+export function validateCreateGroupPayload(
+  payload: Record<string, unknown>,
+): CreateGroupPayload | null {
+  const name = typeof payload.name === 'string' ? payload.name.trim() : ''
+  if (!name) return null
+  if (!Array.isArray(payload.slots) || payload.slots.length === 0 || payload.slots.length > 14) {
+    return null
+  }
+  const slots: CreateGroupSlot[] = []
+  for (const raw of payload.slots) {
+    if (!isRecord(raw)) return null
+    const day = raw.day
+    const start = typeof raw.start_time === 'string' ? raw.start_time.trim() : ''
+    const duration = raw.duration_minutes
+    if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) return null
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) return null
+    if (
+      typeof duration !== 'number' ||
+      !Number.isInteger(duration) ||
+      duration < 30 ||
+      duration > 480
+    ) {
+      return null
+    }
+    slots.push({ day, start_time: start, duration_minutes: duration })
+  }
+  const billingRaw =
+    typeof payload.billing_type === 'string' ? payload.billing_type : 'monthly_fixed'
+  if (!GROUP_BILLING_TYPE_SET.has(billingRaw)) return null
+  const priceRaw = payload.price
+  const price =
+    typeof priceRaw === 'number'
+      ? priceRaw
+      : typeof priceRaw === 'string' && priceRaw.trim()
+        ? Number(priceRaw)
+        : 0
+  if (!Number.isFinite(price) || price < 0) return null
+  return {
+    name,
+    slots,
+    billing_type: billingRaw as GroupBillingType,
+    price,
+  }
+}
+
 function normalizeActionPayload(
   tool: string,
   payload: Record<string, unknown>,
 ): Record<string, unknown> | null {
   if (tool === 'add_student') {
     const valid = validateAddStudentPayload(payload)
+    return valid ? { ...valid } : null
+  }
+  if (tool === 'create_group') {
+    const valid = validateCreateGroupPayload(payload)
     return valid ? { ...valid } : null
   }
   if (tool === 'set_homework') {
@@ -2688,6 +3211,12 @@ async function reverifyPayload(
     if (!group) return 'group no longer exists'
     return null
   }
+  if (tool === 'create_group') {
+    // لا كيانات مرجعية في الحمولة — إعادة التحقق شكلية فقط
+    const valid = validateCreateGroupPayload(payload)
+    if (!valid) return 'stored payload no longer validates'
+    return null
+  }
   if (tool === 'set_homework') {
     const valid = validateSetHomeworkPayload(payload)
     if (!valid) return 'stored payload no longer validates'
@@ -2717,6 +3246,11 @@ async function executeAction(
     const valid = validateAddStudentPayload(payload)
     if (!valid) throw new Error('stored payload no longer validates')
     return deps.insertStudent(teacherId, valid)
+  }
+  if (tool === 'create_group') {
+    const valid = validateCreateGroupPayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    return deps.insertGroup(teacherId, valid)
   }
   if (tool === 'set_homework') {
     const valid = validateSetHomeworkPayload(payload)
