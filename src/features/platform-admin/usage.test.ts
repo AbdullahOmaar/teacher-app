@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  buildUsageRows,
   checkUsageLimit,
   fetchUsageSummary,
+  isUsageEmpty,
   parseUsageCheck,
   parseUsageEntry,
   parseUsageSummary,
   usageEntryFor,
+  USAGE_KEYS,
 } from './usage'
 
 /**
@@ -188,5 +191,82 @@ describe('fetchUsageSummary / checkUsageLimit — عقد RPC', () => {
   it('الدالة الغائبة في الفحص → null (الفحص المسبق يُتخطى)', async () => {
     setRpc(null, { code: 'PGRST202', message: 'Could not find the function' })
     await expect(checkUsageLimit('t-1', 'max_messages_month')).resolves.toBeNull()
+  })
+})
+
+describe('buildUsageRows — تشكيل صفوف عرض كتلة استخدام اللوحة', () => {
+  it('خمسة صفوف بترتيب USAGE_KEYS وبأرقام الملخص نفسها', () => {
+    const summary = parseUsageSummary(FULL_SUMMARY)
+    expect(summary).not.toBeNull()
+    const rows = buildUsageRows(summary!)
+    expect(rows.map((r) => r.key)).toEqual([...USAGE_KEYS])
+    expect(rows[0]).toEqual({
+      key: 'max_students',
+      used: 42,
+      limit: 50,
+      remaining: 8,
+      atLimit: false,
+      percentUsed: 42 / 50,
+    })
+    expect(rows[1]).toEqual({
+      key: 'max_messages_month',
+      used: 500,
+      limit: 500,
+      remaining: 0,
+      atLimit: true,
+      percentUsed: 1,
+    })
+  })
+
+  it('بلا حد: النسبة null والمتبقي null مهما بلغ المستخدم', () => {
+    const rows = buildUsageRows(parseUsageSummary(FULL_SUMMARY)!)
+    const storage = rows.find((r) => r.key === 'max_storage_mb')!
+    expect(storage.limit).toBeNull()
+    expect(storage.remaining).toBeNull()
+    expect(storage.percentUsed).toBeNull()
+    expect(storage.atLimit).toBe(false)
+  })
+
+  it('تجاوز الحد: النسبة مسقوفة عند 1 لا تتجاوزه', () => {
+    const summary = parseUsageSummary({
+      ...FULL_SUMMARY,
+      students: { limit: 50, used: 75 },
+    })!
+    const row = buildUsageRows(summary)[0]
+    expect(row.used).toBe(75)
+    expect(row.remaining).toBe(0)
+    expect(row.atLimit).toBe(true)
+    expect(row.percentUsed).toBe(1)
+  })
+
+  it('حد صفري: النسبة كاملة بالتعريف', () => {
+    const summary = parseUsageSummary({
+      ...FULL_SUMMARY,
+      team_members: { limit: 0, used: 0 },
+    })!
+    const row = buildUsageRows(summary).find(
+      (r) => r.key === 'max_team_members',
+    )!
+    expect(row.percentUsed).toBe(1)
+    expect(row.atLimit).toBe(true)
+  })
+})
+
+describe('isUsageEmpty — كشف غياب أي استهلاك', () => {
+  it('كل المستخدمات صفر → فارغ', () => {
+    const summary = parseUsageSummary({
+      teacher_id: 't-2',
+      period_month: '2026-11-01',
+      students: { limit: 50, used: 0 },
+      messages_month: { limit: 500, used: 0 },
+      storage_mb: { limit: null, used: 0 },
+      team_members: { limit: 1, used: 0 },
+      ai_messages_month: { limit: 100, used: 0 },
+    })!
+    expect(isUsageEmpty(summary)).toBe(true)
+  })
+
+  it('أي مفتاح مستخدم → غير فارغ', () => {
+    expect(isUsageEmpty(parseUsageSummary(FULL_SUMMARY)!)).toBe(false)
   })
 })
