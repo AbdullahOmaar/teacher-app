@@ -94,11 +94,15 @@ test('whatsapp student: every capability answers with HIS OWN data only', async 
   assert.match(hw.text, /اتسلم/);
 });
 
-test('whatsapp student isolation: free text asking about ANOTHER student returns only his own menu — no names, no data', async () => {
+test('whatsapp student isolation: free text asking about ANOTHER student answers with his OWN data only — no names, no data of hers', async () => {
   const { bot } = buildWa();
   await bot.handle({ from: STUDENT_WA, text: 'ابدأ' });
   const r = await bot.handle({ from: STUDENT_WA, text: 'حضور مريم خالد' });
-  assert.equal(r.intent, 'fallback');
+  // Capability expansion (owner order): student text is routed — but the
+  // answer builder reads ONLY the bound student id, so a question naming
+  // another student returns his own attendance, never hers.
+  assert.equal(r.intent, 'attendance');
+  assert.match(r.text, /حضورك/);
   assert.doesNotMatch(r.text, /مريم/);
   const tap = await bot.handle({ from: STUDENT_WA, callbackData: 'cap:late_payers' });
   assert.doesNotMatch(tap.text, /مريم|باقي 400/);
