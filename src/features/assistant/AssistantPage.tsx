@@ -483,6 +483,39 @@ async function resolveProposal(
       ],
     }
   }
+  if (reply.tool === 'batch_actions') {
+    // إجراء مجمّع: سطر لكل خطوة بترتيب التنفيذ — اسم الإجراء قيمةً
+    // وتفصيله (طالب/مجموعة/شهر) في نفس السطر، بأسماء محلولة كالباقي
+    const steps = Array.isArray(p.steps) ? p.steps : []
+    const lines: ProposalLine[] = []
+    for (const s of steps) {
+      if (!isRecord(s) || !isRecord(s.payload)) continue
+      const sp = s.payload
+      if (s.tool === 'add_student') {
+        const groupName = await fetchGroupName(teacherId, str(sp.group_id))
+        lines.push({
+          label: t('assistant.proposalAddStudent'),
+          value: `${str(sp.name)} — ${groupName ?? str(sp.group_id)}`,
+        })
+      } else if (s.tool === 'generate_sessions') {
+        const groupName = await fetchGroupName(teacherId, str(sp.group_id))
+        lines.push({
+          label: t('assistant.proposalGenerateSessions', { month: str(sp.month) }),
+          value: groupName ?? str(sp.group_id),
+        })
+      } else if (s.tool === 'set_homework') {
+        const studentName = await fetchStudentName(teacherId, str(sp.student_id))
+        lines.push({
+          label:
+            sp.done === true
+              ? t('assistant.proposalSetHomeworkDone')
+              : t('assistant.proposalSetHomeworkMissing'),
+          value: studentName ?? str(sp.student_id),
+        })
+      }
+    }
+    return { title: t('assistant.proposalBatch'), lines }
+  }
   return {
     title: reply.tool,
     lines: Object.entries(p).map(([k, v]) => ({ label: k, value: String(v) })),
@@ -725,15 +758,17 @@ export function AssistantPage() {
     try {
       const { result } = await confirmAssistantProposal(teacherId, msg.runId, msg.payloadHash)
       setProposalState(msg.id, 'executed')
+      // لا فقاعة «اتنفذ بنجاح» منفصلة: البطاقة تنكمش لسطر الحالة بنفس
+      // النص (نفس إصلاح تكرار رسالة الإلغاء). الاستثناء الوحيد:
+      // توليد الحصص — فقرته تحمل معلومة زائدة (عدد الحصص المنشأة)
+      // لا يعرضها سطر حالة البطاقة.
       if (msg.tool === 'add_student') {
         await invalidatePrefixes(qc, [
           ...INVALIDATION_SETS.students,
           ...INVALIDATION_SETS.groups,
         ])
-        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.executedMsg') })
       } else if (msg.tool === 'set_homework') {
         await invalidatePrefixes(qc, [...INVALIDATION_SETS.attendance])
-        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.executedMsg') })
       } else if (msg.tool === 'generate_sessions') {
         await invalidatePrefixes(qc, [...INVALIDATION_SETS.schedule])
         push({
@@ -742,8 +777,14 @@ export function AssistantPage() {
           kind: 'text',
           text: t('assistant.executedCreated', { count: num(result.created) }),
         })
-      } else {
-        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.executedMsg') })
+      } else if (msg.tool === 'batch_actions') {
+        // الحزمة قد تلمس أي مجال — إبطال شامل لمجموعات الكاش الأربع
+        await invalidatePrefixes(qc, [
+          ...INVALIDATION_SETS.students,
+          ...INVALIDATION_SETS.groups,
+          ...INVALIDATION_SETS.schedule,
+          ...INVALIDATION_SETS.attendance,
+        ])
       }
     } catch (err) {
       setProposalState(msg.id, 'failed')
@@ -770,13 +811,10 @@ export function AssistantPage() {
     } catch {
       // البطاقة تُقفل محلياً على أي حال — الخادم يرفض تأكيدها بعد انتهائها
     }
+    // لا فقاعة نص منفصلة بنفس الرسالة: البطاقة نفسها تنكمش لسطر حالة
+    // يعرض «اتلغى/اتوقف» — فقاعة ثانية كانت تكرّر الرسالة حرفياً
+    // مرتين على الشاشة (عيب حي من اختبار المالك 2026-12-04).
     setProposalState(msg.id, mode === 'stop' ? 'stopped' : 'cancelled')
-    push({
-      id: nextId(),
-      role: 'assistant',
-      kind: 'text',
-      text: mode === 'stop' ? t('assistant.stoppedMsg') : t('assistant.cancelledMsg'),
-    })
   }
 
   return (
