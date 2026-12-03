@@ -6,15 +6,16 @@ import type { GroupRow } from '../../types/database'
 import { GroupsPage } from './GroupsPage'
 
 // ============================================================================
-// كارت المجموعة — شارة المساعد (MR-D41): الشارة كبسولة في سطر الاسم نفسه
-// جنب اسم المجموعة — لا سطر مستقل تحت الاسم (هندسة «الشارة تحت الاسم»
-// أبقت العيب مفتوحاً في جولات إعادة الاختبار 11–16، 2/2). وضمانا تصحيح
-// 2026-11-30 باقيان كاملين: لا قصّ بنقاط لأي نص في الكارت — الاسم يلتف
-// عند طوله والشارة تلتف داخل كبسولتها (max-w + break-words، بلا
-// truncate وبلا سقف 38% الصامت الذي قصّ «مساعد: نورهان ط...»).
-// الاختبارات تثبّت: الشارة داخل صف الاسم، والاسم الكامل للمساعد الطويل
-// في النشطة والمؤرشفة، وغياب كلاس القصّ عن الاسم والشارة، وبقاء شارة
-// «مؤرشفة» في سطر الاسم.
+// كارت المجموعة — موضع اسم المساعد (قاعدة المالك الثابتة 2026-12-03،
+// تصحيح 06:07): اسم المساعد في سطر مستقل تحت اسم المجموعة مباشرة — لا
+// قصاده ولا جنبه أبداً. القاعدة بتحل محل موضع MR-D41 (الشارة جنب الاسم
+// في سطر الاسم نفسه). وضمانا تصحيح 2026-11-30 باقيان كاملين: لا قصّ
+// بنقاط لأي نص في الكارت — الاسم يلتف عند طوله والشارة تلتف داخل
+// كبسولتها (break-words، بلا truncate وبلا سقف صامت).
+// الاختبارات تثبّت: الشارة في السطر التالي لسطر الاسم مباشرة (الأخ
+// التالي لصف الاسم داخل عمود الاسم)، وليست داخل صف الاسم نفسه، والاسم
+// الكامل للمساعد الطويل في النشطة والمؤرشفة، وغياب كلاس القصّ عن الاسم
+// والشارة، وبقاء شارة «مؤرشفة» في سطر الاسم.
 // ============================================================================
 
 const LONG_ASSISTANT = 'نورهان طارق السيد حسن عبد الرحمن'
@@ -100,17 +101,25 @@ function renderGroups() {
 
 afterEach(() => cleanup())
 
-describe('GroupsPage — شارة المساعد في كارت المجموعة (MR-D41)', () => {
-  it('renders the assistant as a badge in the name row, beside the group name', () => {
+describe('GroupsPage — موضع اسم المساعد في كارت المجموعة (قاعدة 2026-12-03)', () => {
+  it('renders the assistant on its own line directly beneath the group name, not in the name row', () => {
     renderGroups()
 
     const nameEl = screen.getByText(ACTIVE_WITH_ASSISTANT.name)
     const assistantEl = screen.getByText(ASSISTANT_LINE)
 
-    // شارة المساعد داخل سطر الاسم نفسه (الصف المرن) — لا سطر مستقل تحته
+    // سطر الاسم نفسه لا يحتوي الشارة — الاسم وحده (وشارة الأرشفة) في الصف
     const nameRow = nameEl.parentElement
     expect(nameRow).not.toBeNull()
-    expect(nameRow!.contains(assistantEl)).toBe(true)
+    expect(nameRow!.contains(assistantEl)).toBe(false)
+    // سطر المساعد هو الأخ التالي مباشرة لصف الاسم داخل عمود الاسم
+    const assistantLine = nameRow!.nextElementSibling
+    expect(assistantLine).not.toBeNull()
+    expect(assistantLine!.contains(assistantEl)).toBe(true)
+    // وترتيب DOM: المساعد بعد الاسم لا قبله
+    expect(
+      nameEl.compareDocumentPosition(assistantEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('shows a long assistant name in full on an active card with no truncation class', () => {
@@ -131,10 +140,13 @@ describe('GroupsPage — شارة المساعد في كارت المجموعة 
     const assistantEl = screen.getByText(ASSISTANT_LINE)
     expect(assistantEl.textContent).toBe(ASSISTANT_LINE)
     expect(assistantEl.className).not.toContain('truncate')
-    // شارة الأرشفة باقية في سطر الاسم كما هي
+    // شارة الأرشفة باقية في سطر الاسم كما هي، والمساعد في السطر تحته
     expect(screen.getByText('مؤرشفة')).toBeTruthy()
     const nameEl = screen.getByText(ARCHIVED_WITH_ASSISTANT.name)
-    expect(nameEl.parentElement!.contains(assistantEl)).toBe(true)
+    const nameRow = nameEl.parentElement!
+    expect(nameRow.contains(screen.getByText('مؤرشفة'))).toBe(true)
+    expect(nameRow.contains(assistantEl)).toBe(false)
+    expect(nameRow.nextElementSibling!.contains(assistantEl)).toBe(true)
   })
 
   it('does not truncate the group name itself', () => {

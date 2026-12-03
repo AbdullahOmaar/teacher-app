@@ -78,6 +78,10 @@ const roster: RosterRow[] = [
 const queryStub = (data: unknown) => ({ data, isPending: false, error: null })
 const mutationStub = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })
 
+// مجموعة قابلة للتبديل لكل اختبار (افتراضياً الثابتة فوق بلا مساعد) —
+// لاختبارات موضع اسم المساعد في ترويسة التفاصيل.
+const groupOverride = vi.hoisted(() => ({ current: null as GroupRow | null }))
+
 vi.mock('../../hooks/useCurrentTeacher', () => ({
   useCurrentTeacher: () => ({
     status: 'ready',
@@ -95,7 +99,7 @@ vi.mock('./hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./hooks')>()
   return {
     ...actual,
-    useGroup: () => queryStub(group),
+    useGroup: () => queryStub(groupOverride.current ?? group),
     useGroups: () => queryStub([group]),
     useGroupRoster: () => queryStub(roster),
     useWaitlist: () => queryStub([]),
@@ -164,5 +168,36 @@ describe('GroupDetailPage — شارة «موقوف» في قائمة الطلا
     const activeLink = screen.getByText('ريم حسن شعبان').closest('a')
     expect(pausedLink?.innerHTML).toContain('opacity-60')
     expect(activeLink?.innerHTML).not.toContain('opacity-60')
+  })
+})
+
+describe('GroupDetailPage — موضع اسم المساعد في الترويسة (قاعدة 2026-12-03)', () => {
+  afterEach(() => {
+    groupOverride.current = null
+  })
+
+  it('اسم المساعد هو أول سطر في كتلة البيانات تحت اسم المجموعة مباشرة — قبل الفوترة والمواعيد', () => {
+    groupOverride.current = { ...group, assistant_name: 'أستاذة منى' }
+    renderPage()
+
+    const assistantLine = t('groups.detailAssistant', { name: 'أستاذة منى' })
+    const nameEl = screen.getByText(group.name)
+    // كتلة البيانات هي العنصر التالي بعد صف الترويسة (الاسم + زر التعديل)
+    const meta = nameEl.parentElement!.nextElementSibling!
+    expect(meta).not.toBeNull()
+    // السطر الأول في الكتلة هو اسم المساعد — يسبق سطر الفوترة/السعر
+    expect(meta.textContent!.startsWith(assistantLine)).toBe(true)
+    expect(meta.textContent!.indexOf(assistantLine)).toBeLessThan(
+      meta.textContent!.indexOf(t('format.billingMonthlyFixed')),
+    )
+  })
+
+  it('بلا مساعد لا يظهر سطر المساعد وتبدأ الكتلة بالفوترة كما هي', () => {
+    renderPage()
+
+    const nameEl = screen.getByText(group.name)
+    const meta = nameEl.parentElement!.nextElementSibling!
+    expect(meta.textContent).not.toContain('مساعد:')
+    expect(meta.textContent!.startsWith(t('format.billingMonthlyFixed'))).toBe(true)
   })
 })
