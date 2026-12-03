@@ -197,6 +197,7 @@ export const portal = {
   loginPassword: "Password",
   loginSubmit: "Sign in",
   loginLoggingIn: "Signing in…",
+  loginRequiredError: "Enter the sign-in name and password first.",
   loginInvalidError: "Sign-in details are incorrect — check the sign-in name and password and try again. Note: after many wrong attempts the account pauses for a quarter of an hour.",
   loginMultipleError: "There is more than one account with these sign-in details — open the portal with the link the teacher sent you, or ask them to fix your sign-in.",
   loginChooseCentreTitle: "You are registered in more than one centre",
