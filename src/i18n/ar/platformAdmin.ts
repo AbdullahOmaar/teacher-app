@@ -398,6 +398,7 @@ export const platformAdmin = {
   navAudit: 'سجل التدقيق',
   navSections: 'أقسام اللوحة',
   navTeam: 'فريق الأدمن',
+  navExitToApp: 'رجوع للتطبيق',
 
   // لوحة القيادة (0090 — الدفعة 1)
   kpiActiveSubscriptions: 'اشتراكات نشطة',
