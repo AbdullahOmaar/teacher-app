@@ -12,7 +12,6 @@ import {
   XCircle,
 } from 'lucide-react'
 import { t } from '../../i18n'
-import { versionStampLine } from '../../lib/buildInfo'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { useLastBackupAt } from './hooks'
@@ -29,7 +28,6 @@ import {
 /**
  * قسم «حالة النظام» (3A-933 — طلب مالك 2026-11-28): الأدمن يتأكد
  * إن الدنيا تمام من مكان واحد — الروابط الرسمية بزر نسخ لكل واحد،
- * نسخة البناء ووقت نشره من lib/buildInfo (مصدر سطر الإصدار نفسه)،
  * فحوص سلامة حية تُقاس لحظة فتح القسم (لا قيم محفوظة)، ووقت آخر
  * نسخة ليلية من نقطة ربطها في platform_settings. القسم داخل بوابة
  * /admin نفسها فلا سطح صلاحيات جديد، وكل غياب (رابط برودكشن غير
@@ -86,13 +84,6 @@ export function SystemStatusSection() {
           label={t('platformAdmin.systemBookingLink')}
           url={links.booking}
         />
-      </Card>
-
-      <Card className="space-y-2">
-        <div className="font-semibold text-[15px]">
-          {t('platformAdmin.systemVersionTitle')}
-        </div>
-        <p className="text-muted type-secondary mb-0">{versionStampLine()}</p>
       </Card>
 
       <Card className="space-y-3">

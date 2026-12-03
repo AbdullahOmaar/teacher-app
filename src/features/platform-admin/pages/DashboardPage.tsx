@@ -3,7 +3,6 @@ import { TrendingDown, TrendingUp, Minus } from 'lucide-react'
 import { t } from '../../../i18n'
 import { Card } from '../../../components/ui/Card'
 import { LoadingState } from '../../../components/ui/states'
-import { versionStampLine } from '../../../lib/buildInfo'
 import { PanelSection } from '../PanelSection'
 import { ActivateTeacherControl } from '../ActivateTeacherControl'
 import {
@@ -386,7 +385,6 @@ function SystemCard() {
           ? new Date(backupQ.data).toLocaleString('ar-EG')
           : t('platformAdmin.systemBackupDormant')}
       </p>
-      <p className="text-muted type-secondary mb-0">{versionStampLine()}</p>
     </Card>
   )
 }

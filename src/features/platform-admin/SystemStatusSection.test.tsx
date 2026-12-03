@@ -69,8 +69,6 @@ describe('SystemStatusSection — حالات العرض', () => {
     expect(
       screen.getByText(`${window.location.origin}/book`),
     ).toBeTruthy()
-    // سطر النسخة من بيانات البناء (مصدر سطر الإصدار نفسه)
-    expect(screen.getByText(/الإصدار/)).toBeTruthy()
   })
 
   it('التطبيق لا يرد: فشل fetch يعرض «لا يرد» للتطبيق و«شغال» للقاعدة', async () => {

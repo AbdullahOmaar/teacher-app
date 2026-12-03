@@ -26,7 +26,6 @@ import { useResumeRecovery } from '../../lib/resumeRecovery'
 import { prefetchRoute } from '../../lib/routePrefetch'
 import { safeImageUrl } from '../../lib/imageUrl'
 import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
-import { versionStampLine } from '../../lib/buildInfo'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useHomeAlerts } from '../../features/home/hooks'
 import { useNewFeatures } from '../../features/newFeatures/hooks'
@@ -299,17 +298,6 @@ export function AppShell({ children }: { children?: ReactNode }) {
           )}
         </div>
 
-        {/* فوتر ختم الإصدار داخل التطبيق (MR-D60 — قاعدة المالك
-            2026-11-25): نفس السطر الموحّد من lib/buildInfo الذي يظهر
-            في السبلاش وفوتر الدخول — كان غائباً عن الشاشات الداخلية
-            (الرئيسية/المزيد/الإعدادات)، فيُرسم هنا مرة واحدة في
-            القشرة فتغطيه كل المسارات الداخلية. يُحجب أثناء التحميل
-            فقط لأن MascotLoader يعرض السطر نفسه فلا يتكرر. */}
-        {teacher.status !== 'loading' && (
-          <p className="text-muted text-[13px] mt-6 mb-0 text-center">
-            {versionStampLine()}
-          </p>
-        )}
       </main>
 
       {/* زر تثبيت PWA الذكي (3A-317): يظهر عند قابلية التثبيت فقط،
