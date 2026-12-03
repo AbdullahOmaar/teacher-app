@@ -41,9 +41,20 @@ flutter run --flavor dev -t lib/main_dev.dart \
   --dart-define=SUPABASE_URL=https://YOUR-DEMO-PROJECT.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=YOUR-DEMO-PUBLISHABLE-KEY
 # فلافيور prod = مشروع البرودكشن بقيمه (من خط النشر — لا قيم يدوية):
-# ‏flutter build apk --flavor prod -t lib/main_prod.dart --dart-define=...
 # حرس البيئة: بناء prod يشير للديمو (أو dev يشير لغير الديمو) = خطأ
 # إقلاع مقصود — البيئة تُختار بالاسم، لا تُمرَّر قيمها باليد.
+```
+
+## بناء النشر (إنتاج — AAB)
+
+```bash
+# متطلبات: android/key.properties بقيم توقيع الإنتاج الحقيقية (من
+# الخزنة — القالب: android/key.properties.template) + ‏SUPABASE_URL
+# وSUPABASE_ANON_KEY للبرودكشن في البيئة. السكربت يرفض البناء من
+# غير key.properties، وبناء prod release يدويًا بلا الملف يفشل
+# بحارس في gradle — لا يخرج بناء إنتاج موقّعًا بمفتاح debug أبدًا.
+./scripts/build-release.sh
+# الناتج: build/app/outputs/bundle/prodRelease/app-prod-release.aab
 ```
 
 ## بوابة الفحص (حمراء = لا دمج)
