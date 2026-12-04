@@ -427,6 +427,7 @@ export const settings = {
   backupPasteLabel: 'أو الصق نص النسخة هنا',
   backupCheckPasted: 'التحقق من النسخة الملصوقة',
   backupValid: 'النسخة سليمة — إصدار {version} · صُدّرت',
+  backupReadFailed: 'ماقدرناش نقرا الملف ده — اتأكد إنه ملف النسخة الاحتياطية وجرّب تاني.',
   backupFromOther: ' · من حساب تاني — هتتزرع في حسابك الحالي بمعرّفاتها',
   backupRowCount: '{count} صف',
   backupSettingsRow: 'إعدادات المدرس (هتندمج في إعداداتك)',

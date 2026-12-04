@@ -384,6 +384,7 @@ export const settings = {
   backupPasteLabel: "Or paste the backup text here",
   backupCheckPasted: "Validate the pasted backup",
   backupValid: "The backup is valid — version {version} · exported",
+  backupReadFailed: "Could not read that file — make sure it is the backup file and try again.",
   backupFromOther: " · from another account — it will be planted in your current account with its IDs",
   backupRowCount: "{count} rows",
   backupSettingsRow: "Teacher settings (will be merged into your settings)",
