@@ -189,6 +189,7 @@ export const invoices = {
   apiErrorPaymentExceedsBalance: "The payment amount exceeds the remaining balance on the invoice (remaining {balance} EGP)",
   apiErrorDiscountExceedsTotal: "The discount is larger than the invoice total",
   apiErrorDiscountNegative: "The discount value cannot be negative",
+  apiErrorDiscountInvalid: "Invalid discount value — enter a number only",
   apiReceiptLabel: "Receipt {receiptNo}",
   apiErrorAdjustmentReason: "The adjustment reason is required",
   apiAdjustmentDesc: "Session adjustment {date}",
