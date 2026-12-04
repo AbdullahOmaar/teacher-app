@@ -7,6 +7,7 @@ import type { MisterData } from '../mister/data.ts';
 import type { MisterWrites } from '../mister/writes.ts';
 import { btn, type BotReply } from '../core/interactive.ts';
 import { presentationForCount } from '../core/engine.ts';
+import { SessionStore } from '../core/session-store.ts';
 import type { TeacherDirectory } from './identity.ts';
 import type { WaIncoming } from './adapter.ts';
 
@@ -54,7 +55,7 @@ export class WhatsAppMisterBot {
   private guide: MisterGuide;
   private audience: AudienceGuide;
   private identity: RoleIdentity;
-  private sessions = new Map<string, WaSession>();
+  private sessions = new SessionStore<WaSession>();
 
   constructor(deps: WhatsAppBotDeps) {
     this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true });
@@ -66,6 +67,16 @@ export class WhatsAppMisterBot {
     let s = this.sessions.get(phone);
     if (!s) { s = { attempts: 0 }; this.sessions.set(phone, s); }
     return s;
+  }
+
+  /** Snapshot every session (JSON) — persist it to resume after a restart. */
+  exportSessions(): string {
+    return this.sessions.snapshot();
+  }
+
+  /** Restore sessions from a snapshot taken by exportSessions. */
+  importSessions(json: string): number {
+    return this.sessions.restore(json);
   }
 
   async handle(msg: WaIncoming): Promise<BotReply> {
