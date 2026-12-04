@@ -1321,6 +1321,108 @@ function includesAnyArabic(norm: string, keywords: string[]): boolean {
   return keywords.some((k) => norm.includes(k))
 }
 
+// ============================================================================
+// طبقة النقحرة (فرانكو/Arabizi → عربي) — جولة بوس الداخلية 2026-12-04
+// ----------------------------------------------------------------------------
+// فجوة موثقة من الجولة التالتة: الأسئلة المكتوبة بحروف لاتينية («meen
+// gheeb kteer?») كانت تسقط كلها للرد المصمم لأن محرك التصنيف عربي
+// الحروف. الطبقة دي طبقة تطبيع قبل التصنيف فقط: كلمات فرانكو الشائعة
+// من قاموس صريح أولًا، وباقي الرموز اللاتينية بقواعد نقحرة مصرية
+// (أزواج حرفية ثم أرقام-حروف ثم حروف مفردة)، والمطابقة الضبابية
+// القائمة تمتص بقايا التقريب. الرموز العربية والأرقام الصرفة تمر
+// كما هي — فلا أثر على أي صياغة عربية قائمة.
+// ============================================================================
+const FRANCO_WORDS: Record<string, string> = {
+  meen: 'مين', min: 'مين', elly: 'اللي', eli: 'اللي', ele: 'اللي',
+  lessa: 'لسه', lesa: 'لسه', enaharda: 'النهارده', elnaharda: 'النهارده',
+  ennaharda: 'النهارده', hesa: 'حصه', hessa: 'حصه', hesas: 'حصص',
+  hessas: 'حصص', hasalt: 'حصلت', hasalna: 'حصلنا', hasaltu: 'حصلت',
+  gamalt: 'جمعت', gama3t: 'جمعت', gama3na: 'جمعنا', lamet: 'لميت',
+  feloos: 'فلوس', floos: 'فلوس', felos: 'فلوس', erad: 'ايراد',
+  wageb: 'واجب', elwageb: 'الواجب', wageeb: 'واجب',
+  sallem: 'سلم', salem: 'سلم', yisallem: 'يسلم',
+  mota2akher: 'متاخر', mot2akher: 'متاخر', motaakher: 'متاخر',
+  '3andi': 'عندي', '3andy': 'عندي', '3andena': 'عندنا',
+  ghaibeen: 'غايبين', ghaybeen: 'غايبين', ghaib: 'غايب', ghaieb: 'غايب',
+  dafa3: 'دفع', dafa3t: 'دفعت', daf3: 'دفع', madfa3sh: 'مدفعش',
+  dafa3etsh: 'دفعتش', dafa3et: 'دفعت', madfa3etsh: 'مدفعتش',
+  dafa3o: 'دفعو', madfa3osh: 'مدفعوش', gheebt: 'غيبت',
+  ma: 'ما', da: 'دا', de: 'دي', eh: 'ايه', kam: 'كام', kteer: 'كتير',
+  kter: 'كتير', aktar: 'اكتر', aktr: 'اكتر', marat: 'مرات', marra: 'مره',
+  elshahr: 'الشهر', elshaher: 'الشهر', shahr: 'شهر', bokra: 'بكره',
+  embare7: 'امبارح', emabare7: 'امبارح', imbarah: 'امبارح',
+  sallemo: 'سلمو', salemo: 'سلمو', masallemsh: 'مسلمش',
+  ma7adesh: 'محدش', ay: 'اي', hwa: 'هو', heya: 'هي', men: 'من',
+  taqs: 'طقس', eltaqs: 'الطقس',
+  '7asalt': 'حصلت', '7asalna': 'حصلنا', '7asaltu': 'حصلت',
+}
+
+const FRANCO_DIGRAPHS: [string, string][] = [
+  ['sh', 'ش'], ['kh', 'خ'], ['gh', 'غ'], ['th', 'ث'], ['dh', 'ذ'],
+  ['ch', 'تش'], ['ph', 'ف'], ['aa', 'ا'], ['ee', 'ي'], ['oo', 'و'],
+  ['ou', 'و'], ['ie', 'ي'], ['ei', 'ي'],
+]
+
+const FRANCO_DIGITS: Record<string, string> = {
+  '2': 'ء', '3': 'ع', '5': 'خ', '6': 'ط', '7': 'ح', '9': 'ص',
+}
+
+const FRANCO_LETTERS: Record<string, string> = {
+  a: 'ا', b: 'ب', c: 'ك', d: 'د', e: 'ا', f: 'ف', g: 'ج', h: 'ه',
+  i: 'ي', j: 'ج', k: 'ك', l: 'ل', m: 'م', n: 'ن', o: 'و', p: 'ب',
+  q: 'ق', r: 'ر', s: 'س', t: 'ت', u: 'و', v: 'ف', w: 'و', x: 'كس',
+  y: 'ي', z: 'ز',
+}
+
+function transliterateFrancoToken(token: string): string {
+  const lower = token.toLowerCase()
+  const known = FRANCO_WORDS[lower]
+  if (known) return known
+  // رقم صرف (عدد فعلي في السؤال) يبقى كما هو — طبقة الأعداد تقرأه.
+  if (/^\d+$/.test(lower)) return lower
+  let s = lower.replace(/['’]/g, '')
+  for (const [from, to] of FRANCO_DIGRAPHS) s = s.split(from).join(to)
+  let out = ''
+  for (const ch of s) {
+    if (ch >= '؀' && ch <= 'ۿ') {
+      out += ch // حرف عربي ناتج من زوج حرفي
+    } else if (FRANCO_DIGITS[ch]) {
+      out += FRANCO_DIGITS[ch]
+    } else if (FRANCO_LETTERS[ch]) {
+      out += FRANCO_LETTERS[ch]
+    } else if (/\d/.test(ch)) {
+      out += ch
+    }
+  }
+  return out
+}
+
+/**
+ * نقحرة نص كامل: كل رمز لاتيني/مختلط يتحوّل لعربي، وباقي النص
+ * (عربي/مسافات/ترقيم) يمر كما هو. تُستدعى قبل normalizeArabicText.
+ */
+export function transliterateFrancoText(input: string): string {
+  if (!/[A-Za-z]/.test(input)) return input
+  // بوابة إشارة: الطبقة لا تعمل على أي نص لاتيني عشوائي (إنجليزية
+  // حقيقية/هراء) — لازم إشارة فرانكو واحدة على الأقل: كلمة من
+  // القاموس، أو رمز مختلط رقم-حرف (dafa3/7asalt)، أو زوج حرفي
+  // فرانكو (sh/kh/gh/th). بلا إشارة يمر النص كما هو.
+  const tokens = input.match(/[A-Za-z0-9][A-Za-z0-9'’]*/g) ?? []
+  const hasSignal = tokens.some((tok) => {
+    const lower = tok.toLowerCase()
+    return (
+      lower in FRANCO_WORDS ||
+      (/\d/.test(lower) && /[a-z]/.test(lower)) ||
+      /(sh|kh|gh|th)/.test(lower)
+    )
+  })
+  if (!hasSignal) return input
+  return input.replace(
+    /[A-Za-z0-9][A-Za-z0-9'’]*/g,
+    (tok) => transliterateFrancoToken(tok),
+  )
+}
+
 /**
  * نص القدرات المصمم (تصحيح المالك 2026-12-03): سطر عنوان واحد قصير —
  * القدرات نفسها أزرار في شبكة الخيارات (deterministicCapabilityOptions)
@@ -3011,9 +3113,15 @@ export class DeterministicPlanner implements AssistantPlanner {
     this.activeTeacherId = input.teacherId
     const raw = input.message.trim()
     // ١) الصيغ الحرفية المنمّطة أولاً — نفس نحو المخطط الاختباري حرفياً
+    // (على النص الأصلي: مفردات الأوامر الصارمة فيها لاتيني مقصود
+    // زي «unpaid»، فالنقحرة تيجي بعدها لا قبلها).
     if (STRICT_COMMAND_PATTERN.test(raw)) return planStrictAssistantCommand(raw)
 
-    const norm = normalizeArabicText(raw)
+    // طبقة النقحرة: الفرانكو يُترجم لعربي قبل تصنيف النوايا، والنص
+    // العربي يمر بلا تغيير (لا لاتيني فيه) — فالمسار العربي القائم
+    // لا يتأثر إطلاقًا.
+    const sourceText = transliterateFrancoText(raw)
+    const norm = normalizeArabicText(sourceText)
     if (!norm) {
       return {
         type: 'answer',
@@ -3037,7 +3145,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     // التسليم فيكمل لمحرك التصنيف ولا يُختطف هنا.
     if (
       norm.includes('واجب') &&
-      !looksLikeQuestion(raw, norm) &&
+      !looksLikeQuestion(sourceText, norm) &&
       includesAnyArabic(norm, ['علم', 'سلم الواجب'])
     ) {
       return {
@@ -3076,7 +3184,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     // حلّ الكيانات وآلة التأكيد)؛ تعادل القمة = توضيح ببدائل مرتّبة
     // بالثقة (أو إجراء مجمّع إن تعادلت إجراءات فقط)؛ دون العتبة =
     // لا توجيه.
-    const routed = await this.routeByIntent(norm, raw, loadGroupsOnce, now())
+    const routed = await this.routeByIntent(norm, sourceText, loadGroupsOnce, now())
     if (routed) return routed
 
     // ٣) إحالة مجموعة (الجيل التالي): «ومجموعة الاثنين؟» / «والتانية؟»
@@ -3089,7 +3197,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     // ٤) متابعة سياقية: رسالة مجتزأة قصيرة (شهر وحده، اسم مجموعة
     // وحده) بعد طلب سابق — تُستكمل من طلب مستخدم سابق وتُصنَّف من
     // جديد، فلا تسقط المتابعات المشروعة للرد العام.
-    const augmented = augmentWithHistory(raw, input.history)
+    const augmented = augmentWithHistory(sourceText, input.history)
     if (augmented) {
       const step = await this.routeByIntent(
         normalizeArabicText(augmented),

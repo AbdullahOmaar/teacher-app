@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { displayErrorMessage } from '../../../lib/supabaseErrors'
 import { Link } from 'react-router-dom'
 import { ArrowLeftRight, CalendarDays, CalendarPlus, CalendarX2, ChevronDown, RotateCcw, Undo2 } from 'lucide-react'
 import { Card } from '../../../components/ui/Card'
@@ -104,7 +105,7 @@ export function SessionPickerCard({
       ) : error ? (
         <div className="mt-2">
           <p className="text-bad-text text-[13.5px] mb-0">
-            {error instanceof Error ? error.message : t('common.unknownError')}
+            {displayErrorMessage(error, t('common.unknownError'))}
           </p>
           {/* حالة الخطأ كانت طريقاً مسدوداً (MR-D57): فشل عابر في سلسلة
               (مجموعات ← توليد ← حصص اليوم) يترك المنتقي بلا مخرج غير

@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -347,7 +348,7 @@ export function HomeworkPage() {
   if (groupsQ.error)
     return (
       <ErrorState
-        message={groupsQ.error instanceof Error ? groupsQ.error.message : t('common.unknownError')}
+        message={displayErrorMessage(groupsQ.error, t('common.unknownError'))}
         onRetry={() => void invalidatePrefixes(qc, [SG])}
       />
     )

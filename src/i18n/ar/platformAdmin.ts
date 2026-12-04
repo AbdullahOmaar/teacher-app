@@ -460,6 +460,7 @@ export const platformAdmin = {
   planProTrial: 'تجربة برو — ٣٠ يوم',
   activationPlanLabel: 'باقة التفعيل',
   registerTeacher: 'تسجيل مدرس',
+  registerTeacherTitle: 'حساب مدرس جديد',
   registerNameLabel: 'اسم المدرس',
   registerEmailLabel: 'الإيميل (بيانات الدخول)',
   registerPhoneLabel: 'الموبايل (اختياري)',

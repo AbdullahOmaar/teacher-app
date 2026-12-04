@@ -45,3 +45,40 @@ export function friendlyDbError(error: unknown, fallback: string, fkMessage?: st
 export function errText(e: unknown): string {
   return e instanceof Error ? e.message : t('common.unexpectedError')
 }
+
+// أنماط رسائل خام لا تصل للمستخدم أبدًا: أخطاء متصفح/شبكة، وأكواد
+// منصة تقنية، ورسائل قيود قاعدة — كلها تُستبدل بالرسالة المصممة.
+const RAW_ERROR_PATTERNS: RegExp[] = [
+  /failed to fetch/i,
+  /networkerror/i,
+  /load failed/i,
+  /fetch failed/i,
+  /user aborted/i,
+  /signal is aborted/i,
+  /timeout of \d+\s*ms exceeded/i,
+  /PGRST\d+/i,
+  /\bJWT\b/i,
+  /unexpected token/i,
+  /JSON\.parse/i,
+  /permission denied for/i,
+  /violates .* constraint/i,
+  /duplicate key/i,
+  /null value in column/i,
+  /does not exist/i,
+  /invalid input syntax/i,
+]
+
+/**
+ * رسالة خطأ آمنة للعرض في حالات فشل القراءة وقراءة الملفات
+ * (جولة بوس الداخلية 2026-12-04 — BR2-D02/BR-D07): الرسائل المصممة
+ * القادمة من طبقات الترجمة/التصنيف (friendlyDbError وأخواتها) تمر
+ * كما هي، وأي رسالة خام بأنماط RAW_ERROR_PATTERNS تُستبدل بالرسالة
+ * الاحتياطية المصممة — قاعدة «لا خطأ خام أبدًا».
+ */
+export function displayErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof Error)) return fallback
+  const message = error.message
+  if (!message) return fallback
+  if (RAW_ERROR_PATTERNS.some((p) => p.test(message))) return fallback
+  return message
+}
