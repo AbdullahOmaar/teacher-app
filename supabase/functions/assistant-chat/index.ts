@@ -260,7 +260,14 @@ function makeDeps(req: Request): AssistantDeps {
         p_request: request,
         p_result: result,
       })
-      if (error || typeof data !== 'string') return null
+      if (error || typeof data !== 'string') {
+        // MR-D131/D132: الخطأ الحقيقي يُسجَّل قبل البلع — البلع الصامت أخفى
+        // حاجب بوابة التفعيل (0091) حتى صار المساعد واقعاً بلا أثر.
+        console.error(
+          `assistant_begin_read failed: teacher=${teacherId} tool=${tool} error=${error?.message ?? 'no run id returned'}`,
+        )
+        return null
+      }
       return data
     },
     createProposal: async (teacherId, tool, request, payload, payloadHash) => {
@@ -271,7 +278,13 @@ function makeDeps(req: Request): AssistantDeps {
         p_payload: payload,
         p_payload_hash: payloadHash,
       })
-      if (error || typeof data !== 'object' || data === null) return null
+      if (error || typeof data !== 'object' || data === null) {
+        // MR-D131/D132: نفس قاعدة beginRead — الخطأ الحقيقي يُسجَّل قبل البلع.
+        console.error(
+          `assistant_create_proposal failed: teacher=${teacherId} tool=${tool} error=${error?.message ?? 'no proposal row returned'}`,
+        )
+        return null
+      }
       const row = data as Record<string, unknown>
       if (typeof row.id !== 'string' || typeof row.payload_hash !== 'string') return null
       return {
