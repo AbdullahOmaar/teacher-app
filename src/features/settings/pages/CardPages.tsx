@@ -10,6 +10,7 @@ import {
   MonitorSmartphone,
   NotebookPen,
   Printer,
+  SlidersHorizontal,
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
@@ -24,6 +25,7 @@ import { t } from '../../../i18n'
 import { SettingsSubPage } from '../SettingsSubPage'
 import { AssistantKeyCard } from '../AssistantKeyCard'
 import { DeleteAccountCard } from '../DeleteAccountCard'
+import { DeleteAccountEntry } from '../DeleteAccountEntry'
 import { ErrorLogCard } from '../ErrorLogCard'
 import { InstallAppCard } from '../InstallAppCard'
 import { MascotSettingsCard } from '../MascotSettingsCard'
@@ -163,6 +165,23 @@ export function AboutPage() {
         <span className="text-muted text-[13.5px]">{versionStampLine()}</span>
       </div>
     </SettingsSubPage>
+  )
+}
+
+/**
+ * شاشة «إعدادات متقدمة» (طلب مالك 2026-12-04): شاشة فرعية هادية من
+ * الصفحة الشخصية — جوّاها «منطقة الخطر» وبس اللي فيها مدخل حذف
+ * الحساب، فالفعل المدمّر ما يظهرش مكشوف في أي صفحة رئيسية.
+ * صفحة الحذف وتدفقها وتأكيداتها زي ما هي حرفياً.
+ */
+export function AdvancedPage() {
+  return (
+    <CardPage title={t('settings.advancedTitle')} icon={SlidersHorizontal} ownerOnly>
+      <div className="border-t border-border pt-5">
+        <h2 className="type-section mt-0 mb-3 text-bad-text">{t('settings.dangerZoneTitle')}</h2>
+        <DeleteAccountEntry />
+      </div>
+    </CardPage>
   )
 }
 

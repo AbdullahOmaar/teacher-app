@@ -335,6 +335,8 @@ export const settings = {
   removeFromTeam: "Remove from team",
   signingOut: "Signing out…",
   signOut: "Sign out",
+  advancedTitle: "Advanced settings",
+  dangerZoneTitle: "Danger zone",
   deleteAccountTitle: "Delete account",
   deleteAccountBody: "Deleting your account stops your login and all your centres immediately and hides all your data — students, groups, invoices, payments, attendance and settings. The data itself is kept for 30 days (a grace period for reversal via platform admin) then deleted permanently.",
   deleteAccountBackupHint: "Before deleting: download a full backup from the backup page.",
