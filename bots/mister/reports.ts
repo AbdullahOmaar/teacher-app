@@ -14,12 +14,14 @@ import type { MisterData, Group } from './data.ts';
  * zero — it never invents rows.
  */
 
-export type CollectionRange = 'today' | 'week' | 'month' | 'last_month' | 'all';
+export type CollectionRange = 'today' | 'yesterday' | 'week' | 'last_week' | 'month' | 'last_month' | 'all';
 export type HomeworkRange = 'week' | 'next_week' | 'all';
 
 export const COLLECTION_RANGE_LABELS: Record<CollectionRange, string> = {
   today: 'النهارده',
+  yesterday: 'امبارح',
   week: 'الأسبوع ده',
+  last_week: 'الأسبوع اللي فات',
   month: 'الشهر ده',
   last_month: 'الشهر اللي فات',
   all: 'الكل من الأول',
@@ -64,11 +66,14 @@ export interface CollectionTotals {
 /** Collection totals over a range: paid sums of the invoices in range. */
 export function collectionTotals(data: MisterData, today: string, range: CollectionRange): CollectionTotals {
   const week = weekWindow(today);
+  const lastWeek = { start: addDays(week.start, -7), end: addDays(week.end, -7) };
   const month = today.slice(0, 7);
   const rows = data.invoices().filter((i) => {
     switch (range) {
       case 'today': return i.due === today;
+      case 'yesterday': return i.due === addDays(today, -1);
       case 'week': return i.due >= week.start && i.due <= week.end;
+      case 'last_week': return i.due >= lastWeek.start && i.due <= lastWeek.end;
       case 'month': return i.month === month;
       case 'last_month': return i.month === monthShift(today, -1);
       case 'all': return true;
