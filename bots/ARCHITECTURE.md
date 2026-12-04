@@ -31,6 +31,22 @@ matched, one context group missed) forces clarification unless the winner
 is near-certain. Adding a capability = a registry entry + a handler +
 battery cases (tools/phrasing-battery.mjs) + tests.
 
+## Round 2 modules
+
+- `mister/reports.ts` — deeper reports (group comparison, ranged
+  collection, weekly homework) computed once and shared by the text brain
+  and the button flows, so numbers can never diverge between channels.
+- `mister/notify.ts` — proactive digests (repeated absence, late dues,
+  daily close, guardian child-absence) with channel discipline built in:
+  Telegram free-form; WhatsApp free-form only inside the 24h service
+  window, pre-approved templates outside it; a dedupe send log makes
+  runs idempotent.
+- `core/session-store.ts` — snapshot/restore for channel sessions
+  (identity + role + plain-JSON flow state), so a restart resumes
+  mid-flow conversations instead of dropping them. The guide also
+  expires idle flows (sliding TTL) and offers back navigation at every
+  step after the first.
+
 ## To reach production (needs owner decisions)
 - WhatsApp: Meta WhatsApp Business Cloud API (needs a business number, Meta app review, possible per-conversation cost) or an existing gateway. Adapter = one webhook that calls bot.reply.
 - Store: implement StoreData against the real store's orders API; add customer identity (phone) so people only see their own orders.
