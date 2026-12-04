@@ -193,8 +193,8 @@ test('whatsapp multi-role: guardian pick scopes to his child only; switch then t
   assert.equal(asTeacher.intent, 'role_selected');
   assert.ok(findButton(asTeacher, 'flow:add_student'));
   await bot.handle({ from: MULTI_WA, callbackData: 'flow:add_student' });
-  await bot.handle({ from: MULTI_WA, text: 'طالب الأدوار' });
   await bot.handle({ from: MULTI_WA, callbackData: 'pick:group:g1' });
+  await bot.handle({ from: MULTI_WA, text: 'طالب الأدوار' });
   await bot.handle({ from: MULTI_WA, callbackData: 'pick:skip_phone' });
   const before = data.students().length;
   const done = await bot.handle({ from: MULTI_WA, callbackData: 'cfm:yes' });

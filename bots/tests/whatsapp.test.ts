@@ -98,8 +98,8 @@ test('verified teacher adds a student end-to-end over WhatsApp taps', async () =
   const { bot, data } = build();
   await bot.handle({ from: TEACHER_WA, text: 'ابدأ' });
   await bot.handle({ from: TEACHER_WA, callbackData: 'flow:add_student' });
-  await bot.handle({ from: TEACHER_WA, text: 'طالب واتساب' });
   await bot.handle({ from: TEACHER_WA, callbackData: 'pick:group:g3' });
+  await bot.handle({ from: TEACHER_WA, text: 'طالب واتساب' });
   await bot.handle({ from: TEACHER_WA, callbackData: 'pick:skip_phone' });
   const before = data.students().length;
   const done: BotReply = await bot.handle({ from: TEACHER_WA, callbackData: 'cfm:yes' });
@@ -113,12 +113,14 @@ test('verified teacher adds a group end-to-end over WhatsApp taps', async () => 
   await bot.handle({ from: TEACHER_WA, text: 'ابدأ' });
   await bot.handle({ from: TEACHER_WA, callbackData: 'flow:add_group' });
   await bot.handle({ from: TEACHER_WA, text: 'مجموعة واتساب' });
+  await bot.handle({ from: TEACHER_WA, callbackData: 'pick:billing:per_session' });
+  await bot.handle({ from: TEACHER_WA, callbackData: 'pick:price:60' });
   await bot.handle({ from: TEACHER_WA, callbackData: 'pick:day:1' });
   await bot.handle({ from: TEACHER_WA, callbackData: 'pick:time:3' });
   await bot.handle({ from: TEACHER_WA, callbackData: 'pick:cap:15' });
   const done: BotReply = await bot.handle({ from: TEACHER_WA, callbackData: 'cfm:yes' });
   assert.equal(done.intent, 'flow_done');
-  assert.ok(data.groups().some((x) => x.name === 'مجموعة واتساب' && x.day === 1 && x.capacity === 15));
+  assert.ok(data.groups().some((x) => x.name === 'مجموعة واتساب' && x.day === 1 && x.capacity === 15 && x.billing === 'per_session' && x.price === 60));
 });
 
 test('adapter renders replies: text / button message (<=3) / list message (>3), token redacted from errors', async () => {
