@@ -1444,25 +1444,59 @@ export function transliterateFrancoText(input: string): string {
  * لا فقرات نصية، ولا صياغة عجز/عدم فهم في أي رد.
  */
 export function deterministicCapabilitiesText(): string {
-  return 'اختار إجراء من الأزرار دي أو اكتب طلبه زي أمثلتها — القراءات بتظهر فوراً، وأي تعديل بيظهر لك بطاقة تأكيد قبل التنفيذ.'
+  return 'اختار إجراء من الأزرار دي أو اكتب طلبك زي أمثلتها — القراءات بتظهر فورًا، وأي تعديل بيظهر لك بطاقة تأكيد قبل التنفيذ.'
+}
+
+/**
+ * ترتيب أولوية الاقتراحات (جولة التطوير السادسة — تنظيم الاقتراحات):
+ * مصدر واحد لترتيب أي قائمة خيارات يعرضها المساعد — الأكثر احتمالاً
+ * واحتياجاً يومياً أولاً (ملخص اليوم والقراءات المالية/الحضور، ثم
+ * الواجب والحصص والتقارير، ثم البحث والتنبيهات، وأخيراً الكتابات).
+ * تستخدمه شبكة القدرات وخيارات توضيح التعادل معاً فلا يختلف ترتيب
+ * النية الواحدة بين سطحين.
+ */
+export const SUGGESTION_PRIORITY: Record<string, number> = {
+  daily_brief: 0,
+  unpaid_students: 1,
+  absence_summary: 2,
+  collection_summary: 3,
+  homework_summary: 4,
+  sessions_overview: 5,
+  group_report: 6,
+  compare_groups: 7,
+  entity_search: 8,
+  alert_status: 9,
+  add_student: 10,
+  generate_sessions: 11,
+  set_homework: 12,
+  create_alert_rule: 13,
+  create_reminder: 14,
+  help: 15,
+}
+
+/** رتبة خيار في ترتيب الأولوية — المجهول آخر النشط دائماً */
+export function suggestionRank(id: string): number {
+  return SUGGESTION_PRIORITY[id] ?? 90
 }
 
 /**
  * شبكة قدرات المساعد: كل نية حقيقية في المخطط زر نشط بصياغتها المثال
- * (من سجل نيّات التشابه نفسه فلا تنحرف عنه)، والقدرات المخططة غير
- * المبنية بعد أزرار معطّلة بشارة «قريبًا» — عرض مصمم صادق بدل أي
- * جملة «مقدرش» (قاعدة المالك: الفيتشر النايم حالة مصممة لا خطأ).
+ * (من سجل نيّات التشابه نفسه فلا تنحرف عنه) مرتّبة بترتيب الأولوية
+ * (SUGGESTION_PRIORITY) لا بترتيب إعلان السجل، والقدرات المخططة غير
+ * المبنية بعد أزرار معطّلة بشارة «قريبًا» في الآخر دائماً — عرض مصمم
+ * صادق بدل أي جملة «مقدرش» (قاعدة المالك: الفيتشر النايم حالة
+ * مصممة لا خطأ).
  */
 export function deterministicCapabilityOptions(): AssistantReplyOption[] {
   const active: AssistantReplyOption[] = INTENT_REGISTRY.filter(
     (s) => s.intent !== 'help',
   ).map((s) => ({ id: s.intent, label: s.label, message: s.example }))
-  return [
+  const all: AssistantReplyOption[] = [
     ...active,
     { id: 'set_homework', label: 'تعليم الواجب', message: 'علّم الواجب' },
     // قدرات نمطية (تُبنى من بنية الجملة لا من سجل النوايا): قاعدة
-    // تنبيه شرطية وتذكير متابعة — أزرار نشطة بصياغتيهما المثال.
-    { id: 'create_alert_rule', label: 'تنبيه غياب شرطي', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
+    // تنبيه غياب متكرر وتذكير متابعة — أزرار نشطة بصياغتيهما المثال.
+    { id: 'create_alert_rule', label: 'تنبيه غياب متكرر', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
     { id: 'create_reminder', label: 'تذكير متابعة', message: 'ذكّرني أتابع المتأخرين بكرة' },
     // قدرات مخططة غير مبنية (تعليم الواجب بصياغة حرة — وثيقة
     // DETERMINISTIC-ASSISTANT §9: تحتاج حلّ كيانات من سياق المحادثة)
@@ -1473,6 +1507,17 @@ export function deterministicCapabilityOptions(): AssistantReplyOption[] {
     // مشاركة على بطاقة كل نتيجة — جولة التطوير الثانية) فلا زر شبكة
     // لها هنا: هي سلوك على النتيجة نفسها لا رسالة تُرسل.
   ]
+  return all
+    .map((o, i) => ({ o, i }))
+    .sort((a, b) => {
+      const da = a.o.disabled ? 1 : 0
+      const db = b.o.disabled ? 1 : 0
+      if (da !== db) return da - db
+      const ra = suggestionRank(a.o.id)
+      const rb = suggestionRank(b.o.id)
+      return ra !== rb ? ra - rb : a.i - b.i
+    })
+    .map(({ o }) => o)
 }
 
 /** رد الإدخال غير المفهوم: سطر قصير يعرض الإجراء + شبكة القدرات أزراراً */
@@ -1853,7 +1898,7 @@ function groupClarificationText(
     return 'الاسم ده بيطابق أكتر من مجموعة — اختار واحدة من الأزرار دي:'
   }
   if (groups.length === 0) {
-    return 'مش لاقي مجموعات مسجلة للسنتر ده أقدر أشتغل عليها — راجع صفحة المجموعات الأول.'
+    return 'مفيش مجموعات مسجلة للسنتر ده لسه — سجّل مجموعة من صفحة المجموعات الأول.'
   }
   return 'محتاج اسم المجموعة في الأمر — اختار واحدة من الأزرار دي:'
 }
@@ -2451,7 +2496,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       ]),
     ],
     boosters: [cue('فلوس'), cue('عليه'), cue('لسه')],
-    label: 'المتأخرات والمستحقات',
+    label: 'المتأخرات',
     example: 'مين عليه متأخرات؟',
   },
   {
@@ -2483,7 +2528,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     // سؤال غياب واضح لا تخطفه قراءة الحصص لمجرد ذكر «حصص» فيه
     suppresses: ['sessions_overview'],
     label: 'الغياب',
-    example: 'مين غاب أكتر من ٣ مرات؟',
+    example: 'مين غاب أكتر من 3 مرات؟',
   },
   {
     intent: 'collection_summary',
@@ -2544,7 +2589,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     ]),
     boosters: [],
     entityBoosts: { group: 0.2, month: 0.15 },
-    label: 'حصص/مواعيد مجموعة',
+    label: 'حصص مجموعة',
     example: 'حصص مجموعة السبت الشهر ده',
   },
   {
@@ -2621,7 +2666,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       ]),
     ],
     boosters: [cue('طالب'), cue('مجموعه')],
-    label: 'بحث عن طالب/مجموعة',
+    label: 'بحث بالاسم',
     example: 'دوّر على كريم سامي',
   },
   {
@@ -3205,14 +3250,28 @@ function similarityTieText(_tied: { intent: SimilarityIntent }[]): string {
   return 'الصياغة دي قريبة من أكتر من أمر — اختار قصدك من الأزرار دي:'
 }
 
-/** أزرار توضيح التعادل: زر لكل نية متعادلة — اسمه اسمها ورسالته مثالها */
+/** أقصى خيارات في توضيح تعادل واحد — فوقها تُعرض الأقوى فقط */
+export const TIE_OPTIONS_MAX = 3
+
+/**
+ * أزرار توضيح التعادل: زر لكل نية متعادلة — اسمه اسمها ورسالته
+ * مثالها — مرتّبة بالأقوى درجةً ثم بترتيب أولوية الاقتراحات عند
+ * تساوي الدرجات، وبحدّ أقصى TIE_OPTIONS_MAX فلا تتحول التوضيحات
+ * إلى قائمة طويلة (جولة التطوير السادسة).
+ */
 function similarityTieOptions(
-  tied: { intent: SimilarityIntent }[],
+  tied: { intent: SimilarityIntent; score?: number }[],
 ): AssistantReplyOption[] {
-  return tied.map((t) => {
-    const spec = INTENT_REGISTRY.find((s) => s.intent === t.intent)
-    return { id: t.intent, label: spec?.label ?? t.intent, message: spec?.example ?? '' }
-  })
+  return [...tied]
+    .sort((a, b) => {
+      const ds = (b.score ?? 0) - (a.score ?? 0)
+      return ds !== 0 ? ds : suggestionRank(a.intent) - suggestionRank(b.intent)
+    })
+    .slice(0, TIE_OPTIONS_MAX)
+    .map((t) => {
+      const spec = INTENT_REGISTRY.find((s) => s.intent === t.intent)
+      return { id: t.intent, label: spec?.label ?? t.intent, message: spec?.example ?? '' }
+    })
 }
 
 const STRICT_COMMAND_PATTERN =
@@ -3302,7 +3361,7 @@ export class DeterministicPlanner implements AssistantPlanner {
         type: 'answer',
         text: setHomeworkGuidanceText(),
         options: [
-          { id: 'homework_summary', label: 'ملخص واجب مجموعة', message: 'واجب مجموعة' },
+          { id: 'homework_summary', label: 'واجب مجموعة', message: 'واجب مجموعة' },
         ],
       }
     }
@@ -3804,7 +3863,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     return {
       type: 'answer',
       text: [
-        `ملخص طلباتك في المحادثة دي (${userTurns.length} طلب):`,
+        `ملخص طلباتك في المحادثة دي (${countWordAr(userTurns.length, 'طلب', 'طلبين', 'طلبات', 'طلب')}):`,
         ...lines,
         'اطلب أي حاجة جديدة وأنا أكمّل من هنا.',
       ].join('\n'),
@@ -3888,7 +3947,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (n === null || n < 1 || n > 50) {
       return {
         type: 'answer',
-        text: 'أبلّغك لما غياب طالب يعدّي كام مرة؟ اختار الحدّ من الأزرار دي:',
+        text: 'أبلّغك لما طالب يغيب أكتر من كام مرة؟ اختار الحدّ من الأزرار دي:',
         options: [
           { id: 'alert_min_2', label: 'أكتر من مرتين', message: 'لو غاب طالب أكتر من مرتين بلّغني' },
           { id: 'alert_min_3', label: 'أكتر من 3 مرات', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
@@ -4049,7 +4108,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       } else {
         skipped.push({
           tool: t.intent,
-          reason: SKIP_REASONS[t.intent] ?? 'بيانات الخطوة ناقصة — اطلبها لوحدها وهتتسأل عن الناقص',
+          reason: SKIP_REASONS[t.intent] ?? 'بيانات الخطوة ناقصة — اطلبها لوحدها وهنسألك عن الناقص',
         })
       }
     }
@@ -4421,6 +4480,68 @@ function answerMoney(n: number): string {
   return `${n.toLocaleString('en-US')} ج`
 }
 
+/** أسماء الشهور العربية لعرض مفاتيح الشهور/التواريخ في الردود */
+const AR_MONTH_LABELS = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+]
+
+/**
+ * مفتاح شهر «2026-11» ← «نوفمبر 2026» (جولة التطوير السادسة: لا
+ * مفاتيح خام في وجه المدرّس). صيغة غير متوقعة ترجع كما هي.
+ */
+export function formatMonthKeyAr(monthKey: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(monthKey)
+  if (!m) return monthKey
+  const month = Number(m[2])
+  if (month < 1 || month > 12) return monthKey
+  return `${AR_MONTH_LABELS[month - 1]} ${m[1]}`
+}
+
+/** تاريخ ISO ‏«2026-11-25» ← «25 نوفمبر 2026» — وغير المتوقع كما هو */
+export function formatDateAr(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate)
+  if (!m) return isoDate
+  const month = Number(m[2])
+  if (month < 1 || month > 12) return isoDate
+  return `${Number(m[3])} ${AR_MONTH_LABELS[month - 1]} ${m[1]}`
+}
+
+/**
+ * عدد + اسم معدود بصياغة عربية سليمة (جولة التطوير السادسة):
+ * ٢ ← المثنى، ٣–١٠ ← جمع القلة، وغيرها (١ و١١+) ← صيغة «الكثير»
+ * (المفرد المنصوب غالباً). الأرقام غربية دائماً — أسلوب موحّد في
+ * كل مخرجات المساعد. مثال: countWordAr(2,'طالب','طالبين','طلاب',
+ * 'طالب') = «2 طالبين»، و(7,...) = «7 طلاب»، و(15,...) = «15 طالب».
+ */
+export function countWordAr(
+  n: number,
+  one: string,
+  two: string,
+  few: string,
+  many: string,
+): string {
+  if (n === 2) return `${n} ${two}`
+  if (n >= 3 && n <= 10) return `${n} ${few}`
+  if (n === 1) return `${n} ${one}`
+  return `${n} ${many}`
+}
+
+/** «N طالب» بصياغاتها — اختصار للاسم الأكثر تكراراً في الردود */
+function studentsWordAr(n: number): string {
+  return countWordAr(n, 'طالب', 'طالبين', 'طلاب', 'طالب')
+}
+
+/** «N مرة» بصياغاتها (مرتين/مرات) */
+function timesWordAr(n: number): string {
+  return countWordAr(n, 'مرة', 'مرتين', 'مرات', 'مرة')
+}
+
+/** «N دفعة» بصياغاتها (دفعتين/دفعات) */
+function paymentsWordAr(n: number): string {
+  return countWordAr(n, 'دفعة', 'دفعتين', 'دفعات', 'دفعة')
+}
+
 /** سطر «…وN كمان» عند تجاوز الأسطر حدّ النص المختصر — أو null */
 function answerRestLine(total: number): string | null {
   const rest = total - READ_ANSWER_MAX_LINES
@@ -4442,7 +4563,7 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     const rest = answerRestLine(rows.length)
     return [
       'المتأخرات الحالية',
-      `الإجمالي: ${answerMoney(answerNum(d.total_balance))} — على ${answerNum(d.count)} طالب`,
+      `الإجمالي: ${answerMoney(answerNum(d.total_balance))} — على ${studentsWordAr(answerNum(d.count))}`,
       ...lines,
       ...(rest ? [rest] : []),
     ].join('\n')
@@ -4452,28 +4573,44 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     if (rows.length === 0) return 'الغياب المتكرر\nمفيش طالب عدّى حد الغياب.'
     const lines = rows
       .slice(0, READ_ANSWER_MAX_LINES)
-      .map((r) => `• ${answerName(r)}: غاب ${answerNum(r.absences)} مرة`)
+      .map((r) => `• ${answerName(r)}: غاب ${timesWordAr(answerNum(r.absences))}`)
     const rest = answerRestLine(rows.length)
     return [
       'الغياب المتكرر',
-      `إجمالي الغياب: ${answerNum(d.total_absences)} مرة`,
+      `إجمالي الغياب: ${timesWordAr(answerNum(d.total_absences))}`,
       ...lines,
       ...(rest ? [rest] : []),
     ].join('\n')
   }
   if (tool === 'collection_summary') {
     const byMethod = answerRecord(d.by_method) ?? {}
-    const entries = Object.entries(byMethod)
+    // ترتيب منظّم (جولة التطوير السادسة): الوسائل المعروفة بقيمتها
+    // تنازلياً — الأكبر أولاً — وأي وسائل غير معروفة تُجمَّع في بند
+    // «أخرى» واحد أخير بدل أسطر مكررة بنفس الاسم.
+    const known: [string, number][] = []
+    let otherTotal = 0
+    let hasOther = false
+    for (const [method, amount] of Object.entries(byMethod)) {
+      if (READ_METHOD_LABELS[method]) known.push([method, answerNum(amount)])
+      else {
+        otherTotal += answerNum(amount)
+        hasOther = true
+      }
+    }
+    known.sort((a, b) => b[1] - a[1])
+    const entries: [string, number][] = hasOther
+      ? [...known, ['__other__', otherTotal]]
+      : known
     const lines = entries
       .slice(0, READ_ANSWER_MAX_LINES)
       .map(
         ([method, amount]) =>
-          `• ${READ_METHOD_LABELS[method] ?? 'أخرى'}: ${answerMoney(answerNum(amount))}`,
+          `• ${method === '__other__' ? 'أخرى' : READ_METHOD_LABELS[method]}: ${answerMoney(amount)}`,
       )
     const rest = answerRestLine(entries.length)
     return [
       'التحصيل في الفترة',
-      `الإجمالي: ${answerMoney(answerNum(d.total))} من ${answerNum(d.count)} دفعة`,
+      `الإجمالي: ${answerMoney(answerNum(d.total))} من ${paymentsWordAr(answerNum(d.count))}`,
       ...lines,
       ...(rest ? [rest] : []),
     ].join('\n')
@@ -4485,8 +4622,8 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     const lines = pending.slice(0, READ_ANSWER_MAX_LINES).map((r) => `• ${answerName(r)}`)
     const rest = answerRestLine(pending.length)
     return [
-      `واجب آخر حصة (${answerStr(session.session_date)})`,
-      `حضر ${answerNum(d.attended)} — سلّم ${answerNum(d.submitted)} — لسه ${answerNum(d.pending)}`,
+      `واجب آخر حصة (${formatDateAr(answerStr(session.session_date))})`,
+      `الحضور: ${answerNum(d.attended)} — سلّم الواجب: ${answerNum(d.submitted)} — لسه ما سلّم: ${answerNum(d.pending)}`,
       ...(pending.length > 0 ? ['لسه ما سلّمش:', ...lines] : []),
       ...(rest ? [rest] : []),
     ].join('\n')
@@ -4498,7 +4635,7 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       .map((r) => `• ${answerStr(r.session_date)} — ${answerStr(r.start_time).slice(0, 5)}`)
     const rest = answerRestLine(rows.length)
     return [
-      `حصص ${answerStr(d.month)}`,
+      `حصص ${formatMonthKeyAr(answerStr(d.month))}`,
       `عدد الحصص: ${answerNum(d.count)}`,
       ...lines,
       ...(rest ? [rest] : []),
@@ -4522,18 +4659,18 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
         .slice(0, 3)
         .map((s) => answerName(s))
         .join('، ')
-      return `تنبيه غياب: ${answerNum(r.triggered_count)} طالب عدّى ${answerNum(r.min_absences)} مرات${names ? ` — ${names}` : ''}`
+      return `تنبيه غياب (${timesWordAr(answerNum(r.min_absences))} فأكثر): ${studentsWordAr(answerNum(r.triggered_count))}${names ? ` — ${names}` : ''}`
     })
     const reminderLines = answerRows(d.reminders)
       .slice(0, READ_ANSWER_MAX_LINES)
       .map((r) => `تذكير: ${answerStr(r.note)}`)
     return [
-      `ملخص اليوم (${answerStr(d.date)})`,
+      `ملخص اليوم (${formatDateAr(answerStr(d.date))})`,
       rows.length > 0 ? `حصص النهاردة: ${answerNum(d.sessions_count)}` : 'مفيش حصص النهاردة.',
       ...lines,
       ...(rest ? [rest] : []),
-      `تحصيل النهاردة: ${answerMoney(answerNum(collection.total))} من ${answerNum(collection.count)} دفعة`,
-      `إجمالي المتأخرات: ${answerMoney(answerNum(unpaid.total_balance))} على ${answerNum(unpaid.count)} طالب`,
+      `تحصيل النهاردة: ${answerMoney(answerNum(collection.total))} من ${paymentsWordAr(answerNum(collection.count))}`,
+      `إجمالي المتأخرات: ${answerMoney(answerNum(unpaid.total_balance))} على ${studentsWordAr(answerNum(unpaid.count))}`,
       ...alertLines,
       ...reminderLines,
     ].join('\n')
@@ -4545,15 +4682,22 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     if (students.length === 0 && groups.length === 0) {
       return `بحث عن «${answerStr(d.query)}»\nمفيش طالب ولا مجموعة بالاسم ده.`
     }
-    const lines = [`نتائج البحث عن «${answerStr(d.query)}»`]
-    for (const s of students) lines.push(`• طالب: ${answerName(s)}`)
+    // سقف الأسطر نفسه كباقي القراءات (جولة التطوير السادسة): نتائج
+    // كتير لا تتحول لجدار نص — أول 5 أسطر + سطر البقية.
+    const detail: string[] = []
+    for (const s of students) detail.push(`• طالب: ${answerName(s)}`)
     for (const g of groups) {
       const sess = sessions.find((x) => answerStr(x.group_id) === answerStr(g.id))
-      lines.push(
-        `• مجموعة: ${answerStr(g.name)}${sess ? ` — أقرب حصة ${answerStr(sess.session_date)} ${answerStr(sess.start_time).slice(0, 5)}` : ''}`,
+      detail.push(
+        `• مجموعة: ${answerStr(g.name)}${sess ? ` — أقرب حصة ${formatDateAr(answerStr(sess.session_date))} ${answerStr(sess.start_time).slice(0, 5)}` : ''}`,
       )
     }
-    return lines.join('\n')
+    const rest = answerRestLine(detail.length)
+    return [
+      `نتائج البحث عن «${answerStr(d.query)}»`,
+      ...detail.slice(0, READ_ANSWER_MAX_LINES),
+      ...(rest ? [rest] : []),
+    ].join('\n')
   }
   if (tool === 'alert_status') {
     if (d.storage_available === false) {
@@ -4569,8 +4713,8 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
         .map((s) => `${answerName(s)} (${answerNum(s.absences)})`)
         .join('، ')
       return answerNum(r.triggered_count) > 0
-        ? `• غياب أكتر من ${answerNum(r.min_absences)} مرات: ${answerNum(r.triggered_count)} طالب دلوقتي — ${names}`
-        : `• غياب أكتر من ${answerNum(r.min_absences)} مرات: مفيش حد عدّاه دلوقتي`
+        ? `• غياب أكتر من ${timesWordAr(answerNum(r.min_absences))}: ${studentsWordAr(answerNum(r.triggered_count))} دلوقتي — ${names}`
+        : `• غياب أكتر من ${timesWordAr(answerNum(r.min_absences))}: مفيش حد عدّاه دلوقتي`
     })
     return ['التنبيهات المحفوظة', ...lines].join('\n')
   }
@@ -4584,13 +4728,13 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       .map((r) => `• ${answerName(r)}: ${answerMoney(answerNum(r.balance))}`)
     const rest = answerRestLine(rows.length)
     return [
-      `تقرير ${answerStr(d.group_name)} — ${answerStr(d.month)}`,
-      `الحصص: ${answerNum(d.sessions_count)} حصة في الشهر`,
+      `تقرير ${answerStr(d.group_name)} — ${formatMonthKeyAr(answerStr(d.month))}`,
+      `الحصص: ${countWordAr(answerNum(d.sessions_count), 'حصة', 'حصتين', 'حصص', 'حصة')} في الشهر`,
       hwSession
-        ? `واجب آخر حصة (${answerStr(hwSession.session_date)}): حضر ${answerNum(homework.attended)} — سلّم ${answerNum(homework.submitted)} — لسه ${answerNum(homework.pending)}`
+        ? `واجب آخر حصة (${formatDateAr(answerStr(hwSession.session_date))}): الحضور: ${answerNum(homework.attended)} — سلّم الواجب: ${answerNum(homework.submitted)} — لسه ما سلّم: ${answerNum(homework.pending)}`
         : 'الواجب: لسه مفيش حصص للمجموعة دي.',
       rows.length > 0
-        ? `متأخرات المجموعة: ${answerMoney(answerNum(unpaid.total_balance))} على ${answerNum(unpaid.count)} طالب`
+        ? `متأخرات المجموعة: ${answerMoney(answerNum(unpaid.total_balance))} على ${studentsWordAr(answerNum(unpaid.count))}`
         : 'متأخرات المجموعة: مفيش متأخرات.',
       ...lines,
       ...(rest ? [rest] : []),
@@ -4616,7 +4760,7 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
         ? `الأعلى في تسليم الواجب: ${ra > rb ? answerStr(a.name) : answerStr(b.name)}`
         : null
     return [
-      `مقارنة المجموعتين — ${answerStr(d.month)}`,
+      `مقارنة المجموعتين — ${formatMonthKeyAr(answerStr(d.month))}`,
       line(a),
       line(b),
       ...(verdict ? [verdict] : []),
@@ -4696,7 +4840,12 @@ export function followUpOptionsFor(tool: string, data?: unknown): AssistantReply
     const spec = INTENT_REGISTRY.find((s) => s.intent === intent)
     if (spec) out.push({ id: intent, label: spec.label, message: spec.example })
   }
-  return out.slice(0, 5)
+  // بلا تكرار (جولة التطوير السادسة): خيار واعٍ بالبيانات وخيار نية
+  // بنفس المعرّف لا يظهران مرتين — الأول (الأكثر صلة) يكسب مكانه.
+  const seen = new Set<string>()
+  return out
+    .filter((o) => (seen.has(o.id) ? false : (seen.add(o.id), true)))
+    .slice(0, 5)
 }
 
 // ----------------------------------------------------------------------------

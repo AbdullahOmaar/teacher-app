@@ -1129,7 +1129,7 @@ console.log('DETERMINISTIC PLANNER — PHASE-2 SIMILARITY (item 6d):')
   check('tied top intents → designed clarification with both as option buttons (no guess, no read)',
     tie.type === 'answer' && tie.text.includes('قريبة من أكتر من أمر')
       && (tie.options ?? []).some((o) => o.id === 'unpaid_students' && o.message === 'مين عليه متأخرات؟')
-      && (tie.options ?? []).some((o) => o.id === 'absence_summary' && o.message === 'مين غاب أكتر من ٣ مرات؟'),
+      && (tie.options ?? []).some((o) => o.id === 'absence_summary' && o.message === 'مين غاب أكتر من 3 مرات؟'),
     JSON.stringify(tie).slice(0, 300))
   const below = await plan('عاوز أطلب أجازة بكرة')
   check('below threshold → the same designed fallback + grid (never fake understanding)',
@@ -1508,7 +1508,7 @@ console.log('REPLY SHORTENING (item 6e):')
   check('answer text: headline + totals + exactly 5 lines + «…و2 كمان»',
     cappedLines.length === 8
       && cappedLines[0] === 'المتأخرات الحالية'
-      && cappedLines[1] === 'الإجمالي: 700 ج — على 7 طالب'
+      && cappedLines[1] === 'الإجمالي: 700 ج — على 7 طلاب'
       && cappedLines.filter((l) => l.startsWith('•')).length === 5
       && cappedLines[7] === '…و2 كمان',
     String(capped))
@@ -1529,7 +1529,7 @@ console.log('REPLY SHORTENING (item 6e):')
   })
   check('answer text: collection methods render with Arabic labels',
     coll !== null && coll.includes('• كاش: 100 ج') && coll.includes('• إنستاباي: 50 ج')
-      && coll.includes('الإجمالي: 150 ج من 2 دفعة'),
+      && coll.includes('الإجمالي: 150 ج من 2 دفعتين'),
     String(coll))
   check('answer text: homework without a session gets its designed text',
     buildReadAnswerText('homework_summary', { group_id: GROUP, session: null, attended: 0, submitted: 0, pending: 0, pending_students: [] })
