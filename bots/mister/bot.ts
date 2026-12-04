@@ -1,6 +1,10 @@
 import { IntentClassifier, countThreshold, type IntentSpec } from '../core/intent.ts';
 import { normalize, tokens, tokenMatches, richTokenSimilarity } from '../core/normalize.ts';
 import type { MisterData, Student, Group } from './data.ts';
+import {
+  collectionText, homeworkRangeText, compareGroupsText,
+  type CollectionRange, type HomeworkRange,
+} from './reports.ts';
 
 const DAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -113,6 +117,15 @@ export const MISTER_INTENT_REGISTRY: IntentSpec[] = [
     name: 'capacity', label: 'الأماكن الفاضية', example: 'فاضل كام مكان؟',
     groups: [{ cues: ['اماكن', 'مكان فاضي', { text: 'فاضي', weight: 0.85 }, { text: 'سعه', weight: 0.9 }, { text: 'فاضل', weight: 0.9 }, { text: 'متاح', weight: 0.8 }, { text: 'امتلا', weight: 0.85 }] }],
   },
+  {
+    // Comparison is a verb-first reading: when «قارن» is present it wins
+    // over the topic readings it mentions (homework, attendance, count),
+    // which are suppressed below — «قارنلي بين تانية وتالتة في الواجبات»
+    // is a comparison ABOUT homework, not a homework summary.
+    name: 'compare_groups', label: 'مقارنة مجموعتين', example: 'قارن بين تالتة ثانوي وتانية ثانوي',
+    groups: [{ cues: ['قارن', { text: 'قارنلي', weight: 0.95 }, { text: 'مقارنه', weight: 0.95 }, { text: 'مقارنة', weight: 0.95 }, { text: 'الفرق بين', weight: 0.95 }, { text: 'قارن بين', weight: 1 }] }],
+    suppresses: ['homework_summary', 'student_attendance', 'count', 'schedule'],
+  },
 ];
 
 /** Canonical example per intent — clarification buttons re-ask with it. */
@@ -193,6 +206,50 @@ export class MisterBot {
       return n.split(' ').some((t) => tokenMatches(t, key)) && /ثانوي|اولي|تانيه|تالته|اولى/.test(n);
     });
   }
+  /**
+   * Up to two groups named in one text, in order of appearance — the
+   * comparison reading («قارن بين تالتة ثانوي وتانية ثانوي»). Matching is
+   * by each group's leading name token, so «أولى» finds أولى ثانوي even
+   * though findGroup's grade-word gate is about the whole text.
+   */
+  private findGroups(text: string): Group[] {
+    const toks = tokens(text);
+    const hits: { g: Group; at: number }[] = [];
+    for (const g of this.data.groups()) {
+      const key = normalize(g.name).split(' ')[0];
+      const at = toks.findIndex((t) => tokenMatches(t, key));
+      if (at >= 0) hits.push({ g, at });
+    }
+    return hits.sort((a, b) => a.at - b.at).map((h) => h.g).slice(0, 2);
+  }
+  /** Comparison text for two group ids — shared with the guide's button flow. */
+  compareText(aId: string, bId: string): string {
+    const a = this.data.groups().find((g) => g.id === aId);
+    const b = this.data.groups().find((g) => g.id === bId);
+    if (!a || !b) return 'المجموعة دي مش موجودة.';
+    return compareGroupsText(this.data, a, b);
+  }
+  /** A comparison verb («قارن»/«مقارنة»/«الفرق بين») present in the text. */
+  private hasCompareCue(text: string): boolean {
+    const toks = tokens(text);
+    if (toks.some((t) => tokenMatches(t, 'قارن') || tokenMatches(t, 'مقارنه') || tokenMatches(t, 'قارنلي'))) return true;
+    return normalize(text).split(' ').some((w, i, arr) => w === 'الفرق' && arr[i + 1] === 'بين');
+  }
+  /** Collection range named in the text, when one is named at all. */
+  private collectionRange(text: string): CollectionRange | undefined {
+    const n = normalize(text);
+    if (/الشهر اللي فات|الشهر الماضي/.test(n)) return 'last_month';
+    if (/الاسبوع/.test(n)) return 'week';
+    if (/النهارده|اليوم/.test(n)) return 'today';
+    return undefined;
+  }
+  /** Homework weekly range named in the text, when one is named at all. */
+  private homeworkRange(text: string): HomeworkRange | undefined {
+    const n = normalize(text);
+    if (/الاسبوع الجاي|الاسبوع القادم/.test(n)) return 'next_week';
+    if (/الاسبوع/.test(n)) return 'week';
+    return undefined;
+  }
   private groupOf(s: Student) { return this.data.groups().find((g) => g.id === s.groupId); }
   private owed(sid: string): number {
     return this.data.invoices().filter((i) => i.studentId === sid).reduce((a, i) => a + Math.max(0, i.amount - i.paid), 0);
@@ -214,6 +271,13 @@ export class MisterBot {
 
     const c = this.classifier.classify(text);
     const found = this.findStudent(text);
+
+    // Comparison disambiguation: a compare verb + two named groups IS a
+    // comparison, even when the topic it mentions (homework…) ties or
+    // out-scores it — per-clause score merging can resurrect the topic
+    // reading that compare_groups declares suppressed.
+    if (this.hasCompareCue(text) && this.findGroups(text).length >= 2 && !(c.kind === 'route' && c.name === 'compare_groups'))
+      return this.answer('compare_groups', text, undefined);
 
     if (found && 'ambiguous' in found)
       return { intent: 'ambiguous', text: 'في أكتر من طالب بالاسم ده: ' + found.ambiguous.map((s) => s.name).join('، ') + '. اكتب الاسم كامل.' };
@@ -303,6 +367,12 @@ export class MisterBot {
       if (!rows.length) return r(intent, `مفيش طالب غاب ${threshold} مرات أو أكتر في السجل.`);
       return r(intent, `الغياب المتكرر (غاب ${threshold} مرات أو أكتر):\n` + rows.map(([sid, n]) => `• ${this.nameOf(sid)}: غاب ${n} مرات`).join('\n'));
     }
+    if (intent === 'compare_groups') {
+      const gs = this.findGroups(text);
+      if (gs.length >= 2) return r(intent, compareGroupsText(this.data, gs[0], gs[1]));
+      if (gs.length === 1) return r(intent, `هقارن «${gs[0].name}» بإيه؟ سمّي المجموعة التانية، أو دوس «التقارير» من القائمة واختار المجموعتين بالأزرار.`);
+      return r(intent, 'قارن بين أنهي مجموعتين؟ سمّيهم، أو دوس «التقارير» من القائمة واختارهم بالأزرار.');
+    }
     if (intent === 'homework_summary') {
       if (found) {
         const missing = this.data.homework()
@@ -311,6 +381,8 @@ export class MisterBot {
         if (!missing.length) return r(intent, `${found.name}: سلّم كل واجباته ✅`);
         return r(intent, `${found.name} لسه مسلمش:\n` + missing.map((h) => `• ${h.title} (التسليم ${h.due.slice(8)}/${h.due.slice(5, 7)})`).join('\n'));
       }
+      const hwRange = this.homeworkRange(text);
+      if (hwRange && !this.findGroup(text)) return r(intent, homeworkRangeText(this.data, this.today, hwRange, (sid) => this.nameOf(sid)));
       const g = this.findGroup(text);
       const hws = this.data.homework().filter((h) => !g || h.groupId === g.id);
       if (!hws.length) return r(intent, 'مفيش واجبات مسجلة.');
@@ -322,6 +394,8 @@ export class MisterBot {
       return r(intent, 'الواجبات والتسليمات:\n' + lines.join('\n'));
     }
     if (intent === 'collection_summary') {
+      const range = this.collectionRange(text);
+      if (range && range !== 'month') return r(intent, collectionText(this.data, this.today, range));
       const month = this.today.slice(0, 7);
       const rows = this.data.invoices().filter((i) => i.month === month);
       const collected = rows.reduce((a, i) => a + i.paid, 0);
