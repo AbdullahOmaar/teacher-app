@@ -93,6 +93,7 @@ export const students = {
   formNameLabel: "Name *",
   formNamePlaceholder: "Student name",
   formNameRequired: "Student name is required",
+  formNameTooLong: "The name is too long — maximum 200 characters",
   formPhoneError: "The student’s mobile must be a valid Egyptian number (010/011/012/015)",
   formGuardianPhoneError: "The parent’s mobile must be a valid Egyptian number (010/011/012/015)",
   formConflictError: "The student’s data changed in another tab — close the form and reopen it to see the latest data before saving.",
