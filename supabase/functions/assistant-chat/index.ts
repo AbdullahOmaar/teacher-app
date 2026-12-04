@@ -4,6 +4,9 @@
 // مدخل Deno فقط: المنطق كله في core.ts (نقي وقابل للمحاكاة محلياً).
 // التصميم الكامل: docs/PHASE2-T6-PREP.md ‏(§2 المدخلات + §4 خطة ب)
 // ومهاجرتا 0048 (assistant_runs + التأكيد) و0049 (مفتاح المزوّد BYOK).
+// و0123 (قواعد التنبيه + التذكيرات — جولة التطوير الثانية): اعتمادياتها
+// في makeDeps اختيارية بنمط حدّ الذكاء، فالدالة تعمل قبل تطبيقها
+// (الأقسام غائبة بهدوء) وبعدها (مفعّلة) بلا تغيير نشر آخر.
 //
 // verify_jwt مفعّل على مستوى المنصة لهذه الدالة: المستدعي مستخدم حقيقي
 // بـ JWT من التطبيق. الأسرار (أسماء فقط):
@@ -484,6 +487,75 @@ function makeDeps(req: Request): AssistantDeps {
         limit: typeof data.limit === 'number' ? data.limit : null,
         used: typeof data.used === 'number' ? data.used : 0,
       }
+    },
+    // قواعد التنبيه والتذكيرات (مهاجرة 0123): RPCs محروسة بعميل
+    // المستدعي ككل هذه الدالة. نمط التسامح نفسه كحدّ الذكاء: خطأ
+    // الاستدعاء (ومنها غياب المهاجرة قبل تطبيقها) في القراءات =
+    // قائمة فارغة فتعمل القراءات بلا القسمين، وفي الكتابات = null
+    // فيفشل التأكيد برسالة صريحة لا بنجاح وهمي.
+    listAlertRules: async (teacherId) => {
+      const { data, error } = await db().rpc('assistant_list_alert_rules', {
+        p_teacher_id: teacherId,
+      })
+      if (error || !Array.isArray(data)) return []
+      const out: { id: string; kind: 'absence'; min_absences: number; active: boolean }[] = []
+      for (const raw of data) {
+        if (!isRecord(raw)) continue
+        if (typeof raw.id !== 'string' || typeof raw.min_absences !== 'number') continue
+        out.push({
+          id: raw.id,
+          kind: 'absence',
+          min_absences: raw.min_absences,
+          active: raw.active !== false,
+        })
+      }
+      return out
+    },
+    insertAlertRule: async (teacherId, minAbsences) => {
+      const { data, error } = await db().rpc('assistant_add_alert_rule', {
+        p_teacher_id: teacherId,
+        p_kind: 'absence',
+        p_min_absences: minAbsences,
+      })
+      if (error || !isRecord(data) || typeof data.id !== 'string') return null
+      return { id: data.id }
+    },
+    deleteAlertRules: async (teacherId, minAbsences) => {
+      const { data, error } = await db().rpc('assistant_delete_alert_rules', {
+        p_teacher_id: teacherId,
+        p_min_absences: minAbsences,
+      })
+      if (error) throw new Error(`alert rule delete failed: ${error.message}`)
+      return typeof data === 'number' ? data : 0
+    },
+    listDueReminders: async (teacherId, date) => {
+      const { data, error } = await db().rpc('assistant_list_due_reminders', {
+        p_teacher_id: teacherId,
+        p_date: date,
+      })
+      if (error || !Array.isArray(data)) return []
+      const out: { id: string; note: string; due_date: string }[] = []
+      for (const raw of data) {
+        if (!isRecord(raw)) continue
+        if (
+          typeof raw.id !== 'string' ||
+          typeof raw.note !== 'string' ||
+          typeof raw.due_date !== 'string'
+        ) {
+          continue
+        }
+        out.push({ id: raw.id, note: raw.note, due_date: raw.due_date })
+      }
+      return out
+    },
+    insertReminder: async (teacherId, note, dueDate) => {
+      const { data, error } = await db().rpc('assistant_add_reminder', {
+        p_teacher_id: teacherId,
+        p_note: note,
+        p_due_date: dueDate,
+      })
+      if (error || !isRecord(data) || typeof data.id !== 'string') return null
+      return { id: data.id }
     },
     now: () => Date.now(),
   }

@@ -123,6 +123,25 @@ export interface ProviderKeyStatus {
   updated_at?: string
 }
 
+/**
+ * قاعدة تنبيه محفوظة (جولة التطوير الثانية — مهاجرة 0123): شرط قراءة
+ * يُقيَّم عند الطلب (حالة التنبيهات/ملخص اليوم) — لا إرسال تلقائياً.
+ * النوع الوحيد المبني الآن: غياب طالب فوق حدّ معيّن.
+ */
+export interface AlertRuleRow {
+  id: string
+  kind: 'absence'
+  min_absences: number
+  active: boolean
+}
+
+/** تذكير متابعة محفوظ (0123): ملاحظة بتاريخ استحقاق تظهر في ملخص يومها */
+export interface ReminderRow {
+  id: string
+  note: string
+  due_date: string
+}
+
 export interface ProposalReceipt {
   id: string
   payload_hash: string
@@ -248,6 +267,28 @@ export interface AssistantDeps {
     limit: number | null
     used: number
   } | null>
+  // --- قواعد التنبيه والتذكيرات (جولة التطوير الثانية — مهاجرة 0123) ---
+  // كلها اختيارية بنمط checkAiLimit نفسه: غياب الدالة (نشر أقدم للدالة
+  // أو مهاجرة غير مطبّقة بعد) = الميزة غائبة بهدوء — القراءات تعمل
+  // بلا أقسام التنبيهات/التذكيرات، والإجراءات الجديدة تفشل عند التأكيد
+  // برسالة صريحة لا بنجاح وهمي.
+  /** قواعد التنبيه النشطة للسنتر (RPC ‏assistant_list_alert_rules) */
+  listAlertRules?: (teacherId: string) => Promise<AlertRuleRow[]>
+  /** إدراج قاعدة تنبيه (RPC ‏assistant_add_alert_rule) — idempotent */
+  insertAlertRule?: (
+    teacherId: string,
+    minAbsences: number,
+  ) => Promise<{ id: string } | null>
+  /** حذف قواعد تنبيه الغياب بحدّ معيّن (0 = الكل) — يرجع عدد المحذوف */
+  deleteAlertRules?: (teacherId: string, minAbsences: number) => Promise<number>
+  /** التذكيرات المستحقة حتى تاريخ (RPC ‏assistant_list_due_reminders) */
+  listDueReminders?: (teacherId: string, date: string) => Promise<ReminderRow[]>
+  /** إدراج تذكير (RPC ‏assistant_add_reminder) */
+  insertReminder?: (
+    teacherId: string,
+    note: string,
+    dueDate: string,
+  ) => Promise<{ id: string } | null>
   now: () => number
 }
 
@@ -706,6 +747,69 @@ export const ASSISTANT_TOOL_SCHEMAS: ToolSchema[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'entity_search',
+    description:
+      'قراءة: بحث موحّد بالاسم عن أي كيان في السنتر — طالب أو مجموعة (وحصة قادمة للمجموعات المطابقة) من سؤال واحد',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'الاسم أو جزء منه كما كتبه المدرّس' },
+        groups: {
+          type: 'array',
+          description: 'مجموعات السنتر الظاهرة (يبنيها الخادم من سياقه — تجاهلها إن لم تعرفها)',
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'alert_status',
+    description:
+      'قراءة: قواعد التنبيه المحفوظة للسنتر وتقييمها الحالي (مين تجاوز حدّ الغياب في كل قاعدة دلوقتي)',
+    parameters: NO_PARAMS,
+  },
+  {
+    name: 'create_alert_rule',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): حفظ قاعدة تنبيه — تنبيه المدرّس حين يبلغ غياب طالب حداً معيناً (تُقيَّم عند السؤال وملخص اليوم، لا تُرسل لوحدها)',
+    parameters: {
+      type: 'object',
+      properties: {
+        min_absences: { type: 'integer', description: 'حدّ الغياب (عدد المرات)' },
+      },
+      required: ['min_absences'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'delete_alert_rule',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): حذف قواعد تنبيه الغياب بحدّ معيّن — min_absences = 0 يعني كل القواعد',
+    parameters: {
+      type: 'object',
+      properties: {
+        min_absences: { type: 'integer', description: 'حدّ القواعد المراد حذفها (0 = الكل)' },
+      },
+      required: ['min_absences'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'create_reminder',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): حفظ تذكير متابعة للمدرّس نفسه يظهر في ملخص يوم استحقاقه',
+    parameters: {
+      type: 'object',
+      properties: {
+        note: { type: 'string', description: 'نص التذكير كما صاغه المدرّس' },
+        due_date: { type: 'string', description: 'تاريخ الاستحقاق YYYY-MM-DD' },
+      },
+      required: ['note', 'due_date'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 export function buildSystemPrompt(groups: { id: string; name: string }[]): string {
@@ -1027,6 +1131,18 @@ export const ASSISTANT_TOOLS: Record<string, ToolSpec> = {
   // بوابته الفعلية لكل خطوة فرعية على حدة في handleMessage (صلاحية
   // كل إجراء داخل الحزمة تُفحص منفردة) — القيمة هنا للتصنيف فقط.
   batch_actions: { kind: 'action', permission: 'can_manage_groups' },
+  // جولة التطوير الثانية (أمر المالك 2026-12-04 «كمّل تطوير في الشات»):
+  // بحث موحّد + تنبيهات شرطية + تذكيرات — نفس نموذج الصلاحيات
+  // والتأكيد بالهاش، وبوابات القراءات المركّبة تقاطع كالمعتاد.
+  entity_search: {
+    kind: 'read',
+    permission: 'can_manage_students',
+    alsoPermissions: ['can_manage_groups'],
+  },
+  alert_status: { kind: 'read', permission: 'can_take_attendance' },
+  create_alert_rule: { kind: 'action', permission: 'can_take_attendance' },
+  delete_alert_rule: { kind: 'action', permission: 'can_take_attendance' },
+  create_reminder: { kind: 'action', permission: 'can_manage_groups' },
 }
 
 // ----------------------------------------------------------------------------
@@ -1119,6 +1235,22 @@ export function buildPermissionMatrix(): AssistantPermissionMatrix {
 //      لأحدث طلب شهري النطاق ولو تباعدت الأسئلة.
 //    • اقتراحات متابعة بعد كل قراءة: خيارات «التالي المحتمل» من
 //      سجل النوايا نفسه في حقل options الإضافي على رد القراءة.
+// ٥) جولة التطوير الثانية (أمر المالك 2026-12-04 «كمّل تطوير في
+//    الشات» — فوق الجيل التالي):
+//    • حزمة جزئية آمنة: خطوة ناقصة الكيان (تخطيطاً أو تأكيداً)
+//      تُعلَن مُتخطّاة بسببها في المعاينة والنتيجة ويُنفَّذ الباقي —
+//      لا إسقاط للكل ولا نجاح صامت (سدّ فجوة #315 المعلنة).
+//    • جدولة متكررة بطلب واحد: توليد شهور متتالية (حتى 3) أو
+//      لمجموعتين في حزمة توليد واحدة بتأكيد واحد.
+//    • بحث موحّد (entity_search): طالب/مجموعة/حصة قادمة من سؤال
+//      واحد بمطابقة ضبابية — قراءة مركّبة ببوابة تقاطع كالمعتاد.
+//    • قواعد تنبيه شرطية محفوظة (0123): «لو غاب… بلّغني» تُحفظ
+//      بتأكيد صريح وتُقيَّم قراءةً عند الطلب (alert_status وملخص
+//      اليوم) — لا إرسال تلقائي. وتذكيرات متابعة (create_reminder)
+//      تظهر في ملخص يوم استحقاقها. وتلخيص محادثة («لخّص اللي
+//      عملناه») من طلبات الحوار مصنّفة بنواياها.
+//    • اقتراحات متابعة واعية بالبيانات: تذكير/تنبيه لا يُقترحان
+//      إلا حين توجد نتيجة تستحق المتابعة فعلاً.
 // ----------------------------------------------------------------------------
 
 export interface DeterministicPlannerDeps {
@@ -1178,14 +1310,18 @@ export function deterministicCapabilityOptions(): AssistantReplyOption[] {
   return [
     ...active,
     { id: 'set_homework', label: 'تعليم الواجب', message: 'علّم الواجب' },
+    // قدرات نمطية (تُبنى من بنية الجملة لا من سجل النوايا): قاعدة
+    // تنبيه شرطية وتذكير متابعة — أزرار نشطة بصياغتيهما المثال.
+    { id: 'create_alert_rule', label: 'تنبيه غياب شرطي', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
+    { id: 'create_reminder', label: 'تذكير متابعة', message: 'ذكّرني أتابع المتأخرين بكرة' },
     // قدرات مخططة غير مبنية (تعليم الواجب بصياغة حرة — وثيقة
     // DETERMINISTIC-ASSISTANT §9: تحتاج حلّ كيانات من سياق المحادثة)
     { id: 'soon_set_homework_free', label: 'تعليم الواجب بصياغة حرة', disabled: true, badge: 'soon' },
     { id: 'soon_attendance_mark', label: 'تسجيل الحضور', disabled: true, badge: 'soon' },
     { id: 'soon_reminders', label: 'إرسال التذكيرات', disabled: true, badge: 'soon' },
-    // تصدير/مشاركة نتائج الاستعلامات سلوك عميل (مشاركة نظام الهاتف) —
-    // لا خطوة خادمية لها، فتُعرض قدرةً مخططة بشارة «قريبًا» بصدق.
-    { id: 'soon_export_share', label: 'تصدير ومشاركة النتائج', disabled: true, badge: 'soon' },
+    // تصدير/مشاركة نتائج الاستعلامات: اتبنت في العميل (أزرار نسخ/
+    // مشاركة على بطاقة كل نتيجة — جولة التطوير الثانية) فلا زر شبكة
+    // لها هنا: هي سلوك على النتيجة نفسها لا رسالة تُرسل.
   ]
 }
 
@@ -1455,6 +1591,19 @@ export function extractAddedStudentName(raw: string): string {
   // كان يفلت من محدّدات التاء المربوطة فيبتلع الاسمُ عبارةَ المجموعة
   // كلها (عيب حي من اختبار المالك 2026-12-04). القطع عند أبكر محدّد.
   const folded = rest.replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[إأآ]/g, 'ا')
+  // لا اسم أصلاً: النص بعد «طالب» يبدأ بمحدّد المجموعة نفسه («ضيف
+  // طالب في مجموعة السبت») — كان القطع يشترط موضعاً > 0 فتسرّبت
+  // عبارة المجموعة كلها اسماً وهمياً يُقترح على المدرّس (وجدته جولة
+  // التطوير الثانية أثناء بناء الحزمة الجزئية).
+  const foldedTrimmed = folded.replace(/^\s+/, '')
+  if (
+    foldedTrimmed.startsWith('في مجموعه') ||
+    foldedTrimmed.startsWith('لمجموعه') ||
+    foldedTrimmed.startsWith('بمجموعه') ||
+    foldedTrimmed.startsWith('مجموعه')
+  ) {
+    return ''
+  }
   let cut = -1
   for (const marker of [' في مجموعه', ' لمجموعه', ' بمجموعه', ' مجموعه']) {
     const at = folded.indexOf(marker)
@@ -1695,6 +1844,8 @@ export type SimilarityIntent =
   | 'daily_brief'
   | 'group_report'
   | 'compare_groups'
+  | 'entity_search'
+  | 'alert_status'
 
 /** إشارة واحدة في سجل نية: نصها المُطبَّع ووزنها (قوة دليلها) */
 interface IntentCueSpec {
@@ -1953,6 +2104,40 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     suppresses: ['absence_summary', 'homework_summary', 'sessions_overview'],
     label: 'مقارنة مجموعتين',
     example: 'قارن بين مجموعة السبت ومجموعة الاثنين',
+  },
+  {
+    // بحث موحّد عن كيان (جولة التطوير الثانية): إشاراته أفعال البحث
+    // الصريحة فقط — صيغة «فين + كيان» ليست هنا عمداً: كلمة «فين»
+    // تتطابق ضبابياً مع «في» فتتسلل لأسئلة المواعيد والمقارنات،
+    // فصيغتها تُعالج في مرحلة نمطية دقيقة في المخطط (planFeinSearch)
+    // بشرط غياب «حصص» من السؤال.
+    intent: 'entity_search',
+    groups: [
+      grp([
+        cue('دور علي'),
+        cue('ابحث'),
+        cue('اوصل ل', 0.9),
+      ]),
+    ],
+    boosters: [cue('طالب'), cue('مجموعه')],
+    label: 'بحث عن طالب/مجموعة',
+    example: 'دوّر على كريم سامي',
+  },
+  {
+    // حالة التنبيهات المحفوظة (جولة التطوير الثانية): كلمة التنبيه
+    // نفسها دليله — وإنشاء القاعدة الشرطي نمط بنيوي سابق للتوجيه
+    // فلا يتصادم معها («بلّغني» لا تحتوي «تنبيه» أصلاً).
+    intent: 'alert_status',
+    groups: [
+      grp([
+        cue('تنبيهات'),
+        cue('التنبيه'),
+        cue('قواعد التنبيه', 0.95),
+      ]),
+    ],
+    boosters: [cue('اخبار'), cue('وريني')],
+    label: 'التنبيهات المحفوظة',
+    example: 'ايه اخبار التنبيهات؟',
   },
 ]
 
@@ -2229,6 +2414,39 @@ function similarityTieOptions(
 const STRICT_COMMAND_PATTERN =
   /^(?:unpaid|absence(?::.*)?|collect:.*|add-student:.*|homework:.*|sessions:.*|set-homework:.*|gen-sessions:.*)$/s
 
+/**
+ * امتداد توليد متعدد الشهور في النص المُطبَّع («لمدة 3 شهور»/«شهرين»/
+ * «الشهر ده واللي بعده») → عدد الشهور (2 فأكثر) أو null (طلب شهر
+ * واحد معتاد). الأعداد أرقاماً أو حروفاً من قاموس الأعداد نفسه.
+ */
+function generateSpanMonths(norm: string): number | null {
+  if (/الشهر ده واللي بعده|الشهر الحالي واللي بعده/.test(norm)) return 2
+  const tokens = similarityTokens(norm)
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i] === 'شهرين') return 2
+    const n =
+      ARABIC_NUMBER_WORDS[tokens[i]] ?? ARABIC_NUMBER_WORDS[stemArabicToken(tokens[i])]
+    if (
+      n !== undefined &&
+      i + 1 < tokens.length &&
+      (tokens[i + 1] === 'شهور' || tokens[i + 1] === 'اشهر')
+    ) {
+      return n
+    }
+  }
+  const digit = norm.match(/(\d+)\s*(شهور|اشهر)/)
+  if (digit) return Number(digit[1])
+  return null
+}
+
+/** قائمة شهور متتالية من شهر بداية — بنفس عدد الامتداد */
+function consecutiveMonths(startMonth: string, count: number): string[] {
+  const [y, m] = startMonth.split('-').map(Number)
+  const out: string[] = []
+  for (let i = 0; i < count; i++) out.push(shiftedMonthKey(y, m, i))
+  return out
+}
+
 export class DeterministicPlanner implements AssistantPlanner {
   private deps: DeterministicPlannerDeps
   constructor(deps: DeterministicPlannerDeps) {
@@ -2275,6 +2493,20 @@ export class DeterministicPlanner implements AssistantPlanner {
         ],
       }
     }
+
+    // ١.٥) أنماط بنيوية سابقة للتوجيه (جولة التطوير الثانية): صيغ لا
+    // يخدمها تصنيف النية وحده — تلخيص المحادثة (طلب عن الحوار نفسه)،
+    // والتذكير («ذكّرني…» أمر حفظ لا سؤال بيانات)، وقاعدة التنبيه
+    // الشرطية («لو غاب… بلّغني» = حفظ قاعدة لا قراءة غياب لحظية —
+    // بلا هذا الحارس كانت تُقرأ غياباً حالياً وتضيع القاعدة).
+    const summary = this.conversationSummaryStep(norm, input.history)
+    if (summary) return summary
+    const reminder = this.planCreateReminder(norm, raw, now())
+    if (reminder) return reminder
+    const alertRule = this.planAlertRule(norm)
+    if (alertRule) return alertRule
+    const feinSearch = await this.planFeinSearch(norm, loadGroupsOnce)
+    if (feinSearch) return feinSearch
 
     // ٢) محرك تصنيف النوايا الاحتمالي الموحّد (سجل INTENT_REGISTRY):
     // فائز فوق عتبة الثقة وبهامش واضح = توجيه لمعالج نيته نفسه (نفس
@@ -2396,6 +2628,44 @@ export class DeterministicPlanner implements AssistantPlanner {
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
     const res = resolveGroupByName(norm, groups)
+    const span = generateSpanMonths(norm)
+    // جدولة متكررة بطلب واحد (جولة التطوير الثانية): امتداد شهور
+    // لمجموعة واحدة = حزمة توليد بخطوة لكل شهر (تأكيد واحد كالحزمة
+    // المعتادة) — والحدّ 3 شهور في الطلب حتى تبقى المعاينة قابلة
+    // للمراجعة؛ فوقه جواب مصمم بزرّ الـ3.
+    if (res.status === 'one' && span !== null && span >= 2) {
+      if (span > 3) {
+        return {
+          type: 'answer',
+          text: 'أقدر أولّد لحد 3 شهور في طلب واحد — أكتر من كده قسّمه على طلبين عشان تراجع كل فترة لوحدها.',
+          options: [
+            {
+              id: 'gen_span_3',
+              label: 'ولّد 3 شهور من الشهر الجاي',
+              message: `ولّد حصص ${res.group.name} لمدة 3 شهور من الشهر الجاي`,
+            },
+          ],
+        }
+      }
+      const base = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
+      const steps = consecutiveMonths(base, span).map((month) => ({
+        tool: 'generate_sessions',
+        payload: { group_id: res.group.id, month },
+      }))
+      return { type: 'action', tool: 'batch_actions', payload: { steps } }
+    }
+    // مجموعتان مسمّاتان صراحة في طلب واحد (بلا امتداد): حزمة توليد
+    // بخطوة لكل مجموعة لنفس الشهر — الشهر لازم هنا كالمفردة.
+    if (res.status === 'many' && res.matches.length === 2 && span === null) {
+      const month = resolveMonthPhrase(norm, nowMs)
+      if (month) {
+        const steps = res.matches.map((g) => ({
+          tool: 'generate_sessions',
+          payload: { group_id: g.id, month },
+        }))
+        return { type: 'action', tool: 'batch_actions', payload: { steps } }
+      }
+    }
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `ولّد حصص ${name} الشهر ده`)
     }
@@ -2565,6 +2835,195 @@ export class DeterministicPlanner implements AssistantPlanner {
     return groupClarificationStep(groups, res, (name) => `قارن بين ${name} ومجموعة تانية`)
   }
 
+  /**
+   * تلخيص المحادثة (جولة التطوير الثانية): «لخّص اللي عملناه» — عدّ
+   * طلبات المدرّس السابقة في الحوار مصنّفة بنواياها من سجل النوايا
+   * نفسه. التلخيص من نص الحوار المتاح للمخطط (طلبات المستخدم كما
+   * أرسلها العميل) — لا يدّعي نتائج تنفيذ لا تصل المخطط أصلاً.
+   */
+  private conversationSummaryStep(
+    norm: string,
+    history: ChatHistoryTurn[],
+  ): PlannedStep | null {
+    if (!norm.includes('لخص')) return null
+    if (!/(عملناه|سويناه|المحادثه|كلامنا|طلباتي|اللي فات)/.test(norm)) return null
+    const userTurns = history.filter((t) => t.role === 'user')
+    if (userTurns.length === 0) {
+      return {
+        type: 'answer',
+        text: 'لسه مفيش طلبات سابقة في المحادثة دي ألخّصها — اطلب أي حاجة دلوقتي، وبعدها أقدر ألخّص اللي اتطلب.',
+      }
+    }
+    const counts = new Map<string, number>()
+    for (const turn of userTurns) {
+      const intent = topScoredIntent(normalizeArabicText(turn.text))
+      const label = intent
+        ? (INTENT_REGISTRY.find((s) => s.intent === intent)?.label ?? 'طلبات تانية')
+        : 'طلبات تانية'
+      counts.set(label, (counts.get(label) ?? 0) + 1)
+    }
+    const lines = [...counts.entries()].map(([label, n]) => `• ${label}: ${n}`)
+    return {
+      type: 'answer',
+      text: [
+        `ملخص طلباتك في المحادثة دي (${userTurns.length} طلب):`,
+        ...lines,
+        'اطلب أي حاجة جديدة وأنا أكمّل من هنا.',
+      ].join('\n'),
+    }
+  }
+
+  /**
+   * تذكير متابعة (جولة التطوير الثانية): «ذكّرني <موضوع> <ميعاد>» —
+   * إجراء حفظ يُقترح ويُؤكَّد كأي كتابة. الميعاد: النهاردة/بكرة/
+   * الأسبوع الجاي/بعد N يوم — وغياب أي ميعاد = بكرة (يظهر في معاينة
+   * البطاقة بتاريخه الصريح قبل التأكيد فلا تخمين صامت). الموضوع من
+   * نص المدرّس الخام بعد نزع فعل التذكير وكلمات الميعاد؛ غيابه =
+   * سؤال بأزرار مواضيع جاهزة.
+   */
+  private planCreateReminder(
+    norm: string,
+    raw: string,
+    nowMs: number,
+  ): PlannedStep | null {
+    if (!/(ذكرني|فكرني)/.test(norm)) return null
+    let deltaDays = 1
+    if (/(النهارده|اليوم)/.test(norm)) deltaDays = 0
+    else if (/الاسبوع الجاي/.test(norm)) deltaDays = 7
+    else {
+      const after = norm.match(/بعد\s+(\S+)\s+(يوم|ايام)/)
+      if (after) {
+        const n = /^\d+$/.test(after[1])
+          ? Number(after[1])
+          : (ARABIC_NUMBER_WORDS[after[1]] ?? null)
+        if (n !== null && n >= 1 && n <= 30) deltaDays = n
+      }
+    }
+    const due = new Date(nowMs + deltaDays * 86_400_000).toISOString().slice(0, 10)
+    const note = raw
+      .replace(/ذكّ?رني|فكرني/g, ' ')
+      .replace(/الأسبوع الجاي|الاسبوع الجاي|النهاردة|النهارده|بكرة|بكره|اليوم/g, ' ')
+      .replace(/بعد\s+\S+\s+(يوم|ايام|أيام)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[،,.\s]+|[،,.\s؟?]+$/g, '')
+      .trim()
+    if (!note) {
+      return {
+        type: 'answer',
+        text: 'أذكّرك بإيه؟ اختار موضوع التذكير من الأزرار دي أو اكتبه في نفس الجملة — مثال: «ذكّرني أتابع المتأخرين بكرة».',
+        options: [
+          { id: 'remind_unpaid', label: 'متابعة المتأخرين', message: 'ذكّرني أتابع المتأخرين بكرة' },
+          { id: 'remind_absence', label: 'متابعة الغياب', message: 'ذكّرني أتابع الغياب بكرة' },
+          { id: 'remind_homework', label: 'متابعة الواجب', message: 'ذكّرني أراجع الواجب بكرة' },
+        ],
+      }
+    }
+    return {
+      type: 'action',
+      tool: 'create_reminder',
+      payload: { note, due_date: due },
+    }
+  }
+
+  /**
+   * قواعد التنبيه الشرطية (جولة التطوير الثانية): «لو غاب… بلّغني» =
+   * حفظ قاعدة تُقيَّم عند الطلب — قراءة وتقييم فقط، والإنشاء نفسه
+   * إجراء ببطاقة تأكيد كأي كتابة. بلا حدّ صريح = سؤال بأزرار حدود.
+   * والحذف بنفس البنية («شيل تنبيه الغياب») — بلا عدد = كل القواعد
+   * (يُصرَّح بذلك في معاينة البطاقة).
+   */
+  private planAlertRule(norm: string): PlannedStep | null {
+    const absenceCue = /(غاب|غياب|غايب|تغيب|محضرش|مبيجيش)/.test(norm)
+    if (includesAnyArabic(norm, ['شيل', 'الغي', 'امسح', 'احذف', 'وقف']) &&
+      norm.includes('تنبيه')) {
+      const n = firstNumberIn(norm)
+      return {
+        type: 'action',
+        tool: 'delete_alert_rule',
+        payload: { min_absences: n !== null && n >= 1 && n <= 50 ? n : 0 },
+      }
+    }
+    const conditional = /(^|\s)(لو|اذا)\s/.test(norm) || norm.startsWith('لو ')
+    const notifyCue = /(بلغني|نبهني|علمني|خبرني|قولي)/.test(norm)
+    if (!conditional || !notifyCue || !absenceCue) return null
+    const n = firstNumberIn(norm)
+    if (n === null || n < 1 || n > 50) {
+      return {
+        type: 'answer',
+        text: 'أبلّغك لما غياب طالب يعدّي كام مرة؟ اختار الحدّ من الأزرار دي:',
+        options: [
+          { id: 'alert_min_2', label: 'أكتر من مرتين', message: 'لو غاب طالب أكتر من مرتين بلّغني' },
+          { id: 'alert_min_3', label: 'أكتر من 3 مرات', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
+          { id: 'alert_min_5', label: 'أكتر من 5 مرات', message: 'لو غاب طالب أكتر من 5 مرات بلّغني' },
+        ],
+      }
+    }
+    return {
+      type: 'action',
+      tool: 'create_alert_rule',
+      payload: { kind: 'absence', min_absences: n },
+    }
+  }
+
+  /**
+   * صيغة «فين + كيان» (جولة التطوير الثانية): سؤال مكان/وصول عن طالب
+   * أو مجموعة = بحث موحّد — بشرط غياب «حصص» (سؤال المواعيد «فين
+   * حصص…؟» ليس بحث كيان). مرحلة نمطية لا إشارة سجل: «فين» تتطابق
+   * ضبابياً مع «في» في محرك التشابه فتخطف أسئلة لا تخصها.
+   */
+  private async planFeinSearch(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+  ): Promise<PlannedStep | null> {
+    if (!norm.includes('فين')) return null
+    if (norm.includes('حصص')) return null
+    if (!/(مجموعه|طالب|طالبه)/.test(norm)) return null
+    return this.planEntitySearch(norm, loadGroupsOnce)
+  }
+
+  /**
+   * بحث موحّد عن كيان (جولة التطوير الثانية): الاستعلام من النص بعد
+   * نزع أفعال/حروف البحث ونوع الكيان — والبحث الفعلي (طلاب/مجموعات/
+   * حصص قادمة) في أداة القراءة بالمطابقة الضبابية نفسها. استعلام
+   * فارغ بعد النزع = سؤال مصمم لا بحث أعمى.
+   */
+  private async planEntitySearch(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+  ): Promise<PlannedStep> {
+    let query = ` ${norm} `
+    for (const phrase of [
+      ' دور علي ',
+      ' ابحث عن ',
+      ' ابحث ',
+      ' فين الطالب ',
+      ' فين المجموعه ',
+      ' اوصل ل ',
+      ' طالب اسمه ',
+      ' اسمه ',
+      ' اسم ',
+      ' طالب ',
+      ' مجموعه ',
+      ' فين ',
+      ' عن ',
+    ]) {
+      query = query.split(phrase).join(' ')
+    }
+    query = query.replace(/\s+/g, ' ').replace(/[؟?]+$/g, '').trim()
+    if (!query) {
+      return {
+        type: 'answer',
+        text: 'أدوّر على مين؟ اكتب الاسم في نفس الجملة — مثال: «دوّر على كريم سامي» أو «فين مجموعة السبت؟».',
+      }
+    }
+    const groups = await loadGroupsOnce()
+    return {
+      type: 'read',
+      tool: 'entity_search',
+      args: { query, groups: groups.map((g) => ({ id: g.id, name: g.name })) },
+    }
+  }
+
   /** إرسال نية واحدة لمعالجها — جدول الإرسال الوحيد لكل مسارات التوجيه */
   private async dispatchIntent(
     intent: SimilarityIntent,
@@ -2600,15 +3059,24 @@ export class DeterministicPlanner implements AssistantPlanner {
         return this.planGroupReport(norm, loadGroupsOnce, nowMs)
       case 'compare_groups':
         return this.planCompare(norm, loadGroupsOnce, nowMs)
+      case 'entity_search':
+        return this.planEntitySearch(norm, loadGroupsOnce)
+      case 'alert_status':
+        return { type: 'read', tool: 'alert_status', args: {} }
     }
   }
 
   /**
    * إجراء مجمّع من تعادل إجراءات: تعادل القمة بين نيّات إجراء فقط
    * (توليد حصص + إضافة طالب) = طلب متسلسل واحد — كل معالج يبني
-   * خطوته من النص الكامل، وإن رجع أيٌّ منها توضيحاً (كيان ناقص)
-   * يسقط التجميع ويرجع التعادل لتوضيحه المعتاد. الحزمة كلها تقترح
-   * مرة واحدة وتُؤكَّد مرة واحدة (نفس آلة الهاش).
+   * خطوته من النص الكامل. الحزمة كلها تقترح مرة واحدة وتُؤكَّد مرة
+   * واحدة (نفس آلة الهاش).
+   *
+   * حزمة جزئية (جولة التطوير الثانية — سدّ فجوة #315 المعلنة): إن
+   * رجع معالج نية بتوضيح (كيان ناقص) لا يسقط التجميع كله: الخطوة
+   * تُعلَن مُتخطّاة بسببها في حمولة الحزمة نفسها (فتظهر في المعاينة
+   * والنتيجة)، والباقي يُبنى. سقوط الكل (صفر خطوات قابلة للبناء) =
+   * null فيرجع التعادل لتوضيحه المعتاد كما كان.
    */
   private async tryBatchActions(
     tied: { intent: SimilarityIntent; score: number }[],
@@ -2623,13 +3091,36 @@ export class DeterministicPlanner implements AssistantPlanner {
     ])
     if (tied.length < 2 || tied.length > 3) return null
     if (!tied.every((t) => ACTION_INTENTS.has(t.intent))) return null
+    const SKIP_REASONS: Record<string, string> = {
+      add_student: 'إضافة الطالب ناقصة البيانات (الاسم أو المجموعة مش متحددة في الطلب)',
+      generate_sessions: 'توليد الحصص ناقص التحديد (المجموعة أو الشهر مش متحدد في الطلب)',
+    }
     const steps: { tool: string; payload: Record<string, unknown> }[] = []
+    const skipped: BatchSkip[] = []
     for (const t of tied) {
       const step = await this.dispatchIntent(t.intent, norm, raw, loadGroupsOnce, nowMs)
-      if (step.type !== 'action') return null
-      steps.push({ tool: step.tool, payload: step.payload })
+      if (step.type === 'action' && step.tool !== 'batch_actions') {
+        steps.push({ tool: step.tool, payload: step.payload })
+      } else if (step.type === 'action') {
+        // معالج رجع حزمة بنفسه (توليد متعدد الشهور/المجموعات): حزمة
+        // داخل حزمة مرفوضة بنيوياً — تُعلَن مُتخطّاة لا تُبتلع.
+        skipped.push({
+          tool: t.intent,
+          reason: 'الطلب ده مركّب وبيتنفذ لوحده — اطلبه في رسالة منفصلة',
+        })
+      } else {
+        skipped.push({
+          tool: t.intent,
+          reason: SKIP_REASONS[t.intent] ?? 'بيانات الخطوة ناقصة — اطلبها لوحدها وهتتسأل عن الناقص',
+        })
+      }
     }
-    return { type: 'action', tool: 'batch_actions', payload: { steps } }
+    if (steps.length === 0) return null
+    return {
+      type: 'action',
+      tool: 'batch_actions',
+      payload: { steps, ...(skipped.length > 0 ? { skipped } : {}) },
+    }
   }
 
   /**
@@ -2681,9 +3172,48 @@ export interface BatchStep {
   payload: Record<string, unknown>
 }
 
+/**
+ * خطوة مُتخطّاة معلنة في حزمة جزئية (جولة التطوير الثانية — سدّ فجوة
+ * #315): إجراء طلبه المدرّس ولم يُبنَ لعجز كيانه وقت التخطيط أو وقت
+ * التأكيد — يُصرَّح به في المعاينة والنتيجة، لا يختفي بصمت أبداً.
+ */
+export interface BatchSkip {
+  tool: string
+  /** سبب التخطي بجملة عربية جاهزة للعرض على المدرّس */
+  reason: string
+}
+
+/** خطوات الحزمة المُتخطّاة المعلنة — [] عند غيابها، وnull عند خلل شكلها */
+export function batchSkippedOf(payload: Record<string, unknown>): BatchSkip[] | null {
+  const skipped = payload.skipped
+  if (skipped === undefined) return []
+  if (!Array.isArray(skipped) || skipped.length > 3) return null
+  const out: BatchSkip[] = []
+  for (const item of skipped) {
+    if (
+      !isRecord(item) ||
+      typeof item.tool !== 'string' ||
+      typeof item.reason !== 'string' ||
+      item.reason.trim() === ''
+    ) {
+      return null
+    }
+    if (item.tool === 'batch_actions') return null
+    out.push({ tool: item.tool, reason: item.reason })
+  }
+  return out
+}
+
 export function batchStepsOf(payload: Record<string, unknown>): BatchStep[] | null {
   const steps = payload.steps
-  if (!Array.isArray(steps) || steps.length < 2 || steps.length > 3) return null
+  if (!Array.isArray(steps) || steps.length < 1 || steps.length > 3) return null
+  // عقد الجولة الثانية: الحزمة خطوة قابلة للتنفيذ واحدة على الأقل،
+  // ومجموع (الخطوات + المُتخطّاة المعلنة) بين 2 و4 — فالحزمة الجزئية
+  // (خطوة + تخطٍّ معلن) صالحة، والخطوة الوحيدة بلا أي سياق مجمّع لا.
+  const skipped = batchSkippedOf(payload)
+  if (skipped === null) return null
+  const total = steps.length + skipped.length
+  if (total < 2 || total > 4) return null
   const out: BatchStep[] = []
   for (const item of steps) {
     if (!isRecord(item) || typeof item.tool !== 'string' || !isRecord(item.payload)) {
@@ -2993,6 +3523,18 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
           `• ${answerStr(r.start_time).slice(0, 5)} — ${answerStr(r.group_name)}`,
       )
     const rest = answerRestLine(rows.length)
+    // تنبيهات مُطلقة وتذكيرات مستحقة (جولة التطوير الثانية): أسطر
+    // ختامية في نفس الملخص — غياب القسمين يبقي النص كما كان حرفياً.
+    const alertLines = answerRows(d.alerts).map((r) => {
+      const names = answerRows(r.triggered)
+        .slice(0, 3)
+        .map((s) => answerName(s))
+        .join('، ')
+      return `تنبيه غياب: ${answerNum(r.triggered_count)} طالب عدّى ${answerNum(r.min_absences)} مرات${names ? ` — ${names}` : ''}`
+    })
+    const reminderLines = answerRows(d.reminders)
+      .slice(0, READ_ANSWER_MAX_LINES)
+      .map((r) => `تذكير: ${answerStr(r.note)}`)
     return [
       `ملخص اليوم (${answerStr(d.date)})`,
       rows.length > 0 ? `حصص النهاردة: ${answerNum(d.sessions_count)}` : 'مفيش حصص النهاردة.',
@@ -3000,7 +3542,45 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       ...(rest ? [rest] : []),
       `تحصيل النهاردة: ${answerMoney(answerNum(collection.total))} من ${answerNum(collection.count)} دفعة`,
       `إجمالي المتأخرات: ${answerMoney(answerNum(unpaid.total_balance))} على ${answerNum(unpaid.count)} طالب`,
+      ...alertLines,
+      ...reminderLines,
     ].join('\n')
+  }
+  if (tool === 'entity_search') {
+    const students = answerRows(d.students)
+    const groups = answerRows(d.groups)
+    const sessions = answerRows(d.sessions)
+    if (students.length === 0 && groups.length === 0) {
+      return `بحث عن «${answerStr(d.query)}»\nمفيش طالب ولا مجموعة بالاسم ده.`
+    }
+    const lines = [`نتائج البحث عن «${answerStr(d.query)}»`]
+    for (const s of students) lines.push(`• طالب: ${answerName(s)}`)
+    for (const g of groups) {
+      const sess = sessions.find((x) => answerStr(x.group_id) === answerStr(g.id))
+      lines.push(
+        `• مجموعة: ${answerStr(g.name)}${sess ? ` — أقرب حصة ${answerStr(sess.session_date)} ${answerStr(sess.start_time).slice(0, 5)}` : ''}`,
+      )
+    }
+    return lines.join('\n')
+  }
+  if (tool === 'alert_status') {
+    if (d.storage_available === false) {
+      return 'التنبيهات المحفوظة لسه مش مفعّلة على الخادم — القواعد هتظهر هنا أول ما تتفعّل.'
+    }
+    const rules = answerRows(d.rules)
+    if (rules.length === 0) {
+      return 'التنبيهات المحفوظة\nمفيش قواعد تنبيه محفوظة لسه — جرّب: «لو غاب طالب أكتر من 3 مرات بلّغني».'
+    }
+    const lines = rules.map((r) => {
+      const names = answerRows(r.triggered)
+        .slice(0, READ_ANSWER_MAX_LINES)
+        .map((s) => `${answerName(s)} (${answerNum(s.absences)})`)
+        .join('، ')
+      return answerNum(r.triggered_count) > 0
+        ? `• غياب أكتر من ${answerNum(r.min_absences)} مرات: ${answerNum(r.triggered_count)} طالب دلوقتي — ${names}`
+        : `• غياب أكتر من ${answerNum(r.min_absences)} مرات: مفيش حد عدّاه دلوقتي`
+    })
+    return ['التنبيهات المحفوظة', ...lines].join('\n')
   }
   if (tool === 'group_report') {
     const homework = answerRecord(d.homework) ?? {}
@@ -3070,16 +3650,61 @@ const FOLLOW_UP_INTENTS: Record<string, SimilarityIntent[]> = {
   daily_brief: ['unpaid_students', 'absence_summary', 'collection_summary'],
   group_report: ['compare_groups', 'homework_summary'],
   compare_groups: ['group_report', 'sessions_overview'],
+  entity_search: ['sessions_overview', 'group_report'],
+  alert_status: ['absence_summary', 'daily_brief'],
 }
 
-export function followUpOptionsFor(tool: string): AssistantReplyOption[] {
-  const intents = FOLLOW_UP_INTENTS[tool] ?? []
+/**
+ * اقتراحات المتابعة: ثابتة من سجل النوايا + واعية بالبيانات (جولة
+ * التطوير الثانية) — تذكير متابعة أو قاعدة تنبيه يُقترحان فقط حين
+ * توجد نتيجة تستحق المتابعة فعلاً (متأخرون/غائبون/واجب معلّق)،
+ * وبحثٌ وجد مجموعة واحدة يقترح تقريرها وواجبها باسمها. الحدّ 5.
+ */
+export function followUpOptionsFor(tool: string, data?: unknown): AssistantReplyOption[] {
   const out: AssistantReplyOption[] = []
+  const d = answerRecord(data)
+  if (tool === 'unpaid_students' && d && answerNum(d.count) > 0) {
+    out.push({
+      id: 'remind_unpaid',
+      label: 'ذكّرني أتابعهم',
+      message: 'ذكّرني أتابع المتأخرين بكرة',
+    })
+  }
+  if (tool === 'absence_summary' && d && answerRows(d.students).length > 0) {
+    out.push({
+      id: 'alert_rule',
+      label: 'اعمل تنبيه غياب',
+      message: 'لو غاب طالب أكتر من 3 مرات بلّغني',
+    })
+    out.push({
+      id: 'remind_absence',
+      label: 'ذكّرني أتابع الغياب',
+      message: 'ذكّرني أتابع الغياب الأسبوع الجاي',
+    })
+  }
+  if (tool === 'homework_summary' && d && answerNum(d.pending) > 0) {
+    out.push({
+      id: 'remind_homework',
+      label: 'ذكّرني أتابع الواجب',
+      message: 'ذكّرني أراجع الواجب بكرة',
+    })
+  }
+  if (tool === 'entity_search' && d) {
+    const groups = answerRows(d.groups)
+    if (groups.length === 1) {
+      const name = answerStr(groups[0].name)
+      if (name) {
+        out.push({ id: 'entity_group_report', label: `تقرير ${name}`, message: `تقرير ${name}` })
+        out.push({ id: 'entity_group_homework', label: `واجب ${name}`, message: `واجب ${name}` })
+      }
+    }
+  }
+  const intents = FOLLOW_UP_INTENTS[tool] ?? []
   for (const intent of intents) {
     const spec = INTENT_REGISTRY.find((s) => s.intent === intent)
     if (spec) out.push({ id: intent, label: spec.label, message: spec.example })
   }
-  return out
+  return out.slice(0, 5)
 }
 
 // ----------------------------------------------------------------------------
@@ -3476,7 +4101,7 @@ async function handleMessage(
     const runId = await deps.beginRead(teacherId, step.tool, message, result.data)
     if (!runId) return jsonError(500, 'audit write failed')
     const answerText = buildReadAnswerText(step.tool, result.data)
-    const followUps = followUpOptionsFor(step.tool)
+    const followUps = followUpOptionsFor(step.tool, result.data)
     return json(200, {
       status: 'answered',
       run_id: runId,
@@ -3534,6 +4159,48 @@ function validateGenerateSessionsPayload(
   return { group_id: groupId, month }
 }
 
+export interface CreateAlertRulePayload {
+  kind: 'absence'
+  min_absences: number
+}
+
+function validateCreateAlertRulePayload(
+  payload: Record<string, unknown>,
+): CreateAlertRulePayload | null {
+  const min = typeof payload.min_absences === 'number' ? payload.min_absences : NaN
+  if (payload.kind !== 'absence' || !Number.isInteger(min) || min < 1 || min > 50) {
+    return null
+  }
+  return { kind: 'absence', min_absences: min }
+}
+
+export interface DeleteAlertRulePayload {
+  /** حدّ القواعد المحذوفة — 0 يعني كل قواعد تنبيه الغياب */
+  min_absences: number
+}
+
+function validateDeleteAlertRulePayload(
+  payload: Record<string, unknown>,
+): DeleteAlertRulePayload | null {
+  const min = typeof payload.min_absences === 'number' ? payload.min_absences : NaN
+  if (!Number.isInteger(min) || min < 0 || min > 50) return null
+  return { min_absences: min }
+}
+
+export interface CreateReminderPayload {
+  note: string
+  due_date: string
+}
+
+function validateCreateReminderPayload(
+  payload: Record<string, unknown>,
+): CreateReminderPayload | null {
+  const note = typeof payload.note === 'string' ? payload.note.trim() : ''
+  const due = typeof payload.due_date === 'string' ? payload.due_date.trim() : ''
+  if (!note || note.length > 200 || !isIsoDate(due)) return null
+  return { note, due_date: due }
+}
+
 function normalizeActionPayload(
   tool: string,
   payload: Record<string, unknown>,
@@ -3550,21 +4217,88 @@ function normalizeActionPayload(
     const valid = validateGenerateSessionsPayload(payload)
     return valid ? { ...valid } : null
   }
+  if (tool === 'create_alert_rule') {
+    const valid = validateCreateAlertRulePayload(payload)
+    return valid ? { ...valid } : null
+  }
+  if (tool === 'delete_alert_rule') {
+    const valid = validateDeleteAlertRulePayload(payload)
+    return valid ? { ...valid } : null
+  }
+  if (tool === 'create_reminder') {
+    const valid = validateCreateReminderPayload(payload)
+    return valid ? { ...valid } : null
+  }
   if (tool === 'batch_actions') {
     // حزمة متسلسلة: كل خطوة تُطبَّع بمحقّق أداتها نفسه، وحزمة داخل
     // حزمة مرفوضة بنيوياً (batchStepsOf) — فالحمولة المخزّنة للهاش
-    // هي الخطوات المُطبَّعة فقط.
+    // هي الخطوات المُطبَّعة وإعلانات التخطي كما هي فقط.
     const subs = batchStepsOf(payload)
     if (!subs) return null
+    const skipped = batchSkippedOf(payload)
+    if (skipped === null) return null
     const steps: BatchStep[] = []
     for (const sub of subs) {
       const normalized = normalizeActionPayload(sub.tool, sub.payload)
       if (!normalized) return null
       steps.push({ tool: sub.tool, payload: normalized })
     }
-    return { steps }
+    return { steps, ...(skipped.length > 0 ? { skipped } : {}) }
   }
   return null
+}
+
+/**
+ * مطابقة اسم كيان لاستعلام بحث موحّد (جولة التطوير الثانية): احتواء
+ * متبادل بالنص المُطبَّع، أو تطابق كل رموز الاستعلام برمز من الاسم
+ * بالتشابه الغني نفسه المستخدم في تصنيف النوايا (أخطاء إملائية
+ * محتملة بلا تخمين فضفاض).
+ */
+export function entityNameMatches(query: string, name: string): boolean {
+  const q = normalizeArabicText(query)
+  const n = normalizeArabicText(name)
+  if (!q || !n) return false
+  if (n.includes(q) || q.includes(n)) return true
+  const qTokens = similarityTokens(q)
+  const nTokens = similarityTokens(n)
+  if (qTokens.length === 0 || nTokens.length === 0) return false
+  return qTokens.every((qt) =>
+    nTokens.some((nt) => richTokenSimilarity(qt, nt) >= RICH_TOKEN_FLOOR),
+  )
+}
+
+/**
+ * تقييم قواعد التنبيه على بيانات حية (جولة التطوير الثانية): لكل
+ * قاعدة نشطة، الطلاب المتجاوزون حدّها الآن بنفس حساب الغياب — تقييم
+ * قراءة لحظي عند الطلب، لا إرسال ولا جدولة.
+ */
+export function evaluateAlertRules(
+  rules: AlertRuleRow[],
+  attendance: AttendanceRow[],
+  students: StudentRow[],
+): {
+  id: string
+  kind: 'absence'
+  min_absences: number
+  triggered_count: number
+  triggered: { student_id: string; name: string; absences: number }[]
+}[] {
+  return rules
+    .filter((r) => r.active)
+    .map((rule) => {
+      const absence = computeAbsence(attendance, students, rule.min_absences)
+      return {
+        id: rule.id,
+        kind: rule.kind,
+        min_absences: rule.min_absences,
+        triggered_count: absence.students.length,
+        triggered: absence.students.map((s) => ({
+          student_id: s.student_id,
+          name: s.name,
+          absences: s.absences,
+        })),
+      }
+    })
 }
 
 async function runReadTool(
@@ -3680,6 +4414,26 @@ async function runReadTool(
     const collection = computeCollection(payments)
     const currentMonth = new Date(deps.now()).toISOString().slice(0, 7) + '-01'
     const unpaid = computeUnpaid(balances, students, currentMonth)
+    // أقسام التنبيهات والتذكيرات (جولة التطوير الثانية): تُرفق فقط
+    // حين توجد اعتماديات التخزين وتوجد نتائج فعلية — فالملخص بلا
+    // تنبيهات مستحقة يبقى كما هو حرفياً. التقييم فوق بيانات القراءة
+    // نفسها (الحضور يُجلب مرة إضافية هنا فقط حين توجد قواعد).
+    let alerts: ReturnType<typeof evaluateAlertRules> | undefined
+    if (deps.listAlertRules) {
+      const rules = await deps.listAlertRules(teacherId)
+      if (rules.length > 0) {
+        const attendance = await deps.fetchAttendance(teacherId)
+        const triggered = evaluateAlertRules(rules, attendance, students).filter(
+          (r) => r.triggered_count > 0,
+        )
+        if (triggered.length > 0) alerts = triggered
+      }
+    }
+    let reminders: ReminderRow[] | undefined
+    if (deps.listDueReminders) {
+      const due = await deps.listDueReminders(teacherId, date)
+      if (due.length > 0) reminders = due
+    }
     return {
       ok: true,
       data: {
@@ -3692,6 +4446,8 @@ async function runReadTool(
           total_balance: unpaid.total_balance,
           overdue_total: unpaid.overdue_total,
         },
+        ...(alerts ? { alerts } : {}),
+        ...(reminders ? { reminders } : {}),
       },
     }
   }
@@ -3767,6 +4523,72 @@ async function runReadTool(
     if (!a || !b) return { ok: false, error: 'group not found' }
     return { ok: true, data: { month, groups: [a, b] } }
   }
+  if (tool === 'entity_search') {
+    // بحث موحّد (جولة التطوير الثانية): طلاب ومجموعات بالاسم الضبابي
+    // + أقرب حصة لكل مجموعة مطابقة — فوق نفس الجالبيات، بلا مصدر جديد.
+    const query = typeof args.query === 'string' ? args.query.trim() : ''
+    if (!query) return { ok: false, error: 'entity search needs a query' }
+    const rawGroups = Array.isArray(args.groups) ? args.groups : []
+    const groups: { id: string; name: string }[] = []
+    for (const g of rawGroups.slice(0, 100)) {
+      if (isRecord(g) && typeof g.id === 'string' && typeof g.name === 'string') {
+        groups.push({ id: g.id, name: g.name })
+      }
+    }
+    const students = await deps.fetchStudents(teacherId)
+    const matchedStudents = students
+      .filter((s) => entityNameMatches(query, s.name))
+      .slice(0, 5)
+      .map((s) => ({ id: s.id, name: s.name }))
+    const matchedGroups = groups
+      .filter((g) => entityNameMatches(query, g.name))
+      .slice(0, 5)
+    const nowIso = new Date(deps.now()).toISOString()
+    const month = nowIso.slice(0, 7)
+    const today = nowIso.slice(0, 10)
+    const sessions: {
+      group_id: string
+      group_name: string
+      session_date: string
+      start_time: string
+    }[] = []
+    for (const g of matchedGroups) {
+      const rows = await deps.fetchSessionsInMonth(teacherId, g.id, month)
+      const next =
+        rows.find((s) => s.session_date >= today) ?? rows[rows.length - 1] ?? null
+      if (next) {
+        sessions.push({
+          group_id: g.id,
+          group_name: g.name,
+          session_date: next.session_date,
+          start_time: next.start_time,
+        })
+      }
+    }
+    return {
+      ok: true,
+      data: { query, students: matchedStudents, groups: matchedGroups, sessions },
+    }
+  }
+  if (tool === 'alert_status') {
+    // حالة التنبيهات: القواعد المحفوظة + تقييمها الحي الآن. غياب
+    // اعتماد التخزين (نشر أقدم) = قائمة فارغة بعلم storage_available
+    // حتى يصرّح نص الإجابة بذلك بدل ادعاء «مفيش قواعد» كذباً.
+    const rules = deps.listAlertRules
+      ? await deps.listAlertRules(teacherId)
+      : []
+    const [attendance, students] = await Promise.all([
+      deps.fetchAttendance(teacherId),
+      deps.fetchStudents(teacherId),
+    ])
+    return {
+      ok: true,
+      data: {
+        storage_available: Boolean(deps.listAlertRules),
+        rules: evaluateAlertRules(rules, attendance, students),
+      },
+    }
+  }
   return { ok: false, error: `unknown read tool: ${tool}` }
 }
 
@@ -3789,6 +4611,28 @@ async function handleConfirm(
   if (!spec || spec.kind !== 'action') {
     await deps.completeRun(runId, false, null, `unknown action tool: ${confirmed.tool}`)
     return jsonError(422, `unknown action tool: ${confirmed.tool}`)
+  }
+
+  // الحزمة لها مسارها الجزئي (جولة التطوير الثانية): كل خطوة تُعاد
+  // تصديقها وحدها — خطوة مات كيانها بين الاقتراح والتأكيد تُتخطّى
+  // مُعلنةً في النتيجة ويُنفَّذ الباقي؛ وإن ماتت كلها يُقفل القيد
+  // فاشلاً بالأسباب نفسها (لا إسقاط صامت للكل ولا نجاح جزئي صامت).
+  if (confirmed.tool === 'batch_actions') {
+    let outcome: BatchExecution
+    try {
+      outcome = await executeBatchPartial(confirmed.payload, teacherId, deps)
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'execution failed'
+      await deps.completeRun(runId, false, null, message)
+      return jsonError(500, message)
+    }
+    if (!outcome.ok) {
+      await deps.completeRun(runId, false, null, outcome.error)
+      return jsonError(422, outcome.error)
+    }
+    await deps.completeRun(runId, true, outcome.result, null)
+    log(`assistant run executed: run=${runId} tool=${confirmed.tool}`)
+    return json(200, { status: 'executed', run_id: runId, result: outcome.result })
   }
 
   // إعادة التحقق من الحمولة المخزّنة ضد البيانات الحالية قبل أي كتابة
@@ -3840,18 +4684,99 @@ async function reverifyPayload(
     if (!group) return 'group no longer exists'
     return null
   }
-  if (tool === 'batch_actions') {
-    // إعادة تحقق الحزمة = إعادة تحقق كل خطوة بمحقّقها نفسه قبل أي
-    // كتابة — أول خطأ يوقف الحزمة كلها بلا تنفيذ جزئي في هذه المرحلة
-    const subs = batchStepsOf(payload)
-    if (!subs) return 'stored payload no longer validates'
-    for (const sub of subs) {
-      const err = await reverifyPayload(sub.tool, sub.payload, teacherId, deps)
-      if (err) return `${sub.tool}: ${err}`
-    }
-    return null
+  if (tool === 'create_alert_rule') {
+    // القاعدة تُحفظ في مخزنها الخاص — لا كيان أعمال تُعاد تصديقه،
+    // فإعادة التحقق شكلية (المخزن نفسه يُفحص عند التنفيذ).
+    return validateCreateAlertRulePayload(payload)
+      ? null
+      : 'stored payload no longer validates'
   }
+  if (tool === 'delete_alert_rule') {
+    return validateDeleteAlertRulePayload(payload)
+      ? null
+      : 'stored payload no longer validates'
+  }
+  if (tool === 'create_reminder') {
+    return validateCreateReminderPayload(payload)
+      ? null
+      : 'stored payload no longer validates'
+  }
+  // batch_actions لا تمر هنا: تأكيدها له مسار executeBatchPartial
+  // الجزئي في handleConfirm (كل خطوة تُعاد تصديقها بهذه الدالة نفسها).
   return `no re-verifier for tool: ${tool}`
+}
+
+/** سبب تخطٍّ عربي معلن لخطوة حزمة مات كيانها قبل التأكيد */
+function batchSkipReasonFor(tool: string, reverifyError: string): string {
+  if (reverifyError.includes('group no longer exists')) return 'المجموعة ما بقتش موجودة'
+  if (reverifyError.includes('session no longer exists')) return 'الحصة ما بقتش موجودة'
+  if (reverifyError.includes('student no longer exists')) return 'الطالب ما بقاش موجود'
+  if (reverifyError.includes('no longer validates')) return 'بيانات الخطوة ما بقتش سليمة'
+  return `الكيان المطلوب مش متاح دلوقتي (${tool})`
+}
+
+export type BatchExecution =
+  | {
+      ok: true
+      result: {
+        steps: { tool: string; result: unknown }[]
+        skipped: BatchSkip[]
+        partial: boolean
+      }
+    }
+  | { ok: false; error: string }
+
+/**
+ * تنفيذ حزمة جزئي آمن (جولة التطوير الثانية — سدّ فجوة #315): كل
+ * خطوة تُعاد تصديقها بمحقّق أداتها قبل أي كتابة؛ خطوة فشل تصديقها
+ * تُتخطّى بسبب عربي معلن (يُضاف لإعلانات التخطيط إن وُجدت) ويُنفَّذ
+ * الباقي بالترتيب. فشل خطوة أثناء التنفيذ نفسه يوقف الباقي ويرمي
+ * بخطأ يسمّي المكتمل والمُتخطّى معاً — والقيد يُقفل failed في
+ * handleConfirm (لا نجاح جزئي صامت في أي مسار).
+ */
+async function executeBatchPartial(
+  payload: Record<string, unknown>,
+  teacherId: string,
+  deps: AssistantDeps,
+): Promise<BatchExecution> {
+  const subs = batchStepsOf(payload)
+  if (!subs) return { ok: false, error: 'stored payload no longer validates' }
+  const skipped: BatchSkip[] = [...(batchSkippedOf(payload) ?? [])]
+  const executable: BatchStep[] = []
+  for (const sub of subs) {
+    const err = await reverifyPayload(sub.tool, sub.payload, teacherId, deps)
+    if (err) {
+      skipped.push({ tool: sub.tool, reason: batchSkipReasonFor(sub.tool, err) })
+    } else {
+      executable.push(sub)
+    }
+  }
+  if (executable.length === 0) {
+    const declared = skipped.map((s) => `${s.tool}: ${s.reason}`).join('؛ ')
+    return { ok: false, error: `batch has no executable steps left — ${declared}` }
+  }
+  const outcomes: { tool: string; result: unknown }[] = []
+  for (const sub of executable) {
+    try {
+      outcomes.push({
+        tool: sub.tool,
+        result: await executeAction(sub.tool, sub.payload, teacherId, deps),
+      })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'execution failed'
+      const skippedNote =
+        skipped.length > 0
+          ? `; skipped declared: ${skipped.map((s) => s.tool).join(', ')}`
+          : ''
+      throw new Error(
+        `batch step ${sub.tool} failed after ${outcomes.length} completed step(s): ${message}${skippedNote}`,
+      )
+    }
+  }
+  return {
+    ok: true,
+    result: { steps: outcomes, skipped, partial: skipped.length > 0 },
+  }
 }
 
 async function executeAction(
@@ -3885,28 +4810,35 @@ async function executeAction(
     )
     return { group_id: valid.group_id, month: valid.month, created }
   }
-  if (tool === 'batch_actions') {
-    // تنفيذ متسلسل بالترتيب المعلن في بطاقة التأكيد الواحدة: كل خطوة
-    // بمنفّذ أداتها نفسه. فشل خطوة يوقف الباقي ويرمي بخطأ يسمّيها —
-    // الخطوات المكتملة قبلها منفّذة فعلاً وتُذكر في رسالة الخطأ
-    // وقيد التشغيل يُغلق failed (لا نجاح جزئي صامت).
-    const subs = batchStepsOf(payload)
-    if (!subs) throw new Error('stored payload no longer validates')
-    const outcomes: { tool: string; result: unknown }[] = []
-    for (const sub of subs) {
-      try {
-        outcomes.push({
-          tool: sub.tool,
-          result: await executeAction(sub.tool, sub.payload, teacherId, deps),
-        })
-      } catch (e) {
-        const message = e instanceof Error ? e.message : 'execution failed'
-        throw new Error(
-          `batch step ${sub.tool} failed after ${outcomes.length} completed step(s): ${message}`,
-        )
-      }
+  if (tool === 'create_alert_rule') {
+    const valid = validateCreateAlertRulePayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    if (!deps.insertAlertRule) {
+      throw new Error('alert rule storage is not available yet')
     }
-    return { steps: outcomes }
+    const row = await deps.insertAlertRule(teacherId, valid.min_absences)
+    if (!row) throw new Error('alert rule could not be saved')
+    return { rule_id: row.id, kind: valid.kind, min_absences: valid.min_absences }
   }
+  if (tool === 'delete_alert_rule') {
+    const valid = validateDeleteAlertRulePayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    if (!deps.deleteAlertRules) {
+      throw new Error('alert rule storage is not available yet')
+    }
+    const deleted = await deps.deleteAlertRules(teacherId, valid.min_absences)
+    return { deleted, min_absences: valid.min_absences }
+  }
+  if (tool === 'create_reminder') {
+    const valid = validateCreateReminderPayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    if (!deps.insertReminder) {
+      throw new Error('reminder storage is not available yet')
+    }
+    const row = await deps.insertReminder(teacherId, valid.note, valid.due_date)
+    if (!row) throw new Error('reminder could not be saved')
+    return { reminder_id: row.id, note: valid.note, due_date: valid.due_date }
+  }
+  // batch_actions لا تُنفَّذ من هنا: مسارها executeBatchPartial.
   throw new Error(`no executor for tool: ${tool}`)
 }

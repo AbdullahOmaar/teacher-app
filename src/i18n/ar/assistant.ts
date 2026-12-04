@@ -115,6 +115,22 @@ export const assistant = {
   cancelledMsg: 'اتلغى الاقتراح — مفيش حاجة اتنفذت.',
   failedMsg: 'التنفيذ ما كملش — الاقتراح اتقفل، اطلب من جديد.',
   proposalExpires: 'الاقتراح صالح لحد {time}',
+  proposalAlertRule: 'إنشاء قاعدة تنبيه غياب',
+  proposalDeleteAlertRule: 'حذف قواعد تنبيه الغياب',
+  proposalReminder: 'تذكير متابعة',
+  fieldCondition: 'الشرط',
+  alertConditionAbsence: 'غياب طالب أكتر من {count} مرات',
+  alertDeleteAll: 'كل قواعد تنبيه الغياب',
+  fieldNote: 'التذكير',
+  fieldDueDate: 'تاريخ الاستحقاق',
+  batchSkippedLabel: 'هيتخطّى',
+  toolGenerateSessions: 'توليد الحصص',
+  toolSetHomework: 'تعليم الواجب',
+  batchPartialMsg: 'اتنفذ {done} إجراء، واتخطّى {skipped} — ده اللي اتخطّى وليه:',
+  copyResult: 'نسخ النتيجة',
+  shareResult: 'مشاركة النتيجة',
+  copiedMsg: 'اتنسخت',
+  barHomeworkRate: 'نسبة تسليم الواجب',
 
   // --- أخطاء المحادثة ---
   // لا نصّ عام هنا: كل فشل له رسالته المحددة (قاعدة المالك — مفيش خطأ عام).

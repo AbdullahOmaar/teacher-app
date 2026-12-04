@@ -747,3 +747,186 @@ describe('AssistantPage — interactive reply options (owner 2026-12-03)', () =>
     expect(screen.queryByTestId('reply-options')).not.toBeInTheDocument()
   })
 })
+
+// ============================================================================
+// جولة التطوير الثانية (2026-12-04): تصدير/مشاركة نتائج القراءة من
+// العميل، أشرطة نسب في بطاقات النتائج، خيارات متابعة تحت نتائج
+// القراءة (كانت تُسقَط صامتة)، بطاقات اقتراح الأدوات الجديدة
+// (تنبيه/تذكير)، وتصريح الحزمة الجزئية عند التخطيط وعند التأكيد.
+// ============================================================================
+
+describe('AssistantPage — round 2 (export/share, bars, new proposals, partial batch)', () => {
+  const writeText = vi.fn(async () => {})
+
+  beforeEach(() => {
+    api.fetchAssistantStatus.mockResolvedValue(READY_STATUS)
+    api.sendAssistantMessage.mockReset()
+    api.confirmAssistantProposal.mockReset()
+    writeText.mockClear()
+    Object.defineProperty(window.navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+  })
+
+  it('a read bubble carries copy/share actions and the follow-up options render under it', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'answered',
+      answerText: 'المتأخرات الحالية\nالإجمالي: 900 ج — 2 طالب',
+      runId: 'r-20',
+      tool: 'unpaid_students',
+      result: { total_balance: 900, count: 2, students: [] },
+      options: [
+        { id: 'remind_unpaid', label: 'ذكّرني أتابعهم', message: 'ذكّرني أتابع المتأخرين بكرة' },
+      ],
+    })
+    renderPage()
+    await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.click(screen.getByRole('button', { name: /المتأخرات/ }))
+
+    expect(await screen.findByText(/الإجمالي: 900 ج/)).toBeInTheDocument()
+    // أزرار التصدير/المشاركة داخل فقاعة النتيجة نفسها
+    expect(screen.getByTestId('read-actions')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /نسخ النتيجة/ }))
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('المتأخرات الحالية\nالإجمالي: 900 ج — 2 طالب'),
+    )
+    expect(await screen.findByText('اتنسخت')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /مشاركة النتيجة/ })).toBeInTheDocument()
+    // خيارات المتابعة من الدالة ظاهرة تحت النتيجة (كانت تُسقَط قبل الجولة)
+    expect(screen.getByTestId('reply-options')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /ذكّرني أتابعهم/ })).toBeInTheDocument()
+  })
+
+  it('a homework read renders a submission-rate percentage bar', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'answered',
+      answerText: null,
+      runId: 'r-21',
+      tool: 'homework_summary',
+      result: {
+        session: { session_date: '2026-11-24' },
+        attended: 10,
+        submitted: 7,
+        pending: 3,
+        pending_students: [],
+      },
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'واجب آخر حصة؟' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByTestId('result-bars')).toBeInTheDocument()
+    expect(screen.getByText('نسبة تسليم الواجب')).toBeInTheDocument()
+    expect(screen.getByText('70%')).toBeInTheDocument()
+  })
+
+  it('an alert-rule proposal card shows the condition line; a reminder card shows note and due date', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-22',
+      tool: 'create_alert_rule',
+      payload: { kind: 'absence', min_absences: 3 },
+      payloadHash: 'hash-rule',
+      expiresAt: '',
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'لو غاب طالب أكتر من 3 مرات بلّغني' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText('إنشاء قاعدة تنبيه غياب')).toBeInTheDocument()
+    expect(screen.getByText('غياب طالب أكتر من 3 مرات')).toBeInTheDocument()
+  })
+
+  it('a reminder proposal card renders its own title and lines', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-23',
+      tool: 'create_reminder',
+      payload: { note: 'أتابع المتأخرين', due_date: '2026-11-26' },
+      payloadHash: 'hash-rem',
+      expiresAt: '',
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'ذكّرني أتابع المتأخرين بكرة' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText('تذكير متابعة')).toBeInTheDocument()
+    expect(screen.getByText('أتابع المتأخرين')).toBeInTheDocument()
+    expect(screen.getByText('2026-11-26')).toBeInTheDocument()
+  })
+
+  it('a batch proposal card declares plan-time skipped steps with their reasons', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-24',
+      tool: 'batch_actions',
+      payload: {
+        steps: [
+          { tool: 'generate_sessions', payload: { group_id: 'g-1', month: '2026-12' } },
+        ],
+        skipped: [{ tool: 'add_student', reason: 'اسم الطالب مش واضح في الطلب' }],
+      },
+      payloadHash: 'hash-batch',
+      expiresAt: '',
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'ولّد الحصص وضيف طالب' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(
+      await screen.findByText('إجراء مجمّع — خطوات متسلسلة بتأكيد واحد'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('هيتخطّى:')).toBeInTheDocument()
+    expect(screen.getByText(/اسم الطالب مش واضح في الطلب/)).toBeInTheDocument()
+  })
+
+  it('a partially executed batch pushes a declaration bubble naming what was skipped and why', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-25',
+      tool: 'batch_actions',
+      payload: {
+        steps: [
+          { tool: 'generate_sessions', payload: { group_id: 'g-1', month: '2026-12' } },
+          { tool: 'generate_sessions', payload: { group_id: 'g-2', month: '2026-12' } },
+        ],
+      },
+      payloadHash: 'hash-batch-2',
+      expiresAt: '',
+    })
+    api.confirmAssistantProposal.mockResolvedValue({
+      tool: 'batch_actions',
+      result: {
+        steps: [{ tool: 'generate_sessions', result: { created: 4 } }],
+        skipped: [
+          { tool: 'generate_sessions', reason: 'المجموعة ما بقتش موجودة' },
+        ],
+        partial: true,
+      },
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'ولّد حصص المجموعتين' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(
+      await screen.findByText('إجراء مجمّع — خطوات متسلسلة بتأكيد واحد'),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد التنفيذ/ }))
+
+    // التصريح ظاهر: كم نُفّذ وكم تُخطّي وسبب التخطي — لا نجاح صامت
+    expect(await screen.findByText(/اتنفذ 1 إجراء، واتخطّى 1/)).toBeInTheDocument()
+    expect(screen.getByText(/المجموعة ما بقتش موجودة/)).toBeInTheDocument()
+  })
+})

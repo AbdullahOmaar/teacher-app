@@ -133,6 +133,25 @@ const CASES = [
   // --- مهام متسلسلة بتأكيد واحد مجمّع (batch — الجيل التالي) ---
   ['ولّد حصص مجموعة السبت الشهر الجاي وضيف طالب كريم سامي في مجموعة السبت', 'batch:generate_sessions+add_student'],
   ['ضيف طالب كريم سامي في مجموعة السبت وولّد حصص مجموعة السبت الشهر الجاي', 'batch:add_student+generate_sessions'],
+  // --- بحث موحّد عن كيان (entity_search — جولة التطوير الثانية) ---
+  ['دوّر على كريم سامي', 'entity_search'],
+  ['ابحث عن طالب اسمه كريم', 'entity_search'],
+  ['فين مجموعة السبت؟', 'entity_search'],
+  ['دور علي مجموعة السبت', 'entity_search'],
+  // --- حالة التنبيهات (alert_status — جولة التطوير الثانية) ---
+  ['ايه اخبار التنبيهات؟', 'alert_status'],
+  ['وريني تنبيهاتي', 'alert_status'],
+  ['قواعد التنبيه اللي عندي', 'alert_status'],
+  // --- قاعدة تنبيه شرطية (create_alert_rule — جولة التطوير الثانية) ---
+  ['لو غاب طالب أكتر من 3 مرات بلّغني', 'create_alert_rule:3'],
+  ['لو طالب غاب اكتر من ٥ مرات نبهني', 'create_alert_rule:5'],
+  ['اذا غاب حد اكتر من مرتين علمني', 'create_alert_rule:2'],
+  // --- تذكير متابعة (create_reminder — جولة التطوير الثانية) ---
+  ['ذكّرني أتابع المتأخرين بكرة', 'create_reminder'],
+  ['ذكرني اراجع الواجب الاسبوع الجاي', 'create_reminder'],
+  // --- توليد متكرر متعدد الشهور (recurring — جولة التطوير الثانية) ---
+  ['ولّد حصص مجموعة السبت لمدة 3 شهور من الشهر الجاي', 'batch:generate_sessions+generate_sessions+generate_sessions'],
+  ['ولد حصص مجموعة السبت شهرين من الشهر الجاي', 'batch:generate_sessions+generate_sessions'],
 ]
 
 // حالات مقارنة مجموعتين: [الرسالة، المجموعتان المتوقعتان] — بمجموعتين
@@ -231,9 +250,72 @@ const CONTEXT_CASES = [
   },
 ]
 
+// حالات توليد متعدد الشهور: الشهور المتوقعة حرفياً في خطوات الحزمة
+// (NOW = 2026-11-25 — «من الشهر الجاي» تبدأ 2026-12)
+const MULTI_MONTH_CASES = [
+  {
+    message: 'ولّد حصص مجموعة السبت لمدة 3 شهور من الشهر الجاي',
+    groups: oneGroup,
+    months: ['2026-12', '2027-01', '2027-02'],
+  },
+  {
+    message: 'ولد حصص مجموعة السبت شهرين من الشهر الجاي',
+    groups: oneGroup,
+    months: ['2026-12', '2027-01'],
+  },
+]
+
+// حالات توليد لمجموعتين بطلب واحد: حزمة توليد بخطوتين مختلفتي المجموعة
+const MULTI_GROUP_GEN_CASES = [
+  {
+    message: 'ولّد حصص مجموعة السبت ومجموعة الاثنين الشهر الجاي',
+    groups: twoGroups,
+    groupIds: ['g-sat', 'g-mon'],
+    month: '2026-12',
+  },
+]
+
+// حالات الحزمة الجزئية عند التخطيط: خطوة سليمة + خطوة ناقصة الكيان
+// تُعلَن في skipped ولا تُسقط الحزمة كلها (سد فجوة #315 المعلنة)
+const PARTIAL_BATCH_CASES = [
+  {
+    // إضافة طالب بلا اسم = خطوة غير قابلة للبناء؛ التوليد سليم فيبقى
+    message: 'ولّد حصص مجموعة السبت الشهر الجاي وضيف طالب في مجموعة السبت',
+    groups: oneGroup,
+    steps: ['generate_sessions'],
+    skippedTools: ['add_student'],
+  },
+]
+
+// حالات تلخيص المحادثة: «لخّص اللي عملناه» بعد طلبات سابقة مصنّفة
+const SUMMARY_CASES = [
+  {
+    history: [
+      { role: 'user', text: 'مين عليه متأخرات؟' },
+      { role: 'assistant', text: 'المتأخرات الحالية' },
+      { role: 'user', text: 'مين غاب كتير؟' },
+      { role: 'assistant', text: 'الغياب المتكرر' },
+    ],
+    message: 'لخّص اللي عملناه',
+    groups: oneGroup,
+    includes: ['المتأخرات', 'الغياب'],
+  },
+]
+
 function judge(step, expect) {
   if (expect === 'fallback') {
     return step.type === 'answer' && (step.options ?? []).length >= 7
+  }
+  if (expect.startsWith('create_alert_rule:')) {
+    const min = Number(expect.slice('create_alert_rule:'.length))
+    return (
+      step.type === 'action' &&
+      step.tool === 'create_alert_rule' &&
+      step.payload?.min_absences === min
+    )
+  }
+  if (expect === 'create_reminder') {
+    return step.type === 'action' && step.tool === 'create_reminder'
   }
   if (expect === 'help') {
     return step.type === 'answer' && (step.options ?? []).some((o) => o.id === 'unpaid_students')
@@ -324,8 +406,58 @@ for (const c of STUDENT_CASES) {
   else misses.push(`  ✗ [طالب] «${c.message}» → توقّع ${c.expect}${c.name ? ` «${c.name}»` : ''}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
 }
 
+for (const c of MULTI_MONTH_CASES) {
+  const d = new DeterministicPlanner({ loadGroups: async () => c.groups, now: () => NOW })
+  const step = await d.plan({ message: c.message, teacherId: TEACHER, history: [] })
+  const months =
+    step.type === 'action' && step.tool === 'batch_actions'
+      ? (step.payload?.steps ?? []).map((s) => s.payload?.month)
+      : []
+  const ok = JSON.stringify(months) === JSON.stringify(c.months)
+  if (ok) pass++
+  else misses.push(`  ✗ [متعدد الشهور] «${c.message}» → توقّع شهور ${c.months}، فعلي ${JSON.stringify(step).slice(0, 160)}`)
+}
+for (const c of MULTI_GROUP_GEN_CASES) {
+  const d = new DeterministicPlanner({ loadGroups: async () => c.groups, now: () => NOW })
+  const step = await d.plan({ message: c.message, teacherId: TEACHER, history: [] })
+  const steps =
+    step.type === 'action' && step.tool === 'batch_actions' ? (step.payload?.steps ?? []) : []
+  const ok =
+    steps.length === 2 &&
+    JSON.stringify(steps.map((s) => s.payload?.group_id).sort()) ===
+      JSON.stringify([...c.groupIds].sort()) &&
+    steps.every((s) => s.tool === 'generate_sessions' && s.payload?.month === c.month)
+  if (ok) pass++
+  else misses.push(`  ✗ [مجموعتان] «${c.message}» → توقّع توليد ${c.groupIds} لشهر ${c.month}، فعلي ${JSON.stringify(step).slice(0, 160)}`)
+}
+for (const c of PARTIAL_BATCH_CASES) {
+  const d = new DeterministicPlanner({ loadGroups: async () => c.groups, now: () => NOW })
+  const step = await d.plan({ message: c.message, teacherId: TEACHER, history: [] })
+  const steps =
+    step.type === 'action' && step.tool === 'batch_actions' ? (step.payload?.steps ?? []) : []
+  const skipped =
+    step.type === 'action' && step.tool === 'batch_actions' ? (step.payload?.skipped ?? []) : []
+  const ok =
+    JSON.stringify(steps.map((s) => s.tool)) === JSON.stringify(c.steps) &&
+    JSON.stringify(skipped.map((s) => s.tool).sort()) ===
+      JSON.stringify([...c.skippedTools].sort()) &&
+    skipped.every((s) => typeof s.reason === 'string' && s.reason.length > 0)
+  if (ok) pass++
+  else misses.push(`  ✗ [حزمة جزئية] «${c.message}» → توقّع خطوات ${c.steps} ومتخطّى ${c.skippedTools}، فعلي ${JSON.stringify(step).slice(0, 200)}`)
+}
+for (const c of SUMMARY_CASES) {
+  const d = new DeterministicPlanner({ loadGroups: async () => c.groups, now: () => NOW })
+  const step = await d.plan({ message: c.message, teacherId: TEACHER, history: c.history })
+  const ok =
+    step.type === 'answer' &&
+    c.includes.every((s) => (step.text ?? '').includes(s))
+  if (ok) pass++
+  else misses.push(`  ✗ [تلخيص] «${c.message}» → توقّع ملخصاً فيه ${c.includes}، فعلي ${JSON.stringify(step).slice(0, 200)}`)
+}
+
 const total =
-  CASES.length + CONTEXT_CASES.length + COMPARE_CASES.length + REFERENCE_CASES.length + STUDENT_CASES.length
+  CASES.length + CONTEXT_CASES.length + COMPARE_CASES.length + REFERENCE_CASES.length + STUDENT_CASES.length +
+  MULTI_MONTH_CASES.length + MULTI_GROUP_GEN_CASES.length + PARTIAL_BATCH_CASES.length + SUMMARY_CASES.length
 console.log(`\nنتيجة البطارية: ${pass}/${total} = ${((pass / total) * 100).toFixed(1)}%`)
 if (misses.length > 0) {
   console.log('الإخفاقات:')
