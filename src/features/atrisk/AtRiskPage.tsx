@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { CalendarX2, CheckCheck, MessageCircle, ReceiptText, ShieldCheck, UserRound } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { ActionTile, ActionTiles } from '../../components/ui/ActionTiles'
@@ -68,7 +69,7 @@ export function AtRiskPage() {
         <LoadingState />
       ) : atRiskQ.error ? (
         <ErrorState
-          message={atRiskQ.error instanceof Error ? atRiskQ.error.message : t('common.unknownError')}
+          message={displayErrorMessage(atRiskQ.error, t('common.unknownError'))}
           onRetry={() => void invalidatePrefixes(qc, [ATRISK])}
         />
       ) : items.length === 0 ? (

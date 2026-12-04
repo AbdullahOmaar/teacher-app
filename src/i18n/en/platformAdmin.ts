@@ -401,6 +401,7 @@ export const platformAdmin = {
   planProTrial: "Pro trial — 30 days",
   activationPlanLabel: "Activation plan",
   registerTeacher: "Register a teacher",
+  registerTeacherTitle: "New teacher account",
   registerNameLabel: "Teacher name",
   registerEmailLabel: "Email (sign-in credentials)",
   registerPhoneLabel: "Mobile (optional)",
