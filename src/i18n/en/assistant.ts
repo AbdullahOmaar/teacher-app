@@ -86,6 +86,7 @@ export const assistant = {
   proposalSetHomeworkDone: "Mark homework: “Submitted”",
   proposalSetHomeworkMissing: "Mark homework: “Not submitted”",
   proposalGenerateSessions: "Generate sessions for {month}",
+  proposalBatch: "Bundled action — sequential steps with one confirmation",
   fieldName: "Name",
   fieldGroup: "Group",
   fieldPhone: "Mobile",

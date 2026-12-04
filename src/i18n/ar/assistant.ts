@@ -99,6 +99,7 @@ export const assistant = {
   proposalSetHomeworkDone: 'تعليم الواجب: «تم التسليم»',
   proposalSetHomeworkMissing: 'تعليم الواجب: «لم يُسلَّم»',
   proposalGenerateSessions: 'توليد حصص شهر {month}',
+  proposalBatch: 'إجراء مجمّع — خطوات متسلسلة بتأكيد واحد',
   fieldName: 'الاسم',
   fieldGroup: 'المجموعة',
   fieldPhone: 'الموبايل',

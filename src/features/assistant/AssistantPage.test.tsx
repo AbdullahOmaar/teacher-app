@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   fetchAssistantGroups: vi.fn(),
   sendAssistantMessage: vi.fn(),
   confirmAssistantProposal: vi.fn(),
+  stopAssistantRun: vi.fn(),
 }))
 
 vi.mock('../../hooks/useCurrentTeacher', () => ({
@@ -44,6 +45,7 @@ vi.mock('./apiAssistant', async (importOriginal) => {
     fetchSessionLabel: vi.fn(async () => ({ date: '2026-11-30', groupId: 'g-1' })),
     sendAssistantMessage: api.sendAssistantMessage,
     confirmAssistantProposal: api.confirmAssistantProposal,
+    stopAssistantRun: api.stopAssistantRun,
   }
 })
 
@@ -525,7 +527,36 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
       ).not.toBeInTheDocument(),
     )
     expect(screen.queryByRole('button', { name: /تأكيد التنفيذ/ })).not.toBeInTheDocument()
-    expect(screen.getAllByText('اتنفذ بنجاح.').length).toBeGreaterThanOrEqual(1)
+    // سطر الحالة واحد بس — فقاعة منفصلة بنفس النص كانت تكرّره
+    expect(screen.getAllByText('اتنفذ بنجاح.').length).toBe(1)
+  })
+
+  it('a cancelled proposal shows the cancellation line exactly once', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-13',
+      tool: 'add_student',
+      payload: { name: 'طالب جديد', group_id: 'g-1' },
+      payloadHash: 'hash-2',
+      expiresAt: '',
+    })
+    api.stopAssistantRun.mockReset()
+    api.stopAssistantRun.mockResolvedValue(undefined)
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'أضف طالب جديد' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(await screen.findByText('إضافة طالب جديد للسنتر')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'إلغاء' }))
+    expect(api.stopAssistantRun).toHaveBeenCalledWith('t-1', 'r-13', 'cancel')
+    // عيب حي 2026-12-04: «اتلغى الاقتراح» كانت تظهر مرتين (سطر حالة
+    // البطاقة + فقاعة نص منفصلة بنفس الرسالة) — مرة واحدة بس دلوقتي
+    await waitFor(() =>
+      expect(screen.queryByText('إجراء مقترح — مش هيتنفذ إلا بتأكيدك')).not.toBeInTheDocument(),
+    )
+    expect(screen.getAllByText('اتلغى الاقتراح — مفيش حاجة اتنفذت.').length).toBe(1)
   })
 })
 
