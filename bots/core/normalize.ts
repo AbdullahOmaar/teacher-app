@@ -1,9 +1,13 @@
 /** Arabic text normalization shared by all bots. */
+import { transliterateFrancoText } from './franco.ts';
+
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
 export function normalize(input: string): string {
-  let s = input.normalize('NFKC');
+  // طبقة النقحرة أولًا: الفرانكو يُترجم لعربي قبل التطبيع والتصنيف،
+  // والنص العربي يمر بلا تغيير (لا لاتيني فيه).
+  let s = transliterateFrancoText(input).normalize('NFKC');
   s = s.replace(/[\u064B-\u065F\u0670\u0640]/g, ''); // tashkeel + tatweel
   s = s.replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
   s = s.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
