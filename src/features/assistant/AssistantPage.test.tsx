@@ -320,12 +320,15 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     expect(send.textContent).toBe('')
     expect(send.querySelector('svg')).not.toBeNull()
     expect(send.className).toContain('rounded-full')
-    expect(send.className).toContain('w-12')
-    expect(send.className).toContain('h-12')
-    // الشريط كبسولة عائمة: حدّ + ظلّ مرفوع + تركيز الحقل يلوّن الشريط كله
+    // مقاس الزر بعد تنقيح المالك 2026-12-04 (أصغر: 40px بدل 48px)
+    expect(send.className).toContain('w-10')
+    expect(send.className).toContain('h-10')
+    // الشريط كبسولة عائمة: ظلّ مرفوع بلا حدّ (تنقيح المالك 2026-12-04)
+    // + تركيز الحقل بيحلّق الشريط
     const bar = screen.getByTestId('assistant-composer').firstElementChild
     expect(bar?.className).toContain('rounded-full')
     expect(bar?.className).toContain('shadow-raised')
+    expect(bar?.className).not.toContain('border-border')
     expect(bar?.className).toContain('focus-within:ring-2')
 
     // حالة التعطيل ظاهرة والخانة فاضية — وبتزول مع أول كتابة
@@ -347,7 +350,7 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     // الدائري بنفس مقاس ولغة الملّحن الجديد مكانه ومتاح للضغط
     const stop = await screen.findByRole('button', { name: /^إيقاف$/ })
     expect(stop.className).toContain('rounded-full')
-    expect(stop.className).toContain('w-12')
+    expect(stop.className).toContain('w-10')
     expect(stop).toBeEnabled()
     expect(screen.queryByRole('button', { name: /^إرسال$/ })).not.toBeInTheDocument()
   })

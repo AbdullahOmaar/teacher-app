@@ -1315,9 +1315,9 @@ export function AssistantPage() {
         {busy && <TypingBubble />}
         {/* حاجز حجز مكان الملّحن في التدفق على الموبايل: الملّحن نفسه
             مثبّت (fixed) خارج التدفق تحت lg حتى لا تحكم موضعه حالة
-            التمرير، وهذا الحاجز بنفس ارتفاعه (74px) يبقي آخر رسالة
+            التمرير، وهذا الحاجز بنفس ارتفاعه (~64px) يبقي آخر رسالة
             ظاهرة فوقه عند نهاية التمرير كما كان وهو داخل التدفق. */}
-        {chatReady && <div aria-hidden="true" className="h-[74px] shrink-0 lg:hidden" />}
+        {chatReady && <div aria-hidden="true" className="h-[64px] shrink-0 lg:hidden" />}
         <div ref={bottomRef} />
         {/* شريط إدخال المحادثة (3A-949): صندوق الكتابة في بطاقة
             إدخال واحدة. على الديسكتوب لاصق (sticky) داخل التدفق
@@ -1332,13 +1332,14 @@ export function AssistantPage() {
             data-testid="assistant-composer"
             className="sticky max-lg:fixed max-lg:inset-x-0 max-lg:mx-auto max-lg:w-full max-lg:max-w-[752px] max-lg:px-4 bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-4 z-10 flex flex-col gap-2 bg-bg pt-1"
           >
-            {/* ملّحن عائم عصري (طلب مالك 2026-12-03): شريط كبسولة
-                مرفوع بظلّ القشرة نفسها، الحقل مدمج فيه بلا حدود، وزرّ
-                الإرسال دائرة أيقونة بلون العلامة تنعكس في RTL — وتركيز
-                الحقل يلوّن الشريط كله بحدّ الأساسي وحلقته (نمط تركيز
-                الحقول الموحّد). الارتفاع الكلي كما كان (74px) فحاجز
-                الحجز فوقه لم يتغيّر، وسلوك الإرسال/الإيقاف حرفي. */}
-            <div className="bg-card border border-border shadow-raised rounded-full p-2 transition focus-within:border-primary-d focus-within:ring-2 focus-within:ring-primary-d/35">
+            {/* ملّحن عائم عصري (طلب مالك 2026-12-03، وتنقيح مالك
+                2026-12-04 من لقطة الديمو الجديد: بلا حدّ خالص وأصغر —
+                «شكل أنضف وأصغر»): كبسولة مرفوعة بظلّ القشرة وحدها،
+                الحقل مدمج فيها، وزرّ الإرسال دائرة أيقونة بلون العلامة
+                تنعكس في RTL. تركيز الحقل بيحلّق الشريط بس من غير حدّ.
+                الارتفاع الكلي بقى ~64px وحاجز الحجز فوقه اتظبط عليه،
+                وسلوك الإرسال/الإيقاف حرفي كما هو. */}
+            <div className="bg-card shadow-raised rounded-full p-1.5 transition focus-within:ring-2 focus-within:ring-primary-d/35">
               <div className="flex items-center gap-2">
                 <div className="grow">
                   <input
@@ -1352,7 +1353,7 @@ export function AssistantPage() {
                     }}
                     placeholder={t('assistant.inputPlaceholder')}
                     aria-label={t('assistant.inputPlaceholder')}
-                    className="w-full bg-transparent border-none rounded-full ps-3 pe-1 min-h-[52px] text-text text-[15px] leading-[1.75] outline-none placeholder:text-muted"
+                    className="w-full bg-transparent border-none rounded-full ps-3 pe-1 min-h-[44px] text-text text-[15px] leading-[1.6] outline-none placeholder:text-muted"
                   />
                 </div>
                 {busy ? (
@@ -1362,9 +1363,9 @@ export function AssistantPage() {
                     onClick={() => {
                       stopRequestedRef.current = true
                     }}
-                    className="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-full bg-bad text-on-status cursor-pointer transition hover:opacity-90 active:scale-95"
+                    className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-full bg-bad text-on-status cursor-pointer transition hover:opacity-90 active:scale-95"
                   >
-                    <Square size={18} />
+                    <Square size={16} />
                   </button>
                 ) : (
                   <button
@@ -1372,9 +1373,9 @@ export function AssistantPage() {
                     aria-label={t('assistant.send')}
                     onClick={() => void handleSend()}
                     disabled={!input.trim()}
-                    className="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary text-on-primary cursor-pointer transition hover:bg-primary-d active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-primary disabled:active:scale-100"
+                    className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary cursor-pointer transition hover:bg-primary-d active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-primary disabled:active:scale-100"
                   >
-                    <Send size={20} className="rtl:-scale-x-100" />
+                    <Send size={18} className="rtl:-scale-x-100" />
                   </button>
                 )}
               </div>
