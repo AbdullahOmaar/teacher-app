@@ -1251,6 +1251,25 @@ export function buildPermissionMatrix(): AssistantPermissionMatrix {
 //      عملناه») من طلبات الحوار مصنّفة بنواياها.
 //    • اقتراحات متابعة واعية بالبيانات: تذكير/تنبيه لا يُقترحان
 //      إلا حين توجد نتيجة تستحق المتابعة فعلاً.
+// ٦) الجولة الثالثة (أمر المالك 2026-12-04 «خوارزمية أقوى» +
+//    توسعة «خلي الجولة أعمق») — فوق التسجيل الاحتمالي نفسه:
+//    • صرف أعمق: تجذيع جذري (rootArabicToken) بجانب الخفيف +
+//      أناغرام الحروف + ثلاثيات الحروف في التشابه الغني — صيغ
+//      الاشتقاق وقلب الحروف والأخطاء القاسية تُقرأ كأصولها.
+//    • تسجيل واعٍ بالكيانات: نية كياناتها (مجموعة/شهر/نطاق) حاضرة
+//      فعلاً في بيانات المدرّس تُرجَّح، ونية بلا كيانها الإلزامي
+//      تُخفَّض (entityBoosts/entityRequired في السجل).
+//    • نطاق نفي وشرط: «مش عايز الغايبين، عايز…» يُخمّد المنفيّ،
+//      واستثناء «إلا مجموعة X» يُصفّي ملخص اليوم ويفنّد الطلبات
+//      الكمّية على الباقيات بدل تنفيذها على المستثناة نفسها.
+//    • تواريخ نسبية كاملة: امبارح/من N يوم/الاسبوع ده/أول الشهر
+//      تُحلّ لنطاقات فعلية في استعلام التحصيل.
+//    • حلقة تعلّم من التصحيحات (0124): تصحيح المدرّس الناجح يُحفظ
+//      إشارة (من نية ← إلى نية، بلا أي نص أو بيانات شخصية) ويحسم
+//      تعادلاته المتكررة في جلساته التالية بلا إعادة سؤال.
+//    القياس ثلاثي: أساسية (136) + خصومية مولّدة بموجتين تصاعديتين
+//    (scripts/assistant-adversarial-battery.mjs) + قياس تعلّم فعلي
+//    بسيناريوهات «صحّح مرة → اسأل تاني» داخل البطارية الخصومية.
 // ----------------------------------------------------------------------------
 
 export interface DeterministicPlannerDeps {
@@ -1258,6 +1277,20 @@ export interface DeterministicPlannerDeps {
   loadGroups: (teacherId: string) => Promise<{ id: string; name: string }[]>
   /** ساعة قابلة للحقن (افتراضياً Date.now) لعبارات «الشهر ده/اللي فات/الجاي» */
   now?: () => number
+  /**
+   * إشارات تعلّم التصحيحات المحفوظة للمدرّس (مهاجرة 0124) — غياب
+   * الاعتمادية أو فشلها = لا انحياز متعلَّماً في هذا الطلب
+   */
+  loadIntentCorrections?: (teacherId: string) => Promise<IntentCorrectionSignal[]>
+  /**
+   * حفظ إشارة تصحيح واحدة (من نية إلى أخرى) — تُستدعى عند نجاح
+   * خطوة تصحيح ذاتي بنية مختلفة عن فائز الطلب الأصلي
+   */
+  recordIntentCorrection?: (
+    teacherId: string,
+    fromIntent: SimilarityIntent,
+    toIntent: SimilarityIntent,
+  ) => Promise<void>
 }
 
 const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'
@@ -1376,6 +1409,32 @@ export function resolveMonthPhrase(norm: string, nowMs: number): string | null {
   if (/الشهر (الجاي|القادم|اللي جاي)/.test(norm)) return shiftedMonthKey(year, month, 1)
   if (/الشهر (اللي فات|الماضي|السابق)/.test(norm)) return shiftedMonthKey(year, month, -1)
   if (/الشهر (ده|الحالي)|هذا الشهر/.test(norm)) return monthKeyOf(year, month)
+  // الجولة الثالثة: العبارة النسبية مشوّشة إملائياً («الشهر الجيا»،
+  // «اللشهر الجاي»، «الشر الجاي») — الحرفي فوق يفشل عليها كلها.
+  // مطابقة ضبابية على مستوى الكلمات: كلمة تشبه «الشهر» ثم كلمة
+  // اتجاه (جاي/فات) في الكلمتين التاليتين بتشابه غني.
+  {
+    const tokens = similarityTokens(norm)
+    const anchor = tokens.findIndex(
+      (t) => richTokenSimilarity(t, 'الشهر') >= 0.7 || richTokenSimilarity(t, 'شهر') >= 0.75,
+    )
+    if (anchor >= 0) {
+      const after = tokens.slice(anchor + 1, anchor + 3)
+      if (after.some((t) => richTokenSimilarity(t, 'الجاي') >= 0.8 || t === 'القادم')) {
+        return shiftedMonthKey(year, month, 1)
+      }
+      if (
+        after.some(
+          (t) =>
+            richTokenSimilarity(t, 'فات') >= 0.8 ||
+            richTokenSimilarity(t, 'الماضي') >= 0.8 ||
+            richTokenSimilarity(t, 'السابق') >= 0.8,
+        )
+      ) {
+        return shiftedMonthKey(year, month, -1)
+      }
+    }
+  }
   const yearMatch = norm.match(/\b(20\d{2})\b/)
   const namedYear = yearMatch ? Number(yearMatch[1]) : year
   const numeric = norm.match(/شهر\s+(\d{1,2})\b/)
@@ -1385,6 +1444,78 @@ export function resolveMonthPhrase(norm: string, nowMs: number): string | null {
   }
   for (const [name, m] of Object.entries(AR_MONTH_NAMES)) {
     if (norm.includes(name)) return monthKeyOf(namedYear, m)
+  }
+  return null
+}
+
+const DAY_MS = 86_400_000
+
+function isoDateOf(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+/** أيام منذ السبت (بداية الأسبوع المصري) لتاريخ لحظة معطاة */
+function daysSinceSaturday(nowMs: number): number {
+  return (new Date(nowMs).getUTCDay() + 1) % 7
+}
+
+/**
+ * عبارة تاريخ نسبية في النص المُطبَّع → نطاق {from,to} فعلي أو null
+ * (الجولة الثالثة): «امبارح» و«النهارده» و«بكرة» و«من N يوم» و«آخر
+ * N يوم» و«الاسبوع ده/اللي فات/الجاي» (أسبوع يبدأ السبت) و«من أول
+ * الشهر». تُستهلك في خطوة التحصيل (نطاق حقيقي في الاستعلام) وفي
+ * سياق الكيانات للمصنّف. «من N يوم» = من N يوم فات لحد النهاردة،
+ * و«آخر N يوم» = نافذة N يوم كاملة تنتهي النهاردة.
+ */
+export function resolveRelativeDateRange(
+  norm: string,
+  nowMs: number,
+): { from: string; to: string } | null {
+  const shift = (d: number) => isoDateOf(nowMs + d * DAY_MS)
+  const today = shift(0)
+  // حدود الكلمة بنظرة خلفية/أمامية لا بفراغات: علامة الاستفهام
+  // الملتصقة («امبارح؟») كانت تكسر المطابقة فتسقط العبارة كلها
+  if (/(?<![\p{L}\p{N}])(امبارح|امس)(?![\p{L}\p{N}])/u.test(norm)) {
+    return { from: shift(-1), to: shift(-1) }
+  }
+  if (/(?<![\p{L}\p{N}])(بكره|غدا)(?![\p{L}\p{N}])/u.test(norm)) {
+    return { from: shift(1), to: shift(1) }
+  }
+  if (/الاسبوع (اللي فات|الماضي)/.test(norm)) {
+    const back = daysSinceSaturday(nowMs)
+    return { from: shift(-(back + 7)), to: shift(-(back + 1)) }
+  }
+  if (/الاسبوع الجاي/.test(norm)) {
+    const fwd = 7 - daysSinceSaturday(nowMs)
+    return { from: shift(fwd), to: shift(fwd + 6) }
+  }
+  if (/الاسبوع (ده|الحالي)/.test(norm)) {
+    return { from: shift(-daysSinceSaturday(nowMs)), to: today }
+  }
+  if (/من اول الشهر|اول الشهر/.test(norm)) {
+    const d = new Date(nowMs)
+    return { from: monthKeyOf(d.getUTCFullYear(), d.getUTCMonth() + 1) + '-01', to: today }
+  }
+  const lastN = norm.match(/(?:في\s+)?اخر\s+(\S+)\s+(يوم|ايام)/)
+  if (lastN) {
+    const n = /^\d+$/.test(lastN[1])
+      ? Number(lastN[1])
+      : (ARABIC_NUMBER_WORDS[lastN[1]] ?? null)
+    if (n !== null && n >= 1 && n <= 90) return { from: shift(-(n - 1)), to: today }
+  }
+  const agoN = norm.match(/من\s+(\S+)\s+(يوم|ايام)/)
+  if (agoN) {
+    const n = /^\d+$/.test(agoN[1])
+      ? Number(agoN[1])
+      : (ARABIC_NUMBER_WORDS[agoN[1]] ?? null)
+    if (n !== null && n >= 1 && n <= 90) return { from: shift(-n), to: today }
+  }
+  if (/من\s+يومين/.test(norm)) return { from: shift(-2), to: today }
+  if (/من\s+اسبوع/.test(norm)) return { from: shift(-7), to: today }
+  if (
+    /(?<![\p{L}\p{N}])(النهارده|اليوم)(?![\p{L}\p{N}])/u.test(norm)
+  ) {
+    return { from: today, to: today }
   }
   return null
 }
@@ -1446,7 +1577,15 @@ function resolveGroupByName(
     // المعالج) — ممنوع التخمين الصامت على مجموعة لم تُذكر (عيب حي
     // من اختبار المالك 2026-12-04: «مجموعة السبت» نُفّذت على
     // مجموعة السنتر الوحيدة باسم مختلف تماماً).
-    if (mentionsUnmatchedGroupName(norm, groups[0])) return { status: 'none' }
+    if (mentionsUnmatchedGroupName(norm, groups[0])) {
+      // الجولة الثالثة: الاسم قد يكون حاضراً بترتيب معكوس («السبت
+      // مجموعة») فلا تراه «ما بعد مجموعة» — الحلّ الضبابي العام
+      // يلتقطه من أي موضع قبل إعلان عدم التطابق، وحارس العيب الحي
+      // يبقى: اسم مختلف فعلاً لا يطابقه الضبابي فيبقى «لا حلّ»
+      const fuzzy = fuzzyGroupResolution(norm, groups)
+      if (fuzzy.status === 'one') return fuzzy
+      return { status: 'none' }
+    }
     return { status: 'one', group: groups[0] }
   }
   return fuzzyGroupResolution(norm, groups)
@@ -1517,6 +1656,67 @@ function fuzzyGroupResolution(
   return { status: 'none' }
 }
 
+/**
+ * مجموعة مستثناة بصيغة «إلا/ما عدا/غير مجموعة X» أو null (الجولة
+ * الثالثة): الاسم يُحلّ من ذيل النص بعد علامة الاستثناء فقط، وبشرط
+ * ذكر «مجموعة» أو اسمها صراحة في الذيل — فلا تُقرأ المستثناة هدفاً
+ * للطلب، ولا يبتلع «غير» الوصفي («فواتير غير مدفوعة») استثناءً وهمياً.
+ */
+export function parseExcludedGroup(
+  norm: string,
+  groups: { id: string; name: string }[],
+): { id: string; name: string } | null {
+  const m = norm.match(/(الا|ما عدا|ماعدا|غير)\s+/)
+  if (!m || m.index === undefined) return null
+  const tail = norm.slice(m.index)
+  const named =
+    tail.includes('مجموعه') ||
+    groups.some((g) => {
+      const name = normalizeArabicText(g.name)
+      return name.length > 0 && tail.includes(name)
+    })
+  if (!named) return null
+  const res = resolveGroupByName(tail, groups)
+  return res.status === 'one' ? res.group : null
+}
+
+/**
+ * استثناء كمّي في طلب مربوط بمجموعة واحدة («حصص كل المجموعات إلا
+ * مجموعة السبت»): بقية واحدة = هي الهدف؛ بقية متعددة = خطوة اختيار
+ * بينها بأزرار (المستثناة ليست بينها)؛ لا استثناء/لا كمّ = null
+ * فيكمل الحلّ المعتاد.
+ */
+function groupExceptionStep(
+  norm: string,
+  groups: { id: string; name: string }[],
+  messageFor: (groupName: string) => string,
+): { step: PlannedStep } | { group: { id: string; name: string } } | null {
+  const excluded = parseExcludedGroup(norm, groups)
+  if (!excluded) return null
+  if (!/(كل|جميع|كلها|كلهم)/.test(norm)) return null
+  const remaining = groups.filter((g) => g.id !== excluded.id)
+  if (remaining.length === 0) {
+    return {
+      step: {
+        type: 'answer',
+        text: `«${excluded.name}» هي المجموعة الوحيدة المسجلة — استثناؤها يلغي الطلب نفسه. اطلبه من غير استثناء وهنفّذه عليها.`,
+      },
+    }
+  }
+  if (remaining.length === 1) return { group: remaining[0] }
+  return {
+    step: {
+      type: 'answer',
+      text: `استثنيت «${excluded.name}» — اختار مجموعة من الباقي:`,
+      options: remaining.map((g) => ({
+        id: `group:${g.id}`,
+        label: g.name,
+        message: messageFor(g.name),
+      })),
+    },
+  }
+}
+
 /** سؤال التوضيح عند غياب/غموض المجموعة — سطر قصير، والأسماء أزرار */
 function groupClarificationText(
   groups: { id: string; name: string }[],
@@ -1579,13 +1779,30 @@ function extractEgyptianPhone(raw: string): string | null {
  * «مجموعة»)، بلا رقم الموبايل إن وُجد.
  */
 export function extractAddedStudentName(raw: string): string {
+  let rest: string
   const idx = raw.indexOf('طالب')
-  if (idx < 0) return ''
-  let rest = raw.slice(idx + 'طالب'.length)
-  // ما يلتصق بـ«طالب» مباشرة (تاء طالبة/ألف تنوين طالباً) ليس من الاسم
-  if (rest.startsWith('ة')) rest = rest.slice(1)
-  else if (rest.startsWith('اً')) rest = rest.slice(2)
-  else if (/^ا\s/.test(rest)) rest = rest.slice(1)
+  if (idx >= 0) {
+    rest = raw.slice(idx + 'طالب'.length)
+    // ما يلتصق بـ«طالب» مباشرة (تاء طالبة/ألف تنوين طالباً) ليس من الاسم
+    if (rest.startsWith('ة')) rest = rest.slice(1)
+    else if (rest.startsWith('اً')) rest = rest.slice(2)
+    else if (/^ا\s/.test(rest)) rest = rest.slice(1)
+  } else {
+    // الجولة الثالثة: «طالب» مشوّشة («طألب» بهمزة، «طابل» بقلب
+    // حرفين) — البحث الحرفي يفشل فتضيع الصياغة كلها. مرساة ضبابية:
+    // أول كلمة يطابق مُطبَّعها «طالب» بتشابه غني ≥ 0.85، والاسم ما
+    // بعدها. (المسار الحرفي فوق يبقى هو الأصل لأي نص سليم.)
+    let anchorEnd = -1
+    for (const m of raw.matchAll(/\S+/g)) {
+      const tok = normalizeArabicText(m[0].replace(/[؟?،,.]/g, ''))
+      if (richTokenSimilarity(tok, 'طالب') >= 0.85) {
+        anchorEnd = (m.index ?? 0) + m[0].length
+        break
+      }
+    }
+    if (anchorEnd < 0) return ''
+    rest = raw.slice(anchorEnd)
+  }
   // محدّدات المجموعة تُبحث في نسخة مطويّة الحروف (ة→ه، ى→ي، همزات→ا)
   // بنفس أطوال النص حرفاً بحرف — فإملاء «مجموعه» بالهاء (شائع جداً)
   // كان يفلت من محدّدات التاء المربوطة فيبتلع الاسمُ عبارةَ المجموعة
@@ -1608,6 +1825,28 @@ export function extractAddedStudentName(raw: string): string {
   for (const marker of [' في مجموعه', ' لمجموعه', ' بمجموعه', ' مجموعه']) {
     const at = folded.indexOf(marker)
     if (at > 0 && (cut < 0 || at < cut)) cut = at
+  }
+  // الجولة الثالثة: محدّد مجموعة مشوّش («مجموعت» بتاء مفتوحة،
+  // «مجموة» بحرف ساقط) يفلت من المحدّدات الحرفية فيبتلع الاسمُ
+  // العبارةَ — قطع ضبابي عند أول كلمة تشبه «مجموعه» ≥ 0.8 (مع حرف
+  // الجر المنفصل قبلها إن وُجد)، والأبكر من القطعين هو الحاكم.
+  {
+    let offset = 0
+    for (const tok of folded.split(' ')) {
+      if (tok && richTokenSimilarity(tok, 'مجموعه') >= 0.8) {
+        let at = offset
+        const before = folded.slice(0, offset).trimEnd()
+        if (/(^|\s)(في|ل|ب)$/.test(before)) {
+          at = before.length - (before.split(' ').pop()?.length ?? 0)
+        }
+        // المحدّد في أول النص (بعد حرف الجر مباشرة) = لا اسم أصلاً —
+        // نفس قاعدة المسار الحرفي فوق بنسختها الضبابية
+        if (at <= 0) return ''
+        if (cut < 0 || at < cut) cut = at
+        break
+      }
+      offset += tok.length + 1
+    }
   }
   if (cut > 0) rest = rest.slice(0, cut)
   const cleaned = rest
@@ -1688,10 +1927,14 @@ function absenceReadStep(norm: string): PlannedStep {
   }
 }
 
-/** خطوة قراءة التحصيل: فترة صريحة، وإلا شهر العبارة، وإلا الشهر الحالي */
+/** خطوة قراءة التحصيل: فترة صريحة، وإلا تاريخ نسبي، وإلا شهر العبارة، وإلا الشهر الحالي */
 function collectionReadStep(norm: string, nowMs: number): PlannedStep {
   const explicit = parseExplicitDateRange(norm)
   if (explicit) return { type: 'read', tool: 'collection_summary', args: explicit }
+  // الجولة الثالثة: «حصلت كام امبارح/من 3 ايام/الاسبوع ده» — نطاق
+  // نسبي حقيقي في الاستعلام بدل تجاهله والسقوط لشهر كامل
+  const relative = resolveRelativeDateRange(norm, nowMs)
+  if (relative) return { type: 'read', tool: 'collection_summary', args: relative }
   const month = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
   return { type: 'read', tool: 'collection_summary', args: monthDateRange(month) }
 }
@@ -1717,6 +1960,28 @@ function stripMonthPhrases(norm: string): string {
     .replace(/\b20\d{2}\b/g, ' ')
   for (const name of MONTH_NAME_STRIP) out = out.split(name).join(' ')
   return out.replace(/\s+/g, ' ').trim()
+}
+
+/** أسماء أدوات خطوات المخطط التي هي نفسها أسماء نيّات قابلة للتعلّم */
+const STEP_TOOL_INTENTS: ReadonlySet<string> = new Set([
+  'generate_sessions',
+  'add_student',
+  'unpaid_students',
+  'absence_summary',
+  'collection_summary',
+  'homework_summary',
+  'sessions_overview',
+  'daily_brief',
+  'group_report',
+  'compare_groups',
+  'entity_search',
+  'alert_status',
+])
+
+/** نية خطوة مخطط منفَّذة (قراءة/إجراء بأداة مسمّاة كنيّة) أو null */
+function intentOfPlannedStep(step: PlannedStep): SimilarityIntent | null {
+  if (step.type !== 'read' && step.type !== 'action') return null
+  return STEP_TOOL_INTENTS.has(step.tool) ? (step.tool as SimilarityIntent) : null
 }
 
 /** أعلى نية مصنّفة فوق عتبة التوجيه لنص مُطبَّع — أو null */
@@ -1869,6 +2134,18 @@ interface IntentSpec {
   boosters: IntentCueSpec[]
   /** نوايا تُكبح حين تتأهّل هذه النية فوق عتبة التوجيه */
   suppresses?: SimilarityIntent[]
+  /**
+   * ترجيح واعٍ بالكيانات (الجولة الثالثة): عوامل رفع تُطبَّق على
+   * الثقة حين يكون الكيان المطلوب حاضراً فعلاً في بيانات/نص الطلب
+   * (مجموعة مذكورة أو محلولة، عبارة شهر، نطاق تاريخ) — فالنية التي
+   * تملك كياناتها تتقدّم على منافسة بلا كيانات.
+   */
+  entityBoosts?: { group?: number; month?: number; range?: number }
+  /**
+   * كيان لا غنى عنه دلالياً (مجموعة لتقرير/مقارنة): غياب أي إشارة
+   * له من النص يُخفّض الثقة (×0.85) — النية بلا كيانها ضجيج غالباً.
+   */
+  entityRequired?: 'group'
   /** اسم النية ومثالها في توضيح التعادل وشبكة القدرات */
   label: string
   example: string
@@ -1924,6 +2201,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     ],
     boosters: [],
     suppresses: ['sessions_overview'],
+    entityBoosts: { group: 0.2, month: 0.15 },
     label: 'توليد حصص',
     example: 'ولّد حصص مجموعة السبت الشهر الجاي',
   },
@@ -1945,6 +2223,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       ]),
     ],
     boosters: [],
+    entityBoosts: { group: 0.2 },
     label: 'إضافة طالب',
     example: 'أضف طالب كريم سامي في مجموعة السبت',
   },
@@ -1965,6 +2244,9 @@ export const INTENT_REGISTRY: IntentSpec[] = [
         cue('عليه فلوس'),
         cue('عليهم فلوس'),
         cue('لسه مدفع', 0.95),
+        // «الفلوس لسه بره» = مستحقات عند الطلاب لم تُحصَّل — صياغة
+        // عامية بلا أي كلمة من قاموس الدفع الصريح (الجولة الثالثة)
+        cue('لسه بره', 0.9),
         cue('مخلصش', 0.9),
       ]),
     ],
@@ -2022,6 +2304,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       ]),
     ],
     boosters: [cue('شهر'), cue('كام'), cue('فلوس')],
+    entityBoosts: { month: 0.2, range: 0.25 },
     label: 'التحصيل',
     example: 'حصّلت كام الشهر ده؟',
   },
@@ -2037,6 +2320,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       ]),
     ],
     boosters: [cue('مجموعه')],
+    entityBoosts: { group: 0.15 },
     label: 'واجب مجموعة',
     example: 'واجب مجموعة السبت',
   },
@@ -2053,6 +2337,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       cue('حصه', 0.85),
     ]),
     boosters: [],
+    entityBoosts: { group: 0.2, month: 0.15 },
     label: 'حصص/مواعيد مجموعة',
     example: 'حصص مجموعة السبت الشهر ده',
   },
@@ -2081,9 +2366,13 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     // تقرير مجموعة مركّب: «تقرير» وحدها دليله — والتقرير يشمل الواجب
     // والحصص ضمناً فيكبح قراءتيهما المفردتين حين يتصدّر
     intent: 'group_report',
-    groups: [grp([cue('تقرير')])],
+    // «report» اللاتينية إشارة خلط عربي-إنجليزي شائعة («عايز report
+    // عن المجموعة») — بلا ها لا دليل عربي في الجملة أصلاً (الجولة ٣)
+    groups: [grp([cue('تقرير'), cue('report', 0.9)])],
     boosters: [cue('مجموعه'), cue('شامل', 0.9)],
     suppresses: ['homework_summary', 'sessions_overview'],
+    entityBoosts: { group: 0.3, month: 0.1 },
+    entityRequired: 'group',
     label: 'تقرير مجموعة',
     example: 'تقرير مجموعة السبت',
   },
@@ -2102,6 +2391,8 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     ],
     boosters: [cue('واجب'), cue('حصص'), cue('حضور')],
     suppresses: ['absence_summary', 'homework_summary', 'sessions_overview'],
+    entityBoosts: { group: 0.25 },
+    entityRequired: 'group',
     label: 'مقارنة مجموعتين',
     example: 'قارن بين مجموعة السبت ومجموعة الاثنين',
   },
@@ -2198,6 +2489,73 @@ function bigramDice(a: string, b: string): number {
   return (2 * inter) / (a.length - 1 + (b.length - 1))
 }
 
+/** معامل دايس على ثلاثيات الحروف — بنية الكلمة الداخلية عند تشوّه موضعي */
+export function trigramDice(a: string, b: string): number {
+  if (a.length < 3 || b.length < 3) return 0
+  const grams = new Map<string, number>()
+  for (let i = 0; i < a.length - 2; i++) {
+    const g = a.slice(i, i + 3)
+    grams.set(g, (grams.get(g) ?? 0) + 1)
+  }
+  let inter = 0
+  for (let i = 0; i < b.length - 2; i++) {
+    const g = b.slice(i, i + 3)
+    const count = grams.get(g) ?? 0
+    if (count > 0) {
+      inter++
+      grams.set(g, count - 1)
+    }
+  }
+  return (2 * inter) / (a.length - 2 + (b.length - 2))
+}
+
+const ROOT_PREFIXES = [
+  'وال', 'فال', 'بال', 'كال', 'لل', 'است', 'ال', 'ات',
+  'و', 'ف', 'ب', 'ك', 'ل', 'م', 'ت', 'ي', 'س', 'ا',
+]
+const ROOT_SUFFIXES = [
+  'هما', 'ات', 'ون', 'ين', 'ان', 'ها', 'هم', 'ني', 'نا', 'ه', 'ي',
+]
+
+/**
+ * تجذيع جذري تقريبي (الجولة الثالثة — للمطابقة فقط، لا يُخزَّن ولا
+ * يُعرض): نزع تدرّجي (سابقتان + لاحقة بحدّ بقاء ٣ أحرف) ثم طيّ ألف
+ * داخلي واحد في الكلمات الأطول — فيساوي صيغ الاشتقاق المختلفة عند
+ * مقارنتها ببعضها من الطرفين: «متأخر» و«اتأخر» → «اخر»، و«غايبين»
+ * و«غياب» → «غيب». أخطر من التجذيع الخفيف (قد يقرّب كلمات متباعدة)
+ * فوزنه في التشابه أدنى منه ويُشترط طول جذر ≥ ٣.
+ */
+export function rootArabicToken(token: string): string {
+  let s = token
+  for (let n = 0; n < 2; n++) {
+    let stripped = false
+    for (const p of ROOT_PREFIXES) {
+      if (s.startsWith(p) && s.length - p.length >= 3) {
+        s = s.slice(p.length)
+        stripped = true
+        break
+      }
+    }
+    if (!stripped) break
+  }
+  for (const suf of ROOT_SUFFIXES) {
+    if (s.endsWith(suf) && s.length - suf.length >= 3) {
+      s = s.slice(0, s.length - suf.length)
+      break
+    }
+  }
+  if (s.length >= 4) {
+    const at = s.indexOf('ا', 1)
+    if (at > 0) s = s.slice(0, at) + s.slice(at + 1)
+  }
+  return s
+}
+
+/** بصمة الأناغرام: الحروف مرتّبة — تساويها = نفس الحروف بترتيب مختلف */
+function anagramKey(s: string): string {
+  return [...s].sort().join('')
+}
+
 /** حدّ التشابه الغني للكلمة: أقل منه تُصفَّر المساهمة (ضد الضجيج) */
 const RICH_TOKEN_FLOOR = 0.55
 
@@ -2213,6 +2571,40 @@ export function richTokenSimilarity(a: string, b: string): number {
   const sa = stemArabicToken(a)
   const sb = stemArabicToken(b)
   if (sa === sb && sa.length >= 2) return 0.95
+  // الجولة الثالثة: جذر موحّد (تجذيع جذري من الطرفين) — يلتقط صيغ
+  // الاشتقاق التي يفوتها التجذيع الخفيف («متأخر»/«اتأخر»). وزنه
+  // أدنى من الجذر الخفيف لأنه أخطر تقريباً، ويُشترط أن تبقى
+  // الجذوع الخفيفة قريبة أصلاً (≥ 0.6): بلا الحارس تلتقط المساواة
+  // أصدقاء كاذبين من نفس الجذر («طالب» اسماً و«أطلب» فعلاً).
+  const ra = rootArabicToken(a)
+  const rb = rootArabicToken(b)
+  // إشارات الجذر كلها (مساواة وتحريراً) مشروطة بقرب الجذوع الخفيفة:
+  // بلا الشرط تعود ثغرة «طالب»/«أطلب» من باب نسبة تحرير الجذور
+  // (جذران متساويان = 1.0 ولو تباعدت الصيغتان نفسيهما)
+  const stemRatio = 1 - levenshtein(sa, sb) / Math.max(sa.length, sb.length)
+  if (ra === rb && ra.length >= 3 && stemRatio >= 0.7) {
+    return 0.9
+  }
+  // مساواة بعد نزع حرف قيادة واحد (ت/ا) من الجذرين: صيغ الفعل
+  // المزيد بحرف («اتخر» من «متأخر» بعد حذف) تلتقي بجذرها ولو
+  // اختلف موضع الحرف الزائد بين الصيغتين — بوزن أدنى وحارس صرفي
+  const la = ra.length >= 3 && (ra[0] === 'ت' || ra[0] === 'ا') ? ra.slice(1) : ra
+  const lb = rb.length >= 3 && (rb[0] === 'ت' || rb[0] === 'ا') ? rb.slice(1) : rb
+  if (la === lb && la.length >= 2 && stemRatio >= 0.6 && (la !== ra || lb !== rb)) {
+    return 0.85
+  }
+  // الجولة الثالثة: أناغرام (نفس الحروف بترتيب مختلف، طول ≥ ٤
+  // وبنفس الحرف الأول) — قلب الحروف داخل الكلمة هو أشهر خطأ كتابة
+  // سريعة («السبت»/«البست»، «الجاي»/«الجيا»). حدّا الطول والحرف
+  // الأول يبعدان المصادفات بين كلمات حقيقية («طالب»/«أطلب»).
+  if (
+    a.length >= 4 &&
+    a.length === b.length &&
+    a[0] === b[0] &&
+    anagramKey(a) === anagramKey(b)
+  ) {
+    return 0.87
+  }
   // احتواء بحدّ نسبة: الكلمة القصيرة جزء معتبر من الطويلة (≥ 70%) —
   // بلا الحدّ تلتقط المصادفات («مين» داخل «لمينا») كأنها تطابق
   const shorter = Math.min(a.length, b.length)
@@ -2220,9 +2612,16 @@ export function richTokenSimilarity(a: string, b: string): number {
   if (shorter >= 3 && shorter / longer >= 0.7 && (a.includes(b) || b.includes(a))) {
     return 0.9
   }
+  // نسبة تحرير الجذور لا تُحسب إلا قوية (≥ 0.75) وموثوقة صرفياً:
+  // على جذور من ٣ أحرف تعني 0.67 خطوة واحدة — وهي مسافة «مجاش»
+  // من «الجاي» أيضاً، فبلا الحدّين تصنع أصدقاء كاذبين يخطفون
+  // صياغات سليمة («الشهر الجاي» كانت تُقرأ غياباً)
+  const rootLev = 1 - levenshtein(ra, rb) / Math.max(ra.length, rb.length, 1)
   const sim = Math.max(
     1 - levenshtein(a, b) / Math.max(a.length, b.length),
+    stemRatio >= 0.7 && rootLev >= 0.75 ? rootLev : 0,
     bigramDice(a, b),
+    trigramDice(a, b),
   )
   return sim >= RICH_TOKEN_FLOOR ? sim : 0
 }
@@ -2396,6 +2795,159 @@ export function scoreSimilarityIntents(
   return out.sort((a, b) => b.score - a.score)
 }
 
+/** سياق كيانات الطلب للمصنّف الواعي بالكيانات (الجولة الثالثة) */
+export interface IntentEntityContext {
+  /** مجموعة مذكورة بالاسم أو بكلمة «مجموعة» أو محلولة ضبابياً */
+  groupMentioned: boolean
+  /** عبارة شهر قابلة للحلّ في النص */
+  monthMentioned: boolean
+  /** نطاق تاريخ صريح أو نسبي في النص */
+  rangeMentioned: boolean
+}
+
+/** هل يشير النص إلى مجموعة: كلمة «مجموعة» أو اسم مجموعة حرفياً/ضبابياً */
+export function mentionsAnyGroup(
+  norm: string,
+  groups: { id: string; name: string }[],
+): boolean {
+  if (similarityTokens(norm).includes('مجموعه')) return true
+  for (const g of groups) {
+    const name = normalizeArabicText(g.name)
+    if (name.length > 0 && norm.includes(name)) return true
+  }
+  return fuzzyGroupResolution(norm, groups).status !== 'none'
+}
+
+/**
+ * تعديلات الكيانات على درجات النيّات المؤهَّلة: نية تملك كياناتها
+ * المطلوبة حاضرة تُرفع نحو ١ بعاملها المعلَن في السجل، ونية كيانها
+ * الإلزامي غائب تماماً تُخفَّض — فتتقدّم النية المُسنَدة ببيانات
+ * المدرّس الفعلية على منافسة لفظية عارية (الجولة الثالثة).
+ */
+export function applyEntityAdjustments(
+  scored: { intent: SimilarityIntent; score: number }[],
+  ctx: IntentEntityContext,
+): { intent: SimilarityIntent; score: number }[] {
+  const out = scored.map((s) => {
+    const spec = INTENT_REGISTRY.find((r) => r.intent === s.intent)
+    if (!spec) return s
+    let score = s.score
+    // الرفع للمتأهّلات فوق عتبة التوجيه فقط: الترجيح يحسم منافسة
+    // بين طلبات حقيقية، ولا يُحيي نية دون العتبة — فجزء إحالة مثل
+    // «ومجموعة السبت؟» (حصص 0.60 خاماً) يجب أن يسقط لخطوة الإحالة
+    // لا أن يعبر العتبة بوقود الكيان فيخطف التدفق
+    const b = s.score >= INTENT_ROUTE_CONFIDENCE ? spec.entityBoosts : undefined
+    if (b) {
+      if (ctx.groupMentioned && b.group) score += (1 - score) * b.group
+      if (ctx.monthMentioned && b.month) score += (1 - score) * b.month
+      if (ctx.rangeMentioned && b.range) score += (1 - score) * b.range
+    }
+    if (spec.entityRequired === 'group' && !ctx.groupMentioned) score *= 0.85
+    return { intent: s.intent, score }
+  })
+  return out.sort((x, y) => y.score - x.score)
+}
+
+const NEGATION_MARKERS: ReadonlySet<string> = new Set(['مش', 'موش', 'مشش'])
+const NEGATION_SKIP: ReadonlySet<string> = new Set(['عايز', 'عاوز', 'طالب', 'محتاج'])
+const AFFIRM_MARKERS: ReadonlySet<string> = new Set([
+  'عايز', 'عاوز', 'قصدي', 'اقصد', 'وريني', 'هات', 'هاتلي', 'ابعت', 'بس', 'لكن',
+  // «طالب» فعل إرادة («مش طالب حصص، طالب أعرف…»): الثانية إثبات —
+  // تُبحث بعد تخطّي «طالب» النفي الأولى في NEGATION_SKIP فلا تلتبس
+  'طالب',
+])
+
+/** أقوى مطابقة إشارة لأي مجموعة مفاهيم في نص جزئي (لنطاق النفي) */
+function specCueHitOnText(
+  spec: IntentSpec,
+  text: string,
+  tokens: string[],
+): number {
+  let best = 0
+  const groups = spec.anyOf ? [...spec.groups, spec.anyOf] : spec.groups
+  for (const g of groups) {
+    for (const c of g.cues) {
+      best = Math.max(best, cueMatchScore(text, tokens, c.text))
+    }
+  }
+  return best
+}
+
+/**
+ * نطاق النفي الصريح (الجولة الثالثة): «مش عايز الغايبين، عايز أعرف
+ * مين عليه فلوس» — المفهوم الواقع بين علامة النفي وعلامة الإثبات
+ * التالية ليس طلباً ولو تطابق حرفياً مع إشارات نيته: تُخمَّد نيته
+ * (×0.25) ما لم تكن هي نفسها مُثبتة في الجزء التالي بقوة مساوية.
+ * النفي الضمني في الإشارات نفسها («مادفعش») ليس علامة مستقلة فلا
+ * يتأثر — النطاق يبدأ من «مش/موش» قائمة بذاتها فقط.
+ */
+export function applyNegationScope(
+  norm: string,
+  scored: { intent: SimilarityIntent; score: number }[],
+): { intent: SimilarityIntent; score: number }[] {
+  const tokens = similarityTokens(norm)
+  const negAt = tokens.findIndex((t) => NEGATION_MARKERS.has(t))
+  if (negAt < 0) return scored
+  let start = negAt + 1
+  if (start < tokens.length && NEGATION_SKIP.has(tokens[start])) start++
+  let end = tokens.length
+  for (let i = start; i < tokens.length; i++) {
+    if (AFFIRM_MARKERS.has(tokens[i])) {
+      end = i
+      break
+    }
+  }
+  const negTokens = tokens.slice(start, end)
+  if (negTokens.length === 0) return scored
+  const negText = negTokens.join(' ')
+  const affTokens = tokens.slice(end)
+  const affText = affTokens.join(' ')
+  const out = scored.map((s) => {
+    const spec = INTENT_REGISTRY.find((r) => r.intent === s.intent)
+    if (!spec) return s
+    const neg = specCueHitOnText(spec, negText, negTokens)
+    if (neg < 0.85) return s
+    const aff = affTokens.length > 0 ? specCueHitOnText(spec, affText, affTokens) : 0
+    if (aff >= neg) return s
+    return { intent: s.intent, score: s.score * 0.25 }
+  })
+  return out.sort((x, y) => y.score - x.score)
+}
+
+/** إشارة تعلّم تصحيح محفوظة: نية صُحّح إليها المدرّس بعيداً عن أخرى */
+export interface IntentCorrectionSignal {
+  from_intent: SimilarityIntent
+  to_intent: SimilarityIntent
+  hits: number
+}
+
+/**
+ * انحياز التعلّم من التصحيحات (الجولة الثالثة): تعادل/شبه تعادل
+ * سبق أن حسمه المدرّس نفسه بتصحيح محفوظ (من الفائز الحالي إلى نية
+ * أخرى داخل هامش التعلّم) يُحسم لصالح المتعلَّم مباشرة — التصحيح
+ * السابق هو التوضيح، وتكرار سؤاله إزعاج لا دقّة. الهامش يكبر مع
+ * تكرار التصحيح (0.15 + 0.05 لكل مرة، بسقف 0.3).
+ */
+export function applyCorrectionBias(
+  scored: { intent: SimilarityIntent; score: number }[],
+  signals: IntentCorrectionSignal[],
+): { scored: { intent: SimilarityIntent; score: number }[]; learnedWinner: SimilarityIntent | null } {
+  if (signals.length === 0 || scored.length === 0) return { scored, learnedWinner: null }
+  const top = scored[0]
+  const ordered = [...signals].sort((a, b) => b.hits - a.hits)
+  for (const sig of ordered) {
+    if (sig.from_intent !== top.intent || sig.to_intent === top.intent) continue
+    const to = scored.find((s) => s.intent === sig.to_intent)
+    if (!to) continue
+    const margin = Math.min(0.3, 0.15 + 0.05 * sig.hits)
+    if (top.score - to.score <= margin) {
+      const rest = scored.filter((s) => s.intent !== to.intent)
+      return { scored: [to, ...rest], learnedWinner: to.intent }
+    }
+  }
+  return { scored, learnedWinner: null }
+}
+
 /** توضيح التعادل المصمم: سطر قصير + خيارات المتعادلات أزراراً بأمثلتها */
 function similarityTieText(_tied: { intent: SimilarityIntent }[]): string {
   return 'الصياغة دي قريبة من أكتر من أمر — اختار قصدك من الأزرار دي:'
@@ -2449,11 +3001,14 @@ function consecutiveMonths(startMonth: string, count: number): string[] {
 
 export class DeterministicPlanner implements AssistantPlanner {
   private deps: DeterministicPlannerDeps
+  /** مدرّس الطلب الجاري — لإشارات التعلّم (تُضبط في أول plan) */
+  private activeTeacherId: string | null = null
   constructor(deps: DeterministicPlannerDeps) {
     this.deps = deps
   }
 
   async plan(input: PlanInput): Promise<PlannedStep> {
+    this.activeTeacherId = input.teacherId
     const raw = input.message.trim()
     // ١) الصيغ الحرفية المنمّطة أولاً — نفس نحو المخطط الاختباري حرفياً
     if (STRICT_COMMAND_PATTERN.test(raw)) return planStrictAssistantCommand(raw)
@@ -2508,6 +3063,14 @@ export class DeterministicPlanner implements AssistantPlanner {
     const feinSearch = await this.planFeinSearch(norm, loadGroupsOnce)
     if (feinSearch) return feinSearch
 
+    // ١.٦) تصحيح ذاتي صريح قبل التوجيه العام (الجولة الثالثة):
+    // «لا قصدي…» بصياغة تُوجَّه بنفسها أصلاً كانت تُستهلك في الخطوة
+    // التالية فلا تصل خطوة التصحيح أبداً ولا تُسجَّل إشارة تعلّمها.
+    // تقديمها لا يغيّر نتيجة أي تصحيح (بقاياها هي المقصودة دائماً)
+    // ويضمن التسجيل — وفشلها يبقى null فيكمل التدفق كما كان.
+    const correctedEarly = await this.correctionStep(raw, input.history, loadGroupsOnce, now())
+    if (correctedEarly) return correctedEarly
+
     // ٢) محرك تصنيف النوايا الاحتمالي الموحّد (سجل INTENT_REGISTRY):
     // فائز فوق عتبة الثقة وبهامش واضح = توجيه لمعالج نيته نفسه (نفس
     // حلّ الكيانات وآلة التأكيد)؛ تعادل القمة = توضيح ببدائل مرتّبة
@@ -2523,13 +3086,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     const referenced = await this.referenceStep(raw, input.history, loadGroupsOnce, now())
     if (referenced) return referenced
 
-    // ٤) تصحيح ذاتي (الجيل التالي): «لا قصدي…» — البقايا بعد نزع
-    // علامة التصحيح تُصنَّف وحدها، ثم مدموجة بالطلب السابق منزوع
-    // عبارات الشهر (شهر/مجموعة التصحيح هي الحاكمة).
-    const corrected = await this.correctionStep(raw, input.history, loadGroupsOnce, now())
-    if (corrected) return corrected
-
-    // ٥) متابعة سياقية: رسالة مجتزأة قصيرة (شهر وحده، اسم مجموعة
+    // ٤) متابعة سياقية: رسالة مجتزأة قصيرة (شهر وحده، اسم مجموعة
     // وحده) بعد طلب سابق — تُستكمل من طلب مستخدم سابق وتُصنَّف من
     // جديد، فلا تسقط المتابعات المشروعة للرد العام.
     const augmented = augmentWithHistory(raw, input.history)
@@ -2610,14 +3167,54 @@ export class DeterministicPlanner implements AssistantPlanner {
     const remainder = correctionRemainder(normalizeArabicText(raw))
     if (!remainder) return null
     const direct = await this.routeByIntent(remainder, remainder, loadGroupsOnce, nowMs)
-    if (direct) return direct
+    if (direct) {
+      await this.noteCorrection(history, direct)
+      return direct
+    }
     const prevUser = [...history].reverse().find((t) => t.role === 'user')
     if (!prevUser) return null
-    const merged = `${stripMonthPhrases(normalizeArabicText(prevUser.text))} ${remainder}`
+    // الدمج ينزع من الطلب السابق شهره واسم مجموعته معاً: تصحيح
+    // كيان (مجموعة/شهر جديد في البقايا) يجب أن يحلّ محل القديم لا
+    // أن يجاوره — مجاورة اسمين كانت تنتج توضيح «يطابق أكتر من
+    // مجموعة» بدل تنفيذ التصحيح نفسه
+    const prevNorm = normalizeArabicText(prevUser.text)
+    let base = stripMonthPhrases(prevNorm)
+    const prevGroup = resolveGroupByName(prevNorm, await loadGroupsOnce())
+    if (prevGroup.status === 'one') {
+      base = base.split(normalizeArabicText(prevGroup.group.name)).join(' ')
+    }
+    const merged = `${base} ${remainder}`
       .replace(/\s+/g, ' ')
       .trim()
     if (!merged || merged === remainder) return null
-    return this.routeByIntent(normalizeArabicText(merged), merged, loadGroupsOnce, nowMs)
+    const step = await this.routeByIntent(normalizeArabicText(merged), merged, loadGroupsOnce, nowMs)
+    if (step) await this.noteCorrection(history, step)
+    return step
+  }
+
+  /**
+   * تسجيل إشارة تعلّم من تصحيح ناجح (الجولة الثالثة): فائز الطلب
+   * الأصلي (قبل التصحيح) ← نية الخطوة المصحَّحة، إن اختلفا ووُجدت
+   * اعتمادية الحفظ. الحفظ منتظَر هنا عمداً (تصحيحات نادرة وثمن
+   * ضياع الإشارة أعلى من ٥٠ms)، وفشله مصيره معلَن: يُبتلع بتعليل —
+   * خسارة عيّنة تعلّم واحدة مقبولة وكسر رد المدرّس بسببه مرفوض.
+   */
+  private async noteCorrection(
+    history: ChatHistoryTurn[],
+    step: PlannedStep,
+  ): Promise<void> {
+    const record = this.deps.recordIntentCorrection
+    if (!record || !this.activeTeacherId) return
+    const prevUser = [...history].reverse().find((t) => t.role === 'user')
+    if (!prevUser) return
+    const from = topScoredIntent(normalizeArabicText(prevUser.text))
+    const to = intentOfPlannedStep(step)
+    if (!from || !to || from === to) return
+    try {
+      await record(this.activeTeacherId, from, to)
+    } catch {
+      // مصير معلَن: إشارة التعلّم أفضل-جهد — انظر التعليل فوق
+    }
   }
 
   /** توليد الحصص: مجموعة بالاسم + شهر لازم (غيابه = سؤال، لا تخمين) */
@@ -2732,7 +3329,12 @@ export class DeterministicPlanner implements AssistantPlanner {
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
-    const res = resolveGroupByName(norm, groups)
+    const exc = groupExceptionStep(norm, groups, (name) => `واجب ${name}`)
+    if (exc && 'step' in exc) return exc.step
+    const res =
+      exc && 'group' in exc
+        ? { status: 'one' as const, group: exc.group }
+        : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `واجب ${name}`)
     }
@@ -2746,7 +3348,12 @@ export class DeterministicPlanner implements AssistantPlanner {
     nowMs: number,
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
-    const res = resolveGroupByName(norm, groups)
+    const exc = groupExceptionStep(norm, groups, (name) => `حصص ${name} الشهر ده`)
+    if (exc && 'step' in exc) return exc.step
+    const res =
+      exc && 'group' in exc
+        ? { status: 'one' as const, group: exc.group }
+        : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `حصص ${name} الشهر ده`)
     }
@@ -2760,16 +3367,27 @@ export class DeterministicPlanner implements AssistantPlanner {
 
   /** ملخص اليوم: التاريخ من ساعة المخطط والمجموعات من سياق السنتر */
   private async planDailyBrief(
+    norm: string,
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
     nowMs: number,
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
+    // استثناء صريح («ملخص اليوم إلا مجموعة السبت») يُصفّي قائمة
+    // المجموعات نفسها — الملخص يجمع الكل أصلاً فالاستثناء طبيعي هنا
+    const excluded = parseExcludedGroup(norm, groups)
+    const active = excluded ? groups.filter((g) => g.id !== excluded.id) : groups
+    if (excluded && active.length === 0) {
+      return {
+        type: 'answer',
+        text: `«${excluded.name}» هي المجموعة الوحيدة المسجلة — استثناؤها من ملخص اليوم يلغي الملخص نفسه. اطلب «ملخص اليوم» من غير استثناء وهعرضه كامل.`,
+      }
+    }
     return {
       type: 'read',
       tool: 'daily_brief',
       args: {
         date: new Date(nowMs).toISOString().slice(0, 10),
-        groups: groups.map((g) => ({ id: g.id, name: g.name })),
+        groups: active.map((g) => ({ id: g.id, name: g.name })),
       },
     }
   }
@@ -2781,7 +3399,12 @@ export class DeterministicPlanner implements AssistantPlanner {
     nowMs: number,
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
-    const res = resolveGroupByName(norm, groups)
+    const exc = groupExceptionStep(norm, groups, (name) => `تقرير ${name}`)
+    if (exc && 'step' in exc) return exc.step
+    const res =
+      exc && 'group' in exc
+        ? { status: 'one' as const, group: exc.group }
+        : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `تقرير ${name}`)
     }
@@ -3054,7 +3677,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       case 'sessions_overview':
         return this.planSessions(norm, loadGroupsOnce, nowMs)
       case 'daily_brief':
-        return this.planDailyBrief(loadGroupsOnce, nowMs)
+        return this.planDailyBrief(norm, loadGroupsOnce, nowMs)
       case 'group_report':
         return this.planGroupReport(norm, loadGroupsOnce, nowMs)
       case 'compare_groups':
@@ -3137,15 +3760,48 @@ export class DeterministicPlanner implements AssistantPlanner {
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
     nowMs: number,
   ): Promise<PlannedStep | null> {
-    const scored = scoreSimilarityIntents(norm)
+    let scored = scoreSimilarityIntents(norm)
+    if (scored.length === 0) return null
+    // الجولة الثالثة — طبقات تعديل فوق التسجيل الخام، بالترتيب:
+    // ١) نطاق النفي يُخمّد المنفيّ صراحة ولو تطابق حرفياً.
+    scored = applyNegationScope(norm, scored)
+    // ٢) ترجيح الكيانات: نية تملك مجموعة/شهر/نطاقاً حاضراً فعلاً
+    //    في بيانات المدرّس تتقدّم، ونية بلا كيانها الإلزامي تنخفض.
+    const groups = await loadGroupsOnce()
+    scored = applyEntityAdjustments(scored, {
+      groupMentioned: mentionsAnyGroup(norm, groups),
+      monthMentioned: resolveMonthPhrase(norm, nowMs) !== null,
+      rangeMentioned:
+        resolveRelativeDateRange(norm, nowMs) !== null ||
+        parseExplicitDateRange(norm) !== null,
+    })
+    // ٣) انحياز التعلّم من تصحيحات المدرّس المحفوظة: حسم سابق لنفس
+    //    التعادل يُحترم بلا إعادة سؤال (يُتجاوز به منطق التعادل).
+    let learnedWinner: SimilarityIntent | null = null
+    if (this.deps.loadIntentCorrections && this.activeTeacherId) {
+      const signals = await this.deps
+        .loadIntentCorrections(this.activeTeacherId)
+        .catch(() => [] as IntentCorrectionSignal[])
+      const bias = applyCorrectionBias(scored, signals)
+      scored = bias.scored
+      learnedWinner = bias.learnedWinner
+    }
     if (scored.length === 0) return null
     const top = scored[0]
     if (top.score < INTENT_ROUTE_CONFIDENCE) return null
+    if (learnedWinner !== null && top.intent === learnedWinner) {
+      return this.dispatchIntent(top.intent, norm, raw, loadGroupsOnce, nowMs)
+    }
     const tieMargin = Math.min(
       INTENT_TIE_MARGIN,
       Math.max(0.08, top.score * 0.1),
     )
-    const tied = scored.filter((s) => top.score - s.score < tieMargin)
+    // منافس التعادل يجب أن يكون متأهّلاً بنفسه فوق عتبة التوجيه:
+    // نية دونها (ضجيج 0.60) ليست بديلاً معقولاً يُسأل عنه — وجودها
+    // داخل الهامش كان يحوّل توجيهات صحيحة إلى توضيحات زائدة
+    const tied = scored.filter(
+      (s) => s.score >= INTENT_ROUTE_CONFIDENCE && top.score - s.score < tieMargin,
+    )
     if (tied.length > 1) {
       const batch = await this.tryBatchActions(tied, norm, raw, loadGroupsOnce, nowMs)
       if (batch) return batch
