@@ -9,7 +9,7 @@ import {
 import { btn, type BotReply } from '../core/interactive.ts';
 import { viewStep, presentationForCount, type StepView } from '../core/engine.ts';
 import { normalize } from '../core/normalize.ts';
-import { isYes, isNo } from '../core/intent.ts';
+import { isYes, isNo, textSignature } from '../core/intent.ts';
 
 /**
  * Interactive guide for the Mister bot: menus, capability buttons and
@@ -82,7 +82,29 @@ export interface GuideSession {
   lastIntent?: string;
   /** Ms epoch of the last activity inside the current flow (expiry clock). */
   flowTouchedAt?: number;
+  /**
+   * Learned corrections (text signature → intent): when a clarification
+   * is resolved by a tap, the asked text's signature is remembered and a
+   * similar re-ask routes directly (bot ctx.learned). Session-scoped.
+   */
+  learned?: Record<string, string>;
+  /**
+   * Intent pick counts for this identity (clarify taps + capability
+   * taps). The session object lives in the channel bots' SessionStore,
+   * which is keyed by the VERIFIED identity (WhatsApp sender number /
+   * Telegram contact-verified id) and snapshot-restored across restarts
+   * — so these signals persist between conversations for the verified
+   * identity only, and never exist for an unverified session.
+   */
+  picks?: Record<string, number>;
+  /** Signature of the text whose clarification buttons are on screen. */
+  clarifySig?: string;
+  /** Full text of a channel-compressed answer, behind «التفاصيل كاملة». */
+  pendingFull?: string;
 }
+
+/** The channel a guide instance serves — drives answer compression. */
+export type GuideChannel = 'whatsapp' | 'telegram';
 
 export interface GuideDeps {
   data: MisterData;
@@ -95,6 +117,14 @@ export interface GuideDeps {
   now?: () => number;
   /** Idle time after which an unfinished flow expires. Default 15 minutes. */
   flowTtlMs?: number;
+  /**
+   * Channel for answer compression (round 3): WhatsApp answers are
+   * compressed early (long lists cost attention on a phone chat), with
+   * the full text behind a «التفاصيل كاملة» follow-up button; Telegram
+   * shows the full text and compresses only very long answers the same
+   * way. Unset (tests, web harness) = never compress.
+   */
+  channel?: GuideChannel;
 }
 
 export const DEFAULT_FLOW_TTL_MS = 15 * 60 * 1000;
@@ -105,6 +135,17 @@ const ADD_STUDENT_WORDS = ['ضيف طالب', 'اضف طالب', 'أضف طال�
 const ADD_GROUP_WORDS = ['ضيف مجموعه', 'اضف مجموعه', 'أضف مجموعة', 'مجموعه جديده', 'اضافه مجموعه'];
 const ADD_SESSION_WORDS = ['ضيف حصه', 'اضف حصه', 'أضف حصة', 'حصه اضافيه', 'حصة إضافية', 'حصه جديده', 'اعمل حصه'];
 
+/** Capability-button → intent name, for pick counting. */
+const CAP_PICKS: Record<string, string> = {
+  'cap:late_payers': 'late_payers',
+  'cap:absent_today': 'absent_today',
+  'cap:schedule_today': 'schedule_today',
+  'cap:capacity': 'capacity',
+  'cap:daily': 'daily_summary',
+  'cap:count': 'count',
+  'cap:schedule': 'schedule',
+};
+
 export class MisterGuide {
   private bot: MisterBot;
   private data: MisterData;
@@ -113,6 +154,7 @@ export class MisterGuide {
   private writesEnabled: boolean;
   private now: () => number;
   private flowTtlMs: number;
+  private channel?: GuideChannel;
 
   constructor(deps: GuideDeps) {
     this.bot = new MisterBot({ data: deps.data, today: deps.today });
@@ -122,6 +164,41 @@ export class MisterGuide {
     this.writesEnabled = deps.writesEnabled === true;
     this.now = deps.now ?? (() => Date.now());
     this.flowTtlMs = deps.flowTtlMs ?? DEFAULT_FLOW_TTL_MS;
+    this.channel = deps.channel;
+  }
+
+  // ---------- channel-aware answer compression ----------
+
+  /**
+   * Post-process a finished answer for the serving channel. Only plain
+   * answers compress (a text plus at most the «القائمة» button): menus,
+   * pickers, clarification buttons and flow steps pass through
+   * untouched, and nothing compresses while a flow is open. The full
+   * text is kept on the session behind a «📄 التفاصيل كاملة» button
+   * (more:full) — compression never loses content, it defers it.
+   */
+  private present(session: GuideSession, r: BotReply): BotReply {
+    if (!this.channel || session.flow || r.intent === 'detail') return r;
+    const flat = (r.buttons ?? []).flat();
+    const menuOnly = flat.length === 0 || (flat.length === 1 && flat[0].data === 'menu');
+    if (!menuOnly) return r;
+    const limit = this.channel === 'whatsapp' ? 4 : 10;
+    const keep = this.channel === 'whatsapp' ? 3 : 6;
+    const lines = r.text.split('\n');
+    if (lines.length <= limit) return r;
+    session.pendingFull = r.text;
+    return {
+      intent: r.intent,
+      text: lines.slice(0, keep).join('\n') + `\n… ولسه في ${lines.length - keep} سطر`,
+      buttons: [[btn('📄 التفاصيل كاملة', 'more:full')], [btn('🏠 القائمة', 'menu')]],
+      presentation: 'buttons',
+    };
+  }
+
+  /** Record an intent pick for this identity (clarify/capability taps). */
+  private bumpPick(session: GuideSession, intent: string): void {
+    session.picks ??= {};
+    session.picks[intent] = (session.picks[intent] ?? 0) + 1;
   }
 
   // ---------- flow lifecycle: start / touch / expiry ----------
@@ -253,6 +330,10 @@ export class MisterGuide {
   // ---------- text input ----------
 
   handleText(session: GuideSession, rawText: string): BotReply {
+    return this.present(session, this.handleTextInner(session, rawText));
+  }
+
+  private handleTextInner(session: GuideSession, rawText: string): BotReply {
     const expired = this.expiredReply(session);
     if (expired) return expired;
     const text = rawText.trim();
@@ -265,16 +346,21 @@ export class MisterGuide {
     if (this.writesEnabled && ADD_GROUP_WORDS.some((w) => n.includes(normalize(w)))) return this.startAddGroup(session);
     if (this.writesEnabled && ADD_SESSION_WORDS.some((w) => n.includes(normalize(w)))) return this.startAddSession(session);
 
-    const r = this.bot.reply(text, { lastIntent: session.lastIntent });
+    const r = this.bot.reply(text, { lastIntent: session.lastIntent, learned: session.learned, picks: session.picks });
     if (r.intent === 'greet') return this.menu(r.text);
     if (r.intent === 'clarify' && r.clarify?.length) {
       // Ranked clarification: one button per candidate intent (≤ 3 by
       // classifier construction — fits the WhatsApp button limit), each
-      // tap re-asks with that intent's canonical example.
+      // tap re-asks with that intent's canonical example. The asked
+      // text's signature is remembered: if the user picks one, the
+      // session LEARNS the correction and a similar re-ask routes
+      // directly next time.
+      session.clarifySig = textSignature(text);
       const buttons = r.clarify.map((cand) => [btn(cand.label, `clar:${cand.name}`)]);
       buttons.push([btn('🏠 القائمة', 'menu')]);
       return { intent: 'clarify', text: r.text, buttons, presentation: presentationForCount(buttons.flat().length) };
     }
+    session.clarifySig = undefined;
     if (r.intent === 'fallback') {
       const buttons = this.menuButtons();
       return { intent: 'fallback', text: 'مفهمتش. اختار من الأزرار دي، أو اسألني بصياغة تانية:', buttons, presentation: presentationForCount(buttons.flat().length) };
@@ -336,9 +422,20 @@ export class MisterGuide {
   // ---------- button input ----------
 
   handleCallback(session: GuideSession, data: string): BotReply {
+    return this.present(session, this.handleCallbackInner(session, data));
+  }
+
+  private handleCallbackInner(session: GuideSession, data: string): BotReply {
     const expired = this.expiredReply(session);
     if (expired) return expired;
     if (data === 'menu') { this.clearFlow(session); return this.menu(); }
+    if (data === 'more:full') {
+      // The full text behind a channel-compressed answer.
+      const full = session.pendingFull;
+      session.pendingFull = undefined;
+      if (!full) return this.menu();
+      return { intent: 'detail', text: full, buttons: [[btn('🏠 القائمة', 'menu')]], presentation: 'buttons' };
+    }
     if (data === 'nav:cancel') return this.cancel(session);
     if (data === 'nav:back' && session.flow) {
       const r = this.back(session, session.flow);
@@ -369,14 +466,28 @@ export class MisterGuide {
       if (range in HOMEWORK_RANGE_LABELS) return this.withMenu({ intent: 'homework_summary', text: homeworkRangeText(this.data, this.today, range, (sid) => this.nameOf(sid)) });
       return this.reportsMenu();
     }
+    const capPick = CAP_PICKS[data];
+    if (capPick) this.bumpPick(session, capPick);
     if (data === 'cap:late_payers') return this.withMenu(this.bot.reply('مين متأخر في الدفع؟'));
     if (data === 'cap:absent_today') return this.withMenu(this.bot.reply('مين غايب النهارده؟'));
     if (data === 'cap:schedule_today') return this.withMenu(this.bot.reply('جدول النهارده'));
     if (data === 'cap:capacity') return this.withMenu(this.bot.reply('فاضل كام مكان؟'));
     if (data === 'cap:daily') return this.withMenu(this.bot.reply('ملخص اليوم'));
     if (data.startsWith('clar:')) {
-      const example = MISTER_INTENT_EXAMPLES[data.slice('clar:'.length)];
-      if (example) return this.withMenu(this.bot.reply(example));
+      const name = data.slice('clar:'.length);
+      const example = MISTER_INTENT_EXAMPLES[name];
+      if (example) {
+        // Learn the correction: the asked text's signature → this
+        // intent, and count the pick for the identity. A similar
+        // re-ask routes here directly next time.
+        if (session.clarifySig) {
+          session.learned ??= {};
+          session.learned[session.clarifySig] = name;
+          session.clarifySig = undefined;
+        }
+        this.bumpPick(session, name);
+        return this.withMenu(this.bot.reply(example));
+      }
       return this.menu('اختيار مش معروف. دي القائمة:');
     }
     if (data === 'cap:count') return this.groupPicker('cnt', true, 'عدد طلاب أنهي مجموعة؟');
