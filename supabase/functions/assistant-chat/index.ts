@@ -58,6 +58,7 @@ import {
   type AssistantEnv,
   type CallerContext,
   type ConfirmOutcome,
+  type IntentCorrectionSignal,
   type ProviderId,
   type ProviderKeyConfig,
   type StoredKeyRow,
@@ -582,6 +583,66 @@ function makeLoadGroups(
 }
 
 /**
+ * إشارات التعلّم من التصحيحات (مهاجرة 0124 — الجولة الثالثة):
+ * قراءة وكتابة عبر RPCs محروسة بعميل المستدعي ككل هذه الدالة.
+ * نمط التسامح نفسه كقواعد 0123: خطأ القراءة (ومنها غياب المهاجرة
+ * قبل تطبيقها) = قائمة فارغة فيعمل التوجيه بلا تعلّم، وخطأ الكتابة
+ * يُبتلع هنا بتعليل — خسارة عيّنة تعلّم مقبولة وكسر ردّ المدرّس
+ * بسببها مرفوض (المخطط نفسه يبتلع أيضاً دفاعاً في العمق).
+ */
+function makeIntentCorrectionDeps(req: Request): {
+  loadIntentCorrections: (teacherId: string) => Promise<IntentCorrectionSignal[]>
+  recordIntentCorrection: (
+    teacherId: string,
+    fromIntent: string,
+    toIntent: string,
+  ) => Promise<void>
+} {
+  return {
+    loadIntentCorrections: async (teacherId) => {
+      const { data, error } = await callerClient(req).rpc(
+        'assistant_list_intent_corrections',
+        { p_teacher_id: teacherId },
+      )
+      if (error || !Array.isArray(data)) return []
+      const out: IntentCorrectionSignal[] = []
+      for (const raw of data) {
+        if (!isRecord(raw)) continue
+        if (
+          typeof raw.from_intent !== 'string' ||
+          typeof raw.to_intent !== 'string' ||
+          typeof raw.hits !== 'number'
+        ) {
+          continue
+        }
+        // عضوية القائمة المغلقة تُفرض في قاعدة البيانات (CHECK) وفي
+        // المخطط عند الاستهلاك (مقارنة بنوايا مسجّلة فعلاً) — هنا
+        // نمرّر القيم كما هي بأنواع الواجهة
+        out.push({
+          from_intent: raw.from_intent as IntentCorrectionSignal['from_intent'],
+          to_intent: raw.to_intent as IntentCorrectionSignal['to_intent'],
+          hits: raw.hits,
+        })
+      }
+      return out
+    },
+    recordIntentCorrection: async (teacherId, fromIntent, toIntent) => {
+      const { error } = await callerClient(req).rpc(
+        'assistant_record_intent_correction',
+        {
+          p_teacher_id: teacherId,
+          p_from_intent: fromIntent,
+          p_to_intent: toIntent,
+        },
+      )
+      if (error) {
+        console.log(`intent correction record skipped: ${error.message}`)
+      }
+    },
+  }
+}
+
+/**
  * مخطط المزوّد الحقيقي: مفتاح المدرّس يُقرأ مشفّراً عبر RPC (بهوية
  * المستدعي) ويُفكّ هنا في الذاكرة فقط — لا يُسجَّل ولا يخرج في رد.
  * ترتيب الحلّ (مهمة 22): BYOK أولاً، وعند غيابه مفتاح المنصة المركزي
@@ -666,7 +727,10 @@ Deno.serve((req: Request) => {
       : plannerMode === 'deterministic'
         ? new GatedAiPlanner({
             primary: makeProviderPlanner(req),
-            fallback: new DeterministicPlanner({ loadGroups: makeLoadGroups(req) }),
+            fallback: new DeterministicPlanner({
+              loadGroups: makeLoadGroups(req),
+              ...makeIntentCorrectionDeps(req),
+            }),
             isAllowed: (teacherId) => aiAllowlist.has(teacherId),
             platformConfigured: () =>
               Boolean((Deno.env.get('ASSISTANT_PLATFORM_API_KEY') ?? '').trim()),

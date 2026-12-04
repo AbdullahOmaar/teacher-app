@@ -59,9 +59,18 @@ import {
   normalizeArabicText,
   parseAiTeacherIds,
   resolvePlatformKeyConfig,
+  applyCorrectionBias,
+  applyEntityAdjustments,
+  applyNegationScope,
+  mentionsAnyGroup,
+  parseExcludedGroup,
+  resolveMonthPhrase,
+  resolveRelativeDateRange,
   richTokenSimilarity,
+  rootArabicToken,
   scoreSimilarityIntents,
   stemArabicToken,
+  trigramDice,
   setHomeworkGuidanceText,
   tokenSimilarity,
 } from '../supabase/functions/assistant-chat/core.ts'
@@ -1954,6 +1963,153 @@ console.log('ROUND 2 — ENTITY SEARCH, ALERT RULES, REMINDERS, PARTIAL BATCH:')
       && world.generatedMonths.size === monthsBefore
       && world.runs.find((r) => r.id === two2Body.run_id)?.status === 'failed',
     `status=${two2Conf.status}`)
+}
+
+console.log('ROUND 3 — STRONGER ALGORITHM: ROOTS, ENTITIES, NEGATION, RELATIVE DATES, CORRECTION LEARNING:')
+{
+  const twoGroups = [
+    { id: 'g-sat', name: 'مجموعة السبت' },
+    { id: 'g-mon', name: 'مجموعة الاثنين' },
+  ]
+
+  // صرف: الجذر يلتقط الصيغ المشتقة والمحذوفة، والأصدقاء الزائفون
+  // («مجموعت»/«جمعت»، «طالب»/«أطلب») لا يخترقون العتبات.
+  // (عقد الدوال: رموز مطبّعة — كل نداءات الإنتاج تمرّ بالتطبيع)
+  const rt = (s) => rootArabicToken(normalizeArabicText(s))
+  const rs = (a, b) => richTokenSimilarity(normalizeArabicText(a), normalizeArabicText(b))
+  check('round3: root stemmer unifies derived forms',
+    rt('المجموعات') === rt('مجموعة'))
+  check('round3: root-level match survives prefix deletion (اتخر ~ متأخر)',
+    rs('اتخر', 'متأخر') >= 0.85,
+    `got ${rs('اتخر', 'متأخر')}`)
+  check('round3: root false friend blocked (مجموعت ≠ جمعت)',
+    rs('مجموعت', 'جمعت') < 0.9,
+    `got ${rs('مجموعت', 'جمعت')}`)
+  check('round3: anagram false friend blocked (طالب ≠ أطلب)',
+    rs('طالب', 'أطلب') < 0.85,
+    `got ${rs('طالب', 'أطلب')}`)
+  check('round3: anagram path sees swapped letters (السبت ~ البست)',
+    rs('السبت', 'البست') >= 0.8,
+    `got ${rs('السبت', 'البست')}`)
+  check('round3: trigram dice overlaps shared stems (متاخرين ~ متاخر)',
+    trigramDice('متاخرين', 'متاخر') > 0.4,
+    `got ${trigramDice('متاخرين', 'متاخر')}`)
+
+  // تواريخ نسبية تُحل لنطاقات فعلية (ساعة البطارية: 2026-11-25)
+  const rel = (s) => resolveRelativeDateRange(normalizeArabicText(s), NOW)
+  check('round3: relative date — yesterday (with attached ؟)',
+    JSON.stringify(rel('حصلت كام امبارح؟')) === JSON.stringify({ from: '2026-11-24', to: '2026-11-24' }),
+    JSON.stringify(rel('حصلت كام امبارح؟')))
+  check('round3: relative date — last 5 days',
+    JSON.stringify(rel('لميت كام في اخر 5 ايام؟')) === JSON.stringify({ from: '2026-11-21', to: '2026-11-25' }),
+    JSON.stringify(rel('لميت كام في اخر 5 ايام؟')))
+  check('round3: relative date — month start',
+    JSON.stringify(rel('من أول الشهر')) === JSON.stringify({ from: '2026-11-01', to: '2026-11-25' }),
+    JSON.stringify(rel('من أول الشهر')))
+  check('round3: relative date — last week (Sat..Fri)',
+    JSON.stringify(rel('الاسبوع اللي فات')) === JSON.stringify({ from: '2026-11-14', to: '2026-11-20' }),
+    JSON.stringify(rel('الاسبوع اللي فات')))
+
+  // نطاق النفي: المنفيّ يُخمَّد والمُثبَت بعده يبقى هو المقصود
+  {
+    const norm = normalizeArabicText('مش طالب حصص، طالب أعرف مين مادفعش')
+    const after = applyNegationScope(norm, scoreSimilarityIntents(norm))
+    check('round3: negation scope — affirmed intent survives, negated demoted',
+      after[0]?.intent === 'unpaid_students',
+      JSON.stringify(after.slice(0, 3)))
+  }
+
+  // وعي بالكيانات: نية كيانها حاضر تُرجَّح، وغياب الكيان المطلوب يُخفَّض
+  {
+    const norm = normalizeArabicText('تقرير مجموعة السبت')
+    const scored = scoreSimilarityIntents(norm)
+    const adj = applyEntityAdjustments(scored, {
+      groupMentioned: mentionsAnyGroup(norm, twoGroups),
+      monthMentioned: resolveMonthPhrase(norm, NOW) !== null,
+      rangeMentioned: false,
+    })
+    check('round3: entity-aware scoring — group_report wins with its group present',
+      adj[0]?.intent === 'group_report',
+      JSON.stringify(adj.slice(0, 3)))
+  }
+
+  // الاستثناء: «إلا مجموعة السبت» تُقصيها من ملخص اليوم فعلاً
+  check('round3: excluded group parses to the named group only',
+    parseExcludedGroup(normalizeArabicText('ملخص اليوم إلا مجموعة السبت'), twoGroups)?.id === 'g-sat')
+  check('round3: «غير مدفوعة» is not an exception marker',
+    parseExcludedGroup(normalizeArabicText('فواتير غير مدفوعة'), twoGroups) === null)
+  {
+    const det = new DeterministicPlanner({ loadGroups: async () => twoGroups, now: () => NOW })
+    const brief = await det.plan({
+      message: 'ملخص اليوم لكل المجموعات إلا مجموعة السبت',
+      teacherId: TEACHER, history: [],
+    })
+    check('round3: daily brief excludes the excepted group',
+      brief.type === 'read' && brief.tool === 'daily_brief'
+        && Array.isArray(brief.args.groups)
+        && brief.args.groups.length === 1
+        && brief.args.groups[0].id === 'g-mon',
+      JSON.stringify(brief).slice(0, 300))
+  }
+
+  // انحياز التعلّم كدالة نقية: إشارة من الفائز إلى منافس داخل
+  // الهامش تحسم، وإشارة لا تخصّ الفائز لا تفعل شيئاً
+  {
+    const tie = [
+      { intent: 'unpaid_students', score: 1 },
+      { intent: 'absence_summary', score: 1 },
+    ]
+    const hit = applyCorrectionBias(tie, [
+      { from_intent: 'unpaid_students', to_intent: 'absence_summary', hits: 1 },
+    ])
+    check('round3: correction bias — learned winner breaks the tie',
+      hit.learnedWinner === 'absence_summary' && hit.scored[0].intent === 'absence_summary')
+    const miss = applyCorrectionBias(tie, [
+      { from_intent: 'collection_summary', to_intent: 'absence_summary', hits: 3 },
+    ])
+    check('round3: correction bias — unrelated signal changes nothing',
+      miss.learnedWinner === null && miss.scored[0].intent === 'unpaid_students')
+  }
+
+  // الحلقة كاملة عبر المخطط: صحّح مرة ← اسأل تاني (جلسة جديدة،
+  // مخزن إشارات مشترك) — والتصحيح نفسه يُسجَّل أثناء توجيهه
+  {
+    const store = []
+    const deps = {
+      loadGroups: async () => twoGroups,
+      now: () => NOW,
+      loadIntentCorrections: async () => [...store],
+      recordIntentCorrection: async (_t, fromIntent, toIntent) => {
+        const row = store.find((s) => s.from_intent === fromIntent && s.to_intent === toIntent)
+        if (row) row.hits += 1
+        else store.push({ from_intent: fromIntent, to_intent: toIntent, hits: 1 })
+      },
+    }
+    const s1 = new DeterministicPlanner(deps)
+    const tieStep = await s1.plan({ message: 'ديون وتغيب الطلاب', teacherId: TEACHER, history: [] })
+    check('round3: learning — ambiguous phrase clarifies before any learning',
+      tieStep.type === 'answer' && (tieStep.options ?? []).length >= 2,
+      JSON.stringify(tieStep).slice(0, 200))
+    const fixStep = await s1.plan({
+      message: 'لا قصدي الغايبين',
+      teacherId: TEACHER,
+      history: [
+        { role: 'user', text: 'ديون وتغيب الطلاب' },
+        { role: 'assistant', text: 'الصياغة دي قريبة من أكتر من أمر' },
+      ],
+    })
+    check('round3: learning — the correction itself routes and records a signal',
+      fixStep.type === 'read' && fixStep.tool === 'absence_summary'
+        && store.length === 1
+        && store[0].from_intent === 'unpaid_students'
+        && store[0].to_intent === 'absence_summary',
+      JSON.stringify({ fixStep, store }).slice(0, 300))
+    const s2 = new DeterministicPlanner(deps)
+    const againStep = await s2.plan({ message: 'ديون وتغيب الطلاب', teacherId: TEACHER, history: [] })
+    check('round3: learning — same phrase next session routes to the learned intent',
+      againStep.type === 'read' && againStep.tool === 'absence_summary',
+      JSON.stringify(againStep).slice(0, 200))
+  }
 }
 
 console.log(failures === 0 ? '\nALL SIMULATION CHECKS PASSED' : `\n${failures} SIMULATION CHECK(S) FAILED`)
