@@ -38,12 +38,18 @@ const CASES = [
   // --- الواجب (homework_summary) ---
   ['meen sallem el wageb?', 'homework_summary'],
   ['meen ma sallemsh el wageb?', 'homework_summary'],
+  // --- ذاكرة دائمة (0131 — بند تحسينات المالك ٢) ---
+  ['eftker en el emtehanat orayeba', 'action:memory_remember'],
+  ['faker 3any eh?', 'memory_list'],
   // --- سقوط مصمم (خارج النطاق) ---
   ['eh akhbar el taqs enaharda?', 'fallback'],
 ]
 
 function judge(step, expect) {
   if (expect === 'fallback') return step.type === 'answer' && !step.tool
+  if (expect.startsWith('action:')) {
+    return step.type === 'action' && step.tool === expect.slice('action:'.length)
+  }
   if (expect === 'absence_summary') {
     return step.type === 'read' && step.tool === 'absence_summary'
   }
