@@ -13,6 +13,10 @@ Trusted Web Activity (TWA) تلفّ تطبيق مستر الحي كما هو، �
   وملف assetlinks على دومين الإنتاج فقط، والمعرّف ثابت.
 - **النمط:** `LauncherActivity` الرسمي من
   `com.google.androidbrowserhelper:androidbrowserhelper:2.6.1` — بلا Bubblewrap.
+  ملحوظة اعتماديات: POM المكتبة 2.6.1 مثبّت على `androidx.browser` نسخة
+  ألفا (1.9.0-alpha04، تحتاج compileSdk 36)، فالمشروع يفرض النسخة المستقرة
+  `1.8.0` (compileSdk 34) عبر `resolutionStrategy.force` في
+  `app/build.gradle` — واجهات TWA المستخدمة مستقرة منذ زمن ولم تتغيّر فيها.
 - **الأيقونة والاسم والألوان:** من أصول التطبيق القائمة —
   `public/icon-512.png` و`public/icon-maskable-512.png`، الاسم «مستر»،
   وألوان الـmanifest (`#4F46E5` / `#F7F8FC`).
