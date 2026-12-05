@@ -6,6 +6,7 @@ import { MisterGuide, type GuideSession } from '../mister/guide.ts';
 import { DemoMisterData, DEMO_TODAY, type MisterData } from '../mister/data.ts';
 import { WritableDemoMisterData, type MisterWrites } from '../mister/writes.ts';
 import { DemoTeacherDirectory, type TeacherDirectory } from '../whatsapp/identity.ts';
+import { DemoPersonDirectory, type PersonDirectory } from '../mister/roles.ts';
 import { ImportedMisterData } from '../mister/import.ts';
 
 /** Tokens come from env only: TELEGRAM_STORE_TOKEN, TELEGRAM_MISTER_TOKEN. Start whichever is set. */
@@ -31,12 +32,14 @@ export interface MisterBotOptions {
    * Without it the legacy allow-list read-only build is produced.
    */
   directory?: TeacherDirectory;
+  /** Multi-role person directory (parity mode). Without it only teachers resolve. */
+  persons?: PersonDirectory;
 }
 
 export function buildMister(token: string, allowedChatIds: number[], data: MisterData, today: string, fetchImpl?: typeof fetch, opts?: MisterBotOptions) {
   if (opts?.directory) {
     if (!opts.writes) throw new Error('Mister parity mode requires a writes adapter (opts.writes)');
-    const bot = new TelegramMisterBot({ data, writes: opts.writes, today, directory: opts.directory });
+    const bot = new TelegramMisterBot({ data, writes: opts.writes, today, directory: opts.directory, persons: opts.persons });
     return new TelegramAdapter({
       token, fetchImpl,
       ...(allowedChatIds.length ? { allowedChatIds } : {}),
@@ -77,7 +80,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // contact share + full read/write guide, like WhatsApp. The allow-list
       // becomes optional defense-in-depth; the identity gate is the control.
       const data = new WritableDemoMisterData();
-      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: new DemoTeacherDirectory() }));
+      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: new DemoTeacherDirectory(), persons: new DemoPersonDirectory() }));
     } else {
       const data = e.MISTER_CSV_DIR ? ImportedMisterData.fromCsvDir(e.MISTER_CSV_DIR) : e.MISTER_JSON ? ImportedMisterData.fromJsonFile(e.MISTER_JSON) : new DemoMisterData();
       const today = e.MISTER_CSV_DIR || e.MISTER_JSON ? (e.MISTER_TODAY ?? new Date().toISOString().slice(0, 10)) : DEMO_TODAY;

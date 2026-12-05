@@ -1,17 +1,19 @@
 import { MisterGuide, type GuideSession } from '../mister/guide.ts';
+import { AudienceGuide, type AudienceSession } from '../mister/audience.ts';
+import {
+  RoleIdentity, ROLE_LABELS, type Role, type RoleSession, type PersonDirectory,
+} from '../mister/roles.ts';
 import type { MisterData } from '../mister/data.ts';
 import type { MisterWrites } from '../mister/writes.ts';
-import type { BotReply } from '../core/interactive.ts';
+import { btn, type BotReply } from '../core/interactive.ts';
+import { presentationForCount } from '../core/engine.ts';
 import { normalize } from '../core/normalize.ts';
-import {
-  PhoneIdentity, type IdentitySession, type TeacherDirectory,
-} from '../whatsapp/identity.ts';
+import type { TeacherDirectory } from '../whatsapp/identity.ts';
 import type { TgContact } from './adapter.ts';
 
 /**
  * Mister bot on Telegram, gated by phone identity — FULL PARITY with the
- * WhatsApp channel (owner decision 2026-12-03, reversing the earlier
- * read-only Telegram scope).
+ * WhatsApp channel, for EVERY role (teacher, student, guardian).
  *
  * Telegram never hands over a phone number by itself (research 2026-12-03):
  * the only route is the user tapping a request_contact reply-keyboard
@@ -24,19 +26,23 @@ import type { TgContact } from './adapter.ts';
  *   A card without user_id, or with someone else's, is a failed attempt:
  *   forwarding any person's card must never bind their number.
  * - A number TYPED as text is never proof on Telegram (anyone can type any
- *   number), so dictation does not verify here — the teacher is sent back
- *   to the share button. (On WhatsApp dictation works because it is only a
+ *   number), so dictation does not verify here — the user is sent back to
+ *   the share button. (On WhatsApp dictation works because it is only a
  *   fallback next to the platform-verified sender number.)
  * - Three failed attempts lock verification for the session.
  *
- * After verification the same interactive guide runs with write flows
- * enabled (add student / add group), every write behind an explicit
- * confirmation tap — identical capabilities to WhatsApp.
+ * After verification a single-role person lands on their role's menu; a
+ * multi-role person first picks a role by tap. The teacher role runs the
+ * full interactive guide with write flows; student/guardian roles run the
+ * read-only audience guide scoped to their own record / children only.
  *
- * Demo data only: the directory and dataset are the fake demo ones.
+ * When no person directory is injected, resolution falls back to the
+ * teacher directory (teacher-only profiles) — the pre-roles behavior.
+ *
+ * Demo data only: the directories and dataset are the fake demo ones.
  */
 
-export interface TgSession extends IdentitySession, GuideSession {}
+export interface TgSession extends RoleSession, GuideSession, AudienceSession {}
 
 export interface TgBotReply extends BotReply {
   /** Reply-keyboard action for the Telegram adapter. */
@@ -49,6 +55,8 @@ export interface TelegramBotDeps {
   writes: MisterWrites;
   today: string;
   directory: TeacherDirectory;
+  /** Multi-role person directory. Optional: without it only teachers resolve. */
+  persons?: PersonDirectory;
 }
 
 const ASK_CONTACT = 'أهلاً بيك في مساعد مستر. عشان أكمل معاك، دوس زرار «📱 مشاركة رقمي» اللي تحت وشارك رقم تليفونك المسجل في مستر:';
@@ -57,15 +65,18 @@ const WRONG_CARD = 'جهة الاتصال دي مش بتاعتك أو مش مت�
 const WRONG_NUMBER = 'الرقم ده مش مسجل عندنا. اتأكد إن الرقم اللي شاركته هو المسجل في مستر وحاول تاني:';
 const LOCKED = 'اتحاول التحقق 3 مرات من غير ما يظبط. لأمان حسابك وقفت التحقق في المحادثة دي — كلّم إدارة مستر لو محتاج مساعدة.';
 const VERIFY_FIRST = 'لازم التحقق برقم التليفون الأول.';
+const PICK_ROLE = 'إنت مسجل عندنا بأكتر من دور — هتكمل بصفة إيه؟';
 
 export class TelegramMisterBot {
   private guide: MisterGuide;
-  private identity: PhoneIdentity;
+  private audience: AudienceGuide;
+  private identity: RoleIdentity;
   private sessions = new Map<number, TgSession>();
 
   constructor(deps: TelegramBotDeps) {
     this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true });
-    this.identity = new PhoneIdentity(deps.directory);
+    this.audience = new AudienceGuide({ data: deps.data });
+    this.identity = new RoleIdentity({ persons: deps.persons, teachers: deps.directory });
   }
 
   sessionFor(chatId: number): TgSession {
@@ -76,27 +87,37 @@ export class TelegramMisterBot {
 
   handleText(chatId: number, rawText: string): TgBotReply {
     const session = this.sessionFor(chatId);
-    if (session.teacherId) return { ...this.guide.handleText(session, rawText) };
-    if (session.locked) return { intent: 'identity_locked', text: LOCKED };
-    // A typed number is not proof on Telegram — never binds, never counts
-    // as a directory guess either; the share button is the only route.
-    const digits = normalize(rawText).replace(/[^0-9]/g, '');
-    if (digits.length >= 7) return { intent: 'identity_typed_number', text: TYPED_NUMBER, keyboard: 'contact' };
-    return { intent: 'identity_ask', text: ASK_CONTACT, keyboard: 'contact' };
+    if (!session.personId) return this.gateText(session, rawText);
+    if (!session.activeRole) return this.rolePicker(session, PICK_ROLE);
+    switch (session.activeRole) {
+      case 'teacher': return { ...this.guide.handleText(session, rawText) };
+      case 'student': return { ...this.audience.handleStudentText(session.studentId ?? '', rawText) };
+      case 'guardian': return { ...this.audience.handleGuardianText(session, session.childrenIds ?? [], rawText) };
+      default: return this.rolePicker(session, PICK_ROLE);
+    }
   }
 
   handleCallback(chatId: number, data: string): TgBotReply {
     const session = this.sessionFor(chatId);
-    if (!session.teacherId) {
+    if (!session.personId) {
       if (session.locked) return { intent: 'identity_locked', text: LOCKED };
       return { intent: 'identity_required', text: `${VERIFY_FIRST} ${ASK_CONTACT}` };
     }
-    return { ...this.guide.handleCallback(session, data) };
+    if (data.startsWith('role:pick:')) return this.pickRole(session, data);
+    if (!session.activeRole) return this.rolePicker(session, PICK_ROLE);
+    if (data === 'role:switch') return this.rolePicker(session, PICK_ROLE);
+    if (data === 'menu') return this.roleHome(session);
+    switch (session.activeRole) {
+      case 'teacher': return { ...this.guide.handleCallback(session, data) };
+      case 'student': return { ...this.audience.handleStudentCallback(session.studentId ?? '', data) };
+      case 'guardian': return { ...this.audience.handleGuardianCallback(session, session.childrenIds ?? [], data) };
+      default: return this.rolePicker(session, PICK_ROLE);
+    }
   }
 
   handleContact(chatId: number, fromId: number, contact: TgContact): TgBotReply {
     const session = this.sessionFor(chatId);
-    if (session.teacherId) return { ...this.guide.menu() };
+    if (session.personId) return this.roleHome(session);
     if (session.locked) return { intent: 'identity_locked', text: LOCKED };
 
     // The mandatory check (research 2026-12-03): the card must be the
@@ -108,19 +129,67 @@ export class TelegramMisterBot {
     }
 
     const r = this.identity.verifyDictated(session, contact.phone_number);
-    if (r.ok) return this.verifiedReply(r.teacher.name);
+    if (r.ok) return this.afterVerify(session);
     if (session.locked) return { intent: 'identity_locked', text: LOCKED };
     return { intent: 'identity_failed', text: WRONG_NUMBER, keyboard: 'contact' };
   }
 
-  private verifiedReply(teacherName: string): TgBotReply {
-    const menu = this.guide.menu();
+  // ---------- identity gate (text path) ----------
+
+  private gateText(session: TgSession, rawText: string): TgBotReply {
+    if (session.locked) return { intent: 'identity_locked', text: LOCKED };
+    // A typed number is not proof on Telegram — never binds, never counts
+    // as a directory guess either; the share button is the only route.
+    const digits = normalize(rawText).replace(/[^0-9]/g, '');
+    if (digits.length >= 7) return { intent: 'identity_typed_number', text: TYPED_NUMBER, keyboard: 'contact' };
+    return { intent: 'identity_ask', text: ASK_CONTACT, keyboard: 'contact' };
+  }
+
+  // ---------- role picking / home ----------
+
+  private rolePicker(session: TgSession, prompt: string): TgBotReply {
+    const buttons = (session.roles ?? []).map((r) => [btn(ROLE_LABELS[r], `role:pick:${r}`)]);
+    return { intent: 'role_pick', text: prompt, buttons, presentation: presentationForCount(buttons.flat().length) };
+  }
+
+  private pickRole(session: TgSession, data: string): TgBotReply {
+    const role = data.slice('role:pick:'.length) as Role;
+    // A forged tap for a role the person does not hold changes nothing.
+    if (!this.identity.activateRole(session, role)) return this.rolePicker(session, PICK_ROLE);
+    session.flow = undefined;
+    session.childId = undefined;
+    const home = this.roleHome(session);
+    return { ...home, intent: 'role_selected' };
+  }
+
+  private roleHome(session: TgSession): TgBotReply {
+    let home: BotReply;
+    switch (session.activeRole) {
+      case 'teacher': home = this.guide.menu(); break;
+      case 'student': home = this.audience.studentMenu(session.studentId ?? ''); break;
+      case 'guardian': home = this.audience.guardianHome(session, session.childrenIds ?? []); break;
+      default: return this.rolePicker(session, PICK_ROLE);
+    }
+    return { ...this.withSwitch(session, home) };
+  }
+
+  private withSwitch(session: TgSession, reply: BotReply): BotReply {
+    if ((session.roles?.length ?? 0) <= 1 || !reply.buttons) return reply;
+    const buttons = [...reply.buttons, [btn('🔄 تبديل الدور', 'role:switch')]];
+    return { ...reply, buttons, presentation: presentationForCount(buttons.flat().length) };
+  }
+
+  private afterVerify(session: TgSession): TgBotReply {
+    const name = session.personName ?? '';
+    const home: BotReply = !session.activeRole
+      ? this.rolePicker(session, PICK_ROLE)
+      : this.roleHome(session);
     return {
-      ...menu,
+      ...home,
       intent: 'identity_verified',
-      text: `تمام يا ${teacherName}، رقمك اتحقق ✅`,
+      text: `تمام يا ${name}، رقمك اتحقق ✅`,
       keyboard: 'remove',
-      followUpText: menu.text,
+      followUpText: home.text,
     };
   }
 }

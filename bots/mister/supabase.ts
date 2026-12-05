@@ -1,4 +1,4 @@
-import type { MisterData, Student, Group, Invoice, Attendance } from './data.ts';
+import type { MisterData, Student, Group, Invoice, Attendance, Grade, Homework, Submission } from './data.ts';
 import { ImportedMisterData, type RawDataset } from './import.ts';
 
 /**
@@ -13,7 +13,11 @@ export interface TableMap { table: string; columns: Record<string, string> } // 
 export interface SupabaseConfig {
   url: string; anonKey: string; accessToken: string;
   allowedHosts: string[];
-  tables: { students: TableMap; groups: TableMap; invoices: TableMap; attendance: TableMap };
+  tables: {
+    students: TableMap; groups: TableMap; invoices: TableMap; attendance: TableMap;
+    /** Optional student-record tables; unconfigured = empty snapshots. */
+    grades?: TableMap; homework?: TableMap; submissions?: TableMap;
+  };
   fetchImpl?: typeof fetch; pageSize?: number;
 }
 
@@ -48,11 +52,16 @@ export class SupabaseMisterData implements MisterData {
   async load(): Promise<void> {
     const t = this.cfg.tables;
     const [students, groups, invoices, attendance] = await Promise.all([t.students, t.groups, t.invoices, t.attendance].map((m) => this.fetchTable(m)));
-    this.snap = new ImportedMisterData({ students, groups, invoices, attendance } satisfies RawDataset);
+    const opt = async (m?: TableMap) => (m ? this.fetchTable(m) : undefined);
+    const [grades, homework, submissions] = await Promise.all([opt(t.grades), opt(t.homework), opt(t.submissions)]);
+    this.snap = new ImportedMisterData({ students, groups, invoices, attendance, grades, homework, submissions } satisfies RawDataset);
   }
   private get d(): ImportedMisterData { if (!this.snap) throw new Error('call load() first'); return this.snap; }
   students(): Student[] { return this.d.students(); }
   groups(): Group[] { return this.d.groups(); }
   invoices(): Invoice[] { return this.d.invoices(); }
   attendance(): Attendance[] { return this.d.attendance(); }
+  grades(): Grade[] { return this.d.grades(); }
+  homework(): Homework[] { return this.d.homework(); }
+  submissions(): Submission[] { return this.d.submissions(); }
 }

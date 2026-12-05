@@ -4,6 +4,7 @@ import { WhatsAppMisterBot } from './bot.ts';
 import { WritableDemoMisterData } from '../mister/writes.ts';
 import { DEMO_TODAY } from '../mister/data.ts';
 import { DemoTeacherDirectory } from './identity.ts';
+import { DemoPersonDirectory } from '../mister/roles.ts';
 
 /**
  * WhatsApp entry point — DEMO ONLY in this form.
@@ -22,6 +23,7 @@ export function buildWhatsAppBot() {
     writes: data,
     today: process.env.MISTER_TODAY ?? DEMO_TODAY,
     directory: new DemoTeacherDirectory(),
+    persons: new DemoPersonDirectory(),
   });
 }
 
