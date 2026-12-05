@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
@@ -67,7 +68,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
   if (error)
     return (
       <ErrorState
-        message={error instanceof Error ? error.message : t('common.unknownError')}
+        message={displayErrorMessage(error, t('common.unknownError'))}
         onRetry={() => void invalidatePrefixes(qc, [INV])}
       />
     )

@@ -215,6 +215,8 @@ interface StudentPortalInvoice {
   paid: number
   balance: number
   is_paid: boolean
+  /** حالة الفاتورة من الخادم (0124): الملغاة تُعرض بشارتها لا «خالصة» */
+  status: string
 }
 
 interface StudentPortalPayment {
@@ -290,6 +292,7 @@ export async function fetchStudentPortalOverview(
       total: num(i.total),
       paid: num(i.paid),
       balance: num(i.balance),
+      status: typeof i.status === 'string' ? i.status : 'issued',
     })),
     recent_payments: (raw.recent_payments ?? []).map((p) => ({
       ...p,

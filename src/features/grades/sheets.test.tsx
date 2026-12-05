@@ -115,3 +115,32 @@ describe('AssessmentFormSheet — النهائية لا تنزل تحت أعلى
     expect(createBtn.disabled).toBe(false)
   })
 })
+
+describe('AssessmentFormSheet — عنوان فاضي له رسالته (MR-D109)', () => {
+  afterEach(() => cleanup())
+
+  beforeEach(() => {
+    scoresState.rows = []
+  })
+
+  it('قبل لمس الحقل: لا رسالة خطأ رغم فراغ العنوان', () => {
+    render(<AssessmentFormSheet teacherId="t1" groups={[group]} onClose={() => {}} />)
+    expect(screen.queryByText(t('grades.formTitleRequired'))).toBeNull()
+  })
+
+  it('بعد لمس الحقل وتركه فاضياً: رسالة «العنوان مطلوب» تظهر', () => {
+    render(<AssessmentFormSheet teacherId="t1" groups={[group]} onClose={() => {}} />)
+    const titleInput = screen.getByLabelText(t('grades.formTitleLabel'))
+    fireEvent.focus(titleInput)
+    fireEvent.blur(titleInput)
+    expect(screen.getByText(t('grades.formTitleRequired'))).toBeTruthy()
+  })
+
+  it('كتابة عنوان بعد اللمس تزيل الرسالة', () => {
+    render(<AssessmentFormSheet teacherId="t1" groups={[group]} onClose={() => {}} />)
+    const titleInput = screen.getByLabelText(t('grades.formTitleLabel'))
+    fireEvent.blur(titleInput)
+    fireEvent.change(titleInput, { target: { value: 'امتحان' } })
+    expect(screen.queryByText(t('grades.formTitleRequired'))).toBeNull()
+  })
+})

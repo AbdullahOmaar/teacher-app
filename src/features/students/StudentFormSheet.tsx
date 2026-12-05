@@ -87,6 +87,10 @@ export function StudentFormSheet({
     setError(null)
     setNameError(null)
     if (!name.trim()) return setNameError(t('students.formNameRequired'))
+    // طول الاسم له رسالته الخاصة (MR-D107): الخادم يرفض فوق 200 حرف
+    // بإشارة مستقلة — والفحص هنا قبل أي طلب حتى لا تظهر «إلزامي» لاسم
+    // موجود لكنه أطول من الحد.
+    if (name.trim().length > 200) return setNameError(t('students.formNameTooLong'))
     const input: StudentInput = {
       name: name.trim(),
       grade: emptyToNull(grade),

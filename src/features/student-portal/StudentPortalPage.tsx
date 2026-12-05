@@ -570,7 +570,11 @@ export function StudentPortalPage() {
                 <span className="font-semibold text-[15px] flex-1 min-w-0 truncate">
                   {periodLabel(inv.period_month)} — {inv.group_name}
                 </span>
-                {inv.is_paid ? (
+                {inv.status === 'voided' ? (
+                  <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-soft text-muted border-border">
+                    {t('studentPortal.pageInvoiceVoided')}
+                  </span>
+                ) : inv.is_paid ? (
                   <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-ok/10 text-ok-text border-ok/30">
                     {t('studentPortal.pageInvoicePaid')}
                   </span>
@@ -580,9 +584,13 @@ export function StudentPortalPage() {
                   </span>
                 )}
               </div>
-              <div className="text-muted text-[12px] mt-0.5">
-                {t('studentPortal.pageInvoiceLine', { total: formatMoney(inv.total), paid: formatMoney(inv.paid) })}
-              </div>
+              {/* الملغاة بلا سطر مال (MR-D106): أرقامها مصفّرة خادمياً
+                  فعرض «إجمالي 0 · مدفوع 0» كان يقرأها خالصة */}
+              {inv.status !== 'voided' && (
+                <div className="text-muted text-[12px] mt-0.5">
+                  {t('studentPortal.pageInvoiceLine', { total: formatMoney(inv.total), paid: formatMoney(inv.paid) })}
+                </div>
+              )}
             </div>
           ))}
         </Card>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../i18n'
-import { errText, friendlyDbError } from './supabaseErrors'
+import { displayErrorMessage, errText, friendlyDbError } from './supabaseErrors'
 
 // فجوة 44 (المهمة 7): مسار العميل عند فشل قاعدة البيانات — الخطأ الخام
 // لا يصل للمستخدم أبداً؛ رسالة عربية صادقة بدل شاشة مكسورة أو ابتلاع صامت.
@@ -59,5 +59,35 @@ describe('errText — نص آمن للعرض من أي قيمة مرمية', () 
     expect(errText(new Error('رسالة واضحة'))).toBe('رسالة واضحة')
     expect(errText(42)).toBe(t('common.unexpectedError'))
     expect(errText(undefined)).toBe(t('common.unexpectedError'))
+  })
+})
+
+describe('displayErrorMessage — لا خطأ خام في حالات القراءة (جولة بوس الداخلية)', () => {
+  it('خطأ شبكة المتصفح الخام يُستبدل بالاحتياطية المصممة', () => {
+    expect(
+      displayErrorMessage(new TypeError('Failed to fetch'), 'رسالة مصممة'),
+    ).toBe('رسالة مصممة')
+  })
+
+  it('كود PostgREST تقني يُستبدل بالاحتياطية', () => {
+    expect(
+      displayErrorMessage(
+        new Error('PGRST116: JSON object requested, multiple rows returned'),
+        'رسالة مصممة',
+      ),
+    ).toBe('رسالة مصممة')
+  })
+
+  it('رسالة مصممة من طبقة الترجمة تمر كما هي', () => {
+    expect(
+      displayErrorMessage(new Error('حسابك لسه مش مفعّل'), 'احتياطي'),
+    ).toBe('حسابك لسه مش مفعّل')
+  })
+
+  it('قيمة ليست Error تُرجع الاحتياطية', () => {
+    expect(displayErrorMessage({ message: 'raw object' }, 'احتياطي')).toBe(
+      'احتياطي',
+    )
+    expect(displayErrorMessage(null, 'احتياطي')).toBe('احتياطي')
   })
 })

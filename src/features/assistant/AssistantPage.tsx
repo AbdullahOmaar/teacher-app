@@ -2,6 +2,8 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Bell,
+  BellRing,
   BookOpen,
   CalendarDays,
   CalendarPlus,
@@ -10,8 +12,11 @@ import {
   CheckSquare,
   ChevronDown,
   Clock,
+  Copy,
   ReceiptText,
+  Search,
   Send,
+  Share2,
   Sparkles,
   Square,
   UserPlus,
@@ -22,7 +27,6 @@ import {
 import { MascotLoader } from '../../components/mascot/MascotLoader'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { TextInput } from '../../components/ui/form'
 import { LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { useKeyboardComposerPin } from '../../hooks/useKeyboardComposerPin'
@@ -85,6 +89,12 @@ import { FeatureIntro } from '../newFeatures/FeatureIntro'
 // التوضيحات — وضغطها يرسل رسالتها في نفس sendText. القدرة غير
 // الجاهزة زر معطّل بشارة «قريبًا»، ومفيش صياغة «مقدرش/مش فاهم»
 // في أي نسخة (حارسها assistantCopy.test + قسم المحاكاة الجديد).
+//
+// جولة التطوير الثانية (أمر مالك 2026-12-04): خيارات المتابعة
+// الواعية بالبيانات تُعرض الآن تحت نتائج القراءة أيضاً (كانت تُسقَط
+// صامتة)، وبطاقات النتائج تحمل أشرطة نسب (تسليم الواجب) وأزرار
+// نسخ/مشاركة من العميل، وبطاقة الحزمة تُصرّح بالخطوات المُتخطّاة،
+// وتنفيذ الحزمة الجزئي عند التأكيد يتبعه تصريح نصي بما تُخطّي.
 // ============================================================================
 
 type ProposalState = 'pending' | 'executed' | 'cancelled' | 'stopped' | 'failed'
@@ -111,6 +121,9 @@ type ChatMessage =
       tool: string
       result: Record<string, unknown>
       answerText: string | null
+      /** خيارات متابعة سريعة تحت أحدث نتيجة قراءة (جولة التطوير
+       * الثانية — اقتراحات واعية بالبيانات من الدالة) */
+      options?: AssistantReplyOption[]
     }
   | {
       id: number
@@ -338,6 +351,139 @@ function ReadResult({
   )
 }
 
+/**
+ * أشرطة النسب في بطاقات النتائج (جولة التطوير الثانية): نسبة تسليم
+ * الواجب تُرسم شريطاً مرئياً فوق النص — من أرقام النتيجة نفسها كما
+ * رجعت (واجب حصة / تقرير مجموعة / مقارنة مجموعات). لا نسبة مخترعة:
+ * غياب المقام أو النسبة من الدالة = لا شريط.
+ */
+function ResultBars({
+  tool,
+  result,
+}: {
+  tool: string
+  result: Record<string, unknown>
+}) {
+  const bars: { label: string; rate: number }[] = []
+  if (tool === 'homework_summary') {
+    const attended = num(result.attended)
+    if (attended > 0) {
+      bars.push({
+        label: t('assistant.barHomeworkRate'),
+        rate: Math.round((num(result.submitted) / attended) * 100),
+      })
+    }
+  } else if (tool === 'group_report') {
+    const hw = isRecord(result.homework) ? result.homework : null
+    if (hw && typeof hw.rate === 'number') {
+      bars.push({ label: t('assistant.barHomeworkRate'), rate: hw.rate })
+    }
+  } else if (tool === 'compare_groups') {
+    for (const g of recs(result.groups)) {
+      const hw = isRecord(g.homework) ? g.homework : null
+      if (hw && typeof hw.rate === 'number') {
+        bars.push({ label: str(g.name) || str(g.group_id), rate: hw.rate })
+      }
+    }
+  }
+  if (bars.length === 0) return null
+  return (
+    <div className="mt-2 grid gap-1.5" data-testid="result-bars">
+      {bars.map((b, i) => (
+        <div key={i}>
+          <div className="flex justify-between text-[12.5px] text-muted">
+            <span>{b.label}</span>
+            <span>{b.rate}%</span>
+          </div>
+          <div
+            className="h-1.5 rounded-full bg-soft overflow-hidden"
+            role="progressbar"
+            aria-valuenow={b.rate}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={b.label}
+          >
+            <div
+              className="h-full bg-primary rounded-full"
+              style={{ width: `${Math.min(100, Math.max(0, b.rate))}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** نص النتيجة كنص قابل للنسخ/المشاركة: نص الإجابة المختصر إن حضر،
+ * وإلا أسطر «تسمية: قيمة» من مداخل النتيجة (نفس احتياطي العرض). */
+function readShareText(
+  result: Record<string, unknown>,
+  answerText: string | null,
+): string {
+  if (answerText) return answerText
+  return Object.entries(result)
+    .map(([k, v]) => ({ label: k, value: genericValueText(v) }))
+    .filter((e) => e.value !== '')
+    .map((e) => `${e.label}: ${e.value}`)
+    .join('\n')
+}
+
+/**
+ * تصدير/مشاركة نتيجة الاستعلام من العميل (سدّ فجوة #315 المعلنة):
+ * نسخ للحافظة أو مشاركة نظامية (navigator.share) بسقوط للنسخ عند
+ * غيابها. فشل الحافظة لا يرمي خطأً على الشاشة — الزر يبقى بلا أثر
+ * مرئي، والمحتوى نفسه ظاهر في الفقاعة أصلاً.
+ */
+function ReadActions({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  if (!text) return null
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // الحافظة غير متاحة في هذا السياق (أذونات/متصفح قديم) — بلا أثر
+    }
+  }
+  const share = async () => {
+    const nav = navigator as Navigator & {
+      share?: (data: { text: string }) => Promise<void>
+    }
+    if (typeof nav.share === 'function') {
+      try {
+        await nav.share({ text })
+      } catch {
+        // إلغاء المستخدم لورقة المشاركة — ليس خطأً يُعرض
+      }
+    } else {
+      await copy()
+    }
+  }
+  const btnClass =
+    'inline-flex items-center gap-1 rounded-full bg-soft px-2.5 min-h-[30px] text-[12.5px] text-muted cursor-pointer transition-opacity hover:opacity-90'
+  return (
+    <div className="flex gap-1 mt-2" data-testid="read-actions">
+      <button type="button" className={btnClass} onClick={() => void copy()}>
+        {copied ? <Check size={14} /> : <Copy size={14} />}
+        {copied ? t('assistant.copiedMsg') : t('assistant.copyResult')}
+      </button>
+      <button type="button" className={btnClass} onClick={() => void share()}>
+        <Share2 size={14} />
+        {t('assistant.shareResult')}
+      </button>
+    </div>
+  )
+}
+
+/** اسم عرض أداة داخل أسطر الحزمة (المُتخطّاة والمنفّذة) */
+function batchToolLabel(tool: string): string {
+  if (tool === 'add_student') return t('assistant.proposalAddStudent')
+  if (tool === 'generate_sessions') return t('assistant.toolGenerateSessions')
+  if (tool === 'set_homework') return t('assistant.toolSetHomework')
+  return tool
+}
+
 /** أفاتار المساعد: أيقونته في دائرة ناعمة — نفس لغة أفاتار التطبيق */
 function AssistantAvatar() {
   return (
@@ -397,6 +543,16 @@ const OPTION_ICONS: Record<string, LucideIcon> = {
   generate_sessions: CalendarPlus,
   add_student: UserPlus,
   set_homework: CheckSquare,
+  entity_search: Search,
+  alert_status: BellRing,
+  create_alert_rule: BellRing,
+  create_reminder: Bell,
+  remind_unpaid: Bell,
+  remind_absence: Bell,
+  remind_homework: Bell,
+  alert_rule: BellRing,
+  entity_group_report: Search,
+  entity_group_homework: BookOpen,
 }
 
 /**
@@ -481,6 +637,84 @@ async function resolveProposal(
       lines: [
         { label: t('assistant.fieldGroup'), value: groupName ?? str(p.group_id) },
         { label: t('assistant.fieldMonth'), value: str(p.month) },
+      ],
+    }
+  }
+  if (reply.tool === 'batch_actions') {
+    // إجراء مجمّع: سطر لكل خطوة بترتيب التنفيذ — اسم الإجراء قيمةً
+    // وتفصيله (طالب/مجموعة/شهر) في نفس السطر، بأسماء محلولة كالباقي
+    const steps = Array.isArray(p.steps) ? p.steps : []
+    const lines: ProposalLine[] = []
+    for (const s of steps) {
+      if (!isRecord(s) || !isRecord(s.payload)) continue
+      const sp = s.payload
+      if (s.tool === 'add_student') {
+        const groupName = await fetchGroupName(teacherId, str(sp.group_id))
+        lines.push({
+          label: t('assistant.proposalAddStudent'),
+          value: `${str(sp.name)} — ${groupName ?? str(sp.group_id)}`,
+        })
+      } else if (s.tool === 'generate_sessions') {
+        const groupName = await fetchGroupName(teacherId, str(sp.group_id))
+        lines.push({
+          label: t('assistant.proposalGenerateSessions', { month: str(sp.month) }),
+          value: groupName ?? str(sp.group_id),
+        })
+      } else if (s.tool === 'set_homework') {
+        const studentName = await fetchStudentName(teacherId, str(sp.student_id))
+        lines.push({
+          label:
+            sp.done === true
+              ? t('assistant.proposalSetHomeworkDone')
+              : t('assistant.proposalSetHomeworkMissing'),
+          value: studentName ?? str(sp.student_id),
+        })
+      }
+    }
+    // الخطوات المُتخطّاة عند التخطيط (حزمة جزئية آمنة): سطر تصريح
+    // لكل مُتخطّى بسببِه — البطاقة لا تدّعي اكتمالاً غير موجود
+    const skipped = Array.isArray(p.skipped) ? p.skipped : []
+    for (const sk of skipped) {
+      if (!isRecord(sk)) continue
+      lines.push({
+        label: t('assistant.batchSkippedLabel'),
+        value: `${batchToolLabel(str(sk.tool))} — ${str(sk.reason)}`,
+      })
+    }
+    return { title: t('assistant.proposalBatch'), lines }
+  }
+  if (reply.tool === 'create_alert_rule') {
+    return {
+      title: t('assistant.proposalAlertRule'),
+      lines: [
+        {
+          label: t('assistant.fieldCondition'),
+          value: t('assistant.alertConditionAbsence', { count: num(p.min_absences) }),
+        },
+      ],
+    }
+  }
+  if (reply.tool === 'delete_alert_rule') {
+    const min = num(p.min_absences)
+    return {
+      title: t('assistant.proposalDeleteAlertRule'),
+      lines: [
+        {
+          label: t('assistant.fieldCondition'),
+          value:
+            min === 0
+              ? t('assistant.alertDeleteAll')
+              : t('assistant.alertConditionAbsence', { count: min }),
+        },
+      ],
+    }
+  }
+  if (reply.tool === 'create_reminder') {
+    return {
+      title: t('assistant.proposalReminder'),
+      lines: [
+        { label: t('assistant.fieldNote'), value: str(p.note) },
+        { label: t('assistant.fieldDueDate'), value: str(p.due_date) },
       ],
     }
   }
@@ -671,6 +905,7 @@ export function AssistantPage() {
             tool: reply.tool,
             result: reply.result,
             answerText: reply.answerText,
+            options: reply.options,
           })
         }
       } else {
@@ -726,15 +961,17 @@ export function AssistantPage() {
     try {
       const { result } = await confirmAssistantProposal(teacherId, msg.runId, msg.payloadHash)
       setProposalState(msg.id, 'executed')
+      // لا فقاعة «اتنفذ بنجاح» منفصلة: البطاقة تنكمش لسطر الحالة بنفس
+      // النص (نفس إصلاح تكرار رسالة الإلغاء). الاستثناء الوحيد:
+      // توليد الحصص — فقرته تحمل معلومة زائدة (عدد الحصص المنشأة)
+      // لا يعرضها سطر حالة البطاقة.
       if (msg.tool === 'add_student') {
         await invalidatePrefixes(qc, [
           ...INVALIDATION_SETS.students,
           ...INVALIDATION_SETS.groups,
         ])
-        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.executedMsg') })
       } else if (msg.tool === 'set_homework') {
         await invalidatePrefixes(qc, [...INVALIDATION_SETS.attendance])
-        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.executedMsg') })
       } else if (msg.tool === 'generate_sessions') {
         await invalidatePrefixes(qc, [...INVALIDATION_SETS.schedule])
         push({
@@ -743,8 +980,32 @@ export function AssistantPage() {
           kind: 'text',
           text: t('assistant.executedCreated', { count: num(result.created) }),
         })
-      } else {
-        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.executedMsg') })
+      } else if (msg.tool === 'batch_actions') {
+        // الحزمة قد تلمس أي مجال — إبطال شامل لمجموعات الكاش الأربع
+        await invalidatePrefixes(qc, [
+          ...INVALIDATION_SETS.students,
+          ...INVALIDATION_SETS.groups,
+          ...INVALIDATION_SETS.schedule,
+          ...INVALIDATION_SETS.attendance,
+        ])
+        // تنفيذ جزئي عند التأكيد (كيان مات بعد الاقتراح): فقاعة
+        // تصريح بما نُفّذ وما تُخطّي ولماذا — لا نجاح صامت أبداً
+        const skippedSteps = recs(result.skipped)
+        if (skippedSteps.length > 0) {
+          const doneCount = recs(result.steps).length
+          const detail = skippedSteps
+            .map((s) => `• ${batchToolLabel(str(s.tool))}: ${str(s.reason)}`)
+            .join('\n')
+          push({
+            id: nextId(),
+            role: 'assistant',
+            kind: 'text',
+            text: `${t('assistant.batchPartialMsg', {
+              done: doneCount,
+              skipped: skippedSteps.length,
+            })}\n${detail}`,
+          })
+        }
       }
     } catch (err) {
       setProposalState(msg.id, 'failed')
@@ -771,13 +1032,10 @@ export function AssistantPage() {
     } catch {
       // البطاقة تُقفل محلياً على أي حال — الخادم يرفض تأكيدها بعد انتهائها
     }
+    // لا فقاعة نص منفصلة بنفس الرسالة: البطاقة نفسها تنكمش لسطر حالة
+    // يعرض «اتلغى/اتوقف» — فقاعة ثانية كانت تكرّر الرسالة حرفياً
+    // مرتين على الشاشة (عيب حي من اختبار المالك 2026-12-04).
     setProposalState(msg.id, mode === 'stop' ? 'stopped' : 'cancelled')
-    push({
-      id: nextId(),
-      role: 'assistant',
-      kind: 'text',
-      text: mode === 'stop' ? t('assistant.stoppedMsg') : t('assistant.cancelledMsg'),
-    })
   }
 
   return (
@@ -953,10 +1211,26 @@ export function AssistantPage() {
             )
           }
           if (m.kind === 'read') {
+            // خيارات المتابعة تحت أحدث نتيجة قراءة فقط (نفس قاعدة
+            // الردود النصية) — النتائج الأقدم تبقى نظيفة في السجل
+            const showOptions =
+              m.id === messages[messages.length - 1]?.id &&
+              !busy &&
+              (m.options?.length ?? 0) > 0
             return (
               <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
-                <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
-                  <ReadResult tool={m.tool} result={m.result} answerText={m.answerText} />
+                <div className="min-w-0">
+                  <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
+                    <ReadResult tool={m.tool} result={m.result} answerText={m.answerText} />
+                    <ResultBars tool={m.tool} result={m.result} />
+                    <ReadActions text={readShareText(m.result, m.answerText)} />
+                  </div>
+                  {showOptions && m.options && (
+                    <ReplyOptions
+                      options={m.options}
+                      onPick={(message) => void sendText(message)}
+                    />
+                  )}
                 </div>
                 <AssistantAvatar />
               </div>
@@ -1041,9 +1315,9 @@ export function AssistantPage() {
         {busy && <TypingBubble />}
         {/* حاجز حجز مكان الملّحن في التدفق على الموبايل: الملّحن نفسه
             مثبّت (fixed) خارج التدفق تحت lg حتى لا تحكم موضعه حالة
-            التمرير، وهذا الحاجز بنفس ارتفاعه (74px) يبقي آخر رسالة
+            التمرير، وهذا الحاجز بنفس ارتفاعه (~64px) يبقي آخر رسالة
             ظاهرة فوقه عند نهاية التمرير كما كان وهو داخل التدفق. */}
-        {chatReady && <div aria-hidden="true" className="h-[74px] shrink-0 lg:hidden" />}
+        {chatReady && <div aria-hidden="true" className="h-[64px] shrink-0 lg:hidden" />}
         <div ref={bottomRef} />
         {/* شريط إدخال المحادثة (3A-949): صندوق الكتابة في بطاقة
             إدخال واحدة. على الديسكتوب لاصق (sticky) داخل التدفق
@@ -1058,10 +1332,17 @@ export function AssistantPage() {
             data-testid="assistant-composer"
             className="sticky max-lg:fixed max-lg:inset-x-0 max-lg:mx-auto max-lg:w-full max-lg:max-w-[752px] max-lg:px-4 bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-4 z-10 flex flex-col gap-2 bg-bg pt-1"
           >
-            <div className="bg-card border border-border shadow-raised rounded-2xl p-2">
-              <div className="flex items-end gap-2">
+            {/* ملّحن عائم عصري (طلب مالك 2026-12-03، وتنقيح مالك
+                2026-12-04 من لقطة الديمو الجديد: بلا حدّ خالص وأصغر —
+                «شكل أنضف وأصغر»): كبسولة مرفوعة بظلّ القشرة وحدها،
+                الحقل مدمج فيها، وزرّ الإرسال دائرة أيقونة بلون العلامة
+                تنعكس في RTL. تركيز الحقل بيحلّق الشريط بس من غير حدّ.
+                الارتفاع الكلي بقى ~64px وحاجز الحجز فوقه اتظبط عليه،
+                وسلوك الإرسال/الإيقاف حرفي كما هو. */}
+            <div className="bg-card shadow-raised rounded-full p-1.5 transition focus-within:ring-2 focus-within:ring-primary-d/35">
+              <div className="flex items-center gap-2">
                 <div className="grow">
-                  <TextInput
+                  <input
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -1072,23 +1353,30 @@ export function AssistantPage() {
                     }}
                     placeholder={t('assistant.inputPlaceholder')}
                     aria-label={t('assistant.inputPlaceholder')}
+                    className="w-full bg-transparent border-none rounded-full ps-3 pe-1 min-h-[44px] text-text text-[15px] leading-[1.6] outline-none placeholder:text-muted"
                   />
                 </div>
                 {busy ? (
-                  <Button
-                    variant="danger"
+                  <button
+                    type="button"
+                    aria-label={t('assistant.stop')}
                     onClick={() => {
                       stopRequestedRef.current = true
                     }}
+                    className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-full bg-bad text-on-status cursor-pointer transition hover:opacity-90 active:scale-95"
                   >
                     <Square size={16} />
-                    {t('assistant.stop')}
-                  </Button>
+                  </button>
                 ) : (
-                  <Button onClick={() => void handleSend()} disabled={!input.trim()}>
-                    <Send size={18} />
-                    {t('assistant.send')}
-                  </Button>
+                  <button
+                    type="button"
+                    aria-label={t('assistant.send')}
+                    onClick={() => void handleSend()}
+                    disabled={!input.trim()}
+                    className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary cursor-pointer transition hover:bg-primary-d active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-primary disabled:active:scale-100"
+                  >
+                    <Send size={18} className="rtl:-scale-x-100" />
+                  </button>
                 )}
               </div>
             </div>

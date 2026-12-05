@@ -58,8 +58,8 @@ describe('linesError', () => {
     expect(linesError([{ description: 'x', quantity: 0, unit_price: 5 }])).toBe('quantity')
     expect(linesError([{ description: 'x', quantity: 1, unit_price: -1 }])).toBe('price')
   })
-  it('accepts a free line (price 0) — gifts/samples are legitimate', () => {
-    expect(linesError([{ description: 'عينة', quantity: 2, unit_price: 0 }])).toBeNull()
+  it('rejects a zero unit price as required (MR-D88 — جولة 2026-12-03 ألغت سماح البند المجاني)', () => {
+    expect(linesError([{ description: 'عينة', quantity: 2, unit_price: 0 }])).toBe('priceRequired')
   })
 })
 

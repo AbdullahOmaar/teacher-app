@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '../../components/ui/Card'
@@ -61,7 +62,7 @@ export function StudentAttendanceTab({
   if (error)
     return (
       <ErrorState
-        message={error instanceof Error ? error.message : t('common.unknownError')}
+        message={displayErrorMessage(error, t('common.unknownError'))}
         onRetry={() => void invalidatePrefixes(qc, [ATT])}
       />
     )

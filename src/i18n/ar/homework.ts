@@ -1,6 +1,7 @@
 /** نصوص صفحة الواجب */
 export const homework = {
   toggleTitleDone: 'اضغط لتعليمه «لم يسلّم»',
+  futureLockNote: 'الحصة دي لسه ما جاتش — تعليم «سلّم» بيفتح يوم الحصة.',
   toggleTitleNotDone: 'اضغط لتعليمه «سلّم الواجب»',
   submitted: 'سلّم',
   notSubmitted: 'لم يسلّم',

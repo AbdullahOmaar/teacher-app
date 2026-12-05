@@ -23,7 +23,7 @@ import {
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState, LoadingState, NoTeacherProfile, SignInRequired, Skeleton } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
-import { errText } from '../../lib/supabaseErrors'
+import { errText, displayErrorMessage} from '../../lib/supabaseErrors'
 import { formatDateLabel } from '../schedule/api'
 import { ATT, useGuardianContacts, useSessionRoster } from '../attendance/hooks'
 import { useGroups } from '../groups/hooks'
@@ -144,7 +144,7 @@ export function AssessmentDetailPage() {
   if (assessmentQ.isError) {
     return (
       <ErrorState
-        message={assessmentQ.error instanceof Error ? assessmentQ.error.message : t('common.unknownError')}
+        message={displayErrorMessage(assessmentQ.error, t('common.unknownError'))}
         onRetry={() => {
           // PAT-1 (3A-377): إعادة محاولة موجّهة للاستعلامات الفاشلة نفسها — إبطال 'grades' كان سيعيد جلب الأسئلة والدرجات السليمة أيضاً.
           void assessmentQ.refetch()
