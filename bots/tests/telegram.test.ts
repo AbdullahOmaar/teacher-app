@@ -75,3 +75,59 @@ test('only text private messages are requested from Telegram', async () => {
   const m = mock(); const a = buildStore(TOKEN, m.f); await a.pollOnce();
   assert.ok(m.urls[0].startsWith('https://api.telegram.org/bot')); 
 });
+
+// ---------- interactive Mister bot (inline keyboards) ----------
+
+type SentBody = { chat_id: number; text: string; reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] } };
+function mockCb() {
+  const sent: SentBody[] = []; let answered = 0;
+  const f = (async (url: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string);
+    if (url.endsWith('/sendMessage')) { sent.push(body); return new Response(JSON.stringify({ ok: true, result: {} })); }
+    if (url.endsWith('/answerCallbackQuery')) { answered++; return new Response(JSON.stringify({ ok: true, result: true })); }
+    return new Response('{"ok":false}', { status: 404 });
+  }) as unknown as typeof fetch;
+  return { f, sent, answered: () => answered };
+}
+const cbq = (id: number, chat: number, data: string): TgUpdate => ({
+  update_id: id,
+  callback_query: { id: `cb${id}`, data, from: { id: chat }, message: { message_id: id, chat: { id: chat, type: 'private' } } },
+});
+const allButtons = (b: SentBody) => (b.reply_markup?.inline_keyboard ?? []).flat();
+
+test('Mister telegram: menu text renders an inline keyboard with capabilities and NO write buttons', async () => {
+  const m = mockCb(); const a = buildMister(TOKEN, [42], new DemoMisterData(), DEMO_TODAY, m.f);
+  await a.handleUpdate(msg(1, 42, 'القائمة'));
+  const kb = allButtons(m.sent[0]);
+  assert.ok(kb.some((b) => b.callback_data === 'cap:late_payers'));
+  assert.ok(kb.some((b) => b.callback_data === 'cap:count'));
+  assert.ok(!kb.some((b) => b.callback_data.startsWith('flow:add')));
+});
+
+test('Mister telegram: tapping a capability answers it and acknowledges the tap', async () => {
+  const m = mockCb(); const a = buildMister(TOKEN, [42], new DemoMisterData(), DEMO_TODAY, m.f);
+  await a.handleUpdate(cbq(1, 42, 'cap:late_payers'));
+  assert.equal(m.answered(), 1);
+  assert.match(m.sent[0].text, /مريم خالد: باقي 400/);
+});
+
+test('Mister telegram: count flow by taps — group picker then the group count', async () => {
+  const m = mockCb(); const a = buildMister(TOKEN, [42], new DemoMisterData(), DEMO_TODAY, m.f);
+  await a.handleUpdate(cbq(1, 42, 'cap:count'));
+  assert.ok(allButtons(m.sent[0]).some((b) => b.callback_data === 'cnt:g1'));
+  await a.handleUpdate(cbq(2, 42, 'cnt:g1'));
+  assert.match(m.sent[1].text, /3 طالب من 10/);
+});
+
+test('Mister telegram: add-student tap is refused (writes live on WhatsApp after phone verification)', async () => {
+  const m = mockCb(); const a = buildMister(TOKEN, [42], new DemoMisterData(), DEMO_TODAY, m.f);
+  await a.handleUpdate(cbq(1, 42, 'flow:add_student'));
+  assert.match(m.sent[0].text, /واتساب/);
+});
+
+test('Mister telegram: taps from a denied chat get the refusal and no data', async () => {
+  const m = mockCb(); const a = buildMister(TOKEN, [42], new DemoMisterData(), DEMO_TODAY, m.f);
+  await a.handleUpdate(cbq(1, 99, 'cap:late_payers'));
+  assert.match(m.sent[0].text, /غير مصرح/);
+  assert.doesNotMatch(m.sent[0].text, /مريم|باقي/);
+});

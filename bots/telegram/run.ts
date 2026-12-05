@@ -1,7 +1,7 @@
 import { TelegramAdapter } from './adapter.ts';
 import { StoreBot, type Session } from '../store/bot.ts';
 import { DemoStoreData } from '../store/data.ts';
-import { MisterBot } from '../mister/bot.ts';
+import { MisterGuide, type GuideSession } from '../mister/guide.ts';
 import { DemoMisterData, DEMO_TODAY, type MisterData } from '../mister/data.ts';
 import { ImportedMisterData } from '../mister/import.ts';
 
@@ -19,12 +19,20 @@ export function buildStore(token: string, fetchImpl?: typeof fetch) {
 
 export function buildMister(token: string, allowedChatIds: number[], data: MisterData, today: string, fetchImpl?: typeof fetch) {
   if (!allowedChatIds.length) throw new Error('Mister bot requires MISTER_ALLOWED_CHAT_IDS (teacher chat ids)');
-  const bot = new MisterBot({ data, today });
+  // Interactive guide, read-only on Telegram: no writes, no write buttons.
+  const guide = new MisterGuide({ data, today });
+  const sessions = new Map<number, GuideSession>();
+  const session = (chatId: number): GuideSession => {
+    let s = sessions.get(chatId);
+    if (!s) { s = {}; sessions.set(chatId, s); }
+    return s;
+  };
   return new TelegramAdapter({
     token, fetchImpl, allowedChatIds,
-    startText: 'أهلاً يا مستر! أنا مساعدك للقراءة فقط. اسألني عن المتأخرين في الدفع، حضور طالب، الجدول، أو عدد الطلاب.',
-    helpText: 'أمثلة: «مين متأخر في الدفع؟» · «حضور أحمد سمير» · «جدول النهارده» · «عدد الطلاب»',
-    handler: (_c, text) => bot.reply(text).text,
+    startText: 'أهلاً يا مستر! أنا مساعدك للقراءة فقط. ابعت «القائمة» وهتظهرلك أزرار بكل اللي أقدر أعمله، أو اسألني مباشرة.',
+    helpText: 'ابعت «القائمة» للأزرار، أو أمثلة: «مين متأخر في الدفع؟» · «حضور أحمد سمير» · «جدول النهارده» · «عدد الطلاب»',
+    handler: (chatId, text) => guide.handleText(session(chatId), text),
+    onCallback: (chatId, data) => guide.handleCallback(session(chatId), data),
   });
 }
 
