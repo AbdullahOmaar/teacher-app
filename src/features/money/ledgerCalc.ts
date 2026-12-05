@@ -44,11 +44,18 @@ export function balanceOf(total: number, paid: number): Balance {
 }
 
 /** تحقق بنود الإدخال — يرجع مفتاح خطأ i18n أو null عند السلامة */
-export function linesError(lines: LedgerLine[]): 'empty' | 'description' | 'quantity' | 'price' | null {
+export function linesError(
+  lines: LedgerLine[],
+): 'empty' | 'description' | 'quantity' | 'price' | 'priceRequired' | null {
   if (lines.length === 0) return 'empty'
   for (const l of lines) {
     if (!l.description.trim()) return 'description'
     if (!(l.quantity > 0)) return 'quantity'
+    // MR-D88 (حكم جولة المالك 2026-12-03): سعر الوحدة صفر — من حقل فاضٍ
+    // أو نص غير رقمي اتحوّل لصفر — كان بيتسجّل بإجمالي صفر وبيظهر
+    // «مسدّدة»، فبقى مرفوضاً بـ«سعر الوحدة مطلوب». ده بيحلّ محل سماح
+    // «البند المجاني» القديم بقرار الجولة الصريح.
+    if (l.unit_price === 0) return 'priceRequired'
     if (!(l.unit_price >= 0)) return 'price'
   }
   return null

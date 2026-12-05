@@ -218,6 +218,11 @@ const SettingsDeleteAccountPage = lazy(() =>
     default: m.DeleteAccountPage,
   })),
 )
+const SettingsAdvancedPage = lazy(() =>
+  import('./features/settings/pages/CardPages').then((m) => ({
+    default: m.AdvancedPage,
+  })),
+)
 const ExportPage = lazy(() =>
   import('./features/settings/ExportPage').then((m) => ({ default: m.ExportPage })),
 )
@@ -307,6 +312,7 @@ registerRouteLoaders({
   '/settings/print-font': () => import('./features/settings/pages/CardPages'),
   '/settings/about': () => import('./features/settings/pages/CardPages'),
   '/settings/delete-account': () => import('./features/settings/pages/CardPages'),
+  '/settings/advanced': () => import('./features/settings/pages/CardPages'),
   '/export': () => import('./features/settings/ExportPage'),
   '/backup': () => import('./features/settings/BackupPage'),
   '/more': () => import('./features/settings/MorePage'),
@@ -863,6 +869,14 @@ export default function App() {
                 element={
                   <LazyRoute>
                     <SettingsDeleteAccountPage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="settings/advanced"
+                element={
+                  <LazyRoute>
+                    <SettingsAdvancedPage />
                   </LazyRoute>
                 }
               />

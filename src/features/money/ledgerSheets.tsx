@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus, Save, Trash2 } from 'lucide-react'
 import { errText } from '../../lib/supabaseErrors'
+import { normalizeStoredPhone, validateEgyptianMobile } from '../../lib/phone'
 import { formatMoney } from '../../lib/format'
 import { Sheet } from '../../components/ui/Sheet'
 import { Button } from '../../components/ui/Button'
@@ -125,7 +126,9 @@ function linesErrorText(lines: LedgerLine[]): string | null {
         ? 'money.ledgerLinesDesc'
         : err === 'quantity'
           ? 'money.ledgerLinesQty'
-          : 'money.ledgerLinesPrice',
+          : err === 'priceRequired'
+            ? 'money.ledgerLinesPriceRequired'
+            : 'money.ledgerLinesPrice',
   )
 }
 
@@ -595,10 +598,18 @@ export function SupplierFormSheet({
         onSubmit={(e) => {
           e.preventDefault()
           setError(null)
+          // MR-D85: رقم غير فارغ لازم يكون موبايلاً مصرياً صالحاً بالمدقق
+          // المشترك — «12ab» كانت بتتحفظ خاماً. الصالح يُحفظ بصيغة
+          // التخزين الموحدة زي موبايلات الطلاب بالظبط.
+          const trimmedPhone = phone.trim()
+          if (trimmedPhone !== '' && validateEgyptianMobile(trimmedPhone) === null) {
+            setError(t('money.ledgerSupplierPhoneInvalid'))
+            return
+          }
           setBusy(true)
           const input = {
             name: name.trim(),
-            phone: phone.trim() ? phone.trim() : null,
+            phone: trimmedPhone ? normalizeStoredPhone(trimmedPhone) : null,
             note: note.trim() ? note.trim() : null,
           }
           const ok = () => {

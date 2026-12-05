@@ -11,7 +11,7 @@ export const quran = {
     "A dedicated section for tracking your students' Quran memorization — memorization, revision, and recitation.",
   comingSoonTitle: "Memorization & Quran — coming soon",
   comingSoonHint:
-    "The Memorization & Quran section is still being built — it will appear here once ready, and the rest of the app keeps working as usual.",
+    "The Memorization & Quran section is coming soon — it will appear here once ready, and the rest of the app keeps working as usual.",
   badge: "Coming soon",
   featuresTitle: "What's coming in this section",
   memorizationTitle: "Memorization plans",

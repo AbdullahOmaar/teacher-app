@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -152,7 +153,7 @@ export function GradesPage() {
         <LoadingState label={t('grades.loading')} />
       ) : error ? (
         <ErrorState
-          message={error instanceof Error ? error.message : t('common.unknownError')}
+          message={displayErrorMessage(error, t('common.unknownError'))}
           onRetry={() => void invalidatePrefixes(qc, [GRADES, SG])}
         />
       ) : filtered.length === 0 ? (

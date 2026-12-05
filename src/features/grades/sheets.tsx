@@ -64,6 +64,9 @@ export function AssessmentFormSheet({
   onDeleted?: () => void
 }) {
   const [title, setTitle] = useState(initial?.title ?? '')
+  /** رسالة فراغ العنوان تظهر بعد أول لمس للحقل (MR-D109) — قبله كان
+   *  الفراغ يعطّل زر الحفظ بصمت بلا أي سبب ظاهر */
+  const [titleTouched, setTitleTouched] = useState(false)
   const [type, setType] = useState<AssessmentType>(initial?.type ?? 'exam')
   // قاعدة الأرشفة الموحدة (MR-D21): المؤرشفة لا تظهر في فورم إنشاء؛
   // وفي التعديل تبقى مجموعة التقييم الحالية خياراً حتى لو أُرشفت بعدها
@@ -145,11 +148,15 @@ export function AssessmentFormSheet({
           }
         }}
       >
-        <Field label={t('grades.formTitleLabel')}>
+        <Field
+          label={t('grades.formTitleLabel')}
+          error={titleTouched && title.trim().length === 0 ? t('grades.formTitleRequired') : undefined}
+        >
           <TextInput
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => setTitleTouched(true)}
             placeholder={t('grades.formTitlePlaceholder')}
           />
         </Field>

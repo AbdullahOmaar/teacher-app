@@ -12,7 +12,7 @@ import { daysLabel } from '../../../lib/format'
 import { SettingsSubPage } from '../SettingsSubPage'
 import { useManagedCentre } from '../useManagedCentre'
 import { AccountIdCard } from '../AccountIdCard'
-import { DeleteAccountEntry } from '../DeleteAccountEntry'
+import { AdvancedSettingsLink } from '../DeleteAccountEntry'
 import { useActiveEnrollmentCounts, useGroups } from '../../groups/hooks'
 import { useEnrollments, useStudents, useStudentsCount } from '../../students/hooks'
 import { useScheduleSessions } from '../../schedule/hooks'
@@ -304,9 +304,10 @@ export function ProfilePage() {
         )}
       </div>
 
-      {/* حذف الحساب — آخر عنصر في الصفحة ومنفصل بصرياً (أمر مالك
-          2026-11-30): الدخول من هنا بدل صفّ مكشوف في فهرس الإعدادات */}
-      <DeleteAccountEntry />
+      {/* إعدادات متقدمة — آخر عنصر في الصفحة (طلب مالك 2026-12-04):
+          صفّ هادئ لشاشة فرعية جوّاها منطقة الخطر وحذف الحساب —
+          الفعل المدمّر مش مكشوف هنا ولا في فهرس الإعدادات */}
+      <AdvancedSettingsLink />
 
       <ProfileEditSheet
         open={editOpen}
