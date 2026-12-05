@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Signing is injected by CI through environment variables whose VALUES live
+// only in GitHub Secrets (see .github/workflows/twa-apk.yml). No secret value
+// is ever stored in this repository — names only, per AGENTS.md.
+def twaKeystorePath = System.getenv('MISTER_TWA_KEYSTORE_PATH')
+
+android {
+    namespace 'app.mister.twa'
+    compileSdk 34
+
+    defaultConfig {
+        // applicationId choice: a product-owned reverse-domain id that is NOT
+        // derived from the current host (mister-demo.pages.dev). A package id
+        // can never change once an APK ships, so the demo host must not be
+        // baked into it — the same id wraps the production origin later by
+        // changing only the launching URL + assetlinks on that origin.
+        applicationId 'app.mister.twa'
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (twaKeystorePath) {
+                storeFile file(twaKeystorePath)
+                storePassword System.getenv('MISTER_TWA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MISTER_TWA_KEY_ALIAS')
+                keyPassword System.getenv('MISTER_TWA_KEY_PASSWORD')
+                // The Phase-2 keystore is PKCS#12 (the format modern keytool
+                // produces by default); JKS would fail to read it.
+                storeType 'PKCS12'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (twaKeystorePath) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Official TWA pattern: LauncherActivity from Google's browser-helper.
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.1'
+}
