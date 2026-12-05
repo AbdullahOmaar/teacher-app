@@ -4,6 +4,7 @@ import { WhatsAppMisterBot } from './bot.ts';
 import { WritableDemoMisterData } from '../mister/writes.ts';
 import { DEMO_TODAY } from '../mister/data.ts';
 import { buildLayeredDirectories } from '../mister/directory-source.ts';
+import { buildLearningStore, type LearningStore } from '../mister/learning-store.ts';
 
 /**
  * WhatsApp entry point — demo dataset, real-capable directory.
@@ -21,7 +22,7 @@ import { buildLayeredDirectories } from '../mister/directory-source.ts';
  * Without WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_TOKEN this refuses to
  * start.
  */
-export async function buildWhatsAppBot(env: Record<string, string | undefined> = process.env) {
+export async function buildWhatsAppBot(env: Record<string, string | undefined> = process.env, learningStore?: LearningStore) {
   const data = new WritableDemoMisterData();
   const dirs = await buildLayeredDirectories(env);
   return new WhatsAppMisterBot({
@@ -30,6 +31,7 @@ export async function buildWhatsAppBot(env: Record<string, string | undefined> =
     today: env.MISTER_TODAY ?? DEMO_TODAY,
     directory: dirs.teachers,
     persons: dirs.persons,
+    learningStore,
   });
 }
 
@@ -76,7 +78,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const verifyToken: string = e.WHATSAPP_VERIFY_TOKEN;
   const port = Number(e.PORT ?? 3103);
   void (async () => {
-    buildServer(adapter, await buildWhatsAppBot(e), verifyToken)
+    // Durable per-teacher learning (MISTER_LEARNING_SUPABASE_*); unset
+    // env = no store = session-scoped learning, exactly as before.
+    const learningStore = await buildLearningStore(e);
+    buildServer(adapter, await buildWhatsAppBot(e, learningStore), verifyToken)
       .listen(port, '127.0.0.1', () => console.log(`whatsapp mister bot (demo data) on http://127.0.0.1:${port}/webhook`));
   })().catch((err) => { console.error(`whatsapp startup failed: ${(err as Error).message}`); process.exit(1); });
 }

@@ -40,6 +40,16 @@
   `WHATSAPP_TOKEN`, `WHATSAPP_VERIFY_TOKEN`. Identity directories come
   from `buildLayeredDirectories` (`mister/directory-source.ts`) — the
   exact wiring the Telegram runner uses.
+- **Durable per-teacher learning** (`mister/learning-store.ts`, optional):
+  the guide's learned corrections (text-signature → intent, from resolved
+  clarifications) and intent pick counts persist per verified teacher —
+  loaded at session start, written back on every confirmed signal, and
+  strictly isolated per teacher. Backed by the `bot_teacher_learning`
+  Supabase table (DDL: `mister/learning-schema.sql`, applied separately
+  when enabling) via `MISTER_LEARNING_SUPABASE_URL` + `_ANON_KEY` +
+  `_TOKEN` (write-capable, this table only) + `_ALLOWED_HOSTS`. Unset =
+  no store = the original session-scoped learning. Full state and
+  bounds: docs/TELEGRAM.md, "Durable per-teacher learning".
 
 ## What is NOT done — owner steps before anything goes live
 
