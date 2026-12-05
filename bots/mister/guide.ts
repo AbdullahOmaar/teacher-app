@@ -1,6 +1,11 @@
-import { MisterBot } from './bot.ts';
-import type { MisterData } from './data.ts';
+import { MisterBot, MISTER_INTENT_EXAMPLES } from './bot.ts';
+import type { MisterData, GroupBilling } from './data.ts';
 import type { MisterWrites } from './writes.ts';
+import {
+  collectionText, homeworkRangeText, compareGroupsText,
+  COLLECTION_RANGE_LABELS, HOMEWORK_RANGE_LABELS,
+  type CollectionRange, type HomeworkRange,
+} from './reports.ts';
 import { btn, type BotReply } from '../core/interactive.ts';
 import { viewStep, presentationForCount, type StepView } from '../core/engine.ts';
 import { normalize } from '../core/normalize.ts';
@@ -30,22 +35,53 @@ import { isYes, isNo } from '../core/intent.ts';
 export const DAY_NAMES = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
 const TIME_SLOTS = ['3:00 م', '4:00 م', '5:00 م', '6:00 م', '6:30 م', '7:00 م', '8:00 م'];
 const CAPACITIES = [10, 12, 15, 20, 25, 30];
+/** Price choices per billing system — buttons only, never typed. */
+const PRICES: Record<GroupBilling, number[]> = {
+  monthly: [200, 250, 300, 350, 400, 500],
+  per_session: [30, 40, 50, 60, 75, 100],
+};
+export const BILLING_LABELS: Record<GroupBilling, string> = {
+  monthly: 'شهري ثابت',
+  per_session: 'بالحصة',
+};
 const MAX_NAME = 60;
 
+/**
+ * Flow state — plain JSON data on purpose (strings/numbers only), so a
+ * channel session carrying it can be snapshotted and restored verbatim
+ * after a process restart (core/session-store.ts) and the flow resumes
+ * exactly where it stopped.
+ *
+ * Step order follows the owner's spec: add-student = group → name →
+ * (optional phone) → confirm; add-group = name → billing system → price
+ * → day → time → capacity → confirm.
+ */
 export type GuideFlow =
   | { kind: 'ask_student_name' }
-  | { kind: 'add_student_name' }
-  | { kind: 'add_student_group'; name: string }
+  | { kind: 'add_student_group' }
+  | { kind: 'add_student_name'; groupId: string }
   | { kind: 'add_student_phone'; name: string; groupId: string }
   | { kind: 'add_student_confirm'; name: string; groupId: string; phone?: string }
   | { kind: 'add_group_name' }
-  | { kind: 'add_group_day'; name: string }
-  | { kind: 'add_group_time'; name: string; day: number }
-  | { kind: 'add_group_capacity'; name: string; day: number; time: string }
-  | { kind: 'add_group_confirm'; name: string; day: number; time: string; capacity: number };
+  | { kind: 'add_group_billing'; name: string }
+  | { kind: 'add_group_price'; name: string; billing: GroupBilling }
+  | { kind: 'add_group_day'; name: string; billing: GroupBilling; price: number }
+  | { kind: 'add_group_time'; name: string; billing: GroupBilling; price: number; day: number }
+  | { kind: 'add_group_capacity'; name: string; billing: GroupBilling; price: number; day: number; time: string }
+  | { kind: 'add_group_confirm'; name: string; billing: GroupBilling; price: number; day: number; time: string; capacity: number }
+  | { kind: 'add_session_group' }
+  | { kind: 'add_session_date'; groupId: string }
+  | { kind: 'add_session_time'; groupId: string; date: string }
+  | { kind: 'add_session_confirm'; groupId: string; date: string; time: string }
+  | { kind: 'report_compare_a' }
+  | { kind: 'report_compare_b'; a: string };
 
 export interface GuideSession {
   flow?: GuideFlow;
+  /** Last routed intent — conversation context for follow-up fragments. */
+  lastIntent?: string;
+  /** Ms epoch of the last activity inside the current flow (expiry clock). */
+  flowTouchedAt?: number;
 }
 
 export interface GuideDeps {
@@ -55,33 +91,84 @@ export interface GuideDeps {
   writes?: MisterWrites;
   /** True only for identity-verified sessions (WhatsApp or Telegram). Default false. */
   writesEnabled?: boolean;
+  /** Clock for flow expiry; defaults to Date.now. Injected in tests. */
+  now?: () => number;
+  /** Idle time after which an unfinished flow expires. Default 15 minutes. */
+  flowTtlMs?: number;
 }
+
+export const DEFAULT_FLOW_TTL_MS = 15 * 60 * 1000;
+const BACK_WORDS = ['رجوع', 'ارجع', 'back'];
 
 const MENU_WORDS = ['القايمه', 'ابدا', 'الرئيسيه', 'menu'];
 const ADD_STUDENT_WORDS = ['ضيف طالب', 'اضف طالب', 'أضف طالب', 'طالب جديد', 'اضافه طالب'];
 const ADD_GROUP_WORDS = ['ضيف مجموعه', 'اضف مجموعه', 'أضف مجموعة', 'مجموعه جديده', 'اضافه مجموعه'];
+const ADD_SESSION_WORDS = ['ضيف حصه', 'اضف حصه', 'أضف حصة', 'حصه اضافيه', 'حصة إضافية', 'حصه جديده', 'اعمل حصه'];
 
 export class MisterGuide {
   private bot: MisterBot;
   private data: MisterData;
+  private today: string;
   private writes?: MisterWrites;
   private writesEnabled: boolean;
+  private now: () => number;
+  private flowTtlMs: number;
 
   constructor(deps: GuideDeps) {
     this.bot = new MisterBot({ data: deps.data, today: deps.today });
     this.data = deps.data;
+    this.today = deps.today;
     this.writes = deps.writes;
     this.writesEnabled = deps.writesEnabled === true;
+    this.now = deps.now ?? (() => Date.now());
+    this.flowTtlMs = deps.flowTtlMs ?? DEFAULT_FLOW_TTL_MS;
+  }
+
+  // ---------- flow lifecycle: start / touch / expiry ----------
+
+  /** Put the session into a flow and stamp the expiry clock. */
+  private setFlow(session: GuideSession, flow: GuideFlow): void {
+    session.flow = flow;
+    session.flowTouchedAt = this.now();
+  }
+
+  private clearFlow(session: GuideSession): void {
+    session.flow = undefined;
+    session.flowTouchedAt = undefined;
+  }
+
+  /**
+   * Expiry gate, checked at the top of every entry point: a flow left
+   * idle past the TTL is dropped and the user is told plainly — no stale
+   * half-finished state may ever be confirmed by accident later.
+   * Activity inside a flow slides the window (each handled step touches).
+   */
+  private expiredReply(session: GuideSession): BotReply | undefined {
+    if (!session.flow) return undefined;
+    const touched = session.flowTouchedAt;
+    if (touched !== undefined && this.now() - touched > this.flowTtlMs) {
+      this.clearFlow(session);
+      const buttons = this.menuButtons();
+      return {
+        intent: 'session_expired',
+        text: 'انتهت الجلسة — العملية اللي كنت بدأتها اتقفلت عشان عدّى وقت من غير نشاط. ابدأ من جديد من القائمة:',
+        buttons,
+        presentation: presentationForCount(buttons.flat().length),
+      };
+    }
+    session.flowTouchedAt = this.now();
+    return undefined;
   }
 
   // ---------- shared building blocks ----------
 
   private menuButtons() {
     const rows = [
-      [btn('💰 المتأخرين في الدفع', 'cap:late_payers')],
+      [btn('💰 المتأخرين في الدفع', 'cap:late_payers'), btn('📋 ملخص اليوم', 'cap:daily')],
       [btn('🚫 غياب النهارده', 'cap:absent_today'), btn('📅 جدول النهارده', 'cap:schedule_today')],
       [btn('👥 عدد الطلاب', 'cap:count'), btn('📋 الجدول كله', 'cap:schedule')],
       [btn('🪑 الأماكن الفاضية', 'cap:capacity'), btn('🔎 اسأل عن طالب', 'cap:ask_student')],
+      [btn('📊 التقارير', 'cap:reports')],
     ];
     if (this.writesEnabled) rows.push([btn('➕ أضف طالب', 'flow:add_student'), btn('➕ أضف مجموعة', 'flow:add_group')]);
     return rows;
@@ -101,15 +188,52 @@ export class MisterGuide {
     return { intent, text: view.text, buttons: view.buttons, presentation: view.presentation };
   }
 
-  private groupPicker(prefix: string, includeAll: boolean, prompt: string, page = 0): BotReply {
+  /** Footer row for flow steps: back (when a previous step exists) + cancel. */
+  private navFooter(back: boolean): { label: string; data: string }[][] {
+    const row = [];
+    if (back) row.push(btn('⬅️ رجوع', 'nav:back'));
+    row.push(btn('❌ إلغاء', 'nav:cancel'));
+    return [row];
+  }
+
+  private groupPicker(prefix: string, includeAll: boolean, prompt: string, page = 0, back = false): BotReply {
     const options = this.data.groups().map((g) => ({ label: g.name, data: `${prefix}:${g.id}` }));
     if (includeAll) options.push({ label: 'الكل', data: `${prefix}:all` });
     const view = viewStep({
       prompt, options, columns: 1, page,
-      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+      footer: this.navFooter(back),
       pageData: (p) => `${prefix}:pg:${p}`,
     });
     return this.step('pick_group', view);
+  }
+
+  /** Reports submenu: comparison + ranged collection + ranged homework. */
+  private reportsMenu(): BotReply {
+    const buttons = [
+      [btn('⚖️ قارن بين مجموعتين', 'rep:start_compare')],
+      [btn('💰 تحصيل بنطاق زمني', 'rep:start_collection')],
+      [btn('📝 واجبات بنطاق أسبوعي', 'rep:start_homework')],
+      [btn('🏠 القائمة', 'menu')],
+    ];
+    return { intent: 'reports_menu', text: 'التقارير — اختار التقرير:', buttons, presentation: presentationForCount(buttons.flat().length) };
+  }
+
+  private collectionRangeStep(): BotReply {
+    return this.step('report_range', viewStep({
+      prompt: 'تحصيل أنهي فترة؟',
+      options: (Object.keys(COLLECTION_RANGE_LABELS) as CollectionRange[]).map((r) => ({ label: COLLECTION_RANGE_LABELS[r], data: `rep:col:${r}` })),
+      columns: 2,
+      footer: [[btn('⬅️ رجوع', 'cap:reports')]],
+    }));
+  }
+
+  private homeworkRangeStep(): BotReply {
+    return this.step('report_range', viewStep({
+      prompt: 'واجبات أنهي فترة؟',
+      options: (Object.keys(HOMEWORK_RANGE_LABELS) as HomeworkRange[]).map((r) => ({ label: HOMEWORK_RANGE_LABELS[r], data: `rep:hw:${r}` })),
+      columns: 3,
+      footer: [[btn('⬅️ رجوع', 'cap:reports')]],
+    }));
   }
 
   /** Re-render a picker page for a stateless read picker (cnt/sch) after a page tap. */
@@ -122,9 +246,15 @@ export class MisterGuide {
     return this.data.groups().find((g) => g.id === id)?.name ?? '؟';
   }
 
+  private nameOf(sid: string): string {
+    return this.data.students().find((s) => s.id === sid)?.name ?? '؟';
+  }
+
   // ---------- text input ----------
 
   handleText(session: GuideSession, rawText: string): BotReply {
+    const expired = this.expiredReply(session);
+    if (expired) return expired;
     const text = rawText.trim();
     const flow = session.flow;
     if (flow) return this.flowText(session, flow, text);
@@ -133,46 +263,66 @@ export class MisterGuide {
     if (!text || MENU_WORDS.includes(n)) return this.menu();
     if (this.writesEnabled && ADD_STUDENT_WORDS.some((w) => n.includes(normalize(w)))) return this.startAddStudent(session);
     if (this.writesEnabled && ADD_GROUP_WORDS.some((w) => n.includes(normalize(w)))) return this.startAddGroup(session);
+    if (this.writesEnabled && ADD_SESSION_WORDS.some((w) => n.includes(normalize(w)))) return this.startAddSession(session);
 
-    const r = this.bot.reply(text);
+    const r = this.bot.reply(text, { lastIntent: session.lastIntent });
     if (r.intent === 'greet') return this.menu(r.text);
+    if (r.intent === 'clarify' && r.clarify?.length) {
+      // Ranked clarification: one button per candidate intent (≤ 3 by
+      // classifier construction — fits the WhatsApp button limit), each
+      // tap re-asks with that intent's canonical example.
+      const buttons = r.clarify.map((cand) => [btn(cand.label, `clar:${cand.name}`)]);
+      buttons.push([btn('🏠 القائمة', 'menu')]);
+      return { intent: 'clarify', text: r.text, buttons, presentation: presentationForCount(buttons.flat().length) };
+    }
     if (r.intent === 'fallback') {
       const buttons = this.menuButtons();
       return { intent: 'fallback', text: 'مفهمتش. اختار من الأزرار دي، أو اسألني بصياغة تانية:', buttons, presentation: presentationForCount(buttons.flat().length) };
     }
+    session.lastIntent = r.intent.startsWith('compound:') ? r.intent.slice('compound:'.length).split('+')[0] : r.intent;
     return this.withMenu(r);
   }
 
   private flowText(session: GuideSession, flow: GuideFlow, text: string): BotReply {
     // Cancel words work at every step.
-    if (isNo(text) && flow.kind !== 'add_student_confirm' && flow.kind !== 'add_group_confirm') return this.cancel(session);
+    if (isNo(text) && flow.kind !== 'add_student_confirm' && flow.kind !== 'add_group_confirm' && flow.kind !== 'add_session_confirm') return this.cancel(session);
+    // A typed «رجوع» goes one step back, exactly like the back button.
+    if (BACK_WORDS.includes(normalize(text))) {
+      const r = this.back(session, flow);
+      if (r) return r;
+    }
 
     switch (flow.kind) {
       case 'ask_student_name': {
-        session.flow = undefined;
+        this.clearFlow(session);
         if (!text) return this.reprompt(session, flow, 'اكتب اسم الطالب:');
         return this.withMenu(this.bot.reply(`حضور ${text}`));
       }
       case 'add_student_name': {
         const name = this.cleanName(text);
         if (!name) return this.reprompt(session, flow, 'اكتب اسم الطالب الجديد:');
-        session.flow = { kind: 'add_student_group', name };
-        return this.groupPicker('pick:group', false, `تمام، الطالب «${name}». اختار مجموعته:`);
+        this.setFlow(session, { kind: 'add_student_phone', name, groupId: flow.groupId });
+        return {
+          intent: 'flow_step',
+          text: `تمام، الطالب «${name}» في «${this.groupName(flow.groupId)}». اكتب رقم تليفونه (اختياري):`,
+          buttons: [[btn('⏭️ تخطي', 'pick:skip_phone')], [btn('⬅️ رجوع', 'nav:back'), btn('❌ إلغاء', 'nav:cancel')]],
+        };
       }
       case 'add_group_name': {
         const name = this.cleanName(text);
         if (!name) return this.reprompt(session, flow, 'اكتب اسم المجموعة الجديدة:');
-        session.flow = { kind: 'add_group_day', name };
-        return this.step('flow_step', this.dayButtons(`تمام، المجموعة «${name}». اختار اليوم:`));
+        this.setFlow(session, { kind: 'add_group_billing', name });
+        return this.step('flow_step', this.billingButtons(`تمام، المجموعة «${name}». نظام الدفع إيه؟`));
       }
       case 'add_student_phone': {
         const digits = normalize(text).replace(/[^0-9]/g, '');
         if (digits.length < 7 || digits.length > 15) return this.reprompt(session, flow, 'الرقم شكله مش مظبوط. اكتب رقم تليفون الطالب، أو دوس «تخطي»:');
-        session.flow = { kind: 'add_student_confirm', name: flow.name, groupId: flow.groupId, phone: digits };
-        return this.studentConfirm(session.flow);
+        this.setFlow(session, { kind: 'add_student_confirm', name: flow.name, groupId: flow.groupId, phone: digits });
+        return this.studentConfirm(session.flow as Extract<GuideFlow, { kind: 'add_student_confirm' }>);
       }
       case 'add_student_confirm':
-      case 'add_group_confirm': {
+      case 'add_group_confirm':
+      case 'add_session_confirm': {
         if (isYes(text)) return this.confirm(session, flow);
         if (isNo(text)) return this.cancel(session);
         return this.reprompt(session, flow, 'دوس «أيوه» للتأكيد أو «لا» للإلغاء:');
@@ -186,24 +336,53 @@ export class MisterGuide {
   // ---------- button input ----------
 
   handleCallback(session: GuideSession, data: string): BotReply {
-    if (data === 'menu') { session.flow = undefined; return this.menu(); }
+    const expired = this.expiredReply(session);
+    if (expired) return expired;
+    if (data === 'menu') { this.clearFlow(session); return this.menu(); }
     if (data === 'nav:cancel') return this.cancel(session);
+    if (data === 'nav:back' && session.flow) {
+      const r = this.back(session, session.flow);
+      if (r) return r;
+    }
 
     const flow = session.flow;
     if (flow) {
       const r = this.flowCallback(session, flow, data);
       if (r) return r;
-      return this.reprompt(session, flow, 'عندك خطوة شغالة — كمّلها أو دوس إلغاء:');
+      return this.reprompt(session, flow, 'عندك خطوة شغالة — كمّلها أو دوس رجوع أو إلغاء:');
     }
 
+    if (data === 'cap:reports') return this.reportsMenu();
+    if (data === 'rep:start_compare') {
+      this.setFlow(session, { kind: 'report_compare_a' });
+      return this.groupPicker('rep:cmpa', false, 'قارن بين مجموعتين — اختار الأولى:');
+    }
+    if (data === 'rep:start_collection') return this.collectionRangeStep();
+    if (data === 'rep:start_homework') return this.homeworkRangeStep();
+    if (data.startsWith('rep:col:')) {
+      const range = data.slice('rep:col:'.length) as CollectionRange;
+      if (range in COLLECTION_RANGE_LABELS) return this.withMenu({ intent: 'collection_summary', text: collectionText(this.data, this.today, range) });
+      return this.reportsMenu();
+    }
+    if (data.startsWith('rep:hw:')) {
+      const range = data.slice('rep:hw:'.length) as HomeworkRange;
+      if (range in HOMEWORK_RANGE_LABELS) return this.withMenu({ intent: 'homework_summary', text: homeworkRangeText(this.data, this.today, range, (sid) => this.nameOf(sid)) });
+      return this.reportsMenu();
+    }
     if (data === 'cap:late_payers') return this.withMenu(this.bot.reply('مين متأخر في الدفع؟'));
     if (data === 'cap:absent_today') return this.withMenu(this.bot.reply('مين غايب النهارده؟'));
     if (data === 'cap:schedule_today') return this.withMenu(this.bot.reply('جدول النهارده'));
     if (data === 'cap:capacity') return this.withMenu(this.bot.reply('فاضل كام مكان؟'));
+    if (data === 'cap:daily') return this.withMenu(this.bot.reply('ملخص اليوم'));
+    if (data.startsWith('clar:')) {
+      const example = MISTER_INTENT_EXAMPLES[data.slice('clar:'.length)];
+      if (example) return this.withMenu(this.bot.reply(example));
+      return this.menu('اختيار مش معروف. دي القائمة:');
+    }
     if (data === 'cap:count') return this.groupPicker('cnt', true, 'عدد طلاب أنهي مجموعة؟');
     if (data === 'cap:schedule') return this.groupPicker('sch', true, 'جدول أنهي مجموعة؟');
     if (data === 'cap:ask_student') {
-      session.flow = { kind: 'ask_student_name' };
+      this.setFlow(session, { kind: 'ask_student_name' });
       return { intent: 'flow_step', text: 'اكتب اسم الطالب:', buttons: [[btn('❌ إلغاء', 'nav:cancel')]] };
     }
     if (data.startsWith('cnt:pg:')) return this.groupPickerPage('cnt', Number(data.slice(7)));
@@ -218,6 +397,10 @@ export class MisterGuide {
       if (!this.writesEnabled) return this.withMenu({ intent: 'write_request', text: 'الإضافة متاحة من واتساب بعد التحقق برقم تليفونك. من هنا أنا للقراءة والاستعلام بس.' });
       return this.startAddGroup(session);
     }
+    if (data === 'flow:add_session') {
+      if (!this.writesEnabled) return this.withMenu({ intent: 'write_request', text: 'الإضافة متاحة من واتساب بعد التحقق برقم تليفونك. من هنا أنا للقراءة والاستعلام بس.' });
+      return this.startAddSession(session);
+    }
     return this.menu('اختيار مش معروف. دي القائمة:');
   }
 
@@ -225,46 +408,109 @@ export class MisterGuide {
     switch (flow.kind) {
       case 'add_student_group': {
         if (data.startsWith('pick:group:pg:')) {
-          return this.groupPicker('pick:group', false, `تمام، الطالب «${flow.name}». اختار مجموعته:`, Number(data.slice('pick:group:pg:'.length)));
+          return this.groupPicker('pick:group', false, 'هنضيف طالب جديد. اختار مجموعته:', Number(data.slice('pick:group:pg:'.length)));
         }
         if (!data.startsWith('pick:group:')) return undefined;
         const groupId = data.slice('pick:group:'.length);
         if (!this.data.groups().some((g) => g.id === groupId)) return undefined;
-        session.flow = { kind: 'add_student_phone', name: flow.name, groupId };
+        this.setFlow(session, { kind: 'add_student_name', groupId });
         return {
           intent: 'flow_step',
-          text: `المجموعة: «${this.groupName(groupId)}». اكتب رقم تليفون الطالب (اختياري):`,
-          buttons: [[btn('⏭️ تخطي', 'pick:skip_phone')], [btn('❌ إلغاء', 'nav:cancel')]],
+          text: `المجموعة: «${this.groupName(groupId)}». اكتب اسم الطالب:`,
+          buttons: this.navFooter(true),
         };
       }
       case 'add_student_phone': {
         if (data !== 'pick:skip_phone') return undefined;
-        session.flow = { kind: 'add_student_confirm', name: flow.name, groupId: flow.groupId };
-        return this.studentConfirm(session.flow);
+        this.setFlow(session, { kind: 'add_student_confirm', name: flow.name, groupId: flow.groupId });
+        return this.studentConfirm(session.flow as Extract<GuideFlow, { kind: 'add_student_confirm' }>);
+      }
+      case 'add_group_billing': {
+        if (!data.startsWith('pick:billing:')) return undefined;
+        const billing = data.slice('pick:billing:'.length) as GroupBilling;
+        if (billing !== 'monthly' && billing !== 'per_session') return undefined;
+        this.setFlow(session, { kind: 'add_group_price', name: flow.name, billing });
+        return this.step('flow_step', this.priceButtons(`نظام الدفع: ${BILLING_LABELS[billing]}. اختار السعر:`, billing));
+      }
+      case 'add_group_price': {
+        if (!data.startsWith('pick:price:')) return undefined;
+        const price = Number(data.slice('pick:price:'.length));
+        if (!PRICES[flow.billing].includes(price)) return undefined;
+        this.setFlow(session, { kind: 'add_group_day', name: flow.name, billing: flow.billing, price });
+        return this.step('flow_step', this.dayButtons(`السعر: ${price} ج. اختار اليوم:`));
       }
       case 'add_group_day': {
         if (!data.startsWith('pick:day:')) return undefined;
         const day = Number(data.slice('pick:day:'.length));
         if (!Number.isInteger(day) || day < 0 || day > 6) return undefined;
-        session.flow = { kind: 'add_group_time', name: flow.name, day };
+        this.setFlow(session, { kind: 'add_group_time', name: flow.name, billing: flow.billing, price: flow.price, day });
         return this.step('flow_step', this.timeButtons(`اليوم: ${DAY_NAMES[day]}. اختار الميعاد:`));
       }
       case 'add_group_time': {
         if (!data.startsWith('pick:time:')) return undefined;
         const idx = Number(data.slice('pick:time:'.length));
         if (!Number.isInteger(idx) || idx < 0 || idx >= TIME_SLOTS.length) return undefined;
-        session.flow = { kind: 'add_group_capacity', name: flow.name, day: flow.day, time: TIME_SLOTS[idx] };
+        this.setFlow(session, { kind: 'add_group_capacity', name: flow.name, billing: flow.billing, price: flow.price, day: flow.day, time: TIME_SLOTS[idx] });
         return this.step('flow_step', this.capacityButtons(`الميعاد: ${TIME_SLOTS[idx]}. اختار سعة المجموعة (عدد الأماكن):`));
       }
       case 'add_group_capacity': {
         if (!data.startsWith('pick:cap:')) return undefined;
         const capacity = Number(data.slice('pick:cap:'.length));
         if (!CAPACITIES.includes(capacity)) return undefined;
-        session.flow = { kind: 'add_group_confirm', name: flow.name, day: flow.day, time: flow.time, capacity };
-        return this.groupConfirm(session.flow);
+        this.setFlow(session, { kind: 'add_group_confirm', name: flow.name, billing: flow.billing, price: flow.price, day: flow.day, time: flow.time, capacity });
+        return this.groupConfirm(session.flow as Extract<GuideFlow, { kind: 'add_group_confirm' }>);
+      }
+      case 'add_session_group': {
+        if (data.startsWith('pick:sess:pg:')) {
+          return this.groupPicker('pick:sess', false, 'الحصة الإضافية لمجموعة إيه؟', Number(data.slice('pick:sess:pg:'.length)));
+        }
+        if (!data.startsWith('pick:sess:')) return undefined;
+        const groupId = data.slice('pick:sess:'.length);
+        if (!this.data.groups().some((g) => g.id === groupId)) return undefined;
+        this.setFlow(session, { kind: 'add_session_date', groupId });
+        return this.step('flow_step', this.sessionDateButtons(`المجموعة: «${this.groupName(groupId)}». الحصة يوم إيه؟`));
+      }
+      case 'add_session_date': {
+        if (!data.startsWith('pick:sessdate:')) return undefined;
+        const offset = Number(data.slice('pick:sessdate:'.length));
+        if (!Number.isInteger(offset) || offset < 0 || offset > 2) return undefined;
+        const date = this.addDays(this.today, offset);
+        this.setFlow(session, { kind: 'add_session_time', groupId: flow.groupId, date });
+        return this.step('flow_step', this.sessionTimeButtons(`اليوم: ${date.slice(8)}/${date.slice(5, 7)}. اختار الميعاد:`));
+      }
+      case 'add_session_time': {
+        if (!data.startsWith('pick:sesstime:')) return undefined;
+        const idx = Number(data.slice('pick:sesstime:'.length));
+        if (!Number.isInteger(idx) || idx < 0 || idx >= TIME_SLOTS.length) return undefined;
+        this.setFlow(session, { kind: 'add_session_confirm', groupId: flow.groupId, date: flow.date, time: TIME_SLOTS[idx] });
+        return this.sessionConfirm(session.flow as Extract<GuideFlow, { kind: 'add_session_confirm' }>);
+      }
+      case 'report_compare_a': {
+        if (data.startsWith('rep:cmpa:pg:')) {
+          return this.groupPicker('rep:cmpa', false, 'قارن بين مجموعتين — اختار الأولى:', Number(data.slice('rep:cmpa:pg:'.length)));
+        }
+        if (!data.startsWith('rep:cmpa:')) return undefined;
+        const a = data.slice('rep:cmpa:'.length);
+        if (!this.data.groups().some((g) => g.id === a)) return undefined;
+        this.setFlow(session, { kind: 'report_compare_b', a });
+        return this.groupPicker('rep:cmpb', false, `الأولى: «${this.groupName(a)}». اختار التانية:`, 0, true);
+      }
+      case 'report_compare_b': {
+        if (data.startsWith('rep:cmpb:pg:')) {
+          return this.groupPicker('rep:cmpb', false, `الأولى: «${this.groupName(flow.a)}». اختار التانية:`, Number(data.slice('rep:cmpb:pg:'.length)), true);
+        }
+        if (!data.startsWith('rep:cmpb:')) return undefined;
+        const b = data.slice('rep:cmpb:'.length);
+        if (!this.data.groups().some((g) => g.id === b)) return undefined;
+        if (b === flow.a) return this.reprompt(session, flow, 'دي نفس المجموعة الأولى — اختار مجموعة تانية للمقارنة:');
+        const a = this.data.groups().find((g) => g.id === flow.a)!;
+        const bb = this.data.groups().find((g) => g.id === b)!;
+        this.clearFlow(session);
+        return this.withMenu({ intent: 'compare_groups', text: compareGroupsText(this.data, a, bb) });
       }
       case 'add_student_confirm':
-      case 'add_group_confirm': {
+      case 'add_group_confirm':
+      case 'add_session_confirm': {
         if (data === 'cfm:yes') return this.confirm(session, flow);
         if (data === 'cfm:no') return this.cancel(session);
         return undefined;
@@ -274,34 +520,118 @@ export class MisterGuide {
     }
   }
 
+  /**
+   * One step back inside a flow: re-render the previous step from the
+   * data the flow already carries (nothing is re-asked that a button can
+   * re-offer; a name step re-asks the name). First steps have no back —
+   * undefined tells the caller to fall through to the reprompt.
+   */
+  private back(session: GuideSession, flow: GuideFlow): BotReply | undefined {
+    switch (flow.kind) {
+      case 'add_student_name': {
+        this.setFlow(session, { kind: 'add_student_group' });
+        return this.groupPicker('pick:group', false, 'هنضيف طالب جديد. اختار مجموعته:');
+      }
+      case 'add_student_phone': {
+        this.setFlow(session, { kind: 'add_student_name', groupId: flow.groupId });
+        return { intent: 'flow_step', text: `المجموعة: «${this.groupName(flow.groupId)}». اكتب اسم الطالب:`, buttons: this.navFooter(true) };
+      }
+      case 'add_student_confirm': {
+        this.setFlow(session, { kind: 'add_student_phone', name: flow.name, groupId: flow.groupId });
+        return {
+          intent: 'flow_step',
+          text: `تمام، الطالب «${flow.name}» في «${this.groupName(flow.groupId)}». اكتب رقم تليفونه (اختياري):`,
+          buttons: [[btn('⏭️ تخطي', 'pick:skip_phone')], [btn('⬅️ رجوع', 'nav:back'), btn('❌ إلغاء', 'nav:cancel')]],
+        };
+      }
+      case 'add_group_billing': {
+        this.setFlow(session, { kind: 'add_group_name' });
+        return { intent: 'flow_step', text: 'تمام، هنعمل مجموعة جديدة. اكتب اسمها:', buttons: [[btn('❌ إلغاء', 'nav:cancel')]] };
+      }
+      case 'add_group_price': {
+        this.setFlow(session, { kind: 'add_group_billing', name: flow.name });
+        return this.step('flow_step', this.billingButtons(`المجموعة «${flow.name}». نظام الدفع إيه؟`));
+      }
+      case 'add_group_day': {
+        this.setFlow(session, { kind: 'add_group_price', name: flow.name, billing: flow.billing });
+        return this.step('flow_step', this.priceButtons(`نظام الدفع: ${BILLING_LABELS[flow.billing]}. اختار السعر:`, flow.billing));
+      }
+      case 'add_group_time': {
+        this.setFlow(session, { kind: 'add_group_day', name: flow.name, billing: flow.billing, price: flow.price });
+        return this.step('flow_step', this.dayButtons('اختار اليوم:'));
+      }
+      case 'add_group_capacity': {
+        this.setFlow(session, { kind: 'add_group_time', name: flow.name, billing: flow.billing, price: flow.price, day: flow.day });
+        return this.step('flow_step', this.timeButtons('اختار الميعاد:'));
+      }
+      case 'add_group_confirm': {
+        this.setFlow(session, { kind: 'add_group_capacity', name: flow.name, billing: flow.billing, price: flow.price, day: flow.day, time: flow.time });
+        return this.step('flow_step', this.capacityButtons('اختار سعة المجموعة (عدد الأماكن):'));
+      }
+      case 'add_session_date': {
+        this.setFlow(session, { kind: 'add_session_group' });
+        return this.groupPicker('pick:sess', false, 'الحصة الإضافية لمجموعة إيه؟');
+      }
+      case 'add_session_time': {
+        this.setFlow(session, { kind: 'add_session_date', groupId: flow.groupId });
+        return this.step('flow_step', this.sessionDateButtons(`المجموعة: «${this.groupName(flow.groupId)}». الحصة يوم إيه؟`));
+      }
+      case 'add_session_confirm': {
+        this.setFlow(session, { kind: 'add_session_time', groupId: flow.groupId, date: flow.date });
+        return this.step('flow_step', this.sessionTimeButtons('اختار الميعاد:'));
+      }
+      case 'report_compare_b': {
+        this.setFlow(session, { kind: 'report_compare_a' });
+        return this.groupPicker('rep:cmpa', false, 'قارن بين مجموعتين — اختار الأولى:');
+      }
+      default:
+        return undefined;
+    }
+  }
+
   // ---------- flow steps ----------
 
   private startAddStudent(session: GuideSession): BotReply {
-    session.flow = { kind: 'add_student_name' };
-    return { intent: 'flow_start', text: 'تمام، هنضيف طالب جديد. اكتب اسمه:', buttons: [[btn('❌ إلغاء', 'nav:cancel')]] };
+    this.setFlow(session, { kind: 'add_student_group' });
+    return this.groupPicker('pick:group', false, 'تمام، هنضيف طالب جديد. اختار مجموعته:');
   }
 
   private startAddGroup(session: GuideSession): BotReply {
-    session.flow = { kind: 'add_group_name' };
+    this.setFlow(session, { kind: 'add_group_name' });
     return { intent: 'flow_start', text: 'تمام، هنعمل مجموعة جديدة. اكتب اسمها:', buttons: [[btn('❌ إلغاء', 'nav:cancel')]] };
+  }
+
+  private startAddSession(session: GuideSession): BotReply {
+    this.setFlow(session, { kind: 'add_session_group' });
+    return this.groupPicker('pick:sess', false, 'تمام، هنعمل حصة إضافية. لمجموعة إيه؟');
   }
 
   private studentConfirm(flow: Extract<GuideFlow, { kind: 'add_student_confirm' }>): BotReply {
     return this.step('flow_step', viewStep({
       prompt: `تأكيد الإضافة:\n• الطالب: ${flow.name}\n• المجموعة: ${this.groupName(flow.groupId)}\n• التليفون: ${flow.phone ?? '—'}\nأضيفه؟`,
       options: [{ label: '✅ أيوه، أضف', data: 'cfm:yes' }, { label: '❌ لا', data: 'cfm:no' }],
+      footer: this.navFooter(true),
     }));
   }
 
   private groupConfirm(flow: Extract<GuideFlow, { kind: 'add_group_confirm' }>): BotReply {
     return this.step('flow_step', viewStep({
-      prompt: `تأكيد الإضافة:\n• المجموعة: ${flow.name}\n• اليوم: ${DAY_NAMES[flow.day]}\n• الميعاد: ${flow.time}\n• السعة: ${flow.capacity} طالب\nأضيفها؟`,
+      prompt: `تأكيد الإضافة:\n• المجموعة: ${flow.name}\n• نظام الدفع: ${BILLING_LABELS[flow.billing]}\n• السعر: ${flow.price} ج${flow.billing === 'monthly' ? ' شهريًا' : ' للحصة'}\n• اليوم: ${DAY_NAMES[flow.day]}\n• الميعاد: ${flow.time}\n• السعة: ${flow.capacity} طالب\nأضيفها؟`,
       options: [{ label: '✅ أيوه، أضف', data: 'cfm:yes' }, { label: '❌ لا', data: 'cfm:no' }],
+      footer: this.navFooter(true),
     }));
   }
 
-  private confirm(session: GuideSession, flow: Extract<GuideFlow, { kind: 'add_student_confirm' | 'add_group_confirm' }>): BotReply {
-    session.flow = undefined;
+  private sessionConfirm(flow: Extract<GuideFlow, { kind: 'add_session_confirm' }>): BotReply {
+    return this.step('flow_step', viewStep({
+      prompt: `تأكيد الحصة الإضافية:\n• المجموعة: ${this.groupName(flow.groupId)}\n• اليوم: ${flow.date.slice(8)}/${flow.date.slice(5, 7)}\n• الميعاد: ${flow.time}\nأضيفها؟`,
+      options: [{ label: '✅ أيوه، أضف', data: 'cfm:yes' }, { label: '❌ لا', data: 'cfm:no' }],
+      footer: this.navFooter(true),
+    }));
+  }
+
+  private confirm(session: GuideSession, flow: Extract<GuideFlow, { kind: 'add_student_confirm' | 'add_group_confirm' | 'add_session_confirm' }>): BotReply {
+    this.clearFlow(session);
     if (!this.writes) return this.menu('الإضافة مش مفعّلة في القناة دي.');
     try {
       if (flow.kind === 'add_student_confirm') {
@@ -309,9 +639,14 @@ export class MisterGuide {
         const buttons = this.menuButtons();
         return { intent: 'flow_done', text: `تمت إضافة الطالب «${s.name}» في «${this.groupName(s.groupId)}» ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
       }
-      const g = this.writes.addGroup({ name: flow.name, day: flow.day, time: flow.time, capacity: flow.capacity });
+      if (flow.kind === 'add_session_confirm') {
+        const x = this.writes.addExtraSession({ groupId: flow.groupId, date: flow.date, time: flow.time });
+        const buttons = this.menuButtons();
+        return { intent: 'flow_done', text: `تمت إضافة حصة إضافية لـ«${this.groupName(x.groupId)}» يوم ${x.date.slice(8)}/${x.date.slice(5, 7)} ${x.time} ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
+      }
+      const g = this.writes.addGroup({ name: flow.name, day: flow.day, time: flow.time, capacity: flow.capacity, billing: flow.billing, price: flow.price });
       const buttons = this.menuButtons();
-      return { intent: 'flow_done', text: `تمت إضافة المجموعة «${g.name}» — ${DAY_NAMES[g.day]} ${g.time} ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
+      return { intent: 'flow_done', text: `تمت إضافة المجموعة «${g.name}» — ${BILLING_LABELS[g.billing ?? 'monthly']} ${g.price} ج، ${DAY_NAMES[g.day]} ${g.time} ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
     } catch (e) {
       // Surfaced to the teacher, never swallowed: the write did not happen.
       const buttons = this.menuButtons();
@@ -321,7 +656,7 @@ export class MisterGuide {
 
   private cancel(session: GuideSession): BotReply {
     const had = session.flow !== undefined;
-    session.flow = undefined;
+    this.clearFlow(session);
     const buttons = this.menuButtons();
     return { intent: 'flow_cancelled', text: had ? 'تمام، لغيت العملية. متعملش حاجة.' : 'تمام.', buttons, presentation: presentationForCount(buttons.flat().length) };
   }
@@ -330,12 +665,21 @@ export class MisterGuide {
     // Re-send the current step with its own buttons.
     switch (flow.kind) {
       case 'add_student_group': return { ...this.groupPicker('pick:group', false, text), intent: 'flow_reprompt' };
+      case 'add_student_name': return { intent: 'flow_reprompt', text, buttons: this.navFooter(true), presentation: 'buttons' };
+      case 'add_student_phone': return { intent: 'flow_reprompt', text, buttons: [[btn('⏭️ تخطي', 'pick:skip_phone')], [btn('⬅️ رجوع', 'nav:back'), btn('❌ إلغاء', 'nav:cancel')]], presentation: 'buttons' };
+      case 'add_group_billing': return { ...this.step('flow_reprompt', this.billingButtons(text)) };
+      case 'add_group_price': return { ...this.step('flow_reprompt', this.priceButtons(text, flow.billing)) };
       case 'add_group_day': return { ...this.step('flow_reprompt', this.dayButtons(text)) };
       case 'add_group_time': return { ...this.step('flow_reprompt', this.timeButtons(text)) };
       case 'add_group_capacity': return { ...this.step('flow_reprompt', this.capacityButtons(text)) };
-      case 'add_student_phone': return { intent: 'flow_reprompt', text, buttons: [[btn('⏭️ تخطي', 'pick:skip_phone')], [btn('❌ إلغاء', 'nav:cancel')]], presentation: 'buttons' };
       case 'add_student_confirm': return { ...this.studentConfirm(flow), intent: 'flow_reprompt', text: `${text}\n${this.studentConfirm(flow).text}` };
       case 'add_group_confirm': return { ...this.groupConfirm(flow), intent: 'flow_reprompt', text: `${text}\n${this.groupConfirm(flow).text}` };
+      case 'add_session_group': return { ...this.groupPicker('pick:sess', false, text), intent: 'flow_reprompt' };
+      case 'add_session_date': return { ...this.step('flow_reprompt', this.sessionDateButtons(text)) };
+      case 'add_session_time': return { ...this.step('flow_reprompt', this.sessionTimeButtons(text)) };
+      case 'add_session_confirm': return { ...this.sessionConfirm(flow), intent: 'flow_reprompt', text: `${text}\n${this.sessionConfirm(flow).text}` };
+      case 'report_compare_a': return { ...this.groupPicker('rep:cmpa', false, text), intent: 'flow_reprompt' };
+      case 'report_compare_b': return { ...this.groupPicker('rep:cmpb', false, text, 0, true), intent: 'flow_reprompt' };
       default: return { intent: 'flow_reprompt', text, buttons: [[btn('❌ إلغاء', 'nav:cancel')]], presentation: 'buttons' };
     }
   }
@@ -359,12 +703,34 @@ export class MisterGuide {
 
   // ---------- choice steps (declared, rendered by the engine) ----------
 
+  private billingButtons(prompt: string): StepView {
+    return viewStep({
+      prompt,
+      options: [
+        { label: '🗓️ شهري ثابت', data: 'pick:billing:monthly' },
+        { label: '🎫 بالحصة', data: 'pick:billing:per_session' },
+      ],
+      columns: 2,
+      footer: this.navFooter(true),
+    });
+  }
+
+  private priceButtons(prompt: string, billing: GroupBilling): StepView {
+    const suffix = billing === 'monthly' ? ' ج/شهر' : ' ج/حصة';
+    return viewStep({
+      prompt,
+      options: PRICES[billing].map((p) => ({ label: `${p}${suffix}`, data: `pick:price:${p}` })),
+      columns: 3,
+      footer: this.navFooter(true),
+    });
+  }
+
   private dayButtons(prompt: string): StepView {
     return viewStep({
       prompt,
       options: DAY_NAMES.map((d, i) => ({ label: d, data: `pick:day:${i}` })),
       columns: 3,
-      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+      footer: this.navFooter(true),
     });
   }
 
@@ -373,7 +739,7 @@ export class MisterGuide {
       prompt,
       options: TIME_SLOTS.map((t, i) => ({ label: t, data: `pick:time:${i}` })),
       columns: 1,
-      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+      footer: this.navFooter(true),
     });
   }
 
@@ -382,8 +748,33 @@ export class MisterGuide {
       prompt,
       options: CAPACITIES.map((c) => ({ label: `${c}`, data: `pick:cap:${c}` })),
       columns: 3,
-      footer: [[btn('❌ إلغاء', 'nav:cancel')]],
+      footer: this.navFooter(true),
     });
+  }
+
+  private sessionDateButtons(prompt: string): StepView {
+    const labels = ['النهارده', 'بكرة', 'بعد بكرة'];
+    return viewStep({
+      prompt,
+      options: labels.map((label, i) => ({ label, data: `pick:sessdate:${i}` })),
+      columns: 3,
+      footer: this.navFooter(true),
+    });
+  }
+
+  private sessionTimeButtons(prompt: string): StepView {
+    return viewStep({
+      prompt,
+      options: TIME_SLOTS.map((t, i) => ({ label: t, data: `pick:sesstime:${i}` })),
+      columns: 1,
+      footer: this.navFooter(true),
+    });
+  }
+
+  private addDays(iso: string, days: number): string {
+    const d = new Date(iso + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
   }
 
   private cleanName(text: string): string | undefined {

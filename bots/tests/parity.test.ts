@@ -97,8 +97,8 @@ test('telegram parity: verified teacher adds a student end-to-end by taps — wr
   const { bot, data } = build();
   bot.handleContact(CHAT, CHAT, ownCard);
   bot.handleCallback(CHAT, 'flow:add_student');
-  bot.handleText(CHAT, 'طالب تليجرام');
   bot.handleCallback(CHAT, 'pick:group:g2');
+  bot.handleText(CHAT, 'طالب تليجرام');
   const confirm = bot.handleCallback(CHAT, 'pick:skip_phone');
   assert.match(confirm.text, /تأكيد الإضافة/);
   const before = data.students().length;
@@ -113,13 +113,15 @@ test('telegram parity: verified teacher adds a group end-to-end by taps', () => 
   bot.handleContact(CHAT, CHAT, ownCard);
   bot.handleCallback(CHAT, 'flow:add_group');
   bot.handleText(CHAT, 'مجموعة تليجرام');
+  bot.handleCallback(CHAT, 'pick:billing:monthly');
+  bot.handleCallback(CHAT, 'pick:price:350');
   bot.handleCallback(CHAT, 'pick:day:2');
   bot.handleCallback(CHAT, 'pick:time:1');
   const done = bot.handleCallback(CHAT, 'pick:cap:12');
   assert.match(done.text, /سعة|تأكيد/);
   const confirm = bot.handleCallback(CHAT, 'cfm:yes');
   assert.equal(confirm.intent, 'flow_done');
-  assert.ok(data.groups().some((x) => x.name === 'مجموعة تليجرام' && x.day === 2 && x.capacity === 12));
+  assert.ok(data.groups().some((x) => x.name === 'مجموعة تليجرام' && x.day === 2 && x.capacity === 12 && x.billing === 'monthly' && x.price === 350));
 });
 
 test('telegram parity: cancel at confirmation writes nothing; read answers match WhatsApp guide answers', () => {
@@ -129,8 +131,8 @@ test('telegram parity: cancel at confirmation writes nothing; read answers match
   assert.match(late.text, /مريم خالد: باقي 400/);
   const before = data.students().length;
   bot.handleCallback(CHAT, 'flow:add_student');
-  bot.handleText(CHAT, 'طالب هيتلغي');
   bot.handleCallback(CHAT, 'pick:group:g1');
+  bot.handleText(CHAT, 'طالب هيتلغي');
   bot.handleCallback(CHAT, 'pick:skip_phone');
   const r = bot.handleCallback(CHAT, 'cfm:no');
   assert.equal(r.intent, 'flow_cancelled');

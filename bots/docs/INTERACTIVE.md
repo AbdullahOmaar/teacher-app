@@ -66,17 +66,44 @@ One state machine shared by both channels:
   dictated number; Telegram: a verified own-contact share — see
   TELEGRAM.md / WHATSAPP.md). An unverified session never reaches the
   guide at all.
-  - Add student: type name → tap group → type phone (optional, "تخطي"
+  - Add student: tap group → type name → type phone (optional, "تخطي"
     button) → summary → tap تأكيد. Nothing is written before the
     confirmation tap; "لا" or cancel at any step writes nothing.
-  - Add group: type name → tap day → tap time slot → tap capacity →
-    summary → tap تأكيد.
+  - Add group: type name → tap billing system (شهري ثابت / بالحصة) → tap
+    price → tap day → tap time slot → tap capacity → summary → tap تأكيد.
+  - Add extra session: tap group → tap date → tap time slot → تأكيد.
+- **Back + expiry (round 2)**: every step after the first carries a
+  «⬅️ رجوع» button (or the typed word «رجوع») that re-renders the
+  previous step from the data already collected; first steps carry cancel
+  only. A flow left idle past its TTL (15 min, sliding on activity) is
+  dropped with a clear «انتهت الجلسة» notice — a stale half-flow can
+  never be confirmed later by accident.
+- **Reports** (`cap:reports`, computations in `mister/reports.ts`, shared
+  with the text brain): compare two groups side by side (tap A → tap B),
+  collection over a tapped date range (النهارده / الأسبوع ده / الشهر ده /
+  الشهر اللي فات / الكل), homework over a weekly range (الأسبوع ده /
+  الأسبوع الجاي / الكل). The same reports answer typed questions too
+  («قارن بين…»، «حصلت كام الأسبوع ده؟»).
+- **Session resume**: channel sessions live in `core/session-store.ts`
+  and snapshot to one JSON string; both channel bots expose
+  `exportSessions()` / `importSessions()`, so a restart restores identity
+  bindings and mid-flow state verbatim (flow state is plain JSON data).
+- **Proactive notifications** (`mister/notify.ts`): scheduled digests
+  built ready to run — repeated absence + late dues + end-of-day close
+  for the teacher, own-child absence alerts for guardians (isolation by
+  construction). Telegram sends free-form; WhatsApp sends free-form only
+  inside the 24h service window and as a pre-approved template outside
+  it. A dedupe send log (recipient|kind|date[|child]) makes runs
+  idempotent and itself snapshots/restores.
 
 Callback payloads are short and namespaced: `menu`, `cap:<capability>`,
 `cnt:<groupId|all>`, `sch:<groupId|all>`, `cnt:pg:<n>`, `sch:pg:<n>`,
 `pick:group:<id>`, `pick:group:pg:<n>`, `pick:day:<0-6>`,
-`pick:time:<slot-index>`, `pick:cap:<n>`, `pick:skip_phone`, `cfm:yes`,
-`cfm:no`, `nav:cancel`. The same payloads are used on Telegram
+`pick:billing:<monthly|per_session>`, `pick:price:<n>`,
+`pick:time:<slot-index>`, `pick:cap:<n>`, `pick:skip_phone`,
+`rep:start_compare|start_collection|start_homework`, `rep:cmpa:<id>`,
+`rep:cmpb:<id>`, `rep:col:<range>`, `rep:hw:<range>`, `cfm:yes`,
+`cfm:no`, `nav:cancel`, `nav:back`. The same payloads are used on Telegram
 (`callback_data`, ≤ 64 bytes) and WhatsApp (button/list reply ids), so the
 guide never knows which channel it is talking to.
 

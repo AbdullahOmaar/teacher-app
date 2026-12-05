@@ -7,6 +7,7 @@ import type { MisterData } from '../mister/data.ts';
 import type { MisterWrites } from '../mister/writes.ts';
 import { btn, type BotReply } from '../core/interactive.ts';
 import { presentationForCount } from '../core/engine.ts';
+import { SessionStore } from '../core/session-store.ts';
 import { normalize } from '../core/normalize.ts';
 import type { TeacherDirectory } from '../whatsapp/identity.ts';
 import type { TgContact } from './adapter.ts';
@@ -73,18 +74,28 @@ export class TelegramMisterBot {
   private guide: MisterGuide;
   private audience: AudienceGuide;
   private identity: RoleIdentity;
-  private sessions = new Map<number, TgSession>();
+  private sessions = new SessionStore<TgSession>();
 
   constructor(deps: TelegramBotDeps) {
     this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true });
-    this.audience = new AudienceGuide({ data: deps.data });
+    this.audience = new AudienceGuide({ data: deps.data, today: deps.today });
     this.identity = new RoleIdentity({ persons: deps.persons, teachers: deps.directory });
   }
 
   sessionFor(chatId: number): TgSession {
-    let s = this.sessions.get(chatId);
-    if (!s) { s = { attempts: 0 }; this.sessions.set(chatId, s); }
+    let s = this.sessions.get(String(chatId));
+    if (!s) { s = { attempts: 0 }; this.sessions.set(String(chatId), s); }
     return s;
+  }
+
+  /** Snapshot every session (JSON) — persist it to resume after a restart. */
+  exportSessions(): string {
+    return this.sessions.snapshot();
+  }
+
+  /** Restore sessions from a snapshot taken by exportSessions. */
+  importSessions(json: string): number {
+    return this.sessions.restore(json);
   }
 
   /**

@@ -1,17 +1,30 @@
-import { IntentMatcher, isYes, isNo, quantity, type IntentRule } from '../core/intent.ts';
+import { IntentMatcher, isYes, isNo, quantity, type IntentSpec } from '../core/intent.ts';
 import { normalize, tokens, tokenMatches } from '../core/normalize.ts';
 import type { StoreData, Product, Order, OrderStatus } from './data.ts';
 
-const RULES: IntentRule[] = [
-  { name: 'greet', phrases: ['سلام عليكم', 'اهلا', 'مرحبا', 'هاي', 'صباح الخير', 'مساء الخير', 'ازيك'] },
-  { name: 'thanks', phrases: ['شكرا', 'تسلم', 'متشكر', 'thanks'] },
-  { name: 'human', phrases: ['موظف', 'اكلم موظف', 'حد بشري', 'خدمه العملاء', 'اكلم حد', 'مدير', 'شكوي'] },
-  { name: 'cancel', phrases: ['الغي', 'الغاء', 'كنسل', 'cancel', 'مش عايز الاوردر'] },
-  { name: 'order_status', phrases: ['اوردر', 'طلب', 'طلبي', 'شحنه', 'وصل', 'فين', 'حاله', 'رقم الاوردر', 'تتبع', 'لسه'], not: ['عايز اطلب', 'اطلب'] },
-  { name: 'new_order', phrases: ['عايز اطلب', 'اطلب', 'اشتري', 'عايز اشتري', 'عاوز', 'عايز', 'احجز', 'اوردر جديد'] },
-  { name: 'price', phrases: ['سعر', 'بكام', 'كام', 'ثمن', 'تمن'] },
-  { name: 'stock', phrases: ['متوفر', 'موجود', 'متاح', 'فيه', 'عندكم'] },
-  { name: 'list', phrases: ['منتجات', 'عندكم ايه', 'ايه المتاح', 'الكتالوج', 'قائمه'] },
+/**
+ * Store intent registry — declared data for the shared probabilistic
+ * classifier (core/intent.ts). Weights carry the disambiguation the old
+ * phrase-count order used to hide: a bare «عايز» is weaker evidence than
+ * the phrase «عايز اطلب», «عندكم» alone is weaker than «عندكم ايه», and a
+ * confident order-status reading suppresses the generic «عايز» reading.
+ */
+const RULES: IntentSpec[] = [
+  { name: 'greet', label: 'التحية', example: 'سلام عليكم', groups: [{ cues: ['سلام عليكم', 'اهلا', 'مرحبا', 'هاي', 'صباح الخير', 'مساء الخير', 'ازيك'] }] },
+  { name: 'thanks', label: 'الشكر', example: 'شكرا', groups: [{ cues: ['شكرا', 'تسلم', 'متشكر', 'thanks'] }] },
+  { name: 'human', label: 'التحدث لموظف', example: 'عايز أكلم موظف', groups: [{ cues: ['موظف', 'اكلم موظف', 'حد بشري', 'خدمه العملاء', 'اكلم حد', { text: 'مدير', weight: 0.85 }, 'شكوي', 'شكوى'] }] },
+  { name: 'cancel', label: 'إلغاء أوردر', example: 'الغي الأوردر', groups: [{ cues: ['الغي', 'الغاء', 'كنسل', 'cancel', 'مش عايز الاوردر'] }] },
+  {
+    name: 'order_status', label: 'حالة أوردر', example: 'فين الأوردر بتاعي؟',
+    groups: [{ cues: [{ text: 'اوردر', weight: 0.85 }, { text: 'طلب', weight: 0.9 }, { text: 'طلبي', weight: 0.85 }, 'شحنه', 'وصل', 'فين', 'حاله', 'رقم الاوردر', 'تتبع', { text: 'لسه', weight: 0.85 }] }],
+    boosters: ['اتابع', 'تتبع', 'حاله'],
+    veto: ['عايز اطلب', 'اطلب'],
+    suppresses: ['new_order'],
+  },
+  { name: 'new_order', label: 'أوردر جديد', example: 'عايز أطلب', groups: [{ cues: ['عايز اطلب', 'اطلب', 'اشتري', 'عايز اشتري', 'عاوز', { text: 'عايز', weight: 0.8 }, 'احجز', 'اوردر جديد'] }] },
+  { name: 'price', label: 'الأسعار', example: 'بكام السماعة؟', groups: [{ cues: ['سعر', 'بكام', 'كام', 'ثمن', 'تمن'] }] },
+  { name: 'stock', label: 'التوفر', example: 'السماعة متوفرة؟', groups: [{ cues: ['متوفر', 'موجود', 'متاح', 'فيه', { text: 'عندكم', weight: 0.85 }] }] },
+  { name: 'list', label: 'المنتجات', example: 'عندكم ايه؟', groups: [{ cues: ['منتجات', 'عندكم ايه', 'ايه المتاح', 'الكتالوج', 'قائمه'] }] },
 ];
 
 const STATUS_AR: Record<OrderStatus, string> = {

@@ -1,10 +1,14 @@
 export interface Student { id: string; name: string; groupId: string; phone: string }
-export interface Group { id: string; name: string; capacity: number; day: number; time: string } // day: 0=Sun..6=Sat
+/** How a group is billed: a fixed monthly fee, or a fee per session. */
+export type GroupBilling = 'monthly' | 'per_session';
+export interface Group { id: string; name: string; capacity: number; day: number; time: string; billing?: GroupBilling; price?: number } // day: 0=Sun..6=Sat
 export interface Invoice { studentId: string; month: string; amount: number; paid: number; due: string }
 export interface Attendance { studentId: string; date: string; status: 'present' | 'absent' | 'late' }
 export interface Grade { studentId: string; title: string; score: number; max: number; date: string }
 export interface Homework { id: string; groupId: string; title: string; due: string }
 export interface Submission { homeworkId: string; studentId: string; status: 'submitted' | 'missing' }
+/** A one-off extra session for a group, on a specific date (created via the guided bot flow). */
+export interface ExtraSession { groupId: string; date: string; time: string }
 
 /** READ-ONLY data adapter. No write method exists on purpose (attendance writes trigger invoice settlement in the real app). */
 export interface MisterData {
@@ -15,6 +19,8 @@ export interface MisterData {
   grades(): Grade[];
   homework(): Homework[];
   submissions(): Submission[];
+  /** Extra one-off sessions, when the adapter's dataset carries them. */
+  extraSessions?(): ExtraSession[];
 }
 
 /** FAKE demo data only. Names and numbers are invented. */
@@ -39,9 +45,9 @@ const STUDENTS: Student[] = [
   { id: 's7', name: 'كريم ناصر', groupId: 'g1', phone: '0100000007' },
 ];
 const GROUPS: Group[] = [
-  { id: 'g1', name: 'تالتة ثانوي - فيزياء', capacity: 10, day: 4, time: '5:00 م' },
-  { id: 'g2', name: 'تانية ثانوي - فيزياء', capacity: 12, day: 6, time: '3:00 م' },
-  { id: 'g3', name: 'أولى ثانوي - فيزياء', capacity: 15, day: 0, time: '6:30 م' },
+  { id: 'g1', name: 'تالتة ثانوي - فيزياء', capacity: 10, day: 4, time: '5:00 م', billing: 'monthly', price: 400 },
+  { id: 'g2', name: 'تانية ثانوي - فيزياء', capacity: 12, day: 6, time: '3:00 م', billing: 'monthly', price: 350 },
+  { id: 'g3', name: 'أولى ثانوي - فيزياء', capacity: 15, day: 0, time: '6:30 م', billing: 'monthly', price: 300 },
 ];
 const INVOICES: Invoice[] = [
   { studentId: 's1', month: '2026-12', amount: 400, paid: 400, due: '2026-12-01' },
