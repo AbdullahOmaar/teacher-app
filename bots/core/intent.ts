@@ -1,4 +1,4 @@
-import { normalize, tokens, phraseMatches, richTokenSimilarity } from './normalize.ts';
+import { normalize, tokens, phraseMatches, richTokenSimilarity, stemArabicToken } from './normalize.ts';
 
 /**
  * Probabilistic intent classification for the bots — the smarter brain,
@@ -157,10 +157,21 @@ function cueMatchScore(norm: string, toks: string[], cueText: string): number {
     for (let k = 0; k < words.length; k++) if (toks[i + k] !== words[k]) continue outer;
     return 1;
   }
+  // Candidate tokens include adjacent JOINED pairs: a word typed with a
+  // stray space inside it («مت أخر»، «النه ارده») still matches its cue
+  // through the joined form — the split-token counterpart of the merged-
+  // token rule in richTokenSimilarity. A joined pair counts ONLY at a
+  // high similarity (≥ 0.8): a genuinely split word rejoins to a near-
+  // exact match, while a phantom pair («يا»+«مستر» containing the
+  // bigrams of «امس») stays well below the bar.
   let sum = 0;
   for (const w of words) {
     let best = 0;
     for (const t of toks) best = Math.max(best, richTokenSimilarity(t, w));
+    for (let i = 0; i + 1 < toks.length; i++) {
+      const sim = richTokenSimilarity(toks[i] + toks[i + 1], w);
+      if (sim >= 0.8) best = Math.max(best, sim);
+    }
     sum += best;
   }
   return sum / words.length;
@@ -187,6 +198,24 @@ function groupScore(group: PreparedGroup, norm: string, toks: string[]): number 
   return best;
 }
 
+/**
+ * The token index a group's best score rests on, when that best comes
+ * from a single-word cue; -1 when it comes from a multi-word cue (or
+ * nothing matched). Used by the token-reuse rule in scoreIntent.
+ */
+function groupBestToken(group: PreparedGroup, toks: string[], groupScoreValue: number): number {
+  let best = 0;
+  let at = -1;
+  for (const c of group.cues) {
+    if (c.text.includes(' ')) continue;
+    for (let i = 0; i < toks.length; i++) {
+      const s = c.weight * richTokenSimilarity(toks[i], c.text);
+      if (s > best) { best = s; at = i; }
+    }
+  }
+  return at >= 0 && Math.abs(best - groupScoreValue) < 1e-9 ? at : -1;
+}
+
 interface IntentScore {
   /** Confidence when fully qualified, else null. */
   confidence: number | null;
@@ -199,8 +228,22 @@ function scoreIntent(spec: PreparedSpec, norm: string, toks: string[]): IntentSc
   let missed = 0;
   let strongestMatched = 0;
   let conceptMatched = spec.groups.length === 0;
+  // Token-reuse rule: one word cannot be the sole evidence for two
+  // different concept groups of the same intent. A typo'd «الجول» is
+  // simultaneously close to «جدول» (schedule concept) and «اليوم» (day
+  // context) — counting it twice manufactures a qualification out of a
+  // single noisy token, so the second group resting on the same token
+  // is discounted. Distinct tokens are never discounted.
+  const usedTokens = new Set<number>();
   const consider = (g: PreparedGroup, isConcept: boolean) => {
-    const s = groupScore(g, norm, toks);
+    let s = groupScore(g, norm, toks);
+    if (toks.length >= 2) {
+      const bt = groupBestToken(g, toks, s);
+      if (bt >= 0) {
+        if (usedTokens.has(bt)) s *= 0.7;
+        else usedTokens.add(bt);
+      }
+    }
     if (s < INTENT_GROUP_FLOOR) missed++;
     else {
       parts.push({ score: s, weight: g.weight });
@@ -257,6 +300,20 @@ function clauseTokenSets(toks: string[]): string[][] {
 // The classifier
 // ---------------------------------------------------------------------------
 
+/** Options for one classification pass. */
+export interface ClassifyOptions {
+  /**
+   * Entity-aware lifts, by intent name: an intent whose entities are
+   * actually present in the caller's data (a named student who exists, a
+   * named group) gets its confidence multiplied by (1 + boost), capped
+   * at 1. Evidence from the world, not from the wording — it can break a
+   * tie toward the reading the session can actually answer, and it never
+   * qualifies an intent on its own (an unqualified intent stays
+   * unqualified: boosts apply to computed confidences only).
+   */
+  boosts?: Record<string, number>;
+}
+
 export class IntentClassifier {
   private specs: PreparedSpec[];
 
@@ -265,20 +322,27 @@ export class IntentClassifier {
   }
 
   /** Qualified intents with confidences for one text (one clause or whole), suppression applied, best first. */
-  private scoreAll(norm: string, toks: string[]): { ranked: ScoredIntent[]; nearMisses: ScoredIntent[] } {
+  private scoreAll(norm: string, toks: string[], boosts?: Record<string, number>): { ranked: ScoredIntent[]; nearMisses: ScoredIntent[] } {
     const scored: ScoredIntent[] = [];
     const nearMisses: ScoredIntent[] = [];
     for (const spec of this.specs) {
       if (spec.veto.some((v) => vetoHit(toks, v))) continue;
       const s = scoreIntent(spec, norm, toks);
-      if (s.confidence !== null) scored.push({ name: spec.name, score: s.confidence });
-      else if (s.nearMiss > 0) nearMisses.push({ name: spec.name, score: s.nearMiss });
+      if (s.confidence !== null) {
+        const lift = boosts?.[spec.name] ?? 0;
+        scored.push({ name: spec.name, score: lift !== 0 ? Math.min(1, Math.max(0, s.confidence * (1 + lift))) : s.confidence });
+      } else if (s.nearMiss > 0) nearMisses.push({ name: spec.name, score: s.nearMiss });
     }
     const ranked = scored
       .filter(
         (s) =>
+          // A reading may silence a declared-weaker reading only when it
+          // is at least as strong itself (a 0.05 tolerance band covers
+          // one typo'd cue word) — a 0.79 absence reading must not
+          // suppress a 1.0 repeated-absence reading it happens to share
+          // vocabulary with.
           !scored.some((other) => {
-            if (other.name === s.name || other.score < INTENT_ROUTE_CONFIDENCE) return false;
+            if (other.name === s.name || other.score < INTENT_ROUTE_CONFIDENCE || other.score + 0.05 < s.score) return false;
             const spec = this.specs.find((r) => r.name === other.name);
             return (spec?.suppresses ?? []).includes(s.name);
           }),
@@ -287,7 +351,7 @@ export class IntentClassifier {
     return { ranked, nearMisses };
   }
 
-  classify(text: string): Classification {
+  classify(text: string, opts?: ClassifyOptions): Classification {
     const norm = normalize(text);
     const toks = tokens(text);
     if (!toks.length) return { kind: 'none', ranked: [], parts: [] };
@@ -296,7 +360,7 @@ export class IntentClassifier {
     const best = new Map<string, number>();
     const near = new Map<string, number>();
     const absorb = (n: string, t: string[]) => {
-      const { ranked, nearMisses } = this.scoreAll(n, t);
+      const { ranked, nearMisses } = this.scoreAll(n, t, opts?.boosts);
       for (const r of ranked) best.set(r.name, Math.max(best.get(r.name) ?? 0, r.score));
       for (const r of nearMisses) near.set(r.name, Math.max(near.get(r.name) ?? 0, r.score));
     };
@@ -314,7 +378,7 @@ export class IntentClassifier {
     const parts: ScoredIntent[] = [];
     for (const clause of clauses) {
       if (clause.length === toks.length) continue;
-      const { ranked: clauseRanked } = this.scoreAll(clause.join(' '), clause);
+      const { ranked: clauseRanked } = this.scoreAll(clause.join(' '), clause, opts?.boosts);
       const top = clauseRanked[0];
       if (top && top.score >= INTENT_ROUTE_CONFIDENCE && !parts.some((p) => p.name === top.name)) {
         parts.push(top);
@@ -335,11 +399,14 @@ export class IntentClassifier {
       return { kind: 'clarify', candidates: tied.slice(0, 3), ranked, parts };
     }
     // Near-miss rule: a rival that matched every group but one context
-    // group, at a strength within the tie margin, makes the reading
-    // genuinely ambiguous — unless the winner is near-certain.
+    // group makes the reading genuinely ambiguous only when its concept
+    // evidence is STRONGER than the winner's full confidence — a rival
+    // that merely ties the winner (the same typo'd word feeding both
+    // readings) does not outweigh a complete qualification, and a
+    // near-certain winner is never challenged.
     if (winner.score < NEAR_CERTAIN) {
       const rival = [...near.entries()]
-        .filter(([name, s]) => name !== winner.name && s >= winner.score - tieMargin)
+        .filter(([name, s]) => name !== winner.name && s > winner.score)
         .sort((a, b) => b[1] - a[1])[0];
       if (rival) {
         const candidates = [winner, { name: rival[0], score: rival[1] }].sort((a, b) => b.score - a.score);
@@ -348,6 +415,40 @@ export class IntentClassifier {
     }
     return { kind: 'route', name: winner.name, score: winner.score, ranked, parts };
   }
+}
+
+/**
+ * A text's learning signature: its stemmed content tokens, sorted and
+ * joined. Two phrasings of the same question share a signature even when
+ * their word order or inflection differs — this is the key under which a
+ * session remembers "when I ask like THIS, I mean THAT intent" after the
+ * user corrects a clarification once.
+ */
+export function textSignature(text: string): string {
+  const stems = tokens(text).map(stemArabicToken).filter((t) => t.length >= 2);
+  return [...new Set(stems)].sort().join('|');
+}
+
+/**
+ * Fuzzy signature similarity in [0, 1]: for each stem of the smaller
+ * signature, its best rich similarity against the other signature's
+ * stems, averaged. A re-typed correction («مين اتأخر؟» after «مين
+ * اتاخر؟») still matches its learned entry.
+ */
+export function signatureSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const as = a.split('|');
+  const bs = b.split('|');
+  const [small, big] = as.length <= bs.length ? [as, bs] : [bs, as];
+  if (!small.length) return 0;
+  let sum = 0;
+  for (const s of small) {
+    let best = 0;
+    for (const t of big) best = Math.max(best, richTokenSimilarity(s, t));
+    sum += best;
+  }
+  return sum / small.length;
 }
 
 /**

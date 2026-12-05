@@ -77,7 +77,7 @@ export class TelegramMisterBot {
   private sessions = new SessionStore<TgSession>();
 
   constructor(deps: TelegramBotDeps) {
-    this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true });
+    this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true, channel: 'telegram' });
     this.audience = new AudienceGuide({ data: deps.data, today: deps.today });
     this.identity = new RoleIdentity({ persons: deps.persons, teachers: deps.directory });
   }

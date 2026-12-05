@@ -58,7 +58,7 @@ export class WhatsAppMisterBot {
   private sessions = new SessionStore<WaSession>();
 
   constructor(deps: WhatsAppBotDeps) {
-    this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true });
+    this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true, channel: 'whatsapp' });
     this.audience = new AudienceGuide({ data: deps.data, today: deps.today });
     this.identity = new RoleIdentity({ persons: deps.persons, teachers: deps.directory });
   }

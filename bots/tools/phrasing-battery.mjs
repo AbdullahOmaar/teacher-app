@@ -12,6 +12,8 @@
 // ============================================================================
 import { MisterBot } from '../mister/bot.ts';
 import { DemoMisterData, DEMO_TODAY } from '../mister/data.ts';
+import { MisterGuide } from '../mister/guide.ts';
+import { WritableDemoMisterData } from '../mister/writes.ts';
 import { StoreBot } from '../store/bot.ts';
 import { DemoStoreData } from '../store/data.ts';
 import { AudienceGuide } from '../mister/audience.ts';
@@ -121,6 +123,22 @@ const MISTER_CASES = [
   // --- واجبات بنطاق أسبوعي (جولة ٢) ---
   ['واجبات الأسبوع ده', 'homework_summary'],
   ['واجبات الأسبوع الجاي ايه؟', 'homework_summary'],
+  // --- جولة ٣: تواريخ نسبية تُحل لنطاقات ---
+  ['مين غاب امبارح؟', 'absent_today'],
+  ['مين غاب يوم السبت؟', 'absent_today'],
+  ['مين اتأخر امبارح؟', 'late_today'],
+  ['حصص بكره ايه؟', 'schedule_today'],
+  ['حصص يوم السبت', 'schedule_today'],
+  ['واجبات يوم السبت', 'homework_summary'],
+  ['حصلت كام امبارح؟', 'collection_summary'],
+  ['تحصيل الاسبوع اللي فات كام؟', 'collection_summary'],
+  // --- جولة ٣: حضور ونفي واستثناء ---
+  ['مين حضر النهارده؟', 'present_today'],
+  ['مين حاضر النهارده؟', 'present_today'],
+  ['مش الغايبين — الحاضرين', 'present_today'],
+  ['مين مش غايب النهارده؟', 'present_today'],
+  ['مين متأخر في الدفع إلا أحمد سمير؟', 'late_payers'],
+  ['لا قصدي مين غاب النهارده', 'absent_today'],
   // --- سقوط مصمم ---
   ['الطقس النهارده عامل ايه؟', 'fallback'],
   ['عايز ألعب كورة', 'fallback'],
@@ -205,6 +223,46 @@ for (const [text, expect] of STUDENT_CASES) {
 for (const [text, expect] of GUARDIAN_CASES) {
   const session = { childId: 's5' };
   run('ولي أمر', text, expect, audience.handleGuardianText(session, ['s5', 's6'], text).intent);
+}
+
+// --- جولة ٣: تعلّم التصحيحات — سيناريوهات «صحّح → اسأل تاني» عبر الدليل ---
+// كل خطوة: { text } رسالة، أو { tap } زر، ومتوقع نية الرد. الجلسة جديدة
+// لكل سيناريو. التعلم داخل الجلسة (learned) وبين الجلسات عبر إشارات
+// الجلسة المحفوظة للهوية (picks) — السيناريو ج يزرع picks كأنها محفوظة
+// من محادثات سابقة لنفس الهوية الموثقة.
+const GUIDE_CASES = [
+  {
+    name: 'تعلّم: متأخر حضور',
+    steps: [
+      { text: 'مين اتأخر؟', expect: 'clarify' },
+      { tap: 'clar:late_today', expect: 'late_today' },
+      { text: 'مين اتأخر؟', expect: 'late_today' },
+    ],
+  },
+  {
+    name: 'تعلّم: متأخر دفع',
+    steps: [
+      { text: 'مين اتأخر؟', expect: 'clarify' },
+      { tap: 'clar:late_payers', expect: 'late_payers' },
+      { text: 'مين اتأخر؟', expect: 'late_payers' },
+    ],
+  },
+  {
+    name: 'إشارات محفوظة بين الجلسات',
+    seed: { picks: { late_payers: 3 } },
+    steps: [
+      { text: 'مين اتأخر؟', expect: 'late_payers' },
+    ],
+  },
+];
+
+for (const gc of GUIDE_CASES) {
+  const guide = new MisterGuide({ data: new WritableDemoMisterData(), today: DEMO_TODAY });
+  const session = { ...(gc.seed ?? {}) };
+  for (const step of gc.steps) {
+    const r = step.tap ? guide.handleCallback(session, step.tap) : guide.handleText(session, step.text);
+    run('تعلّم', `${gc.name}: ${step.tap ?? step.text}`, step.expect, r.intent);
+  }
 }
 
 console.log(`بطارية صياغات البوتات: ${pass}/${total} = ${((pass / total) * 100).toFixed(1)}%`);

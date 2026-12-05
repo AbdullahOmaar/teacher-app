@@ -1,5 +1,6 @@
-import { IntentClassifier, countThreshold, type IntentSpec } from '../core/intent.ts';
+import { IntentClassifier, countThreshold, textSignature, signatureSimilarity, type IntentSpec } from '../core/intent.ts';
 import { normalize, tokens, tokenMatches, richTokenSimilarity } from '../core/normalize.ts';
+import { resolveDayScope } from '../core/dates.ts';
 import type { MisterData, Student, Group } from './data.ts';
 import {
   collectionText, homeworkRangeText, compareGroupsText,
@@ -52,15 +53,29 @@ export const MISTER_INTENT_REGISTRY: IntentSpec[] = [
     name: 'absent_today', label: 'غياب النهارده', example: 'مين غاب النهارده؟',
     groups: [
       { cues: ['غاب', 'غايب', { text: 'غياب', weight: 0.9 }, 'محضرش', 'مجاش', { text: 'ماجاش', weight: 0.95 }, { text: 'مبيجيش', weight: 0.9 }, { text: 'غايبين', weight: 0.9 }] },
-      { cues: ['النهارده', 'اليوم'] },
+      // The day group accepts any resolvable day reference (النهارده،
+      // امبارح، يوم + اسم يوم) — core/dates.ts resolves which day the
+      // answer is about; the intent is "absence on a named day".
+      { cues: ['النهارده', 'اليوم', { text: 'امبارح', weight: 0.95 }, 'امس', { text: 'يوم', weight: 0.8 }] },
     ],
     suppresses: ['repeated_absence', 'student_attendance'],
+  },
+  {
+    // The positive counterpart of absent_today: «مين حضر النهارده؟» and
+    // every negated-absence phrasing land here. Two groups (presence
+    // concept AND a day) so a bare «حضور طالب» stays student_attendance.
+    name: 'present_today', label: 'حاضرين النهارده', example: 'مين حضر النهارده؟',
+    groups: [
+      { cues: ['حاضرين', 'الحاضرين', 'حضروا', { text: 'حضر', weight: 0.9 }, { text: 'حاضر', weight: 0.9 }] },
+      { cues: ['النهارده', 'اليوم', { text: 'امبارح', weight: 0.95 }, 'امس', { text: 'يوم', weight: 0.8 }] },
+    ],
+    suppresses: ['student_attendance'],
   },
   {
     name: 'late_today', label: 'المتأخرين عن حصة النهارده', example: 'مين اتأخر عن حصة النهارده؟',
     groups: [
       { cues: ['متاخر', { text: 'اتاخر', weight: 0.95 }, { text: 'تاخر', weight: 0.9 }, 'وصل متاخر'] },
-      { cues: ['النهارده', 'اليوم', 'حصه', { text: 'الحصه', weight: 0.9 }] },
+      { cues: ['النهارده', 'اليوم', 'حصه', { text: 'الحصه', weight: 0.9 }, { text: 'امبارح', weight: 0.95 }, 'امس', { text: 'يوم', weight: 0.8 }] },
     ],
     suppresses: ['schedule_today'],
   },
@@ -101,7 +116,9 @@ export const MISTER_INTENT_REGISTRY: IntentSpec[] = [
     name: 'schedule_today', label: 'حصص النهارده', example: 'حصص النهارده',
     groups: [
       { cues: ['حصص', 'جدول', { text: 'عندي ايه', weight: 0.9 }, { text: 'حصه', weight: 0.9 }] },
-      { cues: ['النهارده', 'اليوم'] },
+      // Any resolvable day (النهارده، بكره، يوم + اسم يوم) — the answer
+      // builder resolves the date and lists that day's sessions.
+      { cues: ['النهارده', 'اليوم', { text: 'بكره', weight: 0.95 }, 'غدا', { text: 'يوم', weight: 0.8 }] },
     ],
     suppresses: ['schedule'],
   },
@@ -150,7 +167,7 @@ const CONTEXT_LINKS: Record<string, string[]> = {
 
 /** Read intents that may be combined into one compound answer. */
 const COMPOUNDABLE = new Set([
-  'late_payers', 'student_balance', 'absent_today', 'late_today', 'repeated_absence',
+  'late_payers', 'student_balance', 'absent_today', 'present_today', 'late_today', 'repeated_absence',
   'student_attendance', 'homework_summary', 'collection_summary', 'daily_summary',
   'alerts', 'schedule_today', 'schedule', 'count', 'capacity',
 ]);
@@ -158,7 +175,23 @@ const COMPOUNDABLE = new Set([
 export interface MisterContext {
   /** Intent of the previous routed exchange in this session, if any. */
   lastIntent?: string;
+  /**
+   * Learned corrections of THIS session (text signature → intent), from
+   * clarifications the user resolved once. A similar re-ask routes
+   * directly — the session remembers its own corrections.
+   */
+  learned?: Record<string, string>;
+  /**
+   * Intent pick counts accumulated for the verified identity (clarify
+   * taps + capability taps). When a clarification's candidates include
+   * an intent the user keeps picking (≥ 2 and strictly the most), the
+   * tie resolves silently instead of asking a third time.
+   */
+  picks?: Record<string, number>;
 }
+
+/** Absence concept words — for negation-scope detection. */
+const ABSENCE_CONCEPTS = ['غاب', 'غايب', 'غياب', 'مجاش', 'محضرش'];
 
 export interface MisterReply {
   text: string;
@@ -239,6 +272,8 @@ export class MisterBot {
   private collectionRange(text: string): CollectionRange | undefined {
     const n = normalize(text);
     if (/الشهر اللي فات|الشهر الماضي/.test(n)) return 'last_month';
+    if (/الاسبوع اللي فات/.test(n)) return 'last_week';
+    if (/امبارح|امس/.test(n)) return 'yesterday';
     if (/الاسبوع/.test(n)) return 'week';
     if (/النهارده|اليوم/.test(n)) return 'today';
     return undefined;
@@ -261,23 +296,109 @@ export class MisterBot {
     return this.data.students().find((s) => s.id === sid)?.name ?? '؟';
   }
   private extraToday() {
-    return (this.data.extraSessions?.() ?? []).filter((x) => x.date === this.today);
+    return this.extraOn(this.today);
+  }
+  private extraOn(date: string) {
+    return (this.data.extraSessions?.() ?? []).filter((x) => x.date === date);
   }
 
   reply(text: string, ctx: MisterContext = {}): MisterReply {
-    const WRITE_VERBS = ['سجل', 'غير', 'عدل', 'امسح', 'احذف', 'ضيف', 'اضف', 'حول', 'الغي'];
-    const first = tokens(text)[0];
-    if (first && WRITE_VERBS.some((v) => tokenMatches(first, v))) return this.answer('write_request', text, undefined);
+    // ---- scope pre-processing: correction, exception, negation ----
+    // Work on the normalized text; every downstream consumer normalizes
+    // again, so this is lossless for them and makes scope markers exact.
+    let work = normalize(text);
 
-    const c = this.classifier.classify(text);
-    const found = this.findStudent(text);
+    // Correction: «لا قصدي …» / «قصدي …» — only the correction counts.
+    {
+      const toks = work.split(' ').filter(Boolean);
+      const qi = toks.indexOf('قصدي');
+      if (qi >= 0 && qi + 1 < toks.length) work = toks.slice(qi + 1).join(' ');
+    }
+
+    // Exception: «… إلا/غير/ماعدا <طالب>» — the named student is
+    // EXCLUDED from list answers, and must not become the question's
+    // subject (without this strip, «مين متأخر إلا أحمد؟» answered with
+    // أحمد's own balance). Applies only when the tail resolves to one
+    // real student of this session's data.
+    let excludedId: string | undefined;
+    {
+      const m = /(?:^|\s)(الا|غير|ماعدا|عدا)\s+(.+)$/.exec(work);
+      if (m) {
+        const tail = this.findStudent(m[2]);
+        if (tail && !('ambiguous' in tail)) {
+          excludedId = tail.id;
+          work = work.slice(0, m.index).trim();
+        }
+      }
+    }
+
+    // Negation contrast: «مش الغايبين — الحاضرين» — the negated segment
+    // is dropped and the remainder is the question. When the negated
+    // segment was the absence concept and the remainder does not route
+    // anywhere itself, the reading is present_today by construction.
+    let negatedAbsence = false;
+    {
+      const toks = work.split(' ').filter(Boolean);
+      const ni = toks.indexOf('مش');
+      if (ni >= 0) {
+        const sep = toks.findIndex((t, i) => i > ni && (t === '—' || t === '–' || t === '-' || t === 'بس' || t === 'لكن'));
+        if (sep > ni && sep + 1 < toks.length) {
+          negatedAbsence = toks.slice(ni + 1, sep).some((t) => ABSENCE_CONCEPTS.some((c) => richTokenSimilarity(t, c) >= 0.8));
+          work = toks.slice(sep + 1).join(' ');
+        }
+      }
+    }
+
+    // Bare negation flip: «مين مش غايب النهارده؟» asks who was PRESENT.
+    {
+      const toks = tokens(work);
+      if (
+        toks.includes('مش') &&
+        toks.some((t) => ABSENCE_CONCEPTS.some((c) => richTokenSimilarity(t, c) >= 0.8)) &&
+        resolveDayScope(work, this.today, 'past')
+      ) {
+        return this.answer('present_today', work, undefined, excludedId);
+      }
+    }
+
+    const WRITE_VERBS = ['سجل', 'غير', 'عدل', 'امسح', 'احذف', 'ضيف', 'اضف', 'حول', 'الغي'];
+    const first = tokens(work)[0];
+    if (first && WRITE_VERBS.some((v) => tokenMatches(first, v))) return this.answer('write_request', work, undefined, excludedId);
+
+    // ---- entity-aware scoring: entities that EXIST in this data ----
+    const found = this.findStudent(work);
+    const namedGroups = this.findGroups(work);
+    const boosts: Record<string, number> = {};
+    if (found && !('ambiguous' in found)) {
+      boosts.student_balance = 0.18;
+      boosts.student_attendance = 0.12;
+      boosts.homework_summary = 0.06;
+      boosts.repeated_absence = 0.06;
+    }
+    if (!found) {
+      // The mirror image: student_balance and student_attendance are
+      // dead readings without a named student (their handlers can only
+      // answer about one), so the generic words that feed them («دفع»،
+      // «حضور») must not tie against the list readings they collide
+      // with — «مين متأخر في الدفع؟» is a list question, not a balance.
+      boosts.student_balance = -0.2;
+      boosts.student_attendance = -0.15;
+    }
+    if (namedGroups.length >= 2) boosts.compare_groups = 0.15;
+    if (namedGroups.length >= 1 || this.findGroup(work)) {
+      boosts.schedule = 0.1;
+      boosts.count = 0.1;
+      boosts.homework_summary = (boosts.homework_summary ?? 0) + 0.08;
+    }
+
+    const c = this.classifier.classify(work, { boosts });
 
     // Comparison disambiguation: a compare verb + two named groups IS a
     // comparison, even when the topic it mentions (homework…) ties or
     // out-scores it — per-clause score merging can resurrect the topic
     // reading that compare_groups declares suppressed.
-    if (this.hasCompareCue(text) && this.findGroups(text).length >= 2 && !(c.kind === 'route' && c.name === 'compare_groups'))
-      return this.answer('compare_groups', text, undefined);
+    if (this.hasCompareCue(work) && namedGroups.length >= 2 && !(c.kind === 'route' && c.name === 'compare_groups'))
+      return this.answer('compare_groups', work, undefined, excludedId);
 
     if (found && 'ambiguous' in found)
       return { intent: 'ambiguous', text: 'في أكتر من طالب بالاسم ده: ' + found.ambiguous.map((s) => s.name).join('، ') + '. اكتب الاسم كامل.' };
@@ -285,25 +406,50 @@ export class MisterBot {
     // A named student disambiguates the money readings by itself.
     if (found && c.kind !== 'route') {
       if (c.kind === 'clarify' && c.candidates.every((x) => x.name === 'student_balance' || x.name === 'late_payers'))
-        return this.answer('student_balance', text, found);
+        return this.answer('student_balance', work, found, excludedId);
     }
 
     // Compound beats clarify: two confident clause winners are two clear
     // questions, even when their whole-text scores tie.
     const parts = c.kind === 'none' ? [] : c.parts.filter((p) => COMPOUNDABLE.has(p.name));
     if (parts.length >= 2 && !found) {
-      const texts = parts.map((p) => this.answer(p.name, text, undefined).text);
+      const texts = parts.map((p) => this.answer(p.name, work, undefined, excludedId).text);
       return { intent: `compound:${parts.map((p) => p.name).join('+')}`, text: texts.join('\n\n') };
     }
 
+    // Learned correction: this session already clarified a similar text
+    // once and the user picked an intent — route straight to it, unless
+    // the classifier is now near-certain about a DIFFERENT reading.
+    if (ctx.learned) {
+      const sig = textSignature(work);
+      let hit: string | undefined;
+      let hitSim = 0;
+      for (const [s, intent] of Object.entries(ctx.learned)) {
+        const sim = signatureSimilarity(sig, s);
+        if (sim >= 0.8 && sim > hitSim) { hit = intent; hitSim = sim; }
+      }
+      if (hit && !(c.kind === 'route' && c.score >= 0.9 && c.name !== hit))
+        return this.answer(hit, work, found && !('ambiguous' in found) ? found : undefined, excludedId);
+    }
+
     if (c.kind === 'clarify') {
+      // Identity picks: an intent this user keeps choosing (≥ 2 picks,
+      // strictly the most among the candidates) resolves the tie.
+      if (ctx.picks) {
+        const scored = c.candidates
+          .map((x) => ({ name: x.name, picks: ctx.picks?.[x.name] ?? 0 }))
+          .filter((x) => x.picks >= 2)
+          .sort((a, b) => b.picks - a.picks);
+        if (scored.length && (scored.length === 1 || scored[0].picks > scored[1].picks))
+          return this.answer(scored[0].name, work, found, excludedId);
+      }
       // Context resolution: a candidate linked to the previous intent wins.
       const linked = ctx.lastIntent ? (CONTEXT_LINKS[ctx.lastIntent] ?? []) : [];
       const resolved = c.candidates.find((x) => linked.includes(x.name));
-      if (resolved) return this.answer(resolved.name, text, found);
+      if (resolved) return this.answer(resolved.name, work, found, excludedId);
       // A named student + an attendance candidate is an attendance question.
       if (found && c.candidates.some((x) => x.name === 'student_attendance'))
-        return this.answer('student_attendance', text, found);
+        return this.answer('student_attendance', work, found, excludedId);
       return {
         intent: 'clarify',
         text: 'قصدك إيه بالظبط؟ اختار من الأزرار:',
@@ -312,24 +458,29 @@ export class MisterBot {
     }
 
     if (c.kind === 'route') {
+      // (A contrast-negated absence whose remainder routed somewhere is
+      // respected as-is; one that routed nowhere lands on present_today
+      // below, after the route branch.)
       // Contextual count: «وكام عددهم؟» right after the late payers list
       // counts the late payers, not the whole roster.
-      if (c.name === 'count' && ctx.lastIntent === 'late_payers' && !this.findGroup(text)) {
+      if (c.name === 'count' && ctx.lastIntent === 'late_payers' && !this.findGroup(work)) {
         const ids = new Set(this.lateInvoices().map((i) => i.studentId));
         return { intent: 'count', text: `عدد المتأخرين في الدفع: ${ids.size} طالب.` };
       }
       // A named student turns a late-payers reading into his own balance.
-      if (found && c.name === 'late_payers') return this.answer('student_balance', text, found);
-      return this.answer(c.name, text, found);
+      if (found && c.name === 'late_payers') return this.answer('student_balance', work, found, excludedId);
+      return this.answer(c.name, work, found, excludedId);
     }
 
+    if (negatedAbsence) return this.answer('present_today', work, undefined, excludedId);
+
     // No route: a named student with no other reading is an attendance ask.
-    if (found) return this.answer('student_attendance', text, found);
-    return this.answer('fallback', text, undefined);
+    if (found) return this.answer('student_attendance', work, found, excludedId);
+    return this.answer('fallback', work, undefined, excludedId);
   }
 
   /** Single-intent answer dispatch — the handler half of the registry. */
-  private answer(intent: string, text: string, found: Student | undefined): MisterReply {
+  private answer(intent: string, text: string, found: Student | undefined, excludedId?: string): MisterReply {
     const r = (i: string, t: string): MisterReply => ({ intent: i, text: t });
 
     if (intent === 'write_request')
@@ -338,21 +489,32 @@ export class MisterBot {
     if (intent === 'thanks') return r('thanks', 'العفو!');
 
     if (intent === 'late_payers') {
-      const due = this.lateInvoices();
-      if (!due.length) return r('late_payers', 'مفيش حد متأخر في الدفع دلوقتي.');
+      const due = this.lateInvoices().filter((i) => i.studentId !== excludedId);
+      if (!due.length) return r('late_payers', excludedId ? 'مفيش حد متأخر في الدفع غيره.' : 'مفيش حد متأخر في الدفع دلوقتي.');
       const lines = due.map((i) => `• ${this.nameOf(i.studentId)}: باقي ${i.amount - i.paid} ج`).join('\n');
       const total = due.reduce((a, i) => a + i.amount - i.paid, 0);
       return r('late_payers', `المتأخرين في الدفع (${due.length}):\n${lines}\nالإجمالي: ${total} ج.`);
     }
-    if (intent === 'absent_today') {
-      const abs = this.data.attendance().filter((a) => a.date === this.today && a.status === 'absent');
-      if (!abs.length) return r(intent, 'مفيش غياب مسجل النهارده.');
-      return r(intent, 'غايبين النهارده: ' + abs.map((a) => this.nameOf(a.studentId)).join('، ') + '.');
-    }
-    if (intent === 'late_today') {
-      const late = this.data.attendance().filter((a) => a.date === this.today && a.status === 'late');
-      if (!late.length) return r(intent, 'مفيش حد اتأخر عن حصة النهارده.');
-      return r(intent, 'المتأخرين عن حصة النهارده: ' + late.map((a) => this.nameOf(a.studentId)).join('، ') + '.');
+    if (intent === 'absent_today' || intent === 'late_today' || intent === 'present_today') {
+      // Day-scoped attendance: the named day (امبارح، يوم السبت…) is
+      // resolved and the answer is about THAT day, never silently today.
+      const scope = resolveDayScope(text, this.today, 'past');
+      const date = scope?.date ?? this.today;
+      const label = scope && scope.date !== this.today ? scope.label : 'النهارده';
+      const rows = this.data.attendance().filter((a) => a.date === date && a.studentId !== excludedId);
+      if (intent === 'absent_today') {
+        const abs = rows.filter((a) => a.status === 'absent');
+        if (!abs.length) return r(intent, `مفيش غياب مسجل ${label}.`);
+        return r(intent, `غايبين ${label}: ` + abs.map((a) => this.nameOf(a.studentId)).join('، ') + '.');
+      }
+      if (intent === 'late_today') {
+        const late = rows.filter((a) => a.status === 'late');
+        if (!late.length) return r(intent, date === this.today ? 'مفيش حد اتأخر عن حصة النهارده.' : `مفيش حد اتأخر ${label}.`);
+        return r(intent, `المتأخرين عن حصة ${label}: ` + late.map((a) => this.nameOf(a.studentId)).join('، ') + '.');
+      }
+      const present = rows.filter((a) => a.status !== 'absent');
+      if (!present.length) return r(intent, `مفيش حضور مسجل ${label}.`);
+      return r(intent, `حاضرين ${label}: ` + present.map((a) => this.nameOf(a.studentId)).join('، ') + '.');
     }
     if (intent === 'repeated_absence') {
       if (found) {
@@ -362,7 +524,7 @@ export class MisterBot {
       }
       const threshold = countThreshold(text) ?? 2;
       const counts = new Map<string, number>();
-      for (const a of this.data.attendance()) if (a.status === 'absent') counts.set(a.studentId, (counts.get(a.studentId) ?? 0) + 1);
+      for (const a of this.data.attendance()) if (a.status === 'absent' && a.studentId !== excludedId) counts.set(a.studentId, (counts.get(a.studentId) ?? 0) + 1);
       const rows = [...counts.entries()].filter(([, n]) => n >= threshold).sort((a, b) => b[1] - a[1]);
       if (!rows.length) return r(intent, `مفيش طالب غاب ${threshold} مرات أو أكتر في السجل.`);
       return r(intent, `الغياب المتكرر (غاب ${threshold} مرات أو أكتر):\n` + rows.map(([sid, n]) => `• ${this.nameOf(sid)}: غاب ${n} مرات`).join('\n'));
@@ -383,6 +545,19 @@ export class MisterBot {
       }
       const hwRange = this.homeworkRange(text);
       if (hwRange && !this.findGroup(text)) return r(intent, homeworkRangeText(this.data, this.today, hwRange, (sid) => this.nameOf(sid)));
+      // A named day («واجبات يوم السبت»، «واجبات بكره»): homework due
+      // exactly on the resolved date.
+      const dayScope = resolveDayScope(text, this.today, 'future');
+      if (dayScope && dayScope.date !== this.today && !this.findGroup(text)) {
+        const rows = this.data.homework().filter((h) => h.due === dayScope.date);
+        if (!rows.length) return r(intent, `مفيش واجبات تسليمها ${dayScope.label}.`);
+        const lines = rows.map((h) => {
+          const missing = this.data.submissions().filter((s) => s.homeworkId === h.id && s.status === 'missing').map((s) => this.nameOf(s.studentId));
+          const gname = this.data.groups().find((x) => x.id === h.groupId)?.name ?? '';
+          return `• ${h.title} (${gname}): ${missing.length ? 'لسه مسلمش: ' + missing.join('، ') : 'الكل سلّم ✅'}`;
+        });
+        return r(intent, `واجبات تسليمها ${dayScope.label}:\n` + lines.join('\n'));
+      }
       const g = this.findGroup(text);
       const hws = this.data.homework().filter((h) => !g || h.groupId === g.id);
       if (!hws.length) return r(intent, 'مفيش واجبات مسجلة.');
@@ -424,10 +599,16 @@ export class MisterBot {
     }
 
     if (intent === 'schedule_today') {
-      const gs = this.data.groups().filter((g) => g.day === this.dayOfWeek());
-      const extra = this.extraToday().map((x) => `${this.data.groups().find((g) => g.id === x.groupId)?.name ?? 'حصة إضافية'} ${x.time} (إضافية)`);
+      // Day-scoped schedule: «حصص بكره» / «حصص يوم السبت» list the
+      // resolved day's groups (weekly recurrence) + its extra sessions.
+      const scope = resolveDayScope(text, this.today, 'future');
+      const date = scope?.date ?? this.today;
+      const dow = new Date(date + 'T12:00:00Z').getUTCDay();
+      const label = scope && scope.date !== this.today ? scope.label : 'النهارده';
+      const gs = this.data.groups().filter((g) => g.day === dow);
+      const extra = this.extraOn(date).map((x) => `${this.data.groups().find((g) => g.id === x.groupId)?.name ?? 'حصة إضافية'} ${x.time} (إضافية)`);
       const all = [...gs.map((g) => `${g.name} ${g.time}`), ...extra];
-      return r(intent, all.length ? 'حصص النهارده: ' + all.join('، ') + '.' : 'مفيش حصص النهارده.');
+      return r(intent, all.length ? `حصص ${label}: ` + all.join('، ') + '.' : `مفيش حصص ${label}.`);
     }
     if (intent === 'schedule') {
       const g = this.findGroup(text);
@@ -443,7 +624,7 @@ export class MisterBot {
       return r(intent, this.data.groups().map((x) => `• ${x.name}: فاضل ${x.capacity - this.data.students().filter((s) => s.groupId === x.id).length} مكان`).join('\n'));
     }
     // A named student with no stronger reading is an attendance question.
-    if (found) return this.answer('student_attendance', text, found);
+    if (found) return this.answer('student_attendance', text, found, excludedId);
     return r('fallback', 'مفهمتش. جرّب: «مين متأخر في الدفع؟»، «مين بيغيب كتير؟»، «ملخص اليوم»، «حضور أحمد سمير»، «جدول النهارده».');
   }
 
