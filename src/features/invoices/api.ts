@@ -51,6 +51,7 @@ export {
   calendarSessionsInMonth,
   baseChargeFor,
   discountInputError,
+  parseDiscountInput,
   generateInvoices,
   type IssueOptions,
   type IssueResult,

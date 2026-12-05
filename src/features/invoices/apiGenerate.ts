@@ -4,6 +4,7 @@
 // 2026-11-27، نمط COD-2)
 // ===========================================================================
 
+import { normalizeArabicNumberText } from '../../lib/digits'
 import { db } from '../../lib/supabase'
 import { t } from '../../i18n'
 import { friendlyDbError } from '../../lib/supabaseErrors'
@@ -100,6 +101,19 @@ export function baseChargeFor(input: BaseChargeInput): BaseCharge {
  * 300 صار 300 بصمت فخرجت الفاتورة صفراً «ومسددة» بلا أي دفعة.
  * المساواة للأساس مسموحة (إعفاء كامل = إجمالي صفر، لا سالب).
  */
+/**
+ * قراءة حقل الخصم من النموذج (MR-D110): الفراغ = بلا خصم (0 مشروع)،
+ * والأرقام العربية تُطبَّع، وأي نص غير رقمي خطأ صريح — parseFloat
+ * الخام كان يحوّله NaN ثم 0 فيبتلع الخصم بصمت وتخرج الفاتورة كاملة.
+ */
+export function parseDiscountInput(raw: string): { value: number } | { error: string } {
+  const text = normalizeArabicNumberText(raw).trim()
+  if (text === '') return { value: 0 }
+  const value = Number(text)
+  if (!Number.isFinite(value)) return { error: t('invoices.apiErrorDiscountInvalid') }
+  return { value }
+}
+
 export function discountInputError(discount: number, baseAmount?: number): string | null {
   if (discount < 0) return t('invoices.apiErrorDiscountNegative')
   if (baseAmount !== undefined && discount > baseAmount) {

@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -43,7 +44,7 @@ export function StudentGradesTab({
   if (scoresQ.isError) {
     return (
       <ErrorState
-        message={scoresQ.error instanceof Error ? scoresQ.error.message : t('common.unknownError')}
+        message={displayErrorMessage(scoresQ.error, t('common.unknownError'))}
         onRetry={() => void invalidatePrefixes(qc, [GRADES])}
       />
     )

@@ -150,7 +150,7 @@ function RegisterTeacherCard() {
   return (
     <Card className="space-y-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h2 className="type-section mb-0">{t('platformAdmin.registerTeacher')}</h2>
+        <h2 className="type-section mb-0">{t('platformAdmin.registerTeacherTitle')}</h2>
         {!open && (
           <Button
             size="sm"

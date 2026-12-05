@@ -18,7 +18,7 @@ import { YouTubeEmbed } from './YouTubeEmbed'
  * + إجمالي المدة من التسميات القابلة للفهم فقط (lessons.ts).
  */
 
-function ArticleBody({ body }: { body: string }) {
+export function ArticleBody({ body }: { body: string }) {
   return (
     <>
       {body

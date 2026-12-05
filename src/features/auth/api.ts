@@ -67,10 +67,29 @@ export function translateAuthError(message: string): string {
     return t('auth.authApiSecurityWait') // حد تكرار البريد (60 ثانية)
   if (m.includes('weak password') || m.includes('password is too weak'))
     return t('auth.authApiWeakPassword')
+  // كلمة جديدة مطابقة للحالية (MR-D84 — بلاغ مالك حي 2026-12-03):
+  // ‏updateUser يرفضها GoTrue بـ 422 ‏error_code=same_password
+  // («New password should be different from the old password» —
+  // مُتحقق حياً على مشروع الديمو بجلسة الحساب التجريبي نفسه)؛
+  // بلا هذا الربط سقط الرفض في العام «حصل خطأ غير متوقع» فبدا
+  // الحفظ مكسوراً وهو رفض مفهوم له رسالته المصممة.
+  if (m.includes('should be different from the old password'))
+    return t('auth.authApiSamePassword')
+  // فئات أحرف مطلوبة من إعداد المشروع (تحقق GoTrue عند تعيين أي
+  // كلمة): رسالته «Password should contain at least one character
+  // of each: …» — من عائلة الضعف نفسها فتأخذ رسالتها المصممة.
+  if (m.includes('password should contain')) return t('auth.authApiWeakPassword')
   if (m.includes('invalid email') || m.includes('unable to validate email'))
     return t('auth.authApiInvalidEmail')
   if (m.includes('rate limit') || m.includes('too many requests'))
     return t('auth.authApiRateLimited')
+  // جلسة استعادة غائبة/منتهية عند الحفظ (MR-D84): ‏updateUser بلا
+  // جلسة حية يرفضه العميل بـ «Auth session missing!» وجلسة محذوفة
+  // خادمياً بـ «Session not found» — على مسار إعادة التعيين معناهما
+  // واحد: جلسة الاسترداد لم تعد صالحة، فيأخذان رسالة الرابط المصممة
+  // الجاهزة بدل السقوط في العام.
+  if (m.includes('auth session missing') || m.includes('session not found'))
+    return t('auth.resetLinkInvalid')
   if (m.includes('network') || m.includes('fetch'))
     return t('auth.authApiNetworkError')
   // احتياطي آمن (قاعدة المالك 2026-11-26 ~18:06 + 3A-903): خطأ غير

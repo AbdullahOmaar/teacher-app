@@ -138,8 +138,13 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
     else if (problem === 'time') errs.slots = t('groups.formSlotTimeRequired')
     else if (problem === 'duration') errs.slots = t('groups.formDurationInvalid')
     else if (problem === 'durationMax') errs.slots = t('groups.formDurationTooLong')
+    // MR-D90: السعر الفاضي كان بيتحوّل 0 بصمت وبيتحفظ — بقى خطأ حقل
+    // «السعر مطلوب». الصفر الصريح المكتوب قصداً (مجموعة مجانية) لسه
+    // مقبولاً لأنه قرار ظاهر من المدرس مش قيمة متحوّلة في الخفاء.
+    if (price.trim() === '') errs.price = t('groups.formPriceRequired')
     const priceNum = price.trim() === '' ? 0 : Number(price)
-    if (!Number.isFinite(priceNum) || priceNum < 0) errs.price = t('groups.formPriceInvalid')
+    if (price.trim() !== '' && (!Number.isFinite(priceNum) || priceNum < 0))
+      errs.price = t('groups.formPriceInvalid')
     const linkList = links
       .split('\n')
       .map((l) => l.trim())

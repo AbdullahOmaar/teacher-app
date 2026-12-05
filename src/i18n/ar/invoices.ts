@@ -199,6 +199,7 @@ export const invoices = {
   apiErrorPaymentExceedsBalance: 'مبلغ الدفعة أكبر من المتبقي على الفاتورة (المتبقي {balance} ج)',
   apiErrorDiscountExceedsTotal: 'الخصم أكبر من إجمالي الفاتورة',
   apiErrorDiscountNegative: 'قيمة الخصم لا يمكن أن تكون سالبة',
+  apiErrorDiscountInvalid: 'قيمة الخصم غير صالحة — اكتب رقمًا فقط',
   apiReceiptLabel: 'إيصال {receiptNo}',
   apiErrorAdjustmentReason: 'سبب التسوية إلزامي',
   apiAdjustmentDesc: 'تسوية حصة {date}',
