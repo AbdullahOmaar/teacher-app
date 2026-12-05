@@ -5,6 +5,7 @@ import {
   buildReceiptMessage,
   calendarSessionsInMonth,
   discountInputError,
+  parseDiscountInput,
   DEFAULT_WA_TEMPLATE,
   filterInvoiceList,
   INVOICE_MONTH_ALL,
@@ -105,6 +106,26 @@ describe('discountInputError — حارس خصم الإصدار (MR-D43)', () =>
     expect(discountInputError(100, 300)).toBeNull()
     expect(discountInputError(0, 300)).toBeNull()
     expect(discountInputError(100)).toBeNull()
+  })
+})
+
+describe('parseDiscountInput — قراءة حقل الخصم (MR-D110)', () => {
+  it('الفراغ = بلا خصم، والرقم الصالح يمر بقيمته', () => {
+    expect(parseDiscountInput('')).toEqual({ value: 0 })
+    expect(parseDiscountInput('   ')).toEqual({ value: 0 })
+    expect(parseDiscountInput('50')).toEqual({ value: 50 })
+    expect(parseDiscountInput('-5')).toEqual({ value: -5 })
+  })
+  it('الأرقام العربية تُطبَّع وتُقرأ', () => {
+    expect(parseDiscountInput('٥٠')).toEqual({ value: 50 })
+  })
+  it('نص غير رقمي خطأ صريح — لا يتحول لصفر بصمت', () => {
+    expect(parseDiscountInput('abc')).toEqual({
+      error: 'قيمة الخصم غير صالحة — اكتب رقمًا فقط',
+    })
+    expect(parseDiscountInput('50ج')).toEqual({
+      error: 'قيمة الخصم غير صالحة — اكتب رقمًا فقط',
+    })
   })
 })
 

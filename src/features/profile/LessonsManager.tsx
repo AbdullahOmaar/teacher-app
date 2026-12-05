@@ -1,5 +1,15 @@
 import { useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  EllipsisVertical,
+  Eye,
+  EyeOff,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { DangerConfirmSheet } from '../../components/ui/DangerConfirmSheet'
@@ -20,7 +30,10 @@ import {
   validateLessonInput,
   type LessonInput,
 } from './api'
+import { ContentMedia } from './ContentMedia'
+import { ArticleBody } from './CourseSheet'
 import { LESSON_KIND_LABELS } from './lessons'
+import { YouTubeEmbed } from './YouTubeEmbed'
 import {
   useCreateLesson,
   useDeleteLesson,
@@ -36,9 +49,21 @@ import { ProfileComingSoon } from './ManageShell'
  * فيديو يوتيوب / PDF برابط أو رفع ملف / مقال بنص)، وترتيب
  * أعلى/أسفل بتبديل sort_order، وحذف بتأكيد خطر (تنضيف ملف الـPDF
  * المرفوع بيحصل جوه deleteLesson). غياب 0113 = «قريباً» المصممة.
+ *
+ * كارت الدرس (ملاحظة مالك حية 2026-12-03 18:15 — «ايه التلوث البصري
+ * دا ثم فين الدرس اصلا»): الإجراءات الخمسة ما عادتش أزرارًا نصية
+ * مصفوفة تحت الكارت — أيقونة إجراءات واحدة أعلى الكارت تفتح قائمة
+ * بنفس الإجراءات والشروط والتأكيدات (نفس قاعدة بند 4 لكروت
+ * المحتوى)، والضغط على جسم الكارت نفسه بيفتح معاينة لمحتوى الدرس
+ * الفعلي بنفس مكوّنات عرض الزائر (YouTubeEmbed / ContentMedia /
+ * ArticleBody) — لا مشغّل تاني.
  */
 
 const ALL_KINDS: ProfileLessonKind[] = ['video', 'pdf', 'article']
+
+/** صف إجراء في قائمة إجراءات الكارت (ورقة سفلية بنمط التطبيق) */
+const MENU_ROW_CLASS =
+  'flex w-full items-center gap-3 rounded-xl border-0 bg-transparent px-3 py-3 text-start text-[15px] font-semibold cursor-pointer hover:bg-soft disabled:opacity-50 disabled:cursor-not-allowed'
 
 function inputFromRow(
   row: TeacherProfileLessonRow,
@@ -82,11 +107,16 @@ export function LessonsManager({
   const [published, setPublished] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<TeacherProfileLessonRow | null>(null)
+  const [menuLesson, setMenuLesson] = useState<TeacherProfileLessonRow | null>(null)
+  const [preview, setPreview] = useState<TeacherProfileLessonRow | null>(null)
   const [uploadingPdf, setUploadingPdf] = useState(false)
   const [uploadedName, setUploadedName] = useState<string | null>(null)
   const pdfInputRef = useRef<HTMLInputElement | null>(null)
 
   const lessons = (lessonsQ.data ?? []).filter((l) => l.course_id === parent.id)
+  const menuIndex = menuLesson
+    ? lessons.findIndex((l) => l.id === menuLesson.id)
+    : -1
   const kindOptions =
     parent.kind === 'playlist' ? (['video'] as ProfileLessonKind[]) : ALL_KINDS
 
@@ -228,60 +258,40 @@ export function LessonsManager({
               </p>
             </Card>
           ) : (
-            lessons.map((lesson, i) => (
+            lessons.map((lesson) => (
               <Card key={lesson.id} className="mb-2">
-                <div className="flex items-start justify-between gap-2 mb-1">
-                  <div className="type-section">{lesson.title}</div>
-                  <span className="flex gap-1.5 shrink-0">
-                    <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
-                      {LESSON_KIND_LABELS[lesson.lesson_kind]}
-                    </span>
-                    <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
-                      {lesson.is_published
-                        ? t('profile.publishedChip')
-                        : t('profile.draftChip')}
-                    </span>
-                  </span>
-                </div>
-                {lesson.duration_label ? (
-                  <p className="text-muted type-secondary mb-3" dir="ltr">
-                    {lesson.duration_label}
-                  </p>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="soft" size="sm" onClick={() => openEdit(lesson)}>
-                    <Pencil size={15} />
-                    {t('profile.editAction')}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => togglePublish(lesson)}>
-                    {lesson.is_published
-                      ? t('profile.unpublishAction')
-                      : t('profile.publishAction')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={i === 0}
-                    onClick={() => move(i, -1)}
-                    aria-label={t('profile.moveUp')}
+                <div className="flex items-start gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPreview(lesson)}
+                    aria-label={`${t('profile.lessonPreview')}: ${lesson.title}`}
+                    className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-start"
                   >
-                    <ArrowUp size={15} />
-                    {t('profile.moveUp')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={i === lessons.length - 1}
-                    onClick={() => move(i, 1)}
-                    aria-label={t('profile.moveDown')}
+                    <div className="type-section">{lesson.title}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
+                        {LESSON_KIND_LABELS[lesson.lesson_kind]}
+                      </span>
+                      <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
+                        {lesson.is_published
+                          ? t('profile.publishedChip')
+                          : t('profile.draftChip')}
+                      </span>
+                      {lesson.duration_label ? (
+                        <span className="text-muted type-secondary" dir="ltr">
+                          {lesson.duration_label}
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMenuLesson(lesson)}
+                    aria-label={t('profile.lessonActions')}
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted hover:bg-soft"
                   >
-                    <ArrowDown size={15} />
-                    {t('profile.moveDown')}
-                  </Button>
-                  <Button variant="danger" size="sm" onClick={() => setDeleting(lesson)}>
-                    <Trash2 size={15} />
-                    {t('profile.deleteAction')}
-                  </Button>
+                    <EllipsisVertical size={20} />
+                  </button>
                 </div>
               </Card>
             ))
@@ -388,6 +398,95 @@ export function LessonsManager({
         <Button full onClick={save} disabled={create.isPending || update.isPending || uploadingPdf}>
           {t('profile.saveAction')}
         </Button>
+      </Sheet>
+
+      <Sheet
+        open={menuLesson !== null}
+        title={menuLesson?.title}
+        onClose={() => setMenuLesson(null)}
+      >
+        {menuLesson ? (
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              className={MENU_ROW_CLASS}
+              onClick={() => {
+                const l = menuLesson
+                setMenuLesson(null)
+                openEdit(l)
+              }}
+            >
+              <Pencil size={18} />
+              {t('profile.editAction')}
+            </button>
+            <button
+              type="button"
+              className={MENU_ROW_CLASS}
+              onClick={() => {
+                const l = menuLesson
+                setMenuLesson(null)
+                togglePublish(l)
+              }}
+            >
+              {menuLesson.is_published ? <EyeOff size={18} /> : <Eye size={18} />}
+              {menuLesson.is_published
+                ? t('profile.unpublishAction')
+                : t('profile.publishAction')}
+            </button>
+            <button
+              type="button"
+              className={MENU_ROW_CLASS}
+              disabled={menuIndex <= 0}
+              onClick={() => {
+                setMenuLesson(null)
+                move(menuIndex, -1)
+              }}
+            >
+              <ArrowUp size={18} />
+              {t('profile.moveUp')}
+            </button>
+            <button
+              type="button"
+              className={MENU_ROW_CLASS}
+              disabled={menuIndex < 0 || menuIndex >= lessons.length - 1}
+              onClick={() => {
+                setMenuLesson(null)
+                move(menuIndex, 1)
+              }}
+            >
+              <ArrowDown size={18} />
+              {t('profile.moveDown')}
+            </button>
+            <button
+              type="button"
+              className={`${MENU_ROW_CLASS} text-bad-text`}
+              onClick={() => {
+                const l = menuLesson
+                setMenuLesson(null)
+                setDeleting(l)
+              }}
+            >
+              <Trash2 size={18} />
+              {t('profile.deleteAction')}
+            </button>
+          </div>
+        ) : null}
+      </Sheet>
+
+      <Sheet
+        open={preview !== null}
+        title={preview?.title}
+        onClose={() => setPreview(null)}
+      >
+        {preview ? (
+          preview.lesson_kind === 'video' && preview.external_url ? (
+            <YouTubeEmbed url={preview.external_url} title={preview.title} />
+          ) : preview.lesson_kind === 'article' && preview.body ? (
+            <ArticleBody body={preview.body} />
+          ) : preview.external_url ? (
+            <ContentMedia url={preview.external_url} title={preview.title} />
+          ) : null
+        ) : null}
       </Sheet>
 
       <DangerConfirmSheet

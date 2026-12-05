@@ -1,13 +1,15 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DeleteAccountEntry } from './DeleteAccountEntry'
+import { AdvancedSettingsLink, DeleteAccountEntry } from './DeleteAccountEntry'
 
 // ============================================================================
-// نقطة دخول «حذف الحساب» في أسفل الصفحة الشخصية (أمر مالك 2026-11-30):
-// كانت صفاً مكشوفاً في فهرس الإعدادات فنُقل الدخول فقط إلى آخر صفحة
-// إدارة الهوية — بنفس شروط ظهور الصفّ القديم حرفياً (مساحة مالك +
-// بريد غير تجريبي). تدفق الحذف نفسه (الصفحة/التأكيدات/النداءات) لم يُمسّ.
+// سلسلة دخول «حذف الحساب» (أمر مالك 2026-11-30 + تعميق 2026-12-04):
+// كانت صفاً مكشوفاً في فهرس الإعدادات فنُقلت لآخر الصفحة الشخصية، ثم
+// طلب المالك تعميق الإخفاء: من الصفحة الشخصية صفّ هادئ «إعدادات
+// متقدمة» بس، ومدخل الحذف جوّه شاشتها في «منطقة الخطر». شروط الظهور
+// في كل خطوة هي نفس الشروط حرفياً (مساحة مالك + بريد غير تجريبي).
+// تدفق الحذف نفسه (الصفحة/التأكيدات/النداءات) لم يُمسّ.
 // ============================================================================
 
 const state = vi.hoisted(() => ({
@@ -64,5 +66,35 @@ describe('DeleteAccountEntry — دخول حذف الحساب من أسفل ال
     const { container } = renderEntry()
 
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('AdvancedSettingsLink — باب «إعدادات متقدمة» من الصفحة الشخصية', () => {
+  function renderLink() {
+    return render(
+      <MemoryRouter>
+        <AdvancedSettingsLink />
+      </MemoryRouter>,
+    )
+  }
+
+  it('يظهر للمالك كصفّ هادئ للشاشة الفرعية — وبلا أي ذكر لحذف الحساب', () => {
+    renderLink()
+
+    const link = screen.getByRole('link', { name: /إعدادات متقدمة/ })
+    expect(link).toHaveAttribute('href', '/settings/advanced')
+    expect(screen.queryByText('حذف الحساب')).toBeNull()
+  })
+
+  it('يختفي في مساحة المساعد وللحساب التجريبي بنفس شروط المدخل', () => {
+    state.isOwnerWorkspace = false
+    const first = renderLink()
+    expect(first.container).toBeEmptyDOMElement()
+    first.unmount()
+
+    state.isOwnerWorkspace = true
+    state.email = 'demo@teacher-app.com'
+    const second = renderLink()
+    expect(second.container).toBeEmptyDOMElement()
   })
 })

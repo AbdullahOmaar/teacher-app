@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -122,6 +123,7 @@ function HomeworkStudentSection({
   valueOf,
   done,
   cancelled,
+  markingLocked,
   onToggleStudent,
 }: {
   title: string
@@ -129,6 +131,7 @@ function HomeworkStudentSection({
   valueOf: (studentId: string) => AttendanceValue
   done: boolean
   cancelled: boolean
+  markingLocked?: boolean
   onToggleStudent: (studentId: string) => void
 }) {
   if (list.length === 0) return null
@@ -163,7 +166,7 @@ function HomeworkStudentSection({
                 </span>
               }
               trailing={
-                <HwToggle done={done} disabled={cancelled} onToggle={() => onToggleStudent(st.id)} />
+                <HwToggle done={done} disabled={cancelled || markingLocked === true} onToggle={() => onToggleStudent(st.id)} />
               }
             />
           )
@@ -345,7 +348,7 @@ export function HomeworkPage() {
   if (groupsQ.error)
     return (
       <ErrorState
-        message={groupsQ.error instanceof Error ? groupsQ.error.message : t('common.unknownError')}
+        message={displayErrorMessage(groupsQ.error, t('common.unknownError'))}
         onRetry={() => void invalidatePrefixes(qc, [SG])}
       />
     )
@@ -361,6 +364,10 @@ export function HomeworkPage() {
     )
 
   const cancelled = selected?.status === 'cancelled'
+  // MR-D92: حصة قادمة (تاريخها بعد النهاردة) لسه ما حصلتش — تعليم
+  // «سلّم» عليها كان بيتحفظ عادي. القفل هنا: الأزرار معطّلة + ملحوظة
+  // مصممة في كارت الحصة + حارس في المعالج نفسه.
+  const futureLocked = selected != null && selected.session_date > today
   const rowsReady = Boolean(selected && attQ.data)
   const valueOf = (studentId: string): AttendanceValue =>
     (overrideState && selected && overrideState.sessionId === selected.id
@@ -383,7 +390,7 @@ export function HomeworkPage() {
   const othersList = roster.filter((s) => !isAttended(valueOf(s.id).status))
 
   const changeHomework = (studentId: string, done: boolean) => {
-    if (!selected || cancelled || !teacherId) return
+    if (!selected || cancelled || futureLocked || !teacherId) return
     const next = { ...valueOf(studentId), homework_done: done }
     setOverrideState((prev) => {
       const values =
@@ -398,8 +405,9 @@ export function HomeworkPage() {
     enqueueStored({ teacherId, sessionId: selected.id, studentId, value: next })
   }
 
-  // صف حصة واحد في المنتقي — نفس الشكل والملخص في قسمي الماضي والقادمة،
-  // والتبديل/التسليم من قسم التفاصيل أسفله يعمل لأي حصة مختارة منهما
+  // صف حصة واحد في المنتقي — نفس الشكل والملخص في قسمي الماضي والقادمة؛
+  // التبديل/التسليم من قسم التفاصيل يعمل للحصص اللي حصلت، والقادمة
+  // مقفولة التعليم لحد يومها (MR-D92)
   const sessionRow = (s: (typeof sessions)[number], i: number) => {
     const active = selected?.id === s.id
     const sum = marksQ.data ? (summaries.get(s.id) ?? null) : null
@@ -633,6 +641,11 @@ export function HomeworkPage() {
               {/* شارة حالة الحفظ أُزيلت (3A-384 — ملاحظة المالك ٢-و
                   تُقاس على كل الشاشات: لا كلام عن الحفظ/المزامنة) */}
             </div>
+            {futureLocked && (
+              <p className="text-[13.5px] bg-warn/10 text-warn-text rounded-xl px-3 py-2 mt-3 mb-0 font-semibold">
+                {t('homework.futureLockNote')}
+              </p>
+            )}
             {detailSummary &&
               (!rowsReady ? (
                 <>
@@ -763,6 +776,7 @@ export function HomeworkPage() {
                 valueOf={valueOf}
                 done
                 cancelled={cancelled}
+                markingLocked={futureLocked}
                 onToggleStudent={(id) => changeHomework(id, false)}
               />
 
@@ -772,6 +786,7 @@ export function HomeworkPage() {
                 valueOf={valueOf}
                 done={false}
                 cancelled={cancelled}
+                markingLocked={futureLocked}
                 onToggleStudent={(id) => changeHomework(id, true)}
               />
 
@@ -814,7 +829,7 @@ export function HomeworkPage() {
                           trailing={
                             <HwToggle
                               done={v.homework_done}
-                              disabled={cancelled}
+                              disabled={cancelled || futureLocked}
                               onToggle={() => changeHomework(st.id, !v.homework_done)}
                             />
                           }

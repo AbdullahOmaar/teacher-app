@@ -137,3 +137,53 @@ describe('PortalLoginForm — مُنتقي السنتر عند تعدد المط
     expect(screen.queryByText('أنت مسجل في أكتر من سنتر')).toBeNull()
   })
 })
+
+describe('PortalLoginForm — الحقول الفاضية (MR-D93)', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  // الإرسال هنا بحدث submit على النموذج نفسه: نقر زر الإرسال في jsdom
+  // بيتحجب بتحقق الحقول الإلزامية قبل ما يوصل لمعالج onSubmit (النموذج
+  // الحقيقي noValidate فالمتصفح بيوصّل الحدث للمعالج مباشرة).
+  function submitForm(container: HTMLElement) {
+    const form = container.querySelector('form')
+    if (!form) throw new Error('form missing')
+    fireEvent.submit(form)
+  }
+
+  it('إرسال فاضٍ: رسالة «لازم تدخل» المصممة ولا طلب يُبعت', async () => {
+    const utils = render(
+      <PortalLoginForm
+        role="student"
+        usernameLabel="كود الطالب"
+        usernamePlaceholder="اكتب الكود"
+        onLoggedIn={vi.fn()}
+      />,
+    )
+    submitForm(utils.container)
+    expect(await screen.findByText('لازم تدخل اسم الدخول وكلمة السر الأول.')).toBeTruthy()
+    expect(mocks.portalLoginStart).not.toHaveBeenCalled()
+  })
+
+  it('اسم فاضٍ وكلمة سر مكتوبة: نفس الرفض المحلي', async () => {
+    const utils = render(
+      <PortalLoginForm
+        role="student"
+        usernameLabel="كود الطالب"
+        usernamePlaceholder="اكتب الكود"
+        onLoggedIn={vi.fn()}
+      />,
+    )
+    const passwordInput = utils.container.querySelector('input[type="password"]')
+    if (!passwordInput) throw new Error('password input missing')
+    fireEvent.change(passwordInput, { target: { value: 'secret123' } })
+    submitForm(utils.container)
+    expect(await screen.findByText('لازم تدخل اسم الدخول وكلمة السر الأول.')).toBeTruthy()
+    expect(mocks.portalLoginStart).not.toHaveBeenCalled()
+  })
+})
