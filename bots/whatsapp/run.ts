@@ -3,6 +3,7 @@ import { WhatsAppAdapter, parseWebhook } from './adapter.ts';
 import { WhatsAppMisterBot } from './bot.ts';
 import { WritableDemoMisterData } from '../mister/writes.ts';
 import { DEMO_TODAY } from '../mister/data.ts';
+import { buildLearningStore, type LearningStore } from '../mister/learning-store.ts';
 import { DemoTeacherDirectory } from './identity.ts';
 import { DemoPersonDirectory } from '../mister/roles.ts';
 
@@ -16,7 +17,7 @@ import { DemoPersonDirectory } from '../mister/roles.ts';
  * Meta app, tokens in the vault). Without WHATSAPP_PHONE_NUMBER_ID and
  * WHATSAPP_TOKEN this refuses to start.
  */
-export function buildWhatsAppBot() {
+export function buildWhatsAppBot(learningStore?: LearningStore) {
   const data = new WritableDemoMisterData();
   return new WhatsAppMisterBot({
     data,
@@ -24,6 +25,7 @@ export function buildWhatsAppBot() {
     today: process.env.MISTER_TODAY ?? DEMO_TODAY,
     directory: new DemoTeacherDirectory(),
     persons: new DemoPersonDirectory(),
+    learningStore,
   });
 }
 
@@ -68,6 +70,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const adapter = new WhatsAppAdapter({ phoneNumberId: e.WHATSAPP_PHONE_NUMBER_ID, accessToken: e.WHATSAPP_TOKEN });
   const port = Number(e.PORT ?? 3103);
-  buildServer(adapter, buildWhatsAppBot(), e.WHATSAPP_VERIFY_TOKEN)
+  // Durable per-teacher learning (MISTER_LEARNING_SUPABASE_*); unset
+  // env = no store = session-scoped learning, exactly as before.
+  const learningStore = await buildLearningStore(e);
+  buildServer(adapter, buildWhatsAppBot(learningStore), e.WHATSAPP_VERIFY_TOKEN)
     .listen(port, '127.0.0.1', () => console.log(`whatsapp mister bot (demo data) on http://127.0.0.1:${port}/webhook`));
 }
