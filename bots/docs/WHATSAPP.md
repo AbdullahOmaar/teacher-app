@@ -10,7 +10,7 @@
 > fallback for teacher-only resolution. See **docs/ROLES.md** for the role
 > map, per-role capabilities and the guardian isolation rule.
 
-## What is built (demo data only)
+## What is built (demo dataset; real-capable identity directory)
 
 - **Adapter** (`whatsapp/adapter.ts`): Meta WhatsApp Cloud API shapes —
   webhook parsing (text / button reply / list reply / template button
@@ -21,7 +21,9 @@
   identity. Egyptian formats normalize to canonical digits (`0100…`,
   `+20…`, `0020…`, Arabic-Indic digits all accepted). The directory
   interface (`TeacherDirectory`) has one fake demo teacher
-  (`01001234567` — invented). 
+  (`01001234567` — invented). The runner no longer hard-wires that demo
+  directory: it injects the layered real-capable sources described in
+  step 5 below (same sources as the Telegram channel).
 - **Bot** (`whatsapp/bot.ts`): per-sender session. On first contact the
   sender's own number is matched silently; if it does not match, the
   teacher is asked to dictate the registered number. **Until a match the
@@ -35,7 +37,9 @@
   construction; the shared demo dataset is never mutated (test-proven).
 - **Runner** (`whatsapp/run.ts`): webhook server with the Meta verification
   handshake; refuses to start without `WHATSAPP_PHONE_NUMBER_ID`,
-  `WHATSAPP_TOKEN`, `WHATSAPP_VERIFY_TOKEN`.
+  `WHATSAPP_TOKEN`, `WHATSAPP_VERIFY_TOKEN`. Identity directories come
+  from `buildLayeredDirectories` (`mister/directory-source.ts`) — the
+  exact wiring the Telegram runner uses.
 
 ## What is NOT done — owner steps before anything goes live
 
@@ -50,11 +54,24 @@
 4. **Webhook hosting**: a public HTTPS endpoint for `whatsapp/run.ts`
    (or the same logic inside the bot-gateway Edge Function) + Meta webhook
    subscription.
-5. **Real data wiring**: replace `DemoTeacherDirectory` with the app's
-   teacher table (phone column) and the dataset with scoped per-teacher
-   access (a teacher only ever sees/writes his own students and groups);
-   write flows must land as audited app-level operations, and attendance
-   writes stay out of chat entirely (they trigger invoice settlement).
+5. **Real data wiring** — the directory half is **DONE**: `whatsapp/run.ts`
+   now injects the same layered directories as Telegram
+   (`mister/directory-source.ts`, `buildLayeredDirectories`), selected by
+   the same env switch — host-side link file (`MISTER_LINK_FILE`) and/or
+   the app's own tables over Supabase (`MISTER_DIRECTORY_SUPABASE_URL` +
+   `_ANON_KEY` / `_TOKEN` / `_ALLOWED_HOSTS`) — layered over the demo
+   directory, so with nothing configured the demo behavior is byte-for-byte
+   the old one. The Supabase person layer (`SupabasePersonDirectory`)
+   resolves every role from the app's records: `teachers.phone` → teacher,
+   `students.phone` → student, `students.guardian_phone` → the guardian's
+   own children only (the ROLES.md isolation rule starts here). Phones are
+   the app's own columns (migration 0001) — no invented mapping table.
+   Enabling it on a host still waits on the read-token gate in
+   docs/MISTER_DEMO_CONNECTION.md. **Still open before live**: the dataset
+   must become scoped per-teacher access (a teacher only ever sees/writes
+   his own students and groups); write flows must land as audited
+   app-level operations, and attendance writes stay out of chat entirely
+   (they trigger invoice settlement).
 6. **Template messages** for any proactive/outbound message (Meta
    approval) — this build is reactive only (24h service window replies).
 
