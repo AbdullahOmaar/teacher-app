@@ -13,8 +13,24 @@ student or guardian (multi-role persons pick by tap; see docs/ROLES.md) —
 and for the teacher role reads AND writes (add student / add group,
 behind a confirmation tap) unlock — see INTERACTIVE.md. A number typed
 as text never verifies on Telegram.
-Demo data + demo directory in this form; the chat allow-list
+Demo data in this form; the chat allow-list
 (`MISTER_ALLOWED_CHAT_IDS`) becomes optional defense-in-depth.
+
+**Directory sources** (`mister/directory-source.ts`): the identity
+directories are layered, first hit wins, demo directory last. A number
+registered in the app can resolve instead of the demo entries:
+`MISTER_LINK_FILE` points at a host-side link JSON (generated from the
+app's records; lives only on the service host, never in the repo), and
+`MISTER_DIRECTORY_SUPABASE_URL` + `MISTER_DIRECTORY_SUPABASE_ANON_KEY` +
+`MISTER_DIRECTORY_SUPABASE_TOKEN` + `MISTER_DIRECTORY_ALLOWED_HOSTS`
+enable the app teachers-table layer (read-only; enabling waits on the
+read-token gate in MISTER_DEMO_CONNECTION.md).
+
+**Lockout recovery**: three failed verification attempts lock the
+session, and the lock message points at /start — /start is routed to the
+bot (adapter `onStart` → `handleStart`), which clears attempts/lock for
+an unverified session and begins a fresh round; a verified session keeps
+its binding and lands on its role home.
 
 **Legacy mode** (no env flag): allow-list read-only build — Mister answers
 only chat ids on the allow-list (refuses to start without one) and never

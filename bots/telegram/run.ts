@@ -5,8 +5,9 @@ import { DemoStoreData } from '../store/data.ts';
 import { MisterGuide, type GuideSession } from '../mister/guide.ts';
 import { DemoMisterData, DEMO_TODAY, type MisterData } from '../mister/data.ts';
 import { WritableDemoMisterData, type MisterWrites } from '../mister/writes.ts';
-import { DemoTeacherDirectory, type TeacherDirectory } from '../whatsapp/identity.ts';
-import { DemoPersonDirectory, type PersonDirectory } from '../mister/roles.ts';
+import type { TeacherDirectory } from '../whatsapp/identity.ts';
+import type { PersonDirectory } from '../mister/roles.ts';
+import { buildLayeredDirectories } from '../mister/directory-source.ts';
 import { ImportedMisterData } from '../mister/import.ts';
 
 /** Tokens come from env only: TELEGRAM_STORE_TOKEN, TELEGRAM_MISTER_TOKEN. Start whichever is set. */
@@ -48,6 +49,10 @@ export function buildMister(token: string, allowedChatIds: number[], data: Miste
       handler: (chatId, text) => bot.handleText(chatId, text),
       onCallback: (chatId, data) => bot.handleCallback(chatId, data),
       onContact: (chatId, fromId, contact) => bot.handleContact(chatId, fromId, contact),
+      // /start resets the identity gate's attempts/lock (bot.handleStart);
+      // without this hook the adapter's static startText left a locked
+      // session locked forever.
+      onStart: (chatId) => bot.handleStart(chatId),
     });
   }
   if (!allowedChatIds.length) throw new Error('Mister bot requires MISTER_ALLOWED_CHAT_IDS (teacher chat ids)');
@@ -79,8 +84,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // Parity mode (demo data only in this form): phone identity via
       // contact share + full read/write guide, like WhatsApp. The allow-list
       // becomes optional defense-in-depth; the identity gate is the control.
+      // Directories are layered (mister/directory-source.ts): host-side link
+      // file (MISTER_LINK_FILE) and/or the app teachers table
+      // (MISTER_DIRECTORY_SUPABASE_*) over the demo directory, so a number
+      // registered in the app resolves instead of «مش مسجل عندنا».
       const data = new WritableDemoMisterData();
-      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: new DemoTeacherDirectory(), persons: new DemoPersonDirectory() }));
+      const dirs = await buildLayeredDirectories(e);
+      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: dirs.teachers, persons: dirs.persons }));
     } else {
       const data = e.MISTER_CSV_DIR ? ImportedMisterData.fromCsvDir(e.MISTER_CSV_DIR) : e.MISTER_JSON ? ImportedMisterData.fromJsonFile(e.MISTER_JSON) : new DemoMisterData();
       const today = e.MISTER_CSV_DIR || e.MISTER_JSON ? (e.MISTER_TODAY ?? new Date().toISOString().slice(0, 10)) : DEMO_TODAY;

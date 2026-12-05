@@ -29,7 +29,9 @@ import type { TgContact } from './adapter.ts';
  *   number), so dictation does not verify here — the user is sent back to
  *   the share button. (On WhatsApp dictation works because it is only a
  *   fallback next to the platform-verified sender number.)
- * - Three failed attempts lock verification for the session.
+ * - Three failed attempts lock verification for the session; /start
+ *   begins a fresh verification round (handleStart) without evicting an
+ *   already-verified session.
  *
  * After verification a single-role person lands on their role's menu; a
  * multi-role person first picks a role by tap. The teacher role runs the
@@ -63,7 +65,7 @@ const ASK_CONTACT = 'أهلاً بيك في مساعد مستر. عشان أكم
 const TYPED_NUMBER = 'الرقم المكتوب كتابةً مش إثبات إنه رقمك — أي حد يقدر يكتب أي رقم. دوس زرار «📱 مشاركة رقمي» وشارك جهة اتصالك بنفسك:';
 const WRONG_CARD = 'جهة الاتصال دي مش بتاعتك أو مش متأكدة. شارك رقمك إنت من زرار «📱 مشاركة رقمي»:';
 const WRONG_NUMBER = 'الرقم ده مش مسجل عندنا. اتأكد إن الرقم اللي شاركته هو المسجل في مستر وحاول تاني:';
-const LOCKED = 'اتحاول التحقق 3 مرات من غير ما يظبط. لأمان حسابك وقفت التحقق في المحادثة دي — كلّم إدارة مستر لو محتاج مساعدة.';
+const LOCKED = 'اتحاول التحقق 3 مرات من غير ما يظبط. لأمان حسابك وقفت التحقق في المحادثة دي — ابعت /start عشان تبدأ محاولة جديدة، وكلّم إدارة مستر لو محتاج مساعدة.';
 const VERIFY_FIRST = 'لازم التحقق برقم التليفون الأول.';
 const PICK_ROLE = 'إنت مسجل عندنا بأكتر من دور — هتكمل بصفة إيه؟';
 
@@ -83,6 +85,24 @@ export class TelegramMisterBot {
     let s = this.sessions.get(chatId);
     if (!s) { s = { attempts: 0 }; this.sessions.set(chatId, s); }
     return s;
+  }
+
+  /**
+   * /start — the recovery route out of a verification lockout. The adapter
+   * routes /start here (see AdapterOptions.onStart); previously it answered
+   * with a static text and never touched the session, so a lock was
+   * permanent for the life of the process.
+   *
+   * An UNVERIFIED session gets a fresh round: attempts and lock cleared,
+   * then the contact-share ask again. A VERIFIED session keeps its binding
+   * (no eviction) and simply lands on its role home.
+   */
+  handleStart(chatId: number): TgBotReply {
+    const session = this.sessionFor(chatId);
+    if (session.personId) return this.roleHome(session);
+    session.attempts = 0;
+    session.locked = false;
+    return { intent: 'identity_ask', text: ASK_CONTACT, keyboard: 'contact' };
   }
 
   handleText(chatId: number, rawText: string): TgBotReply {
