@@ -1,5 +1,9 @@
 # WhatsApp channel — phone identity + interactive Mister bot
 
+> The Telegram channel now has FULL parity with this one (same identity
+> gate, same guide, same write flows) — see TELEGRAM.md and
+> INTERACTIVE.md. This document covers the WhatsApp side only.
+
 ## What is built (demo data only)
 
 - **Adapter** (`whatsapp/adapter.ts`): Meta WhatsApp Cloud API shapes —

@@ -95,6 +95,18 @@ export class PhoneIdentity {
     return this.bind(session, teacher);
   }
 
+  /**
+   * Count a failed verification attempt that produced no candidate number —
+   * e.g. a Telegram contact card that is missing its user_id or whose
+   * user_id is not the sender's (a forwarded card proves nothing). Returns
+   * true when this failure locked the session.
+   */
+  registerFailure(session: IdentitySession): boolean {
+    session.attempts += 1;
+    if (session.attempts >= MAX_VERIFY_ATTEMPTS) session.locked = true;
+    return session.locked === true;
+  }
+
   private fail(session: IdentitySession, reason: 'bad_format' | 'unknown_number'): VerifyResult {
     session.attempts += 1;
     if (session.attempts >= MAX_VERIFY_ATTEMPTS) session.locked = true;
