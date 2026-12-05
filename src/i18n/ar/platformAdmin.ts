@@ -398,6 +398,7 @@ export const platformAdmin = {
   navAudit: 'سجل التدقيق',
   navSections: 'أقسام اللوحة',
   navTeam: 'فريق الأدمن',
+  navExitToApp: 'رجوع للتطبيق',
 
   // لوحة القيادة (0090 — الدفعة 1)
   kpiActiveSubscriptions: 'اشتراكات نشطة',
@@ -459,6 +460,7 @@ export const platformAdmin = {
   planProTrial: 'تجربة برو — ٣٠ يوم',
   activationPlanLabel: 'باقة التفعيل',
   registerTeacher: 'تسجيل مدرس',
+  registerTeacherTitle: 'حساب مدرس جديد',
   registerNameLabel: 'اسم المدرس',
   registerEmailLabel: 'الإيميل (بيانات الدخول)',
   registerPhoneLabel: 'الموبايل (اختياري)',

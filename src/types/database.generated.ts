@@ -1714,11 +1714,112 @@ export type Database = {
           },
         ]
       }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identities: {
+        Row: {
+          id: string
+          username: string | null
+          phone: string | null
+          password_hash: string
+          display_name: string
+          role: string
+          failed_attempts: number
+          locked_until: string | null
+          last_login_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          username?: string | null
+          phone?: string | null
+          password_hash: string
+          display_name?: string
+          role: string
+          failed_attempts?: number
+          locked_until?: string | null
+          last_login_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          username?: string | null
+          phone?: string | null
+          password_hash?: string
+          display_name?: string
+          role?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          last_login_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_links: {
+        Row: {
+          id: string
+          identity_id: string
+          teacher_id: string
+          student_id: string | null
+          guardian_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          identity_id: string
+          teacher_id: string
+          student_id?: string | null
+          guardian_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          identity_id?: string
+          teacher_id?: string
+          student_id?: string | null
+          guardian_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portal_identity_links_guardian_id_fkey"
+            columns: ["guardian_id"]
+            isOneToOne: true
+            referencedRelation: "guardians"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portal_identity_links_identity_id_fkey"
+            columns: ["identity_id"]
+            isOneToOne: false
+            referencedRelation: "portal_identities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portal_identity_links_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: true
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portal_identity_links_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       portal_sessions: {
         Row: {
           id: string
-          account_id: string
-          teacher_id: string
+          account_id: string | null
+          teacher_id: string | null
+          identity_id: string | null
           token_hash: string
           expires_at: string
           revoked_at: string | null
@@ -1727,8 +1828,9 @@ export type Database = {
         }
         Insert: {
           id?: string
-          account_id: string
-          teacher_id: string
+          account_id?: string | null
+          teacher_id?: string | null
+          identity_id?: string | null
           token_hash: string
           expires_at: string
           revoked_at?: string | null
@@ -1737,8 +1839,9 @@ export type Database = {
         }
         Update: {
           id?: string
-          account_id?: string
-          teacher_id?: string
+          account_id?: string | null
+          teacher_id?: string | null
+          identity_id?: string | null
           token_hash?: string
           expires_at?: string
           revoked_at?: string | null
@@ -1751,6 +1854,13 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "portal_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portal_sessions_identity_id_fkey"
+            columns: ["identity_id"]
+            isOneToOne: false
+            referencedRelation: "portal_identities"
             referencedColumns: ["id"]
           },
           {
@@ -4275,6 +4385,80 @@ export type Database = {
           }
           Returns: Json
         }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_digits_latin: {
+          Args: {
+            p_text: string
+          }
+          Returns: string
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_apply_username: {
+          Args: {
+            p_identity_id: string
+            p_new_username: string
+          }
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_claim_centre: {
+          Args: {
+            p_session_token: string
+            p_target_identifier: string
+            p_target_password: string
+            p_new_username?: string | null
+            p_target_account_id?: string | null
+          }
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_ensure_for_account: {
+          Args: {
+            p_account_id: string
+          }
+          Returns: Database["public"]["Tables"]["portal_identities"]["Row"]
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_from_session: {
+          Args: {
+            p_session_token: string
+          }
+          Returns: Database["public"]["Tables"]["portal_identities"]["Row"]
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_group_existing: {
+          Args: Record<PropertyKey, never>
+          Returns: number
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_issue_session: {
+          Args: {
+            p_identity_id: string
+          }
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_overview: {
+          Args: {
+            p_session_token: string
+          }
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_phone: {
+          Args: {
+            p_text: string
+          }
+          Returns: string
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_identity_set_username: {
+          Args: {
+            p_session_token: string
+            p_new_username: string
+          }
+          Returns: Json
+        }
       portal_list_guardian_notifications: {
           Args: {
             p_token: string
@@ -4301,6 +4485,14 @@ export type Database = {
             p_username: string
             p_password: string
             p_account_id: string
+          }
+          Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0122 (الحساب الموحّد)
+      portal_login_v2: {
+          Args: {
+            p_identifier: string
+            p_password: string
           }
           Returns: Json
         }

@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { t } from '../../i18n'
@@ -217,7 +218,7 @@ export function ActivityLogPage() {
         </Card>
       ) : logQ.isError ? (
         <ErrorState
-          message={logQ.error instanceof Error ? logQ.error.message : t('activity.page.loadError')}
+          message={displayErrorMessage(logQ.error, t('activity.page.loadError'))}
           onRetry={() => {
             // PAT-1 (3A-377): إعادة محاولة موجّهة للاستعلامات الفاشلة نفسها — إبطال 'activity' كان سيعيد جلب استعلام الممثلين السليم أيضاً بلا فائدة.
             void logQ.refetch()

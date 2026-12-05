@@ -78,6 +78,31 @@ afterEach(() => {
   fetchState.count = 0
 })
 
+describe('BackupPage — نتيجة التحقق ظاهرة دايماً (MR-D91)', () => {
+  it('لصق نص تالف: رسالة الخطأ المصممة بتظهر', async () => {
+    renderPage()
+    const area = screen.getByPlaceholderText(/\{"format": "teacher-app-backup"/)
+    fireEvent.change(area, { target: { value: 'not-json{{{' } })
+    fireEvent.click(screen.getByRole('button', { name: /التحقق من النسخة الملصوقة/ }))
+    expect(await screen.findByText(/الملف مش JSON صالح/)).toBeTruthy()
+  })
+
+  it('لصق نسخة سليمة: رسالة النجاح بتظهر بعدّاداتها', async () => {
+    renderPage()
+    const backup = JSON.stringify({
+      format: 'teacher-app-backup',
+      version: 1,
+      exported_at: '2026-12-01T00:00:00.000Z',
+      teacher_id: 't-1',
+      data: { students: [{ id: 's-1' }] },
+    })
+    const area = screen.getByPlaceholderText(/\{"format": "teacher-app-backup"/)
+    fireEvent.change(area, { target: { value: backup } })
+    fireEvent.click(screen.getByRole('button', { name: /التحقق من النسخة الملصوقة/ }))
+    expect(await screen.findByText(/النسخة سليمة/)).toBeTruthy()
+  })
+})
+
 describe('BackupPage — السحب للتحديث', () => {
   it('الإفلات فوق العتبة يعيد جلب الإعدادات ونص اللصق المحلي يبقى', async () => {
     renderPage()

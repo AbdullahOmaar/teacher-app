@@ -196,6 +196,7 @@ export const portal = {
   loginPassword: 'كلمة السر',
   loginSubmit: 'دخول',
   loginLoggingIn: 'بندخل…',
+  loginRequiredError: 'لازم تدخل اسم الدخول وكلمة السر الأول.',
   loginInvalidError: 'بيانات الدخول غير صحيحة — راجع اسم الدخول وكلمة السر وحاول تاني. خلي بالك: بعد محاولات غلط كتير الحساب بيقف ربع ساعة.',
   loginMultipleError: 'في أكتر من حساب بنفس بيانات الدخول دي — افتح البوابة بالرابط اللي المدرس بعتهولك، أو كلّمه يظبط لك الدخول.',
   loginChooseCentreTitle: 'أنت مسجل في أكتر من سنتر',

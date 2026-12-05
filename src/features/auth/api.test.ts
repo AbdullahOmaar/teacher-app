@@ -296,6 +296,34 @@ describe('translateAuthError — حساب محذوف ناعماً (F1/F6)', () =
   })
 })
 
+describe('translateAuthError — حفظ كلمة الاستعادة (MR-D84)', () => {
+  it('same_password من GoTrue (422) = رسالة «لازم تختلف عن الحالية» لا العام', () => {
+    // الشكل الحي الحقيقي المُتحقق على الديمو: ‏{code:422,
+    // ‏error_code:'same_password'} — والمترجم يقرأ message وحده
+    // كعقده في كل المسارات
+    const msg = 'New password should be different from the old password.'
+    expect(translateAuthError(msg)).toBe(t('auth.authApiSamePassword'))
+    expect(translateAuthError(msg)).not.toBe(t('auth.authApiUnexpected'))
+    expect(translateAuthError(msg)).not.toContain('different from the old')
+  })
+
+  it('غياب جلسة الاستعادة عند الحفظ = رسالة الرابط المصممة', () => {
+    expect(translateAuthError('Auth session missing!')).toBe(t('auth.resetLinkInvalid'))
+    expect(translateAuthError('Auth session missing!')).not.toBe(t('auth.authApiUnexpected'))
+  })
+
+  it('جلسة محذوفة خادمياً (Session not found) = رسالة الرابط المصممة', () => {
+    expect(translateAuthError('Session not found')).toBe(t('auth.resetLinkInvalid'))
+  })
+
+  it('فئات أحرف مطلوبة من GoTrue = رسالة الضعف المصممة لا العام', () => {
+    const msg =
+      'Password should contain at least one character of each: abcdefghijklmnopqrstuvwxyz, ABCDEFGHIJKLMNOPQRSTUVWXYZ, 0123456789'
+    expect(translateAuthError(msg)).toBe(t('auth.authApiWeakPassword'))
+    expect(translateAuthError(msg)).not.toBe(t('auth.authApiUnexpected'))
+  })
+})
+
 describe('validateEmailField — فحص حقل البريد في نماذج المصادقة (3A-911)', () => {
   it('بريد فارغ أو مسافات = رسالة «اكتب بريدك الأول»', () => {
     expect(validateEmailField('')).toBe(t('auth.emailRequired'))

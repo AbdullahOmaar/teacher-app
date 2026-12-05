@@ -76,6 +76,7 @@ export const grades = {
   formSaveEdit: "Save Changes",
   formCreate: "Create Assessment",
   formTitleLabel: "Exam / Homework Title",
+  formTitleRequired: "The exam title is required",
   formTitlePlaceholder: "Example: Algebra Exam — Unit 1",
   formTypeLabel: "Type",
   formGroupLabel: "Group",

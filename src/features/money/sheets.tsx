@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import type { ExpenseRow, RecurringExpenseRow } from '../../types/database'
 import { EXPENSE_CATEGORIES } from './api'
+import { AMOUNT_ERROR_KEY, amountError, parseAmount } from './amountValidation'
 import {
   useCreateExpense,
   useCreateRecurring,
@@ -51,7 +52,12 @@ export function ExpenseFormSheet({
   const update = useUpdateExpense(teacherId)
   const createRecurring = useCreateRecurring(teacherId)
 
-  const amt = parseFloat(amount) || 0
+  // MR-D89: المبلغ بيعدّي على المدقق المشترك — كل حالة غير صالحة ليها
+  // سبب مصمم ظاهر (كان الزرار بيتعطّل بصمت أو بيعدّي مبلغ ضخم لخطأ عام).
+  const amtErr = amountError(amount)
+  const amt = parseAmount(amount) ?? 0
+  const shownError =
+    error ?? (amount.trim() !== '' && amtErr ? t(AMOUNT_ERROR_KEY[amtErr]) : null)
 
   return (
     <Sheet
@@ -60,7 +66,7 @@ export function ExpenseFormSheet({
       onClose={onClose}
       footer={
         <>
-          <Button full type="submit" form="expense-form" disabled={busy || !(amt > 0) || !date}>
+          <Button full type="submit" form="expense-form" disabled={busy || !date}>
             <Save size={18} />
             {busy ? t('money.expenseSaving') : isEdit ? t('money.expenseSaveEdit') : t('money.expenseSubmit')}
           </Button>
@@ -75,6 +81,10 @@ export function ExpenseFormSheet({
         onSubmit={(e) => {
           e.preventDefault()
           setError(null)
+          if (amtErr) {
+            setError(t(AMOUNT_ERROR_KEY[amtErr]))
+            return
+          }
           setBusy(true)
           const input = {
             expense_date: date,
@@ -154,7 +164,7 @@ export function ExpenseFormSheet({
             {t('money.expenseMakeRecurring')}
           </label>
         )}
-        {error && <FormError message={error} />}
+        {shownError && <FormError message={shownError} />}
       </form>
     </Sheet>
   )
@@ -181,11 +191,16 @@ export function RecurringFormSheet({
   const [category, setCategory] = useState(template?.category ?? EXPENSE_CATEGORIES[0])
   const [amount, setAmount] = useState(template ? String(template.amount) : '')
   const [note, setNote] = useState(template?.note ?? '')
+  const [error, setError] = useState<string | null>(null)
   const create = useCreateRecurring(teacherId)
   const update = useUpdateRecurring(teacherId)
 
-  const amt = parseFloat(amount) || 0
+  // MR-D87: نفس مدقق المبلغ المشترك — القالب كان بيترفض بصمت كامل.
+  const amtErr = amountError(amount)
+  const amt = parseAmount(amount) ?? 0
   const busy = create.isPending || update.isPending
+  const shownError =
+    error ?? (amount.trim() !== '' && amtErr ? t(AMOUNT_ERROR_KEY[amtErr]) : null)
 
   return (
     <Sheet
@@ -194,7 +209,7 @@ export function RecurringFormSheet({
       onClose={onClose}
       footer={
         <>
-          <Button full type="submit" form="recurring-form" disabled={busy || !(amt > 0)}>
+          <Button full type="submit" form="recurring-form" disabled={busy}>
             <Save size={18} />
             {busy ? t('money.expenseSaving') : isEdit ? t('money.expenseSaveEdit') : t('money.recurringSubmit')}
           </Button>
@@ -208,18 +223,27 @@ export function RecurringFormSheet({
         id="recurring-form"
         onSubmit={(e) => {
           e.preventDefault()
+          setError(null)
+          if (amtErr) {
+            setError(t(AMOUNT_ERROR_KEY[amtErr]))
+            return
+          }
           const input = {
             category,
             amount: amt,
             note: note.trim() ? note.trim() : null,
           }
+          const fail = (err: unknown) => setError(errText(err))
           if (template) {
             update.mutate(
               { recurringId: template.id, input },
-              { onSuccess: () => onSaved(t('money.recurringSavedEdit')) },
+              { onSuccess: () => onSaved(t('money.recurringSavedEdit')), onError: fail },
             )
           } else {
-            create.mutate(input, { onSuccess: () => onSaved(t('money.recurringSavedNew')) })
+            create.mutate(input, {
+              onSuccess: () => onSaved(t('money.recurringSavedNew')),
+              onError: fail,
+            })
           }
         }}
       >
@@ -254,9 +278,7 @@ export function RecurringFormSheet({
         <p className="text-muted text-[13.5px] mt-0">
           {t('money.recurringNoteBody')}
         </p>
-        {(create.isError || update.isError) && (
-          <FormError message={errText(create.error ?? update.error)} />
-        )}
+        {shownError && <FormError message={shownError} />}
       </form>
     </Sheet>
   )

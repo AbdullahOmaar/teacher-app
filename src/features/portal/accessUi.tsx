@@ -373,6 +373,12 @@ export function PortalLoginForm({
       onSubmit={(e) => {
         e.preventDefault()
         if (pending) return
+        // MR-D93: الحقول الفاضية كانت بتتبعت للخادم وترجع بلا رسالة
+        // مفهومة — الرفض المحلي برسالة مصممة قبل أي طلب.
+        if (username.trim() === '' || password === '') {
+          setError(t('portal.loginRequiredError'))
+          return
+        }
         setPending(true)
         setError(null)
         portalLoginStart(username.trim(), password)

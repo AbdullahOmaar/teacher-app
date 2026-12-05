@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   fetchAssistantGroups: vi.fn(),
   sendAssistantMessage: vi.fn(),
   confirmAssistantProposal: vi.fn(),
+  stopAssistantRun: vi.fn(),
 }))
 
 vi.mock('../../hooks/useCurrentTeacher', () => ({
@@ -44,6 +45,7 @@ vi.mock('./apiAssistant', async (importOriginal) => {
     fetchSessionLabel: vi.fn(async () => ({ date: '2026-11-30', groupId: 'g-1' })),
     sendAssistantMessage: api.sendAssistantMessage,
     confirmAssistantProposal: api.confirmAssistantProposal,
+    stopAssistantRun: api.stopAssistantRun,
   }
 })
 
@@ -309,6 +311,50 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     expect(scrollSpy).toHaveBeenCalled()
   })
 
+  it('the send control is an icon-only circular button labelled إرسال, disabled until text is typed (floating composer polish)', async () => {
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    const send = screen.getByRole('button', { name: /^إرسال$/ })
+    // زر أيقونة فقط: لا نص ظاهر أبداً، جواه رسم الإرسال، ودائري ثابت المقاس
+    expect(send.textContent).toBe('')
+    expect(send.querySelector('svg')).not.toBeNull()
+    expect(send.className).toContain('rounded-full')
+    // مقاس الزر بعد تنقيح المالك 2026-12-04 (أصغر: 40px بدل 48px)
+    expect(send.className).toContain('w-10')
+    expect(send.className).toContain('h-10')
+    // الشريط كبسولة عائمة: ظلّ مرفوع بلا حدّ (تنقيح المالك 2026-12-04)
+    // + تركيز الحقل بيحلّق الشريط
+    const bar = screen.getByTestId('assistant-composer').firstElementChild
+    expect(bar?.className).toContain('rounded-full')
+    expect(bar?.className).toContain('shadow-raised')
+    expect(bar?.className).not.toContain('border-border')
+    expect(bar?.className).toContain('focus-within:ring-2')
+
+    // حالة التعطيل ظاهرة والخانة فاضية — وبتزول مع أول كتابة
+    expect(send).toBeDisabled()
+    expect(send.className).toContain('disabled:opacity-40')
+    fireEvent.change(input, { target: { value: 'سؤال' } })
+    expect(send).toBeEnabled()
+  })
+
+  it('while a reply is streaming there is no live send control — the circular stop control takes its place', async () => {
+    api.sendAssistantMessage.mockImplementation(() => new Promise(() => {}))
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'سؤال حر' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    // أثناء البث: زر الإرسال غائب أصلاً (لا مسار إرسال حي)، وزر الإيقاف
+    // الدائري بنفس مقاس ولغة الملّحن الجديد مكانه ومتاح للضغط
+    const stop = await screen.findByRole('button', { name: /^إيقاف$/ })
+    expect(stop.className).toContain('rounded-full')
+    expect(stop.className).toContain('w-10')
+    expect(stop).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /^إرسال$/ })).not.toBeInTheDocument()
+  })
+
   it('a picker suggestion line opens the guided group step (same send flow as before)', async () => {
     renderPage()
     await screen.findByPlaceholderText('اكتب طلبك هنا…')
@@ -484,7 +530,36 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
       ).not.toBeInTheDocument(),
     )
     expect(screen.queryByRole('button', { name: /تأكيد التنفيذ/ })).not.toBeInTheDocument()
-    expect(screen.getAllByText('اتنفذ بنجاح.').length).toBeGreaterThanOrEqual(1)
+    // سطر الحالة واحد بس — فقاعة منفصلة بنفس النص كانت تكرّره
+    expect(screen.getAllByText('اتنفذ بنجاح.').length).toBe(1)
+  })
+
+  it('a cancelled proposal shows the cancellation line exactly once', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-13',
+      tool: 'add_student',
+      payload: { name: 'طالب جديد', group_id: 'g-1' },
+      payloadHash: 'hash-2',
+      expiresAt: '',
+    })
+    api.stopAssistantRun.mockReset()
+    api.stopAssistantRun.mockResolvedValue(undefined)
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'أضف طالب جديد' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(await screen.findByText('إضافة طالب جديد للسنتر')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'إلغاء' }))
+    expect(api.stopAssistantRun).toHaveBeenCalledWith('t-1', 'r-13', 'cancel')
+    // عيب حي 2026-12-04: «اتلغى الاقتراح» كانت تظهر مرتين (سطر حالة
+    // البطاقة + فقاعة نص منفصلة بنفس الرسالة) — مرة واحدة بس دلوقتي
+    await waitFor(() =>
+      expect(screen.queryByText('إجراء مقترح — مش هيتنفذ إلا بتأكيدك')).not.toBeInTheDocument(),
+    )
+    expect(screen.getAllByText('اتلغى الاقتراح — مفيش حاجة اتنفذت.').length).toBe(1)
   })
 })
 
@@ -673,5 +748,188 @@ describe('AssistantPage — interactive reply options (owner 2026-12-03)', () =>
 
     expect(await screen.findByText('رد بلا أزرار')).toBeInTheDocument()
     expect(screen.queryByTestId('reply-options')).not.toBeInTheDocument()
+  })
+})
+
+// ============================================================================
+// جولة التطوير الثانية (2026-12-04): تصدير/مشاركة نتائج القراءة من
+// العميل، أشرطة نسب في بطاقات النتائج، خيارات متابعة تحت نتائج
+// القراءة (كانت تُسقَط صامتة)، بطاقات اقتراح الأدوات الجديدة
+// (تنبيه/تذكير)، وتصريح الحزمة الجزئية عند التخطيط وعند التأكيد.
+// ============================================================================
+
+describe('AssistantPage — round 2 (export/share, bars, new proposals, partial batch)', () => {
+  const writeText = vi.fn(async () => {})
+
+  beforeEach(() => {
+    api.fetchAssistantStatus.mockResolvedValue(READY_STATUS)
+    api.sendAssistantMessage.mockReset()
+    api.confirmAssistantProposal.mockReset()
+    writeText.mockClear()
+    Object.defineProperty(window.navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+  })
+
+  it('a read bubble carries copy/share actions and the follow-up options render under it', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'answered',
+      answerText: 'المتأخرات الحالية\nالإجمالي: 900 ج — 2 طالب',
+      runId: 'r-20',
+      tool: 'unpaid_students',
+      result: { total_balance: 900, count: 2, students: [] },
+      options: [
+        { id: 'remind_unpaid', label: 'ذكّرني أتابعهم', message: 'ذكّرني أتابع المتأخرين بكرة' },
+      ],
+    })
+    renderPage()
+    await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.click(screen.getByRole('button', { name: /المتأخرات/ }))
+
+    expect(await screen.findByText(/الإجمالي: 900 ج/)).toBeInTheDocument()
+    // أزرار التصدير/المشاركة داخل فقاعة النتيجة نفسها
+    expect(screen.getByTestId('read-actions')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /نسخ النتيجة/ }))
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('المتأخرات الحالية\nالإجمالي: 900 ج — 2 طالب'),
+    )
+    expect(await screen.findByText('اتنسخت')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /مشاركة النتيجة/ })).toBeInTheDocument()
+    // خيارات المتابعة من الدالة ظاهرة تحت النتيجة (كانت تُسقَط قبل الجولة)
+    expect(screen.getByTestId('reply-options')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /ذكّرني أتابعهم/ })).toBeInTheDocument()
+  })
+
+  it('a homework read renders a submission-rate percentage bar', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'answered',
+      answerText: null,
+      runId: 'r-21',
+      tool: 'homework_summary',
+      result: {
+        session: { session_date: '2026-11-24' },
+        attended: 10,
+        submitted: 7,
+        pending: 3,
+        pending_students: [],
+      },
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'واجب آخر حصة؟' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByTestId('result-bars')).toBeInTheDocument()
+    expect(screen.getByText('نسبة تسليم الواجب')).toBeInTheDocument()
+    expect(screen.getByText('70%')).toBeInTheDocument()
+  })
+
+  it('an alert-rule proposal card shows the condition line; a reminder card shows note and due date', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-22',
+      tool: 'create_alert_rule',
+      payload: { kind: 'absence', min_absences: 3 },
+      payloadHash: 'hash-rule',
+      expiresAt: '',
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'لو غاب طالب أكتر من 3 مرات بلّغني' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText('إنشاء قاعدة تنبيه غياب')).toBeInTheDocument()
+    expect(screen.getByText('غياب طالب أكتر من 3 مرات')).toBeInTheDocument()
+  })
+
+  it('a reminder proposal card renders its own title and lines', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-23',
+      tool: 'create_reminder',
+      payload: { note: 'أتابع المتأخرين', due_date: '2026-11-26' },
+      payloadHash: 'hash-rem',
+      expiresAt: '',
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'ذكّرني أتابع المتأخرين بكرة' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText('تذكير متابعة')).toBeInTheDocument()
+    expect(screen.getByText('أتابع المتأخرين')).toBeInTheDocument()
+    expect(screen.getByText('2026-11-26')).toBeInTheDocument()
+  })
+
+  it('a batch proposal card declares plan-time skipped steps with their reasons', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-24',
+      tool: 'batch_actions',
+      payload: {
+        steps: [
+          { tool: 'generate_sessions', payload: { group_id: 'g-1', month: '2026-12' } },
+        ],
+        skipped: [{ tool: 'add_student', reason: 'اسم الطالب مش واضح في الطلب' }],
+      },
+      payloadHash: 'hash-batch',
+      expiresAt: '',
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'ولّد الحصص وضيف طالب' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(
+      await screen.findByText('إجراء مجمّع — خطوات متسلسلة بتأكيد واحد'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('هيتخطّى:')).toBeInTheDocument()
+    expect(screen.getByText(/اسم الطالب مش واضح في الطلب/)).toBeInTheDocument()
+  })
+
+  it('a partially executed batch pushes a declaration bubble naming what was skipped and why', async () => {
+    api.sendAssistantMessage.mockResolvedValue({
+      kind: 'proposed',
+      runId: 'r-25',
+      tool: 'batch_actions',
+      payload: {
+        steps: [
+          { tool: 'generate_sessions', payload: { group_id: 'g-1', month: '2026-12' } },
+          { tool: 'generate_sessions', payload: { group_id: 'g-2', month: '2026-12' } },
+        ],
+      },
+      payloadHash: 'hash-batch-2',
+      expiresAt: '',
+    })
+    api.confirmAssistantProposal.mockResolvedValue({
+      tool: 'batch_actions',
+      result: {
+        steps: [{ tool: 'generate_sessions', result: { created: 4 } }],
+        skipped: [
+          { tool: 'generate_sessions', reason: 'المجموعة ما بقتش موجودة' },
+        ],
+        partial: true,
+      },
+    })
+    renderPage()
+    const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
+
+    fireEvent.change(input, { target: { value: 'ولّد حصص المجموعتين' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(
+      await screen.findByText('إجراء مجمّع — خطوات متسلسلة بتأكيد واحد'),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد التنفيذ/ }))
+
+    // التصريح ظاهر: كم نُفّذ وكم تُخطّي وسبب التخطي — لا نجاح صامت
+    expect(await screen.findByText(/اتنفذ 1 إجراء، واتخطّى 1/)).toBeInTheDocument()
+    expect(screen.getByText(/المجموعة ما بقتش موجودة/)).toBeInTheDocument()
   })
 })

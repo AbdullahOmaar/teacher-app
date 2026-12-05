@@ -367,6 +367,11 @@ export const settings = {
   removeFromTeam: 'إزالة من الفريق',
   signingOut: 'جارٍ تسجيل الخروج…',
   signOut: 'تسجيل الخروج',
+  /** إعدادات متقدمة (طلب مالك 2026-12-04): شاشة فرعية هادية من
+      الصفحة الشخصية جوّاها «منطقة الخطر» — حذف الحساب ما يبقاش
+      مكشوف في أي قائمة أو صفحة رئيسية */
+  advancedTitle: 'إعدادات متقدمة',
+  dangerZoneTitle: 'منطقة الخطر',
   /** حذف الحساب (فجوة 32 — مهمة Phase 2 رقم 3؛ حذف ناعم بحجة تأكيد منذ هجرة 0075 — F1) */
   deleteAccountTitle: 'حذف الحساب',
   deleteAccountBody:
@@ -427,6 +432,7 @@ export const settings = {
   backupPasteLabel: 'أو الصق نص النسخة هنا',
   backupCheckPasted: 'التحقق من النسخة الملصوقة',
   backupValid: 'النسخة سليمة — إصدار {version} · صُدّرت',
+  backupReadFailed: 'ماقدرناش نقرا الملف ده — اتأكد إنه ملف النسخة الاحتياطية وجرّب تاني.',
   backupFromOther: ' · من حساب تاني — هتتزرع في حسابك الحالي بمعرّفاتها',
   backupRowCount: '{count} صف',
   backupSettingsRow: 'إعدادات المدرس (هتندمج في إعداداتك)',

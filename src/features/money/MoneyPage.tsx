@@ -99,10 +99,17 @@ function MoneyIndex({ onNavigate }: { onNavigate: (path: string) => void }) {
                   <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-soft text-primary">
                     <Icon size={22} />
                   </span>
-                  <span className="flex-1 font-semibold text-[15px]">{row.label}</span>
-                  {row.value && (
-                    <span className="text-muted text-[13.5px] shrink-0">{row.value}</span>
-                  )}
+                  {/* صف الشهر (طلب مالك 2026-12-04 من لقطة الديمو):
+                      العنوان في سطر واحد وقيمته (الشهر الحالي) تحته
+                      على طول — مش قصاده — فالقيمة بتتكدّس تحت التسمية
+                      عمودياً بدل ما تزاحمها أفقياً. باقي الصفوف بلا
+                      قيمة فتفضل كما هي حرفياً. */}
+                  <span className="flex-1 min-w-0 flex flex-col">
+                    <span className="font-semibold text-[15px] whitespace-nowrap">{row.label}</span>
+                    {row.value && (
+                      <span className="text-muted text-[13.5px]">{row.value}</span>
+                    )}
+                  </span>
                   <ChevronLeft size={20} className="text-muted shrink-0" />
                 </button>
               )

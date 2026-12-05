@@ -27,6 +27,7 @@ import {
   newIdempotencyKey,
   paymentInputError,
   discountInputError,
+  parseDiscountInput,
   type InvoiceListItem,
   type IssueResult,
 } from './api'
@@ -132,7 +133,15 @@ export function IssueInvoicesSheet({
             // فتختفي بلا أي أثر (Zain P6-2). تجاوز الخصم لقيمة فاتورة
             // ما يرفضه generateInvoices نفسه قبل أي كتابة ويظهر هنا
             // كخطأ إصدار بنفس الرسالة.
-            const parsedDiscount = parseFloat(discount) || 0
+            // قراءة الخصم عبر parseDiscountInput (MR-D110): نص غير
+            // رقمي خطأ صريح هنا — كان parseFloat يبتلعه إلى صفر
+            // فتخرج الفاتورة كاملة بصمت.
+            const parsed = parseDiscountInput(discount)
+            if ('error' in parsed) {
+              setFormError(parsed.error)
+              return
+            }
+            const parsedDiscount = parsed.value
             const discountError = discountInputError(parsedDiscount)
             if (discountError) {
               setFormError(discountError)

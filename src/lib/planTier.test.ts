@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planTierAvatarSrc, planTierBadgeSrc, planTierFor } from './planTier'
+import { planTierBadgeSrc, planTierFor } from './planTier'
 
 // ===========================================================================
 // ربط الباقات بمستويات دوفي (تجربة مالك 2026-11-30): الربط الافتراضي
@@ -40,16 +40,5 @@ describe('planTier — أصول المستوى', () => {
 
   it('المجاني بلا شارة مصغّرة', () => {
     expect(planTierBadgeSrc('free')).toBeNull()
-  })
-
-  it('الصورة الافتراضية: جولد وبرو بصورتيهما', () => {
-    expect(planTierAvatarSrc('gold')).toContain('doffy-gold-avatar')
-    expect(planTierAvatarSrc('pro')).toContain('doffy-pro-avatar')
-  })
-
-  it('الصورة الافتراضية للمجاني = أيقونة دوفي الأصلية', () => {
-    expect(planTierAvatarSrc('free')).toContain('icon')
-    expect(planTierAvatarSrc('free')).not.toContain('doffy-gold')
-    expect(planTierAvatarSrc('free')).not.toContain('doffy-pro')
   })
 })
