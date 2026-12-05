@@ -5,6 +5,7 @@ import {
   Bell,
   BellRing,
   BookOpen,
+  Brain,
   CalendarDays,
   CalendarPlus,
   CalendarX2,
@@ -547,6 +548,9 @@ const OPTION_ICONS: Record<string, LucideIcon> = {
   alert_status: BellRing,
   create_alert_rule: BellRing,
   create_reminder: Bell,
+  memory_list: Brain,
+  memory_remember: Brain,
+  memory_forget_last: Brain,
   remind_unpaid: Bell,
   remind_absence: Bell,
   remind_homework: Bell,
@@ -715,6 +719,29 @@ async function resolveProposal(
       lines: [
         { label: t('assistant.fieldNote'), value: str(p.note) },
         { label: t('assistant.fieldDueDate'), value: str(p.due_date) },
+      ],
+    }
+  }
+  if (reply.tool === 'memory_remember') {
+    return {
+      title: t('assistant.proposalMemoryRemember'),
+      lines: [
+        { label: t('assistant.fieldMemoryKey'), value: str(p.mem_key) },
+        { label: t('assistant.fieldMemoryValue'), value: str(p.mem_value) },
+      ],
+    }
+  }
+  if (reply.tool === 'memory_forget') {
+    return {
+      title: t('assistant.proposalMemoryForget'),
+      lines: [
+        {
+          label: t('assistant.fieldMemoryKey'),
+          value:
+            p.mem_key == null || p.mem_key === ''
+              ? t('assistant.memoryForgetAll')
+              : str(p.mem_key),
+        },
       ],
     }
   }
@@ -959,8 +986,20 @@ export function AssistantPage() {
   const handleConfirm = async (msg: Extract<ChatMessage, { kind: 'proposal' }>) => {
     setConfirmingId(msg.id)
     try {
-      const { result } = await confirmAssistantProposal(teacherId, msg.runId, msg.payloadHash)
+      const { result, options } = await confirmAssistantProposal(teacherId, msg.runId, msg.payloadHash)
       setProposalState(msg.id, 'executed')
+      // حفظ ذاكرة (0131): فقاعة بما اتحفظ فعلاً + زر «انسَ ده» اللي
+      // بترجعه الدالة مع نتيجة التنفيذ — استثناء كتوليد الحصص لأن
+      // الفقاعة تحمل معلومة (نص البند) لا يعرضها سطر حالة البطاقة.
+      if (msg.tool === 'memory_remember') {
+        push({
+          id: nextId(),
+          role: 'assistant',
+          kind: 'text',
+          text: t('assistant.memorySavedMsg', { value: str(result.mem_value) }),
+          ...(options.length > 0 ? { options } : {}),
+        })
+      }
       // لا فقاعة «اتنفذ بنجاح» منفصلة: البطاقة تنكمش لسطر الحالة بنفس
       // النص (نفس إصلاح تكرار رسالة الإلغاء). الاستثناء الوحيد:
       // توليد الحصص — فقرته تحمل معلومة زائدة (عدد الحصص المنشأة)

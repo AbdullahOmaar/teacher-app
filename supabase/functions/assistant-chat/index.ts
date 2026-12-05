@@ -7,6 +7,8 @@
 // و0123 (قواعد التنبيه + التذكيرات — جولة التطوير الثانية): اعتمادياتها
 // في makeDeps اختيارية بنمط حدّ الذكاء، فالدالة تعمل قبل تطبيقها
 // (الأقسام غائبة بهدوء) وبعدها (مفعّلة) بلا تغيير نشر آخر.
+// و0131 (ذاكرة المدرّس الدائمة بين الجلسات — بند تحسينات المالك ٢)
+// بنفس النمط الاختياري حرفياً.
 //
 // verify_jwt مفعّل على مستوى المنصة لهذه الدالة: المستدعي مستخدم حقيقي
 // بـ JWT من التطبيق. الأسرار (أسماء فقط):
@@ -60,6 +62,7 @@ import {
   type ConfirmOutcome,
   type IntentCorrectionSignal,
   type ProviderId,
+  type TeacherMemoryRow,
   type ProviderKeyConfig,
   type StoredKeyRow,
 } from './core.ts'
@@ -558,8 +561,73 @@ function makeDeps(req: Request): AssistantDeps {
       if (error || !isRecord(data) || typeof data.id !== 'string') return null
       return { id: data.id }
     },
+    // ذاكرة المدرّس الدائمة (مهاجرة 0131): نفس نمط التسامح — خطأ
+    // القراءة (ومنها غياب المهاجرة) = قائمة فارغة، وخطأ الكتابة =
+    // null/رمي صريح فيفشل التأكيد برسالة لا بنجاح وهمي.
+    listTeacherMemory: async (teacherId) => fetchTeacherMemory(db(), teacherId),
+    upsertTeacherMemory: async (teacherId, memKey, memValue, source) => {
+      const { data, error } = await db().rpc('assistant_remember_teacher_memory', {
+        p_teacher_id: teacherId,
+        p_mem_key: memKey,
+        p_mem_value: memValue,
+        p_source: source,
+      })
+      if (error || !isRecord(data) || typeof data.id !== 'string') return null
+      return { id: data.id }
+    },
+    deleteTeacherMemory: async (teacherId, memKey) => {
+      const { data, error } = await db().rpc('assistant_forget_teacher_memory', {
+        p_teacher_id: teacherId,
+        p_mem_key: memKey ?? '',
+      })
+      if (error) throw new Error(`teacher memory delete failed: ${error.message}`)
+      return typeof data === 'number' ? data : 0
+    },
     now: () => Date.now(),
   }
+}
+
+/**
+ * قراءة ذاكرة المدرّس الدائمة (RPC ‏assistant_list_teacher_memory)
+ * بعميل المستدعي — اعتماد مشترك بين makeDeps (قراءة/تنفيذ) والمخططين
+ * (حقن السياق وحلّ النسيان). أي خطأ = قائمة فارغة (الميزة غائبة
+ * بهدوء قبل تطبيق 0131).
+ */
+async function fetchTeacherMemory(
+  db: SupabaseClient,
+  teacherId: string,
+): Promise<TeacherMemoryRow[]> {
+  const { data, error } = await db.rpc('assistant_list_teacher_memory', {
+    p_teacher_id: teacherId,
+  })
+  if (error || !Array.isArray(data)) return []
+  const out: TeacherMemoryRow[] = []
+  for (const raw of data) {
+    if (!isRecord(raw)) continue
+    if (
+      typeof raw.id !== 'string' ||
+      typeof raw.mem_key !== 'string' ||
+      typeof raw.mem_value !== 'string' ||
+      typeof raw.updated_at !== 'string'
+    ) {
+      continue
+    }
+    out.push({
+      id: raw.id,
+      mem_key: raw.mem_key,
+      mem_value: raw.mem_value,
+      source: raw.source === 'auto' ? 'auto' : 'explicit',
+      updated_at: raw.updated_at,
+    })
+  }
+  return out
+}
+
+/** محمّل ذاكرة للمخططين (مزود/حتمي) بعميل المستدعي */
+function makeLoadTeacherMemory(
+  req: Request,
+): (teacherId: string) => Promise<TeacherMemoryRow[]> {
+  return async (teacherId) => fetchTeacherMemory(callerClient(req), teacherId)
 }
 
 const PROVIDER_IDS: ProviderId[] = ['openai', 'anthropic', 'gemini', 'openai_compatible']
@@ -699,6 +767,7 @@ function makeProviderPlanner(req: Request): ProviderPlanner {
       }
     },
     loadGroups: makeLoadGroups(req),
+    loadTeacherMemory: makeLoadTeacherMemory(req),
   })
 }
 
@@ -729,6 +798,7 @@ Deno.serve((req: Request) => {
             primary: makeProviderPlanner(req),
             fallback: new DeterministicPlanner({
               loadGroups: makeLoadGroups(req),
+              loadTeacherMemory: makeLoadTeacherMemory(req),
               ...makeIntentCorrectionDeps(req),
             }),
             isAllowed: (teacherId) => aiAllowlist.has(teacherId),
