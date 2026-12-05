@@ -15,8 +15,12 @@
 // • لا كتابة قبل التأكيد: الاقتراح يخزّن الحمولة وهاشها خادمياً (0048)،
 //   والتأكيد لا يقبل إلا الهاش المطابق، والتنفيذ يقرأ الحمولة المخزّنة.
 // • الإيقاف/الإلغاء قبل التنفيذ = صفر كتابات أعمال بنيوياً.
-// • لا إجابة بلا تدقيق: فشل كتابة قيد assistant_runs يوقف الرد (500) —
-//   الفشل ظاهر لا صامت (نفس قاعدة «لا إرسال بلا سجل» في واتساب).
+// • التدقيق لا يحبس الإجابة (MR-D131/D132): فشل كتابة قيد assistant_runs
+//   على مساري القراءة والإجابة النصية يُسجَّل صراحةً ويكمل الرد بـ
+//   run_id = null — درس حاجب بوابة التفعيل (0091): قيد التدقيق نفسه صار
+//   نقطة فشل كلي لكل حساب غير مفعّل. أما مسار الاقتراحات فيبقى صارماً:
+//   لا اقتراح بلا قيد (500)، لأن التأكيد يقرأ الحمولة من القيد نفسه
+//   فلا تنفيذ آمناً بلا سجل.
 //
 // حالة المزوّد (ق5): **محسوم من المالك 2026-11-25 ~02:16 EET — BYOK.**
 // المدرّس يضيف مفتاح مزوّده بنفسه من إعدادات الأدمن؛ لا مفاتيح مركزية
@@ -4823,7 +4827,13 @@ async function handleMessage(
     const runId = await deps.beginRead(teacherId, 'assistant_answer', message, {
       text: step.text,
     })
-    if (!runId) return jsonError(500, 'audit write failed')
+    // MR-D131/D132: فشل قيد التدقيق لا يحبس الإجابة — يُسجَّل صراحةً
+    // ويكمل الرد بلا run_id (الصرامة باقية على مسار الاقتراحات وحده).
+    if (!runId) {
+      log(
+        `assistant audit write failed (continuing without run_id): teacher=${teacherId} tool=assistant_answer`,
+      )
+    }
     return json(200, {
       status: 'answered',
       run_id: runId,
@@ -4858,12 +4868,18 @@ async function handleMessage(
     if (spec.kind !== 'read') return jsonError(422, `tool ${step.tool} is not a read tool`)
     const result = await runReadTool(step.tool, step.args, teacherId, deps)
     if (!result.ok) return jsonError(400, result.error)
-    // لا إجابة بلا تدقيق: فشل القيد يوقف الرد كله — حمولة التدقيق هي
-    // البيانات الكاملة كما هي؛ نص الإجابة المختصر (بند 6 «هـ») يُبنى
-    // منها ويُرفق بالرد فقط، فلا يدخل التدقيق ولا يغيّر عقد النتيجة.
-    // واقتراحات المتابعة (الجيل التالي) حقل options إضافي بنفس النمط.
+    // حمولة التدقيق هي البيانات الكاملة كما هي؛ نص الإجابة المختصر
+    // (بند 6 «هـ») يُبنى منها ويُرفق بالرد فقط، فلا يدخل التدقيق ولا
+    // يغيّر عقد النتيجة. واقتراحات المتابعة (الجيل التالي) حقل options
+    // إضافي بنفس النمط.
+    // MR-D131/D132: فشل القيد يُسجَّل صراحةً ويكمل الرد بـ run_id = null —
+    // التدقيق سجل لاحق لا بوابة إجابة (الصرامة باقية على الاقتراحات).
     const runId = await deps.beginRead(teacherId, step.tool, message, result.data)
-    if (!runId) return jsonError(500, 'audit write failed')
+    if (!runId) {
+      log(
+        `assistant audit write failed (continuing without run_id): teacher=${teacherId} tool=${step.tool}`,
+      )
+    }
     const answerText = buildReadAnswerText(step.tool, result.data)
     const followUps = followUpOptionsFor(step.tool, result.data)
     return json(200, {
