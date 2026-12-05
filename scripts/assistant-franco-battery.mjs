@@ -114,6 +114,9 @@ const CASES = [
   // --- فرانكو بأخطاء كتابة (حروف ناقصة/مبدّلة) ---
   ['meen gheb kter?', 'absence_summary'],
   ['hasalt kam elshhr da?', 'collection_summary'],
+  // --- ذاكرة دائمة (0131 — بند تحسينات المالك ٢) ---
+  ['eftker en el emtehanat orayeba', 'action:memory_remember'],
+  ['faker 3any eh?', 'memory_list'],
   // --- سقوط مصمم (خارج النطاق) ---
   ['eh akhbar el taqs enaharda?', 'fallback'],
 ]
@@ -128,6 +131,9 @@ const CONTEXT_CASES = [
 
 function judge(step, expect) {
   if (expect === 'fallback') return step.type === 'answer' && !step.tool
+  if (expect.startsWith('action:')) {
+    return step.type === 'action' && step.tool === expect.slice('action:'.length)
+  }
   if (expect === 'help') {
     return step.type === 'answer' && (step.options ?? []).some((o) => o.id === 'unpaid_students')
   }
@@ -139,6 +145,7 @@ function judge(step, expect) {
     if (step.type !== 'read' || step.tool !== tool) return false
     if (argStr) return step.args.min_absences === Number(argStr)
     return true
+  }
   }
   return step.type === 'read' && step.tool === expect
 }
