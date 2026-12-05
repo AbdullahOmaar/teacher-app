@@ -178,6 +178,9 @@ const REFERENCE_CASES = [
   { prevUser: 'واجب مجموعة السبت', message: 'ومجموعة الاثنين؟', expect: 'homework_summary', group: 'g-mon' },
   { prevUser: 'حصص مجموعة السبت الشهر ده', message: 'ومجموعة الاثنين؟', expect: 'sessions_overview', group: 'g-mon' },
   { prevUser: 'واجب مجموعة السبت', message: 'والتانية؟', expect: 'homework_summary', group: 'g-mon' },
+  // الجولة الخامسة: إحالة عارية بـ«طب» — كانت تُخطف ضبابياً لنية
+  // التنبيهات («والتانيه» ≈ «التنبيه») قبل إصلاح الإحالة المبكّرة
+  { prevUser: 'واجب مجموعة السبت', message: 'طب والتانية؟', expect: 'homework_summary', group: 'g-mon' },
   { prevUser: 'واجب مجموعة الاثنين', message: 'ومجموعة السبت؟', expect: 'homework_summary', group: 'g-sat' },
 ]
 
@@ -202,6 +205,40 @@ const CONTEXT_CASES = [
     prevAssistant: 'تحصيل الشهر الحالي',
     message: 'والشهر اللي فات؟',
     expect: 'collection_summary',
+    groups: oneGroup,
+  },
+  // الجولة الخامسة: متابعة الشهر المجتزأة على قراءات شهرية أخرى
+  // (حصص/تقرير مجموعة) — كانت تعمل على التحصيل فقط، وبشهر متحقق
+  {
+    prevUser: 'حصص مجموعة السبت الشهر ده',
+    prevAssistant: 'حصص الشهر الحالي',
+    message: 'والشهر اللي فات؟',
+    expect: 'sessions_overview',
+    groups: oneGroup,
+    month: '2026-10',
+  },
+  {
+    prevUser: 'تقرير مجموعة السبت الشهر ده',
+    prevAssistant: 'تقرير الشهر الحالي',
+    message: 'والشهر اللي فات؟',
+    expect: 'group_report',
+    groups: oneGroup,
+    month: '2026-10',
+  },
+  // الجولة الخامسة: متابعة «الباقي/كلهم» بعد غياب محدود بحدّ —
+  // البقية = الكل بلا حدّ (min_absences: 1) لا إعادة نفس الحدّ
+  {
+    prevUser: 'مين غاب أكتر من 3 مرات؟',
+    prevAssistant: 'الغياب فوق الحد',
+    message: 'والباقي؟',
+    expect: 'absence_summary:1',
+    groups: oneGroup,
+  },
+  {
+    prevUser: 'مين غاب أكتر من خمس مرات؟',
+    prevAssistant: 'الغياب فوق الحد',
+    message: 'كلهم؟',
+    expect: 'absence_summary:1',
     groups: oneGroup,
   },
   // تصحيح ذاتي: الشهر المقصود غير شهر الطلب السابق
@@ -366,8 +403,9 @@ for (const c of CONTEXT_CASES) {
     { role: 'assistant', text: c.prevAssistant },
   ]
   const step = await d.plan({ message: c.message, teacherId: TEACHER, history })
-  if (judge(step, c.expect)) pass++
-  else misses.push(`  ✗ [سياق] «${c.message}» بعد «${c.prevUser ?? 'محادثة'}» → توقّع ${c.expect}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
+  const ok = judge(step, c.expect) && (!c.month || step.args?.month === c.month)
+  if (ok) pass++
+  else misses.push(`  ✗ [سياق] «${c.message}» بعد «${c.prevUser ?? 'محادثة'}» → توقّع ${c.expect}${c.month ? ` شهر ${c.month}` : ''}، فعلي ${JSON.stringify(step).slice(0, 120)}`)
 }
 {
   const d = new DeterministicPlanner({ loadGroups: async () => twoGroups, now: () => NOW })
