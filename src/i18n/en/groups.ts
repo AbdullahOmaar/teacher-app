@@ -76,6 +76,7 @@ export const groups = {
   formNameRequired: "Group name is required",
   formDaysRequired: "Choose at least one day in the schedule",
   formPriceInvalid: "Price is incorrect",
+  formPriceRequired: "Price is required",
   formPriceFutureOnly: "The new price applies to upcoming invoices only — issued invoices do not change.",
   formDurationInvalid: "Duration must be at least 30 minutes",
   formDurationTooLong: "The session duration must be at most 480 minutes (8 hours)",

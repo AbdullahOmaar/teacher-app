@@ -1,4 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -54,7 +55,7 @@ export function GroupsPage() {
   if (error)
     return (
       <ErrorState
-        message={error instanceof Error ? error.message : t('common.unknownError')}
+        message={displayErrorMessage(error, t('common.unknownError'))}
         onRetry={() => void invalidatePrefixes(qc, [SG])}
       />
     )

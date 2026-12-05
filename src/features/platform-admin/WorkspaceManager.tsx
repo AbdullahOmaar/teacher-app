@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { t } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -1009,9 +1010,7 @@ function CentreExcelBlock({ teacherId }: { teacherId: string }) {
       // تُعرض كما هي، وأي شيء آخر يتحول للرسالة العامة المصممة.
       setParsed(null)
       setParseError(
-        err instanceof Error
-          ? err.message
-          : t('platformAdmin.centreExcelError'),
+        displayErrorMessage(err, t('platformAdmin.centreExcelError')),
       )
     } finally {
       setParsing(false)

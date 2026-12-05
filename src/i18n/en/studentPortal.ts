@@ -78,6 +78,7 @@ export const studentPortal = {
   pageInvoicesEmpty: "No invoices issued in your name yet.",
   pageInvoiceLine: "Total {total} · Paid {paid}",
   pageInvoicePaid: "Fully paid",
+  pageInvoiceVoided: "Voided",
   pageRecentPaymentsTitle: "My Recent Payments",
   pagePaymentReceiptLine: "{date} · Receipt",
   pageReversalBadge: "Reversal payment",

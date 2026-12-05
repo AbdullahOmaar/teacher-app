@@ -123,6 +123,25 @@ export interface ProviderKeyStatus {
   updated_at?: string
 }
 
+/**
+ * قاعدة تنبيه محفوظة (جولة التطوير الثانية — مهاجرة 0123): شرط قراءة
+ * يُقيَّم عند الطلب (حالة التنبيهات/ملخص اليوم) — لا إرسال تلقائياً.
+ * النوع الوحيد المبني الآن: غياب طالب فوق حدّ معيّن.
+ */
+export interface AlertRuleRow {
+  id: string
+  kind: 'absence'
+  min_absences: number
+  active: boolean
+}
+
+/** تذكير متابعة محفوظ (0123): ملاحظة بتاريخ استحقاق تظهر في ملخص يومها */
+export interface ReminderRow {
+  id: string
+  note: string
+  due_date: string
+}
+
 export interface ProposalReceipt {
   id: string
   payload_hash: string
@@ -248,6 +267,28 @@ export interface AssistantDeps {
     limit: number | null
     used: number
   } | null>
+  // --- قواعد التنبيه والتذكيرات (جولة التطوير الثانية — مهاجرة 0123) ---
+  // كلها اختيارية بنمط checkAiLimit نفسه: غياب الدالة (نشر أقدم للدالة
+  // أو مهاجرة غير مطبّقة بعد) = الميزة غائبة بهدوء — القراءات تعمل
+  // بلا أقسام التنبيهات/التذكيرات، والإجراءات الجديدة تفشل عند التأكيد
+  // برسالة صريحة لا بنجاح وهمي.
+  /** قواعد التنبيه النشطة للسنتر (RPC ‏assistant_list_alert_rules) */
+  listAlertRules?: (teacherId: string) => Promise<AlertRuleRow[]>
+  /** إدراج قاعدة تنبيه (RPC ‏assistant_add_alert_rule) — idempotent */
+  insertAlertRule?: (
+    teacherId: string,
+    minAbsences: number,
+  ) => Promise<{ id: string } | null>
+  /** حذف قواعد تنبيه الغياب بحدّ معيّن (0 = الكل) — يرجع عدد المحذوف */
+  deleteAlertRules?: (teacherId: string, minAbsences: number) => Promise<number>
+  /** التذكيرات المستحقة حتى تاريخ (RPC ‏assistant_list_due_reminders) */
+  listDueReminders?: (teacherId: string, date: string) => Promise<ReminderRow[]>
+  /** إدراج تذكير (RPC ‏assistant_add_reminder) */
+  insertReminder?: (
+    teacherId: string,
+    note: string,
+    dueDate: string,
+  ) => Promise<{ id: string } | null>
   now: () => number
 }
 
@@ -661,6 +702,114 @@ export const ASSISTANT_TOOL_SCHEMAS: ToolSchema[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'group_report',
+    description:
+      'قراءة مركّبة: تقرير مجموعة واحد يجمع حصص الشهر وملخص واجب آخر حصة ومتأخرات المجموعة في رد واحد',
+    parameters: {
+      type: 'object',
+      properties: {
+        group_id: { type: 'string', description: 'معرّف المجموعة من قائمة السنتر' },
+        month: { type: 'string', description: 'الشهر بصيغة YYYY-MM' },
+      },
+      required: ['group_id', 'month'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'compare_groups',
+    description:
+      'قراءة: مقارنة مجموعتين جنباً لجنب — عدد حصص الشهر ونسبة تسليم الواجب في آخر حصة لكل منهما',
+    parameters: {
+      type: 'object',
+      properties: {
+        group_id_a: { type: 'string', description: 'معرّف المجموعة الأولى من قائمة السنتر' },
+        group_id_b: { type: 'string', description: 'معرّف المجموعة الثانية من قائمة السنتر' },
+        month: { type: 'string', description: 'الشهر بصيغة YYYY-MM' },
+      },
+      required: ['group_id_a', 'group_id_b', 'month'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'batch_actions',
+    description:
+      'إجراء مجمّع (يُقترح ولا يُنفّذ إلا بعد تأكيد واحد): خطوات إجراء متسلسلة (إضافة طالب/توليد حصص/تعليم واجب) تُنفّذ بالترتيب بعد تأكيد المدرّس مرة واحدة',
+    parameters: {
+      type: 'object',
+      properties: {
+        steps: {
+          type: 'array',
+          description: 'خطوات الإجراء بالترتيب — كل خطوة {tool, payload} بأدوات الإجراء المعروفة',
+        },
+      },
+      required: ['steps'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'entity_search',
+    description:
+      'قراءة: بحث موحّد بالاسم عن أي كيان في السنتر — طالب أو مجموعة (وحصة قادمة للمجموعات المطابقة) من سؤال واحد',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'الاسم أو جزء منه كما كتبه المدرّس' },
+        groups: {
+          type: 'array',
+          description: 'مجموعات السنتر الظاهرة (يبنيها الخادم من سياقه — تجاهلها إن لم تعرفها)',
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'alert_status',
+    description:
+      'قراءة: قواعد التنبيه المحفوظة للسنتر وتقييمها الحالي (مين تجاوز حدّ الغياب في كل قاعدة دلوقتي)',
+    parameters: NO_PARAMS,
+  },
+  {
+    name: 'create_alert_rule',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): حفظ قاعدة تنبيه — تنبيه المدرّس حين يبلغ غياب طالب حداً معيناً (تُقيَّم عند السؤال وملخص اليوم، لا تُرسل لوحدها)',
+    parameters: {
+      type: 'object',
+      properties: {
+        min_absences: { type: 'integer', description: 'حدّ الغياب (عدد المرات)' },
+      },
+      required: ['min_absences'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'delete_alert_rule',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): حذف قواعد تنبيه الغياب بحدّ معيّن — min_absences = 0 يعني كل القواعد',
+    parameters: {
+      type: 'object',
+      properties: {
+        min_absences: { type: 'integer', description: 'حدّ القواعد المراد حذفها (0 = الكل)' },
+      },
+      required: ['min_absences'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'create_reminder',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): حفظ تذكير متابعة للمدرّس نفسه يظهر في ملخص يوم استحقاقه',
+    parameters: {
+      type: 'object',
+      properties: {
+        note: { type: 'string', description: 'نص التذكير كما صاغه المدرّس' },
+        due_date: { type: 'string', description: 'تاريخ الاستحقاق YYYY-MM-DD' },
+      },
+      required: ['note', 'due_date'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 export function buildSystemPrompt(groups: { id: string; name: string }[]): string {
@@ -944,6 +1093,13 @@ export interface AddStudentPayload {
 interface ToolSpec {
   kind: 'read' | 'action'
   permission: string
+  /**
+   * صلاحيات إضافية لازمة كلها معاً (تقاطع مجالات): الأدوات المركّبة
+   * التي تجمع بيانات من أكثر من مجال (مال + حضور + مجموعات) تتطلب
+   * صلاحيات مجالاتها كلها — فلا يرى عضوٌ عبر أداة مركّبة ما لا يراه
+   * عبر أدوات المجال الأصلية (صفر توسيع صلاحيات).
+   */
+  alsoPermissions?: string[]
 }
 
 export const ASSISTANT_TOOLS: Record<string, ToolSpec> = {
@@ -955,6 +1111,38 @@ export const ASSISTANT_TOOLS: Record<string, ToolSpec> = {
   add_student: { kind: 'action', permission: 'can_manage_students' },
   set_homework: { kind: 'action', permission: 'can_take_attendance' },
   generate_sessions: { kind: 'action', permission: 'can_manage_groups' },
+  // الجيل التالي (أمر المالك 2026-12-04): قراءات مركّبة وإجراء مجمّع —
+  // نفس نموذج الصلاحيات والتأكيد بالهاش، بلا أي توسيع.
+  daily_brief: {
+    kind: 'read',
+    permission: 'can_view_money',
+    alsoPermissions: ['can_manage_groups'],
+  },
+  group_report: {
+    kind: 'read',
+    permission: 'can_view_money',
+    alsoPermissions: ['can_take_attendance', 'can_manage_groups'],
+  },
+  compare_groups: {
+    kind: 'read',
+    permission: 'can_manage_groups',
+    alsoPermissions: ['can_take_attendance'],
+  },
+  // بوابته الفعلية لكل خطوة فرعية على حدة في handleMessage (صلاحية
+  // كل إجراء داخل الحزمة تُفحص منفردة) — القيمة هنا للتصنيف فقط.
+  batch_actions: { kind: 'action', permission: 'can_manage_groups' },
+  // جولة التطوير الثانية (أمر المالك 2026-12-04 «كمّل تطوير في الشات»):
+  // بحث موحّد + تنبيهات شرطية + تذكيرات — نفس نموذج الصلاحيات
+  // والتأكيد بالهاش، وبوابات القراءات المركّبة تقاطع كالمعتاد.
+  entity_search: {
+    kind: 'read',
+    permission: 'can_manage_students',
+    alsoPermissions: ['can_manage_groups'],
+  },
+  alert_status: { kind: 'read', permission: 'can_take_attendance' },
+  create_alert_rule: { kind: 'action', permission: 'can_take_attendance' },
+  delete_alert_rule: { kind: 'action', permission: 'can_take_attendance' },
+  create_reminder: { kind: 'action', permission: 'can_manage_groups' },
 }
 
 // ----------------------------------------------------------------------------
@@ -981,12 +1169,23 @@ export interface AssistantPermissionMatrix {
   confirm: PermissionMatrixEntry[]
 }
 
+/**
+ * أوصاف احتياطية لأدوات حتمية فقط لا تظهر في مخططات المزوّد:
+ * ملخص اليوم يحتاج تاريخ اليوم وقائمة مجموعات السنتر وسيطين يبنيهما
+ * المخطط الحتمي من ساعته وسياقه — نموذج المزوّد لا يملكهما، فالأداة
+ * غير معروضة له أصلاً ووصفها هنا حتى لا تنحرف المصفوفة المنشورة.
+ */
+const TOOL_DESCRIPTION_FALLBACKS: Record<string, string> = {
+  daily_brief:
+    'قراءة: ملخص اليوم — حصص النهاردة وتحصيل النهاردة وإجمالي المتأخرات في رد واحد',
+}
+
 export function buildPermissionMatrix(): AssistantPermissionMatrix {
   const byName = new Map(ASSISTANT_TOOL_SCHEMAS.map((s) => [s.name, s.description]))
   const entries: PermissionMatrixEntry[] = Object.entries(ASSISTANT_TOOLS).map(
     ([tool, spec]) => ({
       tool,
-      description: byName.get(tool) ?? tool,
+      description: byName.get(tool) ?? TOOL_DESCRIPTION_FALLBACKS[tool] ?? tool,
       kind: spec.kind,
       execution: spec.kind === 'read' ? 'direct' : 'confirm',
     }),
@@ -1005,21 +1204,72 @@ export function buildPermissionMatrix(): AssistantPermissionMatrix {
 // لا نداء نموذج ولا مفتاح مزوّد. طبقات الفهم بالترتيب:
 // ١) الصيغ الحرفية المنمّطة (نحو المخطط الاختباري نفسه عبر
 //    planStrictAssistantCommand) — وأخطاؤها الصريحة تصل كما هي.
-// ٢) أوامر عربية منمّطة: كلمات مفتاحية فوق نص مُطبَّع (تشكيل/تطويل/
-//    همزات/تاء مربوطة/أرقام عربية)، والكيانات تُحلّ حتمياً: المجموعة
-//    بالاسم من قائمة السنتر، والشهر بعبارات ثابتة أو اسم شهر أو YYYY-MM،
-//    والفترة الصريحة بصيغة «من <تاريخ> إلى <تاريخ>».
-// ٢.٥) طبقة التشابه (المرحلة 2 — بند 6 «د»): صياغات حرة قريبة من نية
-//    معروفة تُسجَّل بمجموعات مرادفات وتشابه نصي على مستوى الكلمة
-//    (احتواء/مسافة تحرير) فوق النص المُطبَّع نفسه؛ فائز وحيد فوق عتبة
-//    صارمة وبهامش واضح يُوجَّه لمعالج النية نفسه، وتعادل القمة =
-//    توضيح مصمم بالخيارات، ودون العتبة = الطبقة ٣ كما هي. تعليم
-//    الواجب الحر يبقى للطبقة المنمّطة فقط (لا مسار تشابه لصياغته).
+// ٢) محرك تصنيف النوايا الاحتمالي (إعادة هيكلة 2026-12-03 — سجل
+//    INTENT_REGISTRY أسفل): كل صياغة عربية حرة تُسجَّل بدرجات ثقة
+//    مرجّحة لكل النوايا دفعة واحدة (لا أولوية لترتيب كود) — تجذيع
+//    صرفي وتشابه كلمات غنيّ (تحرير/ثنائيات/احتواء محدود النسبة)
+//    ومرادفات عامية مصرية كبيانات، وتحليل عبارات مركّبة عند «و»
+//    العطف. فائز فوق عتبة التوجيه وبهامش واضح يُوجَّه لمعالج نيته،
+//    وتعادل القمة = توضيح ببدائل مرتّبة بالثقة، ودون العتبة = لا
+//    توجيه. الكيانات تُحلّ داخل المعالجات: المجموعة بالاسم (حرفياً
+//    ثم ضبابياً)، والشهر بعبارات ثابتة أو اسم شهر أو YYYY-MM،
+//    والفترة الصريحة بصيغة «من <تاريخ> إلى <تاريخ>»، وأعداد الغياب
+//    أرقاماً أو حروفاً. متابعة مجتزأة قصيرة تُستكمل من سياق آخر
+//    طلب في المحادثة. تعليم الواجب الحر يبقى إرشاداً للصيغة
+//    المنمّطة فقط (حارس تنفيذي لا يعترض أسئلة القراءة).
 // ٣) الغموض أو غياب كيان لازم = إجابة توضيحية بخيارات سريعة (أزرار
 //    بأسماء الكيانات — لا تخمين)، وأي إدخال آخر = إجابة مصممة بشبكة
 //    القدرات أزراراً — لا خطأ خام ولا فهم مزيّف ولا جُمل عجز (تصحيح
 //    المالك 2026-12-03: المساعد تفاعلي بأزرار وخيارات سريعة).
 //    الإجراءات تمرّ بآلة التأكيد نفسها (اقتراح ← هاش ← تأكيد).
+// ٤) الجيل التالي (أمر المالك 2026-12-04 — فوق إعادة هيكلة #309):
+//    • قدرات مركّبة: ملخص اليوم (daily_brief)، تقرير مجموعة يجمع
+//      الحصص والواجب والمتأخرات (group_report)، ومقارنة مجموعتين
+//      (compare_groups) — تركيب فوق نفس الجالبيات ودوال compute،
+//      وبواباتها تقاطع صلاحيات مجالاتها (لا توسيع أبداً).
+//    • مهام متسلسلة بتأكيد واحد مجمّع (batch_actions): تعادل نيّات
+//      إجراء فقط يُبنى حزمة خطوات تُقترح وتُؤكَّد مرة واحدة بنفس
+//      آلة الهاش، وبوابتها صلاحية كل خطوة على حدة.
+//    • فهم أعمق: إحالة مجموعة («والمجموعة التانية؟» = الطلب السابق
+//      بمجموعة جديدة)، وتصحيح ذاتي («لا قصدي…»)، ومتابعة شهر تعود
+//      لأحدث طلب شهري النطاق ولو تباعدت الأسئلة.
+//    • اقتراحات متابعة بعد كل قراءة: خيارات «التالي المحتمل» من
+//      سجل النوايا نفسه في حقل options الإضافي على رد القراءة.
+// ٥) جولة التطوير الثانية (أمر المالك 2026-12-04 «كمّل تطوير في
+//    الشات» — فوق الجيل التالي):
+//    • حزمة جزئية آمنة: خطوة ناقصة الكيان (تخطيطاً أو تأكيداً)
+//      تُعلَن مُتخطّاة بسببها في المعاينة والنتيجة ويُنفَّذ الباقي —
+//      لا إسقاط للكل ولا نجاح صامت (سدّ فجوة #315 المعلنة).
+//    • جدولة متكررة بطلب واحد: توليد شهور متتالية (حتى 3) أو
+//      لمجموعتين في حزمة توليد واحدة بتأكيد واحد.
+//    • بحث موحّد (entity_search): طالب/مجموعة/حصة قادمة من سؤال
+//      واحد بمطابقة ضبابية — قراءة مركّبة ببوابة تقاطع كالمعتاد.
+//    • قواعد تنبيه شرطية محفوظة (0123): «لو غاب… بلّغني» تُحفظ
+//      بتأكيد صريح وتُقيَّم قراءةً عند الطلب (alert_status وملخص
+//      اليوم) — لا إرسال تلقائي. وتذكيرات متابعة (create_reminder)
+//      تظهر في ملخص يوم استحقاقها. وتلخيص محادثة («لخّص اللي
+//      عملناه») من طلبات الحوار مصنّفة بنواياها.
+//    • اقتراحات متابعة واعية بالبيانات: تذكير/تنبيه لا يُقترحان
+//      إلا حين توجد نتيجة تستحق المتابعة فعلاً.
+// ٦) الجولة الثالثة (أمر المالك 2026-12-04 «خوارزمية أقوى» +
+//    توسعة «خلي الجولة أعمق») — فوق التسجيل الاحتمالي نفسه:
+//    • صرف أعمق: تجذيع جذري (rootArabicToken) بجانب الخفيف +
+//      أناغرام الحروف + ثلاثيات الحروف في التشابه الغني — صيغ
+//      الاشتقاق وقلب الحروف والأخطاء القاسية تُقرأ كأصولها.
+//    • تسجيل واعٍ بالكيانات: نية كياناتها (مجموعة/شهر/نطاق) حاضرة
+//      فعلاً في بيانات المدرّس تُرجَّح، ونية بلا كيانها الإلزامي
+//      تُخفَّض (entityBoosts/entityRequired في السجل).
+//    • نطاق نفي وشرط: «مش عايز الغايبين، عايز…» يُخمّد المنفيّ،
+//      واستثناء «إلا مجموعة X» يُصفّي ملخص اليوم ويفنّد الطلبات
+//      الكمّية على الباقيات بدل تنفيذها على المستثناة نفسها.
+//    • تواريخ نسبية كاملة: امبارح/من N يوم/الاسبوع ده/أول الشهر
+//      تُحلّ لنطاقات فعلية في استعلام التحصيل.
+//    • حلقة تعلّم من التصحيحات (0124): تصحيح المدرّس الناجح يُحفظ
+//      إشارة (من نية ← إلى نية، بلا أي نص أو بيانات شخصية) ويحسم
+//      تعادلاته المتكررة في جلساته التالية بلا إعادة سؤال.
+//    القياس ثلاثي: أساسية (136) + خصومية مولّدة بموجتين تصاعديتين
+//    (scripts/assistant-adversarial-battery.mjs) + قياس تعلّم فعلي
+//    بسيناريوهات «صحّح مرة → اسأل تاني» داخل البطارية الخصومية.
 // ----------------------------------------------------------------------------
 
 export interface DeterministicPlannerDeps {
@@ -1027,6 +1277,20 @@ export interface DeterministicPlannerDeps {
   loadGroups: (teacherId: string) => Promise<{ id: string; name: string }[]>
   /** ساعة قابلة للحقن (افتراضياً Date.now) لعبارات «الشهر ده/اللي فات/الجاي» */
   now?: () => number
+  /**
+   * إشارات تعلّم التصحيحات المحفوظة للمدرّس (مهاجرة 0124) — غياب
+   * الاعتمادية أو فشلها = لا انحياز متعلَّماً في هذا الطلب
+   */
+  loadIntentCorrections?: (teacherId: string) => Promise<IntentCorrectionSignal[]>
+  /**
+   * حفظ إشارة تصحيح واحدة (من نية إلى أخرى) — تُستدعى عند نجاح
+   * خطوة تصحيح ذاتي بنية مختلفة عن فائز الطلب الأصلي
+   */
+  recordIntentCorrection?: (
+    teacherId: string,
+    fromIntent: SimilarityIntent,
+    toIntent: SimilarityIntent,
+  ) => Promise<void>
 }
 
 const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'
@@ -1057,6 +1321,108 @@ function includesAnyArabic(norm: string, keywords: string[]): boolean {
   return keywords.some((k) => norm.includes(k))
 }
 
+// ============================================================================
+// طبقة النقحرة (فرانكو/Arabizi → عربي) — جولة بوس الداخلية 2026-12-04
+// ----------------------------------------------------------------------------
+// فجوة موثقة من الجولة التالتة: الأسئلة المكتوبة بحروف لاتينية («meen
+// gheeb kteer?») كانت تسقط كلها للرد المصمم لأن محرك التصنيف عربي
+// الحروف. الطبقة دي طبقة تطبيع قبل التصنيف فقط: كلمات فرانكو الشائعة
+// من قاموس صريح أولًا، وباقي الرموز اللاتينية بقواعد نقحرة مصرية
+// (أزواج حرفية ثم أرقام-حروف ثم حروف مفردة)، والمطابقة الضبابية
+// القائمة تمتص بقايا التقريب. الرموز العربية والأرقام الصرفة تمر
+// كما هي — فلا أثر على أي صياغة عربية قائمة.
+// ============================================================================
+const FRANCO_WORDS: Record<string, string> = {
+  meen: 'مين', min: 'مين', elly: 'اللي', eli: 'اللي', ele: 'اللي',
+  lessa: 'لسه', lesa: 'لسه', enaharda: 'النهارده', elnaharda: 'النهارده',
+  ennaharda: 'النهارده', hesa: 'حصه', hessa: 'حصه', hesas: 'حصص',
+  hessas: 'حصص', hasalt: 'حصلت', hasalna: 'حصلنا', hasaltu: 'حصلت',
+  gamalt: 'جمعت', gama3t: 'جمعت', gama3na: 'جمعنا', lamet: 'لميت',
+  feloos: 'فلوس', floos: 'فلوس', felos: 'فلوس', erad: 'ايراد',
+  wageb: 'واجب', elwageb: 'الواجب', wageeb: 'واجب',
+  sallem: 'سلم', salem: 'سلم', yisallem: 'يسلم',
+  mota2akher: 'متاخر', mot2akher: 'متاخر', motaakher: 'متاخر',
+  '3andi': 'عندي', '3andy': 'عندي', '3andena': 'عندنا',
+  ghaibeen: 'غايبين', ghaybeen: 'غايبين', ghaib: 'غايب', ghaieb: 'غايب',
+  dafa3: 'دفع', dafa3t: 'دفعت', daf3: 'دفع', madfa3sh: 'مدفعش',
+  dafa3etsh: 'دفعتش', dafa3et: 'دفعت', madfa3etsh: 'مدفعتش',
+  dafa3o: 'دفعو', madfa3osh: 'مدفعوش', gheebt: 'غيبت',
+  ma: 'ما', da: 'دا', de: 'دي', eh: 'ايه', kam: 'كام', kteer: 'كتير',
+  kter: 'كتير', aktar: 'اكتر', aktr: 'اكتر', marat: 'مرات', marra: 'مره',
+  elshahr: 'الشهر', elshaher: 'الشهر', shahr: 'شهر', bokra: 'بكره',
+  embare7: 'امبارح', emabare7: 'امبارح', imbarah: 'امبارح',
+  sallemo: 'سلمو', salemo: 'سلمو', masallemsh: 'مسلمش',
+  ma7adesh: 'محدش', ay: 'اي', hwa: 'هو', heya: 'هي', men: 'من',
+  taqs: 'طقس', eltaqs: 'الطقس',
+  '7asalt': 'حصلت', '7asalna': 'حصلنا', '7asaltu': 'حصلت',
+}
+
+const FRANCO_DIGRAPHS: [string, string][] = [
+  ['sh', 'ش'], ['kh', 'خ'], ['gh', 'غ'], ['th', 'ث'], ['dh', 'ذ'],
+  ['ch', 'تش'], ['ph', 'ف'], ['aa', 'ا'], ['ee', 'ي'], ['oo', 'و'],
+  ['ou', 'و'], ['ie', 'ي'], ['ei', 'ي'],
+]
+
+const FRANCO_DIGITS: Record<string, string> = {
+  '2': 'ء', '3': 'ع', '5': 'خ', '6': 'ط', '7': 'ح', '9': 'ص',
+}
+
+const FRANCO_LETTERS: Record<string, string> = {
+  a: 'ا', b: 'ب', c: 'ك', d: 'د', e: 'ا', f: 'ف', g: 'ج', h: 'ه',
+  i: 'ي', j: 'ج', k: 'ك', l: 'ل', m: 'م', n: 'ن', o: 'و', p: 'ب',
+  q: 'ق', r: 'ر', s: 'س', t: 'ت', u: 'و', v: 'ف', w: 'و', x: 'كس',
+  y: 'ي', z: 'ز',
+}
+
+function transliterateFrancoToken(token: string): string {
+  const lower = token.toLowerCase()
+  const known = FRANCO_WORDS[lower]
+  if (known) return known
+  // رقم صرف (عدد فعلي في السؤال) يبقى كما هو — طبقة الأعداد تقرأه.
+  if (/^\d+$/.test(lower)) return lower
+  let s = lower.replace(/['’]/g, '')
+  for (const [from, to] of FRANCO_DIGRAPHS) s = s.split(from).join(to)
+  let out = ''
+  for (const ch of s) {
+    if (ch >= '؀' && ch <= 'ۿ') {
+      out += ch // حرف عربي ناتج من زوج حرفي
+    } else if (FRANCO_DIGITS[ch]) {
+      out += FRANCO_DIGITS[ch]
+    } else if (FRANCO_LETTERS[ch]) {
+      out += FRANCO_LETTERS[ch]
+    } else if (/\d/.test(ch)) {
+      out += ch
+    }
+  }
+  return out
+}
+
+/**
+ * نقحرة نص كامل: كل رمز لاتيني/مختلط يتحوّل لعربي، وباقي النص
+ * (عربي/مسافات/ترقيم) يمر كما هو. تُستدعى قبل normalizeArabicText.
+ */
+export function transliterateFrancoText(input: string): string {
+  if (!/[A-Za-z]/.test(input)) return input
+  // بوابة إشارة: الطبقة لا تعمل على أي نص لاتيني عشوائي (إنجليزية
+  // حقيقية/هراء) — لازم إشارة فرانكو واحدة على الأقل: كلمة من
+  // القاموس، أو رمز مختلط رقم-حرف (dafa3/7asalt)، أو زوج حرفي
+  // فرانكو (sh/kh/gh/th). بلا إشارة يمر النص كما هو.
+  const tokens = input.match(/[A-Za-z0-9][A-Za-z0-9'’]*/g) ?? []
+  const hasSignal = tokens.some((tok) => {
+    const lower = tok.toLowerCase()
+    return (
+      lower in FRANCO_WORDS ||
+      (/\d/.test(lower) && /[a-z]/.test(lower)) ||
+      /(sh|kh|gh|th)/.test(lower)
+    )
+  })
+  if (!hasSignal) return input
+  return input.replace(
+    /[A-Za-z0-9][A-Za-z0-9'’]*/g,
+    (tok) => transliterateFrancoToken(tok),
+  )
+}
+
 /**
  * نص القدرات المصمم (تصحيح المالك 2026-12-03): سطر عنوان واحد قصير —
  * القدرات نفسها أزرار في شبكة الخيارات (deterministicCapabilityOptions)
@@ -1073,17 +1439,24 @@ export function deterministicCapabilitiesText(): string {
  * جملة «مقدرش» (قاعدة المالك: الفيتشر النايم حالة مصممة لا خطأ).
  */
 export function deterministicCapabilityOptions(): AssistantReplyOption[] {
-  const active: AssistantReplyOption[] = SIMILARITY_INTENTS.filter(
+  const active: AssistantReplyOption[] = INTENT_REGISTRY.filter(
     (s) => s.intent !== 'help',
   ).map((s) => ({ id: s.intent, label: s.label, message: s.example }))
   return [
     ...active,
     { id: 'set_homework', label: 'تعليم الواجب', message: 'علّم الواجب' },
+    // قدرات نمطية (تُبنى من بنية الجملة لا من سجل النوايا): قاعدة
+    // تنبيه شرطية وتذكير متابعة — أزرار نشطة بصياغتيهما المثال.
+    { id: 'create_alert_rule', label: 'تنبيه غياب شرطي', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
+    { id: 'create_reminder', label: 'تذكير متابعة', message: 'ذكّرني أتابع المتأخرين بكرة' },
     // قدرات مخططة غير مبنية (تعليم الواجب بصياغة حرة — وثيقة
     // DETERMINISTIC-ASSISTANT §9: تحتاج حلّ كيانات من سياق المحادثة)
     { id: 'soon_set_homework_free', label: 'تعليم الواجب بصياغة حرة', disabled: true, badge: 'soon' },
     { id: 'soon_attendance_mark', label: 'تسجيل الحضور', disabled: true, badge: 'soon' },
     { id: 'soon_reminders', label: 'إرسال التذكيرات', disabled: true, badge: 'soon' },
+    // تصدير/مشاركة نتائج الاستعلامات: اتبنت في العميل (أزرار نسخ/
+    // مشاركة على بطاقة كل نتيجة — جولة التطوير الثانية) فلا زر شبكة
+    // لها هنا: هي سلوك على النتيجة نفسها لا رسالة تُرسل.
   ]
 }
 
@@ -1138,6 +1511,32 @@ export function resolveMonthPhrase(norm: string, nowMs: number): string | null {
   if (/الشهر (الجاي|القادم|اللي جاي)/.test(norm)) return shiftedMonthKey(year, month, 1)
   if (/الشهر (اللي فات|الماضي|السابق)/.test(norm)) return shiftedMonthKey(year, month, -1)
   if (/الشهر (ده|الحالي)|هذا الشهر/.test(norm)) return monthKeyOf(year, month)
+  // الجولة الثالثة: العبارة النسبية مشوّشة إملائياً («الشهر الجيا»،
+  // «اللشهر الجاي»، «الشر الجاي») — الحرفي فوق يفشل عليها كلها.
+  // مطابقة ضبابية على مستوى الكلمات: كلمة تشبه «الشهر» ثم كلمة
+  // اتجاه (جاي/فات) في الكلمتين التاليتين بتشابه غني.
+  {
+    const tokens = similarityTokens(norm)
+    const anchor = tokens.findIndex(
+      (t) => richTokenSimilarity(t, 'الشهر') >= 0.7 || richTokenSimilarity(t, 'شهر') >= 0.75,
+    )
+    if (anchor >= 0) {
+      const after = tokens.slice(anchor + 1, anchor + 3)
+      if (after.some((t) => richTokenSimilarity(t, 'الجاي') >= 0.8 || t === 'القادم')) {
+        return shiftedMonthKey(year, month, 1)
+      }
+      if (
+        after.some(
+          (t) =>
+            richTokenSimilarity(t, 'فات') >= 0.8 ||
+            richTokenSimilarity(t, 'الماضي') >= 0.8 ||
+            richTokenSimilarity(t, 'السابق') >= 0.8,
+        )
+      ) {
+        return shiftedMonthKey(year, month, -1)
+      }
+    }
+  }
   const yearMatch = norm.match(/\b(20\d{2})\b/)
   const namedYear = yearMatch ? Number(yearMatch[1]) : year
   const numeric = norm.match(/شهر\s+(\d{1,2})\b/)
@@ -1147,6 +1546,78 @@ export function resolveMonthPhrase(norm: string, nowMs: number): string | null {
   }
   for (const [name, m] of Object.entries(AR_MONTH_NAMES)) {
     if (norm.includes(name)) return monthKeyOf(namedYear, m)
+  }
+  return null
+}
+
+const DAY_MS = 86_400_000
+
+function isoDateOf(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+/** أيام منذ السبت (بداية الأسبوع المصري) لتاريخ لحظة معطاة */
+function daysSinceSaturday(nowMs: number): number {
+  return (new Date(nowMs).getUTCDay() + 1) % 7
+}
+
+/**
+ * عبارة تاريخ نسبية في النص المُطبَّع → نطاق {from,to} فعلي أو null
+ * (الجولة الثالثة): «امبارح» و«النهارده» و«بكرة» و«من N يوم» و«آخر
+ * N يوم» و«الاسبوع ده/اللي فات/الجاي» (أسبوع يبدأ السبت) و«من أول
+ * الشهر». تُستهلك في خطوة التحصيل (نطاق حقيقي في الاستعلام) وفي
+ * سياق الكيانات للمصنّف. «من N يوم» = من N يوم فات لحد النهاردة،
+ * و«آخر N يوم» = نافذة N يوم كاملة تنتهي النهاردة.
+ */
+export function resolveRelativeDateRange(
+  norm: string,
+  nowMs: number,
+): { from: string; to: string } | null {
+  const shift = (d: number) => isoDateOf(nowMs + d * DAY_MS)
+  const today = shift(0)
+  // حدود الكلمة بنظرة خلفية/أمامية لا بفراغات: علامة الاستفهام
+  // الملتصقة («امبارح؟») كانت تكسر المطابقة فتسقط العبارة كلها
+  if (/(?<![\p{L}\p{N}])(امبارح|امس)(?![\p{L}\p{N}])/u.test(norm)) {
+    return { from: shift(-1), to: shift(-1) }
+  }
+  if (/(?<![\p{L}\p{N}])(بكره|غدا)(?![\p{L}\p{N}])/u.test(norm)) {
+    return { from: shift(1), to: shift(1) }
+  }
+  if (/الاسبوع (اللي فات|الماضي)/.test(norm)) {
+    const back = daysSinceSaturday(nowMs)
+    return { from: shift(-(back + 7)), to: shift(-(back + 1)) }
+  }
+  if (/الاسبوع الجاي/.test(norm)) {
+    const fwd = 7 - daysSinceSaturday(nowMs)
+    return { from: shift(fwd), to: shift(fwd + 6) }
+  }
+  if (/الاسبوع (ده|الحالي)/.test(norm)) {
+    return { from: shift(-daysSinceSaturday(nowMs)), to: today }
+  }
+  if (/من اول الشهر|اول الشهر/.test(norm)) {
+    const d = new Date(nowMs)
+    return { from: monthKeyOf(d.getUTCFullYear(), d.getUTCMonth() + 1) + '-01', to: today }
+  }
+  const lastN = norm.match(/(?:في\s+)?اخر\s+(\S+)\s+(يوم|ايام)/)
+  if (lastN) {
+    const n = /^\d+$/.test(lastN[1])
+      ? Number(lastN[1])
+      : (ARABIC_NUMBER_WORDS[lastN[1]] ?? null)
+    if (n !== null && n >= 1 && n <= 90) return { from: shift(-(n - 1)), to: today }
+  }
+  const agoN = norm.match(/من\s+(\S+)\s+(يوم|ايام)/)
+  if (agoN) {
+    const n = /^\d+$/.test(agoN[1])
+      ? Number(agoN[1])
+      : (ARABIC_NUMBER_WORDS[agoN[1]] ?? null)
+    if (n !== null && n >= 1 && n <= 90) return { from: shift(-n), to: today }
+  }
+  if (/من\s+يومين/.test(norm)) return { from: shift(-2), to: today }
+  if (/من\s+اسبوع/.test(norm)) return { from: shift(-7), to: today }
+  if (
+    /(?<![\p{L}\p{N}])(النهارده|اليوم)(?![\p{L}\p{N}])/u.test(norm)
+  ) {
+    return { from: today, to: today }
   }
   return null
 }
@@ -1202,8 +1673,150 @@ function resolveGroupByName(
   })
   if (matches.length === 1) return { status: 'one', group: matches[0] }
   if (matches.length > 1) return { status: 'many', matches }
-  if (groups.length === 1) return { status: 'one', group: groups[0] }
+  if (groups.length === 1) {
+    // مجموعة السنتر الوحيدة هي المقصودة ما لم يُسمِّ الأمر مجموعةً
+    // أخرى صراحة: تسمية صريحة لا تطابقها = لا حلّ (سؤال توضيحي من
+    // المعالج) — ممنوع التخمين الصامت على مجموعة لم تُذكر (عيب حي
+    // من اختبار المالك 2026-12-04: «مجموعة السبت» نُفّذت على
+    // مجموعة السنتر الوحيدة باسم مختلف تماماً).
+    if (mentionsUnmatchedGroupName(norm, groups[0])) {
+      // الجولة الثالثة: الاسم قد يكون حاضراً بترتيب معكوس («السبت
+      // مجموعة») فلا تراه «ما بعد مجموعة» — الحلّ الضبابي العام
+      // يلتقطه من أي موضع قبل إعلان عدم التطابق، وحارس العيب الحي
+      // يبقى: اسم مختلف فعلاً لا يطابقه الضبابي فيبقى «لا حلّ»
+      const fuzzy = fuzzyGroupResolution(norm, groups)
+      if (fuzzy.status === 'one') return fuzzy
+      return { status: 'none' }
+    }
+    return { status: 'one', group: groups[0] }
+  }
+  return fuzzyGroupResolution(norm, groups)
+}
+
+/**
+ * هل يسمّي النص مجموعةً («مجموعة <اسم>») لا تطابق مجموعة معطاة؟
+ * الاسم المذكور = حتى ٣ كلمات بعد «مجموعة»؛ المطابقة = أي كلمة منه
+ * بتشابه غني ≥ 0.8 مع أي كلمة مميِّزة من اسم المجموعة المسجّلة.
+ * لا تسمية أصلاً أو «مجموعة» بلا اسم بعدها = ليست تسمية مخالفة.
+ */
+function mentionsUnmatchedGroupName(
+  norm: string,
+  group: { id: string; name: string },
+): boolean {
+  const at = norm.indexOf('مجموعه')
+  if (at < 0) return false
+  const after = similarityTokens(norm.slice(at + 'مجموعه'.length)).slice(0, 3)
+  if (after.length === 0) return false
+  const nameTokens = similarityTokens(normalizeArabicText(group.name)).filter(
+    (t) => t !== 'مجموعه',
+  )
+  if (nameTokens.length === 0) return false
+  return !after.some((t) =>
+    nameTokens.some((nt) => richTokenSimilarity(t, nt) >= 0.8),
+  )
+}
+
+/**
+ * حلّ مجموعة ضبابي عند فشل المطابقة الحرفية: اسم المجموعة (منزوعاً
+ * كلمة «مجموعة» العامة) يُقارن كلمةً كلمة بتشابه غني؛ اسم وحيد بدرجة
+ * ≥ 0.8 ومتقدّم على أقرب منافس = هو المقصود (خطأ إملائي واحد في
+ * اسم المجموعة لا يعود بصاحبه إلى حلقة توضيح). الغموض الحقيقي يبقى
+ * «none» فيسأل المخطط كما كان.
+ */
+function fuzzyGroupResolution(
+  norm: string,
+  groups: { id: string; name: string }[],
+): GroupResolution {
+  const tokens = similarityTokens(norm)
+  if (tokens.length === 0) return { status: 'none' }
+  let best: { id: string; name: string } | null = null
+  let bestScore = 0
+  let secondScore = 0
+  for (const g of groups) {
+    const nameTokens = similarityTokens(normalizeArabicText(g.name)).filter(
+      (t) => t !== 'مجموعه',
+    )
+    if (nameTokens.length === 0) continue
+    let sum = 0
+    for (const nt of nameTokens) {
+      let b = 0
+      for (const t of tokens) b = Math.max(b, richTokenSimilarity(t, nt))
+      sum += b
+    }
+    const score = sum / nameTokens.length
+    if (score > bestScore) {
+      secondScore = bestScore
+      bestScore = score
+      best = g
+    } else if (score > secondScore) {
+      secondScore = score
+    }
+  }
+  if (best && bestScore >= 0.8 && bestScore > secondScore) {
+    return { status: 'one', group: best }
+  }
   return { status: 'none' }
+}
+
+/**
+ * مجموعة مستثناة بصيغة «إلا/ما عدا/غير مجموعة X» أو null (الجولة
+ * الثالثة): الاسم يُحلّ من ذيل النص بعد علامة الاستثناء فقط، وبشرط
+ * ذكر «مجموعة» أو اسمها صراحة في الذيل — فلا تُقرأ المستثناة هدفاً
+ * للطلب، ولا يبتلع «غير» الوصفي («فواتير غير مدفوعة») استثناءً وهمياً.
+ */
+export function parseExcludedGroup(
+  norm: string,
+  groups: { id: string; name: string }[],
+): { id: string; name: string } | null {
+  const m = norm.match(/(الا|ما عدا|ماعدا|غير)\s+/)
+  if (!m || m.index === undefined) return null
+  const tail = norm.slice(m.index)
+  const named =
+    tail.includes('مجموعه') ||
+    groups.some((g) => {
+      const name = normalizeArabicText(g.name)
+      return name.length > 0 && tail.includes(name)
+    })
+  if (!named) return null
+  const res = resolveGroupByName(tail, groups)
+  return res.status === 'one' ? res.group : null
+}
+
+/**
+ * استثناء كمّي في طلب مربوط بمجموعة واحدة («حصص كل المجموعات إلا
+ * مجموعة السبت»): بقية واحدة = هي الهدف؛ بقية متعددة = خطوة اختيار
+ * بينها بأزرار (المستثناة ليست بينها)؛ لا استثناء/لا كمّ = null
+ * فيكمل الحلّ المعتاد.
+ */
+function groupExceptionStep(
+  norm: string,
+  groups: { id: string; name: string }[],
+  messageFor: (groupName: string) => string,
+): { step: PlannedStep } | { group: { id: string; name: string } } | null {
+  const excluded = parseExcludedGroup(norm, groups)
+  if (!excluded) return null
+  if (!/(كل|جميع|كلها|كلهم)/.test(norm)) return null
+  const remaining = groups.filter((g) => g.id !== excluded.id)
+  if (remaining.length === 0) {
+    return {
+      step: {
+        type: 'answer',
+        text: `«${excluded.name}» هي المجموعة الوحيدة المسجلة — استثناؤها يلغي الطلب نفسه. اطلبه من غير استثناء وهنفّذه عليها.`,
+      },
+    }
+  }
+  if (remaining.length === 1) return { group: remaining[0] }
+  return {
+    step: {
+      type: 'answer',
+      text: `استثنيت «${excluded.name}» — اختار مجموعة من الباقي:`,
+      options: remaining.map((g) => ({
+        id: `group:${g.id}`,
+        label: g.name,
+        message: messageFor(g.name),
+      })),
+    },
+  }
 }
 
 /** سؤال التوضيح عند غياب/غموض المجموعة — سطر قصير، والأسماء أزرار */
@@ -1268,25 +1881,91 @@ function extractEgyptianPhone(raw: string): string | null {
  * «مجموعة»)، بلا رقم الموبايل إن وُجد.
  */
 export function extractAddedStudentName(raw: string): string {
+  let rest: string
   const idx = raw.indexOf('طالب')
-  if (idx < 0) return ''
-  let rest = raw.slice(idx + 'طالب'.length)
-  // ما يلتصق بـ«طالب» مباشرة (تاء طالبة/ألف تنوين طالباً) ليس من الاسم
-  if (rest.startsWith('ة')) rest = rest.slice(1)
-  else if (rest.startsWith('اً')) rest = rest.slice(2)
-  else if (/^ا\s/.test(rest)) rest = rest.slice(1)
-  for (const marker of [' في مجموعة', ' لمجموعة', ' بمجموعة', ' مجموعة']) {
-    const cut = rest.indexOf(marker)
-    if (cut > 0) {
-      rest = rest.slice(0, cut)
-      break
+  if (idx >= 0) {
+    rest = raw.slice(idx + 'طالب'.length)
+    // ما يلتصق بـ«طالب» مباشرة (تاء طالبة/ألف تنوين طالباً) ليس من الاسم
+    if (rest.startsWith('ة')) rest = rest.slice(1)
+    else if (rest.startsWith('اً')) rest = rest.slice(2)
+    else if (/^ا\s/.test(rest)) rest = rest.slice(1)
+  } else {
+    // الجولة الثالثة: «طالب» مشوّشة («طألب» بهمزة، «طابل» بقلب
+    // حرفين) — البحث الحرفي يفشل فتضيع الصياغة كلها. مرساة ضبابية:
+    // أول كلمة يطابق مُطبَّعها «طالب» بتشابه غني ≥ 0.85، والاسم ما
+    // بعدها. (المسار الحرفي فوق يبقى هو الأصل لأي نص سليم.)
+    let anchorEnd = -1
+    for (const m of raw.matchAll(/\S+/g)) {
+      const tok = normalizeArabicText(m[0].replace(/[؟?،,.]/g, ''))
+      if (richTokenSimilarity(tok, 'طالب') >= 0.85) {
+        anchorEnd = (m.index ?? 0) + m[0].length
+        break
+      }
+    }
+    if (anchorEnd < 0) return ''
+    rest = raw.slice(anchorEnd)
+  }
+  // محدّدات المجموعة تُبحث في نسخة مطويّة الحروف (ة→ه، ى→ي، همزات→ا)
+  // بنفس أطوال النص حرفاً بحرف — فإملاء «مجموعه» بالهاء (شائع جداً)
+  // كان يفلت من محدّدات التاء المربوطة فيبتلع الاسمُ عبارةَ المجموعة
+  // كلها (عيب حي من اختبار المالك 2026-12-04). القطع عند أبكر محدّد.
+  const folded = rest.replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[إأآ]/g, 'ا')
+  // لا اسم أصلاً: النص بعد «طالب» يبدأ بمحدّد المجموعة نفسه («ضيف
+  // طالب في مجموعة السبت») — كان القطع يشترط موضعاً > 0 فتسرّبت
+  // عبارة المجموعة كلها اسماً وهمياً يُقترح على المدرّس (وجدته جولة
+  // التطوير الثانية أثناء بناء الحزمة الجزئية).
+  const foldedTrimmed = folded.replace(/^\s+/, '')
+  if (
+    foldedTrimmed.startsWith('في مجموعه') ||
+    foldedTrimmed.startsWith('لمجموعه') ||
+    foldedTrimmed.startsWith('بمجموعه') ||
+    foldedTrimmed.startsWith('مجموعه')
+  ) {
+    return ''
+  }
+  let cut = -1
+  for (const marker of [' في مجموعه', ' لمجموعه', ' بمجموعه', ' مجموعه']) {
+    const at = folded.indexOf(marker)
+    if (at > 0 && (cut < 0 || at < cut)) cut = at
+  }
+  // الجولة الثالثة: محدّد مجموعة مشوّش («مجموعت» بتاء مفتوحة،
+  // «مجموة» بحرف ساقط) يفلت من المحدّدات الحرفية فيبتلع الاسمُ
+  // العبارةَ — قطع ضبابي عند أول كلمة تشبه «مجموعه» ≥ 0.8 (مع حرف
+  // الجر المنفصل قبلها إن وُجد)، والأبكر من القطعين هو الحاكم.
+  {
+    let offset = 0
+    for (const tok of folded.split(' ')) {
+      if (tok && richTokenSimilarity(tok, 'مجموعه') >= 0.8) {
+        let at = offset
+        const before = folded.slice(0, offset).trimEnd()
+        if (/(^|\s)(في|ل|ب)$/.test(before)) {
+          at = before.length - (before.split(' ').pop()?.length ?? 0)
+        }
+        // المحدّد في أول النص (بعد حرف الجر مباشرة) = لا اسم أصلاً —
+        // نفس قاعدة المسار الحرفي فوق بنسختها الضبابية
+        if (at <= 0) return ''
+        if (cut < 0 || at < cut) cut = at
+        break
+      }
+      offset += tok.length + 1
     }
   }
-  return rest
+  if (cut > 0) rest = rest.slice(0, cut)
+  const cleaned = rest
     .replace(EGYPTIAN_PHONE_PATTERN, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[،,.\s]+|[،,.\s؟?]+$/g, '')
     .trim()
+  // كلمات حشو تسبق الاسم في الصياغات الحرة («طالب جديد اسمه كريم»)
+  // ليست من الاسم نفسه — تُنزع من أوله فقط وبقاء كلمة واحدة على الأقل
+  const parts = cleaned.split(' ')
+  while (
+    parts.length > 1 &&
+    ['جديد', 'جديده', 'اسمه', 'اسمها', 'باسم'].includes(normalizeArabicText(parts[0]))
+  ) {
+    parts.shift()
+  }
+  return parts.join(' ')
 }
 
 /** إرشاد تعليم الواجب الحر — نص واحد ثابت للطبقة المنمّطة */
@@ -1294,14 +1973,55 @@ export function setHomeworkGuidanceText(): string {
   return 'تعليم الواجب بيتم من نتيجة ملخص الواجب نفسه: اطلب ملخص واجب المجموعة الأول وعلّم من نتيجته — أو بالصيغة المنمّطة set-homework:<sessionId>:<studentId>:<1|0>، وبيظهر لك بطاقة تأكيد قبل أي تنفيذ.'
 }
 
-/** خطوة قراءة المتأخرات — بناء واحد للطبقة المنمّطة وطبقة التشابه */
+/** خطوة قراءة المتأخرات — بناء واحد لكل مسارات التوجيه */
 function unpaidReadStep(): PlannedStep {
   return { type: 'read', tool: 'unpaid_students', args: {} }
 }
 
-/** خطوة قراءة الغياب — الحد من أول رقم في الأمر، وافتراضياً 3 كالنحو الحرفي */
+/** أعداد مكتوبة بالحروف (عامية وفصحى) — «خمس مرات» تُقرأ كالرقم 5 */
+const ARABIC_NUMBER_WORDS: Record<string, number> = {
+  // وحدة العدّ والمثنى: «مرة» (مره بعد التطبيع) = 1 و«مرتين» = 2 —
+  // بلا هذين كان «غاب اكتر من مرتين» يسقط للحدّ الافتراضي 3
+  مره: 1,
+  مرتين: 2,
+  حصتين: 2,
+  جلستين: 2,
+  واحد: 1,
+  اتنين: 2,
+  اثنين: 2,
+  تلات: 3,
+  تلاته: 3,
+  ثلاث: 3,
+  اربع: 4,
+  اربعه: 4,
+  خمس: 5,
+  خمسه: 5,
+  ست: 6,
+  سته: 6,
+  سبع: 7,
+  سبعه: 7,
+  تمن: 8,
+  تمانيه: 8,
+  تسع: 9,
+  تسعه: 9,
+  عشر: 10,
+  عشره: 10,
+}
+
+/** أول عدد في النص: رقم صريح أولاً، وإلا عدد مكتوب بالحروف */
+function firstNumberIn(norm: string): number | null {
+  const digit = firstIntegerIn(norm)
+  if (digit !== null) return digit
+  for (const t of similarityTokens(norm)) {
+    const n = ARABIC_NUMBER_WORDS[t] ?? ARABIC_NUMBER_WORDS[stemArabicToken(t)]
+    if (n !== undefined) return n
+  }
+  return null
+}
+
+/** خطوة قراءة الغياب — الحد من أول عدد في الأمر، وافتراضياً 3 كالنحو الحرفي */
 function absenceReadStep(norm: string): PlannedStep {
-  const n = firstIntegerIn(norm)
+  const n = firstNumberIn(norm)
   return {
     type: 'read',
     tool: 'absence_summary',
@@ -1309,27 +2029,176 @@ function absenceReadStep(norm: string): PlannedStep {
   }
 }
 
-/** خطوة قراءة التحصيل: فترة صريحة، وإلا شهر العبارة، وإلا الشهر الحالي */
+/** خطوة قراءة التحصيل: فترة صريحة، وإلا تاريخ نسبي، وإلا شهر العبارة، وإلا الشهر الحالي */
 function collectionReadStep(norm: string, nowMs: number): PlannedStep {
   const explicit = parseExplicitDateRange(norm)
   if (explicit) return { type: 'read', tool: 'collection_summary', args: explicit }
+  // الجولة الثالثة: «حصلت كام امبارح/من 3 ايام/الاسبوع ده» — نطاق
+  // نسبي حقيقي في الاستعلام بدل تجاهله والسقوط لشهر كامل
+  const relative = resolveRelativeDateRange(norm, nowMs)
+  if (relative) return { type: 'read', tool: 'collection_summary', args: relative }
   const month = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
   return { type: 'read', tool: 'collection_summary', args: monthDateRange(month) }
 }
 
+/** صيغة سؤال (لا أمر تنفيذي): علامة استفهام أو أداة استفهام مصرية */
+function looksLikeQuestion(raw: string, norm: string): boolean {
+  if (/[؟?]/.test(raw)) return true
+  return /^(مين|هل|ايه|كام|ليه|ازاي)\b/.test(norm) || /\s(مين|هل)\s/.test(norm)
+}
+
+const MONTH_NAME_STRIP = Object.keys(AR_MONTH_NAMES)
+
+/**
+ * عبارات الشهر تُنزع من سياق الطلب السابق عند استكمال متابعة: شهر
+ * المتابعة نفسها (إن ذُكر) هو الحاكم، وشهر الطلب القديم ضجيج.
+ */
+function stripMonthPhrases(norm: string): string {
+  let out = norm
+    .replace(/الشهر (الجاي|القادم|اللي جاي|اللي فات|الماضي|السابق|ده|الحالي)/g, ' ')
+    .replace(/هذا الشهر/g, ' ')
+    .replace(/شهر\s+\d{1,2}\b/g, ' ')
+    .replace(/\b20\d{2}-\d{1,2}\b/g, ' ')
+    .replace(/\b20\d{2}\b/g, ' ')
+  for (const name of MONTH_NAME_STRIP) out = out.split(name).join(' ')
+  return out.replace(/\s+/g, ' ').trim()
+}
+
+/** أسماء أدوات خطوات المخطط التي هي نفسها أسماء نيّات قابلة للتعلّم */
+const STEP_TOOL_INTENTS: ReadonlySet<string> = new Set([
+  'generate_sessions',
+  'add_student',
+  'unpaid_students',
+  'absence_summary',
+  'collection_summary',
+  'homework_summary',
+  'sessions_overview',
+  'daily_brief',
+  'group_report',
+  'compare_groups',
+  'entity_search',
+  'alert_status',
+])
+
+/** نية خطوة مخطط منفَّذة (قراءة/إجراء بأداة مسمّاة كنيّة) أو null */
+function intentOfPlannedStep(step: PlannedStep): SimilarityIntent | null {
+  if (step.type !== 'read' && step.type !== 'action') return null
+  return STEP_TOOL_INTENTS.has(step.tool) ? (step.tool as SimilarityIntent) : null
+}
+
+/** أعلى نية مصنّفة فوق عتبة التوجيه لنص مُطبَّع — أو null */
+function topScoredIntent(norm: string): SimilarityIntent | null {
+  const scored = scoreSimilarityIntents(norm)
+  return scored.length > 0 && scored[0].score >= INTENT_ROUTE_CONFIDENCE
+    ? scored[0].intent
+    : null
+}
+
+/** نيّات تُقرأ بعبارات الشهر — متابعة الشهر تعود لآخر طلب منها */
+const MONTH_SCOPED_INTENTS: ReadonlySet<SimilarityIntent> = new Set([
+  'collection_summary',
+  'sessions_overview',
+  'generate_sessions',
+])
+
+/** نيّات مربوطة بمجموعة واحدة — تصلح هدفاً لإحالة «والمجموعة التانية؟» */
+const GROUP_SCOPED_INTENTS: ReadonlySet<SimilarityIntent> = new Set([
+  'homework_summary',
+  'sessions_overview',
+  'generate_sessions',
+  'add_student',
+  'group_report',
+])
+
+/**
+ * استكمال سياقي لرسالة مجتزأة: الرسالة القصيرة (≤ ٣ كلمات — شهر
+ * وحده/اسم مجموعة وحده) التي لا تُصنَّف وحدها تُلحق بطلب مستخدم
+ * سابق في المحادثة (منزوع عبارات الشهر) وتُصنَّف كمطلب واحد. رسالة
+ * أطول لا تُستكمل أبداً: سؤال جديد مكتمل لا يُختطف بسياق قديم.
+ * متابعة الشهر تحديداً (٤ كلمات بحد أقصى — «والشهر اللي فات؟») تعود
+ * لأحدث طلب شهري النطاق في المحادثة ولو فصل بينهما سؤال آخر: ذاكرة
+ * الجلسة أطول من «آخر رسالة فقط» (الجيل التالي).
+ */
+function augmentWithHistory(raw: string, history: ChatHistoryTurn[]): string | null {
+  const norm = normalizeArabicText(raw)
+  const monthFollowUp =
+    norm.includes('الشهر') || resolveMonthPhrase(norm, Date.now()) !== null
+  if (similarityTokens(norm).length > (monthFollowUp ? 4 : 3)) return null
+  const userTurns = history.filter((t) => t.role === 'user')
+  if (userTurns.length === 0) return null
+  let prevUser = userTurns[userTurns.length - 1]
+  if (monthFollowUp) {
+    for (let i = userTurns.length - 1; i >= 0; i--) {
+      const top = topScoredIntent(normalizeArabicText(userTurns[i].text))
+      if (top && MONTH_SCOPED_INTENTS.has(top)) {
+        prevUser = userTurns[i]
+        break
+      }
+    }
+  }
+  const prev = stripMonthPhrases(normalizeArabicText(prevUser.text))
+  if (!prev) return null
+  return `${raw} ${prev}`
+}
+
+/**
+ * بقايا رسالة تصحيح ذاتي («لا قصدي…»): المدرّس يصحّح طلبه السابق —
+ * علامات التصحيح تُنزع ويبقى المقصود الجديد وحده، أو null إن لم تكن
+ * الرسالة تصحيحاً. التصحيح لا يُنفّذ شيئاً بنفسه: بقاياه تُصنَّف
+ * كأي طلب (وحدها أولاً، ثم مدموجة بالطلب السابق منزوع الشهر).
+ */
+function correctionRemainder(norm: string): string | null {
+  if (!/(^|\s)(لا قصدي|قصدي|اقصد|غلط|مش دي|مش ده)(\s|$)/.test(norm)) return null
+  const out = norm
+    .replace(/لا قصدي/g, ' ')
+    .replace(/\bقصدي\b/g, ' ')
+    .replace(/\bاقصد\b/g, ' ')
+    .replace(/\bغلط\b/g, ' ')
+    .replace(/مش (دي|ده)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return out && out !== norm ? out : null
+}
+
 // ----------------------------------------------------------------------------
-// طبقة التشابه — المرحلة 2 من تصنيف النية (بند 6 «د» — الوثيقة §9):
-// قواعد أعمق (مجموعات مرادفات لكل نية) + تشابه نصي على مستوى الكلمة
-// (احتواء/مسافة تحرير) فوق النص المُطبَّع نفسه. تعمل فقط بعد فشل كل
-// الطبقات المنمّطة، وتوجّه لمعالجات النيّات نفسها — فحلّ الكيانات
-// وآلة التأكيد والتوضيحات المصممة لا تتغير. فائز وحيد فوق العتبة
-// وبهامش واضح = توجيه؛ تعادل القمة = توضيح مصمم بالخيارات؛ دون
-// العتبة = لا شيء (الرد المصمم القائم يكمل). أولوية الطبقة المنمّطة
-// تنعكس بقاعدة كبح واحدة: توليد الحصص المؤهَّل يُخرج قراءة الحصص
-// من المنافسة (التوليد يُفحص قبل قراءة الحصص حرفياً هناك أيضاً).
+// محرك تصنيف النوايا الاحتمالي (إعادة هيكلة بند 6 — أمر المالك
+// 2026-12-03: «مش تحسينات جزئية — إعادة هيكلة كاملة من جوه»).
+//
+// التشخيص الذي بُنيت عليه إعادة الهيكلة (مقاس ببطارية الصياغات
+// scripts/assistant-phrasing-battery.mjs — الأساس 85.2%):
+// • الطبقة الحرفية القديمة: مطابقة substring بقائمة كلمات صغيرة ثابتة
+//   وأولوية بترتيب الكود — لا ترتيب ولا ثقة، فتخسر أي صياغة بمرادف أو
+//   تصريف أو خطأ إملائي غير مُدرج حرفياً، وتُسكت نية صحيحة لصالح من
+//   سبقها في الكود (قراءة الحصص كانت تلتهم «حضّر حصص» و«مين مبيجيش
+//   الحصص» لأن «حصص» تُفحص قبل الغياب/التوليد).
+// • لا تجذيع صرفي: «المتأخرين» ≠ «متأخر» على مستوى الكلمة، والاحتواء
+//   النصي كان يخفي العجز جزئياً فقط.
+// • طبقة التشابه القديمة: ليفنشتاين وحده بحدّ كلمة مرتفع (0.72) يقتل
+//   أخطاء الكلمات القصيرة والتبديلات، وعتبات (0.68/0.12) غير معايَرة.
+// • المخطط كان يتجاهل سياق المحادثة كلياً (input.history لا تُقرأ):
+//   أي متابعة مجتزأة («الشهر الجاي»، اسم مجموعة وحده) تسقط للرد العام.
+// • استخراج الكيانات: أرقام مكتوبة بالحروف لا تُقرأ («خمس مرات» = 3
+//   افتراضياً)، وحلّ المجموعة بالاسم حرفي فقط (خطأ واحد = حلقة توضيح).
+//
+// البنية الجديدة — إضافة نية = بيانات في السجل، لا كود متشابك:
+// ١) سجل نوايا معلَن (INTENT_REGISTRY): لكل نية مجموعات مفاهيم مرجّحة
+//    (AND — كل مجموعة شرط تأهُّل)، وبوابة أيٍّ منها (OR) عند الحاجة،
+//    وإشارات داعمة ترفع الثقة ولا تؤهِّل وحدها، وقاعدة كبح معلَنة.
+// ٢) درجة ثقة احتمالية: تغطية أدلّة مرجّحة — درجة كل مجموعة = أقوى
+//    إشارة فيها (وزن الإشارة × تشابهها)، وثقة النية = المتوسط المرجّح
+//    لمجموعاتها معدَّلاً باحتمالية الإشارات الداعمة. قرار بثلاث مناطق:
+//    ثقة ≥ عتبة التوجيه وهامش واضح عن أقرب منافس = توجيه؛ ثقة عالية
+//    بهامش ضيّق = توضيح ببدائل مرتّبة بالثقة؛ دونها = لا توجيه.
+// ٣) تشابه كلمات غني: تجذيع عربي خفيف (سوابق/لواحق) + مسافة تحرير +
+//    معامل ثنائيات الحروف (Dice) — يلتقط التصريفات والأخطاء والتبديل.
+// ٤) تحليل عبارات مركّبة: تُسجَّل النية على النص كله وعلى كل عبارة
+//    مفصولة بـ«و» العطف، وتُؤخذ الأقوى — سؤالان في رسالة يظهران
+//    بديلين مرتّبين في التوضيح بدل إسكات أحدهما.
+// نموذج الأمان لم يُمس: نفس الأدوات والصلاحيات، والكتابة لا تتم إلا
+// باقتراح + تأكيد بالهاش — التحسين في الفهم فقط.
 // ----------------------------------------------------------------------------
 
-/** أسماء النيّات القابلة للتوجيه بالتشابه */
+/** أسماء النيّات القابلة للتوجيه بالتصنيف الاحتمالي */
 export type SimilarityIntent =
   | 'help'
   | 'generate_sessions'
@@ -1339,23 +2208,77 @@ export type SimilarityIntent =
   | 'collection_summary'
   | 'homework_summary'
   | 'sessions_overview'
+  | 'daily_brief'
+  | 'group_report'
+  | 'compare_groups'
+  | 'entity_search'
+  | 'alert_status'
 
-interface SimilarityIntentSpec {
+/** إشارة واحدة في سجل نية: نصها المُطبَّع ووزنها (قوة دليلها) */
+interface IntentCueSpec {
+  text: string
+  weight: number
+}
+
+/** مجموعة مفاهيم: أقوى إشارة فيها هي درجة المجموعة */
+interface IntentGroupSpec {
+  weight: number
+  cues: IntentCueSpec[]
+}
+
+interface IntentSpec {
   intent: SimilarityIntent
-  /** مجموعات مرادفات: كل مجموعة لازم توصل حدّها (نية مركّبة = مفهوم + فعل) */
-  anchorGroups: string[][]
-  /** إشارات داعمة تقوّي الدرجة بوزن صغير — لا تؤهِّل وحدها أبداً */
-  boosters: string[]
-  /** اسم النية ومثالها في توضيح التعادل */
+  /** مجموعات AND: كلها شرط تأهُّل (نية مركّبة = مفهوم + فعل) */
+  groups: IntentGroupSpec[]
+  /** بوابة OR اختيارية: مجموعة واحدة يكفي تجاوزها حدّ التأهُّل */
+  anyOf?: IntentGroupSpec
+  /** إشارات داعمة ترفع الثقة بوزن احتمالي — لا تؤهِّل وحدها أبداً */
+  boosters: IntentCueSpec[]
+  /** نوايا تُكبح حين تتأهّل هذه النية فوق عتبة التوجيه */
+  suppresses?: SimilarityIntent[]
+  /**
+   * ترجيح واعٍ بالكيانات (الجولة الثالثة): عوامل رفع تُطبَّق على
+   * الثقة حين يكون الكيان المطلوب حاضراً فعلاً في بيانات/نص الطلب
+   * (مجموعة مذكورة أو محلولة، عبارة شهر، نطاق تاريخ) — فالنية التي
+   * تملك كياناتها تتقدّم على منافسة بلا كيانات.
+   */
+  entityBoosts?: { group?: number; month?: number; range?: number }
+  /**
+   * كيان لا غنى عنه دلالياً (مجموعة لتقرير/مقارنة): غياب أي إشارة
+   * له من النص يُخفّض الثقة (×0.85) — النية بلا كيانها ضجيج غالباً.
+   */
+  entityRequired?: 'group'
+  /** اسم النية ومثالها في توضيح التعادل وشبكة القدرات */
   label: string
   example: string
 }
 
-const SIMILARITY_INTENTS: SimilarityIntentSpec[] = [
+const cue = (text: string, weight = 1): IntentCueSpec => ({ text, weight })
+const grp = (cues: IntentCueSpec[], weight = 1): IntentGroupSpec => ({ weight, cues })
+
+/**
+ * سجل النوايا — المصدر الوحيد لبيانات التصنيف. إضافة نية جديدة =
+ * إدخال هنا + معالج في جدول إرسال المخطط، بلا لمس منطق التسجيل.
+ * كل النصوص بصورتها المُطبَّعة (ة→ه، ى→ي، ئ→ي، ؤ→و، إ/أ/آ→ا).
+ */
+export const INTENT_REGISTRY: IntentSpec[] = [
   {
     intent: 'help',
-    anchorGroups: [
-      ['مساعده', 'ساعدني', 'الاوامر', 'ازاي استخدمك', 'بتعرف تعمل ايه', 'ايه اللي بتقدر'],
+    groups: [
+      grp([
+        cue('مساعده'),
+        cue('ساعدني'),
+        cue('الاوامر'),
+        cue('اوامر', 0.9),
+        cue('ازاي استخدمك'),
+        cue('بتعرف تعمل ايه'),
+        cue('ايه اللي بتقدر'),
+        cue('ايه اللي تقدر'),
+        cue('تقدر تعمل ايه'),
+        cue('انت تقدر تعمل ايه'),
+        cue('ممكن تعمل ايه', 0.95),
+        cue('قدراتك', 0.9),
+      ]),
     ],
     boosters: [],
     label: 'المساعدة والقدرات',
@@ -1363,75 +2286,450 @@ const SIMILARITY_INTENTS: SimilarityIntentSpec[] = [
   },
   {
     intent: 'generate_sessions',
-    anchorGroups: [
-      ['حصص', 'حصه', 'جلسات', 'جلسه'],
-      ['ولد', 'انشي', 'جهز', 'اعمل', 'طلع', 'نظم', 'حضر'],
+    groups: [
+      grp([cue('حصص'), cue('حصه'), cue('جلسات'), cue('جلسه'), cue('الحصص', 0.95)]),
+      grp([
+        cue('ولد'),
+        cue('انشي'),
+        cue('جهز'),
+        cue('اعمل'),
+        cue('طلع'),
+        cue('نظم'),
+        cue('حضر'),
+        cue('اولد'),
+        cue('انشا'),
+        cue('سوي', 0.9),
+      ]),
     ],
     boosters: [],
+    suppresses: ['sessions_overview'],
+    entityBoosts: { group: 0.2, month: 0.15 },
     label: 'توليد حصص',
     example: 'ولّد حصص مجموعة السبت الشهر الجاي',
   },
   {
     intent: 'add_student',
-    anchorGroups: [
-      ['طالب', 'طالبه', 'طلاب'],
-      ['اضف', 'ضيف', 'زود', 'سجل', 'دخل', 'انشا', 'حط'],
+    groups: [
+      grp([cue('طالب'), cue('طالبه'), cue('طلاب')]),
+      grp([
+        cue('اضف'),
+        cue('ضيف'),
+        cue('زود'),
+        cue('سجل'),
+        cue('دخل'),
+        cue('انشا'),
+        cue('حط'),
+        cue('اضافه', 0.95),
+        cue('ضيفلي', 0.9),
+        cue('جديد', 0.85),
+      ]),
     ],
     boosters: [],
+    entityBoosts: { group: 0.2 },
     label: 'إضافة طالب',
     example: 'أضف طالب كريم سامي في مجموعة السبت',
   },
   {
     intent: 'unpaid_students',
-    anchorGroups: [
-      ['متاخر', 'مديون', 'مديونيه', 'ديون', 'المستحقات', 'دفعش', 'اقساط'],
+    groups: [
+      grp([
+        cue('متاخر'),
+        cue('متاخرين', 0.95),
+        cue('مديون'),
+        cue('مديونيه'),
+        cue('ديون'),
+        cue('المستحقات'),
+        cue('دفعش'),
+        cue('مدفعش'),
+        cue('مدفعوش'),
+        cue('اقساط'),
+        cue('عليه فلوس'),
+        cue('عليهم فلوس'),
+        cue('لسه مدفع', 0.95),
+        // «الفلوس لسه بره» = مستحقات عند الطلاب لم تُحصَّل — صياغة
+        // عامية بلا أي كلمة من قاموس الدفع الصريح (الجولة الثالثة)
+        cue('لسه بره', 0.9),
+        cue('مخلصش', 0.9),
+      ]),
     ],
-    boosters: ['فلوس', 'عليه', 'لسه'],
+    boosters: [cue('فلوس'), cue('عليه'), cue('لسه')],
     label: 'المتأخرات والمستحقات',
     example: 'مين عليه متأخرات؟',
   },
   {
     intent: 'absence_summary',
-    anchorGroups: [
-      ['غياب', 'غاب', 'غايب', 'الغايبين', 'بيغيب', 'تغيب', 'متغيب', 'غيابات', 'انقطاع'],
+    groups: [
+      grp([
+        cue('غياب'),
+        cue('غاب'),
+        cue('غايب'),
+        cue('الغايبين'),
+        cue('غايبين', 0.95),
+        cue('بيغيب'),
+        cue('بيغيبوا', 0.95),
+        cue('تغيب'),
+        cue('متغيب'),
+        cue('غيابات'),
+        cue('انقطاع'),
+        cue('محضرش', 0.95),
+        cue('مبيجيش', 0.95),
+        cue('مبيحضرش', 0.95),
+        // نفي الحضور بالعامية: «مجاش» = لم يحضر — دليل غياب صريح كان
+        // غائباً فخسرت الصياغة أمام «حصص» («مين مجاش الحصص؟»)
+        cue('مجاش'),
+        cue('ماجاش', 0.95),
+        cue('مش بييجي', 0.95),
+      ]),
     ],
-    boosters: ['حضور', 'مرات', 'كتير'],
+    boosters: [cue('حضور'), cue('مرات'), cue('كتير')],
+    // سؤال غياب واضح لا تخطفه قراءة الحصص لمجرد ذكر «حصص» فيه
+    suppresses: ['sessions_overview'],
     label: 'الغياب',
     example: 'مين غاب أكتر من ٣ مرات؟',
   },
   {
     intent: 'collection_summary',
-    anchorGroups: [
-      ['تحصيل', 'حصلت', 'المحصل', 'جمعت', 'لميت', 'ايراد', 'ايرادات', 'قبضت', 'حصيله', 'المحصله'],
+    groups: [
+      grp([
+        cue('تحصيل'),
+        cue('حصلت'),
+        cue('المحصل'),
+        cue('المحصله'),
+        cue('جمعت'),
+        cue('لميت'),
+        cue('اتلمت', 0.95),
+        cue('ايراد'),
+        cue('ايرادات'),
+        cue('قبضت'),
+        cue('حصيله'),
+        cue('اتحصل', 0.95),
+      ]),
     ],
-    boosters: ['شهر', 'كام', 'فلوس'],
+    boosters: [cue('شهر'), cue('كام'), cue('فلوس')],
+    entityBoosts: { month: 0.2, range: 0.25 },
     label: 'التحصيل',
     example: 'حصّلت كام الشهر ده؟',
   },
   {
     intent: 'homework_summary',
-    anchorGroups: [['واجب', 'تكليف', 'فروض']],
-    boosters: ['مجموعه'],
+    groups: [
+      grp([
+        cue('واجب'),
+        cue('واجبات', 0.95),
+        cue('تكليف'),
+        cue('تكليفات', 0.95),
+        cue('فروض'),
+      ]),
+    ],
+    boosters: [cue('مجموعه')],
+    entityBoosts: { group: 0.15 },
     label: 'واجب مجموعة',
     example: 'واجب مجموعة السبت',
   },
   {
     intent: 'sessions_overview',
-    anchorGroups: [['جدول', 'مواعيد', 'جلسات']],
-    boosters: ['حصص', 'حصه'],
+    groups: [],
+    anyOf: grp([
+      cue('جدول'),
+      cue('مواعيد'),
+      cue('جلسات'),
+      // «حصص» وحدها إشارة أضعف (قد تكون توليداً/غياباً) — وزنها أقل
+      // فتخسر أمام نية كاملة الثقة وتفوز حين لا منافس أقوى منها
+      cue('حصص', 0.85),
+      cue('حصه', 0.85),
+    ]),
+    boosters: [],
+    entityBoosts: { group: 0.2, month: 0.15 },
     label: 'حصص/مواعيد مجموعة',
     example: 'حصص مجموعة السبت الشهر ده',
   },
+  {
+    // ملخص اليوم الاستباقي: إشاراته عبارات «اليوم/النهارده» المركّبة
+    // حتى لا تلتقط «ملخص واجب» أو «حصص النهاردة» وحدها
+    intent: 'daily_brief',
+    groups: [
+      grp([
+        cue('ملخص اليوم'),
+        cue('ملخص النهارده', 0.95),
+        cue('ملخص يومي', 0.95),
+        // «عندي النهارده» بلا «ايه» وحدها: سؤال «ايه اخبار الطقس
+        // النهارده؟» يشارك «ايه/النهارده» ولا يشارك «عندي/ملخص» —
+        // فالدليل الحاكم هو اقتران «عندي» بـ«النهارده» لا أيٌّ منهما
+        cue('عندي النهارده', 0.95),
+        cue('اجنده اليوم', 0.9),
+        cue('برنامج اليوم', 0.85),
+      ]),
+    ],
+    boosters: [cue('النهارده'), cue('اليوم')],
+    label: 'ملخص اليوم',
+    example: 'ملخص اليوم',
+  },
+  {
+    // تقرير مجموعة مركّب: «تقرير» وحدها دليله — والتقرير يشمل الواجب
+    // والحصص ضمناً فيكبح قراءتيهما المفردتين حين يتصدّر
+    intent: 'group_report',
+    // «report» اللاتينية إشارة خلط عربي-إنجليزي شائعة («عايز report
+    // عن المجموعة») — بلا ها لا دليل عربي في الجملة أصلاً (الجولة ٣)
+    groups: [grp([cue('تقرير'), cue('report', 0.9)])],
+    boosters: [cue('مجموعه'), cue('شامل', 0.9)],
+    suppresses: ['homework_summary', 'sessions_overview'],
+    entityBoosts: { group: 0.3, month: 0.1 },
+    entityRequired: 'group',
+    label: 'تقرير مجموعة',
+    example: 'تقرير مجموعة السبت',
+  },
+  {
+    // مقارنة مجموعتين: طلبها لا تخدمه أي قراءة مفردة (لكل قراءة
+    // مجموعة واحدة) — فحين تتأهّل بثقة تكبح القراءات المفردة التي
+    // قد تخطف كلماتها («في الواجب»، «في الحضور»)
+    intent: 'compare_groups',
+    groups: [
+      grp([
+        cue('قارن'),
+        cue('مقارنه', 0.95),
+        cue('قارني', 0.9),
+        cue('الفرق بين', 0.9),
+      ]),
+    ],
+    boosters: [cue('واجب'), cue('حصص'), cue('حضور')],
+    suppresses: ['absence_summary', 'homework_summary', 'sessions_overview'],
+    entityBoosts: { group: 0.25 },
+    entityRequired: 'group',
+    label: 'مقارنة مجموعتين',
+    example: 'قارن بين مجموعة السبت ومجموعة الاثنين',
+  },
+  {
+    // بحث موحّد عن كيان (جولة التطوير الثانية): إشاراته أفعال البحث
+    // الصريحة فقط — صيغة «فين + كيان» ليست هنا عمداً: كلمة «فين»
+    // تتطابق ضبابياً مع «في» فتتسلل لأسئلة المواعيد والمقارنات،
+    // فصيغتها تُعالج في مرحلة نمطية دقيقة في المخطط (planFeinSearch)
+    // بشرط غياب «حصص» من السؤال.
+    intent: 'entity_search',
+    groups: [
+      grp([
+        cue('دور علي'),
+        cue('ابحث'),
+        cue('اوصل ل', 0.9),
+      ]),
+    ],
+    boosters: [cue('طالب'), cue('مجموعه')],
+    label: 'بحث عن طالب/مجموعة',
+    example: 'دوّر على كريم سامي',
+  },
+  {
+    // حالة التنبيهات المحفوظة (جولة التطوير الثانية): كلمة التنبيه
+    // نفسها دليله — وإنشاء القاعدة الشرطي نمط بنيوي سابق للتوجيه
+    // فلا يتصادم معها («بلّغني» لا تحتوي «تنبيه» أصلاً).
+    intent: 'alert_status',
+    groups: [
+      grp([
+        cue('تنبيهات'),
+        cue('التنبيه'),
+        cue('قواعد التنبيه', 0.95),
+      ]),
+    ],
+    boosters: [cue('اخبار'), cue('وريني')],
+    label: 'التنبيهات المحفوظة',
+    example: 'ايه اخبار التنبيهات؟',
+  },
 ]
+
+/** حدّ تأهُّل مجموعة مفاهيم واحدة في محرك التصنيف */
+const INTENT_GROUP_FLOOR = 0.55
+/** عتبة التوجيه: ثقة الفائز الأدنى للتنفيذ/القراءة المباشرة */
+export const INTENT_ROUTE_CONFIDENCE = 0.66
+/**
+ * هامش التعادل الأقصى بين الفائز وأقرب منافس: الفعلي = 10% من ثقة
+ * الفائز بحدّ أدنى 0.08 وأقصى هذه القيمة — فإشارة مخفَّضة الوزن
+ * (0.85) لا تعادل نية شبه مؤكدة (0.95)، وتعادل التطابق التام (1/1)
+ * يبقى توضيحاً دائماً.
+ */
+export const INTENT_TIE_MARGIN = 0.12
+
+const STEM_PREFIXES = ['وال', 'فال', 'بال', 'كال', 'لل', 'ال']
+const STEM_SUFFIXES = ['هما', 'هم', 'ها', 'ين', 'ون', 'ات', 'ان', 'ني', 'نا', 'ت', 'ه']
+
+/**
+ * تجذيع عربي خفيف للمطابقة فقط (لا يُخزَّن ولا يُعرض): ينزع سابقة
+ * تعريف/عطف واحدة ولاصقة صرفية واحدة بشرط بقاء جذر من ٣ أحرف على
+ * الأقل — فيساوي «المتأخرين» بـ«متأخر» و«حصلنا» بـ«حصلت» عند المقارنة.
+ */
+export function stemArabicToken(token: string): string {
+  let s = token
+  for (const p of STEM_PREFIXES) {
+    if (s.startsWith(p) && s.length - p.length >= 3) {
+      s = s.slice(p.length)
+      break
+    }
+  }
+  for (const suf of STEM_SUFFIXES) {
+    if (s.endsWith(suf) && s.length - suf.length >= 3) {
+      s = s.slice(0, s.length - suf.length)
+      break
+    }
+  }
+  return s
+}
+
+/** معامل دايس على ثنائيات الحروف — يلتقط التبديلات والأخطاء الموضعية */
+function bigramDice(a: string, b: string): number {
+  if (a.length < 2 || b.length < 2) return 0
+  const grams = new Map<string, number>()
+  for (let i = 0; i < a.length - 1; i++) {
+    const g = a.slice(i, i + 2)
+    grams.set(g, (grams.get(g) ?? 0) + 1)
+  }
+  let inter = 0
+  for (let i = 0; i < b.length - 1; i++) {
+    const g = b.slice(i, i + 2)
+    const count = grams.get(g) ?? 0
+    if (count > 0) {
+      inter++
+      grams.set(g, count - 1)
+    }
+  }
+  return (2 * inter) / (a.length - 1 + (b.length - 1))
+}
+
+/** معامل دايس على ثلاثيات الحروف — بنية الكلمة الداخلية عند تشوّه موضعي */
+export function trigramDice(a: string, b: string): number {
+  if (a.length < 3 || b.length < 3) return 0
+  const grams = new Map<string, number>()
+  for (let i = 0; i < a.length - 2; i++) {
+    const g = a.slice(i, i + 3)
+    grams.set(g, (grams.get(g) ?? 0) + 1)
+  }
+  let inter = 0
+  for (let i = 0; i < b.length - 2; i++) {
+    const g = b.slice(i, i + 3)
+    const count = grams.get(g) ?? 0
+    if (count > 0) {
+      inter++
+      grams.set(g, count - 1)
+    }
+  }
+  return (2 * inter) / (a.length - 2 + (b.length - 2))
+}
+
+const ROOT_PREFIXES = [
+  'وال', 'فال', 'بال', 'كال', 'لل', 'است', 'ال', 'ات',
+  'و', 'ف', 'ب', 'ك', 'ل', 'م', 'ت', 'ي', 'س', 'ا',
+]
+const ROOT_SUFFIXES = [
+  'هما', 'ات', 'ون', 'ين', 'ان', 'ها', 'هم', 'ني', 'نا', 'ه', 'ي',
+]
+
+/**
+ * تجذيع جذري تقريبي (الجولة الثالثة — للمطابقة فقط، لا يُخزَّن ولا
+ * يُعرض): نزع تدرّجي (سابقتان + لاحقة بحدّ بقاء ٣ أحرف) ثم طيّ ألف
+ * داخلي واحد في الكلمات الأطول — فيساوي صيغ الاشتقاق المختلفة عند
+ * مقارنتها ببعضها من الطرفين: «متأخر» و«اتأخر» → «اخر»، و«غايبين»
+ * و«غياب» → «غيب». أخطر من التجذيع الخفيف (قد يقرّب كلمات متباعدة)
+ * فوزنه في التشابه أدنى منه ويُشترط طول جذر ≥ ٣.
+ */
+export function rootArabicToken(token: string): string {
+  let s = token
+  for (let n = 0; n < 2; n++) {
+    let stripped = false
+    for (const p of ROOT_PREFIXES) {
+      if (s.startsWith(p) && s.length - p.length >= 3) {
+        s = s.slice(p.length)
+        stripped = true
+        break
+      }
+    }
+    if (!stripped) break
+  }
+  for (const suf of ROOT_SUFFIXES) {
+    if (s.endsWith(suf) && s.length - suf.length >= 3) {
+      s = s.slice(0, s.length - suf.length)
+      break
+    }
+  }
+  if (s.length >= 4) {
+    const at = s.indexOf('ا', 1)
+    if (at > 0) s = s.slice(0, at) + s.slice(at + 1)
+  }
+  return s
+}
+
+/** بصمة الأناغرام: الحروف مرتّبة — تساويها = نفس الحروف بترتيب مختلف */
+function anagramKey(s: string): string {
+  return [...s].sort().join('')
+}
+
+/** حدّ التشابه الغني للكلمة: أقل منه تُصفَّر المساهمة (ضد الضجيج) */
+const RICH_TOKEN_FLOOR = 0.55
+
+/**
+ * تشابه كلمتين غني (محرك التصنيف): تطابق = 1، جذر موحّد = 0.95،
+ * احتواء (بحدّ طول 3) = 0.9، وإلا الأعلى من نسبة مسافة التحرير
+ * ومعامل الثنائيات ونسبة التحرير على الجذور — بحدّ أدنى ضد الضجيج.
+ * (tokenSimilarity القديم باقٍ كما هو لتوافق الاختبارات المنشورة.)
+ */
+export function richTokenSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0
+  if (a === b) return 1
+  const sa = stemArabicToken(a)
+  const sb = stemArabicToken(b)
+  if (sa === sb && sa.length >= 2) return 0.95
+  // الجولة الثالثة: جذر موحّد (تجذيع جذري من الطرفين) — يلتقط صيغ
+  // الاشتقاق التي يفوتها التجذيع الخفيف («متأخر»/«اتأخر»). وزنه
+  // أدنى من الجذر الخفيف لأنه أخطر تقريباً، ويُشترط أن تبقى
+  // الجذوع الخفيفة قريبة أصلاً (≥ 0.6): بلا الحارس تلتقط المساواة
+  // أصدقاء كاذبين من نفس الجذر («طالب» اسماً و«أطلب» فعلاً).
+  const ra = rootArabicToken(a)
+  const rb = rootArabicToken(b)
+  // إشارات الجذر كلها (مساواة وتحريراً) مشروطة بقرب الجذوع الخفيفة:
+  // بلا الشرط تعود ثغرة «طالب»/«أطلب» من باب نسبة تحرير الجذور
+  // (جذران متساويان = 1.0 ولو تباعدت الصيغتان نفسيهما)
+  const stemRatio = 1 - levenshtein(sa, sb) / Math.max(sa.length, sb.length)
+  if (ra === rb && ra.length >= 3 && stemRatio >= 0.7) {
+    return 0.9
+  }
+  // مساواة بعد نزع حرف قيادة واحد (ت/ا) من الجذرين: صيغ الفعل
+  // المزيد بحرف («اتخر» من «متأخر» بعد حذف) تلتقي بجذرها ولو
+  // اختلف موضع الحرف الزائد بين الصيغتين — بوزن أدنى وحارس صرفي
+  const la = ra.length >= 3 && (ra[0] === 'ت' || ra[0] === 'ا') ? ra.slice(1) : ra
+  const lb = rb.length >= 3 && (rb[0] === 'ت' || rb[0] === 'ا') ? rb.slice(1) : rb
+  if (la === lb && la.length >= 2 && stemRatio >= 0.6 && (la !== ra || lb !== rb)) {
+    return 0.85
+  }
+  // الجولة الثالثة: أناغرام (نفس الحروف بترتيب مختلف، طول ≥ ٤
+  // وبنفس الحرف الأول) — قلب الحروف داخل الكلمة هو أشهر خطأ كتابة
+  // سريعة («السبت»/«البست»، «الجاي»/«الجيا»). حدّا الطول والحرف
+  // الأول يبعدان المصادفات بين كلمات حقيقية («طالب»/«أطلب»).
+  if (
+    a.length >= 4 &&
+    a.length === b.length &&
+    a[0] === b[0] &&
+    anagramKey(a) === anagramKey(b)
+  ) {
+    return 0.87
+  }
+  // احتواء بحدّ نسبة: الكلمة القصيرة جزء معتبر من الطويلة (≥ 70%) —
+  // بلا الحدّ تلتقط المصادفات («مين» داخل «لمينا») كأنها تطابق
+  const shorter = Math.min(a.length, b.length)
+  const longer = Math.max(a.length, b.length)
+  if (shorter >= 3 && shorter / longer >= 0.7 && (a.includes(b) || b.includes(a))) {
+    return 0.9
+  }
+  // نسبة تحرير الجذور لا تُحسب إلا قوية (≥ 0.75) وموثوقة صرفياً:
+  // على جذور من ٣ أحرف تعني 0.67 خطوة واحدة — وهي مسافة «مجاش»
+  // من «الجاي» أيضاً، فبلا الحدّين تصنع أصدقاء كاذبين يخطفون
+  // صياغات سليمة («الشهر الجاي» كانت تُقرأ غياباً)
+  const rootLev = 1 - levenshtein(ra, rb) / Math.max(ra.length, rb.length, 1)
+  const sim = Math.max(
+    1 - levenshtein(a, b) / Math.max(a.length, b.length),
+    stemRatio >= 0.7 && rootLev >= 0.75 ? rootLev : 0,
+    bigramDice(a, b),
+    trigramDice(a, b),
+  )
+  return sim >= RICH_TOKEN_FLOOR ? sim : 0
+}
 
 /** حدّ تشابه الكلمة الواحدة: أقل منه تُصفَّر المساهمة (ضد ضجيج الكلمات القصيرة) */
 const TOKEN_SIMILARITY_FLOOR = 0.72
-/** حدّ تأهُّل كل مجموعة مرادفات */
-const SIMILARITY_GROUP_FLOOR = 0.6
-/** عتبة الفوز الصارمة لدرجة النية */
-const SIMILARITY_WIN_THRESHOLD = 0.68
-/** الهامش الأدنى بين الفائز وأقرب منافس — أقل منه = تعادل وتوضيح */
-const SIMILARITY_WIN_MARGIN = 0.12
 
 /** مسافة ليفنشتاين — السلاسل كلمات قصيرة فالمصفوفة رخيصة */
 function levenshtein(a: string, b: string): number {
@@ -1475,63 +2773,281 @@ function similarityTokens(norm: string): string[] {
 }
 
 /**
- * تشابه عبارة إشارة واحدة مع النص: حضور حرفي داخل النص = 1؛ عبارة
- * من كلمة = أفضل تشابه كلمة؛ عبارة متعددة = متوسط أفضل تشابه لكل كلمة.
+ * درجة إشارة واحدة ضد نص: حضور حرفي = 1؛ إشارة من كلمة = أفضل تشابه
+ * غني لكلمة؛ عبارة متعددة = متوسط أفضل تشابه لكل كلماتها.
  */
-function cueSimilarity(norm: string, tokens: string[], cue: string): number {
-  if (norm.includes(cue)) return 1
-  const words = cue.split(' ').filter((w) => w.length > 0)
+function cueMatchScore(norm: string, tokens: string[], cueText: string): number {
+  if (norm.includes(cueText)) return 1
+  const words = cueText.split(' ').filter((w) => w.length > 0)
   if (words.length === 0) return 0
   let sum = 0
   for (const w of words) {
     let best = 0
-    for (const t of tokens) best = Math.max(best, tokenSimilarity(t, w))
+    for (const t of tokens) best = Math.max(best, richTokenSimilarity(t, w))
     sum += best
   }
   return sum / words.length
 }
 
+/** درجة مجموعة مفاهيم واحدة = أقوى إشاراتها (وزن الإشارة × تشابهها) */
+function groupMatchScore(
+  group: IntentGroupSpec,
+  norm: string,
+  tokens: string[],
+): number {
+  let best = 0
+  for (const c of group.cues) {
+    best = Math.max(best, c.weight * cueMatchScore(norm, tokens, c.text))
+  }
+  return best
+}
+
 /**
- * درجات النيّات المؤهَّلة لصياغة مُطبَّعة (مرتّبة تنازلياً): النية
- * مؤهَّلة = كل مجموعات مرادفاتها فوق حدّ المجموعة؛ درجتها = متوسط
- * المجموعات ممزوجاً بأقوى إشارة داعمة (وزن 20%) إن وُجدت. قاعدة
- * الكبح: توليد حصص مؤهَّل فوق العتبة يُخرج قراءة الحصص من المنافسة.
+ * ثقة نية واحدة على نص واحد، أو null إن لم تتأهّل: كل مجموعات AND
+ * وبوابة OR (إن وُجدت) فوق حدّ المجموعة شرط؛ الثقة = المتوسط المرجّح
+ * لدرجات المجموعات، ترفعها أقوى إشارة داعمة بنسبة من الفجوة إلى 1
+ * (إشارة داعمة وحدها لا تصنع ثقة من لا شيء: التأهُّل قبلها شرط).
+ */
+function intentConfidence(
+  spec: IntentSpec,
+  norm: string,
+  tokens: string[],
+): number | null {
+  const parts: { score: number; weight: number }[] = []
+  for (const g of spec.groups) {
+    const s = groupMatchScore(g, norm, tokens)
+    if (s < INTENT_GROUP_FLOOR) return null
+    parts.push({ score: s, weight: g.weight })
+  }
+  if (spec.anyOf) {
+    const s = groupMatchScore(spec.anyOf, norm, tokens)
+    if (s < INTENT_GROUP_FLOOR) return null
+    parts.push({ score: s, weight: spec.anyOf.weight })
+  }
+  if (parts.length === 0) return null
+  let totalWeight = 0
+  let weighted = 0
+  for (const p of parts) {
+    weighted += p.score * p.weight
+    totalWeight += p.weight
+  }
+  let confidence = weighted / totalWeight
+  if (spec.boosters.length > 0) {
+    let bestBooster = 0
+    for (const b of spec.boosters) {
+      bestBooster = Math.max(bestBooster, b.weight * cueMatchScore(norm, tokens, b.text))
+    }
+    if (bestBooster > 0) confidence += (1 - confidence) * 0.25 * bestBooster
+  }
+  return confidence
+}
+
+/**
+ * تقسيم النص المُطبَّع إلى عبارات عند «و» العطف الملتصقة ببداية كلمة
+ * (العامية تلصقها: «ومين») وعلامات الترقيم الفاصلة — لتحليل الأسئلة
+ * المركّبة: كل عبارة تُسجَّل وحدها وتُؤخذ أقوى نتيجة.
+ */
+function clauseTokenSets(tokens: string[]): string[][] {
+  const sets: string[][] = []
+  let current: string[] = []
+  for (const t of tokens) {
+    if (t.length > 1 && t.startsWith('و') && current.length > 0) {
+      sets.push(current)
+      current = [t.slice(1)]
+    } else {
+      current.push(t)
+    }
+  }
+  if (current.length > 0) sets.push(current)
+  return sets.filter((s) => s.length > 0)
+}
+
+/**
+ * درجات ثقة النيّات المؤهَّلة لصياغة مُطبَّعة (مرتّبة تنازلياً بالثقة):
+ * ثقة النية = الأقوى من تسجيلها على النص كله وعلى كل عبارة مركّبة
+ * فيه. الكبح معلَن في السجل: نية فوق عتبة التوجيه تُخرج مكبوحاتها
+ * من المنافسة (توليد الحصص يكبح قراءة الحصص).
  */
 export function scoreSimilarityIntents(
   norm: string,
 ): { intent: SimilarityIntent; score: number }[] {
   const tokens = similarityTokens(norm)
   if (tokens.length === 0) return []
+  const clauses = clauseTokenSets(tokens)
   const scored: { intent: SimilarityIntent; score: number }[] = []
-  for (const spec of SIMILARITY_INTENTS) {
-    let sum = 0
-    let eligible = true
-    for (const group of spec.anchorGroups) {
-      let best = 0
-      for (const cue of group) best = Math.max(best, cueSimilarity(norm, tokens, cue))
-      if (best < SIMILARITY_GROUP_FLOOR) {
-        eligible = false
-        break
-      }
-      sum += best
+  for (const spec of INTENT_REGISTRY) {
+    let best = intentConfidence(spec, norm, tokens)
+    for (const clause of clauses) {
+      if (clause.length === tokens.length) continue
+      const s = intentConfidence(spec, clause.join(' '), clause)
+      if (s !== null && (best === null || s > best)) best = s
     }
-    if (!eligible) continue
-    let score = sum / spec.anchorGroups.length
-    if (spec.boosters.length > 0) {
-      let bestBooster = 0
-      for (const b of spec.boosters) {
-        bestBooster = Math.max(bestBooster, cueSimilarity(norm, tokens, b))
-      }
-      if (bestBooster > 0) score = score * 0.8 + bestBooster * 0.2
-    }
-    scored.push({ intent: spec.intent, score })
+    if (best !== null) scored.push({ intent: spec.intent, score: best })
   }
-  const generate = scored.find((s) => s.intent === 'generate_sessions')
-  const out =
-    generate && generate.score >= SIMILARITY_WIN_THRESHOLD
-      ? scored.filter((s) => s.intent !== 'sessions_overview')
-      : scored
+  const out = scored.filter(
+    (s) =>
+      !scored.some((other) => {
+        if (other.intent === s.intent || other.score < INTENT_ROUTE_CONFIDENCE) {
+          return false
+        }
+        const spec = INTENT_REGISTRY.find((r) => r.intent === other.intent)
+        return (spec?.suppresses ?? []).includes(s.intent)
+      }),
+  )
   return out.sort((a, b) => b.score - a.score)
+}
+
+/** سياق كيانات الطلب للمصنّف الواعي بالكيانات (الجولة الثالثة) */
+export interface IntentEntityContext {
+  /** مجموعة مذكورة بالاسم أو بكلمة «مجموعة» أو محلولة ضبابياً */
+  groupMentioned: boolean
+  /** عبارة شهر قابلة للحلّ في النص */
+  monthMentioned: boolean
+  /** نطاق تاريخ صريح أو نسبي في النص */
+  rangeMentioned: boolean
+}
+
+/** هل يشير النص إلى مجموعة: كلمة «مجموعة» أو اسم مجموعة حرفياً/ضبابياً */
+export function mentionsAnyGroup(
+  norm: string,
+  groups: { id: string; name: string }[],
+): boolean {
+  if (similarityTokens(norm).includes('مجموعه')) return true
+  for (const g of groups) {
+    const name = normalizeArabicText(g.name)
+    if (name.length > 0 && norm.includes(name)) return true
+  }
+  return fuzzyGroupResolution(norm, groups).status !== 'none'
+}
+
+/**
+ * تعديلات الكيانات على درجات النيّات المؤهَّلة: نية تملك كياناتها
+ * المطلوبة حاضرة تُرفع نحو ١ بعاملها المعلَن في السجل، ونية كيانها
+ * الإلزامي غائب تماماً تُخفَّض — فتتقدّم النية المُسنَدة ببيانات
+ * المدرّس الفعلية على منافسة لفظية عارية (الجولة الثالثة).
+ */
+export function applyEntityAdjustments(
+  scored: { intent: SimilarityIntent; score: number }[],
+  ctx: IntentEntityContext,
+): { intent: SimilarityIntent; score: number }[] {
+  const out = scored.map((s) => {
+    const spec = INTENT_REGISTRY.find((r) => r.intent === s.intent)
+    if (!spec) return s
+    let score = s.score
+    // الرفع للمتأهّلات فوق عتبة التوجيه فقط: الترجيح يحسم منافسة
+    // بين طلبات حقيقية، ولا يُحيي نية دون العتبة — فجزء إحالة مثل
+    // «ومجموعة السبت؟» (حصص 0.60 خاماً) يجب أن يسقط لخطوة الإحالة
+    // لا أن يعبر العتبة بوقود الكيان فيخطف التدفق
+    const b = s.score >= INTENT_ROUTE_CONFIDENCE ? spec.entityBoosts : undefined
+    if (b) {
+      if (ctx.groupMentioned && b.group) score += (1 - score) * b.group
+      if (ctx.monthMentioned && b.month) score += (1 - score) * b.month
+      if (ctx.rangeMentioned && b.range) score += (1 - score) * b.range
+    }
+    if (spec.entityRequired === 'group' && !ctx.groupMentioned) score *= 0.85
+    return { intent: s.intent, score }
+  })
+  return out.sort((x, y) => y.score - x.score)
+}
+
+const NEGATION_MARKERS: ReadonlySet<string> = new Set(['مش', 'موش', 'مشش'])
+const NEGATION_SKIP: ReadonlySet<string> = new Set(['عايز', 'عاوز', 'طالب', 'محتاج'])
+const AFFIRM_MARKERS: ReadonlySet<string> = new Set([
+  'عايز', 'عاوز', 'قصدي', 'اقصد', 'وريني', 'هات', 'هاتلي', 'ابعت', 'بس', 'لكن',
+  // «طالب» فعل إرادة («مش طالب حصص، طالب أعرف…»): الثانية إثبات —
+  // تُبحث بعد تخطّي «طالب» النفي الأولى في NEGATION_SKIP فلا تلتبس
+  'طالب',
+])
+
+/** أقوى مطابقة إشارة لأي مجموعة مفاهيم في نص جزئي (لنطاق النفي) */
+function specCueHitOnText(
+  spec: IntentSpec,
+  text: string,
+  tokens: string[],
+): number {
+  let best = 0
+  const groups = spec.anyOf ? [...spec.groups, spec.anyOf] : spec.groups
+  for (const g of groups) {
+    for (const c of g.cues) {
+      best = Math.max(best, cueMatchScore(text, tokens, c.text))
+    }
+  }
+  return best
+}
+
+/**
+ * نطاق النفي الصريح (الجولة الثالثة): «مش عايز الغايبين، عايز أعرف
+ * مين عليه فلوس» — المفهوم الواقع بين علامة النفي وعلامة الإثبات
+ * التالية ليس طلباً ولو تطابق حرفياً مع إشارات نيته: تُخمَّد نيته
+ * (×0.25) ما لم تكن هي نفسها مُثبتة في الجزء التالي بقوة مساوية.
+ * النفي الضمني في الإشارات نفسها («مادفعش») ليس علامة مستقلة فلا
+ * يتأثر — النطاق يبدأ من «مش/موش» قائمة بذاتها فقط.
+ */
+export function applyNegationScope(
+  norm: string,
+  scored: { intent: SimilarityIntent; score: number }[],
+): { intent: SimilarityIntent; score: number }[] {
+  const tokens = similarityTokens(norm)
+  const negAt = tokens.findIndex((t) => NEGATION_MARKERS.has(t))
+  if (negAt < 0) return scored
+  let start = negAt + 1
+  if (start < tokens.length && NEGATION_SKIP.has(tokens[start])) start++
+  let end = tokens.length
+  for (let i = start; i < tokens.length; i++) {
+    if (AFFIRM_MARKERS.has(tokens[i])) {
+      end = i
+      break
+    }
+  }
+  const negTokens = tokens.slice(start, end)
+  if (negTokens.length === 0) return scored
+  const negText = negTokens.join(' ')
+  const affTokens = tokens.slice(end)
+  const affText = affTokens.join(' ')
+  const out = scored.map((s) => {
+    const spec = INTENT_REGISTRY.find((r) => r.intent === s.intent)
+    if (!spec) return s
+    const neg = specCueHitOnText(spec, negText, negTokens)
+    if (neg < 0.85) return s
+    const aff = affTokens.length > 0 ? specCueHitOnText(spec, affText, affTokens) : 0
+    if (aff >= neg) return s
+    return { intent: s.intent, score: s.score * 0.25 }
+  })
+  return out.sort((x, y) => y.score - x.score)
+}
+
+/** إشارة تعلّم تصحيح محفوظة: نية صُحّح إليها المدرّس بعيداً عن أخرى */
+export interface IntentCorrectionSignal {
+  from_intent: SimilarityIntent
+  to_intent: SimilarityIntent
+  hits: number
+}
+
+/**
+ * انحياز التعلّم من التصحيحات (الجولة الثالثة): تعادل/شبه تعادل
+ * سبق أن حسمه المدرّس نفسه بتصحيح محفوظ (من الفائز الحالي إلى نية
+ * أخرى داخل هامش التعلّم) يُحسم لصالح المتعلَّم مباشرة — التصحيح
+ * السابق هو التوضيح، وتكرار سؤاله إزعاج لا دقّة. الهامش يكبر مع
+ * تكرار التصحيح (0.15 + 0.05 لكل مرة، بسقف 0.3).
+ */
+export function applyCorrectionBias(
+  scored: { intent: SimilarityIntent; score: number }[],
+  signals: IntentCorrectionSignal[],
+): { scored: { intent: SimilarityIntent; score: number }[]; learnedWinner: SimilarityIntent | null } {
+  if (signals.length === 0 || scored.length === 0) return { scored, learnedWinner: null }
+  const top = scored[0]
+  const ordered = [...signals].sort((a, b) => b.hits - a.hits)
+  for (const sig of ordered) {
+    if (sig.from_intent !== top.intent || sig.to_intent === top.intent) continue
+    const to = scored.find((s) => s.intent === sig.to_intent)
+    if (!to) continue
+    const margin = Math.min(0.3, 0.15 + 0.05 * sig.hits)
+    if (top.score - to.score <= margin) {
+      const rest = scored.filter((s) => s.intent !== to.intent)
+      return { scored: [to, ...rest], learnedWinner: to.intent }
+    }
+  }
+  return { scored, learnedWinner: null }
 }
 
 /** توضيح التعادل المصمم: سطر قصير + خيارات المتعادلات أزراراً بأمثلتها */
@@ -1544,7 +3060,7 @@ function similarityTieOptions(
   tied: { intent: SimilarityIntent }[],
 ): AssistantReplyOption[] {
   return tied.map((t) => {
-    const spec = SIMILARITY_INTENTS.find((s) => s.intent === t.intent)
+    const spec = INTENT_REGISTRY.find((s) => s.intent === t.intent)
     return { id: t.intent, label: spec?.label ?? t.intent, message: spec?.example ?? '' }
   })
 }
@@ -1552,18 +3068,60 @@ function similarityTieOptions(
 const STRICT_COMMAND_PATTERN =
   /^(?:unpaid|absence(?::.*)?|collect:.*|add-student:.*|homework:.*|sessions:.*|set-homework:.*|gen-sessions:.*)$/s
 
+/**
+ * امتداد توليد متعدد الشهور في النص المُطبَّع («لمدة 3 شهور»/«شهرين»/
+ * «الشهر ده واللي بعده») → عدد الشهور (2 فأكثر) أو null (طلب شهر
+ * واحد معتاد). الأعداد أرقاماً أو حروفاً من قاموس الأعداد نفسه.
+ */
+function generateSpanMonths(norm: string): number | null {
+  if (/الشهر ده واللي بعده|الشهر الحالي واللي بعده/.test(norm)) return 2
+  const tokens = similarityTokens(norm)
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i] === 'شهرين') return 2
+    const n =
+      ARABIC_NUMBER_WORDS[tokens[i]] ?? ARABIC_NUMBER_WORDS[stemArabicToken(tokens[i])]
+    if (
+      n !== undefined &&
+      i + 1 < tokens.length &&
+      (tokens[i + 1] === 'شهور' || tokens[i + 1] === 'اشهر')
+    ) {
+      return n
+    }
+  }
+  const digit = norm.match(/(\d+)\s*(شهور|اشهر)/)
+  if (digit) return Number(digit[1])
+  return null
+}
+
+/** قائمة شهور متتالية من شهر بداية — بنفس عدد الامتداد */
+function consecutiveMonths(startMonth: string, count: number): string[] {
+  const [y, m] = startMonth.split('-').map(Number)
+  const out: string[] = []
+  for (let i = 0; i < count; i++) out.push(shiftedMonthKey(y, m, i))
+  return out
+}
+
 export class DeterministicPlanner implements AssistantPlanner {
   private deps: DeterministicPlannerDeps
+  /** مدرّس الطلب الجاري — لإشارات التعلّم (تُضبط في أول plan) */
+  private activeTeacherId: string | null = null
   constructor(deps: DeterministicPlannerDeps) {
     this.deps = deps
   }
 
   async plan(input: PlanInput): Promise<PlannedStep> {
+    this.activeTeacherId = input.teacherId
     const raw = input.message.trim()
     // ١) الصيغ الحرفية المنمّطة أولاً — نفس نحو المخطط الاختباري حرفياً
+    // (على النص الأصلي: مفردات الأوامر الصارمة فيها لاتيني مقصود
+    // زي «unpaid»، فالنقحرة تيجي بعدها لا قبلها).
     if (STRICT_COMMAND_PATTERN.test(raw)) return planStrictAssistantCommand(raw)
 
-    const norm = normalizeArabicText(raw)
+    // طبقة النقحرة: الفرانكو يُترجم لعربي قبل تصنيف النوايا، والنص
+    // العربي يمر بلا تغيير (لا لاتيني فيه) — فالمسار العربي القائم
+    // لا يتأثر إطلاقًا.
+    const sourceText = transliterateFrancoText(raw)
+    const norm = normalizeArabicText(sourceText)
     if (!norm) {
       return {
         type: 'answer',
@@ -1580,27 +3138,16 @@ export class DeterministicPlanner implements AssistantPlanner {
       }
       return groupsCache
     }
-    // المساعدة/القدرات — شبكة أزرار بالقدرات (تصحيح المالك 2026-12-03)
-    if (
-      includesAnyArabic(norm, [
-        'مساعده',
-        'ساعدني',
-        'الاوامر',
-        'تقدر تعمل ايه',
-        'ايه اللي تقدر',
-      ])
-    ) {
-      return {
-        type: 'answer',
-        text: deterministicCapabilitiesText(),
-        options: deterministicCapabilityOptions(),
-      }
-    }
-
     // تعليم الواجب يحتاج معرّفات من نتيجة سابقة — لا صياغة حرة له:
     // إرشاد صادق للصيغة المنمّطة بدل أي تنفيذ يُفهم خطأً، وزر يبدأ
-    // ملخص الواجب (الخطوة الأولى من نفس التدفق).
-    if (norm.includes('واجب') && includesAnyArabic(norm, ['علم', 'سلم الواجب'])) {
+    // ملخص الواجب (الخطوة الأولى من نفس التدفق). الحارس للأمر
+    // التنفيذي فقط: صيغة السؤال («مين سلّم الواجب؟») سؤال قراءة عن
+    // التسليم فيكمل لمحرك التصنيف ولا يُختطف هنا.
+    if (
+      norm.includes('واجب') &&
+      !looksLikeQuestion(sourceText, norm) &&
+      includesAnyArabic(norm, ['علم', 'سلم الواجب'])
+    ) {
       return {
         type: 'answer',
         text: setHomeworkGuidanceText(),
@@ -1610,58 +3157,171 @@ export class DeterministicPlanner implements AssistantPlanner {
       }
     }
 
-    // توليد الحصص (إجراء) — قبل قراءة الحصص لأن صياغته تحمل «حصص»
-    if (
-      norm.includes('حصص') &&
-      includesAnyArabic(norm, ['ولد', 'انشي', 'جهز حصص', 'طلع حصص', 'اعمل حصص'])
-    ) {
-      return this.planGenerateSessions(norm, loadGroupsOnce, now())
+    // ١.٥) أنماط بنيوية سابقة للتوجيه (جولة التطوير الثانية): صيغ لا
+    // يخدمها تصنيف النية وحده — تلخيص المحادثة (طلب عن الحوار نفسه)،
+    // والتذكير («ذكّرني…» أمر حفظ لا سؤال بيانات)، وقاعدة التنبيه
+    // الشرطية («لو غاب… بلّغني» = حفظ قاعدة لا قراءة غياب لحظية —
+    // بلا هذا الحارس كانت تُقرأ غياباً حالياً وتضيع القاعدة).
+    const summary = this.conversationSummaryStep(norm, input.history)
+    if (summary) return summary
+    const reminder = this.planCreateReminder(norm, raw, now())
+    if (reminder) return reminder
+    const alertRule = this.planAlertRule(norm)
+    if (alertRule) return alertRule
+    const feinSearch = await this.planFeinSearch(norm, loadGroupsOnce)
+    if (feinSearch) return feinSearch
+
+    // ١.٦) تصحيح ذاتي صريح قبل التوجيه العام (الجولة الثالثة):
+    // «لا قصدي…» بصياغة تُوجَّه بنفسها أصلاً كانت تُستهلك في الخطوة
+    // التالية فلا تصل خطوة التصحيح أبداً ولا تُسجَّل إشارة تعلّمها.
+    // تقديمها لا يغيّر نتيجة أي تصحيح (بقاياها هي المقصودة دائماً)
+    // ويضمن التسجيل — وفشلها يبقى null فيكمل التدفق كما كان.
+    const correctedEarly = await this.correctionStep(raw, input.history, loadGroupsOnce, now())
+    if (correctedEarly) return correctedEarly
+
+    // ٢) محرك تصنيف النوايا الاحتمالي الموحّد (سجل INTENT_REGISTRY):
+    // فائز فوق عتبة الثقة وبهامش واضح = توجيه لمعالج نيته نفسه (نفس
+    // حلّ الكيانات وآلة التأكيد)؛ تعادل القمة = توضيح ببدائل مرتّبة
+    // بالثقة (أو إجراء مجمّع إن تعادلت إجراءات فقط)؛ دون العتبة =
+    // لا توجيه.
+    const routed = await this.routeByIntent(norm, sourceText, loadGroupsOnce, now())
+    if (routed) return routed
+
+    // ٣) إحالة مجموعة (الجيل التالي): «ومجموعة الاثنين؟» / «والتانية؟»
+    // بعد طلب مربوط بمجموعة أخرى = نفس الطلب السابق بمجموعة جديدة —
+    // الاسم يُستبدل في نص الطلب السابق ويُعاد تصنيفه، فتصل المتابعة
+    // لمقصودها بدل حلقة توضيح أو تنفيذ على المجموعة القديمة.
+    const referenced = await this.referenceStep(raw, input.history, loadGroupsOnce, now())
+    if (referenced) return referenced
+
+    // ٤) متابعة سياقية: رسالة مجتزأة قصيرة (شهر وحده، اسم مجموعة
+    // وحده) بعد طلب سابق — تُستكمل من طلب مستخدم سابق وتُصنَّف من
+    // جديد، فلا تسقط المتابعات المشروعة للرد العام.
+    const augmented = augmentWithHistory(sourceText, input.history)
+    if (augmented) {
+      const step = await this.routeByIntent(
+        normalizeArabicText(augmented),
+        augmented,
+        loadGroupsOnce,
+        now(),
+      )
+      if (step) return step
     }
 
-    // إضافة طالب (إجراء): الاسم من النص الخام، والمجموعة بالاسم، ورقم
-    // الموبايل اختياري. غياب الاسم أو المجموعة = توضيح لا اقتراح ناقص.
-    if (
-      norm.includes('طالب') &&
-      includesAnyArabic(norm, ['اضف', 'ضيف', 'زود', 'سجل', 'دخل'])
-    ) {
-      return this.planAddStudent(norm, raw, loadGroupsOnce)
-    }
-
-    // المتأخرات (قراءة)
-    if (includesAnyArabic(norm, ['متاخر', 'مديون', 'عليه فلوس', 'المستحقات', 'دفعش'])) {
-      return unpaidReadStep()
-    }
-
-    // الغياب (قراءة) — الحد من أول رقم في الأمر، وافتراضياً 3 كالنحو الحرفي
-    if (includesAnyArabic(norm, ['غياب', 'غاب', 'الغايبين', 'بيغيب'])) {
-      return absenceReadStep(norm)
-    }
-
-    // التحصيل (قراءة): فترة صريحة، وإلا شهر العبارة، وإلا الشهر الحالي
-    if (includesAnyArabic(norm, ['تحصيل', 'حصلت', 'المحصل', 'جمعت', 'لميت'])) {
-      return collectionReadStep(norm, now())
-    }
-
-    // الواجب (قراءة) — يحتاج مجموعة محددة
-    if (norm.includes('واجب')) {
-      return this.planHomework(norm, loadGroupsOnce)
-    }
-
-    // حصص مجموعة في شهر (قراءة) — الشهر افتراضياً الحالي
-    if (includesAnyArabic(norm, ['حصص', 'حصه'])) {
-      return this.planSessions(norm, loadGroupsOnce, now())
-    }
-
-    // ٢.٥) طبقة التشابه (المرحلة 2): فائز وحيد واضح = توجيه لمعالج
-    // النية نفسه؛ تعادل القمة = توضيح مصمم؛ لا فائز = الطبقة ٣ كما هي.
-    const fuzzy = await this.planBySimilarity(norm, raw, loadGroupsOnce, now())
-    if (fuzzy) return fuzzy
-
-    // ٣) لا نية معروفة: الرد المصمم بشبكة القدرات أزراراً
+    // ٦) لا نية معروفة: الرد المصمم بشبكة القدرات أزراراً
     return {
       type: 'answer',
       text: deterministicFallbackText(),
       options: deterministicCapabilityOptions(),
+    }
+  }
+
+  /**
+   * خطوة الإحالة: آخر طلب مستخدم مربوط بمجموعة واحدة (بنية مربوطة
+   * بمجموعة ومصنّفة بثقة) + رسالة حالية تسمّي مجموعة أخرى (أو
+   * «التانية» بمركز من مجموعتين) = إعادة تصنيف الطلب السابق باسم
+   * المجموعة الجديدة. أي غموض (لا مجموعة سابقة، طلب غير مربوط
+   * بمجموعة، لا هدف واضح) = null فيكمل التدفق العادي.
+   */
+  private async referenceStep(
+    raw: string,
+    history: ChatHistoryTurn[],
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep | null> {
+    const prevUser = [...history].reverse().find((t) => t.role === 'user')
+    if (!prevUser) return null
+    const groups = await loadGroupsOnce()
+    if (groups.length === 0) return null
+    const prevNorm = normalizeArabicText(prevUser.text)
+    const prevRes = resolveGroupByName(prevNorm, groups)
+    if (prevRes.status !== 'one') return null
+    const prevIntent = topScoredIntent(prevNorm)
+    if (!prevIntent || !GROUP_SCOPED_INTENTS.has(prevIntent)) return null
+    const norm = normalizeArabicText(raw)
+    let target: { id: string; name: string } | null = null
+    const res = resolveGroupByName(norm, groups)
+    if (res.status === 'one' && res.group.id !== prevRes.group.id) {
+      target = res.group
+    }
+    if (!target && groups.length === 2 && includesAnyArabic(norm, ['التانيه', 'الثانيه', 'الاخري'])) {
+      target = groups.find((g) => g.id !== prevRes.group.id) ?? null
+    }
+    if (!target) return null
+    const rewrittenNorm = prevNorm
+      .split(normalizeArabicText(prevRes.group.name))
+      .join(normalizeArabicText(target.name))
+    if (rewrittenNorm === prevNorm) return null
+    const rewrittenRaw = prevUser.text.split(prevRes.group.name).join(target.name)
+    return this.routeByIntent(
+      rewrittenNorm,
+      rewrittenRaw === prevUser.text ? rewrittenNorm : rewrittenRaw,
+      loadGroupsOnce,
+      nowMs,
+    )
+  }
+
+  /**
+   * خطوة التصحيح الذاتي: بقايا «لا قصدي…» تُصنَّف وحدها أولاً (تصحيح
+   * نية كاملة)، ثم مدموجة بالطلب السابق منزوع عبارات الشهر (تصحيح
+   * كيان: شهر/فترة) — وأي فشل فيهما = null فيكمل التدفق العادي.
+   */
+  private async correctionStep(
+    raw: string,
+    history: ChatHistoryTurn[],
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep | null> {
+    const remainder = correctionRemainder(normalizeArabicText(raw))
+    if (!remainder) return null
+    const direct = await this.routeByIntent(remainder, remainder, loadGroupsOnce, nowMs)
+    if (direct) {
+      await this.noteCorrection(history, direct)
+      return direct
+    }
+    const prevUser = [...history].reverse().find((t) => t.role === 'user')
+    if (!prevUser) return null
+    // الدمج ينزع من الطلب السابق شهره واسم مجموعته معاً: تصحيح
+    // كيان (مجموعة/شهر جديد في البقايا) يجب أن يحلّ محل القديم لا
+    // أن يجاوره — مجاورة اسمين كانت تنتج توضيح «يطابق أكتر من
+    // مجموعة» بدل تنفيذ التصحيح نفسه
+    const prevNorm = normalizeArabicText(prevUser.text)
+    let base = stripMonthPhrases(prevNorm)
+    const prevGroup = resolveGroupByName(prevNorm, await loadGroupsOnce())
+    if (prevGroup.status === 'one') {
+      base = base.split(normalizeArabicText(prevGroup.group.name)).join(' ')
+    }
+    const merged = `${base} ${remainder}`
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!merged || merged === remainder) return null
+    const step = await this.routeByIntent(normalizeArabicText(merged), merged, loadGroupsOnce, nowMs)
+    if (step) await this.noteCorrection(history, step)
+    return step
+  }
+
+  /**
+   * تسجيل إشارة تعلّم من تصحيح ناجح (الجولة الثالثة): فائز الطلب
+   * الأصلي (قبل التصحيح) ← نية الخطوة المصحَّحة، إن اختلفا ووُجدت
+   * اعتمادية الحفظ. الحفظ منتظَر هنا عمداً (تصحيحات نادرة وثمن
+   * ضياع الإشارة أعلى من ٥٠ms)، وفشله مصيره معلَن: يُبتلع بتعليل —
+   * خسارة عيّنة تعلّم واحدة مقبولة وكسر رد المدرّس بسببه مرفوض.
+   */
+  private async noteCorrection(
+    history: ChatHistoryTurn[],
+    step: PlannedStep,
+  ): Promise<void> {
+    const record = this.deps.recordIntentCorrection
+    if (!record || !this.activeTeacherId) return
+    const prevUser = [...history].reverse().find((t) => t.role === 'user')
+    if (!prevUser) return
+    const from = topScoredIntent(normalizeArabicText(prevUser.text))
+    const to = intentOfPlannedStep(step)
+    if (!from || !to || from === to) return
+    try {
+      await record(this.activeTeacherId, from, to)
+    } catch {
+      // مصير معلَن: إشارة التعلّم أفضل-جهد — انظر التعليل فوق
     }
   }
 
@@ -1673,6 +3333,44 @@ export class DeterministicPlanner implements AssistantPlanner {
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
     const res = resolveGroupByName(norm, groups)
+    const span = generateSpanMonths(norm)
+    // جدولة متكررة بطلب واحد (جولة التطوير الثانية): امتداد شهور
+    // لمجموعة واحدة = حزمة توليد بخطوة لكل شهر (تأكيد واحد كالحزمة
+    // المعتادة) — والحدّ 3 شهور في الطلب حتى تبقى المعاينة قابلة
+    // للمراجعة؛ فوقه جواب مصمم بزرّ الـ3.
+    if (res.status === 'one' && span !== null && span >= 2) {
+      if (span > 3) {
+        return {
+          type: 'answer',
+          text: 'أقدر أولّد لحد 3 شهور في طلب واحد — أكتر من كده قسّمه على طلبين عشان تراجع كل فترة لوحدها.',
+          options: [
+            {
+              id: 'gen_span_3',
+              label: 'ولّد 3 شهور من الشهر الجاي',
+              message: `ولّد حصص ${res.group.name} لمدة 3 شهور من الشهر الجاي`,
+            },
+          ],
+        }
+      }
+      const base = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
+      const steps = consecutiveMonths(base, span).map((month) => ({
+        tool: 'generate_sessions',
+        payload: { group_id: res.group.id, month },
+      }))
+      return { type: 'action', tool: 'batch_actions', payload: { steps } }
+    }
+    // مجموعتان مسمّاتان صراحة في طلب واحد (بلا امتداد): حزمة توليد
+    // بخطوة لكل مجموعة لنفس الشهر — الشهر لازم هنا كالمفردة.
+    if (res.status === 'many' && res.matches.length === 2 && span === null) {
+      const month = resolveMonthPhrase(norm, nowMs)
+      if (month) {
+        const steps = res.matches.map((g) => ({
+          tool: 'generate_sessions',
+          payload: { group_id: g.id, month },
+        }))
+        return { type: 'action', tool: 'batch_actions', payload: { steps } }
+      }
+    }
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `ولّد حصص ${name} الشهر ده`)
     }
@@ -1739,7 +3437,12 @@ export class DeterministicPlanner implements AssistantPlanner {
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
-    const res = resolveGroupByName(norm, groups)
+    const exc = groupExceptionStep(norm, groups, (name) => `واجب ${name}`)
+    if (exc && 'step' in exc) return exc.step
+    const res =
+      exc && 'group' in exc
+        ? { status: 'one' as const, group: exc.group }
+        : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `واجب ${name}`)
     }
@@ -1753,7 +3456,12 @@ export class DeterministicPlanner implements AssistantPlanner {
     nowMs: number,
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
-    const res = resolveGroupByName(norm, groups)
+    const exc = groupExceptionStep(norm, groups, (name) => `حصص ${name} الشهر ده`)
+    if (exc && 'step' in exc) return exc.step
+    const res =
+      exc && 'group' in exc
+        ? { status: 'one' as const, group: exc.group }
+        : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `حصص ${name} الشهر ده`)
     }
@@ -1765,31 +3473,297 @@ export class DeterministicPlanner implements AssistantPlanner {
     }
   }
 
+  /** ملخص اليوم: التاريخ من ساعة المخطط والمجموعات من سياق السنتر */
+  private async planDailyBrief(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep> {
+    const groups = await loadGroupsOnce()
+    // استثناء صريح («ملخص اليوم إلا مجموعة السبت») يُصفّي قائمة
+    // المجموعات نفسها — الملخص يجمع الكل أصلاً فالاستثناء طبيعي هنا
+    const excluded = parseExcludedGroup(norm, groups)
+    const active = excluded ? groups.filter((g) => g.id !== excluded.id) : groups
+    if (excluded && active.length === 0) {
+      return {
+        type: 'answer',
+        text: `«${excluded.name}» هي المجموعة الوحيدة المسجلة — استثناؤها من ملخص اليوم يلغي الملخص نفسه. اطلب «ملخص اليوم» من غير استثناء وهعرضه كامل.`,
+      }
+    }
+    return {
+      type: 'read',
+      tool: 'daily_brief',
+      args: {
+        date: new Date(nowMs).toISOString().slice(0, 10),
+        groups: active.map((g) => ({ id: g.id, name: g.name })),
+      },
+    }
+  }
+
+  /** تقرير مجموعة مركّب: مجموعة بالاسم + شهر (افتراضياً الحالي) */
+  private async planGroupReport(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep> {
+    const groups = await loadGroupsOnce()
+    const exc = groupExceptionStep(norm, groups, (name) => `تقرير ${name}`)
+    if (exc && 'step' in exc) return exc.step
+    const res =
+      exc && 'group' in exc
+        ? { status: 'one' as const, group: exc.group }
+        : resolveGroupByName(norm, groups)
+    if (res.status !== 'one') {
+      return groupClarificationStep(groups, res, (name) => `تقرير ${name}`)
+    }
+    const month = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
+    return {
+      type: 'read',
+      tool: 'group_report',
+      args: { group_id: res.group.id, month },
+    }
+  }
+
   /**
-   * توجيه التشابه: فائز وحيد فوق العتبة وبهامش واضح يُمرَّر لمعالج
-   * نيته نفسه (نفس حلّ الكيانات وآلة التأكيد)؛ تعادل القمة (أكثر من
-   * نية داخل الهامش) = توضيح مصمم بالخيارات؛ دون العتبة = null
-   * فيكمل الرد المصمم القائم.
+   * مقارنة مجموعتين: اسمان في الرسالة = هما الطرفان؛ اسم واحد =
+   * سؤال عن الطرف الثاني بأزرار الباقيات؛ لا اسم = توضيح المجموعة
+   * المعتاد. الشهر افتراضياً الحالي.
    */
-  private async planBySimilarity(
+  private async planCompare(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep> {
+    const groups = await loadGroupsOnce()
+    const res = resolveGroupByName(norm, groups)
+    const month = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
+    if (res.status === 'many' && res.matches.length === 2) {
+      return {
+        type: 'read',
+        tool: 'compare_groups',
+        args: { group_id_a: res.matches[0].id, group_id_b: res.matches[1].id, month },
+      }
+    }
+    if (res.status === 'one') {
+      const first = res.group
+      const others = groups.filter((g) => g.id !== first.id)
+      if (others.length === 0) {
+        return {
+          type: 'answer',
+          text: 'المقارنة محتاجة مجموعتين — السنتر ده فيه مجموعة واحدة بس.',
+        }
+      }
+      return {
+        type: 'answer',
+        text: `أقارن ${first.name} بإيه؟ اختار المجموعة التانية من الأزرار دي:`,
+        options: others.map((g) => ({
+          id: `group:${g.id}`,
+          label: g.name,
+          message: `قارن بين ${first.name} و${g.name}`,
+        })),
+      }
+    }
+    return groupClarificationStep(groups, res, (name) => `قارن بين ${name} ومجموعة تانية`)
+  }
+
+  /**
+   * تلخيص المحادثة (جولة التطوير الثانية): «لخّص اللي عملناه» — عدّ
+   * طلبات المدرّس السابقة في الحوار مصنّفة بنواياها من سجل النوايا
+   * نفسه. التلخيص من نص الحوار المتاح للمخطط (طلبات المستخدم كما
+   * أرسلها العميل) — لا يدّعي نتائج تنفيذ لا تصل المخطط أصلاً.
+   */
+  private conversationSummaryStep(
+    norm: string,
+    history: ChatHistoryTurn[],
+  ): PlannedStep | null {
+    if (!norm.includes('لخص')) return null
+    if (!/(عملناه|سويناه|المحادثه|كلامنا|طلباتي|اللي فات)/.test(norm)) return null
+    const userTurns = history.filter((t) => t.role === 'user')
+    if (userTurns.length === 0) {
+      return {
+        type: 'answer',
+        text: 'لسه مفيش طلبات سابقة في المحادثة دي ألخّصها — اطلب أي حاجة دلوقتي، وبعدها أقدر ألخّص اللي اتطلب.',
+      }
+    }
+    const counts = new Map<string, number>()
+    for (const turn of userTurns) {
+      const intent = topScoredIntent(normalizeArabicText(turn.text))
+      const label = intent
+        ? (INTENT_REGISTRY.find((s) => s.intent === intent)?.label ?? 'طلبات تانية')
+        : 'طلبات تانية'
+      counts.set(label, (counts.get(label) ?? 0) + 1)
+    }
+    const lines = [...counts.entries()].map(([label, n]) => `• ${label}: ${n}`)
+    return {
+      type: 'answer',
+      text: [
+        `ملخص طلباتك في المحادثة دي (${userTurns.length} طلب):`,
+        ...lines,
+        'اطلب أي حاجة جديدة وأنا أكمّل من هنا.',
+      ].join('\n'),
+    }
+  }
+
+  /**
+   * تذكير متابعة (جولة التطوير الثانية): «ذكّرني <موضوع> <ميعاد>» —
+   * إجراء حفظ يُقترح ويُؤكَّد كأي كتابة. الميعاد: النهاردة/بكرة/
+   * الأسبوع الجاي/بعد N يوم — وغياب أي ميعاد = بكرة (يظهر في معاينة
+   * البطاقة بتاريخه الصريح قبل التأكيد فلا تخمين صامت). الموضوع من
+   * نص المدرّس الخام بعد نزع فعل التذكير وكلمات الميعاد؛ غيابه =
+   * سؤال بأزرار مواضيع جاهزة.
+   */
+  private planCreateReminder(
+    norm: string,
+    raw: string,
+    nowMs: number,
+  ): PlannedStep | null {
+    if (!/(ذكرني|فكرني)/.test(norm)) return null
+    let deltaDays = 1
+    if (/(النهارده|اليوم)/.test(norm)) deltaDays = 0
+    else if (/الاسبوع الجاي/.test(norm)) deltaDays = 7
+    else {
+      const after = norm.match(/بعد\s+(\S+)\s+(يوم|ايام)/)
+      if (after) {
+        const n = /^\d+$/.test(after[1])
+          ? Number(after[1])
+          : (ARABIC_NUMBER_WORDS[after[1]] ?? null)
+        if (n !== null && n >= 1 && n <= 30) deltaDays = n
+      }
+    }
+    const due = new Date(nowMs + deltaDays * 86_400_000).toISOString().slice(0, 10)
+    const note = raw
+      .replace(/ذكّ?رني|فكرني/g, ' ')
+      .replace(/الأسبوع الجاي|الاسبوع الجاي|النهاردة|النهارده|بكرة|بكره|اليوم/g, ' ')
+      .replace(/بعد\s+\S+\s+(يوم|ايام|أيام)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[،,.\s]+|[،,.\s؟?]+$/g, '')
+      .trim()
+    if (!note) {
+      return {
+        type: 'answer',
+        text: 'أذكّرك بإيه؟ اختار موضوع التذكير من الأزرار دي أو اكتبه في نفس الجملة — مثال: «ذكّرني أتابع المتأخرين بكرة».',
+        options: [
+          { id: 'remind_unpaid', label: 'متابعة المتأخرين', message: 'ذكّرني أتابع المتأخرين بكرة' },
+          { id: 'remind_absence', label: 'متابعة الغياب', message: 'ذكّرني أتابع الغياب بكرة' },
+          { id: 'remind_homework', label: 'متابعة الواجب', message: 'ذكّرني أراجع الواجب بكرة' },
+        ],
+      }
+    }
+    return {
+      type: 'action',
+      tool: 'create_reminder',
+      payload: { note, due_date: due },
+    }
+  }
+
+  /**
+   * قواعد التنبيه الشرطية (جولة التطوير الثانية): «لو غاب… بلّغني» =
+   * حفظ قاعدة تُقيَّم عند الطلب — قراءة وتقييم فقط، والإنشاء نفسه
+   * إجراء ببطاقة تأكيد كأي كتابة. بلا حدّ صريح = سؤال بأزرار حدود.
+   * والحذف بنفس البنية («شيل تنبيه الغياب») — بلا عدد = كل القواعد
+   * (يُصرَّح بذلك في معاينة البطاقة).
+   */
+  private planAlertRule(norm: string): PlannedStep | null {
+    const absenceCue = /(غاب|غياب|غايب|تغيب|محضرش|مبيجيش)/.test(norm)
+    if (includesAnyArabic(norm, ['شيل', 'الغي', 'امسح', 'احذف', 'وقف']) &&
+      norm.includes('تنبيه')) {
+      const n = firstNumberIn(norm)
+      return {
+        type: 'action',
+        tool: 'delete_alert_rule',
+        payload: { min_absences: n !== null && n >= 1 && n <= 50 ? n : 0 },
+      }
+    }
+    const conditional = /(^|\s)(لو|اذا)\s/.test(norm) || norm.startsWith('لو ')
+    const notifyCue = /(بلغني|نبهني|علمني|خبرني|قولي)/.test(norm)
+    if (!conditional || !notifyCue || !absenceCue) return null
+    const n = firstNumberIn(norm)
+    if (n === null || n < 1 || n > 50) {
+      return {
+        type: 'answer',
+        text: 'أبلّغك لما غياب طالب يعدّي كام مرة؟ اختار الحدّ من الأزرار دي:',
+        options: [
+          { id: 'alert_min_2', label: 'أكتر من مرتين', message: 'لو غاب طالب أكتر من مرتين بلّغني' },
+          { id: 'alert_min_3', label: 'أكتر من 3 مرات', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
+          { id: 'alert_min_5', label: 'أكتر من 5 مرات', message: 'لو غاب طالب أكتر من 5 مرات بلّغني' },
+        ],
+      }
+    }
+    return {
+      type: 'action',
+      tool: 'create_alert_rule',
+      payload: { kind: 'absence', min_absences: n },
+    }
+  }
+
+  /**
+   * صيغة «فين + كيان» (جولة التطوير الثانية): سؤال مكان/وصول عن طالب
+   * أو مجموعة = بحث موحّد — بشرط غياب «حصص» (سؤال المواعيد «فين
+   * حصص…؟» ليس بحث كيان). مرحلة نمطية لا إشارة سجل: «فين» تتطابق
+   * ضبابياً مع «في» في محرك التشابه فتخطف أسئلة لا تخصها.
+   */
+  private async planFeinSearch(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+  ): Promise<PlannedStep | null> {
+    if (!norm.includes('فين')) return null
+    if (norm.includes('حصص')) return null
+    if (!/(مجموعه|طالب|طالبه)/.test(norm)) return null
+    return this.planEntitySearch(norm, loadGroupsOnce)
+  }
+
+  /**
+   * بحث موحّد عن كيان (جولة التطوير الثانية): الاستعلام من النص بعد
+   * نزع أفعال/حروف البحث ونوع الكيان — والبحث الفعلي (طلاب/مجموعات/
+   * حصص قادمة) في أداة القراءة بالمطابقة الضبابية نفسها. استعلام
+   * فارغ بعد النزع = سؤال مصمم لا بحث أعمى.
+   */
+  private async planEntitySearch(
+    norm: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+  ): Promise<PlannedStep> {
+    let query = ` ${norm} `
+    for (const phrase of [
+      ' دور علي ',
+      ' ابحث عن ',
+      ' ابحث ',
+      ' فين الطالب ',
+      ' فين المجموعه ',
+      ' اوصل ل ',
+      ' طالب اسمه ',
+      ' اسمه ',
+      ' اسم ',
+      ' طالب ',
+      ' مجموعه ',
+      ' فين ',
+      ' عن ',
+    ]) {
+      query = query.split(phrase).join(' ')
+    }
+    query = query.replace(/\s+/g, ' ').replace(/[؟?]+$/g, '').trim()
+    if (!query) {
+      return {
+        type: 'answer',
+        text: 'أدوّر على مين؟ اكتب الاسم في نفس الجملة — مثال: «دوّر على كريم سامي» أو «فين مجموعة السبت؟».',
+      }
+    }
+    const groups = await loadGroupsOnce()
+    return {
+      type: 'read',
+      tool: 'entity_search',
+      args: { query, groups: groups.map((g) => ({ id: g.id, name: g.name })) },
+    }
+  }
+
+  /** إرسال نية واحدة لمعالجها — جدول الإرسال الوحيد لكل مسارات التوجيه */
+  private async dispatchIntent(
+    intent: SimilarityIntent,
     norm: string,
     raw: string,
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
     nowMs: number,
-  ): Promise<PlannedStep | null> {
-    const scored = scoreSimilarityIntents(norm)
-    if (scored.length === 0) return null
-    const top = scored[0]
-    if (top.score < SIMILARITY_WIN_THRESHOLD) return null
-    const tied = scored.filter((s) => top.score - s.score < SIMILARITY_WIN_MARGIN)
-    if (tied.length > 1) {
-      return {
-        type: 'answer',
-        text: similarityTieText(tied),
-        options: similarityTieOptions(tied),
-      }
-    }
-    switch (top.intent) {
+  ): Promise<PlannedStep> {
+    switch (intent) {
       case 'help':
         return {
           type: 'answer',
@@ -1810,13 +3784,209 @@ export class DeterministicPlanner implements AssistantPlanner {
         return this.planHomework(norm, loadGroupsOnce)
       case 'sessions_overview':
         return this.planSessions(norm, loadGroupsOnce, nowMs)
+      case 'daily_brief':
+        return this.planDailyBrief(norm, loadGroupsOnce, nowMs)
+      case 'group_report':
+        return this.planGroupReport(norm, loadGroupsOnce, nowMs)
+      case 'compare_groups':
+        return this.planCompare(norm, loadGroupsOnce, nowMs)
+      case 'entity_search':
+        return this.planEntitySearch(norm, loadGroupsOnce)
+      case 'alert_status':
+        return { type: 'read', tool: 'alert_status', args: {} }
     }
-    return null
+  }
+
+  /**
+   * إجراء مجمّع من تعادل إجراءات: تعادل القمة بين نيّات إجراء فقط
+   * (توليد حصص + إضافة طالب) = طلب متسلسل واحد — كل معالج يبني
+   * خطوته من النص الكامل. الحزمة كلها تقترح مرة واحدة وتُؤكَّد مرة
+   * واحدة (نفس آلة الهاش).
+   *
+   * حزمة جزئية (جولة التطوير الثانية — سدّ فجوة #315 المعلنة): إن
+   * رجع معالج نية بتوضيح (كيان ناقص) لا يسقط التجميع كله: الخطوة
+   * تُعلَن مُتخطّاة بسببها في حمولة الحزمة نفسها (فتظهر في المعاينة
+   * والنتيجة)، والباقي يُبنى. سقوط الكل (صفر خطوات قابلة للبناء) =
+   * null فيرجع التعادل لتوضيحه المعتاد كما كان.
+   */
+  private async tryBatchActions(
+    tied: { intent: SimilarityIntent; score: number }[],
+    norm: string,
+    raw: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep | null> {
+    const ACTION_INTENTS: ReadonlySet<SimilarityIntent> = new Set([
+      'generate_sessions',
+      'add_student',
+    ])
+    if (tied.length < 2 || tied.length > 3) return null
+    if (!tied.every((t) => ACTION_INTENTS.has(t.intent))) return null
+    const SKIP_REASONS: Record<string, string> = {
+      add_student: 'إضافة الطالب ناقصة البيانات (الاسم أو المجموعة مش متحددة في الطلب)',
+      generate_sessions: 'توليد الحصص ناقص التحديد (المجموعة أو الشهر مش متحدد في الطلب)',
+    }
+    const steps: { tool: string; payload: Record<string, unknown> }[] = []
+    const skipped: BatchSkip[] = []
+    for (const t of tied) {
+      const step = await this.dispatchIntent(t.intent, norm, raw, loadGroupsOnce, nowMs)
+      if (step.type === 'action' && step.tool !== 'batch_actions') {
+        steps.push({ tool: step.tool, payload: step.payload })
+      } else if (step.type === 'action') {
+        // معالج رجع حزمة بنفسه (توليد متعدد الشهور/المجموعات): حزمة
+        // داخل حزمة مرفوضة بنيوياً — تُعلَن مُتخطّاة لا تُبتلع.
+        skipped.push({
+          tool: t.intent,
+          reason: 'الطلب ده مركّب وبيتنفذ لوحده — اطلبه في رسالة منفصلة',
+        })
+      } else {
+        skipped.push({
+          tool: t.intent,
+          reason: SKIP_REASONS[t.intent] ?? 'بيانات الخطوة ناقصة — اطلبها لوحدها وهتتسأل عن الناقص',
+        })
+      }
+    }
+    if (steps.length === 0) return null
+    return {
+      type: 'action',
+      tool: 'batch_actions',
+      payload: { steps, ...(skipped.length > 0 ? { skipped } : {}) },
+    }
+  }
+
+  /**
+   * توجيه التصنيف الاحتمالي (جدول إرسال النوايا): فائز وحيد فوق عتبة
+   * الثقة وبهامش واضح يُمرَّر لمعالج نيته نفسه (نفس حلّ الكيانات
+   * وآلة التأكيد)؛ تعادل القمة (أكثر من نية داخل الهامش) = توضيح
+   * مصمم ببدائل مرتّبة بالثقة — إلا تعادل الإجراءات وحده فيُبنى منه
+   * إجراء مجمّع بتأكيد واحد؛ دون العتبة = null فيكمل الرد المصمم.
+   * إضافة نية جديدة = إدخال في INTENT_REGISTRY + سطر في جدول الإرسال.
+   */
+  private async routeByIntent(
+    norm: string,
+    raw: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+    nowMs: number,
+  ): Promise<PlannedStep | null> {
+    let scored = scoreSimilarityIntents(norm)
+    if (scored.length === 0) return null
+    // الجولة الثالثة — طبقات تعديل فوق التسجيل الخام، بالترتيب:
+    // ١) نطاق النفي يُخمّد المنفيّ صراحة ولو تطابق حرفياً.
+    scored = applyNegationScope(norm, scored)
+    // ٢) ترجيح الكيانات: نية تملك مجموعة/شهر/نطاقاً حاضراً فعلاً
+    //    في بيانات المدرّس تتقدّم، ونية بلا كيانها الإلزامي تنخفض.
+    const groups = await loadGroupsOnce()
+    scored = applyEntityAdjustments(scored, {
+      groupMentioned: mentionsAnyGroup(norm, groups),
+      monthMentioned: resolveMonthPhrase(norm, nowMs) !== null,
+      rangeMentioned:
+        resolveRelativeDateRange(norm, nowMs) !== null ||
+        parseExplicitDateRange(norm) !== null,
+    })
+    // ٣) انحياز التعلّم من تصحيحات المدرّس المحفوظة: حسم سابق لنفس
+    //    التعادل يُحترم بلا إعادة سؤال (يُتجاوز به منطق التعادل).
+    let learnedWinner: SimilarityIntent | null = null
+    if (this.deps.loadIntentCorrections && this.activeTeacherId) {
+      const signals = await this.deps
+        .loadIntentCorrections(this.activeTeacherId)
+        .catch(() => [] as IntentCorrectionSignal[])
+      const bias = applyCorrectionBias(scored, signals)
+      scored = bias.scored
+      learnedWinner = bias.learnedWinner
+    }
+    if (scored.length === 0) return null
+    const top = scored[0]
+    if (top.score < INTENT_ROUTE_CONFIDENCE) return null
+    if (learnedWinner !== null && top.intent === learnedWinner) {
+      return this.dispatchIntent(top.intent, norm, raw, loadGroupsOnce, nowMs)
+    }
+    const tieMargin = Math.min(
+      INTENT_TIE_MARGIN,
+      Math.max(0.08, top.score * 0.1),
+    )
+    // منافس التعادل يجب أن يكون متأهّلاً بنفسه فوق عتبة التوجيه:
+    // نية دونها (ضجيج 0.60) ليست بديلاً معقولاً يُسأل عنه — وجودها
+    // داخل الهامش كان يحوّل توجيهات صحيحة إلى توضيحات زائدة
+    const tied = scored.filter(
+      (s) => s.score >= INTENT_ROUTE_CONFIDENCE && top.score - s.score < tieMargin,
+    )
+    if (tied.length > 1) {
+      const batch = await this.tryBatchActions(tied, norm, raw, loadGroupsOnce, nowMs)
+      if (batch) return batch
+      return {
+        type: 'answer',
+        text: similarityTieText(tied),
+        options: similarityTieOptions(tied),
+      }
+    }
+    return this.dispatchIntent(top.intent, norm, raw, loadGroupsOnce, nowMs)
   }
 }
 
 function hasToolPermission(ctx: CallerContext, spec: ToolSpec): boolean {
-  return ctx.role === 'owner' || ctx.permissions[spec.permission] === true
+  if (ctx.role === 'owner') return true
+  if (ctx.permissions[spec.permission] !== true) return false
+  // الأدوات المركّبة: صلاحيات كل مجالاتها شرط معاً (تقاطع لا اتحاد)
+  return (spec.alsoPermissions ?? []).every((p) => ctx.permissions[p] === true)
+}
+
+/** خطوات حزمة إجراءات من حمولة مخزّنة/مقترحة — أو null عند أي خلل شكل */
+export interface BatchStep {
+  tool: string
+  payload: Record<string, unknown>
+}
+
+/**
+ * خطوة مُتخطّاة معلنة في حزمة جزئية (جولة التطوير الثانية — سدّ فجوة
+ * #315): إجراء طلبه المدرّس ولم يُبنَ لعجز كيانه وقت التخطيط أو وقت
+ * التأكيد — يُصرَّح به في المعاينة والنتيجة، لا يختفي بصمت أبداً.
+ */
+export interface BatchSkip {
+  tool: string
+  /** سبب التخطي بجملة عربية جاهزة للعرض على المدرّس */
+  reason: string
+}
+
+/** خطوات الحزمة المُتخطّاة المعلنة — [] عند غيابها، وnull عند خلل شكلها */
+export function batchSkippedOf(payload: Record<string, unknown>): BatchSkip[] | null {
+  const skipped = payload.skipped
+  if (skipped === undefined) return []
+  if (!Array.isArray(skipped) || skipped.length > 3) return null
+  const out: BatchSkip[] = []
+  for (const item of skipped) {
+    if (
+      !isRecord(item) ||
+      typeof item.tool !== 'string' ||
+      typeof item.reason !== 'string' ||
+      item.reason.trim() === ''
+    ) {
+      return null
+    }
+    if (item.tool === 'batch_actions') return null
+    out.push({ tool: item.tool, reason: item.reason })
+  }
+  return out
+}
+
+export function batchStepsOf(payload: Record<string, unknown>): BatchStep[] | null {
+  const steps = payload.steps
+  if (!Array.isArray(steps) || steps.length < 1 || steps.length > 3) return null
+  // عقد الجولة الثانية: الحزمة خطوة قابلة للتنفيذ واحدة على الأقل،
+  // ومجموع (الخطوات + المُتخطّاة المعلنة) بين 2 و4 — فالحزمة الجزئية
+  // (خطوة + تخطٍّ معلن) صالحة، والخطوة الوحيدة بلا أي سياق مجمّع لا.
+  const skipped = batchSkippedOf(payload)
+  if (skipped === null) return null
+  const total = steps.length + skipped.length
+  if (total < 2 || total > 4) return null
+  const out: BatchStep[] = []
+  for (const item of steps) {
+    if (!isRecord(item) || typeof item.tool !== 'string' || !isRecord(item.payload)) {
+      return null
+    }
+    if (item.tool === 'batch_actions') return null
+    out.push({ tool: item.tool, payload: item.payload })
+  }
+  return out
 }
 
 // ----------------------------------------------------------------------------
@@ -2106,7 +4276,199 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       ...(rest ? [rest] : []),
     ].join('\n')
   }
+  if (tool === 'daily_brief') {
+    const rows = answerRows(d.sessions)
+    const collection = answerRecord(d.collection) ?? {}
+    const unpaid = answerRecord(d.unpaid) ?? {}
+    const lines = rows
+      .slice(0, READ_ANSWER_MAX_LINES)
+      .map(
+        (r) =>
+          `• ${answerStr(r.start_time).slice(0, 5)} — ${answerStr(r.group_name)}`,
+      )
+    const rest = answerRestLine(rows.length)
+    // تنبيهات مُطلقة وتذكيرات مستحقة (جولة التطوير الثانية): أسطر
+    // ختامية في نفس الملخص — غياب القسمين يبقي النص كما كان حرفياً.
+    const alertLines = answerRows(d.alerts).map((r) => {
+      const names = answerRows(r.triggered)
+        .slice(0, 3)
+        .map((s) => answerName(s))
+        .join('، ')
+      return `تنبيه غياب: ${answerNum(r.triggered_count)} طالب عدّى ${answerNum(r.min_absences)} مرات${names ? ` — ${names}` : ''}`
+    })
+    const reminderLines = answerRows(d.reminders)
+      .slice(0, READ_ANSWER_MAX_LINES)
+      .map((r) => `تذكير: ${answerStr(r.note)}`)
+    return [
+      `ملخص اليوم (${answerStr(d.date)})`,
+      rows.length > 0 ? `حصص النهاردة: ${answerNum(d.sessions_count)}` : 'مفيش حصص النهاردة.',
+      ...lines,
+      ...(rest ? [rest] : []),
+      `تحصيل النهاردة: ${answerMoney(answerNum(collection.total))} من ${answerNum(collection.count)} دفعة`,
+      `إجمالي المتأخرات: ${answerMoney(answerNum(unpaid.total_balance))} على ${answerNum(unpaid.count)} طالب`,
+      ...alertLines,
+      ...reminderLines,
+    ].join('\n')
+  }
+  if (tool === 'entity_search') {
+    const students = answerRows(d.students)
+    const groups = answerRows(d.groups)
+    const sessions = answerRows(d.sessions)
+    if (students.length === 0 && groups.length === 0) {
+      return `بحث عن «${answerStr(d.query)}»\nمفيش طالب ولا مجموعة بالاسم ده.`
+    }
+    const lines = [`نتائج البحث عن «${answerStr(d.query)}»`]
+    for (const s of students) lines.push(`• طالب: ${answerName(s)}`)
+    for (const g of groups) {
+      const sess = sessions.find((x) => answerStr(x.group_id) === answerStr(g.id))
+      lines.push(
+        `• مجموعة: ${answerStr(g.name)}${sess ? ` — أقرب حصة ${answerStr(sess.session_date)} ${answerStr(sess.start_time).slice(0, 5)}` : ''}`,
+      )
+    }
+    return lines.join('\n')
+  }
+  if (tool === 'alert_status') {
+    if (d.storage_available === false) {
+      return 'التنبيهات المحفوظة لسه مش مفعّلة على الخادم — القواعد هتظهر هنا أول ما تتفعّل.'
+    }
+    const rules = answerRows(d.rules)
+    if (rules.length === 0) {
+      return 'التنبيهات المحفوظة\nمفيش قواعد تنبيه محفوظة لسه — جرّب: «لو غاب طالب أكتر من 3 مرات بلّغني».'
+    }
+    const lines = rules.map((r) => {
+      const names = answerRows(r.triggered)
+        .slice(0, READ_ANSWER_MAX_LINES)
+        .map((s) => `${answerName(s)} (${answerNum(s.absences)})`)
+        .join('، ')
+      return answerNum(r.triggered_count) > 0
+        ? `• غياب أكتر من ${answerNum(r.min_absences)} مرات: ${answerNum(r.triggered_count)} طالب دلوقتي — ${names}`
+        : `• غياب أكتر من ${answerNum(r.min_absences)} مرات: مفيش حد عدّاه دلوقتي`
+    })
+    return ['التنبيهات المحفوظة', ...lines].join('\n')
+  }
+  if (tool === 'group_report') {
+    const homework = answerRecord(d.homework) ?? {}
+    const hwSession = answerRecord(homework.session)
+    const unpaid = answerRecord(d.unpaid) ?? {}
+    const rows = answerRows(unpaid.students)
+    const lines = rows
+      .slice(0, READ_ANSWER_MAX_LINES)
+      .map((r) => `• ${answerName(r)}: ${answerMoney(answerNum(r.balance))}`)
+    const rest = answerRestLine(rows.length)
+    return [
+      `تقرير ${answerStr(d.group_name)} — ${answerStr(d.month)}`,
+      `الحصص: ${answerNum(d.sessions_count)} حصة في الشهر`,
+      hwSession
+        ? `واجب آخر حصة (${answerStr(hwSession.session_date)}): حضر ${answerNum(homework.attended)} — سلّم ${answerNum(homework.submitted)} — لسه ${answerNum(homework.pending)}`
+        : 'الواجب: لسه مفيش حصص للمجموعة دي.',
+      rows.length > 0
+        ? `متأخرات المجموعة: ${answerMoney(answerNum(unpaid.total_balance))} على ${answerNum(unpaid.count)} طالب`
+        : 'متأخرات المجموعة: مفيش متأخرات.',
+      ...lines,
+      ...(rest ? [rest] : []),
+    ].join('\n')
+  }
+  if (tool === 'compare_groups') {
+    const groups = answerRows(d.groups)
+    if (groups.length !== 2) return null
+    const line = (g: Record<string, unknown>): string => {
+      const hw = answerRecord(g.homework) ?? {}
+      const rate = typeof hw.rate === 'number' ? `${hw.rate}٪` : 'لسه مش محسوب'
+      return `• ${answerStr(g.name)}: حصص ${answerNum(g.sessions_count)} — تسليم الواجب ${rate} (${answerNum(hw.submitted)} من ${answerNum(hw.attended)})`
+    }
+    const [a, b] = groups
+    const ra = typeof answerRecord(a.homework)?.rate === 'number'
+      ? answerNum(answerRecord(a.homework)?.rate)
+      : null
+    const rb = typeof answerRecord(b.homework)?.rate === 'number'
+      ? answerNum(answerRecord(b.homework)?.rate)
+      : null
+    const verdict =
+      ra !== null && rb !== null && ra !== rb
+        ? `الأعلى في تسليم الواجب: ${ra > rb ? answerStr(a.name) : answerStr(b.name)}`
+        : null
+    return [
+      `مقارنة المجموعتين — ${answerStr(d.month)}`,
+      line(a),
+      line(b),
+      ...(verdict ? [verdict] : []),
+    ].join('\n')
+  }
   return null
+}
+
+// ----------------------------------------------------------------------------
+// اقتراحات المتابعة الذكية (الجيل التالي): بعد كل قراءة تُرفق بالرد
+// خيارات «التالي المحتمل» — أزرار صياغات النوايا الأقرب لسياق ما
+// ظهر (من سجل النوايا نفسه فلا تنحرف عنه). حقل options إضافي على رد
+// القراءة: العميل الحالي يرسمه حبوباً تحت الرد أصلاً، والأقدم
+// يتجاهله بأمان.
+// ----------------------------------------------------------------------------
+
+const FOLLOW_UP_INTENTS: Record<string, SimilarityIntent[]> = {
+  unpaid_students: ['absence_summary', 'collection_summary', 'daily_brief'],
+  absence_summary: ['unpaid_students', 'homework_summary'],
+  collection_summary: ['unpaid_students', 'daily_brief'],
+  homework_summary: ['absence_summary', 'sessions_overview'],
+  sessions_overview: ['homework_summary', 'generate_sessions'],
+  daily_brief: ['unpaid_students', 'absence_summary', 'collection_summary'],
+  group_report: ['compare_groups', 'homework_summary'],
+  compare_groups: ['group_report', 'sessions_overview'],
+  entity_search: ['sessions_overview', 'group_report'],
+  alert_status: ['absence_summary', 'daily_brief'],
+}
+
+/**
+ * اقتراحات المتابعة: ثابتة من سجل النوايا + واعية بالبيانات (جولة
+ * التطوير الثانية) — تذكير متابعة أو قاعدة تنبيه يُقترحان فقط حين
+ * توجد نتيجة تستحق المتابعة فعلاً (متأخرون/غائبون/واجب معلّق)،
+ * وبحثٌ وجد مجموعة واحدة يقترح تقريرها وواجبها باسمها. الحدّ 5.
+ */
+export function followUpOptionsFor(tool: string, data?: unknown): AssistantReplyOption[] {
+  const out: AssistantReplyOption[] = []
+  const d = answerRecord(data)
+  if (tool === 'unpaid_students' && d && answerNum(d.count) > 0) {
+    out.push({
+      id: 'remind_unpaid',
+      label: 'ذكّرني أتابعهم',
+      message: 'ذكّرني أتابع المتأخرين بكرة',
+    })
+  }
+  if (tool === 'absence_summary' && d && answerRows(d.students).length > 0) {
+    out.push({
+      id: 'alert_rule',
+      label: 'اعمل تنبيه غياب',
+      message: 'لو غاب طالب أكتر من 3 مرات بلّغني',
+    })
+    out.push({
+      id: 'remind_absence',
+      label: 'ذكّرني أتابع الغياب',
+      message: 'ذكّرني أتابع الغياب الأسبوع الجاي',
+    })
+  }
+  if (tool === 'homework_summary' && d && answerNum(d.pending) > 0) {
+    out.push({
+      id: 'remind_homework',
+      label: 'ذكّرني أتابع الواجب',
+      message: 'ذكّرني أراجع الواجب بكرة',
+    })
+  }
+  if (tool === 'entity_search' && d) {
+    const groups = answerRows(d.groups)
+    if (groups.length === 1) {
+      const name = answerStr(groups[0].name)
+      if (name) {
+        out.push({ id: 'entity_group_report', label: `تقرير ${name}`, message: `تقرير ${name}` })
+        out.push({ id: 'entity_group_homework', label: `واجب ${name}`, message: `واجب ${name}` })
+      }
+    }
+  }
+  const intents = FOLLOW_UP_INTENTS[tool] ?? []
+  for (const intent of intents) {
+    const spec = INTENT_REGISTRY.find((s) => s.intent === intent)
+    if (spec) out.push({ id: intent, label: spec.label, message: spec.example })
+  }
+  return out.slice(0, 5)
 }
 
 // ----------------------------------------------------------------------------
@@ -2473,8 +4835,22 @@ async function handleMessage(
 
   const spec = ASSISTANT_TOOLS[step.tool]
   if (!spec) return jsonError(422, `unknown tool: ${step.tool}`)
-  // بوابة الصلاحية قبل أي جلب بيانات — الرفض لا يلمس البيانات أصلاً
-  if (!hasToolPermission(ctx, spec)) {
+  // بوابة الصلاحية قبل أي جلب بيانات — الرفض لا يلمس البيانات أصلاً.
+  // الحزمة استثناء شكلي واحد: بوابتها صلاحية كل خطوة فرعية على حدة
+  // (لا صلاحية جامعة لها) — فعضو ناقص صلاحية أي خطوة يُرفض كله.
+  if (step.tool === 'batch_actions') {
+    const subs = batchStepsOf(step.payload)
+    if (!subs) return jsonError(400, 'invalid payload for tool batch_actions')
+    for (const sub of subs) {
+      const subSpec = ASSISTANT_TOOLS[sub.tool]
+      if (!subSpec || subSpec.kind !== 'action') {
+        return jsonError(422, `unknown action tool: ${sub.tool}`)
+      }
+      if (!hasToolPermission(ctx, subSpec)) {
+        return jsonError(403, `missing permission: ${subSpec.permission}`)
+      }
+    }
+  } else if (!hasToolPermission(ctx, spec)) {
     return jsonError(403, `missing permission: ${spec.permission}`)
   }
 
@@ -2485,15 +4861,18 @@ async function handleMessage(
     // لا إجابة بلا تدقيق: فشل القيد يوقف الرد كله — حمولة التدقيق هي
     // البيانات الكاملة كما هي؛ نص الإجابة المختصر (بند 6 «هـ») يُبنى
     // منها ويُرفق بالرد فقط، فلا يدخل التدقيق ولا يغيّر عقد النتيجة.
+    // واقتراحات المتابعة (الجيل التالي) حقل options إضافي بنفس النمط.
     const runId = await deps.beginRead(teacherId, step.tool, message, result.data)
     if (!runId) return jsonError(500, 'audit write failed')
     const answerText = buildReadAnswerText(step.tool, result.data)
+    const followUps = followUpOptionsFor(step.tool, result.data)
     return json(200, {
       status: 'answered',
       run_id: runId,
       tool: step.tool,
       result: result.data,
       ...(answerText ? { answer_text: answerText } : {}),
+      ...(followUps.length > 0 ? { options: followUps } : {}),
     })
   }
 
@@ -2544,6 +4923,48 @@ function validateGenerateSessionsPayload(
   return { group_id: groupId, month }
 }
 
+export interface CreateAlertRulePayload {
+  kind: 'absence'
+  min_absences: number
+}
+
+function validateCreateAlertRulePayload(
+  payload: Record<string, unknown>,
+): CreateAlertRulePayload | null {
+  const min = typeof payload.min_absences === 'number' ? payload.min_absences : NaN
+  if (payload.kind !== 'absence' || !Number.isInteger(min) || min < 1 || min > 50) {
+    return null
+  }
+  return { kind: 'absence', min_absences: min }
+}
+
+export interface DeleteAlertRulePayload {
+  /** حدّ القواعد المحذوفة — 0 يعني كل قواعد تنبيه الغياب */
+  min_absences: number
+}
+
+function validateDeleteAlertRulePayload(
+  payload: Record<string, unknown>,
+): DeleteAlertRulePayload | null {
+  const min = typeof payload.min_absences === 'number' ? payload.min_absences : NaN
+  if (!Number.isInteger(min) || min < 0 || min > 50) return null
+  return { min_absences: min }
+}
+
+export interface CreateReminderPayload {
+  note: string
+  due_date: string
+}
+
+function validateCreateReminderPayload(
+  payload: Record<string, unknown>,
+): CreateReminderPayload | null {
+  const note = typeof payload.note === 'string' ? payload.note.trim() : ''
+  const due = typeof payload.due_date === 'string' ? payload.due_date.trim() : ''
+  if (!note || note.length > 200 || !isIsoDate(due)) return null
+  return { note, due_date: due }
+}
+
 function normalizeActionPayload(
   tool: string,
   payload: Record<string, unknown>,
@@ -2560,7 +4981,88 @@ function normalizeActionPayload(
     const valid = validateGenerateSessionsPayload(payload)
     return valid ? { ...valid } : null
   }
+  if (tool === 'create_alert_rule') {
+    const valid = validateCreateAlertRulePayload(payload)
+    return valid ? { ...valid } : null
+  }
+  if (tool === 'delete_alert_rule') {
+    const valid = validateDeleteAlertRulePayload(payload)
+    return valid ? { ...valid } : null
+  }
+  if (tool === 'create_reminder') {
+    const valid = validateCreateReminderPayload(payload)
+    return valid ? { ...valid } : null
+  }
+  if (tool === 'batch_actions') {
+    // حزمة متسلسلة: كل خطوة تُطبَّع بمحقّق أداتها نفسه، وحزمة داخل
+    // حزمة مرفوضة بنيوياً (batchStepsOf) — فالحمولة المخزّنة للهاش
+    // هي الخطوات المُطبَّعة وإعلانات التخطي كما هي فقط.
+    const subs = batchStepsOf(payload)
+    if (!subs) return null
+    const skipped = batchSkippedOf(payload)
+    if (skipped === null) return null
+    const steps: BatchStep[] = []
+    for (const sub of subs) {
+      const normalized = normalizeActionPayload(sub.tool, sub.payload)
+      if (!normalized) return null
+      steps.push({ tool: sub.tool, payload: normalized })
+    }
+    return { steps, ...(skipped.length > 0 ? { skipped } : {}) }
+  }
   return null
+}
+
+/**
+ * مطابقة اسم كيان لاستعلام بحث موحّد (جولة التطوير الثانية): احتواء
+ * متبادل بالنص المُطبَّع، أو تطابق كل رموز الاستعلام برمز من الاسم
+ * بالتشابه الغني نفسه المستخدم في تصنيف النوايا (أخطاء إملائية
+ * محتملة بلا تخمين فضفاض).
+ */
+export function entityNameMatches(query: string, name: string): boolean {
+  const q = normalizeArabicText(query)
+  const n = normalizeArabicText(name)
+  if (!q || !n) return false
+  if (n.includes(q) || q.includes(n)) return true
+  const qTokens = similarityTokens(q)
+  const nTokens = similarityTokens(n)
+  if (qTokens.length === 0 || nTokens.length === 0) return false
+  return qTokens.every((qt) =>
+    nTokens.some((nt) => richTokenSimilarity(qt, nt) >= RICH_TOKEN_FLOOR),
+  )
+}
+
+/**
+ * تقييم قواعد التنبيه على بيانات حية (جولة التطوير الثانية): لكل
+ * قاعدة نشطة، الطلاب المتجاوزون حدّها الآن بنفس حساب الغياب — تقييم
+ * قراءة لحظي عند الطلب، لا إرسال ولا جدولة.
+ */
+export function evaluateAlertRules(
+  rules: AlertRuleRow[],
+  attendance: AttendanceRow[],
+  students: StudentRow[],
+): {
+  id: string
+  kind: 'absence'
+  min_absences: number
+  triggered_count: number
+  triggered: { student_id: string; name: string; absences: number }[]
+}[] {
+  return rules
+    .filter((r) => r.active)
+    .map((rule) => {
+      const absence = computeAbsence(attendance, students, rule.min_absences)
+      return {
+        id: rule.id,
+        kind: rule.kind,
+        min_absences: rule.min_absences,
+        triggered_count: absence.students.length,
+        triggered: absence.students.map((s) => ({
+          student_id: s.student_id,
+          name: s.name,
+          absences: s.absences,
+        })),
+      }
+    })
 }
 
 async function runReadTool(
@@ -2631,6 +5133,226 @@ async function runReadTool(
       },
     }
   }
+  if (tool === 'daily_brief') {
+    // ملخص اليوم مركّب من نفس جالبيات الأدوات المفردة: حصص اليوم لكل
+    // مجموعات السنتر (يبنيها المخطط في الوسائط من سياقه) + تحصيل
+    // اليوم + إجماليات المتأخرات — بلا أي مصدر بيانات جديد.
+    const date = typeof args.date === 'string' ? args.date : ''
+    const rawGroups = Array.isArray(args.groups) ? args.groups : []
+    const groups: { id: string; name: string }[] = []
+    for (const g of rawGroups.slice(0, 100)) {
+      if (isRecord(g) && typeof g.id === 'string' && typeof g.name === 'string') {
+        groups.push({ id: g.id, name: g.name })
+      }
+    }
+    if (!isIsoDate(date) || groups.length === 0) {
+      return { ok: false, error: 'daily brief needs a date and the centre groups' }
+    }
+    const month = date.slice(0, 7)
+    const sessions: {
+      group_id: string
+      group_name: string
+      start_time: string
+      kind: string
+      status: string
+    }[] = []
+    for (const g of groups) {
+      const rows = await deps.fetchSessionsInMonth(teacherId, g.id, month)
+      for (const s of rows) {
+        if (s.session_date !== date) continue
+        sessions.push({
+          group_id: g.id,
+          group_name: g.name,
+          start_time: s.start_time,
+          kind: s.kind,
+          status: s.status,
+        })
+      }
+    }
+    sessions.sort((a, b) => a.start_time.localeCompare(b.start_time))
+    const [payments, balances, students] = await Promise.all([
+      deps.fetchPayments(teacherId, date, date),
+      deps.fetchBalances(teacherId),
+      deps.fetchStudents(teacherId),
+    ])
+    const collection = computeCollection(payments)
+    const currentMonth = new Date(deps.now()).toISOString().slice(0, 7) + '-01'
+    const unpaid = computeUnpaid(balances, students, currentMonth)
+    // أقسام التنبيهات والتذكيرات (جولة التطوير الثانية): تُرفق فقط
+    // حين توجد اعتماديات التخزين وتوجد نتائج فعلية — فالملخص بلا
+    // تنبيهات مستحقة يبقى كما هو حرفياً. التقييم فوق بيانات القراءة
+    // نفسها (الحضور يُجلب مرة إضافية هنا فقط حين توجد قواعد).
+    let alerts: ReturnType<typeof evaluateAlertRules> | undefined
+    if (deps.listAlertRules) {
+      const rules = await deps.listAlertRules(teacherId)
+      if (rules.length > 0) {
+        const attendance = await deps.fetchAttendance(teacherId)
+        const triggered = evaluateAlertRules(rules, attendance, students).filter(
+          (r) => r.triggered_count > 0,
+        )
+        if (triggered.length > 0) alerts = triggered
+      }
+    }
+    let reminders: ReminderRow[] | undefined
+    if (deps.listDueReminders) {
+      const due = await deps.listDueReminders(teacherId, date)
+      if (due.length > 0) reminders = due
+    }
+    return {
+      ok: true,
+      data: {
+        date,
+        sessions_count: sessions.length,
+        sessions,
+        collection: { total: collection.total, count: collection.count },
+        unpaid: {
+          count: unpaid.count,
+          total_balance: unpaid.total_balance,
+          overdue_total: unpaid.overdue_total,
+        },
+        ...(alerts ? { alerts } : {}),
+        ...(reminders ? { reminders } : {}),
+      },
+    }
+  }
+  if (tool === 'group_report') {
+    // تقرير مركّب لمجموعة: حصص الشهر + واجب آخر حصة + متأخرات
+    // المجموعة وحدها (صفوف الأرصدة تحمل group_id فتُصفّى بها) —
+    // تركيب فوق compute* القائمة، بلا حسابات جديدة.
+    const groupId = typeof args.group_id === 'string' ? args.group_id : ''
+    const month = typeof args.month === 'string' ? args.month : ''
+    if (!groupId || !/^\d{4}-\d{2}$/.test(month)) {
+      return { ok: false, error: 'group report needs group_id and month (YYYY-MM)' }
+    }
+    const group = await deps.fetchGroup(teacherId, groupId)
+    if (!group) return { ok: false, error: 'group not found' }
+    const monthRows = await deps.fetchSessionsInMonth(teacherId, groupId, month)
+    const latestList = await deps.fetchGroupSessions(teacherId, groupId, 1)
+    const latest = latestList[0] ?? null
+    const [marks, students, balances] = await Promise.all([
+      latest ? deps.fetchHomeworkMarks(teacherId, [latest.id]) : Promise.resolve([]),
+      deps.fetchStudents(teacherId),
+      deps.fetchBalances(teacherId),
+    ])
+    const currentMonth = new Date(deps.now()).toISOString().slice(0, 7) + '-01'
+    return {
+      ok: true,
+      data: {
+        group_id: groupId,
+        group_name: group.name,
+        month,
+        sessions_count: monthRows.length,
+        homework: computeHomeworkSummary(latest, marks, students),
+        unpaid: computeUnpaid(
+          balances.filter((b) => b.group_id === groupId),
+          students,
+          currentMonth,
+        ),
+      },
+    }
+  }
+  if (tool === 'compare_groups') {
+    const groupIdA = typeof args.group_id_a === 'string' ? args.group_id_a : ''
+    const groupIdB = typeof args.group_id_b === 'string' ? args.group_id_b : ''
+    const month = typeof args.month === 'string' ? args.month : ''
+    if (!groupIdA || !groupIdB || groupIdA === groupIdB || !/^\d{4}-\d{2}$/.test(month)) {
+      return { ok: false, error: 'compare needs two distinct group ids and month (YYYY-MM)' }
+    }
+    const students = await deps.fetchStudents(teacherId)
+    const standing = async (groupId: string) => {
+      const group = await deps.fetchGroup(teacherId, groupId)
+      if (!group) return null
+      const monthRows = await deps.fetchSessionsInMonth(teacherId, groupId, month)
+      const latestList = await deps.fetchGroupSessions(teacherId, groupId, 1)
+      const latest = latestList[0] ?? null
+      const marks = latest
+        ? await deps.fetchHomeworkMarks(teacherId, [latest.id])
+        : []
+      const hw = computeHomeworkSummary(latest, marks, students)
+      return {
+        group_id: groupId,
+        name: group.name,
+        sessions_count: monthRows.length,
+        homework: {
+          session_date: hw.session?.session_date ?? null,
+          attended: hw.attended,
+          submitted: hw.submitted,
+          pending: hw.pending,
+          rate: hw.rate,
+        },
+      }
+    }
+    const a = await standing(groupIdA)
+    const b = await standing(groupIdB)
+    if (!a || !b) return { ok: false, error: 'group not found' }
+    return { ok: true, data: { month, groups: [a, b] } }
+  }
+  if (tool === 'entity_search') {
+    // بحث موحّد (جولة التطوير الثانية): طلاب ومجموعات بالاسم الضبابي
+    // + أقرب حصة لكل مجموعة مطابقة — فوق نفس الجالبيات، بلا مصدر جديد.
+    const query = typeof args.query === 'string' ? args.query.trim() : ''
+    if (!query) return { ok: false, error: 'entity search needs a query' }
+    const rawGroups = Array.isArray(args.groups) ? args.groups : []
+    const groups: { id: string; name: string }[] = []
+    for (const g of rawGroups.slice(0, 100)) {
+      if (isRecord(g) && typeof g.id === 'string' && typeof g.name === 'string') {
+        groups.push({ id: g.id, name: g.name })
+      }
+    }
+    const students = await deps.fetchStudents(teacherId)
+    const matchedStudents = students
+      .filter((s) => entityNameMatches(query, s.name))
+      .slice(0, 5)
+      .map((s) => ({ id: s.id, name: s.name }))
+    const matchedGroups = groups
+      .filter((g) => entityNameMatches(query, g.name))
+      .slice(0, 5)
+    const nowIso = new Date(deps.now()).toISOString()
+    const month = nowIso.slice(0, 7)
+    const today = nowIso.slice(0, 10)
+    const sessions: {
+      group_id: string
+      group_name: string
+      session_date: string
+      start_time: string
+    }[] = []
+    for (const g of matchedGroups) {
+      const rows = await deps.fetchSessionsInMonth(teacherId, g.id, month)
+      const next =
+        rows.find((s) => s.session_date >= today) ?? rows[rows.length - 1] ?? null
+      if (next) {
+        sessions.push({
+          group_id: g.id,
+          group_name: g.name,
+          session_date: next.session_date,
+          start_time: next.start_time,
+        })
+      }
+    }
+    return {
+      ok: true,
+      data: { query, students: matchedStudents, groups: matchedGroups, sessions },
+    }
+  }
+  if (tool === 'alert_status') {
+    // حالة التنبيهات: القواعد المحفوظة + تقييمها الحي الآن. غياب
+    // اعتماد التخزين (نشر أقدم) = قائمة فارغة بعلم storage_available
+    // حتى يصرّح نص الإجابة بذلك بدل ادعاء «مفيش قواعد» كذباً.
+    const rules = deps.listAlertRules
+      ? await deps.listAlertRules(teacherId)
+      : []
+    const [attendance, students] = await Promise.all([
+      deps.fetchAttendance(teacherId),
+      deps.fetchStudents(teacherId),
+    ])
+    return {
+      ok: true,
+      data: {
+        storage_available: Boolean(deps.listAlertRules),
+        rules: evaluateAlertRules(rules, attendance, students),
+      },
+    }
+  }
   return { ok: false, error: `unknown read tool: ${tool}` }
 }
 
@@ -2653,6 +5375,28 @@ async function handleConfirm(
   if (!spec || spec.kind !== 'action') {
     await deps.completeRun(runId, false, null, `unknown action tool: ${confirmed.tool}`)
     return jsonError(422, `unknown action tool: ${confirmed.tool}`)
+  }
+
+  // الحزمة لها مسارها الجزئي (جولة التطوير الثانية): كل خطوة تُعاد
+  // تصديقها وحدها — خطوة مات كيانها بين الاقتراح والتأكيد تُتخطّى
+  // مُعلنةً في النتيجة ويُنفَّذ الباقي؛ وإن ماتت كلها يُقفل القيد
+  // فاشلاً بالأسباب نفسها (لا إسقاط صامت للكل ولا نجاح جزئي صامت).
+  if (confirmed.tool === 'batch_actions') {
+    let outcome: BatchExecution
+    try {
+      outcome = await executeBatchPartial(confirmed.payload, teacherId, deps)
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'execution failed'
+      await deps.completeRun(runId, false, null, message)
+      return jsonError(500, message)
+    }
+    if (!outcome.ok) {
+      await deps.completeRun(runId, false, null, outcome.error)
+      return jsonError(422, outcome.error)
+    }
+    await deps.completeRun(runId, true, outcome.result, null)
+    log(`assistant run executed: run=${runId} tool=${confirmed.tool}`)
+    return json(200, { status: 'executed', run_id: runId, result: outcome.result })
   }
 
   // إعادة التحقق من الحمولة المخزّنة ضد البيانات الحالية قبل أي كتابة
@@ -2704,7 +5448,99 @@ async function reverifyPayload(
     if (!group) return 'group no longer exists'
     return null
   }
+  if (tool === 'create_alert_rule') {
+    // القاعدة تُحفظ في مخزنها الخاص — لا كيان أعمال تُعاد تصديقه،
+    // فإعادة التحقق شكلية (المخزن نفسه يُفحص عند التنفيذ).
+    return validateCreateAlertRulePayload(payload)
+      ? null
+      : 'stored payload no longer validates'
+  }
+  if (tool === 'delete_alert_rule') {
+    return validateDeleteAlertRulePayload(payload)
+      ? null
+      : 'stored payload no longer validates'
+  }
+  if (tool === 'create_reminder') {
+    return validateCreateReminderPayload(payload)
+      ? null
+      : 'stored payload no longer validates'
+  }
+  // batch_actions لا تمر هنا: تأكيدها له مسار executeBatchPartial
+  // الجزئي في handleConfirm (كل خطوة تُعاد تصديقها بهذه الدالة نفسها).
   return `no re-verifier for tool: ${tool}`
+}
+
+/** سبب تخطٍّ عربي معلن لخطوة حزمة مات كيانها قبل التأكيد */
+function batchSkipReasonFor(tool: string, reverifyError: string): string {
+  if (reverifyError.includes('group no longer exists')) return 'المجموعة ما بقتش موجودة'
+  if (reverifyError.includes('session no longer exists')) return 'الحصة ما بقتش موجودة'
+  if (reverifyError.includes('student no longer exists')) return 'الطالب ما بقاش موجود'
+  if (reverifyError.includes('no longer validates')) return 'بيانات الخطوة ما بقتش سليمة'
+  return `الكيان المطلوب مش متاح دلوقتي (${tool})`
+}
+
+export type BatchExecution =
+  | {
+      ok: true
+      result: {
+        steps: { tool: string; result: unknown }[]
+        skipped: BatchSkip[]
+        partial: boolean
+      }
+    }
+  | { ok: false; error: string }
+
+/**
+ * تنفيذ حزمة جزئي آمن (جولة التطوير الثانية — سدّ فجوة #315): كل
+ * خطوة تُعاد تصديقها بمحقّق أداتها قبل أي كتابة؛ خطوة فشل تصديقها
+ * تُتخطّى بسبب عربي معلن (يُضاف لإعلانات التخطيط إن وُجدت) ويُنفَّذ
+ * الباقي بالترتيب. فشل خطوة أثناء التنفيذ نفسه يوقف الباقي ويرمي
+ * بخطأ يسمّي المكتمل والمُتخطّى معاً — والقيد يُقفل failed في
+ * handleConfirm (لا نجاح جزئي صامت في أي مسار).
+ */
+async function executeBatchPartial(
+  payload: Record<string, unknown>,
+  teacherId: string,
+  deps: AssistantDeps,
+): Promise<BatchExecution> {
+  const subs = batchStepsOf(payload)
+  if (!subs) return { ok: false, error: 'stored payload no longer validates' }
+  const skipped: BatchSkip[] = [...(batchSkippedOf(payload) ?? [])]
+  const executable: BatchStep[] = []
+  for (const sub of subs) {
+    const err = await reverifyPayload(sub.tool, sub.payload, teacherId, deps)
+    if (err) {
+      skipped.push({ tool: sub.tool, reason: batchSkipReasonFor(sub.tool, err) })
+    } else {
+      executable.push(sub)
+    }
+  }
+  if (executable.length === 0) {
+    const declared = skipped.map((s) => `${s.tool}: ${s.reason}`).join('؛ ')
+    return { ok: false, error: `batch has no executable steps left — ${declared}` }
+  }
+  const outcomes: { tool: string; result: unknown }[] = []
+  for (const sub of executable) {
+    try {
+      outcomes.push({
+        tool: sub.tool,
+        result: await executeAction(sub.tool, sub.payload, teacherId, deps),
+      })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'execution failed'
+      const skippedNote =
+        skipped.length > 0
+          ? `; skipped declared: ${skipped.map((s) => s.tool).join(', ')}`
+          : ''
+      throw new Error(
+        `batch step ${sub.tool} failed after ${outcomes.length} completed step(s): ${message}${skippedNote}`,
+      )
+    }
+  }
+  return {
+    ok: true,
+    result: { steps: outcomes, skipped, partial: skipped.length > 0 },
+  }
 }
 
 async function executeAction(
@@ -2738,5 +5574,35 @@ async function executeAction(
     )
     return { group_id: valid.group_id, month: valid.month, created }
   }
+  if (tool === 'create_alert_rule') {
+    const valid = validateCreateAlertRulePayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    if (!deps.insertAlertRule) {
+      throw new Error('alert rule storage is not available yet')
+    }
+    const row = await deps.insertAlertRule(teacherId, valid.min_absences)
+    if (!row) throw new Error('alert rule could not be saved')
+    return { rule_id: row.id, kind: valid.kind, min_absences: valid.min_absences }
+  }
+  if (tool === 'delete_alert_rule') {
+    const valid = validateDeleteAlertRulePayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    if (!deps.deleteAlertRules) {
+      throw new Error('alert rule storage is not available yet')
+    }
+    const deleted = await deps.deleteAlertRules(teacherId, valid.min_absences)
+    return { deleted, min_absences: valid.min_absences }
+  }
+  if (tool === 'create_reminder') {
+    const valid = validateCreateReminderPayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    if (!deps.insertReminder) {
+      throw new Error('reminder storage is not available yet')
+    }
+    const row = await deps.insertReminder(teacherId, valid.note, valid.due_date)
+    if (!row) throw new Error('reminder could not be saved')
+    return { reminder_id: row.id, note: valid.note, due_date: valid.due_date }
+  }
+  // batch_actions لا تُنفَّذ من هنا: مسارها executeBatchPartial.
   throw new Error(`no executor for tool: ${tool}`)
 }

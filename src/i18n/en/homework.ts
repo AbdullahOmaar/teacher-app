@@ -7,6 +7,7 @@
 
 export const homework = {
   toggleTitleDone: "Tap to mark as “Not submitted”",
+  futureLockNote: "This session hasn't happened yet — marking opens on the session day.",
   toggleTitleNotDone: "Tap to mark as “Homework submitted”",
   submitted: "Submitted",
   notSubmitted: "Not submitted",

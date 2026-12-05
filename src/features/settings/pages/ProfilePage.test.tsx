@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProfilePage } from './ProfilePage'
 import { t } from '../../../i18n'
+import { DEFAULT_TEACHER_AVATAR_SRC } from '../../../lib/defaultAvatar'
 
 // ============================================================================
 // صفحة «ملف المدرس» الشخصية (3A-953 — نمط فيسبوك): العرض هو الافتراضي
@@ -258,8 +259,9 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     expect(screen.queryByText('اسم المدرس')).not.toBeInTheDocument()
     // الغلاف البديل متدرّج (بلا صورة غلاف)
     expect(container.querySelector('.bg-gradient-to-b')).not.toBeNull()
-    // بلا صورة شخصية مخزّنة: الصور الوحيدة هي صورة دوفي البرو
-    // الافتراضية + شارتها بجانب الاسم (تجربة مالك 2026-11-30).
+    // بلا صورة شخصية مخزّنة: الصور الوحيدة هي الصورة الافتراضية
+    // الموحّدة (بند 19 — نفس صورة شريط التطبيق) + شارة دوفي البرو
+    // بجانب الاسم (تجربة مالك 2026-11-30 — الشارة فقط).
     // طبقة مؤشر السحب للتحديث (دُفّي اللابتوب الثابتة المخفية —
     // كروم الآلية منذ إصلاح 2026-12-03) ليست صورة محتوى فتُستبعد
     // وحدها؛ شارة الباقة نفسها aria-hidden زخرفية أصلاً لكنها
@@ -271,8 +273,8 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
       .filter((img) => !ptrLayer?.contains(img))
       .map((img) => img.getAttribute('src') ?? '')
     expect(imgSrcs.length).toBeGreaterThan(0)
-    expect(imgSrcs.every((s) => s.includes('doffy-pro-'))).toBe(true)
-    expect(imgSrcs.some((s) => s.includes('doffy-pro-avatar'))).toBe(true)
+    expect(imgSrcs).toContain(DEFAULT_TEACHER_AVATAR_SRC)
+    expect(imgSrcs.some((s) => s.includes('doffy-pro-avatar'))).toBe(false)
     expect(imgSrcs.some((s) => s.includes('doffy-pro-badge'))).toBe(true)
   })
 

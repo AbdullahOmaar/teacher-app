@@ -211,6 +211,7 @@ export function mapCreateStudentWithEnrollmentsError(error: unknown): Error {
   if (message.includes('invalid phone')) return new Error(t('students.formPhoneError'))
   if (message.includes('invalid guardian phone'))
     return new Error(t('students.formGuardianPhoneError'))
+  if (message.includes('name too long')) return new Error(t('students.formNameTooLong'))
   if (message.includes('invalid name')) return new Error(t('students.formNameRequired'))
   if (message.includes('forbidden')) return new Error(t('assistant.errForbidden'))
   return friendlyDbError(error, t('students.enrollError'))

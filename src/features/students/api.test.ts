@@ -179,6 +179,14 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
     )
   })
 
+  it('اسم أطول من الحد (name too long) تُترجم لرسالة الطول لا «إلزامي» (MR-D107)', async () => {
+    resetMocks()
+    h.rpcResult = { data: null, error: { code: 'P0001', message: 'name too long' } }
+    await expect(createStudentWithEnrollments('t1', input, enrolments)).rejects.toThrow(
+      t('students.formNameTooLong'),
+    )
+  })
+
   it('مجموعة مؤرشفة تُترجم لرسالة الأرشفة باسم المجموعة', async () => {
     resetMocks()
     h.rpcResult = { data: null, error: { code: 'P0001', message: 'group_archived:مجموعة أ' } }

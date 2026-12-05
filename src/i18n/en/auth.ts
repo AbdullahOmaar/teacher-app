@@ -87,6 +87,7 @@ export const auth = {
   errEmailNotConfirmed: "The email is not confirmed yet — type the confirmation code that reached your email to confirm it and sign in.",
   authApiSecurityWait: "For security reasons, you must wait one minute between send requests.",
   authApiWeakPassword: "Weak password — choose a stronger one (letters and numbers).",
+  authApiSamePassword: "Your new password must be different from your current one.",
   authApiInvalidEmail: "Invalid email format.",
   authApiRateLimited: "Too many attempts in a short time — wait a minute and try again.",
   errAccountDeleted: "This account is deleted — sign-in is closed for it. If the deletion was a mistake, contact platform management within 30 days of the deletion.",

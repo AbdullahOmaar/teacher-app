@@ -36,8 +36,9 @@ import {
  *   فلا يزاح أي محتوى ولا يتأثر التولبار/الترويسات اللاصقة (3A-304).
  * - الانخراط من قمة الصفحة فقط، وقفل الاتجاه يحمي تمرير رقائق
  *   الفلاتر الأفقي، وقفل تمرير الخلفية (شيت/مودال مفتوح) يمنع
- *   الانخراط أصلاً. preventDefault أثناء السحب العمودي يمنع تحديث
- *   متصفح كروم الأصلي للصفحة (يرافقه overscroll-behavior في CSS).
+ *   الانخراط أصلاً. تحديث متصفح كروم الأصلي بالسحب معطّل أصلاً بـ
+ *   overscroll-behavior-y:none على html (index.css) — فلا preventDefault
+ *   هنا إطلاقاً (انظر عقد السكرول تحت).
  * - مفتاح «إظهار دُفّي» يحكم المؤشر: مطفياً يبقى سهم تحديث محايد
  *   (الإيماءة وظيفة لا ظهور شخصية) ويسقط سطر دُفّي لأنه صوته.
  * - تقليل الحركة: المؤشر يظهر بعتامة فقط في موضع ثابت بلا انزلاق.
@@ -136,9 +137,11 @@ export function PullToRefresh({
       const next = ptrMove(s, touch.clientX, touch.clientY)
       stateRef.current = next
       if (next.direction === 'vertical' && next.pull > 0) {
-        // منع تمرير الصفحة/تحديث المتصفح الأصلي أثناء سحب منخرط فقط —
-        // اللمسات العادية والتمرير الأفقي لا تُمسّ أبداً
-        e.preventDefault()
+        // لا preventDefault هنا أبداً (عقد سكرول MR-D83): المستمع
+        // passive فالمؤلّف (compositor) يملك تمرير الصفحة دائماً ولا
+        // ينتظر رد الخيط الرئيسي على أي حركة؛ تتبّع السحب يُحسَب من
+        // مواضع اللمس نفسها، ومنع تحديث المتصفح الأصلي شغل
+        // overscroll-behavior في CSS لا إلغاء الحركة.
         applyIndicator(next.pull, false)
       } else if (next.direction !== 'none') {
         applyIndicator(0, false)
@@ -177,7 +180,13 @@ export function PullToRefresh({
     }
 
     wrap.addEventListener('touchstart', onTouchStart, { passive: true })
-    wrap.addEventListener('touchmove', onTouchMove, { passive: false })
+    // (MR-D83 — عقد سكرول): touchmove ‏passive دائماً. التسجيل غير
+    // السلبي الوحيد في التطبيق كان هنا: على أجهزة أندرويد الضعيفة
+    // يجعل المتصفح يعلّق تمرير الإيماءة حتى يردّ الخيط الرئيسي على
+    // كل touchmove، فعلى أثقل الأسطح (تفاصيل مجموعة: قائمة طلاب +
+    // ماسكوت) تموت إيماءة السكرول والقائمة لا تتحرك — بلاغ المالك
+    // الحي 2026-12-03 21:40. بلا preventDefault في أي مستمع لمس.
+    wrap.addEventListener('touchmove', onTouchMove, { passive: true })
     wrap.addEventListener('touchend', onTouchEnd, { passive: true })
     wrap.addEventListener('touchcancel', onTouchCancel, { passive: true })
     return () => {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import {
   CalendarClock,
   Check,
@@ -375,7 +376,7 @@ function OnlineExamSettings({
       )}
       {updateMut.isError && (
         <FormError
-          message={updateMut.error instanceof Error ? updateMut.error.message : t('exams.panelUnexpectedError')}
+          message={displayErrorMessage(updateMut.error, t('exams.panelUnexpectedError'))}
         />
       )}
       <Button
