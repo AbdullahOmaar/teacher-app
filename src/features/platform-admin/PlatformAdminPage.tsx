@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { displayErrorMessage } from '../../lib/supabaseErrors'
 import {
   Building2,
   CheckCircle2,
@@ -926,9 +927,7 @@ function ExcelSection() {
       setParsed(parsedFile)
     } catch (error) {
       setFileError(
-        error instanceof Error
-          ? error.message
-          : t('platformAdmin.excelFileUnreadable'),
+        displayErrorMessage(error, t('platformAdmin.excelFileUnreadable')),
       )
     }
   }

@@ -111,6 +111,8 @@ export const profile = {
   lessonsTitle: "Lessons of {title}",
   lessonNew: "New lesson",
   lessonEdit: "Edit lesson",
+  lessonActions: "Lesson actions",
+  lessonPreview: "Preview lesson",
   lessonKindVideo: "Video",
   lessonKindPdf: "PDF file",
   lessonKindArticle: "Article",

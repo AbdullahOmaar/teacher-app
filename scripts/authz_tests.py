@@ -8742,6 +8742,571 @@ def main():
                       and int(left121[0]["grps"]) == 0,
                       f"got {left121}")
 
+        # ---------- UNIFIED PORTAL IDENTITY (0122 — الحساب الموحّد) ----------
+        # خطة UNIFIED-STUDENT-ACCOUNT (قرار المالك 2026-12-01): هوية
+        # واحدة عبر السناتر فوق حسابات 0040 القائمة — دخول v2 بمعرّف
+        # واحد (يوزرنيم أو موبايل، بأرقام عربية-هندية كمان)، تجميع
+        # تلقائي حتمي للمتشاركين في (الدور + الهاتف + بصمة كلمة السر)،
+        # ادعاء سنتر آخر باعتماده مرة واحدة (منتقي 0099 عند التعدد)،
+        # وحمولة موحدة لا ترى إلا روابط الهوية نفسها. نفس نمط 0117/
+        # 0121: غياب الدالة ⇒ تخطٍّ ذاتي موثّق حتى تطبيق 0122 عند
+        # بوابة التجميد. التجميع دالة داخلية مسحوبة من العملاء —
+        # القسم يناديها عبر SQL الإدارة (مسار الخادم) على فيكستشراته.
+        print("UNIFIED PORTAL IDENTITY (0122):")
+        fn122 = sql(ref, "select to_regprocedure("
+                         "'public.portal_login_v2(text,text)') as f")
+        if not fn122 or not fn122[0].get("f"):
+            print("  SKIP 0122 live section — portal_login_v2 is absent "
+                  "on this database (migration 0122 not applied yet)")
+        else:
+            pw122_group = "Authz122!group"
+            pw122_a = "Authz122!alpha"
+            pw122_b = "Authz122!beta"
+            pw122_c = "Authz122!claim"
+            pw122_choice = "Authz122!choice"
+            pw122_x = "Authz122!xray"
+            pw122_guard = "Authz122!guard"
+            pw122_lock = "Authz122!lock"
+            pw122_owner_c = secrets.token_urlsafe(18)
+            uid122_c = None
+            t122_c = None
+            stu122_ids = []
+            grd122_ids = []
+            lock122_id = None
+            try:
+                t122_b = sql(ref, "select id from teachers where "
+                                  f"owner_user_id = '{other_uid}'")[0]["id"]
+                uid122_c = create_user_sql(
+                    ref, "authz-122-c@teacher-app.test", pw122_owner_c)
+                sql(ref, "insert into teachers (owner_user_id, "
+                         "display_name) values "
+                         f"('{uid122_c}', 'Authz122 Centre C')")
+                t122_c = sql(ref, "select id from teachers where "
+                                  f"owner_user_id = '{uid122_c}'")[0]["id"]
+                jwt122_c, _ = sign_in(url, anon,
+                                      "authz-122-c@teacher-app.test",
+                                      pw122_owner_c)
+
+                # --- التجميع التلقائي: حسابان بنفس الهاتف والبصمة ---
+                gst122_1 = sql(
+                    ref, "insert into students (teacher_id, name, phone) "
+                         f"values ('{demo_teacher}', 'authz-0122 group a', "
+                         "'01012220007') returning id, public_code")[0]
+                gst122_2 = sql(
+                    ref, "insert into students (teacher_id, name, phone) "
+                         f"values ('{t122_b}', 'authz-0122 group b', "
+                         "'01012220007') returning id, public_code")[0]
+                stu122_ids += [gst122_1["id"], gst122_2["id"]]
+                hash122 = sql(
+                    ref, "select crypt('" + pw122_group + "', "
+                         "gen_salt('bf', 10)) as h")[0]["h"]
+                sql(ref, "insert into portal_accounts (teacher_id, "
+                         "student_id, role, username, password_hash) "
+                         f"values ('{demo_teacher}', '{gst122_1['id']}', "
+                         f"'student', '{gst122_1['public_code']}', "
+                         f"'{hash122}')")
+                sql(ref, "insert into portal_accounts (teacher_id, "
+                         "student_id, role, username, password_hash) "
+                         f"values ('{t122_b}', '{gst122_2['id']}', "
+                         f"'student', '{gst122_2['public_code']}', "
+                         f"'{hash122}')")
+                twin122 = sql(
+                    ref, "select count(*) as c, count(distinct "
+                         "password_hash) as h from portal_accounts where "
+                         f"student_id in ('{gst122_1['id']}', "
+                         f"'{gst122_2['id']}')")[0]
+                check("0122 fixture: twin accounts share one fingerprint",
+                      int(twin122["c"]) == 2 and int(twin122["h"]) == 1,
+                      f"got {twin122}")
+                sql(ref, "select public.portal_identity_group_existing() "
+                         "as n")
+                grp122 = sql(
+                    ref, "select identity_id, count(*) as c from "
+                         "portal_identity_links where student_id in "
+                         f"('{gst122_1['id']}', '{gst122_2['id']}') "
+                         "group by identity_id")
+                check("0122 grouping merges same phone + fingerprint "
+                      "into one identity",
+                      len(grp122) == 1 and int(grp122[0]["c"]) == 2,
+                      f"got {grp122}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_v2",
+                            body={"p_identifier": "01012220007",
+                                  "p_password": pw122_group})
+                grp122_sess = (b.get("session_token")
+                               if isinstance(b, dict) else None)
+                grp122_centres = (b.get("centres")
+                                  if isinstance(b, dict) else None)
+                check("0122 grouped identity logs in by phone, "
+                      "both centres listed",
+                      s == 200 and bool(grp122_sess)
+                      and isinstance(grp122_centres, list)
+                      and len(grp122_centres) == 2,
+                      f"got {s} {str(b)[:160]}")
+                again122 = sql(
+                    ref, "select public.portal_identity_group_existing() "
+                         "as n")[0]["n"]
+                grp122_after = sql(
+                    ref, "select count(distinct identity_id) as ids, "
+                         "count(*) as links from portal_identity_links "
+                         f"where student_id in ('{gst122_1['id']}', "
+                         f"'{gst122_2['id']}')")[0]
+                check("0122 grouping is idempotent on re-run",
+                      int(again122) == 0
+                      and int(grp122_after["ids"]) == 1
+                      and int(grp122_after["links"]) == 2,
+                      f"got again={again122} after={grp122_after}")
+
+                # --- حسابا سنترين منفصلين + ضبط اليوزرنيم عند أول ادعاء ---
+                stu122_a = sql(
+                    ref, "insert into students (teacher_id, name, phone) "
+                         f"values ('{demo_teacher}', 'authz-0122 a', "
+                         "'01012220001') returning id, public_code")[0]
+                stu122_b = sql(
+                    ref, "insert into students (teacher_id, name, phone) "
+                         f"values ('{t122_b}', 'authz-0122 b', "
+                         "'01012220002') returning id, public_code")[0]
+                stu122_ids += [stu122_a["id"], stu122_b["id"]]
+                s, ba = rest(url, anon, "POST",
+                             "/rest/v1/rpc/portal_account_upsert",
+                             jwt=demo_jwt,
+                             body={"p_teacher_id": demo_teacher,
+                                   "p_role": "student",
+                                   "p_target_id": stu122_a["id"],
+                                   "p_password": pw122_a})
+                s2, bb = rest(url, anon, "POST",
+                              "/rest/v1/rpc/portal_account_upsert",
+                              jwt=other_jwt,
+                              body={"p_teacher_id": t122_b,
+                                    "p_role": "student",
+                                    "p_target_id": stu122_b["id"],
+                                    "p_password": pw122_b})
+                check("0122 fixture: portal accounts created "
+                      "for two centres",
+                      s == 200 and isinstance(ba, dict)
+                      and bool(ba.get("account_id"))
+                      and s2 == 200 and isinstance(bb, dict)
+                      and bool(bb.get("account_id")),
+                      f"got {s} {str(ba)[:100]} / {s2} {str(bb)[:100]}")
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login",
+                            body={"p_username": stu122_a["public_code"],
+                                  "p_password": pw122_a})
+                sess122_legacy = (b.get("session_token")
+                                  if isinstance(b, dict) else None)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_set_username",
+                            body={"p_session_token": sess122_legacy,
+                                  "p_new_username": "authz122.student"})
+                check("0122 first claim sets the global username "
+                      "from a legacy session",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("username") == "authz122.student",
+                      f"got {s} {str(b)[:140]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_v2",
+                            body={"p_identifier": "authz122.student",
+                                  "p_password": pw122_a})
+                sess122_a = (b.get("session_token")
+                             if isinstance(b, dict) else None)
+                ident122_a = (b.get("identity_id")
+                              if isinstance(b, dict) else None)
+                centres122_a = (b.get("centres")
+                                if isinstance(b, dict) else None)
+                check("0122 login by username returns the identity session",
+                      s == 200 and bool(sess122_a) and bool(ident122_a)
+                      and isinstance(centres122_a, list)
+                      and len(centres122_a) == 1
+                      and centres122_a[0].get("teacher_id") == demo_teacher,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_v2",
+                            body={"p_identifier": "01012220001",
+                                  "p_password": pw122_a})
+                check("0122 login by phone resolves the same identity",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("identity_id") == ident122_a,
+                      f"got {s} {str(b)[:140]}")
+                arab122 = "".join(chr(0x660 + int(ch))
+                                  for ch in "01012220001")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_v2",
+                            body={"p_identifier": arab122,
+                                  "p_password": pw122_a})
+                check("0122 login accepts Arabic-Indic digits",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("identity_id") == ident122_a,
+                      f"got {s} {str(b)[:140]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_v2",
+                            body={"p_identifier": "AUTHZ122.STUDENT",
+                                  "p_password": pw122_a})
+                check("0122 username login is case-insensitive",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("identity_id") == ident122_a,
+                      f"got {s} {str(b)[:140]}")
+                s, b_wrong122 = rest(url, anon, "POST",
+                                     "/rest/v1/rpc/portal_login_v2",
+                                     body={"p_identifier":
+                                           "authz122.student",
+                                           "p_password": "wrong-password"})
+                s2, b_unknown122 = rest(url, anon, "POST",
+                                        "/rest/v1/rpc/portal_login_v2",
+                                        body={"p_identifier":
+                                              "authz122.nobody",
+                                              "p_password": "wrong-password"})
+                check("0122 unknown identifier and wrong password "
+                      "share one generic error",
+                      s == 200 and s2 == 200
+                      and b_wrong122 == {"error": "invalid credentials"}
+                      and b_unknown122 == b_wrong122,
+                      f"got {b_wrong122} / {b_unknown122}")
+
+                # --- ادعاء السنتر الثاني باعتماده + الحمولة الموحدة ---
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_claim_centre",
+                            body={"p_session_token": sess122_a,
+                                  "p_target_identifier": "01012220002",
+                                  "p_target_password": pw122_b})
+                check("0122 claim links a second centre by its credential",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("linked") is True
+                      and b.get("teacher_id") == t122_b,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_overview",
+                            body={"p_session_token": sess122_a})
+                centres122_ov = (b.get("centres")
+                                 if isinstance(b, dict) else None)
+                check("0122 unified overview returns both linked centres",
+                      s == 200 and isinstance(centres122_ov, list)
+                      and len(centres122_ov) == 2
+                      and {c.get("student_id") for c in centres122_ov}
+                      == {stu122_a["id"], stu122_b["id"]},
+                      f"got {s} {str(b)[:200]}")
+
+                # --- ادعاء باعتماد خاطئ: رفض عام ولا رابط يُنشأ ---
+                stu122_c = sql(
+                    ref, "insert into students (teacher_id, name, phone) "
+                         f"values ('{t122_b}', 'authz-0122 c', "
+                         "'01012220003') returning id, public_code")[0]
+                stu122_ids.append(stu122_c["id"])
+                rest(url, anon, "POST", "/rest/v1/rpc/portal_account_upsert",
+                     jwt=other_jwt,
+                     body={"p_teacher_id": t122_b, "p_role": "student",
+                           "p_target_id": stu122_c["id"],
+                           "p_password": pw122_c})
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_claim_centre",
+                            body={"p_session_token": sess122_a,
+                                  "p_target_identifier": "01012220003",
+                                  "p_target_password": "wrong-password"})
+                links122_c = sql(
+                    ref, "select count(*) as c from portal_identity_links "
+                         f"where student_id = '{stu122_c['id']}'")[0]["c"]
+                check("0122 wrong-credential claim is rejected "
+                      "and links nothing",
+                      s == 200 and b == {"error": "invalid credentials"}
+                      and int(links122_c) == 0,
+                      f"got {s} {str(b)[:120]} links={links122_c}")
+
+                # --- تعدد المطابقات بنفس الاعتماد: منتقي ثم اختيار ---
+                stu122_d = sql(
+                    ref, "insert into students (teacher_id, name, phone) "
+                         f"values ('{t122_b}', 'authz-0122 d', "
+                         "'01012220005') returning id, public_code")[0]
+                stu122_e = sql(
+                    ref, "insert into students (teacher_id, name, phone) "
+                         f"values ('{t122_c}', 'authz-0122 e', "
+                         "'01012220005') returning id, public_code")[0]
+                stu122_ids += [stu122_d["id"], stu122_e["id"]]
+                rest(url, anon, "POST", "/rest/v1/rpc/portal_account_upsert",
+                     jwt=other_jwt,
+                     body={"p_teacher_id": t122_b, "p_role": "student",
+                           "p_target_id": stu122_d["id"],
+                           "p_password": pw122_choice})
+                s, be122 = rest(url, anon, "POST",
+                                "/rest/v1/rpc/portal_account_upsert",
+                                jwt=jwt122_c,
+                                body={"p_teacher_id": t122_c,
+                                      "p_role": "student",
+                                      "p_target_id": stu122_e["id"],
+                                      "p_password": pw122_choice})
+                acc122_e = (be122.get("account_id")
+                            if isinstance(be122, dict) else None)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_claim_centre",
+                            body={"p_session_token": sess122_a,
+                                  "p_target_identifier": "01012220005",
+                                  "p_target_password": pw122_choice})
+                choices122 = (b.get("choices")
+                              if isinstance(b, dict) else None)
+                check("0122 claim with two credential matches "
+                      "returns the centre picker",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("needs_choice") is True
+                      and isinstance(choices122, list)
+                      and len(choices122) == 2
+                      and {c.get("teacher_id") for c in choices122}
+                      == {t122_b, t122_c},
+                      f"got {s} {str(b)[:200]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_claim_centre",
+                            body={"p_session_token": sess122_a,
+                                  "p_target_identifier": "01012220005",
+                                  "p_target_password": pw122_choice,
+                                  "p_target_account_id": acc122_e})
+                links122_d = sql(
+                    ref, "select count(*) as c from portal_identity_links "
+                         f"where student_id = '{stu122_d['id']}'")[0]["c"]
+                check("0122 claim choice links only the chosen centre",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("linked") is True
+                      and b.get("teacher_id") == t122_c
+                      and int(links122_d) == 0,
+                      f"got {s} {str(b)[:160]} links_d={links122_d}")
+
+                # --- عزل الهويات: هوية ثانية لا ترى إلا سنترها ---
+                stu122_x = sql(
+                    ref, "insert into students (teacher_id, name, phone) "
+                         f"values ('{demo_teacher}', 'authz-0122 x', "
+                         "'01012220009') returning id, public_code")[0]
+                stu122_ids.append(stu122_x["id"])
+                rest(url, anon, "POST", "/rest/v1/rpc/portal_account_upsert",
+                     jwt=demo_jwt,
+                     body={"p_teacher_id": demo_teacher, "p_role": "student",
+                           "p_target_id": stu122_x["id"],
+                           "p_password": pw122_x})
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login",
+                            body={"p_username": stu122_x["public_code"],
+                                  "p_password": pw122_x})
+                sess122_x_legacy = (b.get("session_token")
+                                    if isinstance(b, dict) else None)
+                rest(url, anon, "POST",
+                     "/rest/v1/rpc/portal_identity_set_username",
+                     body={"p_session_token": sess122_x_legacy,
+                           "p_new_username": "authz122.xray"})
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_v2",
+                            body={"p_identifier": "authz122.xray",
+                                  "p_password": pw122_x})
+                sess122_x = (b.get("session_token")
+                             if isinstance(b, dict) else None)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_overview",
+                            body={"p_session_token": sess122_x})
+                centres122_x = (b.get("centres")
+                                if isinstance(b, dict) else None)
+                check("0122 a second identity sees only its own centre",
+                      s == 200 and isinstance(centres122_x, list)
+                      and len(centres122_x) == 1
+                      and centres122_x[0].get("student_id")
+                      == stu122_x["id"],
+                      f"got {s} {str(b)[:200]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_overview",
+                            body={"p_session_token": sess122_a})
+                check("0122 overview never includes an unlinked account",
+                      s == 200 and isinstance(b, dict)
+                      and stu122_x["id"] not in json.dumps(b),
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_claim_centre",
+                            body={"p_session_token": sess122_a,
+                                  "p_target_identifier": "01012220009",
+                                  "p_target_password": pw122_x})
+                check("0122 claiming another identity's account "
+                      "gives the same generic error",
+                      s == 200 and b == {"error": "invalid credentials"},
+                      f"got {s} {str(b)[:120]}")
+
+                # --- قواعد اليوزرنيم: محجوز / صيغة فاسدة ---
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_set_username",
+                            body={"p_session_token": grp122_sess,
+                                  "p_new_username": "authz122.student"})
+                check("0122 a taken username is refused",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("error") == "username taken",
+                      f"got {s} {str(b)[:120]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_set_username",
+                            body={"p_session_token": grp122_sess,
+                                  "p_new_username": "9bad"})
+                check("0122 an invalid username format is refused",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("error") == "invalid username",
+                      f"got {s} {str(b)[:120]}")
+
+                # --- ولي الأمر: أولاد × مدرسون في حمولة واحدة ---
+                grd122_a = sql(
+                    ref, "insert into guardians (teacher_id, display_name, "
+                         "phone) values "
+                         f"('{demo_teacher}', 'authz-0122 guardian a', "
+                         "'01012220006') returning id")[0]["id"]
+                grd122_b = sql(
+                    ref, "insert into guardians (teacher_id, display_name, "
+                         "phone) values "
+                         f"('{t122_b}', 'authz-0122 guardian b', "
+                         "'01012220006') returning id")[0]["id"]
+                grd122_ids += [grd122_a, grd122_b]
+                sql(ref, "insert into guardian_students (teacher_id, "
+                         "guardian_id, student_id) values "
+                         f"('{demo_teacher}', '{grd122_a}', "
+                         f"'{stu122_a['id']}')")
+                sql(ref, "insert into guardian_students (teacher_id, "
+                         "guardian_id, student_id) values "
+                         f"('{t122_b}', '{grd122_b}', '{stu122_b['id']}')")
+                s, bg122 = rest(url, anon, "POST",
+                                "/rest/v1/rpc/portal_account_upsert",
+                                jwt=demo_jwt,
+                                body={"p_teacher_id": demo_teacher,
+                                      "p_role": "guardian",
+                                      "p_target_id": grd122_a,
+                                      "p_password": pw122_guard})
+                acc122_ga = (bg122.get("account_id")
+                             if isinstance(bg122, dict) else None)
+                s, bg122 = rest(url, anon, "POST",
+                                "/rest/v1/rpc/portal_account_upsert",
+                                jwt=other_jwt,
+                                body={"p_teacher_id": t122_b,
+                                      "p_role": "guardian",
+                                      "p_target_id": grd122_b,
+                                      "p_password": pw122_guard})
+                acc122_gb = (bg122.get("account_id")
+                             if isinstance(bg122, dict) else None)
+                s, b = rest(url, anon, "POST", "/rest/v1/rpc/portal_login",
+                            body={"p_username": "01012220006",
+                                  "p_password": pw122_guard})
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_choose",
+                            body={"p_username": "01012220006",
+                                  "p_password": pw122_guard,
+                                  "p_account_id": acc122_ga})
+                sess122_g = (b.get("session_token")
+                             if isinstance(b, dict) else None)
+                rest(url, anon, "POST",
+                     "/rest/v1/rpc/portal_identity_claim_centre",
+                     body={"p_session_token": sess122_g,
+                           "p_target_identifier": "01012220006",
+                           "p_target_password": pw122_guard})
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_claim_centre",
+                            body={"p_session_token": sess122_g,
+                                  "p_target_identifier": "01012220006",
+                                  "p_target_password": pw122_guard,
+                                  "p_target_account_id": acc122_gb})
+                check("0122 guardian claim links the second teacher",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("linked") is True
+                      and b.get("teacher_id") == t122_b,
+                      f"got {s} {str(b)[:160]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_v2",
+                            body={"p_identifier": "01012220006",
+                                  "p_password": pw122_guard})
+                sess122_g2 = (b.get("session_token")
+                              if isinstance(b, dict) else None)
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_overview",
+                            body={"p_session_token": sess122_g2})
+                centres122_g = (b.get("centres")
+                                if isinstance(b, dict) else None)
+                check("0122 guardian overview spans children "
+                      "across teachers",
+                      s == 200 and isinstance(b, dict)
+                      and b.get("role") == "guardian"
+                      and isinstance(centres122_g, list)
+                      and len(centres122_g) == 2
+                      and stu122_a["id"] in json.dumps(b)
+                      and stu122_b["id"] in json.dumps(b),
+                      f"got {s} {str(b)[:200]}")
+
+                # --- قفل الهوية بسياسة 0043: 8 فشلات ← قفل 15 دقيقة ---
+                hash122_lock = sql(
+                    ref, "select crypt('" + pw122_lock + "', "
+                         "gen_salt('bf', 10)) as h")[0]["h"]
+                lock122_id = sql(
+                    ref, "insert into portal_identities (username, phone, "
+                         "password_hash, display_name, role) values "
+                         "('authz122lock', '01012220008', "
+                         f"'{hash122_lock}', 'authz-0122 lock', 'student') "
+                         "returning id")[0]["id"]
+                for _ in range(8):
+                    rest(url, anon, "POST", "/rest/v1/rpc/portal_login_v2",
+                         body={"p_identifier": "authz122lock",
+                               "p_password": "wrong-password"})
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_login_v2",
+                            body={"p_identifier": "authz122lock",
+                                  "p_password": pw122_lock})
+                lock122_row = sql(
+                    ref, "select failed_attempts, locked_until from "
+                         "portal_identities where "
+                         f"id = '{lock122_id}'")[0]
+                check("0122 identity locks after 8 failures "
+                      "(correct password still rejected)",
+                      s == 200 and b == {"error": "invalid credentials"}
+                      and int(lock122_row["failed_attempts"]) >= 8
+                      and lock122_row["locked_until"] is not None,
+                      f"got {s} {str(b)[:120]} row={lock122_row}")
+
+                # --- الزائر: لا قراءة هويات ولا نداء دالة التجميع ---
+                s, b = rest(url, anon, "GET",
+                            "/rest/v1/portal_identities?select=id")
+                check("0122 anon reads no identity rows",
+                      (s == 200 and b == []) or s in (401, 403),
+                      f"got {s} {str(b)[:80]}")
+                s, b = rest(url, anon, "POST",
+                            "/rest/v1/rpc/portal_identity_group_existing",
+                            body={})
+                check("0122 anon cannot call the grouping function",
+                      s in (401, 403, 404), f"got {s}")
+            except Exception as exc:
+                # انهيار إعداد/تنظيف القسم يُسجَّل فشلاً باسمه (نمط 0113)
+                check("0122 section crashed", False, f"{exc}")
+            finally:
+                stu122_in = ",".join(f"'{i}'" for i in stu122_ids) or \
+                    "'00000000-0000-0000-0000-000000000000'"
+                grd122_in = ",".join(f"'{i}'" for i in grd122_ids) or \
+                    "'00000000-0000-0000-0000-000000000000'"
+                sql(ref, "delete from portal_accounts where "
+                         f"student_id in ({stu122_in}) or "
+                         f"guardian_id in ({grd122_in})")
+                sql(ref, "delete from portal_identity_links where "
+                         f"student_id in ({stu122_in}) or "
+                         f"guardian_id in ({grd122_in})")
+                sql(ref, "delete from portal_identities where "
+                         "phone like '0101222%' or "
+                         "username like 'authz122%'")
+                sql(ref, "delete from guardian_students where "
+                         f"guardian_id in ({grd122_in})")
+                sql(ref, f"delete from guardians where id in ({grd122_in})")
+                sql(ref, f"delete from students where id in ({stu122_in})")
+                if t122_c:
+                    sql(ref, f"delete from teachers where id = '{t122_c}'")
+                if uid122_c:
+                    sql(ref, "delete from auth.users where "
+                             f"id = '{uid122_c}'")
+                left122 = sql(
+                    ref, "select "
+                         "(select count(*) from portal_accounts where "
+                         f"student_id in ({stu122_in}) or "
+                         f"guardian_id in ({grd122_in})) as accts, "
+                         "(select count(*) from portal_identities where "
+                         "phone like '0101222%' or username like "
+                         "'authz122%') as idents, "
+                         "(select count(*) from students where "
+                         f"id in ({stu122_in})) as stus, "
+                         "(select count(*) from teachers where id = '"
+                         + str(t122_c) + "') as teas")
+                check("0122 fixtures cleaned",
+                      left122 and int(left122[0]["accts"]) == 0
+                      and int(left122[0]["idents"]) == 0
+                      and int(left122[0]["stus"]) == 0
+                      and int(left122[0]["teas"]) == 0,
+                      f"got {left122}")
+
+
         # ---------- CENTRE EXCEL (0117 — تصدير مركز + استيراد طلاب الأدمن) --
         # ⚠️ المهاجرة 0117 مكتوبة ومراجعة في الـPR لكنها **غير مطبّقة على
         # الإنتاج** بقاعدة تجميد الفيز (أمر مالك 2026-11-25): التطبيق عند

@@ -101,6 +101,7 @@ export const students = {
   formNameLabel: 'الاسم *',
   formNamePlaceholder: 'اسم الطالب',
   formNameRequired: 'اسم الطالب إلزامي',
+  formNameTooLong: 'الاسم طويل قوي — الحد الأقصى 200 حرف',
   formPhoneError: 'موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)',
   formGuardianPhoneError: 'موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)',
   /** تعارض تحرير متزامن (MR-D15 — دفعات زين 5): صف الطالب تغيّر منذ تحميل النموذج */

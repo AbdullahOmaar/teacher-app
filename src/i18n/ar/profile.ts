@@ -118,6 +118,8 @@ export const profile = {
   lessonsTitle: 'دروس {title}',
   lessonNew: 'درس جديد',
   lessonEdit: 'تعديل الدرس',
+  lessonActions: 'إجراءات الدرس',
+  lessonPreview: 'معاينة الدرس',
   lessonKindVideo: 'فيديو',
   lessonKindPdf: 'ملف PDF',
   lessonKindArticle: 'مقال',

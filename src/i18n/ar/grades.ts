@@ -77,6 +77,7 @@ export const grades = {
   formSaveEdit: 'حفظ التعديلات',
   formCreate: 'إنشاء التقييم',
   formTitleLabel: 'عنوان الامتحان / الواجب',
+  formTitleRequired: 'عنوان الامتحان مطلوب',
   formTitlePlaceholder: 'مثال: امتحان الجبر — الوحدة الأولى',
   formTypeLabel: 'النوع',
   formGroupLabel: 'المجموعة',

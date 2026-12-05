@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '../../components/ui/Card'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
@@ -57,6 +57,15 @@ export function BackupPage() {
   const [downloadMsg, setDownloadMsg] = useState<string | null>(null)
   const [showTables, setShowTables] = useState(false)
   const [nowMs] = useState(() => Date.now())
+  // MR-D91: نتيجة التحقق بتترسم تحت الزر داخل كارت طويل — على الموبايل
+  // كانت بتظهر بره الشاشة فتبان «بلا رسالة»؛ أي نتيجة جديدة بتتمرّر
+  // لموضعها تلقائياً.
+  const resultRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = resultRef.current
+    if (validation && el && typeof el.scrollIntoView === 'function')
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [validation])
 
   if (teacher.status === 'loading') return <LoadingState />
   if (teacher.status === 'signed-out') return <SignInRequired />
@@ -74,9 +83,17 @@ export function BackupPage() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const text = await file.text()
     setReport(null)
     setConfirming(false)
+    // MR-D91: فشل قراءة الملف كان بيعدّي بصمت (وعد مرفوض بلا معالج)
+    // فالزر يبدو بلا أي نتيجة — بقى برسالة فشل مصممة زي أي تحقق فاشل.
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      setValidation({ ok: false, errors: [t('settings.backupReadFailed')] })
+      return
+    }
     setValidation(parseBackupJson(text))
   }
 
@@ -226,6 +243,7 @@ export function BackupPage() {
         </div>
 
         {/* نتيجة التحقق */}
+        <div ref={resultRef}>
         {validation && !validation.ok && (
           <div className="mt-4 text-[13.5px] bg-bad/5 text-bad-text rounded-xl px-3 py-2">
             {validation.errors.map((e, i) => (
@@ -298,6 +316,7 @@ export function BackupPage() {
             )}
           </div>
         )}
+        </div>
 
         {/* تقرير نتيجة الاستيراد */}
         {report && (

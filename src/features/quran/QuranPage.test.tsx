@@ -20,7 +20,7 @@ describe('QuranPage — «الحفظ والقرآن» (حالة «قريبًا»
         'قسم مخصص لمتابعة حفظ القرآن الكريم لطلابك — الحفظ والمراجعة والتسميع.',
       ),
     ).toBeInTheDocument()
-    expect(screen.getByText(/لسه بيتبني/)).toBeInTheDocument()
+    expect(screen.getByText(/جاي قريب/)).toBeInTheDocument()
   })
 
   it('renders the teaser: badge and the three coming features (display only)', () => {

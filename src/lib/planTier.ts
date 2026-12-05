@@ -1,17 +1,16 @@
-import goldAvatar from '../assets/mascot/doffy-gold-avatar.webp'
 import goldBadge from '../assets/mascot/doffy-gold-badge.webp'
-import proAvatar from '../assets/mascot/doffy-pro-avatar.webp'
 import proBadge from '../assets/mascot/doffy-pro-badge.webp'
-import freeAvatar from '../assets/mascot/icon.webp'
 
 // ===========================================================================
 // مستويات دوفي للباقات (تجربة مالك 2026-11-30): شارة مصغّرة بجانب اسم
-// المدرّس + صورة افتراضية لمن لا صورة شخصية له — بحسب باقته الحالية.
+// المدرّس بحسب باقته الحالية — الشارة هي الباقي الوحيد من التجربة.
 //
 // الربط الافتراضي (يُصحَّح من هنا فقط — مكان واحد):
 //   center (أعلى باقة مدفوعة) ← جولد · pro ← برو · أي باقة أخرى ← مجاني.
-// المجاني لا شارة مصغّرة له، وصورته الافتراضية هي أيقونة دوفي الأصلية
-// القائمة (assets/mascot/icon.webp — نفس أيقونة شاشات الدخول).
+// المجاني لا شارة مصغّرة له.
+// (الصورة الافتراضية بحسب المستوى أُحيلت للتقاعد في إصلاح بند 19 —
+// 2026-12-03: بديل غياب الصورة الشخصية موحّد في كل الأسطح على
+// DEFAULT_TEACHER_AVATAR_SRC، فلا مصدر صورة هنا بعد اليوم.)
 // الأصول ملفات ثابتة يصدرها البناء كما هي — لا تُضمَّن في JS أبداً.
 // ===========================================================================
 
@@ -25,8 +24,8 @@ export const PLAN_TIER_BY_SLUG: Readonly<Record<string, PlanTier>> = {
 
 /**
  * مستوى دوفي لباقة ما. بلا مفتاح باقة (null/undefined/فارغ) ← null:
- * لا مصدر فلا شارة ولا صورة افتراضية (يبقى بديل الأحرف القائم) —
- * نفس قاعدة «ما لا مصدر له يُخفى لا يُخترع» في بقية أسطح الملف.
+ * لا مصدر فلا شارة — نفس قاعدة «ما لا مصدر له يُخفى لا يُخترع»
+ * في بقية أسطح الملف.
  */
 export function planTierFor(planSlug: string | null | undefined): PlanTier | null {
   if (!planSlug) return null
@@ -40,9 +39,4 @@ export function planTierBadgeSrc(tier: PlanTier): string | null {
   return null
 }
 
-/** مصدر الصورة الافتراضية للمستوى — المجاني = أيقونة دوفي الأصلية. */
-export function planTierAvatarSrc(tier: PlanTier): string {
-  if (tier === 'gold') return goldAvatar
-  if (tier === 'pro') return proAvatar
-  return freeAvatar
-}
+

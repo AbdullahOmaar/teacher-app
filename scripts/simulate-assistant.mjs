@@ -45,8 +45,13 @@ import {
   computeHomeworkSummary,
   computeUnpaid,
   deterministicCapabilitiesText,
+  batchStepsOf,
+  batchSkippedOf,
+  entityNameMatches,
+  evaluateAlertRules,
   deterministicCapabilityOptions,
   deterministicFallbackText,
+  followUpOptionsFor,
   extractAddedStudentName,
   handleAssistantChat,
   hashPayload,
@@ -54,7 +59,18 @@ import {
   normalizeArabicText,
   parseAiTeacherIds,
   resolvePlatformKeyConfig,
+  applyCorrectionBias,
+  applyEntityAdjustments,
+  applyNegationScope,
+  mentionsAnyGroup,
+  parseExcludedGroup,
+  resolveMonthPhrase,
+  resolveRelativeDateRange,
+  richTokenSimilarity,
+  rootArabicToken,
   scoreSimilarityIntents,
+  stemArabicToken,
+  trigramDice,
   setHomeworkGuidanceText,
   tokenSimilarity,
 } from '../supabase/functions/assistant-chat/core.ts'
@@ -114,6 +130,8 @@ function makeWorld() {
     ],
     generatedMonths: new Set(),
     keyRow: null,
+    alertRules: [],
+    reminders: [],
     groups: [{ id: GROUP, name: 'مجموعة السبت' }],
     insertedStudents: [],
     enrollments: [],
@@ -257,6 +275,37 @@ function makeWorld() {
           model: world.keyRow.model, updated_at: world.keyRow.updated_at,
         }
       : { is_set: false },
+    listAlertRules: async () => world.alertRules.filter((r) => r.active),
+    insertAlertRule: async (_t, minAbsences) => {
+      const existing = world.alertRules.find(
+        (r) => r.active && r.kind === 'absence' && r.min_absences === minAbsences)
+      if (existing) return { id: existing.id }
+      const row = {
+        id: `rule-${world.alertRules.length + 1}`,
+        kind: 'absence', min_absences: minAbsences, active: true,
+      }
+      world.alertRules.push(row)
+      return { id: row.id }
+    },
+    deleteAlertRules: async (_t, minAbsences) => {
+      let n = 0
+      for (const r of world.alertRules) {
+        if (r.active && (minAbsences === 0 || r.min_absences === minAbsences)) {
+          r.active = false
+          n++
+        }
+      }
+      return n
+    },
+    listDueReminders: async (_t, date) =>
+      world.reminders.filter((r) => !r.done && r.due_date <= date),
+    insertReminder: async (_t, note, dueDate) => {
+      const row = {
+        id: `rem-${world.reminders.length + 1}`, note, due_date: dueDate, done: false,
+      }
+      world.reminders.push(row)
+      return { id: row.id }
+    },
     deleteProviderKey: async () => { world.keyRow = null; return true },
     readProviderKeyRow: async () => world.keyRow
       ? {
@@ -746,9 +795,9 @@ console.log('PLATFORM KEY + PERMISSION MATRIX (T22):')
   // buildPermissionMatrix: مشتقة من سجل الأدوات نفسه — لا قوائم مكررة
   const matrix = buildPermissionMatrix()
   check('matrix derives reads/direct/confirm from the tool registry',
-    matrix.reads.length === 5 && matrix.direct.length === 5 && matrix.confirm.length === 3
+    matrix.reads.length === 10 && matrix.direct.length === 10 && matrix.confirm.length === 7
       && matrix.reads.every((e) => e.tool && e.description)
-      && matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions',
+      && matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions,batch_actions,create_alert_rule,delete_alert_rule,create_reminder',
     JSON.stringify(matrix))
 
   const { world, deps } = makeWorld()
@@ -759,7 +808,7 @@ console.log('PLATFORM KEY + PERMISSION MATRIX (T22):')
   const permBody = await perm.json()
   check('permissions action works while disabled → 200 + full matrix',
     perm.status === 200 && permBody.status === 'ok'
-      && permBody.matrix.reads.length === 5 && permBody.matrix.confirm.length === 3,
+      && permBody.matrix.reads.length === 10 && permBody.matrix.confirm.length === 7,
     JSON.stringify(permBody).slice(0, 300))
 
   // status: مفتاح المنصة وحده → key_source platform
@@ -1105,6 +1154,92 @@ console.log('DETERMINISTIC PLANNER — PHASE-2 SIMILARITY (item 6d):')
     JSON.stringify(fuzzyAmbiguous))
 }
 
+// --- محرك التصنيف الاحتمالي (إعادة هيكلة 2026-12-03) ---------------------------
+// تجذيع/تشابه غني، أعداد بالحروف، حلّ مجموعات ضبابي، حارس واجب لا يعترض
+// الأسئلة، متابعات سياقية مجتزأة، وأسئلة مركّبة ببدائل مرتّبة.
+console.log('DETERMINISTIC PLANNER — PROBABILISTIC ENGINE (restructure 2026-12-03):')
+{
+  const { world } = makeWorld()
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW, // 2026-11-25
+  })
+  const plan = (message, history = []) =>
+    det.plan({ message, teacherId: TEACHER, history })
+
+  check('stem: «المتأخرين» and «حصلنا» unify with their base cues',
+    stemArabicToken('المتاخرين') === 'متاخر' && stemArabicToken('حصلنا') === 'حصل'
+      && stemArabicToken('حصلت') === 'حصل',
+    `${stemArabicToken('المتاخرين')}/${stemArabicToken('حصلنا')}`)
+  check('rich similarity: inflection = 0.95, substring accident («مين» in «لمينا») stays weak',
+    richTokenSimilarity('حصلنا', 'حصلت') === 0.95
+      && richTokenSimilarity('مين', 'لمينا') < 0.7,
+    `${richTokenSimilarity('حصلنا', 'حصلت')}/${richTokenSimilarity('مين', 'لمينا')}`)
+
+  const inflected = await plan('حصلنا كام الشهر اللي فات؟')
+  check('«حصلنا» (inflected verb) → collection 2026-10',
+    inflected.type === 'read' && inflected.tool === 'collection_summary'
+      && inflected.args.from === '2026-10-01', JSON.stringify(inflected))
+  const wordNumber = await plan('مين غاب اكتر من خمس مرات؟')
+  check('«خمس مرات» (number word) → absence_summary min 5',
+    wordNumber.type === 'read' && wordNumber.tool === 'absence_summary'
+      && wordNumber.args.min_absences === 5, JSON.stringify(wordNumber))
+  const noHijack = await plan('مين مبيجيش الحصص؟')
+  check('«مين مبيجيش الحصص؟» → absence (sessions weak cue does not veto a full intent)',
+    noHijack.type === 'read' && noHijack.tool === 'absence_summary',
+    JSON.stringify(noHijack))
+  const questionHw = await plan('مين سلم الواجب؟ مجموعة السبت')
+  check('«مين سلّم الواجب؟» (question form) → homework read, not the set-homework guard',
+    questionHw.type === 'read' && questionHw.tool === 'homework_summary'
+      && questionHw.args.group_id === GROUP, JSON.stringify(questionHw))
+  const compound = await plan('مين غاب كتير ومين عليه متأخرات؟')
+  check('compound question → both intents survive (one read or a ranked clarification)',
+    (compound.type === 'read'
+      && ['absence_summary', 'unpaid_students'].includes(compound.tool))
+      || (compound.type === 'answer'
+        && (compound.options ?? []).some((o) => o.id === 'absence_summary')
+        && (compound.options ?? []).some((o) => o.id === 'unpaid_students')),
+    JSON.stringify(compound).slice(0, 200))
+
+  // متابعات سياقية: جزء مجتزأ بعد سؤال/طلب سابق يكمل من السياق
+  const monthFollow = await plan('الشهر الجاي', [
+    { role: 'user', text: 'ولد حصص مجموعة السبت' },
+    { role: 'assistant', text: 'لأي شهر أولّد الحصص؟' },
+  ])
+  check('follow-up «الشهر الجاي» after a generate request → generate_sessions 2026-12',
+    monthFollow.type === 'action' && monthFollow.tool === 'generate_sessions'
+      && monthFollow.payload.month === '2026-12', JSON.stringify(monthFollow))
+  const collFollow = await plan('والشهر اللي فات؟', [
+    { role: 'user', text: 'حصّلت كام الشهر ده؟' },
+    { role: 'assistant', text: 'تحصيل الشهر الحالي' },
+  ])
+  check('follow-up «والشهر اللي فات؟» after a collection read → collection 2026-10',
+    collFollow.type === 'read' && collFollow.tool === 'collection_summary'
+      && collFollow.args.from === '2026-10-01', JSON.stringify(collFollow))
+  const freshLong = await plan('ايه اخبار الطقس النهاردة؟', [
+    { role: 'user', text: 'حصّلت كام الشهر ده؟' },
+    { role: 'assistant', text: 'تحصيل الشهر الحالي' },
+  ])
+  check('a full new question is never hijacked by old context → designed fallback',
+    freshLong.type === 'answer' && freshLong.text.includes('اختار إجراء من الأزرار دي'),
+    JSON.stringify(freshLong).slice(0, 160))
+
+  // حلّ ضبابي لاسم مجموعة مكتوب بخطأ (مجموعتان — الحرفي لا يكفي)
+  const detTypo = new DeterministicPlanner({
+    loadGroups: async () => [
+      { id: 'g-sat', name: 'مجموعة السبت' },
+      { id: 'g-mon', name: 'مجموعة الاثنين' },
+    ],
+    now: () => NOW,
+  })
+  const typoGroup = await detTypo.plan({
+    message: 'واجب مجوعة السبت', teacherId: TEACHER, history: [],
+  })
+  check('«واجب مجوعة السبت» (typo in the group name) → homework for مجموعة السبت',
+    typoGroup.type === 'read' && typoGroup.tool === 'homework_summary'
+      && typoGroup.args.group_id === 'g-sat', JSON.stringify(typoGroup))
+}
+
 // --- الردود التفاعلية (تصحيح المالك 2026-12-03: أزرار لا فقرات) ------------------
 console.log('INTERACTIVE REPLIES — OPTION BUTTONS + COPY AUDIT (owner 2026-12-03):')
 {
@@ -1438,6 +1573,543 @@ console.log('REPLY SHORTENING (item 6e):')
     !!auditRun && JSON.stringify(auditRun.result) === JSON.stringify(body.result)
       && !('answer_text' in (auditRun.result ?? {})),
     JSON.stringify(auditRun?.result ?? null).slice(0, 200))
+}
+
+// --- الجيل التالي: قراءات مركّبة + إجراء مجمّع + اقتراحات متابعة ------------
+console.log('NEXT-GEN — COMPOSITE READS, BATCH ACTIONS, FOLLOW-UPS:')
+{
+  const { world, deps } = makeWorld()
+  const GROUP2 = '55555555-5555-4555-8555-555555555555'
+  world.groups.push({ id: GROUP2, name: 'مجموعة الاثنين' })
+  world.sessions.push(
+    { id: 'sess-mon', group_id: GROUP2, session_date: '2026-11-24', start_time: '18:00', kind: 'regular', status: 'held' },
+    { id: 'sess-today', group_id: GROUP, session_date: '2026-11-25', start_time: '16:00', kind: 'regular', status: 'scheduled' },
+  )
+  world.homeworkRows.push(
+    { session_id: 'sess-mon', student_id: 's1', status: 'p', homework_done: true, starred: false },
+    { session_id: 'sess-mon', student_id: 's2', status: 'p', homework_done: true, starred: false },
+    { session_id: 'sess-today', student_id: 's1', status: 'p', homework_done: true, starred: false },
+    { session_id: 'sess-today', student_id: 's4', status: 'p', homework_done: false, starred: false },
+  )
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW,
+  })
+  const DET_ON = { ASSISTANT_ENABLED: 'true', ASSISTANT_PLANNER: 'deterministic' }
+  const send = (token, message) =>
+    handleAssistantChat(
+      req(token, { action: 'message', teacher_id: TEACHER, message }),
+      DET_ON, deps, det, quiet)
+
+  // ملخص اليوم: حصص النهاردة + تحصيل + إجمالي متأخرات في قراءة واحدة
+  // (fetchPayments الوهمية ترجع كل الصفوف كاختبارات التحصيل القائمة)
+  const brief = await send('owner-token', 'ملخص اليوم')
+  const briefBody = await brief.json()
+  check('next-gen: «ملخص اليوم» → daily_brief with today sessions and totals',
+    brief.status === 200 && briefBody.tool === 'daily_brief'
+      && briefBody.result.date === '2026-11-25'
+      && briefBody.result.sessions_count === 1
+      && briefBody.result.sessions[0].group_name === 'مجموعة السبت'
+      && briefBody.result.collection.total === 300
+      && briefBody.result.unpaid.count === 2
+      && briefBody.result.unpaid.total_balance === 1050
+      && typeof briefBody.answer_text === 'string'
+      && briefBody.answer_text.startsWith('ملخص اليوم'),
+    JSON.stringify(briefBody).slice(0, 300))
+  check('next-gen: read responses carry follow-up options (التالي المحتمل)',
+    Array.isArray(briefBody.options)
+      && briefBody.options.some((o) => o.id === 'unpaid_students')
+      && briefBody.options.some((o) => o.id === 'absence_summary')
+      && followUpOptionsFor('unpaid_students').some((o) => o.id === 'daily_brief')
+      && followUpOptionsFor('no_such_tool').length === 0,
+    JSON.stringify(briefBody.options ?? null))
+
+  // تقرير مجموعة مركّب: حصص الشهر + واجب آخر حصة + متأخرات المجموعة
+  const report = await send('owner-token', 'تقرير مجموعة السبت')
+  const reportBody = await report.json()
+  check('next-gen: «تقرير مجموعة السبت» → group_report composing sessions+homework+unpaid',
+    report.status === 200 && reportBody.tool === 'group_report'
+      && reportBody.result.group_name === 'مجموعة السبت'
+      && reportBody.result.sessions_count === 3
+      && reportBody.result.homework.attended === 2
+      && reportBody.result.homework.submitted === 1
+      && reportBody.result.unpaid.count === 2
+      && reportBody.result.unpaid.total_balance === 1050
+      && typeof reportBody.answer_text === 'string'
+      && reportBody.answer_text.startsWith('تقرير مجموعة السبت'),
+    JSON.stringify(reportBody).slice(0, 300))
+
+  // مقارنة مجموعتين جنباً لجنب مع حكم الأعلى في تسليم الواجب
+  const cmp = await send('owner-token', 'قارن بين مجموعة السبت ومجموعة الاثنين')
+  const cmpBody = await cmp.json()
+  check('next-gen: compare → per-group standing and a verdict line',
+    cmp.status === 200 && cmpBody.tool === 'compare_groups'
+      && cmpBody.result.groups.length === 2
+      && cmpBody.result.groups[0].sessions_count === 3
+      && cmpBody.result.groups[1].sessions_count === 1
+      && cmpBody.result.groups[1].homework.rate === 100
+      && typeof cmpBody.answer_text === 'string'
+      && cmpBody.answer_text.includes('الأعلى في تسليم الواجب: مجموعة الاثنين'),
+    JSON.stringify(cmpBody).slice(0, 300))
+
+  // بوابات التقاطع: عضو الحضور فقط لا يلمس أي قراءة مركّبة
+  for (const [label, message] of [
+    ['daily_brief', 'ملخص اليوم'],
+    ['group_report', 'تقرير مجموعة السبت'],
+    ['compare_groups', 'قارن بين مجموعة السبت ومجموعة الاثنين'],
+  ]) {
+    const denied = await send('member-token', message)
+    check(`next-gen: member without the full permission intersection → 403 (${label})`,
+      denied.status === 403, `status=${denied.status}`)
+  }
+
+  // إجراء مجمّع: اقتراح واحد بهاش واحد ينفّذ خطوتين بعد التأكيد فقط
+  check('next-gen: batchStepsOf rejects nested batches and single-step payloads',
+    batchStepsOf({ steps: [{ tool: 'batch_actions', payload: {} }, { tool: 'add_student', payload: {} }] }) === null
+      && batchStepsOf({ steps: [{ tool: 'add_student', payload: {} }] }) === null
+      && batchStepsOf({ steps: [{ tool: 'add_student', payload: {} }, { tool: 'generate_sessions', payload: {} }] }) !== null)
+  const studentsBefore = world.insertedStudents.length
+  const monthsBefore = world.generatedMonths.size
+  const batchMsg = await send(
+    'owner-token',
+    'ولّد حصص مجموعة السبت الشهر الجاي وضيف طالب كريم سامي في مجموعة السبت')
+  const batchBody = await batchMsg.json()
+  check('next-gen: compound actions → ONE batch proposal, zero writes before confirm',
+    batchMsg.status === 200 && batchBody.status === 'proposed'
+      && batchBody.tool === 'batch_actions'
+      && Array.isArray(batchBody.preview?.steps) && batchBody.preview.steps.length === 2
+      && batchBody.preview.steps.map((s) => s.tool).sort().join(',')
+        === 'add_student,generate_sessions'
+      && world.insertedStudents.length === studentsBefore
+      && world.generatedMonths.size === monthsBefore,
+    JSON.stringify(batchBody).slice(0, 300))
+  const wrongHash = await handleAssistantChat(
+    req('owner-token', {
+      action: 'confirm', teacher_id: TEACHER,
+      run_id: batchBody.run_id, payload_hash: 'deadbeef',
+    }),
+    DET_ON, deps, det, quiet)
+  check('next-gen: batch confirm with a wrong hash → 409 and still zero writes',
+    wrongHash.status === 409
+      && world.insertedStudents.length === studentsBefore
+      && world.generatedMonths.size === monthsBefore,
+    `status=${wrongHash.status}`)
+  const confirmed = await handleAssistantChat(
+    req('owner-token', {
+      action: 'confirm', teacher_id: TEACHER,
+      run_id: batchBody.run_id, payload_hash: batchBody.payload_hash,
+    }),
+    DET_ON, deps, det, quiet)
+  const confBody = await confirmed.json()
+  check('next-gen: batch confirm executes both steps once, in one run',
+    confirmed.status === 200 && confBody.status === 'executed'
+      && Array.isArray(confBody.result?.steps) && confBody.result.steps.length === 2
+      && world.insertedStudents.length === studentsBefore + 1
+      && world.insertedStudents[world.insertedStudents.length - 1].name === 'كريم سامي'
+      && world.generatedMonths.has(`${GROUP}:2026-12`),
+    JSON.stringify(confBody).slice(0, 300))
+  const memberBatch = await send(
+    'member-token',
+    'ولّد حصص مجموعة السبت الشهر الجاي وضيف طالب كريم سامي في مجموعة السبت')
+  check('next-gen: member missing a sub-step permission → batch refused 403, zero writes',
+    memberBatch.status === 403
+      && world.insertedStudents.length === studentsBefore + 1,
+    `status=${memberBatch.status}`)
+
+  // عيب حي (اختبار المالك 2026-12-04): استخراج اسم الطالب يقف عند
+  // محدّد المجموعة بأي إملاء، ومجموعة وحيدة باسم مختلف عن المسمّاة
+  // صراحة لا تُخمَّن صامتاً — توضيح بدل التنفيذ عليها
+  check('defect: student name stops at the group marker in both spellings (مجموعة/مجموعه)',
+    extractAddedStudentName('أضف طالب كريم سامي في مجموعة السبت') === 'كريم سامي'
+      && extractAddedStudentName('أضف طالب كريم سامي في مجموعه السبت') === 'كريم سامي',
+    extractAddedStudentName('أضف طالب كريم سامي في مجموعه السبت'))
+  const detOther = new DeterministicPlanner({
+    loadGroups: async () => [{ id: 'g-ar', name: 'عربي أولى ثانوي' }],
+    now: () => NOW,
+  })
+  const misAdd = await detOther.plan({
+    message: 'أضف طالب كريم سامي في مجموعة السبت', teacherId: TEACHER, history: [],
+  })
+  const misHw = await detOther.plan({
+    message: 'واجب مجموعة السبت', teacherId: TEACHER, history: [],
+  })
+  check('defect: an explicitly named group that does not match the only group → clarification, never a silent guess',
+    misAdd.type === 'answer' && misHw.type === 'answer',
+    JSON.stringify({ misAdd, misHw }).slice(0, 200))
+}
+
+// --- جولة التطوير الثانية: بحث موحّد + تنبيهات + تذكيرات + حزمة جزئية ------
+console.log('ROUND 2 — ENTITY SEARCH, ALERT RULES, REMINDERS, PARTIAL BATCH:')
+{
+  const { world, deps } = makeWorld()
+  const GROUP2 = '55555555-5555-4555-8555-555555555555'
+  world.groups.push({ id: GROUP2, name: 'مجموعة الاثنين' })
+  const det = new DeterministicPlanner({
+    loadGroups: async () => world.groups,
+    now: () => NOW,
+  })
+  const DET_ON = { ASSISTANT_ENABLED: 'true', ASSISTANT_PLANNER: 'deterministic' }
+  const send = (token, message, history) =>
+    handleAssistantChat(
+      req(token, { action: 'message', teacher_id: TEACHER, message, ...(history ? { history } : {}) }),
+      DET_ON, deps, det, quiet)
+  const confirm = (token, body) =>
+    handleAssistantChat(
+      req(token, { action: 'confirm', teacher_id: TEACHER, run_id: body.run_id, payload_hash: body.payload_hash }),
+      DET_ON, deps, det, quiet)
+
+  // مطابقة أسماء الكيانات: احتواء وتشابه غني بلا تخمين فضفاض
+  check('round2: entityNameMatches — containment and rich similarity, no loose guesses',
+    entityNameMatches('كريم', 'كريم سامي') === true
+      && entityNameMatches('السبت', 'مجموعة السبت') === true
+      && entityNameMatches('احمد', 'كريم سامي') === false
+      && entityNameMatches('السبت', 'مجموعة الاثنين') === false)
+
+  // بحث موحّد طرف-لطرف: طالب بالاسم + مجموعة وحصتها
+  const searchStudent = await send('owner-token', 'دوّر على طالب أول')
+  const searchStudentBody = await searchStudent.json()
+  check('round2: «دوّر على طالب أول» → entity_search finds the student',
+    searchStudent.status === 200 && searchStudentBody.tool === 'entity_search'
+      && searchStudentBody.result.students.length === 1
+      && searchStudentBody.result.students[0].id === 's1'
+      && typeof searchStudentBody.answer_text === 'string'
+      && searchStudentBody.answer_text.includes('طالب أول'),
+    JSON.stringify(searchStudentBody).slice(0, 300))
+  const searchGroup = await send('owner-token', 'فين مجموعة السبت؟')
+  const searchGroupBody = await searchGroup.json()
+  check('round2: «فين مجموعة السبت؟» → entity_search finds the group and a session',
+    searchGroup.status === 200 && searchGroupBody.tool === 'entity_search'
+      && searchGroupBody.result.groups.length === 1
+      && searchGroupBody.result.groups[0].id === GROUP
+      && searchGroupBody.result.sessions.length === 1,
+    JSON.stringify(searchGroupBody).slice(0, 300))
+  const memberSearch = await send('member-token', 'دوّر على طالب أول')
+  check('round2: member without the students+groups intersection → entity_search 403',
+    memberSearch.status === 403, `status=${memberSearch.status}`)
+
+  // قاعدة تنبيه شرطية: اقتراح بلا كتابة ← تأكيد يحفظ ← تقييم حي
+  const ruleMsg = await send('owner-token', 'لو غاب طالب أكتر من مرتين بلّغني')
+  const ruleBody = await ruleMsg.json()
+  check('round2: conditional absence alert → ONE proposal, zero writes before confirm',
+    ruleMsg.status === 200 && ruleBody.status === 'proposed'
+      && ruleBody.tool === 'create_alert_rule'
+      && ruleBody.preview.min_absences === 2
+      && world.alertRules.length === 0,
+    JSON.stringify(ruleBody).slice(0, 300))
+  const ruleConf = await confirm('owner-token', ruleBody)
+  const ruleConfBody = await ruleConf.json()
+  check('round2: alert rule confirm saves the rule once',
+    ruleConf.status === 200 && ruleConfBody.status === 'executed'
+      && world.alertRules.length === 1 && world.alertRules[0].min_absences === 2,
+    JSON.stringify(ruleConfBody).slice(0, 300))
+  const statusMsg = await send('owner-token', 'ايه اخبار التنبيهات؟')
+  const statusBody = await statusMsg.json()
+  check('round2: alert_status evaluates live — s1 (3 absences) triggers the ≥2 rule, s2 (1) does not',
+    statusMsg.status === 200 && statusBody.tool === 'alert_status'
+      && statusBody.result.rules.length === 1
+      && statusBody.result.rules[0].triggered_count === 1
+      && statusBody.result.rules[0].triggered[0].student_id === 's1'
+      && typeof statusBody.answer_text === 'string'
+      && statusBody.answer_text.startsWith('التنبيهات المحفوظة'),
+    JSON.stringify(statusBody).slice(0, 300))
+  check('round2: evaluateAlertRules pure — threshold 3 triggers exactly s1',
+    evaluateAlertRules(
+      [{ id: 'r1', kind: 'absence', min_absences: 3, active: true }],
+      world.attendance, world.students,
+    )[0].triggered_count === 1)
+  // إنشاء مكرر لنفس القاعدة = نفس الصف (idempotent) لا قاعدة ثانية
+  const dupMsg = await send('owner-token', 'لو غاب طالب أكتر من مرتين بلّغني')
+  const dupConf = await confirm('owner-token', await dupMsg.json())
+  check('round2: re-creating the same alert rule is idempotent',
+    dupConf.status === 200 && world.alertRules.filter((r) => r.active).length === 1)
+  // عضو الحضور يقدر يعمل قاعدة تنبيه (صلاحية الغياب نفسها)
+  const memberRule = await send('member-token', 'لو غاب طالب أكتر من 3 مرات بلّغني')
+  check('round2: attendance member may propose an alert rule (same domain permission)',
+    memberRule.status === 200 && (await memberRule.json()).status === 'proposed',
+    `status=${memberRule.status}`)
+  // حذف القواعد: بلا عدد = الكل، وبعدها حالة التنبيهات فارغة
+  const delMsg = await send('owner-token', 'شيل تنبيه الغياب')
+  const delBody = await delMsg.json()
+  const delConf = await confirm('owner-token', delBody)
+  const delConfBody = await delConf.json()
+  check('round2: delete alert rules (all) executes and empties the status',
+    delBody.tool === 'delete_alert_rule' && delBody.preview.min_absences === 0
+      && delConf.status === 200 && delConfBody.result.deleted === 1
+      && world.alertRules.filter((r) => r.active).length === 0,
+    JSON.stringify(delConfBody).slice(0, 300))
+
+  // تذكير مستحق النهاردة + قاعدة نشطة → قسمان في ملخص اليوم
+  const rule2Msg = await send('owner-token', 'لو غاب طالب أكتر من مرتين بلّغني')
+  await confirm('owner-token', await rule2Msg.json())
+  const remMsg = await send('owner-token', 'ذكّرني أراجع التحصيل النهاردة')
+  const remBody = await remMsg.json()
+  check('round2: reminder proposal carries the note and today as due date, zero writes before confirm',
+    remMsg.status === 200 && remBody.status === 'proposed'
+      && remBody.tool === 'create_reminder'
+      && remBody.preview.note === 'أراجع التحصيل'
+      && remBody.preview.due_date === '2026-11-25'
+      && world.reminders.length === 0,
+    JSON.stringify(remBody).slice(0, 300))
+  await confirm('owner-token', remBody)
+  const brief2 = await send('owner-token', 'ملخص اليوم')
+  const brief2Body = await brief2.json()
+  check('round2: daily brief carries triggered alerts and due reminders sections',
+    brief2.status === 200 && brief2Body.tool === 'daily_brief'
+      && Array.isArray(brief2Body.result.alerts)
+      && brief2Body.result.alerts[0].triggered_count === 1
+      && Array.isArray(brief2Body.result.reminders)
+      && brief2Body.result.reminders.length === 1
+      && brief2Body.answer_text.includes('تنبيه غياب')
+      && brief2Body.answer_text.includes('تذكير: أراجع التحصيل'),
+    JSON.stringify(brief2Body).slice(0, 400))
+  const memberRem = await send('member-token', 'ذكّرني أتابع المتأخرين بكرة')
+  check('round2: member without can_manage_groups → reminder refused 403',
+    memberRem.status === 403, `status=${memberRem.status}`)
+
+  // اقتراحات متابعة واعية بالبيانات: لا تذكير بلا نتيجة تستحق المتابعة
+  check('round2: data-aware follow-ups — reminder/alert options only when data warrants them',
+    !followUpOptionsFor('unpaid_students', { count: 0 }).some((o) => o.id === 'remind_unpaid')
+      && followUpOptionsFor('unpaid_students', { count: 2 }).some((o) => o.id === 'remind_unpaid')
+      && !followUpOptionsFor('absence_summary', { students: [] }).some((o) => o.id === 'alert_rule')
+      && followUpOptionsFor('absence_summary', { students: [{ student_id: 's1' }] })
+        .some((o) => o.id === 'alert_rule'))
+
+  // تلخيص المحادثة من طلباتها مصنّفة
+  const summary = await send('owner-token', 'لخّص اللي عملناه', [
+    { role: 'user', text: 'مين عليه متأخرات؟' },
+    { role: 'assistant', text: 'المتأخرات الحالية' },
+    { role: 'user', text: 'مين غاب كتير؟' },
+    { role: 'assistant', text: 'الغياب المتكرر' },
+  ])
+  const summaryBody = await summary.json()
+  check('round2: «لخّص اللي عملناه» → classified summary of the conversation requests',
+    summary.status === 200 && summaryBody.tool === 'assistant_answer'
+      && summaryBody.result.text.includes('المتأخرات')
+      && summaryBody.result.text.includes('الغياب')
+      && summaryBody.result.text.includes('2 طلب'),
+    JSON.stringify(summaryBody).slice(0, 300))
+
+  // توليد متعدد الشهور: حزمة 3 خطوات من طلب واحد، تأكيد واحد
+  const multiMsg = await send('owner-token', 'ولّد حصص مجموعة السبت لمدة 3 شهور من الشهر الجاي')
+  const multiBody = await multiMsg.json()
+  check('round2: multi-month generation → ONE batch proposal with 3 month steps',
+    multiMsg.status === 200 && multiBody.status === 'proposed'
+      && multiBody.tool === 'batch_actions'
+      && multiBody.preview.steps.map((s) => s.payload.month).join(',')
+        === '2026-12,2027-01,2027-02'
+      && !world.generatedMonths.has(`${GROUP}:2026-12`),
+    JSON.stringify(multiBody).slice(0, 300))
+  const multiConf = await confirm('owner-token', multiBody)
+  check('round2: multi-month batch confirm generates all three months',
+    multiConf.status === 200
+      && world.generatedMonths.has(`${GROUP}:2026-12`)
+      && world.generatedMonths.has(`${GROUP}:2027-01`)
+      && world.generatedMonths.has(`${GROUP}:2027-02`),
+    `status=${multiConf.status}`)
+
+  // حزمة جزئية عند التخطيط: خطوة سليمة + إعلان تخطٍّ في الحمولة نفسها
+  check('round2: batchSkippedOf parses declared skips and rejects malformed ones',
+    batchSkippedOf({ steps: [] }).length === 0
+      && batchSkippedOf({ skipped: [{ tool: 'add_student', reason: 'سبب' }] }).length === 1
+      && batchSkippedOf({ skipped: [{ tool: 'add_student', reason: '' }] }) === null
+      && batchStepsOf({ steps: [{ tool: 'add_student', payload: {} }] }) === null
+      && batchStepsOf({
+        steps: [{ tool: 'generate_sessions', payload: {} }],
+        skipped: [{ tool: 'add_student', reason: 'سبب' }],
+      }) !== null)
+  const partialPlan = await det.plan({
+    message: 'ولّد حصص مجموعة السبت الشهر الجاي وضيف طالب في مجموعة السبت',
+    teacherId: TEACHER, history: [],
+  })
+  check('round2: plan-time partial batch — buildable step kept, unbuildable declared skipped',
+    partialPlan.type === 'action' && partialPlan.tool === 'batch_actions'
+      && partialPlan.payload.steps.length === 1
+      && partialPlan.payload.steps[0].tool === 'generate_sessions'
+      && Array.isArray(partialPlan.payload.skipped)
+      && partialPlan.payload.skipped[0].tool === 'add_student',
+    JSON.stringify(partialPlan).slice(0, 300))
+
+  // حزمة جزئية عند التأكيد: مجموعة ماتت بعد الاقتراح — خطوتها تُتخطّى
+  // معلنةً والأخرى تُنفَّذ (لا إسقاط للكل، لا نجاح صامت)
+  const twoMsg = await send('owner-token', 'ولّد حصص مجموعة السبت ومجموعة الاثنين الشهر الجاي')
+  const twoBody = await twoMsg.json()
+  check('round2: two-group generation → batch proposal with both steps',
+    twoMsg.status === 200 && twoBody.tool === 'batch_actions'
+      && twoBody.preview.steps.length === 2,
+    JSON.stringify(twoBody).slice(0, 300))
+  world.groups = world.groups.filter((g) => g.id !== GROUP2)
+  const twoConf = await confirm('owner-token', twoBody)
+  const twoConfBody = await twoConf.json()
+  check('round2: confirm-time partial batch — dead group skipped and declared, live group executed',
+    twoConf.status === 200 && twoConfBody.status === 'executed'
+      && twoConfBody.result.steps.length === 1
+      && twoConfBody.result.partial === true
+      && twoConfBody.result.skipped.length === 1
+      && twoConfBody.result.skipped[0].tool === 'generate_sessions'
+      && twoConfBody.result.skipped[0].reason.includes('المجموعة')
+      && world.generatedMonths.has(`${GROUP}:2026-12`)
+      && !world.generatedMonths.has(`${GROUP2}:2026-12`),
+    JSON.stringify(twoConfBody).slice(0, 400))
+
+  // كل الخطوات ماتت قبل التأكيد: صفر تنفيذ + 422 بالأسباب المعلنة
+  world.groups.push({ id: GROUP2, name: 'مجموعة الاثنين' })
+  const two2Msg = await send('owner-token', 'ولّد حصص مجموعة السبت ومجموعة الاثنين الشهر الجاي')
+  const two2Body = await two2Msg.json()
+  const monthsBefore = world.generatedMonths.size
+  world.groups = []
+  const two2Conf = await confirm('owner-token', two2Body)
+  check('round2: all steps dead before confirm → 422, zero writes, run closed failed',
+    two2Conf.status === 422
+      && world.generatedMonths.size === monthsBefore
+      && world.runs.find((r) => r.id === two2Body.run_id)?.status === 'failed',
+    `status=${two2Conf.status}`)
+}
+
+console.log('ROUND 3 — STRONGER ALGORITHM: ROOTS, ENTITIES, NEGATION, RELATIVE DATES, CORRECTION LEARNING:')
+{
+  const twoGroups = [
+    { id: 'g-sat', name: 'مجموعة السبت' },
+    { id: 'g-mon', name: 'مجموعة الاثنين' },
+  ]
+
+  // صرف: الجذر يلتقط الصيغ المشتقة والمحذوفة، والأصدقاء الزائفون
+  // («مجموعت»/«جمعت»، «طالب»/«أطلب») لا يخترقون العتبات.
+  // (عقد الدوال: رموز مطبّعة — كل نداءات الإنتاج تمرّ بالتطبيع)
+  const rt = (s) => rootArabicToken(normalizeArabicText(s))
+  const rs = (a, b) => richTokenSimilarity(normalizeArabicText(a), normalizeArabicText(b))
+  check('round3: root stemmer unifies derived forms',
+    rt('المجموعات') === rt('مجموعة'))
+  check('round3: root-level match survives prefix deletion (اتخر ~ متأخر)',
+    rs('اتخر', 'متأخر') >= 0.85,
+    `got ${rs('اتخر', 'متأخر')}`)
+  check('round3: root false friend blocked (مجموعت ≠ جمعت)',
+    rs('مجموعت', 'جمعت') < 0.9,
+    `got ${rs('مجموعت', 'جمعت')}`)
+  check('round3: anagram false friend blocked (طالب ≠ أطلب)',
+    rs('طالب', 'أطلب') < 0.85,
+    `got ${rs('طالب', 'أطلب')}`)
+  check('round3: anagram path sees swapped letters (السبت ~ البست)',
+    rs('السبت', 'البست') >= 0.8,
+    `got ${rs('السبت', 'البست')}`)
+  check('round3: trigram dice overlaps shared stems (متاخرين ~ متاخر)',
+    trigramDice('متاخرين', 'متاخر') > 0.4,
+    `got ${trigramDice('متاخرين', 'متاخر')}`)
+
+  // تواريخ نسبية تُحل لنطاقات فعلية (ساعة البطارية: 2026-11-25)
+  const rel = (s) => resolveRelativeDateRange(normalizeArabicText(s), NOW)
+  check('round3: relative date — yesterday (with attached ؟)',
+    JSON.stringify(rel('حصلت كام امبارح؟')) === JSON.stringify({ from: '2026-11-24', to: '2026-11-24' }),
+    JSON.stringify(rel('حصلت كام امبارح؟')))
+  check('round3: relative date — last 5 days',
+    JSON.stringify(rel('لميت كام في اخر 5 ايام؟')) === JSON.stringify({ from: '2026-11-21', to: '2026-11-25' }),
+    JSON.stringify(rel('لميت كام في اخر 5 ايام؟')))
+  check('round3: relative date — month start',
+    JSON.stringify(rel('من أول الشهر')) === JSON.stringify({ from: '2026-11-01', to: '2026-11-25' }),
+    JSON.stringify(rel('من أول الشهر')))
+  check('round3: relative date — last week (Sat..Fri)',
+    JSON.stringify(rel('الاسبوع اللي فات')) === JSON.stringify({ from: '2026-11-14', to: '2026-11-20' }),
+    JSON.stringify(rel('الاسبوع اللي فات')))
+
+  // نطاق النفي: المنفيّ يُخمَّد والمُثبَت بعده يبقى هو المقصود
+  {
+    const norm = normalizeArabicText('مش طالب حصص، طالب أعرف مين مادفعش')
+    const after = applyNegationScope(norm, scoreSimilarityIntents(norm))
+    check('round3: negation scope — affirmed intent survives, negated demoted',
+      after[0]?.intent === 'unpaid_students',
+      JSON.stringify(after.slice(0, 3)))
+  }
+
+  // وعي بالكيانات: نية كيانها حاضر تُرجَّح، وغياب الكيان المطلوب يُخفَّض
+  {
+    const norm = normalizeArabicText('تقرير مجموعة السبت')
+    const scored = scoreSimilarityIntents(norm)
+    const adj = applyEntityAdjustments(scored, {
+      groupMentioned: mentionsAnyGroup(norm, twoGroups),
+      monthMentioned: resolveMonthPhrase(norm, NOW) !== null,
+      rangeMentioned: false,
+    })
+    check('round3: entity-aware scoring — group_report wins with its group present',
+      adj[0]?.intent === 'group_report',
+      JSON.stringify(adj.slice(0, 3)))
+  }
+
+  // الاستثناء: «إلا مجموعة السبت» تُقصيها من ملخص اليوم فعلاً
+  check('round3: excluded group parses to the named group only',
+    parseExcludedGroup(normalizeArabicText('ملخص اليوم إلا مجموعة السبت'), twoGroups)?.id === 'g-sat')
+  check('round3: «غير مدفوعة» is not an exception marker',
+    parseExcludedGroup(normalizeArabicText('فواتير غير مدفوعة'), twoGroups) === null)
+  {
+    const det = new DeterministicPlanner({ loadGroups: async () => twoGroups, now: () => NOW })
+    const brief = await det.plan({
+      message: 'ملخص اليوم لكل المجموعات إلا مجموعة السبت',
+      teacherId: TEACHER, history: [],
+    })
+    check('round3: daily brief excludes the excepted group',
+      brief.type === 'read' && brief.tool === 'daily_brief'
+        && Array.isArray(brief.args.groups)
+        && brief.args.groups.length === 1
+        && brief.args.groups[0].id === 'g-mon',
+      JSON.stringify(brief).slice(0, 300))
+  }
+
+  // انحياز التعلّم كدالة نقية: إشارة من الفائز إلى منافس داخل
+  // الهامش تحسم، وإشارة لا تخصّ الفائز لا تفعل شيئاً
+  {
+    const tie = [
+      { intent: 'unpaid_students', score: 1 },
+      { intent: 'absence_summary', score: 1 },
+    ]
+    const hit = applyCorrectionBias(tie, [
+      { from_intent: 'unpaid_students', to_intent: 'absence_summary', hits: 1 },
+    ])
+    check('round3: correction bias — learned winner breaks the tie',
+      hit.learnedWinner === 'absence_summary' && hit.scored[0].intent === 'absence_summary')
+    const miss = applyCorrectionBias(tie, [
+      { from_intent: 'collection_summary', to_intent: 'absence_summary', hits: 3 },
+    ])
+    check('round3: correction bias — unrelated signal changes nothing',
+      miss.learnedWinner === null && miss.scored[0].intent === 'unpaid_students')
+  }
+
+  // الحلقة كاملة عبر المخطط: صحّح مرة ← اسأل تاني (جلسة جديدة،
+  // مخزن إشارات مشترك) — والتصحيح نفسه يُسجَّل أثناء توجيهه
+  {
+    const store = []
+    const deps = {
+      loadGroups: async () => twoGroups,
+      now: () => NOW,
+      loadIntentCorrections: async () => [...store],
+      recordIntentCorrection: async (_t, fromIntent, toIntent) => {
+        const row = store.find((s) => s.from_intent === fromIntent && s.to_intent === toIntent)
+        if (row) row.hits += 1
+        else store.push({ from_intent: fromIntent, to_intent: toIntent, hits: 1 })
+      },
+    }
+    const s1 = new DeterministicPlanner(deps)
+    const tieStep = await s1.plan({ message: 'ديون وتغيب الطلاب', teacherId: TEACHER, history: [] })
+    check('round3: learning — ambiguous phrase clarifies before any learning',
+      tieStep.type === 'answer' && (tieStep.options ?? []).length >= 2,
+      JSON.stringify(tieStep).slice(0, 200))
+    const fixStep = await s1.plan({
+      message: 'لا قصدي الغايبين',
+      teacherId: TEACHER,
+      history: [
+        { role: 'user', text: 'ديون وتغيب الطلاب' },
+        { role: 'assistant', text: 'الصياغة دي قريبة من أكتر من أمر' },
+      ],
+    })
+    check('round3: learning — the correction itself routes and records a signal',
+      fixStep.type === 'read' && fixStep.tool === 'absence_summary'
+        && store.length === 1
+        && store[0].from_intent === 'unpaid_students'
+        && store[0].to_intent === 'absence_summary',
+      JSON.stringify({ fixStep, store }).slice(0, 300))
+    const s2 = new DeterministicPlanner(deps)
+    const againStep = await s2.plan({ message: 'ديون وتغيب الطلاب', teacherId: TEACHER, history: [] })
+    check('round3: learning — same phrase next session routes to the learned intent',
+      againStep.type === 'read' && againStep.tool === 'absence_summary',
+      JSON.stringify(againStep).slice(0, 200))
+  }
 }
 
 console.log(failures === 0 ? '\nALL SIMULATION CHECKS PASSED' : `\n${failures} SIMULATION CHECK(S) FAILED`)
