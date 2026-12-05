@@ -314,7 +314,13 @@ export interface AssistantReplyOption {
 }
 
 export type PlannedStep =
-  | { type: 'read'; tool: string; args: Record<string, unknown> }
+  | {
+      type: 'read'
+      tool: string
+      args: Record<string, unknown>
+      /** سطر إظهار فهم يتصدّر نص الإجابة (استرداد كيان مشوّش — الجولة السابعة) */
+      note?: string
+    }
   | { type: 'action'; tool: string; payload: Record<string, unknown> }
   | { type: 'answer'; text: string; options?: AssistantReplyOption[] }
 
@@ -1715,7 +1721,12 @@ function firstIntegerIn(norm: string): number | null {
 }
 
 type GroupResolution =
-  | { status: 'one'; group: { id: string; name: string } }
+  | {
+      status: 'one'
+      group: { id: string; name: string }
+      /** الكلمة كما كتبها المدرّس حين جاء الحلّ من استرداد كيان مشوّش (الجولة السابعة) */
+      recoveredFrom?: string
+    }
   | { status: 'none' }
   | { status: 'many'; matches: { id: string; name: string }[] }
 
@@ -1746,11 +1757,31 @@ function resolveGroupByName(
       // يبقى: اسم مختلف فعلاً لا يطابقه الضبابي فيبقى «لا حلّ»
       const fuzzy = fuzzyGroupResolution(norm, groups)
       if (fuzzy.status === 'one') return fuzzy
+      // الجولة السابعة: استرداد كيان مشوّش في خانة التسمية الصريحة
+      // («مجموعة ابست») قبل إعلان «لا حلّ» — بحراسه الصارمة داخله
+      const recovered = distortedGroupRecovery(norm, groups)
+      if (recovered) {
+        return {
+          status: 'one',
+          group: recovered.group,
+          recoveredFrom: recovered.written,
+        }
+      }
       return { status: 'none' }
     }
     return { status: 'one', group: groups[0] }
   }
-  return fuzzyGroupResolution(norm, groups)
+  const fuzzy = fuzzyGroupResolution(norm, groups)
+  if (fuzzy.status !== 'none') return fuzzy
+  const recovered = distortedGroupRecovery(norm, groups)
+  if (recovered) {
+    return {
+      status: 'one',
+      group: recovered.group,
+      recoveredFrom: recovered.written,
+    }
+  }
+  return fuzzy
 }
 
 /**
@@ -1829,6 +1860,81 @@ function fuzzyGroupResolution(
 }
 
 /**
+ * مسافة تشويش بين كلمة مكتوبة وكلمة اسم مجموعة: داميرو-ليفنشتاين
+ * على الصيغة الخام وعلى منزوعة «ال» التعريف معاً (الأصغر يحكم) —
+ * بشرط أن يكون أطول الطرفين في الصيغة المحكوم بها ≥ ٤ أحرف، فلا
+ * تُقارن كلمات قصيرة عارية تكون فيها الخطوة الواحدة كلمة أخرى.
+ */
+function groupNameDistortionDistance(a: string, b: string): number {
+  const strip = (t: string) =>
+    t.startsWith('ال') && t.length - 2 >= 3 ? t.slice(2) : t
+  let best = Number.POSITIVE_INFINITY
+  for (const [x, y] of [
+    [a, b],
+    [strip(a), strip(b)],
+  ] as const) {
+    if (Math.max(x.length, y.length) < 4) continue
+    best = Math.min(best, damerauLevenshtein(x, y))
+  }
+  return best
+}
+
+/**
+ * استرداد كيان مشوّش (الجولة السابعة): حين يفشل الحلّ الحرفي
+ * والضبابي معاً، والاسم مكتوب في خانة التسمية الصريحة («مجموعة
+ * <كلمة>»)، تُقارن الكلمة المكتوبة بأسماء المجموعات بمسافة تشويش
+ * (قلب/حذف/إبدال — «ابست»/«استب» لـ«السبت» مسافة ٢). القبول
+ * بشروط صارمة مجتمعة: مسافة ≤ ٢، ومرشّح وحيد يتقدّم أقرب منافس
+ * بخطوة كاملة على الأقل (تعادل المسافة = غموض يبقى توضيحاً)،
+ * وكلمة مكتوبة ≥ ٤ أحرف. وحرّاس فوقها:
+ *   - خانة داخل ذيل استثناء («إلا مجموعة…») لا تُسترد أبداً:
+ *     قراءة المستثناة هدفاً تقلب الطلب، فتبقى توضيحاً كما كانت.
+ *   - إشارات الإحالة العامة («مجموعة دي») ليست اسماً فلا تُسترد.
+ *   - اسم مختلف فعلاً (مسافة > ٢: «الشمس» لـ«السبت» = ٣) يبقى
+ *     «لا حلّ» — حارس العيب الحي من الجولة الثالثة لا يُمسّ.
+ * المستردّ يُعلَّم بـrecoveredFrom: القراءات تُنفَّذ مع سطر إظهار
+ * فهم، والإجراءات تمرّ أصلاً ببطاقة اقتراح تعرض اسم المجموعة
+ * المحلول قبل أي تنفيذ — فلا تخمين صامت في أي مسار.
+ */
+function distortedGroupRecovery(
+  norm: string,
+  groups: { id: string; name: string }[],
+): { group: { id: string; name: string }; written: string } | null {
+  const at = norm.indexOf('مجموعه')
+  if (at < 0) return null
+  const excl = norm.match(/(الا|ما عدا|ماعدا|غير)\s+/)
+  if (excl && excl.index !== undefined && excl.index < at) return null
+  const after = similarityTokens(norm.slice(at + 'مجموعه'.length)).slice(0, 3)
+  if (after.length === 0) return null
+  const slot = after[0]
+  if (GENERIC_GROUP_POINTERS.has(slot) || slot.length < 4) return null
+  let best: { id: string; name: string } | null = null
+  let bestDist = Number.POSITIVE_INFINITY
+  let secondDist = Number.POSITIVE_INFINITY
+  for (const g of groups) {
+    const nameTokens = similarityTokens(normalizeArabicText(g.name)).filter(
+      (t) => t !== 'مجموعه',
+    )
+    if (nameTokens.length === 0) continue
+    let d = Number.POSITIVE_INFINITY
+    for (const nt of nameTokens) {
+      d = Math.min(d, groupNameDistortionDistance(slot, nt))
+    }
+    if (d < bestDist) {
+      secondDist = bestDist
+      bestDist = d
+      best = g
+    } else if (d < secondDist) {
+      secondDist = d
+    }
+  }
+  if (best && bestDist <= 2 && secondDist >= bestDist + 1) {
+    return { group: best, written: slot }
+  }
+  return null
+}
+
+/**
  * مجموعة مستثناة بصيغة «إلا/ما عدا/غير مجموعة X» أو null (الجولة
  * الثالثة): الاسم يُحلّ من ذيل النص بعد علامة الاستثناء فقط، وبشرط
  * ذكر «مجموعة» أو اسمها صراحة في الذيل — فلا تُقرأ المستثناة هدفاً
@@ -1887,6 +1993,17 @@ function groupExceptionStep(
       })),
     },
   }
+}
+
+/**
+ * سطر إظهار الفهم عند استرداد كيان مشوّش (الجولة السابعة): القراءة
+ * تُنفَّذ على المرشّح المسترد، والسطر يعلن القراءة باسمها الصحيح
+ * حتى يصحّح المدرّس إن أخطأت — فهم مُظهَر لا تخمين صامت.
+ */
+function recoveredGroupNote(res: GroupResolution): { note?: string } {
+  return res.status === 'one' && res.recoveredFrom
+    ? { note: `فهمت «${res.recoveredFrom}» على إنها «${res.group.name}».` }
+    : {}
 }
 
 /** سؤال التوضيح عند غياب/غموض المجموعة — سطر قصير، والأسماء أزرار */
@@ -2882,10 +2999,37 @@ export function richTokenSimilarity(a: string, b: string): number {
     Math.max(sa.length, sb.length) >= 4
       ? 1 - damerauLevenshtein(sa, sb) / Math.max(sa.length, sb.length, 1)
       : 0
+  // طيّ الحرف المكرّر + داميرو (الجولة السابعة): خطأ كتابة مركّب
+  // شائع على كلمات النوايا نفسها («ااوجب» لـ«الواجب»: تكرار الألف
+  // الأولى + قلب) كان يخسر مرتين — مرة للتكرار ومرة للقلب — فتسقط
+  // الكلمة كاملة. الطيّ يزيل التكرار المتجاور من الجذعين ثم داميرو
+  // على المطويّين. حرّاسه: لا يعمل إلا إن غيّر الطيُّ أحد الجذعين
+  // فعلاً (كلمة سليمة بلا تكرار متجاور لا يمسّها بحال — وفخ
+  // «طالب»/«أطلب» بلا تكرار في أيٍّ منهما فيبقى مقفلاً)، ويشترط
+  // أن تكون نسبة داميرو الجذوع الأصلية ≥ 0.5 (قرب قائم أصلاً فلا
+  // يصنع قرباً من لا شيء)، وأن يتفوّق على تلك النسبة نفسها (إشارة
+  // استرداد لا ضجيج)، وسقفه 0.85 فيبقى دون إشارات الجذر الموحّد.
+  const collapsedA = collapseDoubledLetters(sa)
+  const collapsedB = collapseDoubledLetters(sb)
+  const collapsedDamerau =
+    (collapsedA !== sa || collapsedB !== sb) &&
+    stemRatioDamerau >= 0.5 &&
+    Math.max(collapsedA.length, collapsedB.length) >= 4
+      ? Math.min(
+          0.85,
+          Math.max(
+            0,
+            1 -
+              damerauLevenshtein(collapsedA, collapsedB) /
+                Math.max(collapsedA.length, collapsedB.length, 1),
+          ),
+        )
+      : 0
   const sim = Math.max(
     1 - levenshtein(a, b) / Math.max(a.length, b.length),
     stemRatio >= 0.7 && rootLev >= 0.75 ? rootLev : 0,
     stemRatioDamerau,
+    collapsedDamerau > stemRatioDamerau ? collapsedDamerau : 0,
     bigramDice(a, b),
     trigramDice(a, b),
   )
@@ -2894,6 +3038,19 @@ export function richTokenSimilarity(a: string, b: string): number {
 
 /** حدّ تشابه الكلمة الواحدة: أقل منه تُصفَّر المساهمة (ضد ضجيج الكلمات القصيرة) */
 const TOKEN_SIMILARITY_FLOOR = 0.72
+
+/**
+ * طيّ الحروف المكرّرة المتجاورة («اا» ← «ا») — للمطابقة فقط:
+ * تكرار الحرف خطأ كتابة/مدّ صوتي مكتوب، وطيّه قبل المقارنة يعزل
+ * أثره عن بقية التشويشات في الكلمة نفسها (الجولة السابعة).
+ */
+function collapseDoubledLetters(s: string): string {
+  let out = ''
+  for (const ch of s) {
+    if (out[out.length - 1] !== ch) out += ch
+  }
+  return out
+}
 
 /**
  * مسافة داميرو-ليفنشتاين (محاذاة السلاسل المثلى): قلب حرفين
@@ -3705,14 +3862,19 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const exc = groupExceptionStep(norm, groups, (name) => `واجب ${name}`)
     if (exc && 'step' in exc) return exc.step
-    const res =
+    const res: GroupResolution =
       exc && 'group' in exc
-        ? { status: 'one' as const, group: exc.group }
+        ? { status: 'one', group: exc.group }
         : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `واجب ${name}`)
     }
-    return { type: 'read', tool: 'homework_summary', args: { group_id: res.group.id } }
+    return {
+      type: 'read',
+      tool: 'homework_summary',
+      args: { group_id: res.group.id },
+      ...recoveredGroupNote(res),
+    }
   }
 
   /** حصص مجموعة في شهر — الشهر افتراضياً الحالي */
@@ -3724,9 +3886,9 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const exc = groupExceptionStep(norm, groups, (name) => `حصص ${name} الشهر ده`)
     if (exc && 'step' in exc) return exc.step
-    const res =
+    const res: GroupResolution =
       exc && 'group' in exc
-        ? { status: 'one' as const, group: exc.group }
+        ? { status: 'one', group: exc.group }
         : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `حصص ${name} الشهر ده`)
@@ -3736,6 +3898,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       type: 'read',
       tool: 'sessions_overview',
       args: { group_id: res.group.id, month },
+      ...recoveredGroupNote(res),
     }
   }
 
@@ -3775,9 +3938,9 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const exc = groupExceptionStep(norm, groups, (name) => `تقرير ${name}`)
     if (exc && 'step' in exc) return exc.step
-    const res =
+    const res: GroupResolution =
       exc && 'group' in exc
-        ? { status: 'one' as const, group: exc.group }
+        ? { status: 'one', group: exc.group }
         : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `تقرير ${name}`)
@@ -3787,6 +3950,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       type: 'read',
       tool: 'group_report',
       args: { group_id: res.group.id, month },
+      ...recoveredGroupNote(res),
     }
   }
 
@@ -5241,7 +5405,14 @@ async function handleMessage(
     // واقتراحات المتابعة (الجيل التالي) حقل options إضافي بنفس النمط.
     const runId = await deps.beginRead(teacherId, step.tool, message, result.data)
     if (!runId) return jsonError(500, 'audit write failed')
-    const answerText = buildReadAnswerText(step.tool, result.data)
+    const baseAnswerText = buildReadAnswerText(step.tool, result.data)
+    // سطر إظهار الفهم (استرداد كيان مشوّش) يتصدّر الإجابة — يُبنى
+    // من قرار المخطط كالنص المختصر: يُرفق بالرد فقط ولا يدخل التدقيق
+    const answerText = step.note
+      ? baseAnswerText
+        ? `${step.note}\n${baseAnswerText}`
+        : step.note
+      : baseAnswerText
     const followUps = followUpOptionsFor(step.tool, result.data)
     return json(200, {
       status: 'answered',
