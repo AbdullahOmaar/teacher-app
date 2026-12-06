@@ -8,12 +8,14 @@ import {
   TEACHER_COLS_BASE,
   claimTeacherInvites,
   ensureGeneratedHandle,
+  setTeacherHandle,
   isMissingAccountActivatedColumn,
   resolveActivePermissions,
   toMemberRow,
   withAccountActivatedDefault,
 } from '../features/auth/api'
 import type { MemberPermissions } from '../features/auth/api'
+import { clearPendingHandle, peekPendingHandle } from '../features/auth/pendingHandle'
 import type { TeacherMemberRow, TeacherRow } from '../types/database'
 
 export type TeacherResolution =
@@ -242,16 +244,26 @@ export function useCurrentTeacher(): TeacherResolution {
       // وفشلها لا يكسر حلّ الهوية إطلاقاً.
       let activeTeacher = choice.teacher
       if (activeTeacher && !activeTeacher.handle && activeTeacher.account_activated) {
-        if (!handleBackfillAttempted.has(activeTeacher.id)) {
-          handleBackfillAttempted.add(activeTeacher.id)
+        const target = activeTeacher
+        if (!handleBackfillAttempted.has(target.id)) {
+          handleBackfillAttempted.add(target.id)
+          // D121: اسم المستخدم الذي اختاره المدرس في التسجيل يُحفظ معلّقاً
+          // لأن بوابة التفعيل (0091) منعته لحظتها — نطبّقه الآن قبل أي
+          // اسم مولَّد، فلا يضيع اختياره.
+          const pending = peekPendingHandle(target.id)
           try {
-            const withHandle = await ensureGeneratedHandle(
-              activeTeacher,
-              activeTeacher.display_name,
-            )
-            if (withHandle.handle) {
-              activeTeacher = withHandle
-              ownTeachers = ownTeachers.map((t) => (t.id === withHandle.id ? withHandle : t))
+            if (pending) {
+              const claimed = await setTeacherHandle(target.id, pending)
+              clearPendingHandle(target.id)
+              const withPending = { ...target, handle: claimed }
+              activeTeacher = withPending
+              ownTeachers = ownTeachers.map((t) => (t.id === withPending.id ? withPending : t))
+            } else {
+              const withHandle = await ensureGeneratedHandle(target, target.display_name)
+              if (withHandle.handle) {
+                activeTeacher = withHandle
+                ownTeachers = ownTeachers.map((t) => (t.id === withHandle.id ? withHandle : t))
+              }
             }
           } catch (err) {
             // فشل التوليد لا يكسر حلّ الهوية، لكنه لا يُبتلع صامتاً:

@@ -69,6 +69,8 @@ export const auth = {
   handleAvailable: "The name is available.",
   handleTaken: "This name is used by another account — try a different name.",
   handleReserved: "This name is reserved by the platform — try a different name.",
+  handlePendingActivation:
+    "Your account is created. The username @{handle} is saved and will be set automatically as soon as the admin activates your account — you won't need to do it again.",
   handleInvalid: "The name must be lowercase English letters, numbers, a dot and an underscore, from 3 to 30 characters, starting and ending with a letter or a number, with no two consecutive dots.",
   handleOwnReleased: "This was your name before — you can return to it.",
   handleSuggestionsLabel: "Ready suggestions:",
