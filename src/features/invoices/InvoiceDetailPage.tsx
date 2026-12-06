@@ -8,7 +8,7 @@ import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { useToast } from '../../components/ui/toast'
 import { Button } from '../../components/ui/Button'
-import { Banknote, CalendarCog, ReceiptText, Undo2, UserRound } from 'lucide-react'
+import { Banknote, CalendarCog, Percent, ReceiptText, Undo2, UserRound } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
@@ -18,7 +18,7 @@ import { useGroup } from '../groups/hooks'
 import { SG } from '../students/hooks'
 import { PAYMENT_METHOD_LABELS, payStateOf, periodLabel } from './api'
 import { INV, useInvoice, useInvoiceLines, useInvoicePayments, useVoidPayment } from './hooks'
-import { AdjustSheet, PaySheet, ReceiptSheet, VoidInvoiceSheet } from './sheets'
+import { AdjustSheet, DiscountSheet, PaySheet, ReceiptSheet, VoidInvoiceSheet } from './sheets'
 import { t } from '../../i18n'
 
 /**
@@ -40,6 +40,8 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
 
   const [payOpen, setPayOpen] = useState(false)
   const [adjustOpen, setAdjustOpen] = useState(false)
+  // خصم/تسوية يدوية على فاتورة صادرة (MR-D128)
+  const [discountOpen, setDiscountOpen] = useState(false)
   const [voidInvOpen, setVoidInvOpen] = useState(false)
   const [receipt, setReceipt] = useState<{ payment: PaymentRow } | null>(null)
   const toast = useToast()
@@ -261,6 +263,12 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               {t('invoices.detailAdjustAttendance')}
             </Button>
           )}
+          {state !== 'voided' && (
+            <Button variant="ghost" size="sm" full onClick={() => setDiscountOpen(true)}>
+              <Percent size={16} />
+              {t('invoices.detailAddDiscount')}
+            </Button>
+          )}
         </div>
       </Card>
 
@@ -435,6 +443,17 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
           onDone={(msg) => {
             setAdjustOpen(false)
             toast(msg)
+          }}
+        />
+      )}
+      {discountOpen && teacherId && (
+        <DiscountSheet
+          teacherId={teacherId}
+          invoice={invoice}
+          onClose={() => setDiscountOpen(false)}
+          onDone={() => {
+            setDiscountOpen(false)
+            toast(t('invoices.discountSuccessToast'))
           }}
         />
       )}

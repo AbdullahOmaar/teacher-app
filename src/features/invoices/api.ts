@@ -62,6 +62,7 @@ export { createPayment, voidPayment, paymentInputError, newIdempotencyKey, voidI
 export {
   fetchInvoiceMonthAttendance,
   applyAttendanceAdjustment,
+  addInvoiceDiscount,
   type InvoiceMonthSession,
 } from './apiAdjustments'
 export {
