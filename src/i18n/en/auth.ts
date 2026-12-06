@@ -92,7 +92,10 @@ export const auth = {
   authApiInvalidEmail: "Invalid email format.",
   authApiRateLimited: "Too many attempts in a short time — wait a minute and try again.",
   errAccountDeleted: "This account is deleted — sign-in is closed for it. If the deletion was a mistake, contact platform management within 30 days of the deletion.",
-  errLoginThrottled: "Too many failed sign-in attempts — wait {seconds} seconds and try again.",
+  errLoginThrottled: {
+    one: "Too many failed sign-in attempts — wait {seconds} second and try again.",
+    other: "Too many failed sign-in attempts — wait {seconds} seconds and try again.",
+  },
   errCaptchaIncomplete: "Complete the “I am not a robot” challenge first, then try again.",
   authApiNetworkError: "Internet connection problem — check your network and try again.",
   errStaleVersion: "Your copy is outdated — update the app or reinstall it.",
@@ -128,7 +131,10 @@ export const auth = {
   verifyCode: "Verify and sign in",
   verifying: "Verifying…",
   resendCode: "Resend code",
-  resendIn: "Resend available in {seconds} seconds",
+  resendIn: {
+    one: "Resend available in {seconds} second",
+    other: "Resend available in {seconds} seconds",
+  },
   changeNumber: "Change number",
   phoneSignupNote: "Phone sign-in is only available if you linked your number in your account settings and enabled WhatsApp there — the first account is always created by email.",
   phoneEmailFallbackHint: "Haven't linked your number or the channel isn't enabled? Sign in by email from the tab above — it's always the primary method.",
