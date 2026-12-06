@@ -77,7 +77,12 @@ export function Onboarding() {
           // 0091 (D121): الحساب الجديد غير مفعّل فترفض البوابة كتابة الاسم.
           // لا نرمي خطأً عاماً يضيّع اختياره: نحفظ الاسم معلّقاً ونطبّقه
           // أوتوماتيك عند التفعيل، ونقول له الحقيقة صراحة.
-          if (isActivationError(err)) {
+          // setTeacherHandle يترجم رفض البوابة إلى نص التفعيل قبل الرمي،
+          // فنفحص الشكلين: علّامة الخادم الخام والنص المصمَّم المترجم.
+          if (
+            isActivationError(err) ||
+            (err instanceof Error && err.message === t('common.accountNotActivated'))
+          ) {
             savePendingHandle(teacher.id, handle)
             setPendingNote(t('auth.handlePendingActivation', { handle: normalizeHandleInput(handle) }))
           } else if (!isMissingRpcFunction(err as { code?: string; message?: string })) {
