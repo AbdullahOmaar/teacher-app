@@ -5,6 +5,7 @@ import { WritableDemoMisterData } from '../mister/writes.ts';
 import { DEMO_TODAY } from '../mister/data.ts';
 import { DemoTeacherDirectory } from './identity.ts';
 import { DemoPersonDirectory } from '../mister/roles.ts';
+import { buildFunnelStore } from '../mister/funnel.ts';
 
 /**
  * WhatsApp entry point — DEMO ONLY in this form.
@@ -16,7 +17,7 @@ import { DemoPersonDirectory } from '../mister/roles.ts';
  * Meta app, tokens in the vault). Without WHATSAPP_PHONE_NUMBER_ID and
  * WHATSAPP_TOKEN this refuses to start.
  */
-export function buildWhatsAppBot() {
+export async function buildWhatsAppBot() {
   const data = new WritableDemoMisterData();
   return new WhatsAppMisterBot({
     data,
@@ -24,6 +25,9 @@ export function buildWhatsAppBot() {
     today: process.env.MISTER_TODAY ?? DEMO_TODAY,
     directory: new DemoTeacherDirectory(),
     persons: new DemoPersonDirectory(),
+    // Funnel measurement (mister/funnel.ts): in-memory unless
+    // MISTER_FUNNEL_SUPABASE_* is configured on the host.
+    funnel: await buildFunnelStore(process.env),
   });
 }
 
@@ -68,6 +72,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const adapter = new WhatsAppAdapter({ phoneNumberId: e.WHATSAPP_PHONE_NUMBER_ID, accessToken: e.WHATSAPP_TOKEN });
   const port = Number(e.PORT ?? 3103);
-  buildServer(adapter, buildWhatsAppBot(), e.WHATSAPP_VERIFY_TOKEN)
+  buildServer(adapter, await buildWhatsAppBot(), e.WHATSAPP_VERIFY_TOKEN)
     .listen(port, '127.0.0.1', () => console.log(`whatsapp mister bot (demo data) on http://127.0.0.1:${port}/webhook`));
 }

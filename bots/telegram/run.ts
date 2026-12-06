@@ -8,6 +8,7 @@ import { WritableDemoMisterData, type MisterWrites } from '../mister/writes.ts';
 import type { TeacherDirectory } from '../whatsapp/identity.ts';
 import type { PersonDirectory } from '../mister/roles.ts';
 import { buildLayeredDirectories } from '../mister/directory-source.ts';
+import { buildFunnelStore, type FunnelStore } from '../mister/funnel.ts';
 import { ImportedMisterData } from '../mister/import.ts';
 
 /** Tokens come from env only: TELEGRAM_STORE_TOKEN, TELEGRAM_MISTER_TOKEN. Start whichever is set. */
@@ -35,12 +36,14 @@ export interface MisterBotOptions {
   directory?: TeacherDirectory;
   /** Multi-role person directory (parity mode). Without it only teachers resolve. */
   persons?: PersonDirectory;
+  /** Booking-funnel store (parity mode). Without it flows run unmeasured. */
+  funnel?: FunnelStore;
 }
 
 export function buildMister(token: string, allowedChatIds: number[], data: MisterData, today: string, fetchImpl?: typeof fetch, opts?: MisterBotOptions) {
   if (opts?.directory) {
     if (!opts.writes) throw new Error('Mister parity mode requires a writes adapter (opts.writes)');
-    const bot = new TelegramMisterBot({ data, writes: opts.writes, today, directory: opts.directory, persons: opts.persons });
+    const bot = new TelegramMisterBot({ data, writes: opts.writes, today, directory: opts.directory, persons: opts.persons, funnel: opts.funnel });
     return new TelegramAdapter({
       token, fetchImpl,
       ...(allowedChatIds.length ? { allowedChatIds } : {}),
@@ -90,7 +93,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // registered in the app resolves instead of «مش مسجل عندنا».
       const data = new WritableDemoMisterData();
       const dirs = await buildLayeredDirectories(e);
-      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: dirs.teachers, persons: dirs.persons }));
+      // Funnel measurement (mister/funnel.ts): in-memory unless
+      // MISTER_FUNNEL_SUPABASE_* is configured on the host.
+      const funnel = await buildFunnelStore(e);
+      runners.push(buildMister(e.TELEGRAM_MISTER_TOKEN, ids, data, e.MISTER_TODAY ?? DEMO_TODAY, undefined, { writes: data, directory: dirs.teachers, persons: dirs.persons, funnel }));
     } else {
       const data = e.MISTER_CSV_DIR ? ImportedMisterData.fromCsvDir(e.MISTER_CSV_DIR) : e.MISTER_JSON ? ImportedMisterData.fromJsonFile(e.MISTER_JSON) : new DemoMisterData();
       const today = e.MISTER_CSV_DIR || e.MISTER_JSON ? (e.MISTER_TODAY ?? new Date().toISOString().slice(0, 10)) : DEMO_TODAY;
