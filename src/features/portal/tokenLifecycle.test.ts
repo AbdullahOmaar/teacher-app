@@ -273,6 +273,7 @@ describe('normalizeSections (3A-385)', () => {
       homework: true,
       grades: true,
       money: true,
+      content: true,
     })
   })
   it('false الصريحة وحدها تُخفي — أي قيمة أخرى = ظاهر', () => {

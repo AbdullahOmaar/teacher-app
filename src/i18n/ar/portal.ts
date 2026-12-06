@@ -187,6 +187,7 @@ export const portal = {
   secStudentHomework: 'الواجبات ونسبة الحضور',
   secStudentGrades: 'الدرجات ونتائج الامتحانات',
   secStudentMoney: 'الموقف المالي والفواتير والدفعات',
+  secStudentContent: 'قسم المحتوى (كورسات وقوائم تشغيل)',
   accessSavedToast: 'اتحفظت إعدادات البوابات',
   accessSaveErrorToast: 'ماقدرناش نحفظ الإعدادات — حاول تاني',
   loginTitle: 'الدخول بحسابك',
