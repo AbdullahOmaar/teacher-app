@@ -11,6 +11,10 @@ import type {
 } from '../../types/database'
 import { generateRawToken, sha256Hex } from '../portal/api'
 import {
+  parseCourseItems,
+  type PublicProfileLinkItem,
+} from '../profile/api'
+import {
   STUDENT_SECTION_KEYS,
   buildAttMeta,
   callPushRpc,
@@ -229,6 +233,14 @@ interface StudentPortalPayment {
 /** أقسام بوابة الطالب الظاهرة بقرار المدرس (3A-385) — false = مخفي ولا تصل بياناته أصلاً */
 type StudentPortalSections = Record<StudentSectionKey, boolean>
 
+/** محتوى المدرّس المنشور لبوابة الطالب (0133): كورسات وقوائم
+ *  تشغيل بروابط خارجية مع دروسها المنشورة — نفس شكل الحمولة
+ *  العامة (PublicProfileLinkItem) بلا أي حقل إضافي. */
+export interface StudentPortalContent {
+  courses: PublicProfileLinkItem[]
+  playlists: PublicProfileLinkItem[]
+}
+
 /** عرض بوابة الطالب كما يعيده student_portal_build_overview حرفياً — حقول محدودة بالتصميم */
 export interface StudentPortalOverview {
   student: { name: string; code: string; grade: string | null }
@@ -244,6 +256,7 @@ export interface StudentPortalOverview {
   exam_results: StudentPortalExamResult[]
   invoices: StudentPortalInvoice[]
   recent_payments: StudentPortalPayment[]
+  content: StudentPortalContent
 }
 
 /** قراءة بوابة الطالب بالرمز الخام عبر الـ RPC — المسار الآمن الوحيد للـ anon */
@@ -259,6 +272,7 @@ export async function fetchStudentPortalOverview(
     brand?: RawPortalBrand | null
     sections?: unknown
     homework_summary?: { marked?: number | string; submitted?: number | string } | null
+    content?: { courses?: unknown; playlists?: unknown } | null
   }
   return {
     // رأس العرض المشترك (طالب/هوية/حضور/رصيد/مجموعات) — COD-3:
@@ -298,6 +312,12 @@ export async function fetchStudentPortalOverview(
       ...p,
       amount: num(p.amount),
     })),
+    // المحتوى المنشور (0133): محلّل الحمولة العامة نفسه —
+    // الغياب (RPC أقدم) = قوائم فارغة، فالقسم يعرض حالة الفراغ.
+    content: {
+      courses: parseCourseItems(raw.content?.courses),
+      playlists: parseCourseItems(raw.content?.playlists),
+    },
   }
 }
 
