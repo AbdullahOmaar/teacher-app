@@ -1,6 +1,6 @@
 import { authSettingsTarget, db } from '../../lib/supabase'
 import { markStaleClient } from '../../lib/staleClient'
-import { normalizeHandleInput } from '../../lib/handle'
+import { handleCandidates, isAvailableReason, normalizeHandleInput } from '../../lib/handle'
 import { isSafeImageUrl } from '../../lib/imageUrl'
 import type { HandleAvailabilityReason } from '../../lib/handle'
 import { toLatinDigits, validateEgyptianMobile } from '../../lib/phone'
@@ -1123,7 +1123,7 @@ export async function ensureTeacherProfile(
   // المسجّل المرفوض خادمياً؛ غياب الدالة قبل تطبيق المهاجرة يرجع
   // null فيسقط للمسار القديم أدناه (التسجيل المفتوح الحالي).
   const viaRpc = await createTeacherProfileViaRpc(displayName, phone)
-  if (viaRpc) return claimHandleBestEffort(viaRpc, handle)
+  if (viaRpc) return ensureGeneratedHandle(await claimHandleBestEffort(viaRpc, handle), displayName)
   const existing = await fetchOwnTeacher(userId)
   if (!existing) {
     const { error } = await client.from('teachers').insert({
@@ -1145,7 +1145,7 @@ export async function ensureTeacherProfile(
 
   const teacher = await fetchOwnTeacher(userId)
   if (!teacher) throw new Error(t('auth.authApiTeacherProfileFailed'))
-  return claimHandleBestEffort(teacher, handle)
+  return ensureGeneratedHandle(await claimHandleBestEffort(teacher, handle), displayName)
 }
 
 /**
@@ -1169,6 +1169,64 @@ async function claimHandleBestEffort(
     // يُستكمل من الإعدادات؛ لا ابتلاع لخطأ إنشاء الملف نفسه.
     return teacher
   }
+}
+
+/**
+ * ضمان اسم مستخدم لكل حساب جديد (MR-D121): التسجيل كان يقبل حقل
+ * الاسم فارغاً، فيبقى teachers.handle = null للأبد — فلا صفحة
+ * /t/<handle> ولا دعوة فريق بالاسم، والحساب لا يكتمل أبداً. هنا
+ * نولّد مرشّحاً من الاسم (بنقل صوتي للعربية) ثم نجرّبه، فالمرشّح
+ * التالي، ثم لاحقة عشوائية. الخادم هو الحكم الأخير: فهرس التفرد
+ * teachers_handle_uq + الشاهد الدائم (0085) يمنعان تكرار اسمين،
+ * وأي تصادم ينتقل للمرشّح التالي — فالنتيجة إما اسم فريد أو لا
+ * شيء (0085 غير مطبقة)، وليس أبداً اسم مكرر.
+ */
+export async function ensureGeneratedHandle(
+  teacher: TeacherRow,
+  displayName: string,
+): Promise<TeacherRow> {
+  if (teacher.handle) return teacher
+  const claimed = await claimFirstAvailableHandle(
+    handleCandidates(displayName, null, 6),
+    async (candidate) => {
+      const availability = await checkHandleAvailability(candidate)
+      // null = دالة الفحص غائبة (0085 لم تُطبّق) — نجرّب الادعاء نفسه
+      return availability === null || isAvailableReason(availability.reason)
+    },
+    (candidate) => setTeacherHandle(teacher.id, candidate),
+    () => `teacher_${Math.random().toString(36).slice(2, 6)}`,
+  )
+  return claimed ? { ...teacher, handle: claimed } : teacher
+}
+
+/**
+ * أول مرشّح يُدّعى بنجاح (MR-D121) — منطق خالص قابل للاختبار: يتخطى
+ * غير المتاح، ويجرّب التالي عند أي رفض (تصادم/سباق)، ثم يجرّب لاحقة
+ * عشوائية من مولّد خارجي. يرجع null إن فشل كل شيء (0085 غائبة) —
+ * والتفرد مضمون خادمياً بفهرس teachers_handle_uq في كل الأحوال.
+ */
+export async function claimFirstAvailableHandle(
+  candidates: readonly string[],
+  isAvailable: (candidate: string) => Promise<boolean>,
+  claim: (candidate: string) => Promise<string>,
+  randomCandidate: () => string,
+): Promise<string | null> {
+  for (const candidate of candidates) {
+    try {
+      if (!(await isAvailable(candidate))) continue
+      return await claim(candidate)
+    } catch {
+      // تصادم لحظي أو رفض — المرشّح التالي
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await claim(randomCandidate())
+    } catch {
+      // لاحقة أخرى
+    }
+  }
+  return null
 }
 
 export async function updateOwnTeacherProfile(

@@ -8,6 +8,8 @@ import {
   normalizeHandleInput,
   slugifyHandleBase,
   suggestHandles,
+  transliterateArabic,
+  handleCandidates,
 } from './handle'
 
 describe('isValidHandle — صيغة الاسم (مرآة قيد 0085)', () => {
@@ -121,5 +123,62 @@ describe('emailLocalPart + isReservedHandle + isAvailableReason', () => {
     expect(isAvailableReason('taken')).toBe(false)
     expect(isAvailableReason('reserved')).toBe(false)
     expect(isAvailableReason('invalid')).toBe(false)
+  })
+})
+
+describe('transliterateArabic — أسماء عربية إلى قاعدة لاتينية (MR-D121)', () => {
+  it('ينقل الحروف العربية حرفاً بحرف', () => {
+    expect(transliterateArabic('أحمد')).toBe('ahmd')
+    expect(transliterateArabic('محمد')).toBe('mhmd')
+    expect(transliterateArabic('شريف')).toBe('shryf')
+  })
+
+  it('يحذف التشكيل والتطويل ويحوّل الأرقام العربية-الهندية', () => {
+    expect(transliterateArabic('مُحَمَّد')).toBe('mhmd')
+    expect(transliterateArabic('محـــمد')).toBe('mhmd')
+    expect(transliterateArabic('أحمد ٢٠٢٦')).toBe('ahmd 2026')
+  })
+
+  it('يمرّر اللاتيني كما هو ويحذف الهمزة المفردة', () => {
+    expect(transliterateArabic('Ahmed علي')).toBe('Ahmed aly')
+    expect(transliterateArabic('سماء')).toBe('sma')
+  })
+})
+
+describe('handleCandidates — اسم مضمون لكل تسجيل (MR-D121)', () => {
+  it('يبدأ باسم الاسم المعروض منقولاً — الأسماء العربية والمسافات', () => {
+    const out = handleCandidates('أحمد محمد')
+    expect(out[0]).toBe('ahmd_mhmd')
+    expect(out.every((h) => isValidHandle(h))).toBe(true)
+    expect(out.every((h) => !isReservedHandle(h))).toBe(true)
+    expect(new Set(out).size).toBe(out.length)
+  })
+
+  it('يولّد مرشّحاً حتى مع اسم فارغ أو رموز فقط', () => {
+    for (const name of ['', '   ', '!!!', 'ع', '😀']) {
+      const out = handleCandidates(name)
+      expect(out.length).toBeGreaterThan(0)
+      expect(out.every((h) => isValidHandle(h))).toBe(true)
+      expect(out.every((h) => !isReservedHandle(h))).toBe(true)
+    }
+  })
+
+  it('لا يكرر «teacher» المحجوز ولو كان الاسم غير قابل للنقل', () => {
+    const out = handleCandidates('!!!')
+    expect(out).not.toContain('teacher')
+    expect(out[0]).toBe('teacher2')
+  })
+
+  it('يستخدم البريد كمرشّح ثانٍ عند تعذّر الاسم', () => {
+    const out = handleCandidates('!!!', 'ahmed.math@example.com')
+    expect(out[0]).toBe('ahmed.math')
+  })
+
+  it('كل مرشّح يطابق قيد القاعدة 3–30 حرفاً', () => {
+    const out = handleCandidates('ع'.repeat(80))
+    for (const h of out) {
+      expect(h.length).toBeGreaterThanOrEqual(3)
+      expect(h.length).toBeLessThanOrEqual(30)
+    }
   })
 })

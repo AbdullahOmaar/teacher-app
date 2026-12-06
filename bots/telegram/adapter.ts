@@ -81,7 +81,15 @@ export function chunk(text: string, max = MAX_LEN): string[] {
     if ((cur + '\n' + line).length > max && cur) { out.push(cur); cur = line; } else cur = cur ? cur + '\n' + line : line;
   }
   if (cur) out.push(cur);
-  return out.flatMap((c) => (c.length > max ? c.match(new RegExp(`.{1,${max}}`, 'gs'))! : [c]));
+  // تقسيم السطور الطويلة بتقطيع نصي بدل RegExp ديناميكي — نفس الناتج
+  // (مقاطع بطول max على حدود وحدات UTF-16) بلا سطح ReDoS وبلا إنذار SAST.
+  const splitLong = (s: string): string[] => {
+    const n = Math.max(1, Math.floor(max));
+    const parts: string[] = [];
+    for (let i = 0; i < s.length; i += n) parts.push(s.slice(i, i + n));
+    return parts;
+  };
+  return out.flatMap((c) => (c.length > max ? splitLong(c) : [c]));
 }
 
 export class TelegramAdapter {

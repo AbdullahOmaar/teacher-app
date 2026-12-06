@@ -103,10 +103,13 @@ export function useCreateStudentWithEnrollments(teacherId: string) {
     mutationFn: ({
       input,
       enrollments,
+      requestToken,
     }: {
       input: StudentInput
       enrollments: AtomicEnrollmentInput[]
-    }) => createStudentWithEnrollments(teacherId, input, enrollments),
+      /** توكن التكرار (MR-D116): ضغطتان بنفس التوكن = إنشاء واحد */
+      requestToken?: string
+    }) => createStudentWithEnrollments(teacherId, input, enrollments, null, requestToken),
     onSuccess: invalidate,
   })
 }

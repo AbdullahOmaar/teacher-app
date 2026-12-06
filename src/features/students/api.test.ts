@@ -672,3 +672,43 @@ describe('mapBulkImportRowError — ترجمة علامات صف الدفعة', 
     expect(mapBulkImportRowError('')).toBeNull()
   })
 })
+
+describe('createStudentWithEnrollments — توكن التكرار (MR-D116)', () => {
+  const enrolments = [{ group_id: 'g1', price_override: null, prepaid_sessions: null }]
+  const creates = () => h.rpcCalls.filter((c) => c.name === 'create_student_with_enrollments')
+
+  it('ضغطتان في نفس اللحظة بنفس التوكن = نداء إنشاء واحد وطالب واحد', async () => {
+    resetMocks()
+    h.rpcResult = { data: studentJson, error: null }
+    const token = 'form-open-1'
+    const [first, second] = await Promise.all([
+      createStudentWithEnrollments('t1', input, enrolments, null, token),
+      createStudentWithEnrollments('t1', input, enrolments, null, token),
+    ])
+    expect(creates()).toHaveLength(1)
+    expect(first.id).toBe('s1')
+    expect(second.id).toBe('s1')
+  })
+
+  it('توكنان مختلفان = نداءان (الحارس لا يمنع إنشاءين مقصودين)', async () => {
+    resetMocks()
+    h.rpcResult = { data: studentJson, error: null }
+    await Promise.all([
+      createStudentWithEnrollments('t1', input, enrolments, null, 'form-a'),
+      createStudentWithEnrollments('t1', input, enrolments, null, 'form-b'),
+    ])
+    expect(creates()).toHaveLength(2)
+  })
+
+  it('بعد فشل النداء يُحرَّر التوكن فتعمل إعادة المحاولة', async () => {
+    resetMocks()
+    h.rpcResult = { data: null, error: { code: '23514', message: 'group_full:30' } }
+    await expect(
+      createStudentWithEnrollments('t1', input, enrolments, null, 'form-retry'),
+    ).rejects.toThrow()
+    h.rpcResult = { data: studentJson, error: null }
+    const row = await createStudentWithEnrollments('t1', input, enrolments, null, 'form-retry')
+    expect(row.id).toBe('s1')
+    expect(creates()).toHaveLength(2)
+  })
+})
