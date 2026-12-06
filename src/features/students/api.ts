@@ -242,7 +242,38 @@ function parseStudentRow(data: unknown): StudentRow {
  * حينها المسار القديم خطوتين (نفس سلوك ما قبل هذا الإصلاح) حتى
  * تُطبَّق المهاجرة؛ بعدها الذرية كاملة.
  */
+/**
+ * توكنات نداءات الإنشاء الجارية (MR-D116): ضغطتان في نفس اللحظة
+ * بنفس التوكن = نداء شبكة واحد وطالب واحد. التوكن يُنشأ مرة واحدة
+ * لكل فتح للفورم، ويُحرَّر بعد استقرار النداء (نجاحاً أو فشلاً) حتى
+ * تبقى إعادة المحاولة بعد فشل حقيقي ممكنة.
+ */
+const inFlightStudentCreates = new Map<string, Promise<StudentRow>>()
+
 export async function createStudentWithEnrollments(
+  teacherId: string,
+  input: StudentInput,
+  enrollments: AtomicEnrollmentInput[],
+  publicCode?: string | null,
+  requestToken?: string | null,
+): Promise<StudentRow> {
+  const token = (requestToken ?? '').trim()
+  if (token) {
+    const running = inFlightStudentCreates.get(token)
+    if (running) return running
+  }
+  const run = insertStudentWithEnrollments(teacherId, input, enrollments, publicCode)
+  if (!token) return run
+  inFlightStudentCreates.set(token, run)
+  const cleanup = () => {
+    if (inFlightStudentCreates.get(token) === run) inFlightStudentCreates.delete(token)
+  }
+  // تنظيف بعد الاستقرار — بلا ابتلاع خطأ النداء نفسه (يرجع للمتصل)
+  void run.then(cleanup, cleanup)
+  return run
+}
+
+async function insertStudentWithEnrollments(
   teacherId: string,
   input: StudentInput,
   enrollments: AtomicEnrollmentInput[],

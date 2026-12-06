@@ -197,6 +197,8 @@ export const settings = {
   accountIdLabel: "My username — share it with a teacher if you want them to add you as an assistant on their team",
   accountHandleUnset: "You have not chosen a username yet — pick one from \"Edit profile\" so you can receive team invitations.",
   handleNotSet: "You have not chosen a username yet.",
+  handleLockedNote: "Your username is generated automatically as soon as your account is activated — you do not need to set it now.",
+  handleAutoFailed: "The username could not be generated automatically — type the one you like and save it.",
   handleEditLabel: "Username (in English)",
   handleSave: "Save name",
   handleSaved: "The username was saved.",

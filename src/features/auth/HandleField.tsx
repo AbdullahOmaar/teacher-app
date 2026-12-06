@@ -112,14 +112,18 @@ export function HandleField({
   onChange,
   suggestions,
   onCheckChange,
+  disabled,
 }: {
   value: string
   onChange: (next: string) => void
   /** اقتراحات جاهزة (من الاسم/البريد) — تُعرض كشرائح قابلة للضغط */
   suggestions?: string[]
   onCheckChange?: (state: HandleCheckState) => void
+  /** مقفول (MR-D121): الحساب غير مفعّل وبوابة 0091 ترفض الحفظ —
+      لا نعرض اقتراحات ولا سطر فحص ولا نُشغّل طلب إتاحة أصلاً */
+  disabled?: boolean
 }) {
-  const check = useHandleAvailability(value)
+  const check = useHandleAvailability(disabled ? '' : value)
 
   useEffect(() => {
     onCheckChange?.(check)
@@ -134,16 +138,19 @@ export function HandleField({
     <div>
       <Field label={t('auth.handleLabel')}>
         <div className="relative">
-          <AtSign
-            size={16}
-            className="absolute top-1/2 -translate-y-1/2 start-3 text-muted pointer-events-none"
-          />
+          {!disabled && (
+            <AtSign
+              size={16}
+              className="absolute top-1/2 -translate-y-1/2 start-3 text-muted pointer-events-none"
+            />
+          )}
           <TextInput
             dir="ltr"
             autoComplete="username"
-            placeholder={t('auth.handlePlaceholder')}
+            placeholder={disabled ? undefined : t('auth.handlePlaceholder')}
             value={value}
             onChange={(e) => onChange(e.target.value.toLowerCase())}
+            disabled={disabled}
             className="ps-9"
           />
           <span className="absolute top-1/2 -translate-y-1/2 end-3 pointer-events-none">
@@ -159,7 +166,7 @@ export function HandleField({
           </span>
         </div>
       </Field>
-      {line ? (
+      {disabled ? null : line ? (
         <p
           className={`text-[12.5px] mt-1 mb-2 ${
             line.tone === 'ok'
@@ -175,7 +182,7 @@ export function HandleField({
       ) : (
         <p className="text-muted text-[12.5px] mt-1 mb-2">{t('auth.handleHint')}</p>
       )}
-      {suggestions && suggestions.length > 0 && (
+      {!disabled && suggestions && suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 mb-3">
           <span className="text-muted text-[12.5px]">
             {t('auth.handleSuggestionsLabel')}
