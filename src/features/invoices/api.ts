@@ -36,6 +36,7 @@ export {
   type ArrearsSplit,
   type UnpaidByStudent,
   type StudentInvoicesSummary,
+  overpaidOf,
 } from './apiHelpers'
 export {
   fetchInvoices,

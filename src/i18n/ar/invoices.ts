@@ -72,6 +72,10 @@ export const invoices = {
   detailPaid: 'المدفوع',
   remaining: 'المتبقي',
   paidInFull: 'مسدد بالكامل',
+  overpaidBy: 'مدفوع زيادة {amount}',
+  discountOverpayConfirm:
+    'الخصم ده هيخلّي فيه زيادة مدفوعة {amount} على الفاتورة — متأكد؟',
+  discountOverpayConfirmAction: 'متأكد، طبّق الخصم',
   detailStudentFile: 'ملف الطالب',
   recordPayment: 'تسجيل دفعة',
   receiptWord: 'إيصال',

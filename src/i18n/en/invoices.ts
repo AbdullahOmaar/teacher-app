@@ -70,6 +70,10 @@ export const invoices = {
   detailPaid: "Paid",
   remaining: "Remaining",
   paidInFull: "Paid in full",
+  overpaidBy: "Overpaid by {amount}",
+  discountOverpayConfirm:
+    "This discount will leave {amount} overpaid on the invoice — are you sure?",
+  discountOverpayConfirmAction: "Yes, apply the discount",
   detailStudentFile: "Student file",
   recordPayment: "Payment recorded",
   receiptWord: "Receipt",

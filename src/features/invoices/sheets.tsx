@@ -20,6 +20,7 @@ import {
   DEFAULT_WA_TEMPLATE,
   PAYMENT_METHODS,
   buildReceiptMessage,
+  overpaidOf,
   payStateOf,
   periodLabel,
   periodYm,
@@ -496,6 +497,7 @@ export function ReceiptSheet({
 
   const lines = linesQ.data ?? []
   const state = payStateOf(invoice)
+  const overpaid = overpaidOf(invoice)
 
   return (
     <Sheet
@@ -626,7 +628,11 @@ export function ReceiptSheet({
           <div className="flex justify-between border-t border-border pt-1.5 font-extrabold">
             <span>{t('invoices.remaining')}</span>
             <span dir="ltr">
-              {state === 'paid' ? t('invoices.paidInFull') : formatMoney(invoice.balance)}
+              {overpaid > 0
+                ? t('invoices.overpaidBy', { amount: formatMoney(overpaid) })
+                : state === 'paid'
+                  ? t('invoices.paidInFull')
+                  : formatMoney(invoice.balance)}
             </span>
           </div>
         </div>
@@ -789,6 +795,11 @@ export function DiscountSheet({
   const [formError, setFormError] = useState<string | null>(null)
   const add = useAddInvoiceDiscount(teacherId)
   const amt = parseFloat(amount) || 0
+  // (MR-D135) خصم بيخلّي المدفوع أكبر من الإجمالي = زيادة مدفوعة حقيقية.
+  // مسموح (المدرس قرر يديله خصم بعد السداد) بس برسالة صريحة قبل التنفيذ،
+  // وبعدها الزيادة تظهر رقماً على الفاتورة — مش «مسدد بالكامل».
+  const overpayAfter = Math.round((invoice.paid - (invoice.total - amt)) * 100) / 100
+  const [overpayOk, setOverpayOk] = useState(false)
 
   return (
     <Sheet
@@ -803,7 +814,11 @@ export function DiscountSheet({
             form="discount-form"
             disabled={add.isPending || !(amt > 0) || !reason.trim()}
           >
-            {add.isPending ? t('invoices.discountSubmitting') : t('invoices.discountSubmit')}
+            {add.isPending
+              ? t('invoices.discountSubmitting')
+              : overpayOk
+                ? t('invoices.discountOverpayConfirmAction')
+                : t('invoices.discountSubmit')}
           </Button>
           <Button full variant="ghost" type="button" onClick={onClose} className="mt-2">
             {t('invoices.cancel')}
@@ -828,6 +843,13 @@ export function DiscountSheet({
             setFormError(t('invoices.apiErrorDiscountReason'))
             return
           }
+          if (overpayAfter > 0 && !overpayOk) {
+            setOverpayOk(true)
+            setFormError(
+              t('invoices.discountOverpayConfirm', { amount: formatMoney(overpayAfter) }),
+            )
+            return
+          }
           setFormError(null)
           add.mutate(
             { invoiceId: invoice.invoice_id, amount: amt, reason: reason.trim() },
@@ -843,7 +865,10 @@ export function DiscountSheet({
             inputMode="decimal"
             required
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => {
+              setAmount(e.target.value)
+              setOverpayOk(false)
+            }}
           />
         </Field>
         <Field label={t('invoices.discountReasonLabel')}>
