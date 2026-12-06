@@ -160,17 +160,27 @@ begin
   raise notice 'PASS: anon holds nothing on 0135 tables (2)';
 end $$;
 
--- 3) push_digest_log: INSERT مستثنى عمداً (لا سياسة INSERT — انظر 0135).
---    المنح وحده لا يكفي بلا سياسة، فالاستثناء موثق بالاختبار لا بالصمت.
+-- 3) push_digest_log: الاستثناء أُغلق في 0136 — INSERT ممنوح الآن
+--    مع سياسة push_digest_log_member_insert (مالك/عضو). كان مستثناً
+--    عمداً في 0135 (بلا سياسة INSERT)؛ هذا القسم يثبّت الحالة الجديدة.
 do $$
+declare v_n int;
 begin
-  if has_table_privilege('authenticated', 'public.push_digest_log', 'INSERT') then
-    raise exception 'FAIL: push_digest_log INSERT granted without a policy';
+  if not has_table_privilege('authenticated', 'public.push_digest_log', 'INSERT') then
+    raise exception 'FAIL: push_digest_log INSERT missing (0136)';
   end if;
   if not has_table_privilege('authenticated', 'public.push_digest_log', 'SELECT') then
     raise exception 'FAIL: push_digest_log SELECT missing';
   end if;
-  raise notice 'PASS: push_digest_log SELECT-only by design (3)';
+  select count(*) into v_n from pg_policies
+   where schemaname = 'public'
+     and tablename = 'push_digest_log'
+     and policyname = 'push_digest_log_member_insert'
+     and cmd = 'INSERT';
+  if v_n <> 1 then
+    raise exception 'FAIL: push_digest_log_member_insert policy missing (0136)';
+  end if;
+  raise notice 'PASS: push_digest_log INSERT granted with member policy (3)';
 end $$;
 
 -- 4) استدعاءات حية كمصرّح (SET LOCAL ROLE) — قيمة/رفض مصمم، لا 42501.
