@@ -307,8 +307,10 @@ function parseLessons(v: unknown): PublicProfileLesson[] {
   return out
 }
 
-/** عناصر كورس/قائمة: نفس صرامة parseLinkItems + دروسها المنشورة */
-function parseCourseItems(v: unknown): PublicProfileLinkItem[] {
+/** عناصر كورس/قائمة: نفس صرامة parseLinkItems + دروسها المنشورة —
+ *  مُصدَّرة لإعادة استخدامها في بوابة الطالب (0133): نفس الشكل
+ *  الخادمي بالظبط، فالمحلّل واحد لا نسختان. */
+export function parseCourseItems(v: unknown): PublicProfileLinkItem[] {
   if (!Array.isArray(v)) return []
   const out: PublicProfileLinkItem[] = []
   for (const item of v) {
