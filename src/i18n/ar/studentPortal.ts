@@ -77,6 +77,7 @@ export const studentPortal = {
   pageInvoicesEmpty: 'لسه مفيش فواتير صادرة باسمك.',
   pageInvoiceLine: 'الإجمالي {total} · اتدفع {paid}',
   pageInvoicePaid: 'خالصة',
+  pageInvoiceNoAmount: 'بدون مستحق',
   pageInvoiceVoided: 'ملغاة',
   pageRecentPaymentsTitle: 'آخر دفعاتي',
   pagePaymentReceiptLine: '{date} · إيصال',

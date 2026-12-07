@@ -25,6 +25,7 @@ import { daysLabel, formatMoney, formatTime12, safeExternalUrl } from '../../lib
 import { PublicPageShell } from '../../components/PublicPageShell'
 import { fmtScore, pctOf, ASSESSMENT_TYPE_LABELS } from '../grades/api'
 import { PAYMENT_METHOD_LABELS } from '../invoices/api'
+import { portalInvoiceBadge } from './invoiceBadge'
 import { periodLabel } from '../schedule/api'
 import {
   studentPortalAttMeta,
@@ -581,13 +582,17 @@ export function StudentPortalPage() {
                 <span className="font-semibold text-[15px] flex-1 min-w-0 truncate">
                   {periodLabel(inv.period_month)} — {inv.group_name}
                 </span>
-                {inv.status === 'voided' ? (
+                {portalInvoiceBadge(inv) === 'voided' ? (
                   <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-soft text-muted border-border">
                     {t('studentPortal.pageInvoiceVoided')}
                   </span>
-                ) : inv.is_paid ? (
+                ) : portalInvoiceBadge(inv) === 'paid' ? (
                   <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-ok/10 text-ok-text border-ok/30">
                     {t('studentPortal.pageInvoicePaid')}
+                  </span>
+                ) : portalInvoiceBadge(inv) === 'nothing_due' ? (
+                  <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-soft text-muted border-border">
+                    {t('studentPortal.pageInvoiceNoAmount')}
                   </span>
                 ) : (
                   <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-bad/10 text-bad-text border-bad/30">
@@ -597,7 +602,7 @@ export function StudentPortalPage() {
               </div>
               {/* الملغاة بلا سطر مال (MR-D106): أرقامها مصفّرة خادمياً
                   فعرض «إجمالي 0 · مدفوع 0» كان يقرأها خالصة */}
-              {inv.status !== 'voided' && (
+              {inv.status !== 'voided' && portalInvoiceBadge(inv) !== 'nothing_due' && (
                 <div className="text-muted text-[12px] mt-0.5">
                   {t('studentPortal.pageInvoiceLine', { total: formatMoney(inv.total), paid: formatMoney(inv.paid) })}
                 </div>
