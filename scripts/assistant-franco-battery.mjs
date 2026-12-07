@@ -52,6 +52,36 @@ const CASES = [
   // --- الحصص (sessions_overview) ---
   ['3andi hesa enaharda?', 'sessions_overview'],
   ['eh hesas enaharda?', 'sessions_overview'],
+  // --- حدّ ملخص اليوم × الحصص (بند تحسينات ٣): أزواج دنيا بين
+  // النيتين في الاتجاهين، فرانكو وعربي — سؤال موضوعه الحصص يروح
+  // sessions_overview ولو في إطار «النهارده/عندي»، وسؤال الملخص
+  // الخالص (بلا موضوع) يفضل daily_brief ---
+  // حصص — فرانكو
+  ['3andi hesas enaharda?', 'sessions_overview'],
+  ['hesasi elnaharda eh?', 'sessions_overview'],
+  ['mawa3eed elnaharda eh?', 'sessions_overview'],
+  ['gadwali elnaharda eh?', 'sessions_overview'],
+  ['3andi hesa bokra?', 'sessions_overview'],
+  // حصص — عربي
+  ['عندي حصه النهارده؟', 'sessions_overview'],
+  ['عندي حصص النهارده؟', 'sessions_overview'],
+  ['النهارده عندي حصص ايه؟', 'sessions_overview'],
+  ['ايه حصصي النهارده؟', 'sessions_overview'],
+  ['مواعيد النهارده ايه؟', 'sessions_overview'],
+  // ملخص اليوم — فرانكو
+  ['molakhas el youm', 'daily_brief'],
+  ['molakhas elnaharda', 'daily_brief'],
+  ['wareeni molakhas elnaharda', 'daily_brief'],
+  ['eh 3andi enaharda?', 'daily_brief'],
+  ['3andi eh enaharda?', 'daily_brief'],
+  ['molakhas youmi', 'daily_brief'],
+  // ملخص اليوم — عربي
+  ['ملخص اليوم', 'daily_brief'],
+  ['ملخص النهارده', 'daily_brief'],
+  ['ايه عندي النهارده؟', 'daily_brief'],
+  ['عندي ايه النهارده؟', 'daily_brief'],
+  ['يومي ماشي ازاي؟', 'daily_brief'],
+  ['برنامج اليوم', 'daily_brief'],
   // الجولة الخامسة: بكرة وملكية فرانكو («بتاعت»)
   ['hesas bokra eh?', 'sessions_overview'],
   ['3andi hesas bokra?', 'sessions_overview'],
