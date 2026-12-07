@@ -1,0 +1,6 @@
+{
+  "students":   { "table": "students",   "columns": { "id": "id", "name": "full_name", "group_id": "group_id", "phone": "phone" } },
+  "groups":     { "table": "groups",     "columns": { "id": "id", "name": "name", "capacity": "capacity", "day": "weekday", "time": "start_time" } },
+  "invoices":   { "table": "invoices",   "columns": { "student_id": "student_id", "month": "month", "amount": "amount", "paid": "paid_amount", "due": "due_date" } },
+  "attendance": { "table": "attendance", "columns": { "student_id": "student_id", "date": "session_date", "status": "status" } }
+}

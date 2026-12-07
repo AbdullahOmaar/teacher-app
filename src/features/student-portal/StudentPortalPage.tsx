@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Link2,
   NotebookPen,
+  Play,
   ReceiptText,
   Trophy,
   Users,
@@ -45,6 +46,7 @@ import {
 import { ClaimPasswordCard, PortalLoginForm, SessionAccountCard } from '../portal/accessUi'
 import { TeacherRatingCard } from '../profile/TeacherRatingCard'
 import { PortalInstallCard } from '../portal/PortalInstallCard'
+import { StudentPortalContentSection } from './StudentPortalContent'
 import { UpcomingSessionsCalendar } from './UpcomingSessionsCalendar'
 import { STUDENT_PORTAL, useStudentPortalOverview } from './hooks'
 import { t } from '../../i18n'
@@ -623,6 +625,20 @@ export function StudentPortalPage() {
           </Card>
         </>
       )}
+        </>
+      )}
+
+      {/* ٥) محتوى مدرسي — كورسات وقوائم تشغيل بروابط خارجية (0133):
+          المنشور فقط بقرار المدرس (قسم content)؛ الفارغ حالة مهذبة
+          كسائر الأقسام — والمشغّل نفسه (CourseSheet) كالصفحة العامة */}
+      {o.sections.content && (
+        <>
+          <SectionTitle icon={Play}>{t('studentPortal.pageContentTitle')}</SectionTitle>
+          {o.content.courses.length === 0 && o.content.playlists.length === 0 ? (
+            <StudentPortalEmptyNote text={t('studentPortal.pageContentEmpty')} showMascot={o.brand.show_mascot} />
+          ) : (
+            <StudentPortalContentSection content={o.content} />
+          )}
         </>
       )}
 

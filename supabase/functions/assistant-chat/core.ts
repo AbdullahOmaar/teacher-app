@@ -1355,6 +1355,21 @@ const FRANCO_WORDS: Record<string, string> = {
   ma7adesh: 'محدش', ay: 'اي', hwa: 'هو', heya: 'هي', men: 'من',
   taqs: 'طقس', eltaqs: 'الطقس',
   '7asalt': 'حصلت', '7asalna': 'حصلنا', '7asaltu': 'حصلت',
+  // الجولة الخامسة — تعميق الفرانكو: 8=غ صريحة، وصيغ أفعال/أسماء
+  // النوايا الكبرى التي كانت حروفها الصوتية (a/e/o) تُشوّهها النقحرة
+  // الحرفية («موتاءاخراين» بدل «متاخرين»)، وكلمات إحالة/سياق للمتابعات
+  '8ayeb': 'غايب', '8aybeen': 'غايبين', '8aib': 'غايب',
+  byet8ayab: 'بيتغيب', yet8ayab: 'يتغيب', bet8ayab: 'بتغيب',
+  mota2akhereen: 'متاخرين', mota2akhreen: 'متاخرين',
+  mota2akheren: 'متاخرين',
+  ma7adarsh: 'محضرش', mahadarsh: 'محضرش', ma7adrsh: 'محضرش',
+  '7adar': 'حضر',
+  dawwar: 'دور', dawar: 'دور', '3ala': 'علي', '3la': 'علي',
+  '7esas': 'حصص', '7esa': 'حصه',
+  beta3t: 'بتاعت', beta3: 'بتاع', beta3ty: 'بتاعتي',
+  ba2y: 'باقي', ba2i: 'باقي', elba2y: 'الباقي',
+  walled: 'ولد', walad: 'ولد', deef: 'ضيف',
+  asdi: 'قصدي', la2: 'لا', laa: 'لا',
 }
 
 const FRANCO_DIGRAPHS: [string, string][] = [
@@ -1364,7 +1379,7 @@ const FRANCO_DIGRAPHS: [string, string][] = [
 ]
 
 const FRANCO_DIGITS: Record<string, string> = {
-  '2': 'ء', '3': 'ع', '5': 'خ', '6': 'ط', '7': 'ح', '9': 'ص',
+  '2': 'ء', '3': 'ع', '5': 'خ', '6': 'ط', '7': 'ح', '8': 'غ', '9': 'ص',
 }
 
 const FRANCO_LETTERS: Record<string, string> = {
@@ -1429,25 +1444,59 @@ export function transliterateFrancoText(input: string): string {
  * لا فقرات نصية، ولا صياغة عجز/عدم فهم في أي رد.
  */
 export function deterministicCapabilitiesText(): string {
-  return 'اختار إجراء من الأزرار دي أو اكتب طلبه زي أمثلتها — القراءات بتظهر فوراً، وأي تعديل بيظهر لك بطاقة تأكيد قبل التنفيذ.'
+  return 'اختار إجراء من الأزرار دي أو اكتب طلبك زي أمثلتها — القراءات بتظهر فورًا، وأي تعديل بيظهر لك بطاقة تأكيد قبل التنفيذ.'
+}
+
+/**
+ * ترتيب أولوية الاقتراحات (جولة التطوير السادسة — تنظيم الاقتراحات):
+ * مصدر واحد لترتيب أي قائمة خيارات يعرضها المساعد — الأكثر احتمالاً
+ * واحتياجاً يومياً أولاً (ملخص اليوم والقراءات المالية/الحضور، ثم
+ * الواجب والحصص والتقارير، ثم البحث والتنبيهات، وأخيراً الكتابات).
+ * تستخدمه شبكة القدرات وخيارات توضيح التعادل معاً فلا يختلف ترتيب
+ * النية الواحدة بين سطحين.
+ */
+export const SUGGESTION_PRIORITY: Record<string, number> = {
+  daily_brief: 0,
+  unpaid_students: 1,
+  absence_summary: 2,
+  collection_summary: 3,
+  homework_summary: 4,
+  sessions_overview: 5,
+  group_report: 6,
+  compare_groups: 7,
+  entity_search: 8,
+  alert_status: 9,
+  add_student: 10,
+  generate_sessions: 11,
+  set_homework: 12,
+  create_alert_rule: 13,
+  create_reminder: 14,
+  help: 15,
+}
+
+/** رتبة خيار في ترتيب الأولوية — المجهول آخر النشط دائماً */
+export function suggestionRank(id: string): number {
+  return SUGGESTION_PRIORITY[id] ?? 90
 }
 
 /**
  * شبكة قدرات المساعد: كل نية حقيقية في المخطط زر نشط بصياغتها المثال
- * (من سجل نيّات التشابه نفسه فلا تنحرف عنه)، والقدرات المخططة غير
- * المبنية بعد أزرار معطّلة بشارة «قريبًا» — عرض مصمم صادق بدل أي
- * جملة «مقدرش» (قاعدة المالك: الفيتشر النايم حالة مصممة لا خطأ).
+ * (من سجل نيّات التشابه نفسه فلا تنحرف عنه) مرتّبة بترتيب الأولوية
+ * (SUGGESTION_PRIORITY) لا بترتيب إعلان السجل، والقدرات المخططة غير
+ * المبنية بعد أزرار معطّلة بشارة «قريبًا» في الآخر دائماً — عرض مصمم
+ * صادق بدل أي جملة «مقدرش» (قاعدة المالك: الفيتشر النايم حالة
+ * مصممة لا خطأ).
  */
 export function deterministicCapabilityOptions(): AssistantReplyOption[] {
   const active: AssistantReplyOption[] = INTENT_REGISTRY.filter(
     (s) => s.intent !== 'help',
   ).map((s) => ({ id: s.intent, label: s.label, message: s.example }))
-  return [
+  const all: AssistantReplyOption[] = [
     ...active,
     { id: 'set_homework', label: 'تعليم الواجب', message: 'علّم الواجب' },
     // قدرات نمطية (تُبنى من بنية الجملة لا من سجل النوايا): قاعدة
-    // تنبيه شرطية وتذكير متابعة — أزرار نشطة بصياغتيهما المثال.
-    { id: 'create_alert_rule', label: 'تنبيه غياب شرطي', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
+    // تنبيه غياب متكرر وتذكير متابعة — أزرار نشطة بصياغتيهما المثال.
+    { id: 'create_alert_rule', label: 'تنبيه غياب متكرر', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
     { id: 'create_reminder', label: 'تذكير متابعة', message: 'ذكّرني أتابع المتأخرين بكرة' },
     // قدرات مخططة غير مبنية (تعليم الواجب بصياغة حرة — وثيقة
     // DETERMINISTIC-ASSISTANT §9: تحتاج حلّ كيانات من سياق المحادثة)
@@ -1458,6 +1507,17 @@ export function deterministicCapabilityOptions(): AssistantReplyOption[] {
     // مشاركة على بطاقة كل نتيجة — جولة التطوير الثانية) فلا زر شبكة
     // لها هنا: هي سلوك على النتيجة نفسها لا رسالة تُرسل.
   ]
+  return all
+    .map((o, i) => ({ o, i }))
+    .sort((a, b) => {
+      const da = a.o.disabled ? 1 : 0
+      const db = b.o.disabled ? 1 : 0
+      if (da !== db) return da - db
+      const ra = suggestionRank(a.o.id)
+      const rb = suggestionRank(b.o.id)
+      return ra !== rb ? ra - rb : a.i - b.i
+    })
+    .map(({ o }) => o)
 }
 
 /** رد الإدخال غير المفهوم: سطر قصير يعرض الإجراء + شبكة القدرات أزراراً */
@@ -1699,6 +1759,11 @@ function resolveGroupByName(
  * بتشابه غني ≥ 0.8 مع أي كلمة مميِّزة من اسم المجموعة المسجّلة.
  * لا تسمية أصلاً أو «مجموعة» بلا اسم بعدها = ليست تسمية مخالفة.
  */
+/** إشارات إحالة عامة بعد «مجموعة» — ليست اسماً: تُتخطّى قبل حكم التسمية */
+const GENERIC_GROUP_POINTERS: ReadonlySet<string> = new Set([
+  'دي', 'ده', 'ديه', 'بتاعتي', 'بتاعتنا', 'بتاعته', 'بتاعتها',
+])
+
 function mentionsUnmatchedGroupName(
   norm: string,
   group: { id: string; name: string },
@@ -1707,6 +1772,11 @@ function mentionsUnmatchedGroupName(
   if (at < 0) return false
   const after = similarityTokens(norm.slice(at + 'مجموعه'.length)).slice(0, 3)
   if (after.length === 0) return false
+  // «المجموعه دي حصصها امتى؟» إحالة عامة للمجموعة الوحيدة لا تسمية
+  // مخالفة: من يسمّي مجموعة أخرى يقول «مجموعة السبت» مباشرة، أما
+  // اسم إشارة/ملكية في أول ما بعد «مجموعة» فالعبارة كلها إحالة
+  // عامة (الجولة الخامسة)
+  if (GENERIC_GROUP_POINTERS.has(after[0])) return false
   const nameTokens = similarityTokens(normalizeArabicText(group.name)).filter(
     (t) => t !== 'مجموعه',
   )
@@ -1828,7 +1898,7 @@ function groupClarificationText(
     return 'الاسم ده بيطابق أكتر من مجموعة — اختار واحدة من الأزرار دي:'
   }
   if (groups.length === 0) {
-    return 'مش لاقي مجموعات مسجلة للسنتر ده أقدر أشتغل عليها — راجع صفحة المجموعات الأول.'
+    return 'مفيش مجموعات مسجلة للسنتر ده لسه — سجّل مجموعة من صفحة المجموعات الأول.'
   }
   return 'محتاج اسم المجموعة في الأمر — اختار واحدة من الأزرار دي:'
 }
@@ -2055,7 +2125,7 @@ const MONTH_NAME_STRIP = Object.keys(AR_MONTH_NAMES)
  */
 function stripMonthPhrases(norm: string): string {
   let out = norm
-    .replace(/الشهر (الجاي|القادم|اللي جاي|اللي فات|الماضي|السابق|ده|الحالي)/g, ' ')
+    .replace(/الشهر (الجاي|القادم|اللي جاي|اللي فات|الماضي|السابق|ده|دا|الحالي)/g, ' ')
     .replace(/هذا الشهر/g, ' ')
     .replace(/شهر\s+\d{1,2}\b/g, ' ')
     .replace(/\b20\d{2}-\d{1,2}\b/g, ' ')
@@ -2110,6 +2180,67 @@ const GROUP_SCOPED_INTENTS: ReadonlySet<SimilarityIntent> = new Set([
   'group_report',
 ])
 
+/** كلمات إحالة المجموعة الأخرى في الرسائل العارية */
+const GROUP_REFERENCE_MARKERS: ReadonlySet<string> = new Set([
+  'التانيه', 'الثانيه', 'الاخري', 'تانيه', 'تاني', 'الاخر',
+])
+
+/**
+ * هل الرسالة إحالة مجموعة عارية؟ (الجولة الخامسة): كل كلماتها من
+ * قاموس الإحالة فقط — «طب»/واو عطف/«مجموعة»/اسم مجموعة مسجّلة/
+ * علامة «التانية» — وبها إشارة إحالة واحدة على الأقل (علامة أو اسم
+ * مجموعة). أي كلمة طلب حقيقية («تقرير»، «حصص») تُخرجها من العُري
+ * فلا تُختطف أسئلة جديدة كاملة بحجة السياق.
+ */
+function isBareGroupReference(
+  norm: string,
+  groups: { id: string; name: string }[],
+): boolean {
+  const tokens = similarityTokens(norm)
+  if (tokens.length === 0 || tokens.length > 3) return false
+  const nameTokens = new Set(
+    groups.flatMap((g) => similarityTokens(normalizeArabicText(g.name))),
+  )
+  let hasSignal = false
+  for (const t of tokens) {
+    const bare = t.startsWith('و') && t.length > 2 ? t.slice(1) : t
+    if (GROUP_REFERENCE_MARKERS.has(t) || GROUP_REFERENCE_MARKERS.has(bare)) {
+      hasSignal = true
+      continue
+    }
+    if (nameTokens.has(t) || nameTokens.has(bare)) {
+      hasSignal = true
+      continue
+    }
+    if (t === 'مجموعه' || bare === 'مجموعه' || t === 'طب' || bare === 'طب') {
+      continue
+    }
+    return false
+  }
+  return hasSignal
+}
+
+/** كلمات متابعة «البقية» بعد قراءة محدودة بحدّ عددي */
+const REMAINDER_MARKERS: ReadonlySet<string> = new Set([
+  'باقي', 'الباقي', 'باقيين', 'الباقين', 'كلهم', 'الكل',
+])
+
+/**
+ * هل الرسالة متابعة بقية صرفة؟ («والباقي؟»، «طب كلهم؟» — كلمة بقية
+ * واحدة بعد نزع «طب» وواو العطف الملتصقة).
+ */
+function isRemainderFollowUp(norm: string): boolean {
+  // «وال» قائمة بذاتها (نقحرة «wel» أو كتابة مفصولة) تُنزع كالعطف
+  // الملتصق — فلا يبقى إلا كلمة البقية وحدها
+  const tokens = similarityTokens(norm).filter(
+    (t) => t !== 'طب' && t !== 'وال' && t !== 'و',
+  )
+  if (tokens.length !== 1) return false
+  const t = tokens[0]
+  const bare = t.startsWith('و') && t.length > 2 ? t.slice(1) : t
+  return REMAINDER_MARKERS.has(t) || REMAINDER_MARKERS.has(bare)
+}
+
 /**
  * استكمال سياقي لرسالة مجتزأة: الرسالة القصيرة (≤ ٣ كلمات — شهر
  * وحده/اسم مجموعة وحده) التي لا تُصنَّف وحدها تُلحق بطلب مستخدم
@@ -2121,22 +2252,34 @@ const GROUP_SCOPED_INTENTS: ReadonlySet<SimilarityIntent> = new Set([
  */
 function augmentWithHistory(raw: string, history: ChatHistoryTurn[]): string | null {
   const norm = normalizeArabicText(raw)
+  // متابعة شهر قد تأتي بكلمة «شهر» عارية بلا أداة («wel shahr elly
+  // fat?» بعد نقحرتها: «وال شهر اللي فات») — كلمة شهر مع اتجاه
+  // (فات/جاي) تكفي علامةً كالعبارة الملتصقة (الجولة الخامسة)
   const monthFollowUp =
-    norm.includes('الشهر') || resolveMonthPhrase(norm, Date.now()) !== null
+    norm.includes('الشهر') ||
+    resolveMonthPhrase(norm, Date.now()) !== null ||
+    (similarityTokens(norm).includes('شهر') &&
+      /(فات|جاي|القادم|الماضي|السابق)/.test(norm))
   if (similarityTokens(norm).length > (monthFollowUp ? 4 : 3)) return null
   const userTurns = history.filter((t) => t.role === 'user')
   if (userTurns.length === 0) return null
   let prevUser = userTurns[userTurns.length - 1]
   if (monthFollowUp) {
     for (let i = userTurns.length - 1; i >= 0; i--) {
-      const top = topScoredIntent(normalizeArabicText(userTurns[i].text))
+      // رسائل المحادثة السابقة قد تكون فرانكو هي الأخرى — نقحرتها
+      // قبل التسجيل شرط أن يتعرف البحث على نيتها (الجولة الخامسة)
+      const top = topScoredIntent(
+        normalizeArabicText(transliterateFrancoText(userTurns[i].text)),
+      )
       if (top && MONTH_SCOPED_INTENTS.has(top)) {
         prevUser = userTurns[i]
         break
       }
     }
   }
-  const prev = stripMonthPhrases(normalizeArabicText(prevUser.text))
+  const prev = stripMonthPhrases(
+    normalizeArabicText(transliterateFrancoText(prevUser.text)),
+  )
   if (!prev) return null
   return `${raw} ${prev}`
 }
@@ -2353,7 +2496,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       ]),
     ],
     boosters: [cue('فلوس'), cue('عليه'), cue('لسه')],
-    label: 'المتأخرات والمستحقات',
+    label: 'المتأخرات',
     example: 'مين عليه متأخرات؟',
   },
   {
@@ -2385,7 +2528,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     // سؤال غياب واضح لا تخطفه قراءة الحصص لمجرد ذكر «حصص» فيه
     suppresses: ['sessions_overview'],
     label: 'الغياب',
-    example: 'مين غاب أكتر من ٣ مرات؟',
+    example: 'مين غاب أكتر من 3 مرات؟',
   },
   {
     intent: 'collection_summary',
@@ -2433,6 +2576,12 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       cue('جدول'),
       cue('مواعيد'),
       cue('جلسات'),
+      // «عندي حصه/حصص» عبارة الحصص الذاتية الكاملة («عندي حصه
+      // النهارده؟» سؤال مواعيد لا ملخص يوم) — دليلها أقوى من «حصه»
+      // العارية ومن «عندي النهارده» المتفرّقة في ملخص اليوم
+      // (الجولة الخامسة — حالة فرانكو موثقة «3andi hesa enaharda?»)
+      cue('عندي حصه', 1),
+      cue('عندي حصص', 1),
       // «حصص» وحدها إشارة أضعف (قد تكون توليداً/غياباً) — وزنها أقل
       // فتخسر أمام نية كاملة الثقة وتفوز حين لا منافس أقوى منها
       cue('حصص', 0.85),
@@ -2440,7 +2589,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     ]),
     boosters: [],
     entityBoosts: { group: 0.2, month: 0.15 },
-    label: 'حصص/مواعيد مجموعة',
+    label: 'حصص مجموعة',
     example: 'حصص مجموعة السبت الشهر ده',
   },
   {
@@ -2454,8 +2603,12 @@ export const INTENT_REGISTRY: IntentSpec[] = [
         cue('ملخص يومي', 0.95),
         // «عندي النهارده» بلا «ايه» وحدها: سؤال «ايه اخبار الطقس
         // النهارده؟» يشارك «ايه/النهارده» ولا يشارك «عندي/ملخص» —
-        // فالدليل الحاكم هو اقتران «عندي» بـ«النهارده» لا أيٌّ منهما
-        cue('عندي النهارده', 0.95),
+        // فالدليل الحاكم هو اقتران «عندي» بـ«النهارده» لا أيٌّ منهما.
+        // وزنها 0.85 لا أعلى (الجولة الخامسة): الاقتران المتفرّق حول
+        // اسم حصص («عندي حصه النهارده») دليل أضعف من العبارة الملتصقة
+        // — فحين يتوسّطهما «حصه» يفوز سؤال المواعيد بحقه، والملتصقة
+        // وحدها («ايه عندي النهارده؟») تبقى فوق عتبة التوجيه مريحة
+        cue('عندي النهارده', 0.85),
         cue('اجنده اليوم', 0.9),
         cue('برنامج اليوم', 0.85),
       ]),
@@ -2513,7 +2666,7 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       ]),
     ],
     boosters: [cue('طالب'), cue('مجموعه')],
-    label: 'بحث عن طالب/مجموعة',
+    label: 'بحث بالاسم',
     example: 'دوّر على كريم سامي',
   },
   {
@@ -2719,9 +2872,20 @@ export function richTokenSimilarity(a: string, b: string): number {
   // من «الجاي» أيضاً، فبلا الحدّين تصنع أصدقاء كاذبين يخطفون
   // صياغات سليمة («الشهر الجاي» كانت تُقرأ غياباً)
   const rootLev = 1 - levenshtein(ra, rb) / Math.max(ra.length, rb.length, 1)
+  // نسبة تحرير الجذوع بداميرو (الجولة الخامسة): حدّ مستقل لا يغذّي
+  // بوابات الجذر أعلاه (تبقى بليفنشتاين العادي حتى لا تنفتح ثغرة
+  // «طالب»/«أطلب» من باب الجذر الموحّد) — مساهمته وحده بلا رفع
+  // جذري، فلا يتجاوز تشابه الجذوع نفسه أبداً. ويُشترط أن يكون
+  // أطول الجذعين ≥ ٤ أحرف: على جذر ثلاثي عارٍ التحرير الواحد كلمة
+  // أخرى لا خطأ كتابة («ساب» من «سابت» الفرانكو ≠ «غاب»)
+  const stemRatioDamerau =
+    Math.max(sa.length, sb.length) >= 4
+      ? 1 - damerauLevenshtein(sa, sb) / Math.max(sa.length, sb.length, 1)
+      : 0
   const sim = Math.max(
     1 - levenshtein(a, b) / Math.max(a.length, b.length),
     stemRatio >= 0.7 && rootLev >= 0.75 ? rootLev : 0,
+    stemRatioDamerau,
     bigramDice(a, b),
     trigramDice(a, b),
   )
@@ -2730,6 +2894,37 @@ export function richTokenSimilarity(a: string, b: string): number {
 
 /** حدّ تشابه الكلمة الواحدة: أقل منه تُصفَّر المساهمة (ضد ضجيج الكلمات القصيرة) */
 const TOKEN_SIMILARITY_FLOOR = 0.72
+
+/**
+ * مسافة داميرو-ليفنشتاين (محاذاة السلاسل المثلى): قلب حرفين
+ * متجاورين = تحرير واحد لا اثنان — أشهر خطأ كتابة سريعة في
+ * الكلمات القصيرة («واجب» تُكتب «اوجب») كان ليفنشتاين العادي
+ * يحسبه خطأين فيُصفِّر كلمة من ٤ أحرف كاملة (الجولة الخامسة).
+ */
+function damerauLevenshtein(a: string, b: string): number {
+  if (a === b) return 0
+  if (a.length === 0) return b.length
+  if (b.length === 0) return a.length
+  const rows: number[][] = []
+  for (let i = 0; i <= a.length; i++) {
+    rows.push(Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : i)))
+  }
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let best = Math.min(
+        rows[i - 1][j] + 1,
+        rows[i][j - 1] + 1,
+        rows[i - 1][j - 1] + cost,
+      )
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        best = Math.min(best, rows[i - 2][j - 2] + 1)
+      }
+      rows[i][j] = best
+    }
+  }
+  return rows[a.length][b.length]
+}
 
 /** مسافة ليفنشتاين — السلاسل كلمات قصيرة فالمصفوفة رخيصة */
 function levenshtein(a: string, b: string): number {
@@ -3055,14 +3250,28 @@ function similarityTieText(_tied: { intent: SimilarityIntent }[]): string {
   return 'الصياغة دي قريبة من أكتر من أمر — اختار قصدك من الأزرار دي:'
 }
 
-/** أزرار توضيح التعادل: زر لكل نية متعادلة — اسمه اسمها ورسالته مثالها */
+/** أقصى خيارات في توضيح تعادل واحد — فوقها تُعرض الأقوى فقط */
+export const TIE_OPTIONS_MAX = 3
+
+/**
+ * أزرار توضيح التعادل: زر لكل نية متعادلة — اسمه اسمها ورسالته
+ * مثالها — مرتّبة بالأقوى درجةً ثم بترتيب أولوية الاقتراحات عند
+ * تساوي الدرجات، وبحدّ أقصى TIE_OPTIONS_MAX فلا تتحول التوضيحات
+ * إلى قائمة طويلة (جولة التطوير السادسة).
+ */
 function similarityTieOptions(
-  tied: { intent: SimilarityIntent }[],
+  tied: { intent: SimilarityIntent; score?: number }[],
 ): AssistantReplyOption[] {
-  return tied.map((t) => {
-    const spec = INTENT_REGISTRY.find((s) => s.intent === t.intent)
-    return { id: t.intent, label: spec?.label ?? t.intent, message: spec?.example ?? '' }
-  })
+  return [...tied]
+    .sort((a, b) => {
+      const ds = (b.score ?? 0) - (a.score ?? 0)
+      return ds !== 0 ? ds : suggestionRank(a.intent) - suggestionRank(b.intent)
+    })
+    .slice(0, TIE_OPTIONS_MAX)
+    .map((t) => {
+      const spec = INTENT_REGISTRY.find((s) => s.intent === t.intent)
+      return { id: t.intent, label: spec?.label ?? t.intent, message: spec?.example ?? '' }
+    })
 }
 
 const STRICT_COMMAND_PATTERN =
@@ -3152,7 +3361,7 @@ export class DeterministicPlanner implements AssistantPlanner {
         type: 'answer',
         text: setHomeworkGuidanceText(),
         options: [
-          { id: 'homework_summary', label: 'ملخص واجب مجموعة', message: 'واجب مجموعة' },
+          { id: 'homework_summary', label: 'واجب مجموعة', message: 'واجب مجموعة' },
         ],
       }
     }
@@ -3179,6 +3388,25 @@ export class DeterministicPlanner implements AssistantPlanner {
     const correctedEarly = await this.correctionStep(raw, input.history, loadGroupsOnce, now())
     if (correctedEarly) return correctedEarly
 
+    // ١.٧) إحالة مجموعة عارية قبل التوجيه العام (الجولة الخامسة):
+    // رسالة من كلمات إحالة فقط («طب والتانية؟»، «ومجموعة الاثنين؟»)
+    // قد تُخطف ضبابياً لنية غريبة («والتانيه» ≈ «التنبيه») قبل أن
+    // تصل خطوة الإحالة أصلاً — فحين تكون الرسالة إحالة صرفة تُجرَّب
+    // الإحالة أولاً، وفشلها يعيد التدفق لطبيعته. رسالة فيها أي
+    // كلمة طلب حقيقية («تقرير مجموعة الاثنين») ليست عارية أبداً.
+    if (similarityTokens(norm).length <= 3) {
+      const groups = await loadGroupsOnce()
+      if (isBareGroupReference(norm, groups)) {
+        const referenced = await this.referenceStep(
+          raw,
+          input.history,
+          loadGroupsOnce,
+          now(),
+        )
+        if (referenced) return referenced
+      }
+    }
+
     // ٢) محرك تصنيف النوايا الاحتمالي الموحّد (سجل INTENT_REGISTRY):
     // فائز فوق عتبة الثقة وبهامش واضح = توجيه لمعالج نيته نفسه (نفس
     // حلّ الكيانات وآلة التأكيد)؛ تعادل القمة = توضيح ببدائل مرتّبة
@@ -3193,6 +3421,12 @@ export class DeterministicPlanner implements AssistantPlanner {
     // لمقصودها بدل حلقة توضيح أو تنفيذ على المجموعة القديمة.
     const referenced = await this.referenceStep(raw, input.history, loadGroupsOnce, now())
     if (referenced) return referenced
+
+    // ٣.٥) متابعة «الباقي» (الجولة الخامسة): سؤال مجتزأ عن البقية
+    // بعد قراءة غياب بحدّ عددي — تُقرأ قبيل الاستكمال العام لأن
+    // الاستكمال كان يلصقها بالطلب المحدود نفسه فيعيد نفس الحدّ
+    const remainder = this.remainderStep(raw, input.history)
+    if (remainder) return remainder
 
     // ٤) متابعة سياقية: رسالة مجتزأة قصيرة (شهر وحده، اسم مجموعة
     // وحده) بعد طلب سابق — تُستكمل من طلب مستخدم سابق وتُصنَّف من
@@ -3223,6 +3457,31 @@ export class DeterministicPlanner implements AssistantPlanner {
    * المجموعة الجديدة. أي غموض (لا مجموعة سابقة، طلب غير مربوط
    * بمجموعة، لا هدف واضح) = null فيكمل التدفق العادي.
    */
+  /**
+   * خطوة متابعة البقية: «والباقي؟»/«كلهم؟» بعد قراءة غياب (بحدّ
+   * عددي صريح أو افتراضي) = نفس القراءة بلا حدّ فعلياً (كل من غاب
+   * ولو مرة) — البقية هي من دون الحدّ نفسه، فإعادة الطلب السابق
+   * كما هو (مسار الاستكمال) كانت تردّ بنفس القائمة المحدودة.
+   * النية السابقة تُعرَف من تسجيلها بعد نقحرة فرانكو محتملة.
+   */
+  private remainderStep(
+    raw: string,
+    history: ChatHistoryTurn[],
+  ): PlannedStep | null {
+    if (!isRemainderFollowUp(normalizeArabicText(transliterateFrancoText(raw)))) {
+      return null
+    }
+    const prevUser = [...history].reverse().find((t) => t.role === 'user')
+    if (!prevUser) return null
+    const prevNorm = normalizeArabicText(transliterateFrancoText(prevUser.text))
+    if (topScoredIntent(prevNorm) !== 'absence_summary') return null
+    return {
+      type: 'read',
+      tool: 'absence_summary',
+      args: { min_absences: 1 },
+    }
+  }
+
   private async referenceStep(
     raw: string,
     history: ChatHistoryTurn[],
@@ -3233,7 +3492,10 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (!prevUser) return null
     const groups = await loadGroupsOnce()
     if (groups.length === 0) return null
-    const prevNorm = normalizeArabicText(prevUser.text)
+    // الطلب السابق قد يكون فرانكو: نقحرته هي أساس حلّ مجموعته
+    // وإعادة كتابته (الجولة الخامسة)
+    const prevText = transliterateFrancoText(prevUser.text)
+    const prevNorm = normalizeArabicText(prevText)
     const prevRes = resolveGroupByName(prevNorm, groups)
     if (prevRes.status !== 'one') return null
     const prevIntent = topScoredIntent(prevNorm)
@@ -3252,10 +3514,10 @@ export class DeterministicPlanner implements AssistantPlanner {
       .split(normalizeArabicText(prevRes.group.name))
       .join(normalizeArabicText(target.name))
     if (rewrittenNorm === prevNorm) return null
-    const rewrittenRaw = prevUser.text.split(prevRes.group.name).join(target.name)
+    const rewrittenRaw = prevText.split(prevRes.group.name).join(target.name)
     return this.routeByIntent(
       rewrittenNorm,
-      rewrittenRaw === prevUser.text ? rewrittenNorm : rewrittenRaw,
+      rewrittenRaw === prevText ? rewrittenNorm : rewrittenRaw,
       loadGroupsOnce,
       nowMs,
     )
@@ -3272,7 +3534,9 @@ export class DeterministicPlanner implements AssistantPlanner {
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
     nowMs: number,
   ): Promise<PlannedStep | null> {
-    const remainder = correctionRemainder(normalizeArabicText(raw))
+    const remainder = correctionRemainder(
+      normalizeArabicText(transliterateFrancoText(raw)),
+    )
     if (!remainder) return null
     const direct = await this.routeByIntent(remainder, remainder, loadGroupsOnce, nowMs)
     if (direct) {
@@ -3285,7 +3549,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     // كيان (مجموعة/شهر جديد في البقايا) يجب أن يحلّ محل القديم لا
     // أن يجاوره — مجاورة اسمين كانت تنتج توضيح «يطابق أكتر من
     // مجموعة» بدل تنفيذ التصحيح نفسه
-    const prevNorm = normalizeArabicText(prevUser.text)
+    const prevNorm = normalizeArabicText(transliterateFrancoText(prevUser.text))
     let base = stripMonthPhrases(prevNorm)
     const prevGroup = resolveGroupByName(prevNorm, await loadGroupsOnce())
     if (prevGroup.status === 'one') {
@@ -3315,7 +3579,9 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (!record || !this.activeTeacherId) return
     const prevUser = [...history].reverse().find((t) => t.role === 'user')
     if (!prevUser) return
-    const from = topScoredIntent(normalizeArabicText(prevUser.text))
+    const from = topScoredIntent(
+      normalizeArabicText(transliterateFrancoText(prevUser.text)),
+    )
     const to = intentOfPlannedStep(step)
     if (!from || !to || from === to) return
     try {
@@ -3597,7 +3863,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     return {
       type: 'answer',
       text: [
-        `ملخص طلباتك في المحادثة دي (${userTurns.length} طلب):`,
+        `ملخص طلباتك في المحادثة دي (${countWordAr(userTurns.length, 'طلب', 'طلبين', 'طلبات', 'طلب')}):`,
         ...lines,
         'اطلب أي حاجة جديدة وأنا أكمّل من هنا.',
       ].join('\n'),
@@ -3681,7 +3947,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (n === null || n < 1 || n > 50) {
       return {
         type: 'answer',
-        text: 'أبلّغك لما غياب طالب يعدّي كام مرة؟ اختار الحدّ من الأزرار دي:',
+        text: 'أبلّغك لما طالب يغيب أكتر من كام مرة؟ اختار الحدّ من الأزرار دي:',
         options: [
           { id: 'alert_min_2', label: 'أكتر من مرتين', message: 'لو غاب طالب أكتر من مرتين بلّغني' },
           { id: 'alert_min_3', label: 'أكتر من 3 مرات', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
@@ -3842,7 +4108,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       } else {
         skipped.push({
           tool: t.intent,
-          reason: SKIP_REASONS[t.intent] ?? 'بيانات الخطوة ناقصة — اطلبها لوحدها وهتتسأل عن الناقص',
+          reason: SKIP_REASONS[t.intent] ?? 'بيانات الخطوة ناقصة — اطلبها لوحدها وهنسألك عن الناقص',
         })
       }
     }
@@ -3911,6 +4177,27 @@ export class DeterministicPlanner implements AssistantPlanner {
       (s) => s.score >= INTENT_ROUTE_CONFIDENCE && top.score - s.score < tieMargin,
     )
     if (tied.length > 1) {
+      // تعادل قراءة × توليد في صيغة سؤال (الجولة الخامسة): «مين
+      // محضرش الحصص؟» كانت تعادلاً زائفاً لأن «محضرش» تحمل «حضر»
+      // (فعل تجهيز التوليد) حرفياً — لكن السؤال لا يولّد حصصاً
+      // أبداً: التوليد أمر تنفيذي، فحين يتعادل مع قراءة في جملة
+      // استفهامية تُحسم القراءة. التعادل بلا استفهام يبقى توضيحاً
+      const READ_INTENTS: ReadonlySet<SimilarityIntent> = new Set([
+        'unpaid_students', 'absence_summary', 'collection_summary',
+        'homework_summary', 'sessions_overview', 'daily_brief',
+        'group_report', 'compare_groups', 'entity_search', 'alert_status',
+      ])
+      if (
+        tied.length === 2 &&
+        tied.some((t) => t.intent === 'generate_sessions') &&
+        tied.some((t) => READ_INTENTS.has(t.intent)) &&
+        looksLikeQuestion(raw, norm)
+      ) {
+        const read = tied.find((t) => READ_INTENTS.has(t.intent))
+        if (read) {
+          return this.dispatchIntent(read.intent, norm, raw, loadGroupsOnce, nowMs)
+        }
+      }
       const batch = await this.tryBatchActions(tied, norm, raw, loadGroupsOnce, nowMs)
       if (batch) return batch
       return {
@@ -4193,6 +4480,68 @@ function answerMoney(n: number): string {
   return `${n.toLocaleString('en-US')} ج`
 }
 
+/** أسماء الشهور العربية لعرض مفاتيح الشهور/التواريخ في الردود */
+const AR_MONTH_LABELS = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+]
+
+/**
+ * مفتاح شهر «2026-11» ← «نوفمبر 2026» (جولة التطوير السادسة: لا
+ * مفاتيح خام في وجه المدرّس). صيغة غير متوقعة ترجع كما هي.
+ */
+export function formatMonthKeyAr(monthKey: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(monthKey)
+  if (!m) return monthKey
+  const month = Number(m[2])
+  if (month < 1 || month > 12) return monthKey
+  return `${AR_MONTH_LABELS[month - 1]} ${m[1]}`
+}
+
+/** تاريخ ISO ‏«2026-11-25» ← «25 نوفمبر 2026» — وغير المتوقع كما هو */
+export function formatDateAr(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate)
+  if (!m) return isoDate
+  const month = Number(m[2])
+  if (month < 1 || month > 12) return isoDate
+  return `${Number(m[3])} ${AR_MONTH_LABELS[month - 1]} ${m[1]}`
+}
+
+/**
+ * عدد + اسم معدود بصياغة عربية سليمة (جولة التطوير السادسة):
+ * ٢ ← المثنى، ٣–١٠ ← جمع القلة، وغيرها (١ و١١+) ← صيغة «الكثير»
+ * (المفرد المنصوب غالباً). الأرقام غربية دائماً — أسلوب موحّد في
+ * كل مخرجات المساعد. مثال: countWordAr(2,'طالب','طالبين','طلاب',
+ * 'طالب') = «2 طالبين»، و(7,...) = «7 طلاب»، و(15,...) = «15 طالب».
+ */
+export function countWordAr(
+  n: number,
+  one: string,
+  two: string,
+  few: string,
+  many: string,
+): string {
+  if (n === 2) return `${n} ${two}`
+  if (n >= 3 && n <= 10) return `${n} ${few}`
+  if (n === 1) return `${n} ${one}`
+  return `${n} ${many}`
+}
+
+/** «N طالب» بصياغاتها — اختصار للاسم الأكثر تكراراً في الردود */
+function studentsWordAr(n: number): string {
+  return countWordAr(n, 'طالب', 'طالبين', 'طلاب', 'طالب')
+}
+
+/** «N مرة» بصياغاتها (مرتين/مرات) */
+function timesWordAr(n: number): string {
+  return countWordAr(n, 'مرة', 'مرتين', 'مرات', 'مرة')
+}
+
+/** «N دفعة» بصياغاتها (دفعتين/دفعات) */
+function paymentsWordAr(n: number): string {
+  return countWordAr(n, 'دفعة', 'دفعتين', 'دفعات', 'دفعة')
+}
+
 /** سطر «…وN كمان» عند تجاوز الأسطر حدّ النص المختصر — أو null */
 function answerRestLine(total: number): string | null {
   const rest = total - READ_ANSWER_MAX_LINES
@@ -4214,7 +4563,7 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     const rest = answerRestLine(rows.length)
     return [
       'المتأخرات الحالية',
-      `الإجمالي: ${answerMoney(answerNum(d.total_balance))} — على ${answerNum(d.count)} طالب`,
+      `الإجمالي: ${answerMoney(answerNum(d.total_balance))} — على ${studentsWordAr(answerNum(d.count))}`,
       ...lines,
       ...(rest ? [rest] : []),
     ].join('\n')
@@ -4224,28 +4573,44 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     if (rows.length === 0) return 'الغياب المتكرر\nمفيش طالب عدّى حد الغياب.'
     const lines = rows
       .slice(0, READ_ANSWER_MAX_LINES)
-      .map((r) => `• ${answerName(r)}: غاب ${answerNum(r.absences)} مرة`)
+      .map((r) => `• ${answerName(r)}: غاب ${timesWordAr(answerNum(r.absences))}`)
     const rest = answerRestLine(rows.length)
     return [
       'الغياب المتكرر',
-      `إجمالي الغياب: ${answerNum(d.total_absences)} مرة`,
+      `إجمالي الغياب: ${timesWordAr(answerNum(d.total_absences))}`,
       ...lines,
       ...(rest ? [rest] : []),
     ].join('\n')
   }
   if (tool === 'collection_summary') {
     const byMethod = answerRecord(d.by_method) ?? {}
-    const entries = Object.entries(byMethod)
+    // ترتيب منظّم (جولة التطوير السادسة): الوسائل المعروفة بقيمتها
+    // تنازلياً — الأكبر أولاً — وأي وسائل غير معروفة تُجمَّع في بند
+    // «أخرى» واحد أخير بدل أسطر مكررة بنفس الاسم.
+    const known: [string, number][] = []
+    let otherTotal = 0
+    let hasOther = false
+    for (const [method, amount] of Object.entries(byMethod)) {
+      if (READ_METHOD_LABELS[method]) known.push([method, answerNum(amount)])
+      else {
+        otherTotal += answerNum(amount)
+        hasOther = true
+      }
+    }
+    known.sort((a, b) => b[1] - a[1])
+    const entries: [string, number][] = hasOther
+      ? [...known, ['__other__', otherTotal]]
+      : known
     const lines = entries
       .slice(0, READ_ANSWER_MAX_LINES)
       .map(
         ([method, amount]) =>
-          `• ${READ_METHOD_LABELS[method] ?? 'أخرى'}: ${answerMoney(answerNum(amount))}`,
+          `• ${method === '__other__' ? 'أخرى' : READ_METHOD_LABELS[method]}: ${answerMoney(amount)}`,
       )
     const rest = answerRestLine(entries.length)
     return [
       'التحصيل في الفترة',
-      `الإجمالي: ${answerMoney(answerNum(d.total))} من ${answerNum(d.count)} دفعة`,
+      `الإجمالي: ${answerMoney(answerNum(d.total))} من ${paymentsWordAr(answerNum(d.count))}`,
       ...lines,
       ...(rest ? [rest] : []),
     ].join('\n')
@@ -4257,8 +4622,8 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     const lines = pending.slice(0, READ_ANSWER_MAX_LINES).map((r) => `• ${answerName(r)}`)
     const rest = answerRestLine(pending.length)
     return [
-      `واجب آخر حصة (${answerStr(session.session_date)})`,
-      `حضر ${answerNum(d.attended)} — سلّم ${answerNum(d.submitted)} — لسه ${answerNum(d.pending)}`,
+      `واجب آخر حصة (${formatDateAr(answerStr(session.session_date))})`,
+      `الحضور: ${answerNum(d.attended)} — سلّم الواجب: ${answerNum(d.submitted)} — لسه ما سلّم: ${answerNum(d.pending)}`,
       ...(pending.length > 0 ? ['لسه ما سلّمش:', ...lines] : []),
       ...(rest ? [rest] : []),
     ].join('\n')
@@ -4270,7 +4635,7 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       .map((r) => `• ${answerStr(r.session_date)} — ${answerStr(r.start_time).slice(0, 5)}`)
     const rest = answerRestLine(rows.length)
     return [
-      `حصص ${answerStr(d.month)}`,
+      `حصص ${formatMonthKeyAr(answerStr(d.month))}`,
       `عدد الحصص: ${answerNum(d.count)}`,
       ...lines,
       ...(rest ? [rest] : []),
@@ -4294,18 +4659,18 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
         .slice(0, 3)
         .map((s) => answerName(s))
         .join('، ')
-      return `تنبيه غياب: ${answerNum(r.triggered_count)} طالب عدّى ${answerNum(r.min_absences)} مرات${names ? ` — ${names}` : ''}`
+      return `تنبيه غياب (${timesWordAr(answerNum(r.min_absences))} فأكثر): ${studentsWordAr(answerNum(r.triggered_count))}${names ? ` — ${names}` : ''}`
     })
     const reminderLines = answerRows(d.reminders)
       .slice(0, READ_ANSWER_MAX_LINES)
       .map((r) => `تذكير: ${answerStr(r.note)}`)
     return [
-      `ملخص اليوم (${answerStr(d.date)})`,
+      `ملخص اليوم (${formatDateAr(answerStr(d.date))})`,
       rows.length > 0 ? `حصص النهاردة: ${answerNum(d.sessions_count)}` : 'مفيش حصص النهاردة.',
       ...lines,
       ...(rest ? [rest] : []),
-      `تحصيل النهاردة: ${answerMoney(answerNum(collection.total))} من ${answerNum(collection.count)} دفعة`,
-      `إجمالي المتأخرات: ${answerMoney(answerNum(unpaid.total_balance))} على ${answerNum(unpaid.count)} طالب`,
+      `تحصيل النهاردة: ${answerMoney(answerNum(collection.total))} من ${paymentsWordAr(answerNum(collection.count))}`,
+      `إجمالي المتأخرات: ${answerMoney(answerNum(unpaid.total_balance))} على ${studentsWordAr(answerNum(unpaid.count))}`,
       ...alertLines,
       ...reminderLines,
     ].join('\n')
@@ -4317,15 +4682,22 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     if (students.length === 0 && groups.length === 0) {
       return `بحث عن «${answerStr(d.query)}»\nمفيش طالب ولا مجموعة بالاسم ده.`
     }
-    const lines = [`نتائج البحث عن «${answerStr(d.query)}»`]
-    for (const s of students) lines.push(`• طالب: ${answerName(s)}`)
+    // سقف الأسطر نفسه كباقي القراءات (جولة التطوير السادسة): نتائج
+    // كتير لا تتحول لجدار نص — أول 5 أسطر + سطر البقية.
+    const detail: string[] = []
+    for (const s of students) detail.push(`• طالب: ${answerName(s)}`)
     for (const g of groups) {
       const sess = sessions.find((x) => answerStr(x.group_id) === answerStr(g.id))
-      lines.push(
-        `• مجموعة: ${answerStr(g.name)}${sess ? ` — أقرب حصة ${answerStr(sess.session_date)} ${answerStr(sess.start_time).slice(0, 5)}` : ''}`,
+      detail.push(
+        `• مجموعة: ${answerStr(g.name)}${sess ? ` — أقرب حصة ${formatDateAr(answerStr(sess.session_date))} ${answerStr(sess.start_time).slice(0, 5)}` : ''}`,
       )
     }
-    return lines.join('\n')
+    const rest = answerRestLine(detail.length)
+    return [
+      `نتائج البحث عن «${answerStr(d.query)}»`,
+      ...detail.slice(0, READ_ANSWER_MAX_LINES),
+      ...(rest ? [rest] : []),
+    ].join('\n')
   }
   if (tool === 'alert_status') {
     if (d.storage_available === false) {
@@ -4341,8 +4713,8 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
         .map((s) => `${answerName(s)} (${answerNum(s.absences)})`)
         .join('، ')
       return answerNum(r.triggered_count) > 0
-        ? `• غياب أكتر من ${answerNum(r.min_absences)} مرات: ${answerNum(r.triggered_count)} طالب دلوقتي — ${names}`
-        : `• غياب أكتر من ${answerNum(r.min_absences)} مرات: مفيش حد عدّاه دلوقتي`
+        ? `• غياب أكتر من ${timesWordAr(answerNum(r.min_absences))}: ${studentsWordAr(answerNum(r.triggered_count))} دلوقتي — ${names}`
+        : `• غياب أكتر من ${timesWordAr(answerNum(r.min_absences))}: مفيش حد عدّاه دلوقتي`
     })
     return ['التنبيهات المحفوظة', ...lines].join('\n')
   }
@@ -4356,13 +4728,13 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       .map((r) => `• ${answerName(r)}: ${answerMoney(answerNum(r.balance))}`)
     const rest = answerRestLine(rows.length)
     return [
-      `تقرير ${answerStr(d.group_name)} — ${answerStr(d.month)}`,
-      `الحصص: ${answerNum(d.sessions_count)} حصة في الشهر`,
+      `تقرير ${answerStr(d.group_name)} — ${formatMonthKeyAr(answerStr(d.month))}`,
+      `الحصص: ${countWordAr(answerNum(d.sessions_count), 'حصة', 'حصتين', 'حصص', 'حصة')} في الشهر`,
       hwSession
-        ? `واجب آخر حصة (${answerStr(hwSession.session_date)}): حضر ${answerNum(homework.attended)} — سلّم ${answerNum(homework.submitted)} — لسه ${answerNum(homework.pending)}`
+        ? `واجب آخر حصة (${formatDateAr(answerStr(hwSession.session_date))}): الحضور: ${answerNum(homework.attended)} — سلّم الواجب: ${answerNum(homework.submitted)} — لسه ما سلّم: ${answerNum(homework.pending)}`
         : 'الواجب: لسه مفيش حصص للمجموعة دي.',
       rows.length > 0
-        ? `متأخرات المجموعة: ${answerMoney(answerNum(unpaid.total_balance))} على ${answerNum(unpaid.count)} طالب`
+        ? `متأخرات المجموعة: ${answerMoney(answerNum(unpaid.total_balance))} على ${studentsWordAr(answerNum(unpaid.count))}`
         : 'متأخرات المجموعة: مفيش متأخرات.',
       ...lines,
       ...(rest ? [rest] : []),
@@ -4388,7 +4760,7 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
         ? `الأعلى في تسليم الواجب: ${ra > rb ? answerStr(a.name) : answerStr(b.name)}`
         : null
     return [
-      `مقارنة المجموعتين — ${answerStr(d.month)}`,
+      `مقارنة المجموعتين — ${formatMonthKeyAr(answerStr(d.month))}`,
       line(a),
       line(b),
       ...(verdict ? [verdict] : []),
@@ -4468,7 +4840,12 @@ export function followUpOptionsFor(tool: string, data?: unknown): AssistantReply
     const spec = INTENT_REGISTRY.find((s) => s.intent === intent)
     if (spec) out.push({ id: intent, label: spec.label, message: spec.example })
   }
-  return out.slice(0, 5)
+  // بلا تكرار (جولة التطوير السادسة): خيار واعٍ بالبيانات وخيار نية
+  // بنفس المعرّف لا يظهران مرتين — الأول (الأكثر صلة) يكسب مكانه.
+  const seen = new Set<string>()
+  return out
+    .filter((o) => (seen.has(o.id) ? false : (seen.add(o.id), true)))
+    .slice(0, 5)
 }
 
 // ----------------------------------------------------------------------------

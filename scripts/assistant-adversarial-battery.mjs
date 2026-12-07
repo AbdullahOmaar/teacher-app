@@ -185,6 +185,11 @@ const SEEDS = [
   ['ولد حصص مجموعة السبت الشهر الجاي', 'generate_sessions'],
   ['تقرير مجموعة السبت', 'group_report'],
   ['مين اتاخر في الدفع؟', 'unpaid_students'],
+  // الجولة الخامسة: بذور الواجب/التنبيهات/المتأخرات بشهر صريح —
+  // تغطية موجات التشويش لنيّات لم تكن بذوراً من قبل
+  ['مين سلم الواجب؟', 'homework_summary'],
+  ['ايه اخبار التنبيهات؟', 'alert_status'],
+  ['مين اللي مدفعش الشهر ده؟', 'unpaid_students'],
 ]
 
 const HAND_WAVE1 = [
@@ -238,6 +243,59 @@ const HAND_TWO_GROUPS = [
   ['حصص كل المجموعات إلا مجموعة السبت', { readGroup: ['sessions_overview', 'g-mon'] }, 'كيان'],
   ['واجب كل المجموعات إلا مجموعة الاثنين', 'homework_summary', 'كيان'],
   ['تقرير كل المجموعات ما عدا مجموعة السبت', { readGroup: ['group_report', 'g-mon'] }, 'كيان'],
+]
+
+// الموجة ٣ (الجولة الخامسة): لهجة صعيدية + كلمات ملتصقة + أخطاء
+// إملائية شائعة + خلط فرانكو-عربي في الجملة + فخاخ نفي/تاريخ جديدة
+const HAND_WAVE3 = [
+  // صعيدي: دلوك/العيال/صيغ المحافظات للنيّات الكبرى
+  ['مين لسه ما دفعش لحد دلوك؟', 'unpaid_students', 'صعيدي'],
+  ['عاوز أعرف مين بيغيب كتير من العيال', 'absence_summary', 'صعيدي'],
+  ['جمعنا كام الشهر ده يا مستر؟', 'collection_summary', 'صعيدي'],
+  ['مين عليه فلوس من العيال لحد دلوك؟', 'unpaid_students', 'صعيدي'],
+  ['العيال سلمت الواجب ولا لسه؟', 'homework_summary', 'صعيدي'],
+  ['ايه أخبار الغياب عندنا؟', 'absence_summary', 'صعيدي'],
+  ['الفلوس اللي لسه بره عند العيال كام؟', 'unpaid_students', 'صعيدي'],
+  ['مين اتأخر في دفع المصاريف؟', 'unpaid_students', 'صعيدي'],
+  // كلمات ملتصقة: التصاق فعل الطلب أو «مين» بما بعده
+  ['عايزاعرف مين عليه متأخرات', 'unpaid_students', 'لصق'],
+  ['حصلتكام الشهر ده؟', 'collection_summary', 'لصق'],
+  ['ورينيالمتاخرين', 'unpaid_students', 'لصق'],
+  ['عايزاشوف الغايبين', 'absence_summary', 'لصق'],
+  ['ميناللي مدفعش؟', 'unpaid_students', 'لصق'],
+  ['هاتليالغايبين', 'absence_summary', 'لصق'],
+  // أخطاء إملائية: همزات/ة-ه/ي-ى/تكرار حرف/كلمة ملتصقة
+  ['مين غاب كتيررر؟', 'absence_summary', 'إملاء'],
+  ['المتأخرين فى الدفع مين؟', 'unpaid_students', 'إملاء'],
+  ['حصّلت كام الشهرده؟', 'collection_summary', 'إملاء'],
+  ['أخبار الغايبين إيه؟', 'absence_summary', 'إملاء'],
+  ['مين علية فلوس؟', 'unpaid_students', 'إملاء'],
+  ['الواجب بتاع مجموعة السبت اتسلم ولا لسه؟', 'homework_summary', 'إملاء'],
+  // خلط فرانكو + عربي في الجملة الواحدة
+  ['meen غاب kteer?', 'absence_summary', 'خلط'],
+  ['hasalt كام elshahr da?', 'collection_summary', 'خلط'],
+  ['مين ma dafa3sh?', 'unpaid_students', 'خلط'],
+  ['وريني el mota2akhereen', 'unpaid_students', 'خلط'],
+  // فخاخ: نفي يخمّد نية ويحرّر أخرى/عدد بالحروف/غياب بتاريخ نسبي
+  ['مش عايز أعرف حصص النهارده، عايز ملخص اليوم', 'daily_brief', 'نفي'],
+  ['حصلت كام من تلات ايام؟', { range: ['2026-11-22', '2026-11-25'] }, 'تاريخ'],
+  ['مين غاب النهارده؟', 'absence_summary', 'تاريخ'],
+  ['عايز أعرف مين مبيجيش بقاله فترة طويلة', 'absence_summary', 'عامية'],
+]
+
+// حالات سياقية (الجولة الخامسة): متابعات مجتزأة تُحَلّ من المحادثة
+// — [طلب سابق، الرسالة، التوقع، المجموعات؟] (الافتراضي: مجموعة واحدة)
+const HAND_HISTORY = [
+  ['حصص مجموعة السبت الشهر ده', 'والشهر اللي فات؟', 'sessions_overview', 'سياق'],
+  ['تقرير مجموعة السبت الشهر ده', 'والشهر اللي فات؟', 'group_report', 'سياق'],
+  ['مين غاب أكتر من 3 مرات؟', 'والباقي؟', 'absence_summary:1', 'سياق'],
+  ['مين غاب أكتر من خمس مرات؟', 'كلهم؟', 'absence_summary:1', 'سياق'],
+  ['واجب مجموعة السبت', 'طب والتانية؟', 'homework_summary', 'سياق', 'two'],
+  ['حصّلت كام الشهر ده؟', 'والاسبوع اللي فات؟', { range: ['2026-11-14', '2026-11-20'] }, 'سياق'],
+  ['hasalt kam elshahr da?', 'wel shahr elly fat?', 'collection_summary', 'سياق'],
+  ['مين غاب كتير؟', 'والباقي؟', 'absence_summary:1', 'سياق'],
+  ['ولد حصص مجموعة السبت', 'الشهر الجاي', 'generate_sessions', 'سياق'],
+  ['الواجب', 'مجموعة الاثنين', 'homework_summary', 'سياق', 'two'],
 ]
 
 // ---------------------------------------------------------------------------
@@ -302,6 +360,41 @@ const twoGroupCases = HAND_TWO_GROUPS.map(([msg, expect, family]) => ({
 const r3 = await runCases(twoGroupCases, twoGroups)
 console.log(`\nحالات الاستثناء الثنائية: ${r3.pass}/${r3.total} = ${((r3.pass / r3.total) * 100).toFixed(1)}%`)
 for (const m of r3.misses) console.log(m)
+
+const wave3Cases = HAND_WAVE3.map(([msg, expect, family]) => ({
+  msg,
+  expect,
+  mut: 'موجة٣',
+  family,
+}))
+const r4 = await runCases(wave3Cases, oneGroup)
+console.log(`\nالموجة ٣ (صعيدي/لصق/إملاء/خلط — الجولة الخامسة): ${r4.pass}/${r4.total} = ${((r4.pass / r4.total) * 100).toFixed(1)}%`)
+for (const m of r4.misses) console.log(m)
+
+// الحالات السياقية: تُشغَّل بسجل محادثة (طلب سابق + رد مساعد)
+async function runHistoryCases() {
+  let pass = 0
+  const misses = []
+  for (const [prevUser, msg, expect, family, scope] of HAND_HISTORY) {
+    const groups = scope === 'two' ? twoGroups : oneGroup
+    const det = new DeterministicPlanner({ loadGroups: async () => groups, now: () => NOW })
+    const history = [
+      { role: 'user', text: prevUser },
+      { role: 'assistant', text: 'نتيجة الطلب السابق' },
+    ]
+    const step = await det.plan({ message: msg, teacherId: TEACHER, history })
+    if (judge(step, expect)) pass++
+    else {
+      misses.push(
+        `  ✗ [${family}/سياق] «${msg}» بعد «${prevUser}» → توقّع ${JSON.stringify(expect)}، فعلي ${JSON.stringify(step).slice(0, 130)}`,
+      )
+    }
+  }
+  return { pass, total: HAND_HISTORY.length, misses }
+}
+const r5 = await runHistoryCases()
+console.log(`\nحالات السياق (متابعات مجتزأة — الجولة الخامسة): ${r5.pass}/${r5.total} = ${((r5.pass / r5.total) * 100).toFixed(1)}%`)
+for (const m of r5.misses) console.log(m)
 
 // ---------------------------------------------------------------------------
 // قسم التعلّم من التصحيحات — قياس فعلي عبر الجلسات
@@ -408,8 +501,8 @@ for (const [name, ok, detail] of learnResults) {
 }
 console.log(`  النتيجة: ${learnPass}/${learnResults.length}`)
 
-const totalPass = r1.pass + r2.pass + r3.pass
-const totalAll = r1.total + r2.total + r3.total
+const totalPass = r1.pass + r2.pass + r3.pass + r4.pass + r5.pass
+const totalAll = r1.total + r2.total + r3.total + r4.total + r5.total
 console.log(
   `\nإجمالي الخصومية: ${totalPass}/${totalAll} = ${((totalPass / totalAll) * 100).toFixed(1)}% · تعلّم: ${learnPass}/${learnResults.length}`,
 )
