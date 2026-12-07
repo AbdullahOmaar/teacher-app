@@ -275,7 +275,11 @@ const tests = [
       await ensureSession(page);
       await page.goto(BASE + '/attendance', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
       // قد لا توجد حصص اليوم: تقدّم يوماً بيوم (حتى ٧ أيام) عبر مدخل التاريخ
+      // الحالة الصحيحة الوحيدة للفحص: جلسة مجموعتها فيها طلاب فعلًا.
+      // أي جلسة بصفر طلاب نمرّ عليها لازم تتحقق: كارت الجلسة + عدّاد 0/0 + حالة فراغ مفهومة.
+      const EMPTY_GROUP_TEXT = 'لا يوجد طلاب نشطون مسجلون';
       let found = false;
+      let emptyGroupsVerified = 0;
       for (let offset = 0; offset <= 7 && !found; offset++) {
         if (offset > 0) {
           const d = new Date();
@@ -292,28 +296,44 @@ const tests = [
         }
         try {
           await page.waitForFunction(
-            () =>
-              [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'حاضر') ||
-              (document.body && document.body.innerText.includes('لا توجد حصص في اليوم ده')),
+            (emptyText) => {
+              const chips = document.querySelectorAll('.chip-row-fade button').length;
+              const body = document.body ? document.body.innerText : '';
+              return chips > 0 || body.includes('لا توجد حصص في اليوم ده') || body.includes(emptyText);
+            },
             { timeout: ATTENDANCE_WAIT_TIMEOUT },
+            EMPTY_GROUP_TEXT,
           );
         } catch {
           /* جرّب اليوم التالي */
         }
-        const state = await page.evaluate(() => ({
-          roster: [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === 'حاضر').length,
-          empty: document.body.innerText.includes('لا توجد حصص في اليوم ده'),
-        }));
-        if (state.roster > 0) found = true;
-        else assert(state.empty, 'صفحة الحضور بلا قائمة وبلا حالة فراغ مفهومة');
+        const chipCount = await page.evaluate(() => document.querySelectorAll('.chip-row-fade button').length);
+        for (let c = 0; c < chipCount && !found; c++) {
+          await page.evaluate((i) => {
+            const b = document.querySelectorAll('.chip-row-fade button')[i];
+            if (b) b.click();
+          }, c);
+          await sleep(1800);
+          const st = await page.evaluate((emptyText) => ({
+            roster: [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === 'حاضر').length,
+            progress: /\d+\s*\/\s*\d+/.test(document.body.innerText),
+            emptyGroup: document.body.innerText.includes(emptyText),
+          }), EMPTY_GROUP_TEXT);
+          if (st.roster > 0) {
+            found = true;
+            break;
+          }
+          if (st.emptyGroup) {
+            assert(st.progress, 'جلسة بصفر طلاب بلا عدّاد تقدّم (0/0) — الحالة غير مفهومة');
+            emptyGroupsVerified++;
+          }
+        }
       }
-      assert(found, 'لا جلسة حضور بأي قائمة خلال ٧ أيام من اليوم');
-      // اختيار صريح عند تعدد جلسات اليوم: انقر آخر رقاقة جلسة
-      const chips = await page.$$('.chip-row-fade button');
-      if (chips.length > 1) {
-        await chips[chips.length - 1].click();
-        await sleep(2500);
+      assert(found, 'الداتا ناقصة — مفيش جلسة بمجموعة فيها طلاب في ٧ أيام');
+      if (emptyGroupsVerified > 0) {
+        console.log(`  ↳ اتحققت ${emptyGroupsVerified} جلسة بصفر طلاب: كارت الجلسة + عدّاد 0/0 + حالة فراغ مفهومة`);
       }
+      // الفحص الحقيقي على الجلسة اللي فيها طلاب
       const check = await page.evaluate(() => ({
         roster: [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === 'حاضر').length,
         progress: /\d+\s*\/\s*\d+/.test(document.body.innerText),
