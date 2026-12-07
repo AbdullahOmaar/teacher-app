@@ -78,6 +78,8 @@ export const studentPortal = {
   pageInvoiceLine: 'الإجمالي {total} · اتدفع {paid}',
   pageInvoicePaid: 'خالصة',
   pageInvoiceNoAmount: 'بدون مستحق',
+  pageGroupArchived: 'مؤرشف',
+  pageNoActiveGroup: 'الطالب ده مش على مجموعة نشطة',
   pageInvoiceVoided: 'ملغاة',
   pageRecentPaymentsTitle: 'آخر دفعاتي',
   pagePaymentReceiptLine: '{date} · إيصال',

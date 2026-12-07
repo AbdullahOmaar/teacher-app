@@ -306,6 +306,12 @@ export function StudentPortalPage() {
         <div className="text-muted text-[13.5px] mt-0.5">
           {t('studentPortal.pageCodeLabel')} <span dir="ltr">{o.student.code}</span>
           {o.student.grade ? ` · ${o.student.grade}` : ''}
+          {/* D143: طالب مش على أي مجموعة نشطة — سطر واضح بدل ما البوابة تسكت */}
+          {o.student.active_group_count === 0 && (
+            <div className="text-[13px] font-semibold text-bad-text mt-1">
+              {t('studentPortal.pageNoActiveGroup')}
+            </div>
+          )}
         </div>
         {(o.sections.homework || o.sections.money) && (
           <div
@@ -377,7 +383,15 @@ export function StudentPortalPage() {
           <SectionTitle icon={Users}>{t('studentPortal.pageGroupsTitle')}</SectionTitle>
           {o.groups.map((g) => (
             <Card key={g.name}>
-              <div className="font-bold text-[15px]">{g.name}</div>
+              <div className="font-bold text-[15px] flex items-center gap-2">
+                <span className="min-w-0 truncate">{g.name}</span>
+                {/* D143: المؤرشفة تتعلّم بوضوح ومواعيدها مش معروضة */}
+                {g.archived && (
+                  <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-soft text-muted border-border">
+                    {t('studentPortal.pageGroupArchived')}
+                  </span>
+                )}
+              </div>
               {/* البيانات الوصفية سطراً سطراً (قاعدة كروت البوابة —
                   ملاحظة المالك 2026-11-28): كل موعد في سطر بيومه وميعاده،
                   والقاعة في سطر آخر موعد — مواعيد المجموعة الكاملة (3A-926) */}
