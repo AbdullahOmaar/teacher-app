@@ -1,5 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { t } from '../../i18n'
@@ -100,8 +100,23 @@ export function SchedulePage() {
   }, [today, range])
 
   const genQ = useGeneration(teacherId, groupsQ.data, neededMonths)
-  const sessionsQ = useScheduleSessions(teacherId, range.from, range.to, genQ.isSuccess)
+  // D132 (أداء): قراءة الحصص تبدأ **بالتوازي** مع التوليد بدل انتظاره.
+  // كان التسلسل مجموعات ← RPC التوليد ← قراءة الحصص، فكل زمن يُضاف للذي
+  // قبله (‏٤ جولات شبكة متتالية). الآن القراءة تنطلق مع الـRPC مباشرة،
+  // وبعد نجاح التوليد نعيد القراءة مرة واحدة فقط لالتقاط حصص الشهور
+  // المولودة للتو — فتصبح الكلفة max(توليد، قراءة) بدل مجموعهما، وبقاء
+  // الشاشة على التحميل حتى ينتهي التوليد يمنع ظهور قائمة ناقصة.
+  const sessionsQ = useScheduleSessions(teacherId, range.from, range.to, Boolean(teacherId))
   const sessions = useMemo(() => sessionsQ.data ?? [], [sessionsQ.data])
+  const genDoneAt = genQ.dataUpdatedAt
+  const lastResyncGenAt = useRef(0)
+  useEffect(() => {
+    if (!genQ.isSuccess || genDoneAt === 0) return
+    if (lastResyncGenAt.current === genDoneAt) return
+    lastResyncGenAt.current = genDoneAt
+    void sessionsQ.refetch()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [genDoneAt, genQ.isSuccess])
 
   const holidayByDate = useMemo(() => {
     const map = new Map<string, { id: string; name: string | null }>()

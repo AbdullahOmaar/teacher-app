@@ -953,6 +953,8 @@ export async function checkHandleAvailability(
 /** ترجمة أسباب رفض الادعاء الخادمية لرسائل عربية محددة — لا نص خام */
 export function translateHandleError(error: { message?: string }): string {
   const msg = error.message ?? ''
+  // 0091: الحساب الجديد غير مفعّل — رسالة التفعيل نفسها بدل «خطأ غير متوقع»
+  if (msg.includes('account_not_activated')) return t('common.accountNotActivated')
   if (msg.includes('handle_taken')) return t('auth.handleTaken')
   if (msg.includes('handle_reserved')) return t('auth.handleReserved')
   if (msg.includes('handle_invalid')) return t('auth.handleInvalid')

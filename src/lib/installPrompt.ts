@@ -69,9 +69,15 @@ export function useInstallPrompt(): InstallState {
       const ev = deferred
       deferred = null
       emit()
-      await ev.prompt()
-      const choice = await ev.userChoice
-      return choice.outcome
+      try {
+        await ev.prompt()
+        const choice = await ev.userChoice
+        return choice.outcome
+      } catch {
+        // المتصفح رفض العرض (مثلاً بعد تجاهل سابق أو تغيّر حالة التثبيت)
+        // — نرجّع «غير متاح» بدل ما الزر يفضل صامت من غير أي رد
+        return 'unavailable'
+      }
     },
   }
 }
