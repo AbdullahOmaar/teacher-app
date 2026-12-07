@@ -771,7 +771,7 @@ export function LoginPage() {
             </>
           )}
 
-          {!pendingConfirmEmail && (
+          {!pendingConfirmEmail && import.meta.env.VITE_HIDE_DEMO_LOGIN !== '1' && (
             <>
               <div className="flex items-center gap-3 mt-5 mb-3" aria-hidden="true">
                 <span className="flex-1 h-px bg-border" />
