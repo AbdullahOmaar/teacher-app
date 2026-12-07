@@ -2166,13 +2166,88 @@ function groupClarificationStep(
   groups: { id: string; name: string }[],
   res: GroupResolution,
   messageFor: (groupName: string) => string,
+  textOverride?: string,
 ): PlannedStep {
   const options = groupClarificationOptions(groups, res, messageFor)
   return {
     type: 'answer',
-    text: groupClarificationText(groups, res),
+    text: textOverride ?? groupClarificationText(groups, res),
     ...(options.length > 0 ? { options } : {}),
   }
+}
+
+/**
+ * (D140) حلّ مجموعة حرفي لمسار إضافة الطالب: أي اسم مجموعة صريح لازم
+ * يطابق حرفياً وإلا «مفيش» — ممنوع أي مطابقة ضبابية أو استرداد مشوّه
+ * أو افتراضي «أول مجموعة»، لأن اختيار مجموعة لم يسمّها المدرّس = كتابة
+ * بيانات في المكان الغلط (قرار سند 2026-12-07). المطابقة على النص
+ * الأصلي (اللاتيني يفضل لاتيني: TEST-QA-G3).
+ */
+function resolveGroupStrict(
+  text: string,
+  groups: { id: string; name: string }[],
+):
+  | { status: 'one'; group: { id: string; name: string }; recoveredFrom?: string }
+  | { status: 'many'; matches: { id: string; name: string }[] }
+  | { status: 'none'; named: boolean } {
+  const norm = normalizeArabicText(text)
+  const matches = groups.filter((g) => {
+    const name = normalizeArabicText(g.name)
+    return name.length > 0 && norm.includes(name)
+  })
+  if (matches.length === 1) return { status: 'one', group: matches[0] }
+  if (matches.length > 1) return { status: 'many', matches }
+  // (D140) «مجموعة» نفسها قد تُكتب بغلطة («مجوعة») — الحضور يُقاس
+  // بالتشابه لا بالحرف
+  const named =
+    norm.includes('مجموع') ||
+    similarityTokens(norm).some((t) => richTokenSimilarity(t, 'مجموعه') >= 0.8)
+  // (D140 — قرار سند 2026-12-07): استرداد الغلطة الإملائية **العربية فقط**،
+  // وبمرشّح عربي واحد قريب جداً ووحيد. الأسماء اللاتينية حرفية بلا أي
+  // استرداد (TEST-QA-G99 مش قريبة من TEST-QA-G3 بأي حال). أي استرداد
+  // بيترجع مع recoveredFrom فيتعرض صريح كاستبدال في البروبوزال — استبدال
+  // صامت ممنوع.
+  if (named) {
+    const arabicOnly = groups.filter((g) => !/[A-Za-z]/.test(g.name))
+    if (arabicOnly.length > 0) {
+      const tokens = similarityTokens(norm)
+      const scored = arabicOnly
+        .map((g) => {
+          const nameTokens = similarityTokens(normalizeArabicText(g.name)).filter(
+            (t) => t !== 'مجموعه' && t.length >= 3,
+          )
+          let best = 0
+          for (const nt of nameTokens) {
+            for (const t of tokens) best = Math.max(best, richTokenSimilarity(t, nt))
+          }
+          return { group: g, score: best }
+        })
+        .sort((a, b) => b.score - a.score)
+      const top = scored[0]
+      const second = scored[1]
+      // مرشّح واحد قريب جداً ووحيد — أي منافس قريب = رفض وسؤال
+      if (top && top.score >= 0.85 && (!second || second.score < 0.75)) {
+        return {
+          status: 'one',
+          group: top.group,
+          recoveredFrom: groupNameSegment(norm),
+        }
+      }
+    }
+  }
+  return { status: 'none', named }
+}
+
+/** ما كتبه المدرّس بعد «مجموعة» (حتى ٣ كلمات) — لعرض الاستبدال صريحاً */
+function groupNameSegment(norm: string): string {
+  const words = norm.split(' ').filter(Boolean)
+  const idx = words.findIndex((w) => richTokenSimilarity(w, 'مجموعه') >= 0.8)
+  if (idx < 0) return ''
+  return words
+    .slice(idx + 1)
+    .filter((w) => !['اسمها', 'اسمه', 'ال'].includes(w))
+    .slice(0, 3)
+    .join(' ')
 }
 
 const EGYPTIAN_PHONE_PATTERN = /01[0125][0-9٠-٩]{8}/
@@ -2211,8 +2286,15 @@ export function extractAddedStudentName(raw: string): string {
         break
       }
     }
-    if (anchorEnd < 0) return ''
-    rest = raw.slice(anchorEnd)
+    if (anchorEnd < 0) {
+      // (D140) صيغة قصيرة بلا كلمة «طالب»: «TEST-QA-A4 موبايل 0109…
+      // في TEST-QA-G3» — الاسم هو ما قبل أول محدّد (موبايل/مجموعة)،
+      // بعد نزع أفعال الأمر. بلا هذا كانت الصيغة تردّ «اكتب اسم
+      // الطالب» رغم إن الاسم مكتوب صريح.
+      rest = raw
+    } else {
+      rest = raw.slice(anchorEnd)
+    }
   }
   // محدّدات المجموعة تُبحث في نسخة مطويّة الحروف (ة→ه، ى→ي، همزات→ا)
   // بنفس أطوال النص حرفاً بحرف — فإملاء «مجموعه» بالهاء (شائع جداً)
@@ -2233,7 +2315,25 @@ export function extractAddedStudentName(raw: string): string {
     return ''
   }
   let cut = -1
-  for (const marker of [' في مجموعه', ' لمجموعه', ' بمجموعه', ' مجموعه']) {
+  // (D140) حدود الموبايل: «وموبايله/موبايله/موبايل/ورقمه/رقمه/تليفونه»
+  // كانت بتلزق في الاسم («TEST-QA-A1 وموبايله»). القطع عند أبكرها قبل
+  // فحص محدّدات المجموعة.
+  for (const marker of [
+    ' وموبايله',
+    ' موبايله',
+    ' وموبايل',
+    ' موبايل',
+    ' ورقمه',
+    ' رقمه',
+    ' وتليفونه',
+    ' تليفونه',
+  ]) {
+    const at = folded.indexOf(marker)
+    if (at > 0 && (cut < 0 || at < cut)) cut = at
+  }
+  // (D140) «في <اسم المجموعة>» بلا كلمة «مجموعة» (صيغة أزرار الاختيار)
+  // كانت بتتسرّب في الاسم: «TEST-QA-A6 في TEST-QA-G3».
+  for (const marker of [' في ', ' لمجموعه', ' بمجموعه', ' مجموعه']) {
     const at = folded.indexOf(marker)
     if (at > 0 && (cut < 0 || at < cut)) cut = at
   }
@@ -2271,6 +2371,15 @@ export function extractAddedStudentName(raw: string): string {
   while (
     parts.length > 1 &&
     ['جديد', 'جديده', 'اسمه', 'اسمها', 'باسم'].includes(normalizeArabicText(parts[0]))
+  ) {
+    parts.shift()
+  }
+  // (D140) أفعال الأمر في صيغة بلا «طالب» ليست اسماً
+  while (
+    parts.length > 1 &&
+    ['ضيف', 'اضف', 'زود', 'سجل', 'حط', 'انشا', 'دخل', 'اضافه', 'جديد'].includes(
+      normalizeArabicText(parts[0]),
+    )
   ) {
     parts.shift()
   }
@@ -3735,7 +3844,14 @@ export class DeterministicPlanner implements AssistantPlanner {
     // حلّ الكيانات وآلة التأكيد)؛ تعادل القمة = توضيح ببدائل مرتّبة
     // بالثقة (أو إجراء مجمّع إن تعادلت إجراءات فقط)؛ دون العتبة =
     // لا توجيه.
-    const routed = await this.routeByIntent(norm, sourceText, loadGroupsOnce, now())
+    // (D140) صيغة قصيرة بلا فعل أمر: «TEST-QA-A4 موبايل 0109… في
+    // TEST-QA-G3». التصنيف الضبابي كان يرميها لقائمة القدرات رغم إن
+    // الاسم والموبايل والمجموعة مكتوبين صريح. الشرط ضيّق بالقصد:
+    // رقم موبايل + كلمة «موبايل» + اسم مجموعة يطابق حرفياً.
+    const bareAdd = await this.bareAddStudentStep(raw, loadGroupsOnce)
+    if (bareAdd) return bareAdd
+
+    const routed = await this.routeByIntent(norm, sourceText, loadGroupsOnce, now(), raw)
     if (routed) return routed
 
     // ٣) إحالة مجموعة (الجيل التالي): «ومجموعة الاثنين؟» / «والتانية؟»
@@ -3990,6 +4106,30 @@ export class DeterministicPlanner implements AssistantPlanner {
   }
 
   /**
+   * (D140) إضافة طالب بصيغة قصيرة بلا فعل أمر: رقم موبايل + «موبايل» +
+   * اسم مجموعة يطابق حرفياً = اقتراح إضافة مباشر. أي شرط ناقص = null
+   * فيكمل المسار العادي (لا تخمين ولا افتراضي).
+   */
+  private async bareAddStudentStep(
+    raw: string,
+    loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
+  ): Promise<PlannedStep | null> {
+    if (!/موبايل|جوال|تليفون/.test(raw)) return null
+    const phone = extractEgyptianPhone(raw)
+    if (!phone) return null
+    const name = extractAddedStudentName(raw)
+    if (!name) return null
+    const groups = await loadGroupsOnce()
+    const res = resolveGroupStrict(raw, groups)
+    if (res.status !== 'one') return null
+    return {
+      type: 'action',
+      tool: 'add_student',
+      payload: { name, group_id: res.group.id, phone },
+    }
+  }
+
+  /**
    * إضافة طالب: الاسم من النص الخام (لا المُطبَّع)، والمجموعة بالاسم،
    * ورقم الموبايل اختياري. غياب الاسم أو المجموعة = توضيح لا اقتراح ناقص.
    */
@@ -3999,7 +4139,13 @@ export class DeterministicPlanner implements AssistantPlanner {
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
   ): Promise<PlannedStep> {
     const groups = await loadGroupsOnce()
-    const res = resolveGroupByName(norm, groups)
+    // (D140) المطابقة حرفية على النص الأصلي أولاً، ثم على المُطبَّع (لو
+    // المدرّس كتب اسم المجموعة بفرانكو) — بلا تخمين وبلا افتراضي.
+    let res: ReturnType<typeof resolveGroupStrict> = resolveGroupStrict(raw, groups)
+    if (res.status === 'none') {
+      const viaNorm = resolveGroupStrict(norm, groups)
+      if (viaNorm.status !== 'none') res = viaNorm
+    }
     const name = extractAddedStudentName(raw)
     const phone = extractEgyptianPhone(raw)
     if (!name) {
@@ -4011,12 +4157,21 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (res.status !== 'one') {
       return groupClarificationStep(
         groups,
-        res,
-        (groupName) => `أضف طالب ${name} في ${groupName}${phone ? ` ${phone}` : ''}`,
+        res.status === 'many'
+          ? { status: 'many', matches: res.matches }
+          : { status: 'none' },
+        (groupName) =>
+          `أضف طالب ${name}${phone ? ` وموبايله ${phone}` : ''} في ${groupName}`,
+        res.status === 'none' && res.named
+          ? 'مش لاقي المجموعة دي، تقصد أنهاي؟ اختار من الأزرار:'
+          : undefined,
       )
     }
     const payload: Record<string, unknown> = { name, group_id: res.group.id }
     if (phone) payload.phone = phone
+    // (D140) الاستبدال بيتعرض صريح في البروبوزال («مش لاقي «X» — هحطها
+    // في «Y». صح؟») — مش بيتخفي.
+    if (res.recoveredFrom) payload.group_recovered_from = res.recoveredFrom
     return { type: 'action', tool: 'add_student', payload }
   }
 
@@ -4521,6 +4676,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     raw: string,
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
     nowMs: number,
+    rawOriginal?: string,
   ): Promise<PlannedStep> {
     switch (intent) {
       case 'help':
@@ -4532,7 +4688,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       case 'generate_sessions':
         return this.planGenerateSessions(norm, loadGroupsOnce, nowMs)
       case 'add_student':
-        return this.planAddStudent(norm, raw, loadGroupsOnce)
+        return this.planAddStudent(norm, rawOriginal ?? raw, loadGroupsOnce)
       case 'unpaid_students':
         return unpaidReadStep()
       case 'absence_summary':
@@ -4576,6 +4732,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     raw: string,
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
     nowMs: number,
+    rawOriginal?: string,
   ): Promise<PlannedStep | null> {
     const ACTION_INTENTS: ReadonlySet<SimilarityIntent> = new Set([
       'generate_sessions',
@@ -4590,7 +4747,14 @@ export class DeterministicPlanner implements AssistantPlanner {
     const steps: { tool: string; payload: Record<string, unknown> }[] = []
     const skipped: BatchSkip[] = []
     for (const t of tied) {
-      const step = await this.dispatchIntent(t.intent, norm, raw, loadGroupsOnce, nowMs)
+      const step = await this.dispatchIntent(
+        t.intent,
+        norm,
+        raw,
+        loadGroupsOnce,
+        nowMs,
+        rawOriginal,
+      )
       if (step.type === 'action' && step.tool !== 'batch_actions') {
         steps.push({ tool: step.tool, payload: step.payload })
       } else if (step.type === 'action') {
@@ -4628,6 +4792,10 @@ export class DeterministicPlanner implements AssistantPlanner {
     raw: string,
     loadGroupsOnce: () => Promise<{ id: string; name: string }[]>,
     nowMs: number,
+    // (D140) النص الأصلي كما كتبه المدرّس. `raw` هنا نسخة النقحرة
+    // (اللاتيني اتحوّل عربي)، فاستخراج اسم الطالب منها كان بيرجّع
+    // «تاست-قا-اسس» بدل TEST-QA-ASS.
+    rawOriginal?: string,
   ): Promise<PlannedStep | null> {
     let scored = scoreSimilarityIntents(norm)
     if (scored.length === 0) return null
@@ -4659,7 +4827,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     const top = scored[0]
     if (top.score < INTENT_ROUTE_CONFIDENCE) return null
     if (learnedWinner !== null && top.intent === learnedWinner) {
-      return this.dispatchIntent(top.intent, norm, raw, loadGroupsOnce, nowMs)
+      return this.dispatchIntent(top.intent, norm, raw, loadGroupsOnce, nowMs, rawOriginal)
     }
     const tieMargin = Math.min(
       INTENT_TIE_MARGIN,
@@ -4690,10 +4858,10 @@ export class DeterministicPlanner implements AssistantPlanner {
       ) {
         const read = tied.find((t) => READ_INTENTS.has(t.intent))
         if (read) {
-          return this.dispatchIntent(read.intent, norm, raw, loadGroupsOnce, nowMs)
+          return this.dispatchIntent(read.intent, norm, raw, loadGroupsOnce, nowMs, rawOriginal)
         }
       }
-      const batch = await this.tryBatchActions(tied, norm, raw, loadGroupsOnce, nowMs)
+      const batch = await this.tryBatchActions(tied, norm, raw, loadGroupsOnce, nowMs, rawOriginal)
       if (batch) return batch
       return {
         type: 'answer',
@@ -4701,7 +4869,7 @@ export class DeterministicPlanner implements AssistantPlanner {
         options: similarityTieOptions(tied),
       }
     }
-    return this.dispatchIntent(top.intent, norm, raw, loadGroupsOnce, nowMs)
+    return this.dispatchIntent(top.intent, norm, raw, loadGroupsOnce, nowMs, rawOriginal)
   }
 }
 

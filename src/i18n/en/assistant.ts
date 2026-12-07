@@ -89,6 +89,8 @@ export const assistant = {
   proposalBatch: "Bundled action — sequential steps with one confirmation",
   fieldName: "Name",
   fieldGroup: "Group",
+  // (D140) a non-literal group match must be shown as a substitution
+  groupRecoveredLine: 'I couldn\'t find “{written}” — I\'ll use “{resolved}”. OK?',
   fieldPhone: "Mobile",
   fieldGrade: "Grade level",
   fieldStudent: "Student",
