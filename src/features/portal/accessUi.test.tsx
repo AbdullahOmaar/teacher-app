@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PortalLoginForm } from './accessUi'
+import { ClaimPasswordCard, PortalLoginForm } from './accessUi'
 import type { LoginOutcome, PortalLoginResult } from './accounts'
 
 // مُنتقي السنتر عند تعدد المطابقات (3A-957 / هجرة 0099): نموذج الدخول
@@ -185,5 +185,41 @@ describe('PortalLoginForm — الحقول الفاضية (MR-D93)', () => {
     submitForm(utils.container)
     expect(await screen.findByText('لازم تدخل اسم الدخول وكلمة السر الأول.')).toBeTruthy()
     expect(mocks.portalLoginStart).not.toHaveBeenCalled()
+  })
+})
+
+// 0141 — الادعاء بالرابط للتعيين الأول فقط: الخادم بيرفض إعادة ضبط كلمة سر
+// حساب شغّال برسالة account_already_claimed، والبطاقة لازم تدل صاحبها على
+// باب الدخول بدل «حاول تاني» اللي مش هتنجح أبداً.
+describe('ClaimPasswordCard — 0141: ممنوع إعادة ضبط كلمة سر حساب شغّال', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  function fillAndSubmit(container: HTMLElement, value = 'QaTest!2026') {
+    const input = container.querySelector('input') as HTMLInputElement
+    fireEvent.change(input, { target: { value } })
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+  }
+
+  it('رفض account_already_claimed: رسالة مخصصة + رابط الدخول، وطلب واحد بس', async () => {
+    const claim = vi.fn().mockRejectedValue(new Error('account_already_claimed'))
+    const { container } = render(
+      <ClaimPasswordCard claim={claim} loginPath="/student-portal" loginNameHint="اسم الدخول: كود الطالب" />,
+    )
+    fillAndSubmit(container)
+    expect(await screen.findByText('الحساب ده متسجل بكلمة سر بالفعل')).toBeTruthy()
+    expect(container.querySelector('a[href*="/student-portal"]')).toBeTruthy()
+    expect(claim).toHaveBeenCalledTimes(1)
+  })
+
+  it('فشل عام (شبكة): رسالة claimError القديمة زي ما هي', async () => {
+    const claim = vi.fn().mockRejectedValue(new Error('network down'))
+    const { container } = render(
+      <ClaimPasswordCard claim={claim} loginPath="/portal" loginNameHint="اسم الدخول: موبايل ولي الأمر" />,
+    )
+    fillAndSubmit(container)
+    expect(await screen.findByText('ماقدرناش نعيّن كلمة السر — حاول تاني.')).toBeTruthy()
+    expect(screen.queryByText('الحساب ده متسجل بكلمة سر بالفعل')).toBeNull()
   })
 })
