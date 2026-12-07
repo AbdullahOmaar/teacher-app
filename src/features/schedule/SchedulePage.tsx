@@ -442,7 +442,35 @@ function WeekView({
               </div>
             ) : (
               daySessions.map((s, i) => (
-                <SessionCard key={s.id} session={s} onPick={onPick} index={i} />
+                <SessionCard
+                  key={s.id}
+                  session={s}
+                  onPick={onPick}
+                  index={i}
+                  // كارت الأسبوعي بلا سهم جانبي ومحتواه مرتب صراحة
+                  // (مجموعة ← وقت ← مدة ← قاعة) — أمر المالك MR-D112
+                  trailing={null}
+                  meta={
+                    <div className="flex items-center gap-2 flex-wrap mt-1">
+                      <span className="text-[13.5px] font-semibold">
+                        {t('schedule.timeRange', {
+                          from: formatTime12(s.start_time),
+                          to: formatTime12(endTimeStr(s.start_time, s.duration_minutes)),
+                        })}
+                      </span>
+                      <span className="text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
+                        {t('schedule.durationBadge', { duration: s.duration_minutes })}
+                      </span>
+                      {(s.group_room || s.note) && (
+                        <span className="text-muted text-[13.5px]">
+                          {s.group_room}
+                          {s.group_room && s.note ? ' · ' : ''}
+                          {s.note}
+                        </span>
+                      )}
+                    </div>
+                  }
+                />
               ))
             )}
           </div>
@@ -928,7 +956,8 @@ function SessionCard({
   index?: number
   /** شارات بديلة بجانب اسم المجموعة (الافتراضي: KindBadge بالنوع والحالة) */
   badges?: React.ReactNode
-  /** عنصر الطرف المقابل (الافتراضي: سهم التفاصيل) */
+  /** عنصر الطرف المقابل (الافتراضي: سهم التفاصيل؛ null صراحة = بلا
+   *  عنصر طرفي — كروت الأسبوعي بأمر المالك MR-D112) */
   trailing?: React.ReactNode
   /** سطر بيانات بديل تحت الاسم (الافتراضي: الميعاد · المدة · القاعة · الملحوظة) */
   meta?: React.ReactNode
@@ -954,7 +983,7 @@ function SessionCard({
             </div>
           )}
         </div>
-        {trailing ?? <ChevronLeft size={24} className="text-muted shrink-0" />}
+        {trailing !== undefined ? trailing : <ChevronLeft size={24} className="text-muted shrink-0" />}
       </div>
       {children}
     </Card>
