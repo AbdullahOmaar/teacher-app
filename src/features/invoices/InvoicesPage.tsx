@@ -1,3 +1,4 @@
+// علامة اختبار D141: تغيير هذا التعليق يغيّر هاش chunk صفحة الفواتير — يُستخدم لاختبار شفاء الشانك القديم بعد النشر.
 import { invalidatePrefixes } from '../../lib/invalidate'
 import { summarizeUnpaidByStudent } from './api'
 import { useMemo, useState } from 'react'
