@@ -102,6 +102,8 @@ export const assistant = {
   proposalBatch: 'إجراء مجمّع — خطوات متسلسلة بتأكيد واحد',
   fieldName: 'الاسم',
   fieldGroup: 'المجموعة',
+  // (D140) استبدال اسم مجموعة مش حرفي لازم يتعرض صريح في البروبوزال
+  groupRecoveredLine: 'مش لاقي «{written}» — هحطها في «{resolved}». صح؟',
   fieldPhone: 'الموبايل',
   fieldGrade: 'الصف',
   fieldStudent: 'الطالب',

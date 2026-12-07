@@ -613,6 +613,17 @@ async function resolveProposal(
       { label: t('assistant.fieldName'), value: str(p.name) },
       { label: t('assistant.fieldGroup'), value: groupName ?? str(p.group_id) },
     ]
+    // (D140) مطابقة مش حرفية بتتعرض كاستبدال صريح قبل التأكيد
+    const recovered = str(p.group_recovered_from)
+    if (recovered) {
+      lines.unshift({
+        label: t('assistant.fieldGroup'),
+        value: t('assistant.groupRecoveredLine', {
+          written: recovered,
+          resolved: groupName ?? str(p.group_id),
+        }),
+      })
+    }
     if (str(p.phone)) lines.push({ label: t('assistant.fieldPhone'), value: str(p.phone) })
     if (str(p.grade)) lines.push({ label: t('assistant.fieldGrade'), value: str(p.grade) })
     return { title: t('assistant.proposalAddStudent'), lines }

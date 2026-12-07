@@ -228,6 +228,11 @@ eq(
       'homework_summary', 'sessions_overview', 'group_report', 'compare_groups',
       'entity_search', 'alert_status', 'add_student', 'generate_sessions',
       'set_homework', 'create_alert_rule', 'create_reminder',
+      // (تحديث توقّع 2026-12-07) خيارا ذاكرة المساعد (0131) بقوا جزءاً
+      // فعلياً من شبكة القدرات بعد ما اتضافوا في deterministicCapabilityOptions —
+      // ده تغيير كابابيليتي شرعي، مش إخفاق: التوقّع القديم كان مكتوب قبل
+      // إضافتهم فكان بيفشل من غير أي عيب في الكود.
+      'memory_list', 'memory_remember',
       'soon_set_homework_free', 'soon_attendance_mark', 'soon_reminders',
     ]),
   )
