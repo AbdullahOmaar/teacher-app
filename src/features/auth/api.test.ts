@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  adoptRecoveryLink,
   checkSelfRegistrationAllowed,
   classifyPhoneOtpError,
   confirmRecoveryWithCode,
@@ -68,6 +69,14 @@ vi.mock('../../lib/supabase', () => ({
     auth: {
       verifyOtp: (args: unknown) => {
         h.authCalls.push({ args })
+        return Promise.resolve(h.result)
+      },
+      setSession: (args: unknown) => {
+        h.authCalls.push({ args })
+        return Promise.resolve(h.result)
+      },
+      exchangeCodeForSession: (code: unknown) => {
+        h.authCalls.push({ args: code })
         return Promise.resolve(h.result)
       },
       signUp: (args: unknown) => {
@@ -216,6 +225,61 @@ describe('confirmRecoveryWithCode — تأكيد كود الاستعادة (3A-9
     await expect(confirmRecoveryWithCode('x@y.z', '654321')).rejects.toThrow(
       'انتهت صلاحيته',
     )
+  })
+})
+
+describe('adoptRecoveryLink — تبني رابط الاستعادة الملصوق (OS-19)', () => {
+  it('رابط implicit: يضبط الجلسة من access_token وrefresh_token', async () => {
+    setAuth({ session: { access_token: 'AT' } })
+    await expect(
+      adoptRecoveryLink(
+        'https://app.example/reset-password#access_token=AT&refresh_token=RT&type=recovery',
+      ),
+    ).resolves.toBeUndefined()
+    expect(h.authCalls).toEqual([
+      { args: { access_token: 'AT', refresh_token: 'RT' } },
+    ])
+  })
+
+  it('رابط PKCE: يبادل الكود بجلسة', async () => {
+    setAuth({ session: { access_token: 'AT' } })
+    await expect(
+      adoptRecoveryLink('https://app.example/reset-password?code=abc-123'),
+    ).resolves.toBeUndefined()
+    expect(h.authCalls).toEqual([{ args: 'abc-123' }])
+  })
+
+  it('رابط بلا بروتوكول يُقبل ويُعامَل كـ https', async () => {
+    setAuth({ session: { access_token: 'AT' } })
+    await adoptRecoveryLink('app.example/reset-password?code=zz9')
+    expect(h.authCalls).toEqual([{ args: 'zz9' }])
+  })
+
+  it('نص مش رابط: يرفض برسالة عربية بلا أي نداء شبكة', async () => {
+    setAuth({ session: null })
+    await expect(adoptRecoveryLink('654321')).rejects.toThrow(
+      t('auth.resetLinkInvalid'),
+    )
+    expect(h.authCalls).toEqual([])
+  })
+
+  it('رابط منتهٍ (error_description): رسالة الرابط غير الصالح', async () => {
+    setAuth({ session: null })
+    await expect(
+      adoptRecoveryLink(
+        'https://app.example/reset-password#error=access_denied&error_description=Email+link+is+invalid+or+has+expired',
+      ),
+    ).rejects.toThrow(t('auth.resetLinkInvalid'))
+    expect(h.authCalls).toEqual([])
+  })
+
+  it('فشل setSession يُترجم لرسالة عربية', async () => {
+    setAuth(null, { message: 'Token has expired' })
+    await expect(
+      adoptRecoveryLink(
+        'https://app.example/reset-password#access_token=AT&refresh_token=RT',
+      ),
+    ).rejects.toThrow('انتهت صلاحيته')
   })
 })
 
