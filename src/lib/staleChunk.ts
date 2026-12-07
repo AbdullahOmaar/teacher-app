@@ -13,7 +13,12 @@
  */
 import { markStaleClient } from './staleClient'
 
-/** مفتاح علامة «أعدنا التحميل لهذا البناء» في sessionStorage (يعيش عبر إعادة التحميل فيمنع الحلقة) */
+/**
+ * مفتاح علامة «أعدنا التحميل لهذا البناء» في sessionStorage (يعيش عبر
+ * إعادة التحميل فيمنع الحلقة). المفتاح قصير عمداً: الحزمة الأولية محكومة
+ * بميزانية gzip في scripts/check-bundle-size.mjs، وتقليل الكود أولى من
+ * رفع السقف.
+ */
 export const STALE_CHUNK_MARK_KEY = 'mister.scr'
 
 export type StaleChunkAction = 'reload' | 'message'
