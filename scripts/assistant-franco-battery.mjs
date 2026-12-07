@@ -154,6 +154,40 @@ const det = new DeterministicPlanner({
   now: () => NOW,
 })
 
+// --- نسيان بالاسم مع ذاكرة محفوظة (عيب #330: مطابقة النسيان كانت
+// تقارن rest المنقحر للعربي ضد مفتاح مخزن فرانكو من غير نقحرة، فبند
+// فرانكو لا يُنسى بالاسم أبدًا — لا بصياغة حرة ولا بزر الاختيار) ---
+const MEMORY_ITEMS = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    mem_key: 'eftker en maw3ed',
+    mem_value: 'eftker en maw3ed 7eset el riyadiat youm el sabt el sa3a 3',
+    source: 'explicit',
+    updated_at: '2026-12-07T06:48:32.57357+00:00',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222222',
+    mem_key: 'موعد حصة الرياضيات',
+    mem_value: 'يوم السبت الساعة 3',
+    source: 'explicit',
+    updated_at: '2026-12-07T06:48:32.57357+00:00',
+  },
+]
+const detMemory = new DeterministicPlanner({
+  loadGroups: async () => oneGroup,
+  loadTeacherMemory: async () => MEMORY_ITEMS,
+  now: () => NOW,
+})
+// كل حالة: [الرسالة، التوقع] — فرانكو وعربي، بنفس المفتاح المخزن
+const MEMORY_FORGET_CASES = [
+  // الحالة الحية المكتشفة: نفس المفتاح المخزن حرفيًا بفعل عربي
+  ['انسَ eftker en maw3ed', 'action:memory_forget'],
+  // فعل فرانكو + مفتاح فرانكو
+  ['ensa eftker en maw3ed', 'action:memory_forget'],
+  // مفتاح عربي (ضابط: كان يمر قبل الإصلاح)
+  ['انسَ موعد حصة الرياضيات', 'action:memory_forget'],
+]
+
 let pass = 0
 const misses = []
 for (const [message, expect] of CASES) {
@@ -177,7 +211,16 @@ for (const c of CONTEXT_CASES) {
     )
 }
 
-const total = CASES.length + CONTEXT_CASES.length
+for (const [message, expect] of MEMORY_FORGET_CASES) {
+  const step = await detMemory.plan({ message, teacherId: TEACHER, history: [] })
+  if (judge(step, expect)) pass++
+  else
+    misses.push(
+      `  ✗ [ذاكرة] «${message}» → توقّع ${expect}، فعلي ${JSON.stringify(step).slice(0, 120)}`,
+    )
+}
+
+const total = CASES.length + CONTEXT_CASES.length + MEMORY_FORGET_CASES.length
 console.log(
   `\nنتيجة بطارية الفرانكو: ${pass}/${total} = ${((pass / total) * 100).toFixed(1)}%`,
 )
