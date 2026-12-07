@@ -174,6 +174,8 @@ interface StudentPortalGroup {
   slots: GroupSlot[]
   room: string | null
   links: string[]
+  /** D143: المجموعة مؤرشفة — تفضل ظاهرة عشان الروابط القديمة ما تنكسرش */
+  archived?: boolean
 }
 
 export interface StudentPortalSession {
@@ -183,6 +185,7 @@ export interface StudentPortalSession {
   kind: string // 'regular' | 'extra' | 'moved'
   group_name: string
   room: string | null
+  group_archived?: boolean
 }
 
 interface StudentPortalHomework {
@@ -243,7 +246,13 @@ export interface StudentPortalContent {
 
 /** عرض بوابة الطالب كما يعيده student_portal_build_overview حرفياً — حقول محدودة بالتصميم */
 export interface StudentPortalOverview {
-  student: { name: string; code: string; grade: string | null }
+  student: {
+    name: string
+    code: string
+    grade: string | null
+    /** D143: عدد المجموعات النشطة — صفر يعني «مش على مجموعة نشطة» */
+    active_group_count?: number
+  }
   brand: StudentPortalBrand
   sections: StudentPortalSections
   attendance_rate: number | null
