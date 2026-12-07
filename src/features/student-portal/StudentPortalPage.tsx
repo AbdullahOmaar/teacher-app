@@ -272,7 +272,7 @@ export function StudentPortalPage() {
         extra={
           info.retryable ? (
             <div className="mt-3 text-center">
-              <Button onClick={() => void overviewQ.refetch()}>{t('studentPortal.apiErrorRetry')}</Button>
+              <Button onClick={() => void overviewQ.refetch()}>{t('common.retry')}</Button>
             </div>
           ) : credentialDead ? (
             loginCard

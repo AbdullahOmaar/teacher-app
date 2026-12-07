@@ -338,8 +338,8 @@ export function studentPortalErrorInfo(error: unknown): {
   }
   // غير المنتهي مش بالضرورة رابط ميت — نفس منطق بوابة ولي الأمر.
   return {
-    title: t('studentPortal.apiErrorTemporaryTitle'),
-    hint: t('studentPortal.apiErrorTemporaryHint'),
+    title: t('portal.apiErrorTemporaryTitle'),
+    hint: t('portal.apiErrorTemporaryHint'),
     retryable: true,
   }
 }

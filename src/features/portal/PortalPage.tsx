@@ -609,7 +609,7 @@ export function PortalPage() {
         extra={
           info.retryable ? (
             <div className="mt-3 text-center">
-              <Button onClick={() => void overviewQ.refetch()}>{t('portal.apiErrorRetry')}</Button>
+              <Button onClick={() => void overviewQ.refetch()}>{t('common.retry')}</Button>
             </div>
           ) : !session && credentialDead ? (
             loginCard
