@@ -13,6 +13,9 @@ export const profile = {
   publicGroupsNote: 'مجموعات المدرّس غير معروضة على الصفحة العامة حالياً.',
   reviewByGuardian: 'ولي أمر {name}',
   reviewByStudent: '{name}',
+  // اسم غير متاح: تسمية عامة بلا أي اسم (قرار المالك 2026-12-07)
+  reviewByGuardianAnon: 'ولي أمر',
+  reviewByStudentAnon: 'طالب',
   emptyPosts: 'لا منشورات منشورة بعد — تابع الصفحة قريباً.',
   emptyArticles: 'لا مقالات منشورة بعد.',
   emptyCourses: 'لا كورسات منشورة بعد — تابع الصفحة قريباً.',

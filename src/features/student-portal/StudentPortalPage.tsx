@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Link2,
   NotebookPen,
+  Play,
   ReceiptText,
   Trophy,
   Users,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { Button } from '../../components/ui/Button'
 import { SkeletonCards } from '../../components/ui/states'
 import type { IconComponent } from '../../components/ui/EmptyState'
 import { daysLabel, formatMoney, formatTime12, safeExternalUrl } from '../../lib/format'
@@ -45,6 +47,7 @@ import {
 import { ClaimPasswordCard, PortalLoginForm, SessionAccountCard } from '../portal/accessUi'
 import { TeacherRatingCard } from '../profile/TeacherRatingCard'
 import { PortalInstallCard } from '../portal/PortalInstallCard'
+import { StudentPortalContentSection } from './StudentPortalContent'
 import { UpcomingSessionsCalendar } from './UpcomingSessionsCalendar'
 import { STUDENT_PORTAL, useStudentPortalOverview } from './hooks'
 import { t } from '../../i18n'
@@ -266,7 +269,15 @@ export function StudentPortalPage() {
         icon={Clock}
         title={info.title}
         hint={info.hint}
-        extra={credentialDead ? loginCard : undefined}
+        extra={
+          info.retryable ? (
+            <div className="mt-3 text-center">
+              <Button onClick={() => void overviewQ.refetch()}>{t('common.retry')}</Button>
+            </div>
+          ) : credentialDead ? (
+            loginCard
+          ) : undefined
+        }
       />
     )
   }
@@ -623,6 +634,20 @@ export function StudentPortalPage() {
           </Card>
         </>
       )}
+        </>
+      )}
+
+      {/* ٥) محتوى مدرسي — كورسات وقوائم تشغيل بروابط خارجية (0133):
+          المنشور فقط بقرار المدرس (قسم content)؛ الفارغ حالة مهذبة
+          كسائر الأقسام — والمشغّل نفسه (CourseSheet) كالصفحة العامة */}
+      {o.sections.content && (
+        <>
+          <SectionTitle icon={Play}>{t('studentPortal.pageContentTitle')}</SectionTitle>
+          {o.content.courses.length === 0 && o.content.playlists.length === 0 ? (
+            <StudentPortalEmptyNote text={t('studentPortal.pageContentEmpty')} showMascot={o.brand.show_mascot} />
+          ) : (
+            <StudentPortalContentSection content={o.content} />
+          )}
         </>
       )}
 

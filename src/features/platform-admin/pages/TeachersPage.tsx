@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { UserPlus } from 'lucide-react'
 import { t, type I18nKey } from '../../../i18n'
 import { Button } from '../../../components/ui/Button'
@@ -11,7 +12,6 @@ import {
 } from '../../../components/ui/form'
 import { PanelSection } from '../PanelSection'
 import { WorkspaceRow } from '../PlatformAdminPage'
-import { WorkspaceManager } from '../WorkspaceManager'
 import {
   ACTIVATION_CHOICES,
   filterWorkspaces,
@@ -26,15 +26,27 @@ import { activationChoiceLabel } from '../labels'
 
 /**
  * صفحة المدرسين (3A-949 — الدفعة 1): قائمة مساحات العمل قابلة
- * للبحث (اسم/هاندل/إيميل — مرشّح نقي) وصفّ الإدارة نفسه، واختيار
- * مساحة يفتح مديرها الكامل (تفعيل بنموذج الاعتماد + الباقة 3A-956 /
- * إيقاف / باقة / تمديد تجربة / تجاوزات / قوالب). وفوق القائمة فعل
- * «تسجيل مدرس»: الأدمن ينشئ الحساب ويفعّله بباقته في تدفق واحد.
+ * للبحث (اسم/هاندل/إيميل — مرشّح نقي) وصفّ الإدارة نفسه. وفوق
+ * القائمة فعل «تسجيل مدرس»: الأدمن ينشئ الحساب ويفعّله بباقته
+ * في تدفق واحد.
+ * جولة الأدمن A-1 (2026-12-04): «إدارة» بقى تنقّلًا لصفحة مدرس
+ * مستقلة (/admin/teachers/:teacherId) — لا مدير مضمّنًا تحت
+ * القائمة بعد اليوم (BR-D01 + MR-D101)، والبحث يفضل محفوظًا
+ * عند الرجوع.
  */
+/** مفتاح حفظ بحث القائمة — الرجوع من صفحة إدارة مدرس يلاقي البحث
+ *  زي ما كان (جولة الأدمن A-1) */
+const TEACHERS_QUERY_KEY = 'admin-teachers-query'
+
 export function TeachersPage() {
+  const navigate = useNavigate()
   const workspacesQ = usePlatformWorkspaces(true)
-  const [query, setQuery] = useState('')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [query, setQuery] = useState(
+    () => sessionStorage.getItem(TEACHERS_QUERY_KEY) ?? '',
+  )
+  useEffect(() => {
+    sessionStorage.setItem(TEACHERS_QUERY_KEY, query)
+  }, [query])
   const state = panelSectionState({
     pending: workspacesQ.isPending,
     failed: workspacesQ.isError,
@@ -42,7 +54,6 @@ export function TeachersPage() {
   })
   const workspaces = workspacesQ.data ?? []
   const filtered = filterWorkspaces(workspaces, query)
-  const selected = filtered.find((w) => w.teacherId === selectedId) ?? null
 
   return (
     <div className="space-y-6">
@@ -77,18 +88,11 @@ export function TeachersPage() {
                 <WorkspaceRow
                   key={w.teacherId}
                   workspace={w}
-                  selected={w.teacherId === selectedId}
-                  onSelect={() =>
-                    setSelectedId(
-                      w.teacherId === selectedId ? null : w.teacherId,
-                    )
-                  }
+                  selected={false}
+                  onSelect={() => navigate(`/admin/teachers/${w.teacherId}`)}
                 />
               ))}
             </div>
-          )}
-          {selected && (
-            <WorkspaceManager key={selected.teacherId} workspace={selected} />
           )}
         </div>
       </PanelSection>

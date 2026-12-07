@@ -1,5 +1,5 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { t } from '../../i18n'
@@ -100,8 +100,23 @@ export function SchedulePage() {
   }, [today, range])
 
   const genQ = useGeneration(teacherId, groupsQ.data, neededMonths)
-  const sessionsQ = useScheduleSessions(teacherId, range.from, range.to, genQ.isSuccess)
+  // D132 (أداء): قراءة الحصص تبدأ **بالتوازي** مع التوليد بدل انتظاره.
+  // كان التسلسل مجموعات ← RPC التوليد ← قراءة الحصص، فكل زمن يُضاف للذي
+  // قبله (‏٤ جولات شبكة متتالية). الآن القراءة تنطلق مع الـRPC مباشرة،
+  // وبعد نجاح التوليد نعيد القراءة مرة واحدة فقط لالتقاط حصص الشهور
+  // المولودة للتو — فتصبح الكلفة max(توليد، قراءة) بدل مجموعهما، وبقاء
+  // الشاشة على التحميل حتى ينتهي التوليد يمنع ظهور قائمة ناقصة.
+  const sessionsQ = useScheduleSessions(teacherId, range.from, range.to, Boolean(teacherId))
   const sessions = useMemo(() => sessionsQ.data ?? [], [sessionsQ.data])
+  const genDoneAt = genQ.dataUpdatedAt
+  const lastResyncGenAt = useRef(0)
+  useEffect(() => {
+    if (!genQ.isSuccess || genDoneAt === 0) return
+    if (lastResyncGenAt.current === genDoneAt) return
+    lastResyncGenAt.current = genDoneAt
+    void sessionsQ.refetch()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [genDoneAt, genQ.isSuccess])
 
   const holidayByDate = useMemo(() => {
     const map = new Map<string, { id: string; name: string | null }>()
@@ -442,7 +457,35 @@ function WeekView({
               </div>
             ) : (
               daySessions.map((s, i) => (
-                <SessionCard key={s.id} session={s} onPick={onPick} index={i} />
+                <SessionCard
+                  key={s.id}
+                  session={s}
+                  onPick={onPick}
+                  index={i}
+                  // كارت الأسبوعي بلا سهم جانبي ومحتواه مرتب صراحة
+                  // (مجموعة ← وقت ← مدة ← قاعة) — أمر المالك MR-D112
+                  trailing={null}
+                  meta={
+                    <div className="flex items-center gap-2 flex-wrap mt-1">
+                      <span className="text-[13.5px] font-semibold">
+                        {t('schedule.timeRange', {
+                          from: formatTime12(s.start_time),
+                          to: formatTime12(endTimeStr(s.start_time, s.duration_minutes)),
+                        })}
+                      </span>
+                      <span className="text-[12px] font-bold bg-soft text-primary rounded-full px-2 py-0.5">
+                        {t('schedule.durationBadge', { duration: s.duration_minutes })}
+                      </span>
+                      {(s.group_room || s.note) && (
+                        <span className="text-muted text-[13.5px]">
+                          {s.group_room}
+                          {s.group_room && s.note ? ' · ' : ''}
+                          {s.note}
+                        </span>
+                      )}
+                    </div>
+                  }
+                />
               ))
             )}
           </div>
@@ -928,7 +971,8 @@ function SessionCard({
   index?: number
   /** شارات بديلة بجانب اسم المجموعة (الافتراضي: KindBadge بالنوع والحالة) */
   badges?: React.ReactNode
-  /** عنصر الطرف المقابل (الافتراضي: سهم التفاصيل) */
+  /** عنصر الطرف المقابل (الافتراضي: سهم التفاصيل؛ null صراحة = بلا
+   *  عنصر طرفي — كروت الأسبوعي بأمر المالك MR-D112) */
   trailing?: React.ReactNode
   /** سطر بيانات بديل تحت الاسم (الافتراضي: الميعاد · المدة · القاعة · الملحوظة) */
   meta?: React.ReactNode
@@ -954,7 +998,7 @@ function SessionCard({
             </div>
           )}
         </div>
-        {trailing ?? <ChevronLeft size={24} className="text-muted shrink-0" />}
+        {trailing !== undefined ? trailing : <ChevronLeft size={24} className="text-muted shrink-0" />}
       </div>
       {children}
     </Card>

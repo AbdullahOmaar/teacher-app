@@ -71,6 +71,11 @@ const AdminTeachersPage = lazy(() =>
     default: m.TeachersPage,
   })),
 )
+const AdminTeacherManagePage = lazy(() =>
+  import('./features/platform-admin/pages/TeacherManagePage').then((m) => ({
+    default: m.TeacherManagePage,
+  })),
+)
 const AdminPlansPage = lazy(() =>
   import('./features/platform-admin/pages/PlansPage').then((m) => ({
     default: m.PlansPage,
@@ -479,6 +484,14 @@ export default function App() {
                   }
                 />
                 <Route
+                  path="teachers/:teacherId"
+                  element={
+                    <LazyRoute>
+                      <AdminTeacherManagePage />
+                    </LazyRoute>
+                  }
+                />
+                <Route
                   path="plans"
                   element={
                     <LazyRoute>
@@ -642,6 +655,9 @@ export default function App() {
                   </LazyRoute>
                 }
               />
+              {/* (MR-D134) لينك /assessments (القائمة) كان بيفتح صفحة
+                  «الرابط ده مش موجود» — تحويل مباشر لصفحة الامتحانات والدرجات */}
+              <Route path="assessments" element={<Navigate to="/grades" replace />} />
               <Route
                 path="assessments/:id"
                 element={

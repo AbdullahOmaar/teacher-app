@@ -460,23 +460,35 @@ export async function fetchPortalOverview(
 }
 
 /** رسالة مهذبة لولي الأمر من خطأ الـ RPC — بلا أي تفاصيل داخلية */
-export function portalErrorInfo(error: unknown): { title: string; hint: string } {
+export function portalErrorInfo(error: unknown): {
+  title: string
+  hint: string
+  /** خطأ غير معروف (شبكة/5xx) — الرابط نفسه ممكن يكون سليم، فنعرض إعادة محاولة */
+  retryable: boolean
+} {
   const msg = error instanceof Error ? error.message : String(error ?? '')
   if (msg.includes('invalid or expired')) {
     return {
       title: t('portal.apiErrorExpiredTitle'),
       hint: t('portal.apiErrorExpiredHint'),
+      retryable: false,
     }
   }
   if (msg.includes('not authorized') || msg.includes('token not valid')) {
     return {
       title: t('portal.apiErrorInvalidTitle'),
       hint: t('portal.apiErrorNotLinkedHint'),
+      retryable: false,
     }
   }
+  // خطأ غير معروف = مش دليل إن الرابط ميت. العنوان القديم هنا كان
+  // «الرابط غير صالح»، فوليّ أمر على نت متقطع كان بيطلب رابط جديد —
+  // والجديد بيلغي القديم السليم. الرسالة دلوقتي بتقول الحقيقة وتتيح
+  // إعادة المحاولة، و«الرابط غير صالح» محجوز للحالتين المحددتين فوق.
   return {
-    title: t('portal.apiErrorInvalidTitle'),
-    hint: t('portal.apiErrorGenericHint'),
+    title: t('portal.apiErrorTemporaryTitle'),
+    hint: t('portal.apiErrorTemporaryHint'),
+    retryable: true,
   }
 }
 

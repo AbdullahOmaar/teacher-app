@@ -1,10 +1,12 @@
 import { MisterGuide, type GuideSession } from '../mister/guide.ts';
+import type { LearningStore } from '../mister/learning-store.ts';
 import { AudienceGuide, type AudienceSession } from '../mister/audience.ts';
 import {
   RoleIdentity, ROLE_LABELS, type Role, type RoleSession, type PersonDirectory,
 } from '../mister/roles.ts';
 import type { MisterData } from '../mister/data.ts';
 import type { MisterWrites } from '../mister/writes.ts';
+import type { FunnelStore } from '../mister/funnel.ts';
 import { btn, type BotReply } from '../core/interactive.ts';
 import { presentationForCount } from '../core/engine.ts';
 import { SessionStore } from '../core/session-store.ts';
@@ -29,7 +31,9 @@ import type { WaIncoming } from './adapter.ts';
  * When no person directory is injected, resolution falls back to the
  * teacher directory (teacher-only profiles) — the pre-roles behavior.
  *
- * Demo data only: the directories and dataset are the fake demo ones.
+ * Demo dataset only: the dataset is the fake demo one; the directories are
+ * injected (the runner wires the layered real-capable sources — see
+ * whatsapp/run.ts and docs/WHATSAPP.md step 5).
  */
 
 export interface WaSession extends RoleSession, GuideSession, AudienceSession {
@@ -43,6 +47,10 @@ export interface WhatsAppBotDeps {
   directory: TeacherDirectory;
   /** Multi-role person directory. Optional: without it only teachers resolve. */
   persons?: PersonDirectory;
+  /** Durable per-teacher learning store. Optional: without it learning is session-scoped (#321 behavior). */
+  learningStore?: LearningStore;
+  /** Booking-funnel store for the teacher guide. Optional: unmeasured without it. */
+  funnel?: FunnelStore;
 }
 
 const ASK_PHONE = 'أهلاً بيك في مساعد مستر. عشان أكمل معاك، اكتب رقم تليفونك المسجل في مستر:';
@@ -58,7 +66,7 @@ export class WhatsAppMisterBot {
   private sessions = new SessionStore<WaSession>();
 
   constructor(deps: WhatsAppBotDeps) {
-    this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true, channel: 'whatsapp' });
+    this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true, channel: 'whatsapp', learningStore: deps.learningStore, funnel: deps.funnel });
     this.audience = new AudienceGuide({ data: deps.data, today: deps.today });
     this.identity = new RoleIdentity({ persons: deps.persons, teachers: deps.directory });
   }

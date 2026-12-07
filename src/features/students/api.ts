@@ -169,6 +169,48 @@ export function normalizeStudentPhones(
   return { phone: normalize(input.phone), guardian_phone: normalize(input.guardian_phone) }
 }
 
+/** (MR-D124) صدام رقم موبايل مع طالب تاني في نفس السنتر */
+export interface StudentPhoneClash {
+  id: string
+  name: string
+  field: 'phone' | 'guardian_phone'
+}
+
+/**
+ * كشف رقم موبايل مسجّل لطالب تاني قبل الحفظ (MR-D124): كان الرقم
+ * المكرر بيتقبل بصمت بلا أي تحذير. ده كشف للتحذير مش منع — إخوات
+ * بيشاركوا رقم ولي الأمر فالمنع هيمنع تسجيل مشروع؛ القرار للمدرس.
+ * يقارن بالصيغة المخزّنة الموحّدة (نفس normalizeStudentPhones) وبلا
+ * حساب الطالب نفسه عند التعديل.
+ */
+export async function findStudentPhoneClash(
+  teacherId: string,
+  input: Pick<StudentInput, 'phone' | 'guardian_phone'>,
+  excludeStudentId?: string,
+): Promise<StudentPhoneClash | null> {
+  const { phone, guardian_phone } = normalizeStudentPhones(input)
+  const clauses: string[] = []
+  if (phone) clauses.push(`phone.eq.${phone}`)
+  if (guardian_phone) clauses.push(`guardian_phone.eq.${guardian_phone}`)
+  if (clauses.length === 0) return null
+  let query = db()
+    .from('students')
+    .select('id, name, phone, guardian_phone')
+    .eq('teacher_id', teacherId)
+    .or(clauses.join(','))
+    .limit(5)
+  if (excludeStudentId) query = query.neq('id', excludeStudentId)
+  const { data, error } = await query
+  if (error) throw friendlyDbError(error, t('common.unknownError'), t('common.unknownError'))
+  const row = (data ?? [])[0]
+  if (!row) return null
+  return {
+    id: row.id,
+    name: row.name,
+    field: phone && row.phone === phone ? 'phone' : 'guardian_phone',
+  }
+}
+
 export async function createStudent(teacherId: string, input: StudentInput): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
   const phoneError = validateStudentPhones(normalized)
@@ -242,7 +284,38 @@ function parseStudentRow(data: unknown): StudentRow {
  * حينها المسار القديم خطوتين (نفس سلوك ما قبل هذا الإصلاح) حتى
  * تُطبَّق المهاجرة؛ بعدها الذرية كاملة.
  */
+/**
+ * توكنات نداءات الإنشاء الجارية (MR-D116): ضغطتان في نفس اللحظة
+ * بنفس التوكن = نداء شبكة واحد وطالب واحد. التوكن يُنشأ مرة واحدة
+ * لكل فتح للفورم، ويُحرَّر بعد استقرار النداء (نجاحاً أو فشلاً) حتى
+ * تبقى إعادة المحاولة بعد فشل حقيقي ممكنة.
+ */
+const inFlightStudentCreates = new Map<string, Promise<StudentRow>>()
+
 export async function createStudentWithEnrollments(
+  teacherId: string,
+  input: StudentInput,
+  enrollments: AtomicEnrollmentInput[],
+  publicCode?: string | null,
+  requestToken?: string | null,
+): Promise<StudentRow> {
+  const token = (requestToken ?? '').trim()
+  if (token) {
+    const running = inFlightStudentCreates.get(token)
+    if (running) return running
+  }
+  const run = insertStudentWithEnrollments(teacherId, input, enrollments, publicCode)
+  if (!token) return run
+  inFlightStudentCreates.set(token, run)
+  const cleanup = () => {
+    if (inFlightStudentCreates.get(token) === run) inFlightStudentCreates.delete(token)
+  }
+  // تنظيف بعد الاستقرار — بلا ابتلاع خطأ النداء نفسه (يرجع للمتصل)
+  void run.then(cleanup, cleanup)
+  return run
+}
+
+async function insertStudentWithEnrollments(
   teacherId: string,
   input: StudentInput,
   enrollments: AtomicEnrollmentInput[],

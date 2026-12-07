@@ -7,7 +7,7 @@ import { Banknote, Check, ReceiptText } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { formatMoney } from '../../lib/format'
-import { PAYMENT_METHOD_LABELS, payStateOf, periodLabel, periodYm } from './api'
+import { PAYMENT_METHOD_LABELS, overpaidOf, payStateOf, periodLabel, periodYm } from './api'
 import { useStudentInvoices, useStudentPayments } from './hooks'
 import { IssueInvoicesSheet } from './sheets'
 import { monthStartStr, todayStr } from '../home/api'
@@ -87,6 +87,7 @@ export function StudentPaymentsTab({
       ) : (
         invoices.map((inv, i) => {
           const state = payStateOf(inv)
+          const overpaid = overpaidOf(inv)
           return (
             <Link
               key={inv.invoice_id}
@@ -104,7 +105,11 @@ export function StudentPaymentsTab({
                       {periodYm(inv.period_month)}
                     </span>
                   </div>
-                  {state === 'paid' ? (
+                  {overpaid > 0 ? (
+                    <span className="shrink-0 text-[12px] font-bold bg-warn-soft text-warn-text border border-warn/40 rounded-full px-2 py-0.5">
+                      {t('invoices.overpaidBy', { amount: formatMoney(overpaid) })}
+                    </span>
+                  ) : state === 'paid' ? (
                     <span className="shrink-0 text-[12px] font-bold bg-ok/10 text-ok-text border border-ok/30 rounded-full px-2 py-0.5">
                       {t('common.paid')}
                     </span>

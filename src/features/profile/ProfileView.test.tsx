@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../i18n'
 import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
-import { ProfileCoursesTab, ProfileHeader, ProfilePostsTab } from './ProfileView'
+import { ProfileAboutTab, ProfileCoursesTab, ProfileHeader, ProfilePostsTab } from './ProfileView'
 
 // ===========================================================================
 // حارس عرض روابط الصور داخل ProfileView (MR-D52 — CR 7251261473):
@@ -352,3 +352,20 @@ describe('ProfileCoursesTab — محتوى غني بواجهة Facade (قرار�
   })
 })
 
+
+describe('ProfileView — «لمحة سريعة» بلا بيانات (قرار المالك 2026-12-07)', () => {
+  it('لا تظهر أبداً ككارت فاضي: لا عنوان ولا بطاقة لما مفيش أي صف', () => {
+    render(
+      <ProfileAboutTab bio={null} headline={null} centreName={null} joinedYear={null} />,
+    )
+    expect(screen.queryByText(t('profile.myAtAGlance'))).not.toBeInTheDocument()
+  })
+
+  it('تظهر بعنوانها لما فيه صف واحد على الأقل', () => {
+    render(
+      <ProfileAboutTab bio="نبذة" headline="مدرس رياضيات" centreName={null} joinedYear={null} />,
+    )
+    expect(screen.getByText(t('profile.myAtAGlance'))).toBeInTheDocument()
+    expect(screen.getByText('مدرس رياضيات')).toBeInTheDocument()
+  })
+})

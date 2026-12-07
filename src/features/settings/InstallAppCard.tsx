@@ -20,6 +20,18 @@ export function InstallAppCard() {
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  /** (MR-D131) لما المتصفح ميعرضش التثبيت المباشر: الزر بينسخ رابط
+   * التطبيق — خطوة مفيدة فعلية (تفتحه على الموبايل وتثبته من هناك)
+   * بدل ما البطاقة تبقى بلا زر خالص */
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin)
+      setMsg(t('settings.installLinkCopied'))
+    } catch {
+      setMsg(t('settings.installUnavailable'))
+    }
+  }
+
   const handleInstall = async () => {
     setBusy(true)
     setMsg(null)
@@ -48,10 +60,15 @@ export function InstallAppCard() {
           <p className="text-muted text-[13.5px] mt-0 mb-3">
             {t('settings.installIntro')}
           </p>
-          {canPrompt && (
+          {canPrompt ? (
             <Button full onClick={handleInstall} disabled={busy} className="mb-3">
               <Download size={20} />
               {busy ? t('settings.installing') : t('settings.installAction')}
+            </Button>
+          ) : (
+            <Button full variant="soft" onClick={handleCopyLink} className="mb-3">
+              <Share size={20} />
+              {t('settings.installCopyLink')}
             </Button>
           )}
           {msg && (
