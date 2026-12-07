@@ -5,7 +5,6 @@ import {
   Bell,
   BellRing,
   BookOpen,
-  Brain,
   CalendarDays,
   CalendarPlus,
   CalendarX2,
@@ -548,9 +547,9 @@ const OPTION_ICONS: Record<string, LucideIcon> = {
   alert_status: BellRing,
   create_alert_rule: BellRing,
   create_reminder: Bell,
-  memory_list: Brain,
-  memory_remember: Brain,
-  memory_forget_last: Brain,
+  memory_list: BookOpen,
+  memory_remember: BookOpen,
+  memory_forget_last: BookOpen,
   remind_unpaid: Bell,
   remind_absence: Bell,
   remind_homework: Bell,
@@ -724,24 +723,18 @@ async function resolveProposal(
   }
   if (reply.tool === 'memory_remember') {
     return {
-      title: t('assistant.proposalMemoryRemember'),
+      title: t('assistant.proposalMemRemember'),
       lines: [
-        { label: t('assistant.fieldMemoryKey'), value: str(p.mem_key) },
-        { label: t('assistant.fieldMemoryValue'), value: str(p.mem_value) },
+        { label: t('assistant.fieldMemKey'), value: str(p.mem_key) },
+        { label: t('assistant.fieldMemValue'), value: str(p.mem_value) },
       ],
     }
   }
   if (reply.tool === 'memory_forget') {
     return {
-      title: t('assistant.proposalMemoryForget'),
+      title: t('assistant.proposalMemForget'),
       lines: [
-        {
-          label: t('assistant.fieldMemoryKey'),
-          value:
-            p.mem_key == null || p.mem_key === ''
-              ? t('assistant.memoryForgetAll')
-              : str(p.mem_key),
-        },
+        { label: t('assistant.fieldMemKey'), value: str(p.mem_key) || t('assistant.memForgetAll') },
       ],
     }
   }
@@ -996,7 +989,7 @@ export function AssistantPage() {
           id: nextId(),
           role: 'assistant',
           kind: 'text',
-          text: t('assistant.memorySavedMsg', { value: str(result.mem_value) }),
+          text: t('assistant.memSavedMsg', { value: str(result.mem_value) }),
           ...(options.length > 0 ? { options } : {}),
         })
       }
