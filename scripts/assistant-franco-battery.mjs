@@ -146,7 +146,6 @@ function judge(step, expect) {
     if (argStr) return step.args.min_absences === Number(argStr)
     return true
   }
-  }
   return step.type === 'read' && step.tool === expect
 }
 
