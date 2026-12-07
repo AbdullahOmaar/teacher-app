@@ -5,6 +5,7 @@ import { WritableDemoMisterData } from '../mister/writes.ts';
 import { DEMO_TODAY } from '../mister/data.ts';
 import { buildLayeredDirectories } from '../mister/directory-source.ts';
 import { buildLearningStore, type LearningStore } from '../mister/learning-store.ts';
+import { buildFunnelStore } from '../mister/funnel.ts';
 
 /**
  * WhatsApp entry point — demo dataset, real-capable directory.
@@ -32,6 +33,9 @@ export async function buildWhatsAppBot(env: Record<string, string | undefined> =
     directory: dirs.teachers,
     persons: dirs.persons,
     learningStore,
+    // Funnel measurement (mister/funnel.ts): in-memory unless
+    // MISTER_FUNNEL_SUPABASE_* is configured on the host.
+    funnel: await buildFunnelStore(env),
   });
 }
 
