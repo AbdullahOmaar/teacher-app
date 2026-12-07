@@ -519,7 +519,14 @@ async function portalFlow(page, ctx, { tile, generateTexts, linkRe, studentName,
       studentName || '',
     );
     const ptxt = await p2.evaluate(() => document.body.innerText);
-    assert(!/غير صالح|انتهت صلاحية الرابط|رابط غير صحيح/.test(ptxt), 'البوابة عرضت خطأ رابط غير صالح');
+    // نص الصفحة داخل رسالة الفشل: الرسالة القديمة كانت بتقول «خطأ رابط غير
+    // صالح» وخلاص، والحقيقة إن أي خطأ غير معروف (شبكة/5xx) بيرسم نفس العنوان
+    // (portalErrorInfo في src/features/portal/api.ts) — فالنص هو اللي يفرّق
+    // بين رابط ميت فعلًا وفشل عابر. التوكن نفسه مايتطبعش.
+    assert(
+      !/غير صالح|انتهت صلاحية الرابط|رابط غير صحيح/.test(ptxt),
+      `البوابة عرضت خطأ رابط غير صالح — نص الصفحة: ${JSON.stringify(ptxt.slice(0, 400))}`,
+    );
     assert(w2.pageErrors.length === 0, `أخطاء صفحة داخل البوابة: ${w2.pageErrors[0]}`);
   } finally {
     await anon.close().catch(() => {});
