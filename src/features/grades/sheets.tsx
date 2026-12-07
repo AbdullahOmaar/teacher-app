@@ -118,7 +118,15 @@ export function AssessmentFormSheet({
       onClose={onClose}
       footer={
         <>
-          <Button full type="submit" form="assessment-form" disabled={mut.isPending || !valid}>
+          {/* (D136) كان الزر بيتقفل بصمت لو الاسم فاضي — بقى يتفعّل ورسالة
+              الحقل الإلزامي تظهر عند أول محاولة حفظ. أخطاء الحقول الظاهرة
+              بترسالتها (النهائية/النجاح — MR-D24/D81) لسه بتعطّل الحفظ. */}
+          <Button
+            full
+            type="submit"
+            form="assessment-form"
+            disabled={mut.isPending || maxFieldError !== null || passError !== null}
+          >
             <Save size={18} />
             {mut.isPending ? t('grades.saving') : initial ? t('grades.formSaveEdit') : t('grades.formCreate')}
           </Button>
@@ -132,7 +140,11 @@ export function AssessmentFormSheet({
         id="assessment-form"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!valid) return
+          if (!valid) {
+            // (D136) محاولة حفظ ناقصة تعلّم الحقول كلمست لتظهر رسالتها
+            setTitleTouched(true)
+            return
+          }
           const input = {
             group_id: groupId,
             title: title.trim(),

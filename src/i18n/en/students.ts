@@ -67,7 +67,7 @@ export const students = {
   detailFootprintChecking: "Checking the student's records before allowing deletion…",
   detailFootprintError: "Could not check the student's records, so permanent deletion is not available now. Try refreshing the page.",
   detailDeleteBtn: "Delete student permanently",
-  detailDeleteAllowedNote: "The student has no invoices or payments, so permanent deletion is allowed — you will be asked to type their full name to confirm.",
+  detailDeleteAllowedNote: "The student has no invoices or payments, so permanent deletion is allowed — one confirm/cancel step, then they are permanently deleted.",
   detailDeleteBlockedBody: "The student has {invoices} invoices and {payments} payments. Financial records are never deleted — archiving is the only option for this student, and their financial and historical data will remain intact and viewable.",
   detailNoGroupsTitle: "Not enrolled in any group",
   detailNoGroupsHint: "Enroll them in a group so attendance and billing can start",

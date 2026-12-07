@@ -317,7 +317,9 @@ export function PaySheet({
       onClose={onClose}
       footer={
         <>
-          <Button full type="submit" form="pay-form" disabled={pay.isPending || !(amt > 0)}>
+          {/* (D135) الزر كان بيتقفل بصمت عند مبلغ صفر/فاضي — بقى يتفعّل
+              والضغط بيطلّع رسالة المبلغ في مكانها (paymentInputError). */}
+          <Button full type="submit" form="pay-form" disabled={pay.isPending}>
             {pay.isPending ? t('invoices.sheetPaying') : t('invoices.sheetPaySubmit')}
           </Button>
           <Button full variant="ghost" type="button" onClick={onClose} className="mt-2">
@@ -345,7 +347,11 @@ export function PaySheet({
           // حتى لا يشوف المدرس وعداً ثم خطأ.
           const overError =
             balance > 0 && Math.round(amt * 100) > Math.round(balance * 100)
-              ? t('invoices.apiErrorPaymentExceedsBalance', { balance: formatMoney(balance) })
+              // (D138) النص بيضيف «ج» بنفسه — formatMoney بيضيفها كمان،
+              // فكانت تطلع «200 ج ج». الفواصل تبقى، والعملة من النص وحده.
+              ? t('invoices.apiErrorPaymentExceedsBalance', {
+                  balance: balance.toLocaleString('en-US'),
+                })
               : null
           const validationError = overError ?? paymentInputError(amt, paidOn, todayStr())
           if (validationError) {
