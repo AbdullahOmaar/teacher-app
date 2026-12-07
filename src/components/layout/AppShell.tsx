@@ -35,6 +35,7 @@ import { useAccountDeletedAt } from '../../hooks/useAccountDeleted'
 import { AttendanceSyncBridge } from '../../features/attendance/SyncBridge'
 import { AdminBarButton } from '../../features/platform-admin/AdminBarButton'
 import { OfflineStrip } from './OfflineStrip'
+import { ActivationNotice } from './ActivationNotice'
 import { SideNav } from './SideNav'
 import { InstallButton } from '../InstallButton'
 import { LoadingState } from '../ui/states'
@@ -282,6 +283,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
           وفي الحضور هو essential: مؤشر الأوفلاين الوحيد هناك، فيظهر
           ولو أُوقف دُفّي (بأيقونة بديلة — شرط المراجعة B2) */}
       <OfflineStrip containerCls={containerCls} essential={screen === 'att'} />
+
+      {/* شريط التفعيل (MR-D122): حساب جديد قبل اعتماد الإدارة — يثبّت
+          سبب الكتابة المقفولة وخطوة الدعم بدل توست عابر واحد */}
+      <ActivationNotice containerCls={containerCls} />
 
       {/* المحتوى — حاوية 640px وحشوة سفلية تترك مكاناً للشريط السفلي (64px + safe-area)؛
           على الديسكتوب (3A-930) الحاوية 1200px ولا شريط سفلي فحشوة عادية */}

@@ -7,6 +7,7 @@ import {
   TEACHER_COLS,
   TEACHER_COLS_BASE,
   claimTeacherInvites,
+  ensureGeneratedHandle,
   isMissingAccountActivatedColumn,
   resolveActivePermissions,
   toMemberRow,
@@ -45,6 +46,9 @@ const MEMBER_COLS =
  * لطلب شبكة عند كل إعادة حلّ للهوية).
  */
 const claimAttemptedFor = new Set<string>()
+
+/** سناتر جُرّب توليد اسم مستخدم لها في هذه الجلسة (MR-D121) */
+const handleBackfillAttempted = new Set<string>()
 
 /**
  * يحلّ «السنتر النشط» من جلسة Supabase:
@@ -214,7 +218,7 @@ export function useCurrentTeacher(): TeacherResolution {
           throw ownErr
         }
       }
-      const ownTeachers = ownRows ?? []
+      let ownTeachers = ownRows ?? []
       // السنتر الأساسي: الصف التاريخي id = uid إن وُجد، وإلا الأقدم
       const ownTeacher = ownTeachers.find((t) => t.id === uid) ?? ownTeachers[0] ?? null
 
@@ -232,12 +236,37 @@ export function useCurrentTeacher(): TeacherResolution {
       // وإلا السنتر المملوك. لا سنتر ولا عضوية = null (شاشة الإعداد).
       const choice = pickActiveTeacher(uid, ownTeachers, memberships, activeTeacherId)
       if (!choice) return null
+      // اسم المستخدم (MR-D121): سنتر مفعّل بلا اسم — سُجّل قبل الإصلاح،
+      // أو حجبت بوابة التفعيل (0091) الادعاء لحظة التسجيل — يُولَّد له
+      // اسم تلقائياً عند أول فتح. محاولة واحدة لكل سنتر في الجلسة،
+      // وفشلها لا يكسر حلّ الهوية إطلاقاً.
+      let activeTeacher = choice.teacher
+      if (activeTeacher && !activeTeacher.handle && activeTeacher.account_activated) {
+        if (!handleBackfillAttempted.has(activeTeacher.id)) {
+          handleBackfillAttempted.add(activeTeacher.id)
+          try {
+            const withHandle = await ensureGeneratedHandle(
+              activeTeacher,
+              activeTeacher.display_name,
+            )
+            if (withHandle.handle) {
+              activeTeacher = withHandle
+              ownTeachers = ownTeachers.map((t) => (t.id === withHandle.id ? withHandle : t))
+            }
+          } catch (err) {
+            // فشل التوليد لا يكسر حلّ الهوية، لكنه لا يُبتلع صامتاً:
+            // يُسجَّل هنا، والإعدادات تعرض سطراً واضحاً للمستخدم بدل
+            // «مفيش حاجة حصلت» (قرار سند: لا فشل صامت)
+            console.warn('[identity] handle auto-generation failed', err)
+          }
+        }
+      }
       return {
         teacherId: choice.teacherId,
-        teacher: choice.teacher,
+        teacher: activeTeacher,
         role: choice.role,
         permissions: resolveActivePermissions(choice.role, choice.member),
-        ownTeacher,
+        ownTeacher: ownTeacher && activeTeacher && ownTeacher.id === activeTeacher.id ? activeTeacher : ownTeacher,
         ownTeachers,
         memberships,
       }

@@ -188,6 +188,7 @@ export const portal = {
   secStudentHomework: "Homework and attendance rate",
   secStudentGrades: "Grades and exam results",
   secStudentMoney: "Money status, invoices and payments",
+  secStudentContent: "Content section (courses and playlists)",
   accessSavedToast: "Portal settings saved",
   accessSaveErrorToast: "We could not save the settings — try again",
   loginTitle: "Sign in with your account",

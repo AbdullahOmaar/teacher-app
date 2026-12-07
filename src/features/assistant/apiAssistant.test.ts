@@ -261,7 +261,7 @@ describe('sendAssistantMessage — reply options (owner 2026-12-03)', () => {
       tool: 'assistant_answer',
       result: { text: 'اختار إجراء من الأزرار دي' },
       options: [
-        { id: 'unpaid_students', label: 'المتأخرات والمستحقات', message: 'مين عليه متأخرات؟' },
+        { id: 'unpaid_students', label: 'المتأخرات', message: 'مين عليه متأخرات؟' },
         { id: 'soon_reminders', label: 'إرسال التذكيرات', disabled: true, badge: 'soon' },
       ],
     })
@@ -270,7 +270,7 @@ describe('sendAssistantMessage — reply options (owner 2026-12-03)', () => {
     expect(reply.options).toEqual([
       {
         id: 'unpaid_students',
-        label: 'المتأخرات والمستحقات',
+        label: 'المتأخرات',
         message: 'مين عليه متأخرات؟',
         disabled: false,
         soon: false,

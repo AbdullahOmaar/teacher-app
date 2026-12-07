@@ -11,6 +11,7 @@ import { safeImageUrl } from '../../../lib/imageUrl'
 import { invalidatePrefixes } from '../../../lib/invalidate'
 import { HandleField, type HandleCheckState } from '../../auth/HandleField'
 import { setTeacherHandle } from '../../auth/api'
+import { useActivationGate } from '../../../hooks/useActivationGate'
 
 /**
  * محرّر اسم المستخدم (0085) داخل «ملف المدرس» — ادعاء/تغيير/استرجاع
@@ -32,13 +33,18 @@ function HandleEditor({
   const [check, setCheck] = useState<HandleCheckState>({ kind: 'idle' })
   const [msg, setMsg] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // التفعيل (0091): الحساب غير المفعّل لا يقدر يحفظ اسم مستخدم —
+  // الخادم بيرفض set_teacher_handle، فبنقفل الحقل بدل حفظ بيفشل
+  // بصمت (قرار سند: لا فشل صامت + الاسم بيتولّد بعد التفعيل)
+  const gate = useActivationGate()
+  const locked = gate.known && !gate.activated
 
   // الميزة نائمة قبل تطبيق 0085: لا محرّر إطلاقاً (لا حالة كاذبة)
   if (check.kind === 'dormant') return null
 
   const normalized = normalizeHandleInput(value)
   const unchanged = normalized === (current ?? '')
-  const canSave = !saving && !unchanged && check.kind === 'ready'
+  const canSave = !locked && !saving && !unchanged && check.kind === 'ready'
 
   const handleSave = async () => {
     if (!canSave) return
@@ -59,10 +65,21 @@ function HandleEditor({
 
   return (
     <div className="mt-4 pt-4 border-t border-border">
-      <HandleField value={value} onChange={setValue} onCheckChange={setCheck} />
-      {current === null && (
-        <p className="text-muted text-[12.5px] mt-1 mb-2">{t('settings.handleNotSet')}</p>
-      )}
+      <HandleField
+        value={value}
+        onChange={setValue}
+        onCheckChange={setCheck}
+        disabled={locked}
+      />
+      {locked ? (
+        <p className="text-muted text-[12.5px] mt-1 mb-2" role="status">
+          {t('settings.handleLockedNote')}
+        </p>
+      ) : current === null ? (
+        <p className="text-bad-text text-[12.5px] mt-1 mb-2" role="alert">
+          {t('settings.handleAutoFailed')}
+        </p>
+      ) : null}
       <Button full onClick={handleSave} disabled={!canSave}>
         {saving ? t('settings.saving') : t('settings.handleSave')}
       </Button>

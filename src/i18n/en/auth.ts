@@ -72,6 +72,7 @@ export const auth = {
   handleInvalid: "The name must be lowercase English letters, numbers, a dot and an underscore, from 3 to 30 characters, starting and ending with a letter or a number, with no two consecutive dots.",
   handleOwnReleased: "This was your name before — you can return to it.",
   handleSuggestionsLabel: "Ready suggestions:",
+  handleAutoNote: "Your username is generated automatically after your account is activated — you can change it later in Settings.",
   signOut: "Sign out",
   resetFailed: "Could not set the password.",
   resetTitle: "Set a new password",

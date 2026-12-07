@@ -667,11 +667,11 @@ describe('AssistantPage — interactive reply options (owner 2026-12-03)', () =>
     kind: 'answered',
     runId: 'r-grid',
     tool: 'assistant_answer',
-    result: { text: 'اختار إجراء من الأزرار دي أو اكتب طلبه زي أمثلتها' },
+    result: { text: 'اختار إجراء من الأزرار دي أو اكتب طلبك زي أمثلتها' },
     options: [
       {
         id: 'unpaid_students',
-        label: 'المتأخرات والمستحقات',
+        label: 'المتأخرات',
         message: 'مين عليه متأخرات؟',
         disabled: false,
         soon: false,
@@ -698,7 +698,7 @@ describe('AssistantPage — interactive reply options (owner 2026-12-03)', () =>
   it('an answered reply renders its options as pill buttons under the bubble', async () => {
     const options = await sendGrid()
 
-    const active = screen.getByRole('button', { name: /المتأخرات والمستحقات/ })
+    const active = screen.getByRole('button', { name: /المتأخرات/ })
     expect(active.className).toContain('rounded-full')
     expect((active as HTMLButtonElement).disabled).toBe(false)
     expect(options.contains(active)).toBe(true)
@@ -720,7 +720,7 @@ describe('AssistantPage — interactive reply options (owner 2026-12-03)', () =>
       options: [],
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /المتأخرات والمستحقات/ }))
+    fireEvent.click(screen.getByRole('button', { name: /المتأخرات/ }))
 
     expect(await screen.findByText('مين عليه متأخرات؟')).toBeInTheDocument()
     expect(api.sendAssistantMessage).toHaveBeenCalledTimes(2)
