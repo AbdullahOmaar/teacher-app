@@ -71,6 +71,11 @@ const AdminTeachersPage = lazy(() =>
     default: m.TeachersPage,
   })),
 )
+const AdminTeacherManagePage = lazy(() =>
+  import('./features/platform-admin/pages/TeacherManagePage').then((m) => ({
+    default: m.TeacherManagePage,
+  })),
+)
 const AdminPlansPage = lazy(() =>
   import('./features/platform-admin/pages/PlansPage').then((m) => ({
     default: m.PlansPage,
@@ -475,6 +480,14 @@ export default function App() {
                   element={
                     <LazyRoute>
                       <AdminTeachersPage />
+                    </LazyRoute>
+                  }
+                />
+                <Route
+                  path="teachers/:teacherId"
+                  element={
+                    <LazyRoute>
+                      <AdminTeacherManagePage />
                     </LazyRoute>
                   }
                 />

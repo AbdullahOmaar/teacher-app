@@ -29,7 +29,9 @@ import type { WaIncoming } from './adapter.ts';
  * When no person directory is injected, resolution falls back to the
  * teacher directory (teacher-only profiles) — the pre-roles behavior.
  *
- * Demo data only: the directories and dataset are the fake demo ones.
+ * Demo dataset only: the dataset is the fake demo one; the directories are
+ * injected (the runner wires the layered real-capable sources — see
+ * whatsapp/run.ts and docs/WHATSAPP.md step 5).
  */
 
 export interface WaSession extends RoleSession, GuideSession, AudienceSession {

@@ -34,6 +34,11 @@ export const platformAdmin = {
   revenueNote: 'الأسعار لم تُعتمد بعد — الرقم بيظهر أول ما تُعتمد.',
   subscriptionsByPlan: 'الاشتراكات حسب الباقة',
   planTrial: 'تجريبي',
+  /** شارة الفترة التجريبية بجانب اسم الباقة الحقيقي (MR-D116) */
+  trialPeriodBadge: 'فترة تجريبية',
+  /** صفحة إدارة مدرس مستقلة (جولة الأدمن A-1) */
+  backToTeachers: 'رجوع للمدرسين',
+  workspaceNotFound: 'مساحة العمل دي مش موجودة — ممكن تكون اتحذفت أو الرابط قديم.',
   planBasic: 'أساسي',
   planPro: 'احترافي',
   planPilot: 'باقة الطيار',
