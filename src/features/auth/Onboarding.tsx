@@ -66,8 +66,10 @@ export function Onboarding() {
     setError(null)
     setBusy(true)
     try {
-      const teacher = await ensureTeacherProfile(user.id, displayName, phone || null)
-      if (handle) {
+      // (D121/0115) الاسم بيتمرّر مع الإنشاء نفسه — بيتحفظ في الصف قبل
+      // التفعيل، فمفيش داعي لخطوة الادعاء المنفصلة لو رجع الاسم محفوظاً.
+      const teacher = await ensureTeacherProfile(user.id, displayName, phone || null, handle || null)
+      if (handle && teacher.handle !== normalizeHandleInput(handle)) {
         try {
           await setTeacherHandle(teacher.id, handle)
         } catch (err) {

@@ -878,10 +878,15 @@ export async function checkSelfRegistrationAllowed(
 export async function createTeacherProfileViaRpc(
   displayName: string,
   phone?: string | null,
+  handle?: string | null,
 ): Promise<TeacherRow | null> {
+  // (D121/0115) الاسم المختار بيتمرّر جوه RPC الإنشاء نفسه: بوابة التفعيل
+  // بتمنع set_teacher_handle قبل التفعيل، والدالة دي مستثناة أصلاً — فالاسم
+  // بيتحفظ مع الصف بدل ما يضيع على حساب لسه مااتفعّلش.
   const { data, error } = await db().rpc('create_teacher_profile_for_self', {
     p_display_name: displayName.trim(),
     p_phone: phone?.trim() || '',
+    p_handle: handle?.trim() || null,
   })
   if (error) {
     if (isMissingRpcFunction(error)) return null
@@ -1124,7 +1129,7 @@ export async function ensureTeacherProfile(
   // المسار الأول: RPC البوابة (0057) — ينشئ الملف غير مفعّل ويرفض
   // المسجّل المرفوض خادمياً؛ غياب الدالة قبل تطبيق المهاجرة يرجع
   // null فيسقط للمسار القديم أدناه (التسجيل المفتوح الحالي).
-  const viaRpc = await createTeacherProfileViaRpc(displayName, phone)
+  const viaRpc = await createTeacherProfileViaRpc(displayName, phone, handle)
   if (viaRpc) return ensureGeneratedHandle(await claimHandleBestEffort(viaRpc, handle), displayName)
   const existing = await fetchOwnTeacher(userId)
   if (!existing) {

@@ -3787,6 +3787,7 @@ export type Database = {
           Args: {
             p_display_name: string
             p_phone: string
+            p_handle?: string | null
           }
           Returns: Json
         }
