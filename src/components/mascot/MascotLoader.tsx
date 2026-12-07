@@ -178,7 +178,7 @@ export function MascotSplash() {
       <div className="text-muted text-[14px]">{t('mascot.loading')}</div>
       {/* ختم الإصدار ووقت النشر (قاعدة المالك 2026-11-25): سطر ظاهر
           أسفل هوية السبلاش، مبني من بيانات البناء عبر lib/buildInfo */}
-      <div className="text-muted text-[13.5px] mt-3">{versionStampLine()}</div>
+      {import.meta.env.VITE_HIDE_BUILD_STAMP !== '1' && <div className="text-muted text-[13.5px] mt-3">{versionStampLine()}</div>}
     </div>
   )
 }
