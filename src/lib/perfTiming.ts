@@ -11,8 +11,6 @@ export interface PerfSample {
   ms: number
   /** طول المصفوفة أو عدد مفاتيح الكائن — null لو الناتج مش قابلاً للعد */
   rows: number | null
-  /** وقت العينة ISO */
-  at: string
 }
 
 const MAX_SAMPLES = 200
@@ -33,27 +31,11 @@ export function rowsOf(data: unknown): number | null {
 
 function record(name: string, started: number, rows: number | null, failed: boolean): void {
   const ms = Math.round((now() - started) * 10) / 10
-  const sample: PerfSample = {
-    name: failed ? `${name} (failed)` : name,
-    ms,
-    rows,
-    at: new Date().toISOString(),
-  }
+  const sample: PerfSample = { name: failed ? `${name} (failed)` : name, ms, rows }
   SAMPLES.push(sample)
   if (SAMPLES.length > MAX_SAMPLES) SAMPLES.shift()
   const w = globalThis as { __perfSamples?: PerfSample[] }
   w.__perfSamples = SAMPLES
-  if (typeof console !== 'undefined' && typeof console.info === 'function') {
-    console.info(
-      `[perf] ${sample.name}: ${sample.ms}ms`,
-      sample.rows === null ? '' : `rows=${sample.rows}`,
-    )
-  }
-}
-
-/** عينات حالية (نسخة) */
-export function perfSamples(): PerfSample[] {
-  return [...SAMPLES]
 }
 
 /** تصفير العينات — للاختبارات ولبداية قياس نظيف */

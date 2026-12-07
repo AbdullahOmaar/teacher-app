@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clearPerfSamples, perfSamples, rowsOf, timed } from './perfTiming'
+import { clearPerfSamples, rowsOf, timed } from './perfTiming'
+
+/** العينات متاحة للقراءة من window.__perfSamples كما في المتصفح */
+function samples() {
+  return (globalThis as { __perfSamples?: { name: string; ms: number; rows: number | null }[] })
+    .__perfSamples ?? []
+}
 
 describe('timed — قياس زمن خفيف لنداءات RPC (OS-17)', () => {
   beforeEach(() => clearPerfSamples())
@@ -7,11 +13,11 @@ describe('timed — قياس زمن خفيف لنداءات RPC (OS-17)', () => 
   it('يسجّل المدة وعدد الصفوف ويرجّع الناتج كما هو', async () => {
     const out = await timed('demo_rpc', async () => [1, 2, 3])
     expect(out).toEqual([1, 2, 3])
-    const samples = perfSamples()
-    expect(samples).toHaveLength(1)
-    expect(samples[0].name).toBe('demo_rpc')
-    expect(samples[0].rows).toBe(3)
-    expect(samples[0].ms).toBeGreaterThanOrEqual(0)
+    const got = samples()
+    expect(got).toHaveLength(1)
+    expect(got[0].name).toBe('demo_rpc')
+    expect(got[0].rows).toBe(3)
+    expect(got[0].ms).toBeGreaterThanOrEqual(0)
   })
 
   it('الفشل يُسجَّل باسم مميّز ويُعاد رمي الخطأ نفسه', async () => {
@@ -20,10 +26,10 @@ describe('timed — قياس زمن خفيف لنداءات RPC (OS-17)', () => 
         throw new Error('x')
       }),
     ).rejects.toThrow('x')
-    const samples = perfSamples()
-    expect(samples).toHaveLength(1)
-    expect(samples[0].name).toBe('boom (failed)')
-    expect(samples[0].rows).toBeNull()
+    const got = samples()
+    expect(got).toHaveLength(1)
+    expect(got[0].name).toBe('boom (failed)')
+    expect(got[0].rows).toBeNull()
   })
 
   it('rowsOf: مصفوفة بطولها، وكائن بعدد مفاتيحه، وغير القابل للعد null', () => {
@@ -35,6 +41,6 @@ describe('timed — قياس زمن خفيف لنداءات RPC (OS-17)', () => 
 
   it('السقف ٢٠٠ عينة يمنع التراكم بلا حد', async () => {
     for (let i = 0; i < 205; i += 1) await timed('n', async () => null)
-    expect(perfSamples()).toHaveLength(200)
+    expect(samples()).toHaveLength(200)
   })
 })
