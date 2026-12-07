@@ -2,6 +2,7 @@ import { t } from '../../i18n'
 import { fetchProviderKeyStatus } from '../assistant/apiAssistant'
 import { attendanceRatePct } from '../../lib/format'
 import { db } from '../../lib/supabase'
+import { timed } from '../../lib/perfTiming'
 import type { InvoiceBalanceRow, SessionRow } from '../../types/database'
 
 // ---------------------------------------------------------------------------
@@ -144,12 +145,15 @@ export interface HomePayload {
 }
 
 async function fetchHomePayloadRpc(teacherId: string): Promise<HomePayload> {
-  const { data, error } = await db().rpc('home_payload', {
-    p_teacher_id: teacherId,
-    p_today: todayStr(),
+  // OS-17: زمن النداء وحجمه يُسجَّلان محلياً (perfTiming) — بلا طلب إضافي
+  return timed('home_payload', async () => {
+    const { data, error } = await db().rpc('home_payload', {
+      p_teacher_id: teacherId,
+      p_today: todayStr(),
+    })
+    if (error) throw error
+    return data as unknown as HomePayload
   })
-  if (error) throw error
-  return data as unknown as HomePayload
 }
 
 const HOME_PAYLOAD_TTL_MS = 5_000

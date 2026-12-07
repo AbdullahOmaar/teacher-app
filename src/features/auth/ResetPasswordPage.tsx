@@ -8,7 +8,7 @@ import { Logo } from '../../components/brand/Logo'
 import { useMascotVisible } from '../../components/mascot/useMascotVisible'
 import doffyIcon from '../../assets/mascot/icon.webp'
 import { Check, Loader2, Send } from 'lucide-react'
-import { confirmRecoveryWithCode, requestPasswordReset, updatePassword, validateEmailField } from './api'
+import { adoptRecoveryLink, confirmRecoveryWithCode, requestPasswordReset, updatePassword, validateEmailField } from './api'
 import { CodeEntry } from './CodeEntry'
 import { WhatsappRecovery } from './WhatsappRecovery'
 import { WHATSAPP_RECOVERY_ENABLED } from '../../lib/phone'
@@ -41,6 +41,10 @@ export function ResetPasswordPage() {
   )
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
+  // مسار الرابط الملصوق (OS-19): القالب الحي يبعت رابطاً لا كوداً، فلا
+  // يبقى المستخدم في طريق مسدود لو الكود مش في الرسالة
+  const [linkInput, setLinkInput] = useState('')
+  const [linkMsg, setLinkMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // حارس إرسال مكرر (3A-914) — نفس نمط صفحة الدخول: الـref يُقفل
   // متزامناً داخل المعالج نفسه (تعطيل الزر وحده قد يسبقه إرسال ثانٍ)،
@@ -86,6 +90,19 @@ export function ResetPasswordPage() {
       setCodeRequested(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.passwordResetFailed'))
+    } finally {
+      endBusy()
+    }
+  }
+
+  const handlePasteLink = async () => {
+    setLinkMsg(null)
+    if (!beginBusy()) return
+    try {
+      // نجاح التبني يُغيّر الجلسة، فيُعاد الرسم إلى نموذج كلمة المرور الجديدة
+      await adoptRecoveryLink(linkInput)
+    } catch (err) {
+      setLinkMsg(err instanceof Error ? err.message : t('auth.resetLinkInvalid'))
     } finally {
       endBusy()
     }
@@ -149,15 +166,39 @@ export function ResetPasswordPage() {
             </>
           ) : !session ? (
             codeRequested ? (
-              <CodeEntry
-                email={emailInput}
-                hint={t('auth.recoveryCodeSentNotice')}
-                verifyLabel={t('auth.verifyRecoveryCode')}
-                onVerify={(token) => confirmRecoveryWithCode(emailInput, token)}
-                onResend={() => requestPasswordReset(emailInput)}
-                onBack={() => setCodeRequested(false)}
-                backLabel={t('auth.changeEmail')}
-              />
+              <>
+                <CodeEntry
+                  email={emailInput}
+                  hint={t('auth.recoveryCodeSentNotice')}
+                  verifyLabel={t('auth.verifyRecoveryCode')}
+                  onVerify={(token) => confirmRecoveryWithCode(emailInput, token)}
+                  onResend={() => requestPasswordReset(emailInput)}
+                  onBack={() => setCodeRequested(false)}
+                  backLabel={t('auth.changeEmail')}
+                />
+                <div className="mt-4 pt-3 border-t border-black/10">
+                  {linkMsg && (
+                    <p className="bg-bad-soft text-bad-text text-[13.5px] font-semibold rounded-xl px-3 py-2 mb-2 mt-0" role="alert">
+                      {linkMsg}
+                    </p>
+                  )}
+                  <TextInput
+                    dir="ltr"
+                    value={linkInput}
+                    onChange={(e) => setLinkInput(e.target.value)}
+                    placeholder={t('auth.recoveryLinkPasteHint')}
+                  />
+                  <Button
+                    full
+                    type="button"
+                    className="mt-2"
+                    disabled={busy || !linkInput.trim()}
+                    onClick={handlePasteLink}
+                  >
+                    {t('auth.recoveryLinkPasteCta')}
+                  </Button>
+                </div>
+              </>
             ) : WHATSAPP_RECOVERY_ENABLED && channel === 'whatsapp' ? (
               <>
                 <WhatsappRecovery />

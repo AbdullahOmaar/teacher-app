@@ -13,9 +13,10 @@
 | invite.html | دعوة للانضمام كمساعد في مستر | mailer_subjects_invite / mailer_templates_invite_content |
 | magic-link.html | رابط الدخول إلى مستر | mailer_subjects_magic_link / mailer_templates_magic_link_content |
 | reauthentication.html | رمز التحقق في مستر | mailer_subjects_reauthentication / mailer_templates_reauthentication_content |
+| recovery.html | استعادة كلمة المرور في مستر | mailer_subjects_recovery / mailer_templates_recovery_content |
 | email-change.html | تأكيد بريدك الجديد في مستر | mailer_subjects_email_change / mailer_templates_email_change_content |
 
-قالب استعادة كلمة المرور عربي أصلاً فلا ملف له هنا — لا يُمس.
+قالب استعادة كلمة المرور كان عربياً على المشروع فقط وبلا ملف هنا؛ أُضيف `recovery.html` (OS-19) لأن الشاشة تطلب كوداً من ٦ أرقام والقالب الحي كان يبعت رابطاً فقط — المصدر بقى في الريبو، والتطبيق على المشروع لسه خطوة إعداد.
 
 ## التطبيق على مشروع
 

@@ -235,6 +235,49 @@ export async function confirmRecoveryWithCode(email: string, token: string): Pro
   if (error) throw new Error(translateAuthError(error.message))
 }
 
+/**
+ * تبنّي رابط استعادة ملصوق (OS-19): قالب الاستعادة الحي على المشروع يبعت
+ * رابطاً لا كوداً، فلو المستخدم لصق الرابط هنا نستخرج منه جلسة الاستعادة
+ * نفسها التي كان سينشئها فتح الرابط — فيصل لنفس نموذج كلمة المرور الجديدة
+ * بدل ما يتوه. نقبل الشكلين: implicit (#access_token&refresh_token) وPKCE
+ * (?code)، ونرفض رابطاً منتهياً أو غير صالح برسالة عربية صريحة.
+ */
+export async function adoptRecoveryLink(raw: string): Promise<void> {
+  const text = raw.trim()
+  if (!text) throw new Error(t('auth.resetLinkInvalid'))
+  const withScheme = /^https?:\/\//i.test(text) ? text : `https://${text}`
+  let url: URL
+  try {
+    url = new URL(withScheme)
+  } catch {
+    throw new Error(t('auth.resetLinkInvalid'))
+  }
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ''))
+  const errText =
+    hash.get('error_description') ?? url.searchParams.get('error_description')
+  const errCode = hash.get('error') ?? url.searchParams.get('error')
+  if (errText || errCode) throw new Error(t('auth.resetLinkInvalid'))
+  const accessToken =
+    hash.get('access_token') ?? url.searchParams.get('access_token')
+  const refreshToken =
+    hash.get('refresh_token') ?? url.searchParams.get('refresh_token')
+  if (accessToken && refreshToken) {
+    const { error } = await db().auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    })
+    if (error) throw new Error(translateAuthError(error.message))
+    return
+  }
+  const code = url.searchParams.get('code') ?? hash.get('code')
+  if (code) {
+    const { error } = await db().auth.exchangeCodeForSession(code)
+    if (error) throw new Error(translateAuthError(error.message))
+    return
+  }
+  throw new Error(t('auth.resetLinkInvalid'))
+}
+
 /** لقطة مستخدم Auth التي تحتاجها بطاقة تأكيد البريد في الإعدادات */
 export interface AuthUserSnapshot {
   email: string | null

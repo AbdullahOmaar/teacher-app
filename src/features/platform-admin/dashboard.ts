@@ -1,4 +1,5 @@
 import { db } from '../../lib/supabase'
+import { timed } from '../../lib/perfTiming'
 import { isMissingRpcFunction } from '../auth/api'
 import type { PlatformWorkspace } from './panel'
 
@@ -90,12 +91,15 @@ export function parsePlatformDashboard(data: unknown): PlatformDashboard {
 
 /** تجميعات لوحة القيادة — null عند غياب 0090 (حالة «قريباً») */
 export async function fetchPlatformDashboard(): Promise<PlatformDashboard | null> {
-  const { data, error } = await db().rpc('platform_dashboard')
-  if (error) {
-    if (isMissingRpcFunction(error)) return null
-    throw error
-  }
-  return parsePlatformDashboard(data)
+  // OS-17: زمن اللوحة وحجم ناتجها يُسجَّلان محلياً قبل أي تخفيف
+  return timed('platform_dashboard', async () => {
+    const { data, error } = await db().rpc('platform_dashboard')
+    if (error) {
+      if (isMissingRpcFunction(error)) return null
+      throw error
+    }
+    return parsePlatformDashboard(data)
+  })
 }
 
 /**
