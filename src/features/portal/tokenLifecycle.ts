@@ -65,7 +65,7 @@ export function tokenExpiresAt(ttlDays: number, nowMs: number = Date.now()): str
 // ---------------------------------------------------------------------------
 
 export const GUARDIAN_SECTION_KEYS = ['attendance', 'scores', 'notes', 'money', 'groups'] as const
-export const STUDENT_SECTION_KEYS = ['schedule', 'homework', 'grades', 'money'] as const
+export const STUDENT_SECTION_KEYS = ['schedule', 'homework', 'grades', 'money', 'content'] as const
 export type GuardianSectionKey = (typeof GUARDIAN_SECTION_KEYS)[number]
 export type StudentSectionKey = (typeof STUDENT_SECTION_KEYS)[number]
 

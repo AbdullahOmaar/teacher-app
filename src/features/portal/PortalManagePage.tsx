@@ -39,6 +39,7 @@ const STUDENT_TOGGLES: { key: StudentSectionKey; label: string }[] = [
   { key: 'homework', label: t('portal.secStudentHomework') },
   { key: 'grades', label: t('portal.secStudentGrades') },
   { key: 'money', label: t('portal.secStudentMoney') },
+  { key: 'content', label: t('portal.secStudentContent') },
 ]
 
 /**

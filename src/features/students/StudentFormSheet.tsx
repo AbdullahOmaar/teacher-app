@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Save } from 'lucide-react'
 import { Sheet } from '../../components/ui/Sheet'
 import { Button } from '../../components/ui/Button'
@@ -28,6 +28,12 @@ interface GroupDraft {
   prepaid: string
 }
 
+/** توكن تكرار لكل فتح للفورم (MR-D116) — يوحّد الضغطتين في نداء واحد */
+const newCreateToken = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
 const emptyToNull = (v: string) => {
   const tok = v.trim()
   return tok === '' ? null : tok
@@ -56,6 +62,11 @@ export function StudentFormSheet({
   const [error, setError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // حارس الضغطة المزدوجة (MR-D116): مرجع متزامن لا ينتظر إعادة العرض —
+  // ضغطتان في نفس اللحظة تدخلان save معاً قبل أن يتعطّل الزر بـ saving،
+  // فيسدّه هذا الحارس قبل أي كتابة، ويوحّدهما توكن التكرار أيضاً.
+  const inFlightRef = useRef(false)
+  const requestTokenRef = useRef<string>(newCreateToken())
 
   const [drafts, setDrafts] = useState<Record<string, GroupDraft>>(() => {
     const map: Record<string, GroupDraft> = {}
@@ -122,6 +133,9 @@ export function StudentFormSheet({
         prepaid_sessions: g.billing_type === 'per_session_prepaid' ? prepaidNum : null,
       })
     }
+    // الحارس قبل أي كتابة: الضغطة الثانية في نفس اللحظة تخرج من هنا
+    if (inFlightRef.current) return
+    inFlightRef.current = true
     setSaving(true)
     try {
       if (initial) {
@@ -148,12 +162,17 @@ export function StudentFormSheet({
         }
       } else {
         // إنشاء + تسجيل ذري (0082 — MR-D16): أي رفض يتراجع عن الكل.
-        await createStudentWithEnrollments.mutateAsync({ input, enrollments: enrolments })
+        await createStudentWithEnrollments.mutateAsync({
+          input,
+          enrollments: enrolments,
+          requestToken: requestTokenRef.current,
+        })
       }
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : t('groups.formSaveError'))
     } finally {
+      inFlightRef.current = false
       setSaving(false)
     }
   }

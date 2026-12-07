@@ -3268,6 +3268,7 @@ export type Database = {
           portal_student_show_homework: boolean
           portal_student_show_grades: boolean
           portal_student_show_money: boolean
+          portal_student_show_content: boolean
         }
         Insert: {
           teacher_id: string
@@ -3297,6 +3298,7 @@ export type Database = {
           portal_student_show_homework?: boolean
           portal_student_show_grades?: boolean
           portal_student_show_money?: boolean
+          portal_student_show_content?: boolean
         }
         Update: {
           teacher_id?: string
@@ -3326,6 +3328,7 @@ export type Database = {
           portal_student_show_homework?: boolean
           portal_student_show_grades?: boolean
           portal_student_show_money?: boolean
+          portal_student_show_content?: boolean
         }
         Relationships: [
           {
