@@ -1,6 +1,7 @@
 import { MisterBot, MISTER_INTENT_EXAMPLES } from './bot.ts';
 import type { MisterData, GroupBilling } from './data.ts';
 import type { MisterWrites } from './writes.ts';
+import type { LearningStore } from './learning-store.ts';
 import {
   collectionText, homeworkRangeText, compareGroupsText,
   COLLECTION_RANGE_LABELS, HOMEWORK_RANGE_LABELS,
@@ -83,11 +84,23 @@ export interface GuideSession {
   /** Ms epoch of the last activity inside the current flow (expiry clock). */
   flowTouchedAt?: number;
   /**
+   * The verified teacher id of this session (set by the channel's
+   * identity binding — same field as RoleSession.teacherId). The guide
+   * itself only reads it as the durable-learning key; sessions without
+   * it never hydrate or persist learning.
+   */
+  teacherId?: string;
+  /**
    * Learned corrections (text signature → intent): when a clarification
    * is resolved by a tap, the asked text's signature is remembered and a
-   * similar re-ask routes directly (bot ctx.learned). Session-scoped.
+   * similar re-ask routes directly (bot ctx.learned). Session-scoped —
+   * unless a LearningStore is configured, in which case this map is
+   * hydrated from the teacher's durable row at session start and every
+   * confirmed correction is written back (mister/learning-store.ts).
    */
   learned?: Record<string, string>;
+  /** True once this session's learning was hydrated from the durable store. */
+  learningLoaded?: boolean;
   /**
    * Intent pick counts for this identity (clarify taps + capability
    * taps). The session object lives in the channel bots' SessionStore,
@@ -125,6 +138,14 @@ export interface GuideDeps {
    * way. Unset (tests, web harness) = never compress.
    */
   channel?: GuideChannel;
+  /**
+   * Durable per-teacher learning store (mister/learning-store.ts).
+   * When set, a verified teacher's learned corrections + pick counts
+   * are hydrated into the session at its start and written back on
+   * every confirmed signal, so they survive across sessions. Unset =
+   * the #321 behavior, learning lives and dies with the session.
+   */
+  learningStore?: LearningStore;
 }
 
 export const DEFAULT_FLOW_TTL_MS = 15 * 60 * 1000;
@@ -155,6 +176,7 @@ export class MisterGuide {
   private now: () => number;
   private flowTtlMs: number;
   private channel?: GuideChannel;
+  private learningStore?: LearningStore;
 
   constructor(deps: GuideDeps) {
     this.bot = new MisterBot({ data: deps.data, today: deps.today });
@@ -165,6 +187,7 @@ export class MisterGuide {
     this.now = deps.now ?? (() => Date.now());
     this.flowTtlMs = deps.flowTtlMs ?? DEFAULT_FLOW_TTL_MS;
     this.channel = deps.channel;
+    this.learningStore = deps.learningStore;
   }
 
   // ---------- channel-aware answer compression ----------
@@ -195,10 +218,48 @@ export class MisterGuide {
     };
   }
 
-  /** Record an intent pick for this identity (clarify/capability taps). */
+  /**
+   * Record an intent pick for this identity (clarify/capability taps).
+   * bumpPick is called from exactly the two confirmed-signal points of
+   * #321 — a resolved clarification tap and a capability tap — so
+   * persisting here writes back on confirmed signals only, under the
+   * very same conditions; nothing new is learned by persisting.
+   */
   private bumpPick(session: GuideSession, intent: string): void {
     session.picks ??= {};
     session.picks[intent] = (session.picks[intent] ?? 0) + 1;
+    this.persistLearning(session);
+  }
+
+  // ---------- durable learning (mister/learning-store.ts) ----------
+
+  /**
+   * Hydrate the session's learned corrections + pick counts from the
+   * teacher's durable row — once per session, at its first guided
+   * interaction. Only the session's OWN verified teacher id is ever
+   * looked up, so one teacher's learning can never leak into another's
+   * session. Entries the session already holds win (they are newer);
+   * pick counts merge by max, so a snapshot-restored session never
+   * double-counts what the store already has.
+   */
+  private hydrateLearning(session: GuideSession): void {
+    if (!this.learningStore || !session.teacherId || session.learningLoaded) return;
+    session.learningLoaded = true;
+    const stored = this.learningStore.get(session.teacherId);
+    if (!stored) return;
+    session.learned = { ...stored.learned, ...(session.learned ?? {}) };
+    const picks: Record<string, number> = { ...stored.picks };
+    for (const [k, v] of Object.entries(session.picks ?? {})) picks[k] = Math.max(picks[k] ?? 0, v);
+    session.picks = picks;
+  }
+
+  /** Write the session's full learning state back to the durable store. */
+  private persistLearning(session: GuideSession): void {
+    if (!this.learningStore || !session.teacherId) return;
+    this.learningStore.record(session.teacherId, {
+      learned: { ...(session.learned ?? {}) },
+      picks: { ...(session.picks ?? {}) },
+    });
   }
 
   // ---------- flow lifecycle: start / touch / expiry ----------
@@ -336,6 +397,7 @@ export class MisterGuide {
   private handleTextInner(session: GuideSession, rawText: string): BotReply {
     const expired = this.expiredReply(session);
     if (expired) return expired;
+    this.hydrateLearning(session);
     const text = rawText.trim();
     const flow = session.flow;
     if (flow) return this.flowText(session, flow, text);
@@ -428,6 +490,7 @@ export class MisterGuide {
   private handleCallbackInner(session: GuideSession, data: string): BotReply {
     const expired = this.expiredReply(session);
     if (expired) return expired;
+    this.hydrateLearning(session);
     if (data === 'menu') { this.clearFlow(session); return this.menu(); }
     if (data === 'more:full') {
       // The full text behind a channel-compressed answer.
