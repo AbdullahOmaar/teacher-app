@@ -21,6 +21,22 @@ import type { ActivationChoice } from './dashboard'
  * i18n حرفية في كل فرع (لا بناء ديناميكي لأسماء المفاتيح أبداً).
  */
 
+/**
+ * الباقة الفعلية المعروضة لمساحة عمل (MR-D116 — ملاحظة مالك
+ * 2026-12-04): التجريبي عندنا هو الاحترافي (Pro) مجانًا 30 يومًا،
+ * فمساحة على باقة trial اسم باقتها الحقيقي «احترافي» — وكلمة
+ * «تجريبي» تظهر شارةَ فترةٍ لا اسمَ باقة. أسماء الكتالوج نفسها
+ * (قائمة الباقات وعدّاداتها) تبقى بـplanLabel كما هي.
+ */
+export function effectivePlanSlug(slug: string | null): string | null {
+  return slug === 'trial' ? 'pro' : slug
+}
+
+/** اسم باقة مساحة عمل كما يراه الأدمن في قوائم المدرسين ولوحاتهم. */
+export function workspacePlanLabel(slug: string | null): string {
+  return planLabel(effectivePlanSlug(slug))
+}
+
 export function planLabel(slug: string | null): string {
   switch (slug) {
     case 'basic':

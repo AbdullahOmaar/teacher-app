@@ -146,6 +146,34 @@ TELEGRAM.md / WHATSAPP.md):
    run against the real Telegram/WhatsApp APIs (needs the owner-side
    tokens and number from the vault).
 
+## Booking-funnel measurement (`mister/funnel.ts`, owner improvement item 6)
+
+The guide's three write flows (add student / add group / add extra
+session) are measured as a conversion funnel, per verified teacher, per
+channel, per day:
+
+- **booking_started** — a start entry point ran (`flow:add_student` /
+  `flow:add_group` / `flow:add_session` tap or a typed trigger phrase).
+- **booking_step** — the open flow advanced to a different step.
+- **booking_completed** — the confirmation was accepted AND the write
+  succeeded (the guide's `flow_done` replies; a failed write records
+  neither completion nor abandonment — the system failed, not the user).
+- **booking_abandoned** — explicit cancel (`nav:cancel`, «لا», `cfm:no`,
+  menu exit) with reason `cancel`, or idle-TTL expiry with `expired`.
+
+Events are ABSTRACT KEYS ONLY (teacher id, channel, day, flow, kind,
+step kind, reason) — no message text, names or phone numbers are ever
+recorded, so the store can never become a transcript. Storage follows
+the project store pattern: `InMemoryFunnelStore` (default) or
+`SupabaseFunnelStore` behind `MISTER_FUNNEL_SUPABASE_URL` +
+`_ANON_KEY` / `_TOKEN` / `ALLOWED_HOSTS` (table DDL in
+`mister/funnel-schema.sql`, applied at activation like the learning
+store — not a numbered app migration). With nothing configured the
+measurement still works inside the process; it simply does not persist.
+The teacher sees his own today-funnel in the guide's reports menu
+(📈 تحويل الحجوزات); cross-day/channel aggregation for the platform is
+`summarizeFunnel` over the store.
+
 ## Tests
 
 `tests/engine.test.ts` (classification, paging, limit enforcement),

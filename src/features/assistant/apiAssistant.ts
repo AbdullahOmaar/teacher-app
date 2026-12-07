@@ -293,7 +293,11 @@ export async function confirmAssistantProposal(
   teacherId: string,
   runId: string,
   payloadHash: string,
-): Promise<{ tool: string; result: Record<string, unknown> }> {
+): Promise<{
+  tool: string
+  result: Record<string, unknown>
+  options: AssistantReplyOption[]
+}> {
   const data = await invokeAssistant({
     action: 'confirm',
     teacher_id: teacherId,
@@ -303,6 +307,9 @@ export async function confirmAssistantProposal(
   return {
     tool: String(data.tool ?? ''),
     result: isRecord(data.result) ? data.result : {},
+    // خيارات ما بعد التنفيذ (ذاكرة 0131: زر «انسَ ده» بعد الحفظ) —
+    // حقل إضافي من الدالة؛ غيابه (نشر أقدم/أدوات أخرى) = بلا خيارات.
+    options: parseReplyOptions(data.options),
   }
 }
 

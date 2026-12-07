@@ -19,7 +19,7 @@ import {
   usePlatformWorkspaces,
 } from '../hooks'
 import { panelSectionState, type PlatformWorkspace } from '../panel'
-import { planLabel } from '../labels'
+import { workspacePlanLabel } from '../labels'
 import {
   checkAppHealth,
   checkDbHealth,
@@ -277,7 +277,7 @@ function PendingCard({
                   <span className="font-bold">{w.displayName}</span>{' '}
                   <span className="text-muted">{w.ownerEmail}</span>
                   <div className="text-muted text-[12.5px] mt-0.5">
-                    {t('platformAdmin.colPlan')}: {planLabel(w.planSlug)}
+                    {t('platformAdmin.colPlan')}: {workspacePlanLabel(w.planSlug)}
                     {' · '}
                     {t('platformAdmin.registeredOn')}{' '}
                     {new Date(w.createdAt).toLocaleDateString('ar-EG')}
@@ -323,7 +323,7 @@ function LatestCard({
               <span className="font-bold">{w.displayName}</span>{' '}
               <span className="text-muted">{w.ownerEmail}</span>
               <div className="text-muted text-[12.5px] mt-0.5">
-                {t('platformAdmin.colPlan')}: {planLabel(w.planSlug)}
+                {t('platformAdmin.colPlan')}: {workspacePlanLabel(w.planSlug)}
                 {' · '}
                 {w.accountActivated
                   ? t('platformAdmin.statusActivated')

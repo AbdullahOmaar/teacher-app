@@ -51,10 +51,46 @@ MISTER_ALLOWED_CHAT_IDS=<optional in parity mode, required in legacy mode>
 
    Both tokens in one process also works. Legacy-mode Mister data: demo by
    default, or MISTER_CSV_DIR / MISTER_JSON.
+4. Optional — durable per-teacher learning (parity mode): set
+   `MISTER_LEARNING_SUPABASE_URL`, `MISTER_LEARNING_SUPABASE_ANON_KEY`,
+   `MISTER_LEARNING_SUPABASE_TOKEN` and `MISTER_LEARNING_ALLOWED_HOSTS`.
+   See "Durable per-teacher learning" below.
 3. Rules built in: private chats only; text, inline-keyboard taps and
    contact shares handled; input capped at 500 chars; replies chunked
    under Telegram's limit; every callback tap is answered; errors never
    include the token; poll loop retries with backoff.
+
+## Durable per-teacher learning
+
+What the guide learns from a teacher (PR #321) — text-signature →
+intent corrections from resolved clarifications, and intent pick
+counts — used to live only inside the session and died with it. With a
+learning store configured (`mister/learning-store.ts`), the signals
+are **durable per verified teacher**: hydrated into the session at its
+start, written back on every confirmed signal (the same #321
+confirmation points — a resolved clarification tap or a capability
+tap; persistence widens nothing about what counts as learning), and
+keyed by the exact verified teacher id, so one teacher's corrections
+are never read into another's session. Sessions without a verified
+teacher id neither read nor write learning.
+
+- **Store**: Supabase table `bot_teacher_learning` (one row per
+  teacher: `learned` + `picks` JSONB). DDL in
+  `mister/learning-schema.sql` — applied once, separately, through the
+  repo migration path when enabling; never auto-applied by the bots.
+- **Config**: `MISTER_LEARNING_SUPABASE_URL` + `_ANON_KEY` + `_TOKEN`
+  + `MISTER_LEARNING_ALLOWED_HOSTS` (host allow-list, same pattern as
+  the directories). The token needs INSERT/UPDATE on this one table —
+  it is NOT the directories' read-only token; keep it dedicated.
+- **Bounds**: the payload is the teacher's own phrasing signatures
+  (stemmed tokens, never raw message text) and intent counts — no
+  student data, no message bodies. RLS is on with no end-user
+  policies; only the bot's token reaches the table.
+- **Failure behavior**: a failed write is logged (never thrown into
+  the reply path); the in-memory snapshot keeps serving the session
+  and the next confirmed signal retries the write.
+- **Off by default**: with the env unset there is no store and the
+  behavior is exactly #321's session-scoped learning.
 
 ## Not done — before live use
 

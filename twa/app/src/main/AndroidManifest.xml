@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.MisterTwa">
+
+        <!-- MainActivity MUST be exported: it is the launcher entry of a Trusted
+             Web Activity. Android refuses to install a TWA whose launcher activity
+             is not exported, and the verified app-link filter below binds it to
+             mister-demo.pages.dev only. Nothing else is exposed. -->
+        <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+
+            <!-- TWA configuration read by android-browser-helper's
+                 LauncherActivity (the launching URL is also returned by
+                 MainActivity.getLaunchingUrl() — both name the same origin). -->
+            <meta-data
+                android:name="android.support.customtabs.trusted.DEFAULT_URL"
+                android:value="https://mister-demo.pages.dev/" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
+                android:resource="@color/colorPrimary" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR"
+                android:resource="@color/navigationColor" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR"
+                android:resource="@color/splashBackground" />
+
+            <!-- Launcher entry. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Verified app link for the wrapped origin: this is the filter
+                 Android matches against /.well-known/assetlinks.json on the
+                 origin so the TWA opens without a browser URL bar. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="mister-demo.pages.dev" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

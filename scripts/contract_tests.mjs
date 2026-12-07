@@ -506,13 +506,13 @@ console.log('contract: assistant-chat')
     (body) => {
       check('permissions: status ok', body.status === 'ok')
       check(
-        'permissions: matrix shape 10 reads / 7 confirm',
-        Array.isArray(body.matrix?.reads) && body.matrix.reads.length === 10
-          && Array.isArray(body.matrix?.confirm) && body.matrix.confirm.length === 7,
+        'permissions: matrix shape 11 reads / 9 confirm',
+        Array.isArray(body.matrix?.reads) && body.matrix.reads.length === 11
+          && Array.isArray(body.matrix?.confirm) && body.matrix.confirm.length === 9,
       )
       check(
         'permissions: confirm tools are the action tools only',
-        body.matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions,batch_actions,create_alert_rule,delete_alert_rule,create_reminder',
+        body.matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions,batch_actions,create_alert_rule,delete_alert_rule,create_reminder,memory_remember,memory_forget',
       )
     },
   )

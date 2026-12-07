@@ -8,8 +8,11 @@
 //     انهيار، لا نجاح مزيّف، لا إرسال بلا أثر قابل للمتابعة.
 //  ٢) السجل يُختم «failed» بسبب واضح عند فشل الإرسال، وختم حدّ المعدل
 //     (markTested) لا يحدث إلا بعد نجاح فعلي.
-//  ٣) إجابة المساعد تُحجَب كلياً عند فشل قيد التدقيق (لا إجابة بلا أثر)،
-//     وفشل جلب البيانات يظهر كخطأ صريح لا كإجابة فارغة مزيّفة.
+//  ٣) فشل قيد التدقيق (MR-D131/D132) لا يحبس إجابة المساعد — الرد يكمل
+//     بـ200 وrun_id = null (التدقيق سجل لاحق لا بوابة إجابة)؛ والصرامة
+//     باقية على مسار الاقتراحات وحده: فشل كتابة الاقتراح = 500 بلا
+//     اقتراح بلا أثر. وفشل جلب البيانات يظهر كخطأ صريح لا كإجابة
+//     فارغة مزيّفة.
 //  ٤) أحداث Webhook لمعرّفات رسائل غير معروفة لا تُسقط المعالج (200).
 // ملحوظة صادقة: الأنوية لا تفرض مهلة نداء خاصة بها على fetch — تعتمد
 // على مهلات المنصة (Deno/المتصفح)؛ سيناريو «المهلة» هنا يُحاكى برفض
@@ -228,9 +231,46 @@ console.log('fault injection: assistant-chat dependency failures')
   const log = () => {}
   const msg = () => postReq({ teacher_id: TEACHER_ID, action: 'message', message: 'unpaid' })
 
+  // MR-D131/D132: فشل قيد التدقيق لا يحبس الإجابة — الرد يكمل بـ200
+  // وrun_id = null (التدقيق سجل لاحق لا بوابة إجابة). الصرامة باقية
+  // على مسار الاقتراحات وحده (انظر الفحص المقابل أدناه).
+  const readNoAudit = await handleAssistantChat(msg(), envOn, { ...depsBase, beginRead: async () => null }, planner, log)
+  check('assistant audit write fails (read): status 200', readNoAudit.status === 200, `got ${readNoAudit.status}`)
+  const readNoAuditBody = await readNoAudit.json().catch(() => null)
+  check(
+    'assistant audit write fails (read): answered with run_id null',
+    readNoAuditBody?.status === 'answered' && readNoAuditBody?.run_id === null && readNoAuditBody?.tool === 'unpaid_students',
+    JSON.stringify(readNoAuditBody).slice(0, 160),
+  )
+
+  // مسار الإجابة النصية: نفس الفشل-المفتوح — المخطط الحتمي لا ينتج
+  // خطوة إجابة أبداً، فمخطط اختباري صغير ينتجها مباشرة.
+  const answerPlanner = { plan: async () => ({ type: 'answer', text: 'إجابة نصية بلا أدوات' }) }
+  const answerNoAudit = await handleAssistantChat(
+    postReq({ teacher_id: TEACHER_ID, action: 'message', message: 'hello' }),
+    envOn,
+    { ...depsBase, beginRead: async () => null },
+    answerPlanner,
+    log,
+  )
+  check('assistant audit write fails (answer): status 200', answerNoAudit.status === 200, `got ${answerNoAudit.status}`)
+  const answerNoAuditBody = await answerNoAudit.json().catch(() => null)
+  check(
+    'assistant audit write fails (answer): answered with run_id null',
+    answerNoAuditBody?.status === 'answered' && answerNoAuditBody?.run_id === null && answerNoAuditBody?.tool === 'assistant_answer',
+    JSON.stringify(answerNoAuditBody).slice(0, 160),
+  )
+
+  // فحص مقابل — الصرامة باقية على الاقتراحات: فشل كتابة الاقتراح = 500.
   await expectFault(
-    'assistant audit write fails',
-    await handleAssistantChat(msg(), envOn, { ...depsBase, beginRead: async () => null }, planner, log),
+    'assistant proposal write fails',
+    await handleAssistantChat(
+      postReq({ teacher_id: TEACHER_ID, action: 'message', message: 'add-student:Test Student:g-1' }),
+      envOn,
+      { ...depsBase, createProposal: async () => null },
+      planner,
+      log,
+    ),
     500,
   )
 

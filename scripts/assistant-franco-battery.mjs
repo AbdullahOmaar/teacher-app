@@ -52,6 +52,36 @@ const CASES = [
   // --- الحصص (sessions_overview) ---
   ['3andi hesa enaharda?', 'sessions_overview'],
   ['eh hesas enaharda?', 'sessions_overview'],
+  // --- حدّ ملخص اليوم × الحصص (بند تحسينات ٣): أزواج دنيا بين
+  // النيتين في الاتجاهين، فرانكو وعربي — سؤال موضوعه الحصص يروح
+  // sessions_overview ولو في إطار «النهارده/عندي»، وسؤال الملخص
+  // الخالص (بلا موضوع) يفضل daily_brief ---
+  // حصص — فرانكو
+  ['3andi hesas enaharda?', 'sessions_overview'],
+  ['hesasi elnaharda eh?', 'sessions_overview'],
+  ['mawa3eed elnaharda eh?', 'sessions_overview'],
+  ['gadwali elnaharda eh?', 'sessions_overview'],
+  ['3andi hesa bokra?', 'sessions_overview'],
+  // حصص — عربي
+  ['عندي حصه النهارده؟', 'sessions_overview'],
+  ['عندي حصص النهارده؟', 'sessions_overview'],
+  ['النهارده عندي حصص ايه؟', 'sessions_overview'],
+  ['ايه حصصي النهارده؟', 'sessions_overview'],
+  ['مواعيد النهارده ايه؟', 'sessions_overview'],
+  // ملخص اليوم — فرانكو
+  ['molakhas el youm', 'daily_brief'],
+  ['molakhas elnaharda', 'daily_brief'],
+  ['wareeni molakhas elnaharda', 'daily_brief'],
+  ['eh 3andi enaharda?', 'daily_brief'],
+  ['3andi eh enaharda?', 'daily_brief'],
+  ['molakhas youmi', 'daily_brief'],
+  // ملخص اليوم — عربي
+  ['ملخص اليوم', 'daily_brief'],
+  ['ملخص النهارده', 'daily_brief'],
+  ['ايه عندي النهارده؟', 'daily_brief'],
+  ['عندي ايه النهارده؟', 'daily_brief'],
+  ['يومي ماشي ازاي؟', 'daily_brief'],
+  ['برنامج اليوم', 'daily_brief'],
   // الجولة الخامسة: بكرة وملكية فرانكو («بتاعت»)
   ['hesas bokra eh?', 'sessions_overview'],
   ['3andi hesas bokra?', 'sessions_overview'],
@@ -84,6 +114,9 @@ const CASES = [
   // --- فرانكو بأخطاء كتابة (حروف ناقصة/مبدّلة) ---
   ['meen gheb kter?', 'absence_summary'],
   ['hasalt kam elshhr da?', 'collection_summary'],
+  // --- ذاكرة دائمة (0131 — بند تحسينات المالك ٢) ---
+  ['eftker en el emtehanat orayeba', 'action:memory_remember'],
+  ['faker 3any eh?', 'memory_list'],
   // --- سقوط مصمم (خارج النطاق) ---
   ['eh akhbar el taqs enaharda?', 'fallback'],
 ]
@@ -98,6 +131,9 @@ const CONTEXT_CASES = [
 
 function judge(step, expect) {
   if (expect === 'fallback') return step.type === 'answer' && !step.tool
+  if (expect.startsWith('action:')) {
+    return step.type === 'action' && step.tool === expect.slice('action:'.length)
+  }
   if (expect === 'help') {
     return step.type === 'answer' && (step.options ?? []).some((o) => o.id === 'unpaid_students')
   }
@@ -117,6 +153,40 @@ const det = new DeterministicPlanner({
   loadGroups: async () => oneGroup,
   now: () => NOW,
 })
+
+// --- نسيان بالاسم مع ذاكرة محفوظة (عيب #330: مطابقة النسيان كانت
+// تقارن rest المنقحر للعربي ضد مفتاح مخزن فرانكو من غير نقحرة، فبند
+// فرانكو لا يُنسى بالاسم أبدًا — لا بصياغة حرة ولا بزر الاختيار) ---
+const MEMORY_ITEMS = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    mem_key: 'eftker en maw3ed',
+    mem_value: 'eftker en maw3ed 7eset el riyadiat youm el sabt el sa3a 3',
+    source: 'explicit',
+    updated_at: '2026-12-07T06:48:32.57357+00:00',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222222',
+    mem_key: 'موعد حصة الرياضيات',
+    mem_value: 'يوم السبت الساعة 3',
+    source: 'explicit',
+    updated_at: '2026-12-07T06:48:32.57357+00:00',
+  },
+]
+const detMemory = new DeterministicPlanner({
+  loadGroups: async () => oneGroup,
+  loadTeacherMemory: async () => MEMORY_ITEMS,
+  now: () => NOW,
+})
+// كل حالة: [الرسالة، التوقع] — فرانكو وعربي، بنفس المفتاح المخزن
+const MEMORY_FORGET_CASES = [
+  // الحالة الحية المكتشفة: نفس المفتاح المخزن حرفيًا بفعل عربي
+  ['انسَ eftker en maw3ed', 'action:memory_forget'],
+  // فعل فرانكو + مفتاح فرانكو
+  ['ensa eftker en maw3ed', 'action:memory_forget'],
+  // مفتاح عربي (ضابط: كان يمر قبل الإصلاح)
+  ['انسَ موعد حصة الرياضيات', 'action:memory_forget'],
+]
 
 let pass = 0
 const misses = []
@@ -141,7 +211,16 @@ for (const c of CONTEXT_CASES) {
     )
 }
 
-const total = CASES.length + CONTEXT_CASES.length
+for (const [message, expect] of MEMORY_FORGET_CASES) {
+  const step = await detMemory.plan({ message, teacherId: TEACHER, history: [] })
+  if (judge(step, expect)) pass++
+  else
+    misses.push(
+      `  ✗ [ذاكرة] «${message}» → توقّع ${expect}، فعلي ${JSON.stringify(step).slice(0, 120)}`,
+    )
+}
+
+const total = CASES.length + CONTEXT_CASES.length + MEMORY_FORGET_CASES.length
 console.log(
   `\nنتيجة بطارية الفرانكو: ${pass}/${total} = ${((pass / total) * 100).toFixed(1)}%`,
 )

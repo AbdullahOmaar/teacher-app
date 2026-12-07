@@ -565,9 +565,16 @@ export function AssessmentDetailPage() {
                       </span>
                     ) : null}
                   </div>
-                  {failedMsg && (
+                  {failedMsg ? (
                     <div className="text-bad-text text-[12.5px] font-bold mt-1.5">{failedMsg}</div>
-                  )}
+                  ) : !valid ? (
+                    /* (MR-D129) درجة سالبة/غير رقمية كانت تفضل في الخانة
+                       والعدّاد مايتحركش بلا أي سبب ظاهر — نفس نص حارس الحفظ
+                       يظهر فوراً مع الكتابة بدل الانتظار لحد الحفظ. */
+                    <div className="text-bad-text text-[12.5px] font-bold mt-1.5">
+                      {t('grades.scoreMustBeNumber')}
+                    </div>
+                  ) : null}
                 </div>
               )
             })}

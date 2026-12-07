@@ -8,7 +8,7 @@ import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { useToast } from '../../components/ui/toast'
 import { Button } from '../../components/ui/Button'
-import { Banknote, CalendarCog, ReceiptText, Undo2, UserRound } from 'lucide-react'
+import { Banknote, CalendarCog, Percent, ReceiptText, Undo2, UserRound } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
@@ -16,9 +16,9 @@ import { formatMoney } from '../../lib/format'
 import type { PaymentRow } from '../../types/database'
 import { useGroup } from '../groups/hooks'
 import { SG } from '../students/hooks'
-import { PAYMENT_METHOD_LABELS, payStateOf, periodLabel } from './api'
+import { PAYMENT_METHOD_LABELS, overpaidOf, payStateOf, periodLabel } from './api'
 import { INV, useInvoice, useInvoiceLines, useInvoicePayments, useVoidPayment } from './hooks'
-import { AdjustSheet, PaySheet, ReceiptSheet, VoidInvoiceSheet } from './sheets'
+import { AdjustSheet, DiscountSheet, PaySheet, ReceiptSheet, VoidInvoiceSheet } from './sheets'
 import { t } from '../../i18n'
 
 /**
@@ -40,6 +40,8 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
 
   const [payOpen, setPayOpen] = useState(false)
   const [adjustOpen, setAdjustOpen] = useState(false)
+  // خصم/تسوية يدوية على فاتورة صادرة (MR-D128)
+  const [discountOpen, setDiscountOpen] = useState(false)
   const [voidInvOpen, setVoidInvOpen] = useState(false)
   const [receipt, setReceipt] = useState<{ payment: PaymentRow } | null>(null)
   const toast = useToast()
@@ -79,6 +81,8 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
   }
 
   const state = payStateOf(invoice)
+  // (MR-D135) الزيادة المدفوعة تظهر رقماً، مش «مسدد بالكامل»
+  const overpaid = overpaidOf(invoice)
   const isAttendedGroup = groupQ.data?.billing_type === 'per_session_attended'
   const lines = linesQ.data ?? []
 
@@ -133,6 +137,12 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
             <span className="shrink-0 text-[12px] font-bold bg-soft text-muted border border-muted/30 rounded-full px-2 py-0.5">
               {t('invoices.detailInvoiceVoidedBadge')}
             </span>
+          ) : overpaid > 0 ? (
+            /* (MR-D135) شارة الترويسة كانت «مسدد» وفيه زيادة مدفوعة — تناقض
+               على نفس الشاشة. الرقم يظهر هنا كمان. */
+            <span className="shrink-0 text-[12px] font-bold bg-warn-soft text-warn-text border border-warn/40 rounded-full px-2 py-0.5">
+              {t('invoices.overpaidBy', { amount: formatMoney(overpaid) })}
+            </span>
           ) : state === 'paid' ? (
             <span className="shrink-0 text-[12px] font-bold bg-ok/10 text-ok-text border border-ok/30 rounded-full px-2 py-0.5">
               {t('common.paid')}
@@ -157,7 +167,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               <div key={l.id} className="flex justify-between gap-3 py-2 border-b border-border/70">
                 <div className="min-w-0">
                   <div className="text-[15px] font-semibold">
-                    {l.description}
+                    {l.description}{' '}
                     {l.line_type === 'discount' && (
                       /* (3A-651 — ملاحظة المالك ١٠ «كلمة خصم بايظه»): الشارة
                          كانت span inline عاديًا داخل سطر النص — حشوة الـ
@@ -175,7 +185,9 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
                       </span>
                     )}
                   </div>
-                  {l.reason && <div className="text-muted text-[13.5px]">{l.reason}</div>}
+                  {l.reason && l.reason !== l.description && (
+                    <div className="text-muted text-[13.5px]">{l.reason}</div>
+                  )}
                 </div>
                 <span
                   className={`font-bold text-[15px] shrink-0 ${l.amount < 0 ? 'text-bad-text' : ''}`}
@@ -204,10 +216,18 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               <b
                 dir="ltr"
                 className={
-                  state === 'voided' ? 'text-muted' : invoice.balance > 0 ? 'text-warn-text' : 'text-ok-text'
+                  state === 'voided'
+                    ? 'text-muted'
+                    : overpaid > 0 || invoice.balance > 0
+                      ? 'text-warn-text'
+                      : 'text-ok-text'
                 }
               >
-                {state === 'paid' ? t('invoices.paidInFull') : formatMoney(invoice.balance)}
+                {overpaid > 0
+                  ? t('invoices.overpaidBy', { amount: formatMoney(overpaid) })
+                  : state === 'paid'
+                    ? t('invoices.paidInFull')
+                    : formatMoney(invoice.balance)}
               </b>
             </div>
           </div>
@@ -259,6 +279,12 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
             >
               <CalendarCog size={16} />
               {t('invoices.detailAdjustAttendance')}
+            </Button>
+          )}
+          {state !== 'voided' && (
+            <Button variant="ghost" size="sm" full onClick={() => setDiscountOpen(true)}>
+              <Percent size={16} />
+              {t('invoices.detailAddDiscount')}
             </Button>
           )}
         </div>
@@ -435,6 +461,17 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
           onDone={(msg) => {
             setAdjustOpen(false)
             toast(msg)
+          }}
+        />
+      )}
+      {discountOpen && teacherId && (
+        <DiscountSheet
+          teacherId={teacherId}
+          invoice={invoice}
+          onClose={() => setDiscountOpen(false)}
+          onDone={() => {
+            setDiscountOpen(false)
+            toast(t('invoices.discountSuccessToast'))
           }}
         />
       )}

@@ -6,7 +6,10 @@ import { Button } from '../../components/ui/Button'
 import { Chip, Field, FieldError, FormError, Select, TextArea, TextInput } from '../../components/ui/form'
 import type { BillingType, GroupInput, GroupRow, GroupSlot } from '../../types/database'
 import { BILLING_LABELS, BILLING_TYPES, DAY_NAMES, safeExternalUrl, shortTime } from '../../lib/format'
+import { useToast } from '../../components/ui/toast'
+import { formatDayMonth } from '../schedule/api'
 import { useCreateGroup, useUpdateGroup } from './hooks'
+import { resyncGroupSessions } from './sessionResync'
 import {
   MAX_SLOT_DURATION_MINUTES,
   groupSlotsOf,
@@ -97,6 +100,7 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
     links?: string
   }>({})
 
+  const toast = useToast()
   const createGroup = useCreateGroup(teacherId)
   const updateGroup = useUpdateGroup(teacherId)
   const saving = createGroup.isPending || updateGroup.isPending
@@ -170,8 +174,22 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
       links: linkList,
     }
     try {
-      if (initial) await updateGroup.mutateAsync({ groupId: initial.id, input })
-      else await createGroup.mutateAsync(input)
+      if (initial) {
+        // (MR-D126) المواعيد اتغيرت؟ الحصص القادمة تتظبط على الجديد —
+        // القديمة اللي بلا أثر تتشال، واللي عليها أثر تتساب وتتقال للمدرس
+        const before = JSON.stringify(groupSlotsOf(initial))
+        const row = await updateGroup.mutateAsync({ groupId: initial.id, input })
+        if (before !== JSON.stringify(parsedSlots)) {
+          const sync = await resyncGroupSessions(teacherId, row).catch(() => null)
+          if (sync) {
+            const list = sync.kept.map((k) => `${formatDayMonth(k.date)} ${k.time}`).join(', ')
+            toast(
+              t('groups.sessionsResynced', { deleted: sync.deleted, created: sync.created }) +
+                (sync.kept.length > 0 ? ' · ' + t('groups.sessionsKept', { list }) : ''),
+            )
+          }
+        }
+      } else await createGroup.mutateAsync(input)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : t('groups.formSaveError'))

@@ -7,6 +7,7 @@
 import { db } from '../../lib/supabase'
 import { t } from '../../i18n'
 import { friendlyDbError } from '../../lib/supabaseErrors'
+import { formatMoney } from '../../lib/format'
 import type { AttendanceStatus } from '../../types/database'
 import { monthEndStr, monthStartStr, todayStr } from '../home/api'
 import { isAttended, saveAttendance } from '../attendance/api'
@@ -121,5 +122,48 @@ export async function applyAttendanceAdjustment(
     if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
   }
   return { delta: deltaAmount }
+}
+
+// ---------------------------------------------------------------------------
+// خصم/تسوية يدوية على فاتورة صادرة (MR-D128)
+// ---------------------------------------------------------------------------
+
+/**
+ * بند خصم يدوي على فاتورة صادرة (MR-D128): كان الخصم متاحاً وقت
+ * الإصدار بس، وبعد الإصدار مفيش أي طريقة لتعديل مبلغ الفاتورة. الجدول
+ * يدعم أصلاً بند بمبلغ سالب وسبب (line_type='discount')، والإجماليات
+ * بتتحسب من مجموع البنود (view invoice_balances) — فالإصلاح واجهة
+ * وطبقة بيانات فقط بلا أي مساس بمنطق الماليات.
+ * الحراس: مبلغ موجب، سبب مكتوب، ولا يتجاوز إجمالي الفاتورة الحالي
+ * (ما يجعلش الإجمالي سالباً).
+ */
+export async function addInvoiceDiscount(
+  teacherId: string,
+  invoiceId: string,
+  input: { amount: number; reason: string },
+): Promise<void> {
+  const amount = Number(input.amount)
+  const reason = input.reason.trim()
+  if (!(amount > 0)) throw new Error(t('invoices.apiErrorDiscountNegative'))
+  if (!reason) throw new Error(t('invoices.apiErrorDiscountReason'))
+  const { data: bal, error: balErr } = await db()
+    .from('invoice_balances')
+    .select('total')
+    .eq('invoice_id', invoiceId)
+    .maybeSingle()
+  if (balErr) throw friendlyDbError(balErr, t('common.unknownError'), t('common.unknownError'))
+  const total = Number(bal?.total ?? 0)
+  if (Math.round(amount * 100) > Math.round(total * 100)) {
+    throw new Error(t('invoices.apiErrorDiscountTooLarge', { total: formatMoney(total) }))
+  }
+  const { error } = await db().from('invoice_lines').insert({
+    teacher_id: teacherId,
+    invoice_id: invoiceId,
+    line_type: 'discount',
+    description: reason,
+    amount: -Math.abs(amount),
+    reason,
+  })
+  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
 }
 

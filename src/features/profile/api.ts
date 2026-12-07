@@ -307,8 +307,10 @@ function parseLessons(v: unknown): PublicProfileLesson[] {
   return out
 }
 
-/** عناصر كورس/قائمة: نفس صرامة parseLinkItems + دروسها المنشورة */
-function parseCourseItems(v: unknown): PublicProfileLinkItem[] {
+/** عناصر كورس/قائمة: نفس صرامة parseLinkItems + دروسها المنشورة —
+ *  مُصدَّرة لإعادة استخدامها في بوابة الطالب (0133): نفس الشكل
+ *  الخادمي بالظبط، فالمحلّل واحد لا نسختان. */
+export function parseCourseItems(v: unknown): PublicProfileLinkItem[] {
   if (!Array.isArray(v)) return []
   const out: PublicProfileLinkItem[] = []
   for (const item of v) {
@@ -383,8 +385,8 @@ export function parsePublicProfile(data: unknown): PublicProfileResult {
     if (!r) continue
     const id = asString(r.id)
     const stars = typeof r.stars === 'number' ? r.stars : null
-    const studentName = asString(r.student_name)
-    if (!id || stars === null || !studentName) continue
+    const studentName = asString(r.student_name) ?? ''
+    if (!id || stars === null) continue
     ratingItems.push({
       id,
       stars,
