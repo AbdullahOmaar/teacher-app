@@ -5,6 +5,7 @@ import {
   confirmRecoveryWithCode,
   confirmSignUpWithCode,
   createTeacherProfileViaRpc,
+  ensureTeacherProfile,
   fetchAuthUser,
   googleEnabledFromSettings,
   googleReturnErrorMessage,
@@ -878,5 +879,47 @@ describe('requestPhoneSmsOtp / verifyPhoneSmsOtp — عقد GoTrue', () => {
     const err = await verifyPhoneSmsOtp('+201012345678', '000000').catch((e: unknown) => e)
     expect(err).toBeInstanceOf(PhoneOtpError)
     expect((err as PhoneOtpError).kind).toBe('invalid_code')
+  })
+})
+
+// ===========================================================================
+// D121 / 0115 — الاسم المختار يُمرَّر مع إنشاء الملف نفسه
+// ===========================================================================
+describe('D121/0115 — p_handle جوه create_teacher_profile_for_self', () => {
+  it('النداء بيبعت p_handle مع p_display_name و p_phone', async () => {
+    setRpc({ id: 't1', handle: 'ahmed' })
+    await createTeacherProfileViaRpc('مستر أحمد', '01001234567', 'ahmed')
+    expect(h.calls).toHaveLength(1)
+    expect(h.calls[0].name).toBe('create_teacher_profile_for_self')
+    expect(h.calls[0].args).toEqual({
+      p_display_name: 'مستر أحمد',
+      p_phone: '01001234567',
+      p_handle: 'ahmed',
+    })
+  })
+
+  it('بلا اسم مختار: p_handle = null فيفضل التوقيع القديم مقبولاً', async () => {
+    setRpc({ id: 't1', handle: null })
+    await createTeacherProfileViaRpc('مستر أحمد', null, null)
+    expect((h.calls[0].args as Record<string, unknown>).p_handle).toBeNull()
+  })
+
+  it('ensureTeacherProfile: الاسم رجع محفوظاً من الإنشاء ⇒ مفيش ادعاء تاني', async () => {
+    setRpc({
+      id: 't1',
+      owner_user_id: 'u1',
+      display_name: 'مستر أحمد',
+      handle: 'ahmed',
+      account_activated: false,
+    })
+    const row = await ensureTeacherProfile('u1', 'مستر أحمد', null, 'ahmed')
+    expect(row.handle).toBe('ahmed')
+    expect(h.calls.map((c) => c.name)).toEqual(['create_teacher_profile_for_self'])
+  })
+
+  it('ensureTeacherProfile: الاسم رجع فاضي ⇒ الادعاء الاحتياطي بيتنفّذ', async () => {
+    setRpc({ id: 't1', owner_user_id: 'u1', display_name: 'مستر أحمد', handle: null })
+    await ensureTeacherProfile('u1', 'مستر أحمد', null, 'ahmed')
+    expect(h.calls.map((c) => c.name)).toContain('set_teacher_handle')
   })
 })
