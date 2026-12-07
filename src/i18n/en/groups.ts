@@ -54,6 +54,8 @@ export const groups = {
   wlAddBtn: "+ Add to waitlist",
   dangerTitle: "Danger zone",
   unarchivedToast: "Group “{name}” unarchived",
+  sessionsResynced: 'Upcoming sessions were realigned to the new schedule: {deleted} old removed, {created} new added',
+  sessionsKept: 'Older sessions with activity were left as they are: {list}',
   unarchiveBtn: "Unarchive group",
   unarchiveNote: "Unarchiving returns the group to operation: generating new sessions and appearing as an enrollment option.",
   archiveBtn: "Archive group",

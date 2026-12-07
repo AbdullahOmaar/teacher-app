@@ -3,6 +3,7 @@ import type { AttendanceStatus, PaymentMethod, PaymentRow } from '../../types/da
 import { ATT } from '../attendance/hooks'
 import { INVALIDATION_SETS, invalidatePrefixes, useInvalidatePrefixes } from '../../lib/invalidate'
 import {
+  addInvoiceDiscount,
   applyAttendanceAdjustment,
   createPayment,
   fetchInvoice,
@@ -191,5 +192,22 @@ export function useApplyAdjustment(teacherId: string) {
       // التسوية تعدّل حالة حضور فعلية — كاش الحضور يتأثر أيضاً
       void invalidatePrefixes(qc, [ATT])
     },
+  })
+}
+
+/** خصم/تسوية يدوية على فاتورة صادرة (MR-D128) */
+export function useAddInvoiceDiscount(teacherId: string) {
+  const invalidate = useInvalidateInvoices()
+  return useMutation({
+    mutationFn: ({
+      invoiceId,
+      amount,
+      reason,
+    }: {
+      invoiceId: string
+      amount: number
+      reason: string
+    }) => addInvoiceDiscount(teacherId, invoiceId, { amount, reason }),
+    onSuccess: invalidate,
   })
 }

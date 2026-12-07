@@ -290,7 +290,7 @@ export function LoginPage() {
       Date.now(),
     )
     if (waitSec > 0) {
-      setError(t('auth.errLoginThrottled', { seconds: waitSec }))
+      setError(t('auth.errLoginThrottled', { seconds: waitSec, count: waitSec }))
       setNotice(null)
       return
     }

@@ -115,7 +115,10 @@ export function StudentsPage() {
     const students = studentsQ.data ?? []
     const enrollments = enrollmentsQ.data ?? []
     const balances = balancesQ.data
-    const q = search.trim().toLowerCase()
+    // (MR-D125) مسافتين جوّه الاستعلام كانت بترجع صفر نتائج: الحقل
+    // بياخد النص حرفياً والحقل المقارن بيطوي المسافات المتتالية — فنطوي
+    // الطرفين بنفس القاعدة (trim + دمج المسافات الداخلية لمسافة واحدة).
+    const q = search.trim().toLowerCase().replace(/\s+/g, ' ')
 
     const groupIdsByStudent = new Map<string, string[]>()
     for (const e of enrollments) {
@@ -147,6 +150,7 @@ export function StudentsPage() {
         const hay = [s.name, s.public_code, s.phone ?? '', s.guardian_phone ?? '', s.school ?? '', s.grade ?? '']
           .join(' ')
           .toLowerCase()
+          .replace(/\s+/g, ' ')
         if (!hay.includes(q)) return false
       }
       return true
