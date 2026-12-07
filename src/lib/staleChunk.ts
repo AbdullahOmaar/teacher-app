@@ -13,8 +13,8 @@
  */
 import { markStaleClient } from './staleClient'
 
-/** مفتاح علامة «أعدنا التحميل لهذا البناء» — sessionStorage يعيش عبر إعادة التحميل فيمنع الحلقة */
-export const STALE_CHUNK_MARK_KEY = 'mister.staleChunk.reloadedFor'
+/** مفتاح علامة «أعدنا التحميل لهذا البناء» في sessionStorage (يعيش عبر إعادة التحميل فيمنع الحلقة) */
+export const STALE_CHUNK_MARK_KEY = 'mister.scr'
 
 export type StaleChunkAction = 'reload' | 'message'
 
@@ -27,8 +27,7 @@ export function decideStaleChunkAction(
   currentBuild: string,
   markedBuild: string | null | undefined,
 ): StaleChunkAction {
-  if (!currentBuild) return 'message'
-  return markedBuild === currentBuild ? 'message' : 'reload'
+  return currentBuild && markedBuild !== currentBuild ? 'reload' : 'message'
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>

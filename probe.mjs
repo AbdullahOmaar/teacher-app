@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer'
+const b = await puppeteer.launch({ headless: 'new', executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox','--disable-gpu'] })
+const p = await b.newPage()
+await p.setViewport({ width: 390, height: 844 })
+await p.goto('https://mister-demo.pages.dev/', { waitUntil: 'networkidle2', timeout: 45000 })
+await new Promise(r => setTimeout(r, 2500))
+const txt = await p.evaluate(() => document.body.innerText.slice(0, 400))
+const links = await p.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).slice(0, 15))
+const chunks = await p.evaluate(() => [...document.querySelectorAll('script[src]')].map(s => s.getAttribute('src')))
+console.log(JSON.stringify({ url: p.url(), txt, links, chunks }, null, 1))
+await b.close()
