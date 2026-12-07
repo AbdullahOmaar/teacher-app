@@ -141,10 +141,13 @@ jobs:
         with:
           scan-args: |-
             --lockfile=package-lock.json
-      - name: Semgrep (تحليل ثابت SAST — قواعد auto)
+      - name: Semgrep (تحليل ثابت SAST — قواعد مثبّتة)
+        # القواعد مثبّتة في scripts/semgrep/ci-rules.yaml (حزمة p/ci).
+        # `--config auto` كان بيسحب قواعد مختلفة كل تشغيل، فالبوابة كانت
+        # بتقلب على نفس الكوميت. التثبيت بيخلّي النتيجة قابلة للتكرار.
         run: |
           python3 -m pip install --quiet semgrep==1.186.0
-          semgrep scan --config auto --error --skip-unknown-extensions
+          semgrep scan --config scripts/semgrep/ci-rules.yaml --error --skip-unknown-extensions
 
   e2e-smoke:
     needs: changes
