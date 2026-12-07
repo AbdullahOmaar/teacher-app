@@ -317,7 +317,9 @@ export function PaySheet({
       onClose={onClose}
       footer={
         <>
-          <Button full type="submit" form="pay-form" disabled={pay.isPending || !(amt > 0)}>
+          {/* (D135) الزر كان بيتقفل بصمت عند مبلغ صفر/فاضي — بقى يتفعّل
+              والضغط بيطلّع رسالة المبلغ في مكانها (paymentInputError). */}
+          <Button full type="submit" form="pay-form" disabled={pay.isPending}>
             {pay.isPending ? t('invoices.sheetPaying') : t('invoices.sheetPaySubmit')}
           </Button>
           <Button full variant="ghost" type="button" onClick={onClose} className="mt-2">
