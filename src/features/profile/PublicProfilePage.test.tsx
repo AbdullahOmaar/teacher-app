@@ -59,10 +59,15 @@ const h = vi.hoisted(() => ({
   owner: false,
   playlists: [] as PublicProfileLinkItem[],
   headerArgs: null as { onCoverNeedsSheet?: () => void } | null,
+  profilePatch: null as Record<string, unknown> | null,
 }))
 
 vi.mock('./api', () => ({
-  fetchPublicProfile: async () => ({ ...publicProfile, playlists: h.playlists }),
+  fetchPublicProfile: async () => ({
+    ...publicProfile,
+    playlists: h.playlists,
+    ...(h.profilePatch ?? {}),
+  }),
   fetchMyProfile: async (teacherId: string) =>
     teacherId === 'c-1'
       ? {
@@ -184,6 +189,7 @@ afterEach(() => {
   h.owner = false
   h.playlists = []
   h.headerArgs = null
+  h.profilePatch = null
 })
 
 describe('PublicProfilePage — الصفحة العامة الموحّدة', () => {
@@ -250,6 +256,51 @@ describe('PublicProfilePage — الصفحة العامة الموحّدة', () 
     // سطر التقييم في الترويسة + بطاقة الملخص
     expect(screen.getAllByText('4.5 من 2 مراجعة')).toHaveLength(2)
     expect(screen.getByText('ولي أمر أحمد')).toBeInTheDocument()
+  })
+
+  it('الزائر: المراجعة تعرض الاسم الأول فقط من اسم كامل (قرار المالك 2026-12-07)', async () => {
+    h.profilePatch = {
+      ratings: [
+        { id: 'r-1', stars: 5, comment: 'ممتاز جداً', reviewerKind: 'student' as const, studentName: 'أحمد محمد علي', createdAt: '2026-11-20T10:00:00Z' },
+        { id: 'r-2', stars: 4, comment: 'جيد', reviewerKind: 'guardian' as const, studentName: 'منى حسن إبراهيم', createdAt: '2026-11-21T10:00:00Z' },
+      ],
+    }
+    renderPublic()
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'المراجعات' }))
+    expect(await screen.findByText('أحمد')).toBeInTheDocument()
+    expect(screen.getByText('ولي أمر منى')).toBeInTheDocument()
+    // الاسم الكامل لا يظهر للزائر إطلاقاً
+    expect(screen.queryByText('أحمد محمد علي')).not.toBeInTheDocument()
+    expect(screen.queryByText('ولي أمر منى حسن إبراهيم')).not.toBeInTheDocument()
+    expect(screen.queryByText(/حسن إبراهيم/)).not.toBeInTheDocument()
+  })
+
+  it('الزائر: مراجعة بلا اسم متاح تعرض «طالب»/«ولي أمر» بلا أي اسم', async () => {
+    h.profilePatch = {
+      ratings: [
+        { id: 'r-1', stars: 5, comment: 'ممتاز جداً', reviewerKind: 'student' as const, studentName: '', createdAt: '2026-11-20T10:00:00Z' },
+        { id: 'r-2', stars: 4, comment: 'جيد', reviewerKind: 'guardian' as const, studentName: '   ', createdAt: '2026-11-21T10:00:00Z' },
+      ],
+    }
+    renderPublic()
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'المراجعات' }))
+    expect(await screen.findByText('ممتاز جداً')).toBeInTheDocument()
+    expect(screen.getByText('طالب')).toBeInTheDocument()
+    expect(screen.getByText('ولي أمر')).toBeInTheDocument()
+  })
+
+  it('الزائر: لا شارة باقة حتى لو الحمولة العامة جابت planSlug (والمالك بيشوفها)', async () => {
+    h.profilePatch = { planSlug: 'pro' }
+    const first = renderPublic()
+    expect(await screen.findByRole('heading', { level: 1, name: 'مدرس تجريبي' })).toBeInTheDocument()
+    expect(screen.queryByText('برو')).not.toBeInTheDocument()
+    first.unmount()
+
+    h.owner = true
+    renderPublic()
+    expect(await screen.findAllByText('برو')).not.toHaveLength(0)
   })
 
   it('المالك نفسه: التعديل في المكان بدل الحجز (كاميرات + زر تعديل، ولا حجز)', async () => {

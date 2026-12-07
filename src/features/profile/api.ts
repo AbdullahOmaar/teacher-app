@@ -385,8 +385,8 @@ export function parsePublicProfile(data: unknown): PublicProfileResult {
     if (!r) continue
     const id = asString(r.id)
     const stars = typeof r.stars === 'number' ? r.stars : null
-    const studentName = asString(r.student_name)
-    if (!id || stars === null || !studentName) continue
+    const studentName = asString(r.student_name) ?? ''
+    if (!id || stars === null) continue
     ratingItems.push({
       id,
       stars,
