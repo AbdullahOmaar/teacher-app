@@ -129,6 +129,7 @@ export const invoices = {
   sheetIssueSafeNote: "Re-issuing is always safe and will not create duplicate invoices.",
   sheetOk: "OK",
   sheetMonthLabel: "Month",
+  sheetMonthInvalid: 'Invalid month — pick a month between 1 and 12',
   sheetDiscountLabel: "Optional general discount (EGP) — applied to every invoice and does not exceed its base value",
   sheetDiscountReasonLabel: "Discount reason (optional)",
   sheetDiscountPlaceholder: "Special discount",

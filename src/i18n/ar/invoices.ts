@@ -135,6 +135,7 @@ export const invoices = {
   sheetIssueSafeNote: 'إعادة الإصدار آمنة دائماً ومش هتعمل فواتير مكررة.',
   sheetOk: 'تمام',
   sheetMonthLabel: 'الشهر',
+  sheetMonthInvalid: 'الشهر غير صحيح — لازم يكون بين ١ و١٢',
   sheetDiscountLabel: 'خصم عام اختياري (ج) — يطبق على كل فاتورة ولا يتجاوز قيمتها الأساسية',
   sheetDiscountReasonLabel: 'سبب الخصم (اختياري)',
   sheetDiscountPlaceholder: 'خصم خاص',

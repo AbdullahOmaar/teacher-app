@@ -14,6 +14,7 @@ import { formatMoney, formatTime12 } from '../../lib/format'
 import { errText } from '../../lib/supabaseErrors'
 import type { AttendanceStatus, PaymentMethod, PaymentRow } from '../../types/database'
 import { todayStr } from '../home/api'
+import { parseMonthInput } from './monthInput'
 import { ATTENDANCE_STATUSES, STATUS_LABELS } from '../attendance/api'
 import { useStudent } from '../students/hooks'
 import {
@@ -138,6 +139,13 @@ export function IssueInvoicesSheet({
             // قراءة الخصم عبر parseDiscountInput (MR-D110): نص غير
             // رقمي خطأ صريح هنا — كان parseFloat يبتلعه إلى صفر
             // فتخرج الفاتورة كاملة بصمت.
+            // حارس الشهر (D142): المتصفح لوحده كان بيتحقق، وform noValidate
+            // معناه أي قيمة زي 2026-13 بتوصل للإصدار كشهر غير موجود.
+            const parsedMonth = parseMonthInput(month)
+            if ('error' in parsedMonth) {
+              setFormError(t('invoices.sheetMonthInvalid'))
+              return
+            }
             const parsed = parseDiscountInput(discount)
             if ('error' in parsed) {
               setFormError(parsed.error)
@@ -153,7 +161,7 @@ export function IssueInvoicesSheet({
             submittingRef.current = true
             issue.mutate(
               {
-                periodMonth: `${month}-01`,
+                periodMonth: `${parsedMonth.ym}-01`,
                 discount: parsedDiscount,
                 discountNote: note.trim() ? note.trim() : null,
                 studentId,
