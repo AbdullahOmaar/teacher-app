@@ -13,7 +13,9 @@ import {
   setTeacherHandle,
 } from './api'
 import { HandleField, type HandleCheckState } from './HandleField'
-import { suggestHandles } from '../../lib/handle'
+import { savePendingHandle } from './pendingHandle'
+import { isActivationError } from '../../lib/activationGate'
+import { normalizeHandleInput, suggestHandles } from '../../lib/handle'
 import { t } from '../../i18n'
 
 /**
@@ -39,6 +41,7 @@ export function Onboarding() {
   const [handleCheck, setHandleCheck] = useState<HandleCheckState>({ kind: 'idle' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [pendingNote, setPendingNote] = useState<string | null>(null)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -63,15 +66,28 @@ export function Onboarding() {
     setError(null)
     setBusy(true)
     try {
-      const teacher = await ensureTeacherProfile(user.id, displayName, phone || null)
-      if (handle) {
+      // (D121/0115) الاسم بيتمرّر مع الإنشاء نفسه — بيتحفظ في الصف قبل
+      // التفعيل، فمفيش داعي لخطوة الادعاء المنفصلة لو رجع الاسم محفوظاً.
+      const teacher = await ensureTeacherProfile(user.id, displayName, phone || null, handle || null)
+      if (handle && teacher.handle !== normalizeHandleInput(handle)) {
         try {
           await setTeacherHandle(teacher.id, handle)
         } catch (err) {
           // 0085 غير مطبّقة بعد = الميزة نائمة: الدخول يكمل بلا اسم،
           // وأي رفض حقيقي (اتّخد في سباق) يبقي المستخدم هنا ليختار
           // غيره — الملف نفسه قائم والادعاء آمن التكرار.
-          if (!isMissingRpcFunction(err as { code?: string; message?: string })) {
+          // 0091 (D121): الحساب الجديد غير مفعّل فترفض البوابة كتابة الاسم.
+          // لا نرمي خطأً عاماً يضيّع اختياره: نحفظ الاسم معلّقاً ونطبّقه
+          // أوتوماتيك عند التفعيل، ونقول له الحقيقة صراحة.
+          // setTeacherHandle يترجم رفض البوابة إلى نص التفعيل قبل الرمي،
+          // فنفحص الشكلين: علّامة الخادم الخام والنص المصمَّم المترجم.
+          if (
+            isActivationError(err) ||
+            (err instanceof Error && err.message === t('common.accountNotActivated'))
+          ) {
+            savePendingHandle(teacher.id, handle)
+            setPendingNote(t('auth.handlePendingActivation', { handle: normalizeHandleInput(handle) }))
+          } else if (!isMissingRpcFunction(err as { code?: string; message?: string })) {
             throw err
           }
         }
@@ -100,6 +116,11 @@ export function Onboarding() {
       {error && (
         <p className="bg-bad-soft text-bad-text text-[13.5px] rounded-xl px-3 py-2 mb-3" role="alert">
           {error}
+        </p>
+      )}
+      {pendingNote && (
+        <p className="bg-soft text-primary text-[13.5px] rounded-xl px-3 py-2 mb-3" role="status">
+          {pendingNote}
         </p>
       )}
       <form noValidate onSubmit={handleSubmit} className="text-start">

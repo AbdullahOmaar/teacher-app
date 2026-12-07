@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Translucent shell: the activity window is only a doorway into the
+         Trusted Web Activity rendered by the browser, so it must never show
+         an opaque empty window of its own. -->
+    <style name="Theme.MisterTwa" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@color/splashBackground</item>
+    </style>
+</resources>

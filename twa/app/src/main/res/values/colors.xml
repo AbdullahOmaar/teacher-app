@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors mirror the PWA manifest (public/manifest.webmanifest):
+     theme_color #4F46E5, background_color #F7F8FC. -->
+<resources>
+    <color name="colorPrimary">#4F46E5</color>
+    <color name="navigationColor">#F7F8FC</color>
+    <color name="splashBackground">#F7F8FC</color>
+    <color name="ic_launcher_background">#F7F8FC</color>
+</resources>

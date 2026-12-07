@@ -81,6 +81,8 @@ export const studentPortal = {
   pageRecentPaymentsTitle: 'آخر دفعاتي',
   pagePaymentReceiptLine: '{date} · إيصال',
   pageReversalBadge: 'دفعة عكسية',
+  pageContentTitle: 'محتوى مدرسي',
+  pageContentEmpty: 'لسه مفيش كورسات أو قوائم منشورة من المدرس.',
   pageFooter: 'بوابة الطالب — دي بياناتك انت بس، زي ما المدرس محددها.',
   loginUsernameCode: 'رقم الموبايل أو كود الطالب',
   claimLoginNameHint: 'اسم الدخول بتاعك: كودك اللي في ملفك عند المدرس — أو رقم موبايلك المسجل عند المدرس. الاتنين ينفعوا مع كلمة السر في الدخول الجاي.',

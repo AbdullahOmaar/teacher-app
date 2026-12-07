@@ -27,6 +27,7 @@ import {
   type PublicProfileLinkItem,
 } from './api'
 import { nextSessionFromDays } from './nextSession'
+import { firstNameOnly } from './reviewName'
 import { ContentMedia } from './ContentMedia'
 import { CourseSheet } from './CourseSheet'
 import { totalDurationLabel } from './lessons'
@@ -259,17 +260,28 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
     createdAt: p.createdAt,
   }))
 
-  const ratingItems: ProfileRatingItem[] = profile.ratings.map((r) => ({
-    id: r.id,
-    stars: r.stars,
-    comment: r.comment,
-    reviewerName: r.studentName,
-    reviewerLabel:
-      r.reviewerKind === 'guardian'
-        ? t('profile.reviewByGuardian', { name: r.studentName })
-        : t('profile.reviewByStudent', { name: r.studentName }),
-    createdAt: r.createdAt,
-  }))
+  // خصوصية (قرار المالك 2026-12-07): الزائر يرى الاسم الأول بس — أو
+  // «طالب»/«ولي أمر» بلا اسم لو الاسم مش متاح. الاسم الكامل مايوصلش
+  // للواجهة أصلاً (public_teacher_profile بيرجّع الاسم الأول — 0137)،
+  // والقص هنا دفاع تاني لو الحمولة رجعت باسم كامل من نسخة أقدم.
+  const ratingItems: ProfileRatingItem[] = profile.ratings.map((r) => {
+    const firstName = firstNameOnly(r.studentName)
+    return {
+      id: r.id,
+      stars: r.stars,
+      comment: r.comment,
+      reviewerName: firstName,
+      reviewerLabel:
+        r.reviewerKind === 'guardian'
+          ? firstName
+            ? t('profile.reviewByGuardian', { name: firstName })
+            : t('profile.reviewByGuardianAnon')
+          : firstName
+            ? t('profile.reviewByStudent', { name: firstName })
+            : t('profile.reviewByStudentAnon'),
+      createdAt: r.createdAt,
+    }
+  })
 
   // أقسام محتوى 0074 في سكرول «نبذة» تحت المنشورات: مقالات (بقارئ)
   // ثم قوائم تشغيل ثم كتب — بطاقات روابط خارجية كما كانت. الكورسات
@@ -334,7 +346,7 @@ function ProfileBody({ profile }: { profile: PublicProfile }) {
           coverImageUrl={profile.coverImageUrl}
           avatarUrl={profile.avatarUrl}
           displayName={profile.displayName}
-          planSlug={profile.planSlug}
+          planSlug={isOwner ? profile.planSlug : null}
           handle={profile.slug}
           headline={profile.headline}
           numbersLine={numbersLine}

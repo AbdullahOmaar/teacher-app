@@ -17,6 +17,8 @@ export const profile = {
   publicGroupsNote: "The teacher’s groups are not shown on the public page currently.",
   reviewByGuardian: "Parent of {name}",
   reviewByStudent: "{name}",
+  reviewByGuardianAnon: "Parent",
+  reviewByStudentAnon: "Student",
   emptyPosts: "No posts published yet — follow the page soon.",
   emptyArticles: "No articles published yet.",
   emptyCourses: "No courses published yet — follow the page soon.",

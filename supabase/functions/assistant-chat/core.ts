@@ -15,8 +15,12 @@
 // • لا كتابة قبل التأكيد: الاقتراح يخزّن الحمولة وهاشها خادمياً (0048)،
 //   والتأكيد لا يقبل إلا الهاش المطابق، والتنفيذ يقرأ الحمولة المخزّنة.
 // • الإيقاف/الإلغاء قبل التنفيذ = صفر كتابات أعمال بنيوياً.
-// • لا إجابة بلا تدقيق: فشل كتابة قيد assistant_runs يوقف الرد (500) —
-//   الفشل ظاهر لا صامت (نفس قاعدة «لا إرسال بلا سجل» في واتساب).
+// • التدقيق لا يحبس الإجابة (MR-D131/D132): فشل كتابة قيد assistant_runs
+//   على مساري القراءة والإجابة النصية يُسجَّل صراحةً ويكمل الرد بـ
+//   run_id = null — درس حاجب بوابة التفعيل (0091): قيد التدقيق نفسه صار
+//   نقطة فشل كلي لكل حساب غير مفعّل. أما مسار الاقتراحات فيبقى صارماً:
+//   لا اقتراح بلا قيد (500)، لأن التأكيد يقرأ الحمولة من القيد نفسه
+//   فلا تنفيذ آمناً بلا سجل.
 //
 // حالة المزوّد (ق5): **محسوم من المالك 2026-11-25 ~02:16 EET — BYOK.**
 // المدرّس يضيف مفتاح مزوّده بنفسه من إعدادات الأدمن؛ لا مفاتيح مركزية
@@ -140,6 +144,19 @@ export interface ReminderRow {
   id: string
   note: string
   due_date: string
+}
+
+/**
+ * بند ذاكرة مدرّس دائمة (0131 — بند تحسينات المالك ٢): معلومة صريحة
+ * بيحفظها المدرّس عبر الجلسات («افتكر إن…») أو يلتقطها النظام في
+ * حدود ثابتة (source='auto')، وتُحقن في سياق العقل أول كل طلب.
+ */
+export interface TeacherMemoryRow {
+  id: string
+  mem_key: string
+  mem_value: string
+  source: 'explicit' | 'auto'
+  updated_at: string
 }
 
 export interface ProposalReceipt {
@@ -289,6 +306,21 @@ export interface AssistantDeps {
     note: string,
     dueDate: string,
   ) => Promise<{ id: string } | null>
+  // --- ذاكرة المدرّس الدائمة بين الجلسات (بند تحسينات المالك ٢ — 0131) ---
+  // اختيارية بنمط قواعد التنبيه نفسه: غيابها (نشر أقدم أو مهاجرة غير
+  // مطبّقة) = الذاكرة غائبة بهدوء — القراءات تعمل بلا قسم الذاكرة،
+  // والإجراءات تفشل عند التأكيد برسالة صريحة لا بنجاح وهمي.
+  /** ذاكرة المدرّس (الأحدث أولاً، حدّ 20 — RPC ‏assistant_list_teacher_memory) */
+  listTeacherMemory?: (teacherId: string) => Promise<TeacherMemoryRow[]>
+  /** حفظ/تحديث بند ذاكرة (RPC ‏assistant_remember_teacher_memory) — upsert بالمفتاح */
+  upsertTeacherMemory?: (
+    teacherId: string,
+    memKey: string,
+    memValue: string,
+    source: 'explicit' | 'auto',
+  ) => Promise<{ id: string } | null>
+  /** نسيان بند بمفتاحه (أو الكل حين المفتاح null) — يرجع عدد المحذوف */
+  deleteTeacherMemory?: (teacherId: string, memKey: string | null) => Promise<number>
   now: () => number
 }
 
@@ -314,7 +346,13 @@ export interface AssistantReplyOption {
 }
 
 export type PlannedStep =
-  | { type: 'read'; tool: string; args: Record<string, unknown> }
+  | {
+      type: 'read'
+      tool: string
+      args: Record<string, unknown>
+      /** سطر إظهار فهم يتصدّر نص الإجابة (استرداد كيان مشوّش — الجولة السابعة) */
+      note?: string
+    }
   | { type: 'action'; tool: string; payload: Record<string, unknown> }
   | { type: 'answer'; text: string; options?: AssistantReplyOption[] }
 
@@ -578,6 +616,11 @@ export interface ProviderPlannerDeps {
   resolveKey: (teacherId: string) => Promise<ProviderKeyConfig | null>
   /** مجموعات السنتر (اسم + معرّف) لسياق النموذج — فشلها لا يقتل النداء */
   loadGroups: (teacherId: string) => Promise<{ id: string; name: string }[]>
+  /**
+   * ذاكرة المدرّس الدائمة (0131) لحقن سياق النموذج — اختيارية:
+   * غيابها أو فشلها = سياق بلا ذاكرة (النموذج يعمل كما قبلها).
+   */
+  loadTeacherMemory?: (teacherId: string) => Promise<TeacherMemoryRow[]>
   fetchFn?: typeof fetch
   timeoutMs?: number
 }
@@ -810,13 +853,60 @@ export const ASSISTANT_TOOL_SCHEMAS: ToolSchema[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'memory_list',
+    description:
+      'قراءة: ذاكرة المدرّس الدائمة المحفوظة عبر الجلسات (اللي افتكرته عنه من جلسات سابقة) — لأسئلة «إنت فاكر عني إيه؟»',
+    parameters: NO_PARAMS,
+  },
+  {
+    name: 'memory_remember',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): حفظ معلومة دائمة عن المدرّس في ذاكرته عبر الجلسات — mem_key عنوان قصير وmem_value المعلومة كما صاغها',
+    parameters: {
+      type: 'object',
+      properties: {
+        mem_key: { type: 'string', description: 'عنوان قصير للمعلومة (حتى 80 حرفاً)' },
+        mem_value: { type: 'string', description: 'المعلومة نفسها كما صاغها المدرّس (حتى 500 حرف)' },
+      },
+      required: ['mem_key', 'mem_value'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'memory_forget',
+    description:
+      'إجراء (يُقترح ولا يُنفّذ إلا بعد تأكيد المستخدم): نسيان بند من ذاكرة المدرّس الدائمة بمفتاحه — غياب mem_key يعني نسيان الذاكرة كلها',
+    parameters: {
+      type: 'object',
+      properties: {
+        mem_key: { type: 'string', description: 'مفتاح البند المراد نسيانه (اختياري — غيابه = الكل)' },
+      },
+      additionalProperties: false,
+    },
+  },
 ]
 
-export function buildSystemPrompt(groups: { id: string; name: string }[]): string {
+/**
+ * كتلة ذاكرة المدرّس الدائمة كما تُحقن في سياق العقل: سطر لكل بند
+ * (المفتاح: القيمة) — المدخل مرتّب أصلاً من المخزن (الأحدث أولاً)
+ * والحدّ مطبّق فيه (20). نص نقي قابل للاختبار.
+ */
+export function buildTeacherMemoryBlock(items: TeacherMemoryRow[]): string {
+  return items
+    .slice(0, 20)
+    .map((m) => `- ${m.mem_key}: ${m.mem_value}`)
+    .join('\n')
+}
+
+export function buildSystemPrompt(
+  groups: { id: string; name: string }[],
+  memory: TeacherMemoryRow[] = [],
+): string {
   const groupLines = groups.length
     ? groups.map((g) => `- ${g.name} (المعرّف: ${g.id})`).join('\n')
     : '(لا مجموعات ظاهرة)'
-  return [
+  const lines = [
     'أنت المساعد الذكي داخل تطبيق إدارة سنتر دروس خصوصية في مصر. تتكلم العربية دائماً وباختصار ووضوح.',
     'قواعد صارمة:',
     '1) أي رقم أو معلومة عن السنتر (متأخرات، غياب، تحصيل، واجب، حصص) لا تأتي إلا من استدعاء أداة — لا تخترع أرقاماً أو أسماء أبداً.',
@@ -825,7 +915,16 @@ export function buildSystemPrompt(groups: { id: string; name: string }[]): strin
     '4) لو كان الطلب خارج أدواتك، اشرح باختصار ما تستطيع فعله بدلاً من التنفيذ.',
     '5) استخدم معرّفات المجموعات من القائمة التالية حرفياً عند الحاجة:',
     groupLines,
-  ].join('\n')
+  ]
+  // ذاكرة المدرّس الدائمة (0131): كتلة مضغوطة في آخر السياق — تخصيص
+  // للردود لا مصدر أرقام (القاعدة 1 فوقها كما هي).
+  if (memory.length > 0) {
+    lines.push(
+      '6) ذاكرة دائمة عن هذا المدرّس من جلسات سابقة — خصّص ردودك بها (أسلوب المناداة والتفضيلات)، ولا تعاملها كمصدر أرقام أو وقائع عن السنتر:',
+      buildTeacherMemoryBlock(memory),
+    )
+  }
+  return lines.join('\n')
 }
 
 export interface ProviderRequest {
@@ -852,8 +951,9 @@ export function buildProviderRequest(
   cfg: ProviderKeyConfig,
   input: PlanInput,
   groups: { id: string; name: string }[],
+  memory: TeacherMemoryRow[] = [],
 ): ProviderRequest {
-  const system = buildSystemPrompt(groups)
+  const system = buildSystemPrompt(groups, memory)
   const model = modelFor(cfg)
   const turns = [...input.history, { role: 'user' as const, text: input.message }]
   if (cfg.provider === 'openai' || cfg.provider === 'openai_compatible') {
@@ -1041,7 +1141,10 @@ export class ProviderPlanner implements AssistantPlanner {
       )
     }
     const groups = await this.deps.loadGroups(input.teacherId).catch(() => [])
-    const request = buildProviderRequest(cfg, input, groups)
+    const memory = this.deps.loadTeacherMemory
+      ? await this.deps.loadTeacherMemory(input.teacherId).catch(() => [])
+      : []
+    const request = buildProviderRequest(cfg, input, groups, memory)
     const fetchFn = this.deps.fetchFn ?? fetch
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs ?? 30_000)
@@ -1143,6 +1246,12 @@ export const ASSISTANT_TOOLS: Record<string, ToolSpec> = {
   create_alert_rule: { kind: 'action', permission: 'can_take_attendance' },
   delete_alert_rule: { kind: 'action', permission: 'can_take_attendance' },
   create_reminder: { kind: 'action', permission: 'can_manage_groups' },
+  // ذاكرة المدرّس الدائمة (بند تحسينات المالك ٢ — 0131): قراءة مباشرة
+  // وحفظ/نسيان بإجراء مؤكَّد كبقية الكتابات — بيانات شخصية للمدرّس
+  // نفسه فبوابتها كبوابة التذكيرات (إدارة السنتر).
+  memory_list: { kind: 'read', permission: 'can_manage_groups' },
+  memory_remember: { kind: 'action', permission: 'can_manage_groups' },
+  memory_forget: { kind: 'action', permission: 'can_manage_groups' },
 }
 
 // ----------------------------------------------------------------------------
@@ -1291,6 +1400,12 @@ export interface DeterministicPlannerDeps {
     fromIntent: SimilarityIntent,
     toIntent: SimilarityIntent,
   ) => Promise<void>
+  /**
+   * ذاكرة المدرّس الدائمة (0131) لحلّ «انسَ…» على البنود المحفوظة
+   * فعلياً (مطابقة بالمفتاح/القيمة) — غيابها أو فشلها = قائمة فارغة
+   * فيسقط النسيان الحرّ لرد مصمم بدل حذف أعمى.
+   */
+  loadTeacherMemory?: (teacherId: string) => Promise<TeacherMemoryRow[]>
 }
 
 const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'
@@ -1337,6 +1452,12 @@ const FRANCO_WORDS: Record<string, string> = {
   lessa: 'لسه', lesa: 'لسه', enaharda: 'النهارده', elnaharda: 'النهارده',
   ennaharda: 'النهارده', hesa: 'حصه', hessa: 'حصه', hesas: 'حصص',
   hessas: 'حصص', hasalt: 'حصلت', hasalna: 'حصلنا', hasaltu: 'حصلت',
+  // مفردات حدّ ملخص اليوم × الحصص (بند تحسينات ٣): «ملخص» بصيغها
+  // الفرانكو الشائعة لا تبلغه النقحرة الحرفية (ص لا تأتي من s)،
+  // وملكيّات الحصص/الجدول (حصصي/جدولي) بصيغها اللاتينية
+  molakhas: 'ملخص', mola5as: 'ملخص', mola9as: 'ملخص',
+  hesasi: 'حصصي', hesasy: 'حصصي', gadwal: 'جدول', gadwali: 'جدولي',
+  gadwaly: 'جدولي',
   gamalt: 'جمعت', gama3t: 'جمعت', gama3na: 'جمعنا', lamet: 'لميت',
   feloos: 'فلوس', floos: 'فلوس', felos: 'فلوس', erad: 'ايراد',
   wageb: 'واجب', elwageb: 'الواجب', wageeb: 'واجب',
@@ -1344,6 +1465,10 @@ const FRANCO_WORDS: Record<string, string> = {
   mota2akher: 'متاخر', mot2akher: 'متاخر', motaakher: 'متاخر',
   '3andi': 'عندي', '3andy': 'عندي', '3andena': 'عندنا',
   ghaibeen: 'غايبين', ghaybeen: 'غايبين', ghaib: 'غايب', ghaieb: 'غايب',
+  eftker: 'افتكر', eftkr: 'افتكر', eftakar: 'افتكر', ensa: 'انسي',
+  faker: 'فاكر', fakr: 'فاكر', nadiny: 'ناديني', nadeeny: 'ناديني',
+  khaleek: 'خليك', zakerty: 'ذاكرتي', zakertak: 'ذاكرتك',
+  '3any': 'عني', '3anny': 'عني',
   dafa3: 'دفع', dafa3t: 'دفعت', daf3: 'دفع', madfa3sh: 'مدفعش',
   dafa3etsh: 'دفعتش', dafa3et: 'دفعت', madfa3etsh: 'مدفعتش',
   dafa3o: 'دفعو', madfa3osh: 'مدفعوش', gheebt: 'غيبت',
@@ -1498,6 +1623,9 @@ export function deterministicCapabilityOptions(): AssistantReplyOption[] {
     // تنبيه غياب متكرر وتذكير متابعة — أزرار نشطة بصياغتيهما المثال.
     { id: 'create_alert_rule', label: 'تنبيه غياب متكرر', message: 'لو غاب طالب أكتر من 3 مرات بلّغني' },
     { id: 'create_reminder', label: 'تذكير متابعة', message: 'ذكّرني أتابع المتأخرين بكرة' },
+    // ذاكرة دائمة (0131): الحفظ صيغة نمطية كالتنبيه الشرطي، فزرها
+    // هنا — والعرض نية مسجّلة فوق (memory_list) فزره من السجل.
+    { id: 'memory_remember', label: 'افتكر معلومة عني', message: 'افتكر إن' },
     // قدرات مخططة غير مبنية (تعليم الواجب بصياغة حرة — وثيقة
     // DETERMINISTIC-ASSISTANT §9: تحتاج حلّ كيانات من سياق المحادثة)
     { id: 'soon_set_homework_free', label: 'تعليم الواجب بصياغة حرة', disabled: true, badge: 'soon' },
@@ -1715,7 +1843,12 @@ function firstIntegerIn(norm: string): number | null {
 }
 
 type GroupResolution =
-  | { status: 'one'; group: { id: string; name: string } }
+  | {
+      status: 'one'
+      group: { id: string; name: string }
+      /** الكلمة كما كتبها المدرّس حين جاء الحلّ من استرداد كيان مشوّش (الجولة السابعة) */
+      recoveredFrom?: string
+    }
   | { status: 'none' }
   | { status: 'many'; matches: { id: string; name: string }[] }
 
@@ -1746,11 +1879,31 @@ function resolveGroupByName(
       // يبقى: اسم مختلف فعلاً لا يطابقه الضبابي فيبقى «لا حلّ»
       const fuzzy = fuzzyGroupResolution(norm, groups)
       if (fuzzy.status === 'one') return fuzzy
+      // الجولة السابعة: استرداد كيان مشوّش في خانة التسمية الصريحة
+      // («مجموعة ابست») قبل إعلان «لا حلّ» — بحراسه الصارمة داخله
+      const recovered = distortedGroupRecovery(norm, groups)
+      if (recovered) {
+        return {
+          status: 'one',
+          group: recovered.group,
+          recoveredFrom: recovered.written,
+        }
+      }
       return { status: 'none' }
     }
     return { status: 'one', group: groups[0] }
   }
-  return fuzzyGroupResolution(norm, groups)
+  const fuzzy = fuzzyGroupResolution(norm, groups)
+  if (fuzzy.status !== 'none') return fuzzy
+  const recovered = distortedGroupRecovery(norm, groups)
+  if (recovered) {
+    return {
+      status: 'one',
+      group: recovered.group,
+      recoveredFrom: recovered.written,
+    }
+  }
+  return fuzzy
 }
 
 /**
@@ -1829,6 +1982,81 @@ function fuzzyGroupResolution(
 }
 
 /**
+ * مسافة تشويش بين كلمة مكتوبة وكلمة اسم مجموعة: داميرو-ليفنشتاين
+ * على الصيغة الخام وعلى منزوعة «ال» التعريف معاً (الأصغر يحكم) —
+ * بشرط أن يكون أطول الطرفين في الصيغة المحكوم بها ≥ ٤ أحرف، فلا
+ * تُقارن كلمات قصيرة عارية تكون فيها الخطوة الواحدة كلمة أخرى.
+ */
+function groupNameDistortionDistance(a: string, b: string): number {
+  const strip = (t: string) =>
+    t.startsWith('ال') && t.length - 2 >= 3 ? t.slice(2) : t
+  let best = Number.POSITIVE_INFINITY
+  for (const [x, y] of [
+    [a, b],
+    [strip(a), strip(b)],
+  ] as const) {
+    if (Math.max(x.length, y.length) < 4) continue
+    best = Math.min(best, damerauLevenshtein(x, y))
+  }
+  return best
+}
+
+/**
+ * استرداد كيان مشوّش (الجولة السابعة): حين يفشل الحلّ الحرفي
+ * والضبابي معاً، والاسم مكتوب في خانة التسمية الصريحة («مجموعة
+ * <كلمة>»)، تُقارن الكلمة المكتوبة بأسماء المجموعات بمسافة تشويش
+ * (قلب/حذف/إبدال — «ابست»/«استب» لـ«السبت» مسافة ٢). القبول
+ * بشروط صارمة مجتمعة: مسافة ≤ ٢، ومرشّح وحيد يتقدّم أقرب منافس
+ * بخطوة كاملة على الأقل (تعادل المسافة = غموض يبقى توضيحاً)،
+ * وكلمة مكتوبة ≥ ٤ أحرف. وحرّاس فوقها:
+ *   - خانة داخل ذيل استثناء («إلا مجموعة…») لا تُسترد أبداً:
+ *     قراءة المستثناة هدفاً تقلب الطلب، فتبقى توضيحاً كما كانت.
+ *   - إشارات الإحالة العامة («مجموعة دي») ليست اسماً فلا تُسترد.
+ *   - اسم مختلف فعلاً (مسافة > ٢: «الشمس» لـ«السبت» = ٣) يبقى
+ *     «لا حلّ» — حارس العيب الحي من الجولة الثالثة لا يُمسّ.
+ * المستردّ يُعلَّم بـrecoveredFrom: القراءات تُنفَّذ مع سطر إظهار
+ * فهم، والإجراءات تمرّ أصلاً ببطاقة اقتراح تعرض اسم المجموعة
+ * المحلول قبل أي تنفيذ — فلا تخمين صامت في أي مسار.
+ */
+function distortedGroupRecovery(
+  norm: string,
+  groups: { id: string; name: string }[],
+): { group: { id: string; name: string }; written: string } | null {
+  const at = norm.indexOf('مجموعه')
+  if (at < 0) return null
+  const excl = norm.match(/(الا|ما عدا|ماعدا|غير)\s+/)
+  if (excl && excl.index !== undefined && excl.index < at) return null
+  const after = similarityTokens(norm.slice(at + 'مجموعه'.length)).slice(0, 3)
+  if (after.length === 0) return null
+  const slot = after[0]
+  if (GENERIC_GROUP_POINTERS.has(slot) || slot.length < 4) return null
+  let best: { id: string; name: string } | null = null
+  let bestDist = Number.POSITIVE_INFINITY
+  let secondDist = Number.POSITIVE_INFINITY
+  for (const g of groups) {
+    const nameTokens = similarityTokens(normalizeArabicText(g.name)).filter(
+      (t) => t !== 'مجموعه',
+    )
+    if (nameTokens.length === 0) continue
+    let d = Number.POSITIVE_INFINITY
+    for (const nt of nameTokens) {
+      d = Math.min(d, groupNameDistortionDistance(slot, nt))
+    }
+    if (d < bestDist) {
+      secondDist = bestDist
+      bestDist = d
+      best = g
+    } else if (d < secondDist) {
+      secondDist = d
+    }
+  }
+  if (best && bestDist <= 2 && secondDist >= bestDist + 1) {
+    return { group: best, written: slot }
+  }
+  return null
+}
+
+/**
  * مجموعة مستثناة بصيغة «إلا/ما عدا/غير مجموعة X» أو null (الجولة
  * الثالثة): الاسم يُحلّ من ذيل النص بعد علامة الاستثناء فقط، وبشرط
  * ذكر «مجموعة» أو اسمها صراحة في الذيل — فلا تُقرأ المستثناة هدفاً
@@ -1887,6 +2115,17 @@ function groupExceptionStep(
       })),
     },
   }
+}
+
+/**
+ * سطر إظهار الفهم عند استرداد كيان مشوّش (الجولة السابعة): القراءة
+ * تُنفَّذ على المرشّح المسترد، والسطر يعلن القراءة باسمها الصحيح
+ * حتى يصحّح المدرّس إن أخطأت — فهم مُظهَر لا تخمين صامت.
+ */
+function recoveredGroupNote(res: GroupResolution): { note?: string } {
+  return res.status === 'one' && res.recoveredFrom
+    ? { note: `فهمت «${res.recoveredFrom}» على إنها «${res.group.name}».` }
+    : {}
 }
 
 /** سؤال التوضيح عند غياب/غموض المجموعة — سطر قصير، والأسماء أزرار */
@@ -2148,6 +2387,7 @@ const STEP_TOOL_INTENTS: ReadonlySet<string> = new Set([
   'compare_groups',
   'entity_search',
   'alert_status',
+  'memory_list',
 ])
 
 /** نية خطوة مخطط منفَّذة (قراءة/إجراء بأداة مسمّاة كنيّة) أو null */
@@ -2356,6 +2596,7 @@ export type SimilarityIntent =
   | 'compare_groups'
   | 'entity_search'
   | 'alert_status'
+  | 'memory_list'
 
 /** إشارة واحدة في سجل نية: نصها المُطبَّع ووزنها (قوة دليلها) */
 interface IntentCueSpec {
@@ -2587,6 +2828,13 @@ export const INTENT_REGISTRY: IntentSpec[] = [
       cue('حصص', 0.85),
       cue('حصه', 0.85),
     ]),
+    // سؤال حصص صريح لا يخطفه ملخص اليوم: دليل «عندي النهارده» في
+    // daily_brief يُسجَّل بمطابقة كلمات مبعثرة (عندي + النهارده ولو
+    // فصلت بينهما «حصه») فيبلغ 0.8875 ويغلب «حصه» (0.85) — فأي سؤال
+    // موضوعه الحصص/الجدول/المواعيد ولو في إطار «النهارده» هو سؤال
+    // حصص لا طلب ملخص، وملخص اليوم الحقيقي لا يذكر موضوعاً أصلاً
+    // (نفس منطق كبح الغياب لقراءة الحصص في absence_summary)
+    suppresses: ['daily_brief'],
     boosters: [],
     entityBoosts: { group: 0.2, month: 0.15 },
     label: 'حصص مجموعة',
@@ -2611,6 +2859,9 @@ export const INTENT_REGISTRY: IntentSpec[] = [
         cue('عندي النهارده', 0.85),
         cue('اجنده اليوم', 0.9),
         cue('برنامج اليوم', 0.85),
+        // «يومي ماشي ازاي؟» — سؤال ملخص يومي عامي بلا لفظ «ملخص»:
+        // عبارته مركّبة مميزة لا تصادف أسئلة الموضوعات المفردة
+        cue('يومي ماشي', 0.9),
       ]),
     ],
     boosters: [cue('النهارده'), cue('اليوم')],
@@ -2684,6 +2935,25 @@ export const INTENT_REGISTRY: IntentSpec[] = [
     boosters: [cue('اخبار'), cue('وريني')],
     label: 'التنبيهات المحفوظة',
     example: 'ايه اخبار التنبيهات؟',
+  },
+  {
+    // ذاكرة المدرّس الدائمة (0131): سؤال المدرّس عن اللي المساعد
+    // فاكره عنه — «فاكر» دليله الأول. الحفظ/النسيان صيغ نمطية سابقة
+    // للتوجيه (planMemory) فلا تصل هنا أصلاً.
+    intent: 'memory_list',
+    groups: [
+      grp([
+        cue('فاكر عني'),
+        cue('فاكر ايه'),
+        cue('ذاكرتك'),
+        cue('اللي فاكره', 0.95),
+        cue('فاكره عني', 0.95),
+        cue('محفوظ عني', 0.9),
+      ]),
+    ],
+    boosters: [cue('وريني'), cue('ايه')],
+    label: 'ذاكرة المساعد عنك',
+    example: 'إنت فاكر عني إيه؟',
   },
 ]
 
@@ -2882,10 +3152,37 @@ export function richTokenSimilarity(a: string, b: string): number {
     Math.max(sa.length, sb.length) >= 4
       ? 1 - damerauLevenshtein(sa, sb) / Math.max(sa.length, sb.length, 1)
       : 0
+  // طيّ الحرف المكرّر + داميرو (الجولة السابعة): خطأ كتابة مركّب
+  // شائع على كلمات النوايا نفسها («ااوجب» لـ«الواجب»: تكرار الألف
+  // الأولى + قلب) كان يخسر مرتين — مرة للتكرار ومرة للقلب — فتسقط
+  // الكلمة كاملة. الطيّ يزيل التكرار المتجاور من الجذعين ثم داميرو
+  // على المطويّين. حرّاسه: لا يعمل إلا إن غيّر الطيُّ أحد الجذعين
+  // فعلاً (كلمة سليمة بلا تكرار متجاور لا يمسّها بحال — وفخ
+  // «طالب»/«أطلب» بلا تكرار في أيٍّ منهما فيبقى مقفلاً)، ويشترط
+  // أن تكون نسبة داميرو الجذوع الأصلية ≥ 0.5 (قرب قائم أصلاً فلا
+  // يصنع قرباً من لا شيء)، وأن يتفوّق على تلك النسبة نفسها (إشارة
+  // استرداد لا ضجيج)، وسقفه 0.85 فيبقى دون إشارات الجذر الموحّد.
+  const collapsedA = collapseDoubledLetters(sa)
+  const collapsedB = collapseDoubledLetters(sb)
+  const collapsedDamerau =
+    (collapsedA !== sa || collapsedB !== sb) &&
+    stemRatioDamerau >= 0.5 &&
+    Math.max(collapsedA.length, collapsedB.length) >= 4
+      ? Math.min(
+          0.85,
+          Math.max(
+            0,
+            1 -
+              damerauLevenshtein(collapsedA, collapsedB) /
+                Math.max(collapsedA.length, collapsedB.length, 1),
+          ),
+        )
+      : 0
   const sim = Math.max(
     1 - levenshtein(a, b) / Math.max(a.length, b.length),
     stemRatio >= 0.7 && rootLev >= 0.75 ? rootLev : 0,
     stemRatioDamerau,
+    collapsedDamerau > stemRatioDamerau ? collapsedDamerau : 0,
     bigramDice(a, b),
     trigramDice(a, b),
   )
@@ -2894,6 +3191,19 @@ export function richTokenSimilarity(a: string, b: string): number {
 
 /** حدّ تشابه الكلمة الواحدة: أقل منه تُصفَّر المساهمة (ضد ضجيج الكلمات القصيرة) */
 const TOKEN_SIMILARITY_FLOOR = 0.72
+
+/**
+ * طيّ الحروف المكرّرة المتجاورة («اا» ← «ا») — للمطابقة فقط:
+ * تكرار الحرف خطأ كتابة/مدّ صوتي مكتوب، وطيّه قبل المقارنة يعزل
+ * أثره عن بقية التشويشات في الكلمة نفسها (الجولة السابعة).
+ */
+function collapseDoubledLetters(s: string): string {
+  let out = ''
+  for (const ch of s) {
+    if (out[out.length - 1] !== ch) out += ch
+  }
+  return out
+}
 
 /**
  * مسافة داميرو-ليفنشتاين (محاذاة السلاسل المثلى): قلب حرفين
@@ -3347,6 +3657,17 @@ export class DeterministicPlanner implements AssistantPlanner {
       }
       return groupsCache
     }
+    // ذاكرة المدرّس الدائمة (0131): تُحمّل كسولاً عند أول حاجة نمطية
+    // (نسيان يطابق على المحفوظ) — غياب الاعتماد = قائمة فارغة.
+    let memoryCache: TeacherMemoryRow[] | null = null
+    const loadMemoryOnce = async (): Promise<TeacherMemoryRow[]> => {
+      if (memoryCache === null) {
+        memoryCache = this.deps.loadTeacherMemory
+          ? await this.deps.loadTeacherMemory(input.teacherId).catch(() => [])
+          : []
+      }
+      return memoryCache
+    }
     // تعليم الواجب يحتاج معرّفات من نتيجة سابقة — لا صياغة حرة له:
     // إرشاد صادق للصيغة المنمّطة بدل أي تنفيذ يُفهم خطأً، وزر يبدأ
     // ملخص الواجب (الخطوة الأولى من نفس التدفق). الحارس للأمر
@@ -3377,6 +3698,8 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (reminder) return reminder
     const alertRule = this.planAlertRule(norm)
     if (alertRule) return alertRule
+    const memory = await this.planMemory(norm, raw, loadMemoryOnce)
+    if (memory) return memory
     const feinSearch = await this.planFeinSearch(norm, loadGroupsOnce)
     if (feinSearch) return feinSearch
 
@@ -3705,14 +4028,19 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const exc = groupExceptionStep(norm, groups, (name) => `واجب ${name}`)
     if (exc && 'step' in exc) return exc.step
-    const res =
+    const res: GroupResolution =
       exc && 'group' in exc
-        ? { status: 'one' as const, group: exc.group }
+        ? { status: 'one', group: exc.group }
         : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `واجب ${name}`)
     }
-    return { type: 'read', tool: 'homework_summary', args: { group_id: res.group.id } }
+    return {
+      type: 'read',
+      tool: 'homework_summary',
+      args: { group_id: res.group.id },
+      ...recoveredGroupNote(res),
+    }
   }
 
   /** حصص مجموعة في شهر — الشهر افتراضياً الحالي */
@@ -3724,9 +4052,9 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const exc = groupExceptionStep(norm, groups, (name) => `حصص ${name} الشهر ده`)
     if (exc && 'step' in exc) return exc.step
-    const res =
+    const res: GroupResolution =
       exc && 'group' in exc
-        ? { status: 'one' as const, group: exc.group }
+        ? { status: 'one', group: exc.group }
         : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `حصص ${name} الشهر ده`)
@@ -3736,6 +4064,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       type: 'read',
       tool: 'sessions_overview',
       args: { group_id: res.group.id, month },
+      ...recoveredGroupNote(res),
     }
   }
 
@@ -3775,9 +4104,9 @@ export class DeterministicPlanner implements AssistantPlanner {
     const groups = await loadGroupsOnce()
     const exc = groupExceptionStep(norm, groups, (name) => `تقرير ${name}`)
     if (exc && 'step' in exc) return exc.step
-    const res =
+    const res: GroupResolution =
       exc && 'group' in exc
-        ? { status: 'one' as const, group: exc.group }
+        ? { status: 'one', group: exc.group }
         : resolveGroupByName(norm, groups)
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `تقرير ${name}`)
@@ -3787,6 +4116,7 @@ export class DeterministicPlanner implements AssistantPlanner {
       type: 'read',
       tool: 'group_report',
       args: { group_id: res.group.id, month },
+      ...recoveredGroupNote(res),
     }
   }
 
@@ -3919,6 +4249,169 @@ export class DeterministicPlanner implements AssistantPlanner {
       type: 'action',
       tool: 'create_reminder',
       payload: { note, due_date: due },
+    }
+  }
+
+  /**
+   * ذاكرة المدرّس الدائمة (بند تحسينات المالك ٢ — 0131): صيغ صريحة
+   * بنيوية لا يخدمها تصنيف النية وحده:
+   * • «افتكر إن…» / «خليك فاكر إن…» = حفظ بند (مفتاح قصير مشتق من
+   *   أول كلمات المعلومة، أو قبل «:» إن كتبها المدرّس) — إجراء
+   *   ببطاقة تأكيد كبقية الكتابات، لا حفظ صامت.
+   * • «ناديني…» = الاسم المفضل بمفتاح ثابت ('الاسم المفضل').
+   * • «انسَ…» = نسيان يُطابَق على البنود المحفوظة فعلياً (بالمفتاح
+   *   أو بنص القيمة) — مطابقة وحيدة = إجراء تأكيد، وتعدّد/غياب =
+   *   توضيح مصمم بخيارات، و«انسَ الكل» = مفتاح null (الكل).
+   * عرض الذاكرة نفسه نية مسجّلة (memory_list) لا مرحلة نمطية.
+   */
+  private async planMemory(
+    norm: string,
+    raw: string,
+    loadMemoryOnce: () => Promise<TeacherMemoryRow[]>,
+  ): Promise<PlannedStep | null> {
+    // الاسم المفضل: مفتاح ثابت حتى يتراكم بند واحد لا نسخ بصياغات
+    const nameMatch = /(ناديني|اسمي المفضل|اسم الدلع|قولي يا)/.test(norm)
+    if (nameMatch) {
+      const value = raw
+        .replace(/نادّ?يني|اسمي المفضل|اسم الدلع|قولي يا|قولي/g, ' ')
+        .replace(/^[هو:\s،,.]+/, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+      if (!value) {
+        return {
+          type: 'answer',
+          text: 'أناديك بإيه؟ اكتب الاسم بعد «ناديني» — مثال: «ناديني أبو كريم» وهفتكره على طول.',
+        }
+      }
+      return {
+        type: 'action',
+        tool: 'memory_remember',
+        payload: { mem_key: 'الاسم المفضل', mem_value: value },
+      }
+    }
+
+    // النسيان: فعل صريح في أول الجملة أو «من ذاكرتك»
+    // (بلا \b: حدود الكلمة في JS regex لا ترى الحروف العربية)
+    const forgetCue =
+      /^(انس|انسي|انسا)(?=\s|$)/.test(norm) || /(امسح|شيل).{0,12}ذاكرتك/.test(norm)
+    if (forgetCue) {
+      const items = await loadMemoryOnce()
+      const rest = norm
+        .replace(/^(انس|انسي|انسا)\s*/, '')
+        .replace(/^(امسح|شيل)\s*/, '')
+        .replace(/من ذاكرتك/g, '')
+        .replace(/ذاكرتك/g, '')
+        .replace(/اللي افتكرته/g, '')
+        .replace(/^(ان|إن)\s+/, '')
+        .replace(/[؟?\s]+$/, '')
+        .trim()
+      if (
+        rest === '' ||
+        ['الكل', 'كل حاجه', 'كل اللي فاكره', 'كله', 'كلها'].includes(rest)
+      ) {
+        if (items.length === 0) {
+          return { type: 'answer', text: 'ذاكرتي عنك فاضية أصلاً — مفيش حاجة أنساها.' }
+        }
+        return {
+          type: 'action',
+          tool: 'memory_forget',
+          payload: { mem_key: null },
+        }
+      }
+      // المفتاح المخزن قد يكون فرانكو (لاتيني) بينما rest منقحر للعربي:
+      // نقّح المخزن بنفس طبقة النقحرة قبل المقارنة، وطابق حرفيًا كمان
+      // على النص الخام — يغطي المفاتيح اللي النقحرة ما تشتغلش عليها.
+      const rawNorm = normalizeArabicText(raw).toLowerCase()
+      const matches = items.filter((m) => {
+        const key = normalizeArabicText(transliterateFrancoText(m.mem_key))
+        const value = normalizeArabicText(transliterateFrancoText(m.mem_value))
+        const keyRaw = normalizeArabicText(m.mem_key).toLowerCase()
+        const valueRaw = normalizeArabicText(m.mem_value).toLowerCase()
+        return (
+          key === rest ||
+          key.includes(rest) ||
+          value.includes(rest) ||
+          rawNorm.includes(keyRaw) ||
+          rawNorm.includes(valueRaw)
+        )
+      })
+      if (matches.length === 1) {
+        return {
+          type: 'action',
+          tool: 'memory_forget',
+          payload: { mem_key: matches[0].mem_key },
+        }
+      }
+      if (matches.length === 0) {
+        return {
+          type: 'answer',
+          text:
+            items.length === 0
+              ? 'ذاكرتي عنك فاضية أصلاً — مفيش حاجة أنساها.'
+              : `مش لاقي في ذاكرتي حاجة باسم «${rest}». اللي فاكره عنك: ${items.map((m) => m.mem_key).join('، ')} — اختار اللي أنساه من الأزرار دي:`,
+          ...(items.length > 0
+            ? {
+                options: items.slice(0, 5).map((m, i) => ({
+                  id: `memory_forget_pick_${i}`,
+                  label: `انسَ: ${m.mem_key}`,
+                  message: `انسَ ${m.mem_key}`,
+                })),
+              }
+            : {}),
+        }
+      }
+      return {
+        type: 'answer',
+        text: `«${rest}» بيطابق أكتر من بند في ذاكرتي — أنهو اللي أنساه؟`,
+        options: matches.slice(0, 5).map((m, i) => ({
+          id: `memory_forget_pick_${i}`,
+          label: `انسَ: ${m.mem_key}`,
+          message: `انسَ ${m.mem_key}`,
+        })),
+      }
+    }
+
+    // التذكّر الصريح: فعل افتكر/خليك فاكر/احفظ عندك في أول الجملة
+    const rememberCue =
+      /^(افتكر|خليك فاكر|احفظ عندك|سجل عندك)(?=\s|:|$)/.test(norm) ||
+      /(^|\s)(افتكر ان|خليك فاكر ان)(?=\s|$)/.test(norm)
+    if (!rememberCue) return null
+    const content = raw
+      .replace(/^(افتكر|افتكري|خليك فاكر|احفظ عندك|سجل عندك)\s*/i, '')
+      .replace(/^(إن|ان|أن)(?=\s|$)\s*/, '')
+      .replace(/^[:：،\-\s]+/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!content) {
+      return {
+        type: 'answer',
+        text: 'أفتكر إيه؟ اكتب المعلومة بعد «افتكر إن» — مثال: «افتكر إن حصتي المفضلة يوم السبت»، أو بمفتاح وقيمة: «افتكر: رقم الواتساب — 0100».',
+        options: [
+          { id: 'memory_list', label: 'ذاكرة المساعد عنك', message: 'إنت فاكر عني إيه؟' },
+        ],
+      }
+    }
+    if (content.length > 500) {
+      return {
+        type: 'answer',
+        text: 'المعلومة دي أطول من حدّ الذاكرة (500 حرف) — اختصرها شوية وابعتهالي تاني.',
+      }
+    }
+    let memKey: string
+    let memValue = content
+    const colonAt = content.indexOf(':')
+    if (colonAt > 0 && colonAt <= 80) {
+      memKey = content.slice(0, colonAt).trim()
+      const after = content.slice(colonAt + 1).trim()
+      if (after) memValue = after
+    } else {
+      memKey = content.split(/\s+/).slice(0, 3).join(' ').slice(0, 80)
+    }
+    if (!memKey) return null
+    return {
+      type: 'action',
+      tool: 'memory_remember',
+      payload: { mem_key: memKey, mem_value: memValue },
     }
   }
 
@@ -4060,6 +4553,8 @@ export class DeterministicPlanner implements AssistantPlanner {
         return this.planEntitySearch(norm, loadGroupsOnce)
       case 'alert_status':
         return { type: 'read', tool: 'alert_status', args: {} }
+      case 'memory_list':
+        return { type: 'read', tool: 'memory_list', args: {} }
     }
   }
 
@@ -4718,6 +5213,20 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     })
     return ['التنبيهات المحفوظة', ...lines].join('\n')
   }
+  if (tool === 'memory_list') {
+    if (d.storage_available === false) {
+      return 'ذاكرة المساعد الدائمة لسه مش مفعّلة على الخادم — اللي تفتكره هيظهر هنا أول ما تتفعّل.'
+    }
+    const items = answerRows(d.items)
+    if (items.length === 0) {
+      return 'اللي فاكره عنك\nذاكرتي عنك فاضية لسه — جرّب: «افتكر إن حصتي المفضلة يوم السبت» وهتلاقيها هنا من الجلسة الجاية.'
+    }
+    const lines = items
+      .slice(0, READ_ANSWER_MAX_LINES)
+      .map((m) => `• ${answerStr(m.mem_key)}: ${answerStr(m.mem_value)}`)
+    const rest = answerRestLine(items.length)
+    return ['اللي فاكره عنك', ...lines, ...(rest ? [rest] : [])].join('\n')
+  }
   if (tool === 'group_report') {
     const homework = answerRecord(d.homework) ?? {}
     const hwSession = answerRecord(homework.session)
@@ -4834,6 +5343,21 @@ export function followUpOptionsFor(tool: string, data?: unknown): AssistantReply
         out.push({ id: 'entity_group_homework', label: `واجب ${name}`, message: `واجب ${name}` })
       }
     }
+  }
+  if (tool === 'memory_list' && d) {
+    // عرض الذاكرة (0131): كل بند معروض زرار نسيانه تحته مباشرة —
+    // الضغط يبعت «انسَ {المفتاح}» فيتحول لإجراء تأكيد كأي كتابة.
+    const items = answerRows(d.items)
+    items.slice(0, 4).forEach((m, i) => {
+      const key = answerStr(m.mem_key)
+      if (key) {
+        out.push({
+          id: `memory_forget_${i}`,
+          label: `انسَ: ${key}`,
+          message: `انسَ ${key}`,
+        })
+      }
+    })
   }
   const intents = FOLLOW_UP_INTENTS[tool] ?? []
   for (const intent of intents) {
@@ -5200,7 +5724,13 @@ async function handleMessage(
     const runId = await deps.beginRead(teacherId, 'assistant_answer', message, {
       text: step.text,
     })
-    if (!runId) return jsonError(500, 'audit write failed')
+    // MR-D131/D132: فشل قيد التدقيق لا يحبس الإجابة — يُسجَّل صراحةً
+    // ويكمل الرد بلا run_id (الصرامة باقية على مسار الاقتراحات وحده).
+    if (!runId) {
+      log(
+        `assistant audit write failed (continuing without run_id): teacher=${teacherId} tool=assistant_answer`,
+      )
+    }
     return json(200, {
       status: 'answered',
       run_id: runId,
@@ -5235,13 +5765,26 @@ async function handleMessage(
     if (spec.kind !== 'read') return jsonError(422, `tool ${step.tool} is not a read tool`)
     const result = await runReadTool(step.tool, step.args, teacherId, deps)
     if (!result.ok) return jsonError(400, result.error)
-    // لا إجابة بلا تدقيق: فشل القيد يوقف الرد كله — حمولة التدقيق هي
-    // البيانات الكاملة كما هي؛ نص الإجابة المختصر (بند 6 «هـ») يُبنى
-    // منها ويُرفق بالرد فقط، فلا يدخل التدقيق ولا يغيّر عقد النتيجة.
-    // واقتراحات المتابعة (الجيل التالي) حقل options إضافي بنفس النمط.
+    // حمولة التدقيق هي البيانات الكاملة كما هي؛ نص الإجابة المختصر
+    // (بند 6 «هـ») يُبنى منها ويُرفق بالرد فقط، فلا يدخل التدقيق ولا
+    // يغيّر عقد النتيجة. واقتراحات المتابعة (الجيل التالي) حقل options
+    // إضافي بنفس النمط.
+    // MR-D131/D132: فشل القيد يُسجَّل صراحةً ويكمل الرد بـ run_id = null —
+    // التدقيق سجل لاحق لا بوابة إجابة (الصرامة باقية على الاقتراحات).
     const runId = await deps.beginRead(teacherId, step.tool, message, result.data)
-    if (!runId) return jsonError(500, 'audit write failed')
-    const answerText = buildReadAnswerText(step.tool, result.data)
+    if (!runId) {
+      log(
+        `assistant audit write failed (continuing without run_id): teacher=${teacherId} tool=${step.tool}`,
+      )
+    }
+    const baseAnswerText = buildReadAnswerText(step.tool, result.data)
+    // سطر إظهار الفهم (استرداد كيان مشوّش) يتصدّر الإجابة — يُبنى
+    // من قرار المخطط كالنص المختصر: يُرفق بالرد فقط ولا يدخل التدقيق
+    const answerText = step.note
+      ? baseAnswerText
+        ? `${step.note}\n${baseAnswerText}`
+        : step.note
+      : baseAnswerText
     const followUps = followUpOptionsFor(step.tool, result.data)
     return json(200, {
       status: 'answered',
@@ -5342,6 +5885,36 @@ function validateCreateReminderPayload(
   return { note, due_date: due }
 }
 
+export interface RememberMemoryPayload {
+  mem_key: string
+  mem_value: string
+}
+
+function validateRememberMemoryPayload(
+  payload: Record<string, unknown>,
+): RememberMemoryPayload | null {
+  const key = typeof payload.mem_key === 'string' ? payload.mem_key.trim() : ''
+  const value = typeof payload.mem_value === 'string' ? payload.mem_value.trim() : ''
+  if (!key || key.length > 80 || !value || value.length > 500) return null
+  return { mem_key: key, mem_value: value }
+}
+
+export interface ForgetMemoryPayload {
+  /** مفتاح البند المراد نسيانه — null = الذاكرة كلها */
+  mem_key: string | null
+}
+
+function validateForgetMemoryPayload(
+  payload: Record<string, unknown>,
+): ForgetMemoryPayload | null {
+  if (payload.mem_key === null || payload.mem_key === undefined) {
+    return { mem_key: null }
+  }
+  const key = typeof payload.mem_key === 'string' ? payload.mem_key.trim() : ''
+  if (!key || key.length > 80) return null
+  return { mem_key: key }
+}
+
 function normalizeActionPayload(
   tool: string,
   payload: Record<string, unknown>,
@@ -5368,6 +5941,14 @@ function normalizeActionPayload(
   }
   if (tool === 'create_reminder') {
     const valid = validateCreateReminderPayload(payload)
+    return valid ? { ...valid } : null
+  }
+  if (tool === 'memory_remember') {
+    const valid = validateRememberMemoryPayload(payload)
+    return valid ? { ...valid } : null
+  }
+  if (tool === 'memory_forget') {
+    const valid = validateForgetMemoryPayload(payload)
     return valid ? { ...valid } : null
   }
   if (tool === 'batch_actions') {
@@ -5730,6 +6311,20 @@ async function runReadTool(
       },
     }
   }
+  if (tool === 'memory_list') {
+    // ذاكرة المدرّس الدائمة (0131): البنود كما هي من المخزن (الأحدث
+    // أولاً، حدّ 20) — وغياب اعتماد التخزين بعلم صريح كنظيره فوق.
+    const items = deps.listTeacherMemory
+      ? await deps.listTeacherMemory(teacherId)
+      : []
+    return {
+      ok: true,
+      data: {
+        storage_available: Boolean(deps.listTeacherMemory),
+        items,
+      },
+    }
+  }
   return { ok: false, error: `unknown read tool: ${tool}` }
 }
 
@@ -5787,7 +6382,24 @@ async function handleConfirm(
     const outcome = await executeAction(confirmed.tool, confirmed.payload, teacherId, deps)
     await deps.completeRun(runId, true, outcome, null)
     log(`assistant run executed: run=${runId} tool=${confirmed.tool}`)
-    return json(200, { status: 'executed', run_id: runId, result: outcome })
+    // حفظ بند ذاكرة (0131): الرد يحمل زر «انسَ ده» — تراجع فوري
+    // بضغطة يبعت أمر النسيان نفسه في نفس المحادثة (حقل إضافي
+    // يتجاهله العملاء الأقدم بأمان كنظائره).
+    const memoryUndo =
+      confirmed.tool === 'memory_remember' &&
+      isRecord(outcome) &&
+      typeof outcome.mem_key === 'string'
+        ? {
+            options: [
+              {
+                id: 'memory_forget_last',
+                label: 'انسَ ده',
+                message: `انسَ ${outcome.mem_key}`,
+              },
+            ],
+          }
+        : {}
+    return json(200, { status: 'executed', run_id: runId, result: outcome, ...memoryUndo })
   } catch (e) {
     // مصير واضح للخطأ: يُسجَّل في قيد التشغيل ويُعاد للمستدعي — لا ابتلاع
     const message = e instanceof Error ? e.message : 'execution failed'
@@ -5839,6 +6451,18 @@ async function reverifyPayload(
   }
   if (tool === 'create_reminder') {
     return validateCreateReminderPayload(payload)
+      ? null
+      : 'stored payload no longer validates'
+  }
+  if (tool === 'memory_remember') {
+    // البند يُحفظ في مخزن الذاكرة نفسه — لا كيان أعمال تُعاد تصديقه،
+    // فإعادة التحقق شكلية كبنود التنبيه (المخزن يُفحص عند التنفيذ).
+    return validateRememberMemoryPayload(payload)
+      ? null
+      : 'stored payload no longer validates'
+  }
+  if (tool === 'memory_forget') {
+    return validateForgetMemoryPayload(payload)
       ? null
       : 'stored payload no longer validates'
   }
@@ -5979,6 +6603,30 @@ async function executeAction(
     const row = await deps.insertReminder(teacherId, valid.note, valid.due_date)
     if (!row) throw new Error('reminder could not be saved')
     return { reminder_id: row.id, note: valid.note, due_date: valid.due_date }
+  }
+  if (tool === 'memory_remember') {
+    const valid = validateRememberMemoryPayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    if (!deps.upsertTeacherMemory) {
+      throw new Error('teacher memory storage is not available yet')
+    }
+    const row = await deps.upsertTeacherMemory(
+      teacherId,
+      valid.mem_key,
+      valid.mem_value,
+      'explicit',
+    )
+    if (!row) throw new Error('teacher memory could not be saved')
+    return { memory_id: row.id, mem_key: valid.mem_key, mem_value: valid.mem_value }
+  }
+  if (tool === 'memory_forget') {
+    const valid = validateForgetMemoryPayload(payload)
+    if (!valid) throw new Error('stored payload no longer validates')
+    if (!deps.deleteTeacherMemory) {
+      throw new Error('teacher memory storage is not available yet')
+    }
+    const deleted = await deps.deleteTeacherMemory(teacherId, valid.mem_key)
+    return { deleted, mem_key: valid.mem_key }
   }
   // batch_actions لا تُنفَّذ من هنا: مسارها executeBatchPartial.
   throw new Error(`no executor for tool: ${tool}`)

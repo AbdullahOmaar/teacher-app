@@ -34,6 +34,7 @@ import {
   INVOICE_MONTH_ALL,
   invoiceMonthOptions,
   PAYMENT_METHODS,
+  overpaidOf,
   payStateOf,
   periodLabel,
   resolveInvoiceMonthFilter,
@@ -64,6 +65,14 @@ const FILTERS: { key: FilterKey; label: string }[] = [
 
 function stateBadge(inv: InvoiceListItem) {
   const state = payStateOf(inv)
+  // (MR-D135) الزيادة المدفوعة رقم ظاهر في القائمة كمان، مش حالة مخفية
+  const overpaid = overpaidOf(inv)
+  if (overpaid > 0)
+    return (
+      <span className="shrink-0 type-badge bg-warn-soft text-warn-text border border-warn/40 rounded-full px-2 py-0.5">
+        {t('invoices.overpaidBy', { amount: formatMoney(overpaid) })}
+      </span>
+    )
   if (state === 'voided')
     return (
       <span className="shrink-0 type-badge bg-soft text-muted border border-muted/30 rounded-full px-2 py-0.5">

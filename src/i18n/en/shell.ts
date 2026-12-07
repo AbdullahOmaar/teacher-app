@@ -45,6 +45,11 @@ export const shell = {
     sections: "Sections",
     system: "Account and system",
   },
+  activation: {
+    title: "Your account isn't activated yet — waiting for management approval",
+    body: "You can browse everything, but adding and editing stay locked until management activates your account.",
+    cta: "Request activation from support",
+  },
   updateAlert: {
     title: "There is a new app update",
     body: "Update now to continue with the latest version",

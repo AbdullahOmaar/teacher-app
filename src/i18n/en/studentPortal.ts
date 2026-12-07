@@ -82,6 +82,8 @@ export const studentPortal = {
   pageRecentPaymentsTitle: "My Recent Payments",
   pagePaymentReceiptLine: "{date} · Receipt",
   pageReversalBadge: "Reversal payment",
+  pageContentTitle: "Teacher Content",
+  pageContentEmpty: "No published courses or playlists from the teacher yet.",
   pageFooter: "Student portal — this is your data only, as the teacher set it.",
   loginUsernameCode: "Mobile number or student code",
   claimLoginNameHint: "Your username is your code in your file with the teacher — or your registered mobile number. Either works with your password next time.",

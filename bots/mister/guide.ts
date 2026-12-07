@@ -1,6 +1,7 @@
 import { MisterBot, MISTER_INTENT_EXAMPLES } from './bot.ts';
 import type { MisterData, GroupBilling } from './data.ts';
 import type { MisterWrites } from './writes.ts';
+import type { LearningStore } from './learning-store.ts';
 import {
   collectionText, homeworkRangeText, compareGroupsText,
   COLLECTION_RANGE_LABELS, HOMEWORK_RANGE_LABELS,
@@ -10,6 +11,10 @@ import { btn, type BotReply } from '../core/interactive.ts';
 import { viewStep, presentationForCount, type StepView } from '../core/engine.ts';
 import { normalize } from '../core/normalize.ts';
 import { isYes, isNo, textSignature } from '../core/intent.ts';
+import {
+  summarizeFunnel, funnelReportText,
+  type FunnelStore, type FunnelFlow, type FunnelEventKind, type FunnelAbandonReason,
+} from './funnel.ts';
 
 /**
  * Interactive guide for the Mister bot: menus, capability buttons and
@@ -77,17 +82,36 @@ export type GuideFlow =
   | { kind: 'report_compare_b'; a: string };
 
 export interface GuideSession {
+  /**
+   * The verified teacher's id, carried by the channel session (it is
+   * RoleSession.teacherId, set by the identity gate when the teacher role
+   * is active). The guide only READS it — as the funnel measurement key.
+   * Absent (unverified or non-teacher session) = flows run unmeasured.
+   */
+  teacherId?: string;
   flow?: GuideFlow;
   /** Last routed intent — conversation context for follow-up fragments. */
   lastIntent?: string;
   /** Ms epoch of the last activity inside the current flow (expiry clock). */
   flowTouchedAt?: number;
   /**
+   * The verified teacher id of this session (set by the channel's
+   * identity binding — same field as RoleSession.teacherId). The guide
+   * itself only reads it as the durable-learning key; sessions without
+   * it never hydrate or persist learning.
+   */
+  teacherId?: string;
+  /**
    * Learned corrections (text signature → intent): when a clarification
    * is resolved by a tap, the asked text's signature is remembered and a
-   * similar re-ask routes directly (bot ctx.learned). Session-scoped.
+   * similar re-ask routes directly (bot ctx.learned). Session-scoped —
+   * unless a LearningStore is configured, in which case this map is
+   * hydrated from the teacher's durable row at session start and every
+   * confirmed correction is written back (mister/learning-store.ts).
    */
   learned?: Record<string, string>;
+  /** True once this session's learning was hydrated from the durable store. */
+  learningLoaded?: boolean;
   /**
    * Intent pick counts for this identity (clarify taps + capability
    * taps). The session object lives in the channel bots' SessionStore,
@@ -113,6 +137,12 @@ export interface GuideDeps {
   writes?: MisterWrites;
   /** True only for identity-verified sessions (WhatsApp or Telegram). Default false. */
   writesEnabled?: boolean;
+  /**
+   * Booking-funnel store (mister/funnel.ts). Optional: without it the
+   * flows behave exactly as before and nothing is measured. The channel
+   * runners build it via buildFunnelStore (in-memory when unconfigured).
+   */
+  funnel?: FunnelStore;
   /** Clock for flow expiry; defaults to Date.now. Injected in tests. */
   now?: () => number;
   /** Idle time after which an unfinished flow expires. Default 15 minutes. */
@@ -125,6 +155,14 @@ export interface GuideDeps {
    * way. Unset (tests, web harness) = never compress.
    */
   channel?: GuideChannel;
+  /**
+   * Durable per-teacher learning store (mister/learning-store.ts).
+   * When set, a verified teacher's learned corrections + pick counts
+   * are hydrated into the session at its start and written back on
+   * every confirmed signal, so they survive across sessions. Unset =
+   * the #321 behavior, learning lives and dies with the session.
+   */
+  learningStore?: LearningStore;
 }
 
 export const DEFAULT_FLOW_TTL_MS = 15 * 60 * 1000;
@@ -134,6 +172,18 @@ const MENU_WORDS = ['القايمه', 'ابدا', 'الرئيسيه', 'menu'];
 const ADD_STUDENT_WORDS = ['ضيف طالب', 'اضف طالب', 'أضف طالب', 'طالب جديد', 'اضافه طالب'];
 const ADD_GROUP_WORDS = ['ضيف مجموعه', 'اضف مجموعه', 'أضف مجموعة', 'مجموعه جديده', 'اضافه مجموعه'];
 const ADD_SESSION_WORDS = ['ضيف حصه', 'اضف حصه', 'أضف حصة', 'حصه اضافيه', 'حصة إضافية', 'حصه جديده', 'اعمل حصه'];
+
+/**
+ * Which funnel family a flow kind belongs to (mister/funnel.ts). Only the
+ * three write flows are measured "bookings"; the ask-student and report
+ * compare flows are lookups, not conversions, and stay unmeasured.
+ */
+function flowFamilyOf(flow: GuideFlow): FunnelFlow | undefined {
+  if (flow.kind.startsWith('add_student')) return 'add_student';
+  if (flow.kind.startsWith('add_group')) return 'add_group';
+  if (flow.kind.startsWith('add_session')) return 'add_session';
+  return undefined;
+}
 
 /** Capability-button → intent name, for pick counting. */
 const CAP_PICKS: Record<string, string> = {
@@ -152,9 +202,11 @@ export class MisterGuide {
   private today: string;
   private writes?: MisterWrites;
   private writesEnabled: boolean;
+  private funnel?: FunnelStore;
   private now: () => number;
   private flowTtlMs: number;
   private channel?: GuideChannel;
+  private learningStore?: LearningStore;
 
   constructor(deps: GuideDeps) {
     this.bot = new MisterBot({ data: deps.data, today: deps.today });
@@ -162,9 +214,55 @@ export class MisterGuide {
     this.today = deps.today;
     this.writes = deps.writes;
     this.writesEnabled = deps.writesEnabled === true;
+    this.funnel = deps.funnel;
     this.now = deps.now ?? (() => Date.now());
     this.flowTtlMs = deps.flowTtlMs ?? DEFAULT_FLOW_TTL_MS;
     this.channel = deps.channel;
+    this.learningStore = deps.learningStore;
+  }
+
+  // ---------- booking-funnel measurement (mister/funnel.ts) ----------
+
+  /**
+   * Record one funnel event for the session's open flow. Measurement is
+   * keyed by the VERIFIED teacher id on the session plus this guide's
+   * channel; when any key is missing (no store wired, no channel, an
+   * unverified session, a non-booking flow) the flow simply runs
+   * unmeasured — measurement never gates behavior.
+   */
+  private recordFunnel(
+    session: GuideSession,
+    kind: FunnelEventKind,
+    flow: GuideFlow,
+    extra?: { reason?: FunnelAbandonReason },
+  ): void {
+    const store = this.funnel;
+    const teacherId = session.teacherId;
+    const fam = flowFamilyOf(flow);
+    if (!store || !this.channel || !teacherId || !fam) return;
+    try {
+      store.record({
+        teacherId,
+        channel: this.channel,
+        day: this.today,
+        flow: fam,
+        kind,
+        step: flow.kind,
+        ...(extra?.reason ? { reason: extra.reason } : {}),
+      });
+    } catch (e) {
+      // Best-effort by design: a broken metrics store must never break
+      // the teacher's conversation. The failure is logged, not swallowed
+      // (AGENTS.md: every caught error gets a visible fate).
+      console.error(`funnel record failed (${kind}/${fam}): ${(e as Error).message}`);
+    }
+  }
+
+  /** Today's funnel for the session's teacher, as the reports menu shows it. */
+  private funnelText(session: GuideSession): string {
+    if (!this.funnel || !session.teacherId) return 'قياس تحويل الحجوزات مش مفعّل في الجلسة دي.';
+    const events = this.funnel.list({ teacherId: session.teacherId, day: this.today });
+    return funnelReportText(summarizeFunnel(events), 'النهارده');
   }
 
   // ---------- channel-aware answer compression ----------
@@ -195,18 +293,61 @@ export class MisterGuide {
     };
   }
 
-  /** Record an intent pick for this identity (clarify/capability taps). */
+  /**
+   * Record an intent pick for this identity (clarify/capability taps).
+   * bumpPick is called from exactly the two confirmed-signal points of
+   * #321 — a resolved clarification tap and a capability tap — so
+   * persisting here writes back on confirmed signals only, under the
+   * very same conditions; nothing new is learned by persisting.
+   */
   private bumpPick(session: GuideSession, intent: string): void {
     session.picks ??= {};
     session.picks[intent] = (session.picks[intent] ?? 0) + 1;
+    this.persistLearning(session);
+  }
+
+  // ---------- durable learning (mister/learning-store.ts) ----------
+
+  /**
+   * Hydrate the session's learned corrections + pick counts from the
+   * teacher's durable row — once per session, at its first guided
+   * interaction. Only the session's OWN verified teacher id is ever
+   * looked up, so one teacher's learning can never leak into another's
+   * session. Entries the session already holds win (they are newer);
+   * pick counts merge by max, so a snapshot-restored session never
+   * double-counts what the store already has.
+   */
+  private hydrateLearning(session: GuideSession): void {
+    if (!this.learningStore || !session.teacherId || session.learningLoaded) return;
+    session.learningLoaded = true;
+    const stored = this.learningStore.get(session.teacherId);
+    if (!stored) return;
+    session.learned = { ...stored.learned, ...(session.learned ?? {}) };
+    const picks: Record<string, number> = { ...stored.picks };
+    for (const [k, v] of Object.entries(session.picks ?? {})) picks[k] = Math.max(picks[k] ?? 0, v);
+    session.picks = picks;
+  }
+
+  /** Write the session's full learning state back to the durable store. */
+  private persistLearning(session: GuideSession): void {
+    if (!this.learningStore || !session.teacherId) return;
+    this.learningStore.record(session.teacherId, {
+      learned: { ...(session.learned ?? {}) },
+      picks: { ...(session.picks ?? {}) },
+    });
   }
 
   // ---------- flow lifecycle: start / touch / expiry ----------
 
   /** Put the session into a flow and stamp the expiry clock. */
   private setFlow(session: GuideSession, flow: GuideFlow): void {
+    const prev = session.flow;
     session.flow = flow;
     session.flowTouchedAt = this.now();
+    // A transition inside an already-open flow (forward OR back) is a
+    // funnel step. Flow STARTS pass through here with no previous flow
+    // and are recorded by the start methods themselves.
+    if (prev && prev.kind !== flow.kind) this.recordFunnel(session, 'booking_step', flow);
   }
 
   private clearFlow(session: GuideSession): void {
@@ -224,6 +365,8 @@ export class MisterGuide {
     if (!session.flow) return undefined;
     const touched = session.flowTouchedAt;
     if (touched !== undefined && this.now() - touched > this.flowTtlMs) {
+      // The flow died unfinished by idle expiry — a funnel abandonment.
+      this.recordFunnel(session, 'booking_abandoned', session.flow, { reason: 'expired' });
       this.clearFlow(session);
       const buttons = this.menuButtons();
       return {
@@ -284,14 +427,17 @@ export class MisterGuide {
     return this.step('pick_group', view);
   }
 
-  /** Reports submenu: comparison + ranged collection + ranged homework. */
+  /** Reports submenu: comparison + ranged collection + ranged homework + booking funnel. */
   private reportsMenu(): BotReply {
     const buttons = [
       [btn('⚖️ قارن بين مجموعتين', 'rep:start_compare')],
       [btn('💰 تحصيل بنطاق زمني', 'rep:start_collection')],
       [btn('📝 واجبات بنطاق أسبوعي', 'rep:start_homework')],
-      [btn('🏠 القائمة', 'menu')],
     ];
+    // The funnel report exists only when a funnel store is wired (the
+    // channel runners always wire one; a bare guide keeps the old menu).
+    if (this.funnel) buttons.push([btn('📈 تحويل الحجوزات', 'rep:start_funnel')]);
+    buttons.push([btn('🏠 القائمة', 'menu')]);
     return { intent: 'reports_menu', text: 'التقارير — اختار التقرير:', buttons, presentation: presentationForCount(buttons.flat().length) };
   }
 
@@ -336,6 +482,7 @@ export class MisterGuide {
   private handleTextInner(session: GuideSession, rawText: string): BotReply {
     const expired = this.expiredReply(session);
     if (expired) return expired;
+    this.hydrateLearning(session);
     const text = rawText.trim();
     const flow = session.flow;
     if (flow) return this.flowText(session, flow, text);
@@ -428,7 +575,14 @@ export class MisterGuide {
   private handleCallbackInner(session: GuideSession, data: string): BotReply {
     const expired = this.expiredReply(session);
     if (expired) return expired;
-    if (data === 'menu') { this.clearFlow(session); return this.menu(); }
+    this.hydrateLearning(session);
+    if (data === 'menu') {
+      // Leaving to the menu with a flow still open ends that flow
+      // unfinished — a funnel abandonment (explicit exit).
+      if (session.flow) this.recordFunnel(session, 'booking_abandoned', session.flow, { reason: 'cancel' });
+      this.clearFlow(session);
+      return this.menu();
+    }
     if (data === 'more:full') {
       // The full text behind a channel-compressed answer.
       const full = session.pendingFull;
@@ -456,6 +610,7 @@ export class MisterGuide {
     }
     if (data === 'rep:start_collection') return this.collectionRangeStep();
     if (data === 'rep:start_homework') return this.homeworkRangeStep();
+    if (data === 'rep:start_funnel') return this.withMenu({ intent: 'funnel_summary', text: this.funnelText(session) });
     if (data.startsWith('rep:col:')) {
       const range = data.slice('rep:col:'.length) as CollectionRange;
       if (range in COLLECTION_RANGE_LABELS) return this.withMenu({ intent: 'collection_summary', text: collectionText(this.data, this.today, range) });
@@ -703,17 +858,23 @@ export class MisterGuide {
   // ---------- flow steps ----------
 
   private startAddStudent(session: GuideSession): BotReply {
-    this.setFlow(session, { kind: 'add_student_group' });
+    const flow: GuideFlow = { kind: 'add_student_group' };
+    this.setFlow(session, flow);
+    this.recordFunnel(session, 'booking_started', flow);
     return this.groupPicker('pick:group', false, 'تمام، هنضيف طالب جديد. اختار مجموعته:');
   }
 
   private startAddGroup(session: GuideSession): BotReply {
-    this.setFlow(session, { kind: 'add_group_name' });
+    const flow: GuideFlow = { kind: 'add_group_name' };
+    this.setFlow(session, flow);
+    this.recordFunnel(session, 'booking_started', flow);
     return { intent: 'flow_start', text: 'تمام، هنعمل مجموعة جديدة. اكتب اسمها:', buttons: [[btn('❌ إلغاء', 'nav:cancel')]] };
   }
 
   private startAddSession(session: GuideSession): BotReply {
-    this.setFlow(session, { kind: 'add_session_group' });
+    const flow: GuideFlow = { kind: 'add_session_group' };
+    this.setFlow(session, flow);
+    this.recordFunnel(session, 'booking_started', flow);
     return this.groupPicker('pick:sess', false, 'تمام، هنعمل حصة إضافية. لمجموعة إيه؟');
   }
 
@@ -747,15 +908,19 @@ export class MisterGuide {
     try {
       if (flow.kind === 'add_student_confirm') {
         const s = this.writes.addStudent({ name: flow.name, groupId: flow.groupId, phone: flow.phone });
+        // The write landed — the funnel's completion point.
+        this.recordFunnel(session, 'booking_completed', flow);
         const buttons = this.menuButtons();
         return { intent: 'flow_done', text: `تمت إضافة الطالب «${s.name}» في «${this.groupName(s.groupId)}» ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
       }
       if (flow.kind === 'add_session_confirm') {
         const x = this.writes.addExtraSession({ groupId: flow.groupId, date: flow.date, time: flow.time });
+        this.recordFunnel(session, 'booking_completed', flow);
         const buttons = this.menuButtons();
         return { intent: 'flow_done', text: `تمت إضافة حصة إضافية لـ«${this.groupName(x.groupId)}» يوم ${x.date.slice(8)}/${x.date.slice(5, 7)} ${x.time} ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
       }
       const g = this.writes.addGroup({ name: flow.name, day: flow.day, time: flow.time, capacity: flow.capacity, billing: flow.billing, price: flow.price });
+      this.recordFunnel(session, 'booking_completed', flow);
       const buttons = this.menuButtons();
       return { intent: 'flow_done', text: `تمت إضافة المجموعة «${g.name}» — ${BILLING_LABELS[g.billing ?? 'monthly']} ${g.price} ج، ${DAY_NAMES[g.day]} ${g.time} ✅`, buttons, presentation: presentationForCount(buttons.flat().length) };
     } catch (e) {
@@ -766,7 +931,10 @@ export class MisterGuide {
   }
 
   private cancel(session: GuideSession): BotReply {
-    const had = session.flow !== undefined;
+    const flow = session.flow;
+    const had = flow !== undefined;
+    // An explicit cancel of an open flow is a funnel abandonment.
+    if (flow) this.recordFunnel(session, 'booking_abandoned', flow, { reason: 'cancel' });
     this.clearFlow(session);
     const buttons = this.menuButtons();
     return { intent: 'flow_cancelled', text: had ? 'تمام، لغيت العملية. متعملش حاجة.' : 'تمام.', buttons, presentation: presentationForCount(buttons.flat().length) };

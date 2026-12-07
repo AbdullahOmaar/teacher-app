@@ -102,6 +102,10 @@ export const students = {
   formNamePlaceholder: 'اسم الطالب',
   formNameRequired: 'اسم الطالب إلزامي',
   formNameTooLong: 'الاسم طويل قوي — الحد الأقصى 200 حرف',
+  // (MR-D124) تحذير الرقم المكرر قبل الحفظ — مش منع
+  formPhoneDuplicate: 'الرقم ده مسجل بالفعل لطالب تاني: {name}. متأكد إنك عايز تسجل طالب جديد بنفس الرقم؟',
+  formPhoneDuplicateConfirm: 'متأكد، احفظ',
+  formPhoneDuplicateBack: 'لأ، هراجع الرقم',
   formPhoneError: 'موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)',
   formGuardianPhoneError: 'موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)',
   /** تعارض تحرير متزامن (MR-D15 — دفعات زين 5): صف الطالب تغيّر منذ تحميل النموذج */
