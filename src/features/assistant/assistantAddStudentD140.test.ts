@@ -94,7 +94,9 @@ describe('D140 — المجموعة حرفية بلا افتراضي', () => {
     if (step.type !== 'answer') return
     const g3 = (step.options ?? []).find((o) => o.label === 'TEST-QA-G3')
     expect(g3?.message).toBeTruthy()
-    const again = await plan(g3!.message)
+    const g3Message = g3?.message
+    if (!g3Message) throw new Error('زر اختيار بلا رسالة')
+    const again = await plan(g3Message)
     expect(again).toMatchObject({
       type: 'action',
       tool: 'add_student',

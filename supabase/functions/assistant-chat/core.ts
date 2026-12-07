@@ -5552,7 +5552,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(bin)
 }
 
-function base64ToBytes(b64: string): Uint8Array {
+function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   const bin = atob(b64)
   const out = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
@@ -5560,7 +5560,7 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 /** يفكّ مفتاح التشفير من base64 — يرمي إن لم يكن 32 بايت بالضبط */
-export function parseEncryptionKey(b64: string): Uint8Array {
+export function parseEncryptionKey(b64: string): Uint8Array<ArrayBuffer> {
   const bytes = base64ToBytes(b64.trim())
   if (bytes.length !== 32) {
     throw new Error('encryption key must be 32 bytes (base64)')
@@ -5570,7 +5570,7 @@ export function parseEncryptionKey(b64: string): Uint8Array {
 
 export async function aesGcmEncrypt(
   plaintext: string,
-  keyBytes: Uint8Array,
+  keyBytes: Uint8Array<ArrayBuffer>,
 ): Promise<{ ciphertext: string; iv: string }> {
   const key = await globalThis.crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, [
     'encrypt',
@@ -5587,7 +5587,7 @@ export async function aesGcmEncrypt(
 export async function aesGcmDecrypt(
   ciphertextB64: string,
   ivB64: string,
-  keyBytes: Uint8Array,
+  keyBytes: Uint8Array<ArrayBuffer>,
 ): Promise<string> {
   const key = await globalThis.crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, [
     'decrypt',
@@ -5914,6 +5914,7 @@ async function handleMessage(
   // الحزمة استثناء شكلي واحد: بوابتها صلاحية كل خطوة فرعية على حدة
   // (لا صلاحية جامعة لها) — فعضو ناقص صلاحية أي خطوة يُرفض كله.
   if (step.tool === 'batch_actions') {
+    if (step.type !== 'action') return jsonError(400, 'invalid payload for tool batch_actions')
     const subs = batchStepsOf(step.payload)
     if (!subs) return jsonError(400, 'invalid payload for tool batch_actions')
     for (const sub of subs) {
