@@ -547,6 +547,9 @@ const OPTION_ICONS: Record<string, LucideIcon> = {
   alert_status: BellRing,
   create_alert_rule: BellRing,
   create_reminder: Bell,
+  memory_list: BookOpen,
+  memory_remember: BookOpen,
+  memory_forget_last: BookOpen,
   remind_unpaid: Bell,
   remind_absence: Bell,
   remind_homework: Bell,
@@ -715,6 +718,23 @@ async function resolveProposal(
       lines: [
         { label: t('assistant.fieldNote'), value: str(p.note) },
         { label: t('assistant.fieldDueDate'), value: str(p.due_date) },
+      ],
+    }
+  }
+  if (reply.tool === 'memory_remember') {
+    return {
+      title: t('assistant.proposalMemRemember'),
+      lines: [
+        { label: t('assistant.fieldMemKey'), value: str(p.mem_key) },
+        { label: t('assistant.fieldMemValue'), value: str(p.mem_value) },
+      ],
+    }
+  }
+  if (reply.tool === 'memory_forget') {
+    return {
+      title: t('assistant.proposalMemForget'),
+      lines: [
+        { label: t('assistant.fieldMemKey'), value: str(p.mem_key) || t('assistant.memForgetAll') },
       ],
     }
   }
@@ -959,8 +979,20 @@ export function AssistantPage() {
   const handleConfirm = async (msg: Extract<ChatMessage, { kind: 'proposal' }>) => {
     setConfirmingId(msg.id)
     try {
-      const { result } = await confirmAssistantProposal(teacherId, msg.runId, msg.payloadHash)
+      const { result, options } = await confirmAssistantProposal(teacherId, msg.runId, msg.payloadHash)
       setProposalState(msg.id, 'executed')
+      // حفظ ذاكرة (0131): فقاعة بما اتحفظ فعلاً + زر «انسَ ده» اللي
+      // بترجعه الدالة مع نتيجة التنفيذ — استثناء كتوليد الحصص لأن
+      // الفقاعة تحمل معلومة (نص البند) لا يعرضها سطر حالة البطاقة.
+      if (msg.tool === 'memory_remember') {
+        push({
+          id: nextId(),
+          role: 'assistant',
+          kind: 'text',
+          text: t('assistant.memSavedMsg', { value: str(result.mem_value) }),
+          ...(options.length > 0 ? { options } : {}),
+        })
+      }
       // لا فقاعة «اتنفذ بنجاح» منفصلة: البطاقة تنكمش لسطر الحالة بنفس
       // النص (نفس إصلاح تكرار رسالة الإلغاء). الاستثناء الوحيد:
       // توليد الحصص — فقرته تحمل معلومة زائدة (عدد الحصص المنشأة)
