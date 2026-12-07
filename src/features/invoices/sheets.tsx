@@ -15,6 +15,7 @@ import { errText } from '../../lib/supabaseErrors'
 import type { AttendanceStatus, PaymentMethod, PaymentRow } from '../../types/database'
 import { todayStr } from '../home/api'
 import { parseMonthInput } from './monthInput'
+import { isReceiptVoided } from './receiptState'
 import { ATTENDANCE_STATUSES, STATUS_LABELS } from '../attendance/api'
 import { useStudent } from '../students/hooks'
 import {
@@ -475,6 +476,9 @@ export function ReceiptSheet({
   // احتفال الدفعة (دُفّي + جملته) نقطة ظهور ماسكوت: مفتاح الإظهار يحكم
   // الشريط كله — صورةً ونصاً — كما في باقي النقاط (MASCOT-PLAN §٧)
   const mascotVisible = useMascotVisible()
+  // D145: إيصال فاتورة ملغاة أو دفعة معكوسة ما يقولش «اتسجلت» ولا يعرض
+  // مبلغ محصّل — الفاتورة الملغاة بتتصفّر والدفعة بتتعكس.
+  const receiptVoided = isReceiptVoided(invoice, payment)
 
   const student = studentQ.data ?? null
   const guardian = student?.guardian_name?.trim() ? student.guardian_name : t('invoices.guardianFallback')
@@ -552,7 +556,7 @@ export function ReceiptSheet({
           لا تُفتح إلا من مسار نجاح الدفع مباشرة). خارج منطقة الطباعة
           (print-area) تماماً فلا يصل للإيصال الورقي أبداً. جملة النجاح
           من §٨ حرفياً (خطة الهوية P-8) — الاحتفال بصري + صوتي */}
-      {mascotVisible && (
+      {mascotVisible && !receiptVoided && (
         <div className="flex flex-col items-center gap-1.5 mb-1">
           <Mascot state="celebrate" size={64} />
           <div className="font-bold text-[14.5px] text-center">{t('mascot.paymentSuccess')}</div>
@@ -591,6 +595,11 @@ export function ReceiptSheet({
             <span>· {payment.paid_on}</span>
           </div>
         </PrintBrandHeader>
+        {receiptVoided && (
+          <div className="text-[12.5px] font-extrabold text-bad-text border border-bad/40 rounded-lg px-2 py-1 mb-2 text-center">
+            {t('invoices.sheetReceiptVoided')}
+          </div>
+        )}
         <div className="text-[13.5px] space-y-1">
           <div>
             {t('invoices.sheetReceiptStudent')} <b>{invoice.student_name}</b>
@@ -629,7 +638,7 @@ export function ReceiptSheet({
         <div className="text-[13.5px] mt-2 space-y-1">
           <div className="flex justify-between">
             <span>{t('invoices.sheetReceiptThisPayment')}</span>
-            <b dir="ltr">{formatMoney(payment.amount)}</b>
+            <b dir="ltr">{formatMoney(receiptVoided ? 0 : payment.amount)}</b>
           </div>
           <div className="flex justify-between">
             <span>{t('invoices.sheetReceiptInvoiceTotal')}</span>

@@ -179,6 +179,7 @@ export const invoices = {
   sheetReceiptGroup: 'المجموعة:',
   sheetReceiptMonth: 'الشهر:',
   sheetReceiptThisPayment: 'دفعة هذا الإيصال',
+  sheetReceiptVoided: 'ملغاة — الفاتورة دي اتلغت والدفعة دي اتعكست، مش محصّلة',
   sheetReceiptInvoiceTotal: 'إجمالي الفاتورة',
   sheetReceiptTotalPaid: 'إجمالي المدفوع',
   sheetReceiptThanks: 'شكراً لك',

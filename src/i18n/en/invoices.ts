@@ -168,6 +168,7 @@ export const invoices = {
   sheetReceiptGroup: "Group:",
   sheetReceiptMonth: "Month:",
   sheetReceiptThisPayment: "This receipt's payment",
+  sheetReceiptVoided: 'VOIDED — this invoice was cancelled and this payment reversed; nothing was collected',
   sheetReceiptInvoiceTotal: "Invoice total",
   sheetReceiptTotalPaid: "Total paid",
   sheetReceiptThanks: "Thank you",
