@@ -7,11 +7,11 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.MisterTwa">
 
-        <!-- nosemgrep: java.android.security.exported_activity.exported_activity
-             MainActivity MUST be exported: it is the launcher entry of a Trusted
+        <!-- MainActivity MUST be exported: it is the launcher entry of a Trusted
              Web Activity. Android refuses to install a TWA whose launcher activity
-             is not exported, and the verified app-link filter below is what binds
-             it to mister-demo.pages.dev only. Nothing else is exposed. -->
+             is not exported, and the verified app-link filter below binds it to
+             mister-demo.pages.dev only. Nothing else is exposed. -->
+        <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
