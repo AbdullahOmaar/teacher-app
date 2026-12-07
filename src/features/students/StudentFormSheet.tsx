@@ -10,7 +10,7 @@ import {
   useUpdateStudent,
   useUpsertEnrollment,
 } from './hooks'
-import { validateStudentPhones, type AtomicEnrollmentInput } from './api'
+import { findStudentPhoneClash, validateStudentPhones, type AtomicEnrollmentInput, type StudentPhoneClash } from './api'
 import { t } from '../../i18n'
 
 interface StudentFormSheetProps {
@@ -62,6 +62,10 @@ export function StudentFormSheet({
   const [error, setError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // (MR-D124) تحذير الرقم المكرر: بيتعرض مرة واحدة قبل الحفظ، والضغط
+  // على «متأكد» بيكمّل — أي تغيير في الرقمين يرجع التحذير من جديد.
+  const [phoneClash, setPhoneClash] = useState<StudentPhoneClash | null>(null)
+  const confirmedClashKeyRef = useRef('')
   // حارس الضغطة المزدوجة (MR-D116): مرجع متزامن لا ينتظر إعادة العرض —
   // ضغطتان في نفس اللحظة تدخلان save معاً قبل أن يتعطّل الزر بـ saving،
   // فيسدّه هذا الحارس قبل أي كتابة، ويوحّدهما توكن التكرار أيضاً.
@@ -115,6 +119,16 @@ export function StudentFormSheet({
     // تحقق فوري قبل أي طلب شبكة — نفس قاعدة واجهة الحفظ البرمجية.
     const phoneError = validateStudentPhones(input)
     if (phoneError) return setError(phoneError)
+    // (MR-D124) الرقم المكرر كان بيتقبل بصمت — هنا تحذير صريح باسم
+    // الطالب التاني وقرار للمدرس (مش منع: إخوات بيشاركوا رقم ولي الأمر).
+    const clashKey = `${input.phone ?? ''}|${input.guardian_phone ?? ''}`
+    if (confirmedClashKeyRef.current !== clashKey) {
+      const clash = await findStudentPhoneClash(teacherId, input, initial?.id)
+      if (clash) {
+        setPhoneClash(clash)
+        return
+      }
+    }
     // تحقق الأسعار/الحصص قبل أي كتابة (كان داخل حلقة الحفظ بعد إنشاء
     // الطالب — فيُحفظ جزئياً قبل الرفض؛ الآن الرفض قبل أي كتابة).
     const enrolments: AtomicEnrollmentInput[] = []
@@ -217,6 +231,28 @@ export function StudentFormSheet({
           <TextInput type="tel" dir="ltr" value={guardianPhone} onChange={(e) => setGuardianPhone(e.target.value)} placeholder="01xxxxxxxxx" />
         </Field>
       </div>
+      {phoneClash && (
+        <div className="rounded-xl border border-bad/40 bg-bad-soft px-3 py-2 mb-3">
+          <p className="text-[13px] font-semibold text-bad-text mt-0 mb-2">
+            {t('students.formPhoneDuplicate', { name: phoneClash.name })}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              onClick={() => {
+                confirmedClashKeyRef.current = `${emptyToNull(phone) ?? ''}|${emptyToNull(guardianPhone) ?? ''}`
+                setPhoneClash(null)
+                void save()
+              }}
+            >
+              {t('students.formPhoneDuplicateConfirm')}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setPhoneClash(null)}>
+              {t('students.formPhoneDuplicateBack')}
+            </Button>
+          </div>
+        </div>
+      )}
       <Field label={t('students.formLevelNoteLabel')}>
         <TextInput value={levelNote} onChange={(e) => setLevelNote(e.target.value)} />
       </Field>

@@ -36,6 +36,7 @@ export {
   type ArrearsSplit,
   type UnpaidByStudent,
   type StudentInvoicesSummary,
+  overpaidOf,
 } from './apiHelpers'
 export {
   fetchInvoices,
@@ -62,6 +63,7 @@ export { createPayment, voidPayment, paymentInputError, newIdempotencyKey, voidI
 export {
   fetchInvoiceMonthAttendance,
   applyAttendanceAdjustment,
+  addInvoiceDiscount,
   type InvoiceMonthSession,
 } from './apiAdjustments'
 export {

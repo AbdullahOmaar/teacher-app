@@ -146,7 +146,7 @@ export function CodeEntry({
           </button>
           {resendIn > 0 ? (
             <span className="text-muted text-[13.5px]">
-              {t('auth.resendIn', { seconds: resendIn })}
+              {t('auth.resendIn', { seconds: resendIn, count: resendIn })}
             </span>
           ) : (
             <button

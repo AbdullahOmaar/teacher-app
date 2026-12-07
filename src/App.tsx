@@ -655,6 +655,9 @@ export default function App() {
                   </LazyRoute>
                 }
               />
+              {/* (MR-D134) لينك /assessments (القائمة) كان بيفتح صفحة
+                  «الرابط ده مش موجود» — تحويل مباشر لصفحة الامتحانات والدرجات */}
+              <Route path="assessments" element={<Navigate to="/grades" replace />} />
               <Route
                 path="assessments/:id"
                 element={

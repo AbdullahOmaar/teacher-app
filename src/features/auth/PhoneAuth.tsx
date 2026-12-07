@@ -178,7 +178,7 @@ export function PhoneAuth() {
               {t('auth.changeNumber')}
             </button>
             {resendIn > 0 ? (
-              <span className="text-muted text-[13.5px]">{t('auth.resendIn', { seconds: resendIn })}</span>
+              <span className="text-muted text-[13.5px]">{t('auth.resendIn', { seconds: resendIn, count: resendIn })}</span>
             ) : (
               <button
                 type="button"

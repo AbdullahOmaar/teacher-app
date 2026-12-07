@@ -20,6 +20,7 @@ import {
   DEFAULT_WA_TEMPLATE,
   PAYMENT_METHODS,
   buildReceiptMessage,
+  overpaidOf,
   payStateOf,
   periodLabel,
   periodYm,
@@ -32,6 +33,7 @@ import {
   type IssueResult,
 } from './api'
 import {
+  useAddInvoiceDiscount,
   useApplyAdjustment,
   useCreatePayment,
   useInvoiceLines,
@@ -338,7 +340,14 @@ export function PaySheet({
           // الحارس قبل أي استدعاء: إرسال معلّق، أو مبلغ صفر/سالب، أو
           // تاريخ مستقبلي — كلها برسالة عربية في مكانها (MR-D12/D13/D14).
           if (pay.isPending || submittingRef.current) return
-          const validationError = paymentInputError(amt, paidOn, todayStr())
+          // (MR-D127) الزيادة على المتبقي مرفوضة والسيرفر يرفضها فعلاً —
+          // الرسالة القديمة كانت توعد برصيد، والحارس هنا بنفس رسالة الخادم
+          // حتى لا يشوف المدرس وعداً ثم خطأ.
+          const overError =
+            balance > 0 && Math.round(amt * 100) > Math.round(balance * 100)
+              ? t('invoices.apiErrorPaymentExceedsBalance', { balance: formatMoney(balance) })
+              : null
+          const validationError = overError ?? paymentInputError(amt, paidOn, todayStr())
           if (validationError) {
             setFormError(validationError)
             return
@@ -408,9 +417,9 @@ export function PaySheet({
             onChange={(e) => setPaidOn(e.target.value)}
           />
         </Field>
-        {amt > balance && balance > 0 && (
-          <p className="text-warn-text text-[13.5px] font-semibold">
-            {t('invoices.sheetPayOverWarn')}
+        {balance > 0 && Math.round(amt * 100) > Math.round(balance * 100) && (
+          <p className="text-bad-text text-[13.5px] font-semibold">
+            {t('invoices.sheetPayOverWarn', { balance: formatMoney(balance) })}
           </p>
         )}
         {formError && <FormError message={formError} />}
@@ -488,6 +497,7 @@ export function ReceiptSheet({
 
   const lines = linesQ.data ?? []
   const state = payStateOf(invoice)
+  const overpaid = overpaidOf(invoice)
 
   return (
     <Sheet
@@ -618,7 +628,11 @@ export function ReceiptSheet({
           <div className="flex justify-between border-t border-border pt-1.5 font-extrabold">
             <span>{t('invoices.remaining')}</span>
             <span dir="ltr">
-              {state === 'paid' ? t('invoices.paidInFull') : formatMoney(invoice.balance)}
+              {overpaid > 0
+                ? t('invoices.overpaidBy', { amount: formatMoney(overpaid) })
+                : state === 'paid'
+                  ? t('invoices.paidInFull')
+                  : formatMoney(invoice.balance)}
             </span>
           </div>
         </div>
@@ -755,6 +769,118 @@ export function AdjustSheet({
           {adjust.isError && <FormError message={errText(adjust.error)} />}
         </form>
       )}
+    </Sheet>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// خصم / تسوية يدوية على فاتورة صادرة (MR-D128): كان الخصم متاحاً وقت
+// الإصدار فقط. البند السالب مدعوم في المخطط (line_type='discount')،
+// والإجماليات من مجموع البنود — فالإصلاح واجهة بلا أي مساس بالماليات.
+// ---------------------------------------------------------------------------
+
+export function DiscountSheet({
+  teacherId,
+  invoice,
+  onClose,
+  onDone,
+}: {
+  teacherId: string
+  invoice: InvoiceListItem
+  onClose: () => void
+  onDone: () => void
+}) {
+  const [amount, setAmount] = useState('')
+  const [reason, setReason] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
+  const add = useAddInvoiceDiscount(teacherId)
+  const amt = parseFloat(amount) || 0
+  // (MR-D135) خصم بيخلّي المدفوع أكبر من الإجمالي = زيادة مدفوعة حقيقية.
+  // مسموح (المدرس قرر يديله خصم بعد السداد) بس برسالة صريحة قبل التنفيذ،
+  // وبعدها الزيادة تظهر رقماً على الفاتورة — مش «مسدد بالكامل».
+  const overpayAfter = Math.round((invoice.paid - (invoice.total - amt)) * 100) / 100
+  const [overpayOk, setOverpayOk] = useState(false)
+
+  return (
+    <Sheet
+      open
+      title={t('invoices.discountSheetTitle')}
+      onClose={onClose}
+      footer={
+        <>
+          <Button
+            full
+            type="submit"
+            form="discount-form"
+            disabled={add.isPending || !(amt > 0) || !reason.trim()}
+          >
+            {add.isPending
+              ? t('invoices.discountSubmitting')
+              : overpayOk
+                ? t('invoices.discountOverpayConfirmAction')
+                : t('invoices.discountSubmit')}
+          </Button>
+          <Button full variant="ghost" type="button" onClick={onClose} className="mt-2">
+            {t('invoices.cancel')}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-muted text-[13.5px] mt-0 mb-3">
+        {t('invoices.discountSheetHint', { total: formatMoney(invoice.total) })}
+      </p>
+      <form
+        noValidate
+        id="discount-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (add.isPending) return
+          if (!(amt > 0)) {
+            setFormError(t('invoices.apiErrorDiscountNegative'))
+            return
+          }
+          if (!reason.trim()) {
+            setFormError(t('invoices.apiErrorDiscountReason'))
+            return
+          }
+          if (overpayAfter > 0 && !overpayOk) {
+            setOverpayOk(true)
+            setFormError(
+              t('invoices.discountOverpayConfirm', { amount: formatMoney(overpayAfter) }),
+            )
+            return
+          }
+          setFormError(null)
+          add.mutate(
+            { invoiceId: invoice.invoice_id, amount: amt, reason: reason.trim() },
+            { onSuccess: onDone },
+          )
+        }}
+      >
+        <Field label={t('invoices.discountAmountLabel')}>
+          <TextInput
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            required
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value)
+              setOverpayOk(false)
+            }}
+          />
+        </Field>
+        <Field label={t('invoices.discountReasonLabel')}>
+          <TextArea
+            placeholder={t('invoices.discountReasonPlaceholder')}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+        {formError && <FormError message={formError} />}
+        {add.isError && <FormError message={errText(add.error)} />}
+      </form>
     </Sheet>
   )
 }

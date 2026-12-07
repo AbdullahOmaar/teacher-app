@@ -72,6 +72,10 @@ export const invoices = {
   detailPaid: 'المدفوع',
   remaining: 'المتبقي',
   paidInFull: 'مسدد بالكامل',
+  overpaidBy: 'مدفوع زيادة {amount}',
+  discountOverpayConfirm:
+    'الخصم ده هيخلّي فيه زيادة مدفوعة {amount} على الفاتورة — متأكد؟',
+  discountOverpayConfirmAction: 'متأكد، طبّق الخصم',
   detailStudentFile: 'ملف الطالب',
   recordPayment: 'تسجيل دفعة',
   receiptWord: 'إيصال',
@@ -146,7 +150,21 @@ export const invoices = {
   sheetAmountLabel: 'المبلغ (ج)',
   sheetMethodLabel: 'طريقة الدفع',
   sheetPaidOnLabel: 'تاريخ الدفع',
-  sheetPayOverWarn: 'المبلغ أكبر من المتبقي — الفاتورة هتتقفل والفرق هيظهر كرصيد مدفوع زيادة.',
+  // (MR-D127) الرسالة القديمة كانت توعد برصيد مدفوع زيادة والسيرفر يرفض
+  // أي مبلغ أكبر من المتبقي — تناقض مباشر. دلوقتي بتقول الحد الحقيقي.
+  sheetPayOverWarn: 'المبلغ أكبر من المتبقي على الفاتورة — المتبقي {balance}. قلّل المبلغ عشان تقدر تسجّل الدفعة.',
+  // خصم/تسوية على فاتورة صادرة (MR-D128)
+  detailAddDiscount: 'خصم / تسوية',
+  discountSheetTitle: 'خصم على الفاتورة',
+  discountSheetHint: 'الخصم بيقلّل إجمالي الفاتورة ويظهر كبند مستقل بسبب مكتوب. إجمالي الفاتورة دلوقتي {total}.',
+  discountAmountLabel: 'قيمة الخصم (ج)',
+  discountReasonLabel: 'سبب الخصم (مطلوب)',
+  discountReasonPlaceholder: 'مثال: غياب حصتين — اتفاق مع ولي الأمر',
+  discountSubmit: 'تطبيق الخصم',
+  discountSubmitting: 'جارٍ التطبيق…',
+  discountSuccessToast: 'اتضاف الخصم على الفاتورة',
+  apiErrorDiscountReason: 'اكتب سبب الخصم — البند بيتسجل بسبب إلزامي.',
+  apiErrorDiscountTooLarge: 'الخصم أكبر من إجمالي الفاتورة ({total} ج).',
   guardianFallback: 'ولي الأمر',
   sheetReceiptTitle: 'إيصال {receiptNo}',
   /** كلمة «إيصال» وحدها — العنوان يُبنى بعنصر رقم لا ينكسر (3A-925 بند ٧) */
