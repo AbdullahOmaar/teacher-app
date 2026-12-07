@@ -322,17 +322,25 @@ export async function fetchStudentPortalOverview(
 }
 
 /** رسالة مهذبة للطالب من خطأ الـ RPC — بلا أي تفاصيل داخلية */
-export function studentPortalErrorInfo(error: unknown): { title: string; hint: string } {
+export function studentPortalErrorInfo(error: unknown): {
+  title: string
+  hint: string
+  /** خطأ غير معروف (شبكة/5xx) — الرابط نفسه ممكن يكون سليم، فنعرض إعادة محاولة */
+  retryable: boolean
+} {
   const msg = error instanceof Error ? error.message : String(error ?? '')
   if (msg.includes('invalid or expired')) {
     return {
       title: t('studentPortal.apiErrorExpiredTitle'),
       hint: t('studentPortal.apiErrorExpiredHint'),
+      retryable: false,
     }
   }
+  // غير المنتهي مش بالضرورة رابط ميت — نفس منطق بوابة ولي الأمر.
   return {
-    title: t('studentPortal.apiErrorInvalidTitle'),
-    hint: t('studentPortal.apiErrorGenericHint'),
+    title: t('studentPortal.apiErrorTemporaryTitle'),
+    hint: t('studentPortal.apiErrorTemporaryHint'),
+    retryable: true,
   }
 }
 

@@ -244,12 +244,17 @@ describe('examErrorInfo — كل الفروع (تعميق)', () => {
 
 describe('portalErrorInfo — تمييز التلميحات (تعميق)', () => {
   const generic = portalErrorInfo(new Error('zzz-unknown'))
-  it('«not authorized» و«token not valid» مخرج واحد يختلف تلميحه عن العام', () => {
+  it('«not authorized» و«token not valid» مخرج واحد، وعنوانه غير عنوان الفشل العابر', () => {
     const a = portalErrorInfo(new Error('not authorized'))
     const b = portalErrorInfo(new Error('token not valid'))
     expect(a).toEqual(b)
-    expect(a.title).toBe(generic.title)
+    expect(a.title).not.toBe(generic.title)
     expect(a.hint).not.toBe(generic.hint)
+  })
+  it('الفشل العابر بس هو اللي بيعرض إعادة محاولة (رسالة مضلّلة كانت بتكسر رابط سليم)', () => {
+    expect(generic.retryable).toBe(true)
+    expect(portalErrorInfo(new Error('invalid or expired')).retryable).toBe(false)
+    expect(portalErrorInfo(new Error('not authorized')).retryable).toBe(false)
   })
   it('المنتهي يختلف عن العام في العنوان والتلميح معاً', () => {
     const expired = portalErrorInfo(new Error('invalid or expired'))
@@ -265,6 +270,10 @@ describe('studentPortalErrorInfo — الفرعان (تعميق)', () => {
     expect(expired.title).not.toBe(generic.title)
     expect(expired.hint).not.toBe(generic.hint)
     expect(studentPortalErrorInfo('whatever')).toEqual(generic)
+  })
+  it('العام (غير المعروف) قابل لإعادة المحاولة، والمنتهي لأ', () => {
+    expect(studentPortalErrorInfo(new Error('zzz-unknown')).retryable).toBe(true)
+    expect(studentPortalErrorInfo(new Error('invalid or expired')).retryable).toBe(false)
   })
 })
 

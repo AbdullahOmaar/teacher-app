@@ -606,7 +606,15 @@ export function PortalPage() {
         icon={Clock}
         title={info.title}
         hint={info.hint}
-        extra={!session && credentialDead ? loginCard : undefined}
+        extra={
+          info.retryable ? (
+            <div className="mt-3 text-center">
+              <Button onClick={() => void overviewQ.refetch()}>{t('portal.apiErrorRetry')}</Button>
+            </div>
+          ) : !session && credentialDead ? (
+            loginCard
+          ) : undefined
+        }
       />
     )
   }

@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
+import { Button } from '../../components/ui/Button'
 import { SkeletonCards } from '../../components/ui/states'
 import type { IconComponent } from '../../components/ui/EmptyState'
 import { daysLabel, formatMoney, formatTime12, safeExternalUrl } from '../../lib/format'
@@ -268,7 +269,15 @@ export function StudentPortalPage() {
         icon={Clock}
         title={info.title}
         hint={info.hint}
-        extra={credentialDead ? loginCard : undefined}
+        extra={
+          info.retryable ? (
+            <div className="mt-3 text-center">
+              <Button onClick={() => void overviewQ.refetch()}>{t('studentPortal.apiErrorRetry')}</Button>
+            </div>
+          ) : credentialDead ? (
+            loginCard
+          ) : undefined
+        }
       />
     )
   }
