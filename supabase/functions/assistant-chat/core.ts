@@ -4318,10 +4318,22 @@ export class DeterministicPlanner implements AssistantPlanner {
           payload: { mem_key: null },
         }
       }
+      // المفتاح المخزن قد يكون فرانكو (لاتيني) بينما rest منقحر للعربي:
+      // نقّح المخزن بنفس طبقة النقحرة قبل المقارنة، وطابق حرفيًا كمان
+      // على النص الخام — يغطي المفاتيح اللي النقحرة ما تشتغلش عليها.
+      const rawNorm = normalizeArabicText(raw).toLowerCase()
       const matches = items.filter((m) => {
-        const key = normalizeArabicText(m.mem_key)
-        const value = normalizeArabicText(m.mem_value)
-        return key === rest || key.includes(rest) || value.includes(rest)
+        const key = normalizeArabicText(transliterateFrancoText(m.mem_key))
+        const value = normalizeArabicText(transliterateFrancoText(m.mem_value))
+        const keyRaw = normalizeArabicText(m.mem_key).toLowerCase()
+        const valueRaw = normalizeArabicText(m.mem_value).toLowerCase()
+        return (
+          key === rest ||
+          key.includes(rest) ||
+          value.includes(rest) ||
+          rawNorm.includes(keyRaw) ||
+          rawNorm.includes(valueRaw)
+        )
       })
       if (matches.length === 1) {
         return {
