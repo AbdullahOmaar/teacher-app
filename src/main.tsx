@@ -28,6 +28,7 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary.tsx'
 import { installGlobalErrorHandlers } from './lib/errorReporter.ts'
 import { startWebVitals } from './lib/webVitals.ts'
 import { runVersionGuard, startUpdateWatcher } from './lib/versionGuard.ts'
+import { installStaleChunkRecovery } from './lib/staleChunk.ts'
 // التقاط beforeinstallprompt مبكراً لبطاقة التثبيت في الإعدادات (خطوة 11)
 import './lib/installPrompt'
 
@@ -44,6 +45,9 @@ startWebVitals()
 // واحداً عند الاختلاف. إنتاج فقط، وفشله صامت موثّق فلا يكسر بدء
 // التشغيل أبداً (انظر lib/versionGuard).
 if (import.meta.env.PROD) {
+  // شفاء الشانك القديم (D141): تاب مفتوح وقت النشر يفشل تحميل
+  // الشانك فيه → إعادة تحميل واحدة لكل بناء، ثم رسالة «حدّث الصفحة»
+  installStaleChunkRecovery()
   void runVersionGuard()
   // مراقب التحديث الصامت أثناء الجلسة (التحديث الذاتي — قرار
   // المالك 2026-12-01 ~14:13): تنزيل خلفي لعامل خدمة جديد كل

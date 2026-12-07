@@ -21,8 +21,15 @@
   Cache-Control: no-store
 /api/health.json
   Cache-Control: no-store
+# القشرة (D141): الجذر و/index و/index.html بلا أي كاش — التاب
+# المفتوح وقت النشر يجب أن يحصل على قشرة تشير لأصول البناء الجديد،
+# وإلا طلب شانكاً من بناء أُزيل فبقيت الصفحة مكسورة.
+/
+  Cache-Control: no-cache, must-revalidate
+/index
+  Cache-Control: no-cache, must-revalidate
 /index.html
-  Cache-Control: no-cache
+  Cache-Control: no-cache, must-revalidate
 
 # الأصول المهيّشة تحت /assets (التحديث الذاتي — أمر المالك
 # 2026-12-01): اسم كل ملف يحمل بصمة محتواه، فمحتوى العنوان ثابت
