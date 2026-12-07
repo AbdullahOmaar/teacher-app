@@ -162,7 +162,7 @@ export function AboutPage() {
     <SettingsSubPage title={t('settings.sectionAbout')} icon={Info}>
       <div className="flex flex-col gap-1">
         <span className="font-bold text-[15px]">{t('shell.appName')}</span>
-        {import.meta.env.VITE_HIDE_BUILD_STAMP !== '1' && <span className="text-muted text-[13.5px]">{versionStampLine()}</span>}
+        <span className="text-muted text-[13.5px]">{versionStampLine()}</span>
       </div>
     </SettingsSubPage>
   )
