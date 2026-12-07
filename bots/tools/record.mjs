@@ -9,7 +9,7 @@ const port = 9333;
 const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${port}`, '--window-size=480,900', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let targets;
-// nosemgrep: typescript.react.security.react-insecure-request — نقطة نهاية CDP على loopback (127.0.0.1:9333) لكروم headless يشغّله نفس السكربت محليًا؛ بلا أي تعرض شبكي، وHTTPS مستحيل لنقطة DevTools المحلية.
+// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request — نقطة نهاية CDP على loopback (127.0.0.1:9333) لكروم headless يشغّله نفس السكربت محليًا؛ بلا أي تعرض شبكي، وHTTPS مستحيل لنقطة DevTools المحلية.
 for (let i = 0; i < 50; i++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.find(t=>t.type==='page')) break; } catch {} await sleep(200); }
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));

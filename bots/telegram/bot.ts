@@ -1,10 +1,12 @@
 import { MisterGuide, type GuideSession } from '../mister/guide.ts';
+import type { LearningStore } from '../mister/learning-store.ts';
 import { AudienceGuide, type AudienceSession } from '../mister/audience.ts';
 import {
   RoleIdentity, ROLE_LABELS, type Role, type RoleSession, type PersonDirectory,
 } from '../mister/roles.ts';
 import type { MisterData } from '../mister/data.ts';
 import type { MisterWrites } from '../mister/writes.ts';
+import type { FunnelStore } from '../mister/funnel.ts';
 import { btn, type BotReply } from '../core/interactive.ts';
 import { presentationForCount } from '../core/engine.ts';
 import { SessionStore } from '../core/session-store.ts';
@@ -60,6 +62,10 @@ export interface TelegramBotDeps {
   directory: TeacherDirectory;
   /** Multi-role person directory. Optional: without it only teachers resolve. */
   persons?: PersonDirectory;
+  /** Durable per-teacher learning store. Optional: without it learning is session-scoped (#321 behavior). */
+  learningStore?: LearningStore;
+  /** Booking-funnel store for the teacher guide. Optional: unmeasured without it. */
+  funnel?: FunnelStore;
 }
 
 const ASK_CONTACT = 'أهلاً بيك في مساعد مستر. عشان أكمل معاك، دوس زرار «📱 مشاركة رقمي» اللي تحت وشارك رقم تليفونك المسجل في مستر:';
@@ -77,7 +83,7 @@ export class TelegramMisterBot {
   private sessions = new SessionStore<TgSession>();
 
   constructor(deps: TelegramBotDeps) {
-    this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true, channel: 'telegram' });
+    this.guide = new MisterGuide({ data: deps.data, today: deps.today, writes: deps.writes, writesEnabled: true, channel: 'telegram', learningStore: deps.learningStore, funnel: deps.funnel });
     this.audience = new AudienceGuide({ data: deps.data, today: deps.today });
     this.identity = new RoleIdentity({ persons: deps.persons, teachers: deps.directory });
   }

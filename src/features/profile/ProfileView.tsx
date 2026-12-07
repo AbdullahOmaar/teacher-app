@@ -265,24 +265,31 @@ export function ProfileAboutTab({
       </p>
       {/* زر تعديل واحد فقط في الصفحة كلها: زر الترويسة بجانب «مشاركة»
           (أمر مالك 2026-11-30 — أُزيل المكرّر الذي كان بجانب «لمحة سريعة») */}
-      <h2 className="text-[15px] font-bold m-0 mb-2">{t('profile.myAtAGlance')}</h2>
-      <Card className="p-0 overflow-hidden">
-        {rows.map((row, i) => {
-          const Icon = row.icon
-          return (
-            <div
-              key={row.label}
-              className={`flex items-center gap-3 px-4 py-3 ${
-                i < rows.length - 1 ? 'border-b border-border' : ''
-              }`}
-            >
-              <Icon size={20} className="text-muted shrink-0" />
-              <span className="text-muted text-[14px] shrink-0">{row.label}</span>
-              <span className="flex-1 text-end font-semibold text-[14.5px]">{row.value}</span>
-            </div>
-          )
-        })}
-      </Card>
+      {/* «لمحة سريعة» تظهر لما يكون فيها صف فعلاً — الكارت الفاضي
+          كان بيطلع لزائر صفحة مفيهاش عنوان/سنتر/سنة انضمام (قرار
+          المالك 2026-12-07). */}
+      {rows.length > 0 ? (
+        <>
+          <h2 className="text-[15px] font-bold m-0 mb-2">{t('profile.myAtAGlance')}</h2>
+          <Card className="p-0 overflow-hidden">
+            {rows.map((row, i) => {
+              const Icon = row.icon
+              return (
+                <div
+                  key={row.label}
+                  className={`flex items-center gap-3 px-4 py-3 ${
+                    i < rows.length - 1 ? 'border-b border-border' : ''
+                  }`}
+                >
+                  <Icon size={20} className="text-muted shrink-0" />
+                  <span className="text-muted text-[14px] shrink-0">{row.label}</span>
+                  <span className="flex-1 text-end font-semibold text-[14.5px]">{row.value}</span>
+                </div>
+              )
+            })}
+          </Card>
+        </>
+      ) : null}
     </div>
   )
 }

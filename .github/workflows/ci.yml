@@ -141,14 +141,26 @@ jobs:
         with:
           scan-args: |-
             --lockfile=package-lock.json
-      - name: Semgrep (تحليل ثابت SAST — قواعد auto)
+      - name: Semgrep (تحليل ثابت SAST — قواعد مثبّتة)
+        # القواعد مثبّتة في scripts/semgrep/ci-rules.yaml (حزمة p/ci).
+        # `--config auto` كان بيسحب قواعد مختلفة كل تشغيل، فالبوابة كانت
+        # بتقلب على نفس الكوميت. التثبيت بيخلّي النتيجة قابلة للتكرار.
         run: |
           python3 -m pip install --quiet semgrep==1.186.0
-          semgrep scan --config auto --error --skip-unknown-extensions
+          semgrep scan --config scripts/semgrep/ci-rules.yaml --error --skip-unknown-extensions
 
   e2e-smoke:
     needs: changes
     if: needs.changes.outputs.app == 'true'
+    # حساب الديمو واحد لكل التشغيلات: سيناريو 06-portals بيولّد رابط ولي أمر
+    # لطالب الديمو وبيزوره، وتوليد رابط جديد بيبطل القديم. تشغيلان متوازيان
+    # بيبطلوا رابط بعض — وده بالظبط سبب فشل «الرابط غير صالح» المتكرر
+    # (تشغيلات 05:00–05:09 يوم 2026-12-07 كانت متداخلة على نفس الحساب).
+    # مجموعة واحدة على مستوى الوظيفة بتمنع التداخل؛ الإلغاء مقفول عشان
+    # تشغيلة PR ما تتلغيش بسبب تشغيلة push على نفس الكوميت.
+    concurrency:
+      group: e2e-demo-account
+      cancel-in-progress: false
     # اختبارات E2E دخانية — بوابة حاجبة (R1 — 3A-311): ستة تدفقات حرجة
     # بـ Puppeteer على بناء معاينة محلي ضد Supabase الحي بحساب الديمو
     # العام (بياناته عامة عمداً بقرار المالك — لا أسرار في الوظيفة).
@@ -173,3 +185,11 @@ jobs:
           # العلنية والحماية الفعلية بسياسات RLS (3A-311)
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - name: ارفع لقطات الفشل (تشخيص)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-artifacts
+          path: e2e/artifacts
+          if-no-files-found: ignore
+          retention-days: 7

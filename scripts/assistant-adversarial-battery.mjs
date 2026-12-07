@@ -12,6 +12,12 @@
 // وقسم مستقل لقياس حلقة التعلّم من التصحيحات فعلياً: «صحّح مرة في
 // جلسة → اسأل تاني في جلسة جديدة» بمخزن إشارات وهمي مشترك، مع حالة
 // تحكّم (تصحيح نحو النية نفسها = لا إشارة = لا تعلّم زائف).
+// والجولة السابعة أضافت قسم «الاسترداد»: الحالات الثلاث التي كانت
+// تسقط توضيحاً مصمماً بتشويشين مركّبين (اسم مجموعة مشوّش ×٢ +
+// كلمة نية مشوّشة) صارت أهداف استرداد صريحة، مع حالات تحكّم
+// سلبية: تعادل مسافة بين مرشّحين = توضيح يبقى، واسم داخل ذيل
+// استثناء لا يُسترد هدفاً، واسم مختلف فعلاً يبقى «لا حلّ»،
+// وكلمة نية مستردة داخل نطاق نفي تبقى مخمَدة.
 // كل حالة موسومة بعائلة (صرف/إملاء/قلب/عامية/فرانكو/نفي/تاريخ/
 // كيان/سياق) لتصنيف الفشل في تحليل الأخطاء.
 //
@@ -397,6 +403,56 @@ console.log(`\nحالات السياق (متابعات مجتزأة — الجو
 for (const m of r5.misses) console.log(m)
 
 // ---------------------------------------------------------------------------
+// قسم الاسترداد (الجولة السابعة): كيان مشوّش بتشويشين مركّبين في
+// خانة التسمية الصريحة يُسترد لمرشّح وحيد قوي (قراءةً مع سطر فهم
+// مُظهَر، وكتابةً عبر بطاقة الاقتراح) — وحالات التحكّم تثبت أن
+// الغموض الحقيقي والاستثناء والاسم المختلف والنفي كلها تبقى كما
+// كانت: توضيح/تخميد، لا تخمين.
+// [الرسالة، التوقع، العائلة، نطاق المجموعات]
+// ---------------------------------------------------------------------------
+const manaGroups = [
+  { id: 'g-manal', name: 'مجموعة المنال' },
+  { id: 'g-manar', name: 'مجموعة المنار' },
+]
+const HAND_RECOVERY = [
+  // استرداد إيجابي: قراءات على المرشّح المسترد
+  ['حصص مجموعة استب الشهر ده', { readGroup: ['sessions_overview', 'g-sat'] }, 'استرداد', 'one'],
+  ['تقرير مجموعة ابست', { readGroup: ['group_report', 'g-sat'] }, 'استرداد', 'one'],
+  ['واجب مجموعة ابست', { readGroup: ['homework_summary', 'g-sat'] }, 'استرداد', 'two'],
+  ['واجب مجموعة الاثن', { readGroup: ['homework_summary', 'g-mon'] }, 'استرداد', 'two'],
+  // استرداد إيجابي: كتابة — الخطوة إجراء اقتراحي (بطاقة تأكيد باسم
+  // المجموعة المحلولة) لا تنفيذ صامت
+  ['ولد حصص مجموعة استب الشهر الجاي', 'generate_sessions', 'استرداد', 'two'],
+  ['ضيف طالب كريم سامي في مجموعة ابست', 'add_student', 'استرداد', 'one'],
+  // تحكّم: مسافة تشويش متعادلة بين مرشّحين متقاربين = التوضيح يبقى
+  ['واجب مجموعة المنا', { optionsGroups: ['g-manal', 'g-manar'] }, 'تحكم', 'mana'],
+  // تحكّم: اسم مشوّش داخل ذيل استثناء لا يُسترد هدفاً للطلب
+  ['واجب كل المجموعات إلا مجموعة ابست', { optionsGroups: ['g-sat', 'g-mon'] }, 'تحكم', 'two'],
+  // تحكّم: اسم مختلف فعلاً (مسافة ٣) يبقى «لا حلّ» ولو المجموعة وحيدة
+  ['واجب مجموعة الشمس', { optionsGroups: ['g-sat'] }, 'تحكم', 'one'],
+  // تحكّم: كلمة نية مستردة («ااوجب») داخل نطاق نفي تبقى مخمَدة
+  ['مش عايز ااوجب، عايز الغايبين', 'absence_summary', 'تحكم', 'one'],
+]
+async function runRecoveryCases() {
+  const scopes = { one: oneGroup, two: twoGroups, mana: manaGroups }
+  let pass = 0
+  const misses = []
+  for (const scope of Object.keys(scopes)) {
+    const cases = HAND_RECOVERY.filter((c) => c[3] === scope).map(
+      ([msg, expect, family]) => ({ msg, expect, mut: 'استرداد', family }),
+    )
+    if (cases.length === 0) continue
+    const r = await runCases(cases, scopes[scope])
+    pass += r.pass
+    misses.push(...r.misses)
+  }
+  return { pass, total: HAND_RECOVERY.length, misses }
+}
+const r6 = await runRecoveryCases()
+console.log(`\nقسم الاسترداد (الجولة السابعة): ${r6.pass}/${r6.total} = ${((r6.pass / r6.total) * 100).toFixed(1)}%`)
+for (const m of r6.misses) console.log(m)
+
+// ---------------------------------------------------------------------------
 // قسم التعلّم من التصحيحات — قياس فعلي عبر الجلسات
 // ---------------------------------------------------------------------------
 function makeCorrectionStore() {
@@ -501,8 +557,8 @@ for (const [name, ok, detail] of learnResults) {
 }
 console.log(`  النتيجة: ${learnPass}/${learnResults.length}`)
 
-const totalPass = r1.pass + r2.pass + r3.pass + r4.pass + r5.pass
-const totalAll = r1.total + r2.total + r3.total + r4.total + r5.total
+const totalPass = r1.pass + r2.pass + r3.pass + r4.pass + r5.pass + r6.pass
+const totalAll = r1.total + r2.total + r3.total + r4.total + r5.total + r6.total
 console.log(
   `\nإجمالي الخصومية: ${totalPass}/${totalAll} = ${((totalPass / totalAll) * 100).toFixed(1)}% · تعلّم: ${learnPass}/${learnResults.length}`,
 )

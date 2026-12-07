@@ -67,8 +67,10 @@ import {
   confirmationChannelLabel,
   featureKeyLabel,
   limitKeyLabel,
+  effectivePlanSlug,
   overrideKeyLabel,
   planLabel,
+  workspacePlanLabel,
 } from './labels'
 import {
   announcementKindLabel,
@@ -293,7 +295,7 @@ export function WorkspaceRow({
         <span className="font-bold">{w.displayName}</span>{' '}
         {/* شارة دوفي المصغّرة بجانب الاسم (تجربة مالك 2026-11-30) —
             سنتر/برو فقط، ونص «الباقة» القائم تحتها يبقى هو التسمية */}
-        <PlanTierBadge planSlug={w.planSlug} />{' '}
+        <PlanTierBadge planSlug={effectivePlanSlug(w.planSlug)} />{' '}
         {w.handle ? (
           <span className="text-muted" dir="ltr">
             @{w.handle}
@@ -301,7 +303,12 @@ export function WorkspaceRow({
         ) : null}{' '}
         <span className="text-muted">{w.ownerEmail}</span>
         <div className="text-muted text-[12.5px] mt-0.5">
-          {t('platformAdmin.colPlan')}: {planLabel(w.planSlug)}
+          {t('platformAdmin.colPlan')}: {workspacePlanLabel(w.planSlug)}
+          {w.planSlug === 'trial' && (
+            <span className="text-[11px] font-bold bg-soft text-primary rounded-full px-1.5 py-px ms-1">
+              {t('platformAdmin.trialPeriodBadge')}
+            </span>
+          )}
           {' · '}
           {w.accountActivated
             ? t('platformAdmin.statusActivated')

@@ -795,9 +795,9 @@ console.log('PLATFORM KEY + PERMISSION MATRIX (T22):')
   // buildPermissionMatrix: مشتقة من سجل الأدوات نفسه — لا قوائم مكررة
   const matrix = buildPermissionMatrix()
   check('matrix derives reads/direct/confirm from the tool registry',
-    matrix.reads.length === 10 && matrix.direct.length === 10 && matrix.confirm.length === 7
+    matrix.reads.length === 11 && matrix.direct.length === 11 && matrix.confirm.length === 9
       && matrix.reads.every((e) => e.tool && e.description)
-      && matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions,batch_actions,create_alert_rule,delete_alert_rule,create_reminder',
+      && matrix.confirm.map((e) => e.tool).join(',') === 'add_student,set_homework,generate_sessions,batch_actions,create_alert_rule,delete_alert_rule,create_reminder,memory_remember,memory_forget',
     JSON.stringify(matrix))
 
   const { world, deps } = makeWorld()
@@ -808,7 +808,7 @@ console.log('PLATFORM KEY + PERMISSION MATRIX (T22):')
   const permBody = await perm.json()
   check('permissions action works while disabled → 200 + full matrix',
     perm.status === 200 && permBody.status === 'ok'
-      && permBody.matrix.reads.length === 10 && permBody.matrix.confirm.length === 7,
+      && permBody.matrix.reads.length === 11 && permBody.matrix.confirm.length === 9,
     JSON.stringify(permBody).slice(0, 300))
 
   // status: مفتاح المنصة وحده → key_source platform

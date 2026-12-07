@@ -1,6 +1,6 @@
 import { authSettingsTarget, db } from '../../lib/supabase'
 import { markStaleClient } from '../../lib/staleClient'
-import { normalizeHandleInput } from '../../lib/handle'
+import { handleCandidates, isAvailableReason, normalizeHandleInput } from '../../lib/handle'
 import { isSafeImageUrl } from '../../lib/imageUrl'
 import type { HandleAvailabilityReason } from '../../lib/handle'
 import { toLatinDigits, validateEgyptianMobile } from '../../lib/phone'
@@ -878,10 +878,15 @@ export async function checkSelfRegistrationAllowed(
 export async function createTeacherProfileViaRpc(
   displayName: string,
   phone?: string | null,
+  handle?: string | null,
 ): Promise<TeacherRow | null> {
+  // (D121/0115) الاسم المختار بيتمرّر جوه RPC الإنشاء نفسه: بوابة التفعيل
+  // بتمنع set_teacher_handle قبل التفعيل، والدالة دي مستثناة أصلاً — فالاسم
+  // بيتحفظ مع الصف بدل ما يضيع على حساب لسه مااتفعّلش.
   const { data, error } = await db().rpc('create_teacher_profile_for_self', {
     p_display_name: displayName.trim(),
     p_phone: phone?.trim() || '',
+    p_handle: handle?.trim() || null,
   })
   if (error) {
     if (isMissingRpcFunction(error)) return null
@@ -953,6 +958,8 @@ export async function checkHandleAvailability(
 /** ترجمة أسباب رفض الادعاء الخادمية لرسائل عربية محددة — لا نص خام */
 export function translateHandleError(error: { message?: string }): string {
   const msg = error.message ?? ''
+  // 0091: الحساب الجديد غير مفعّل — رسالة التفعيل نفسها بدل «خطأ غير متوقع»
+  if (msg.includes('account_not_activated')) return t('common.accountNotActivated')
   if (msg.includes('handle_taken')) return t('auth.handleTaken')
   if (msg.includes('handle_reserved')) return t('auth.handleReserved')
   if (msg.includes('handle_invalid')) return t('auth.handleInvalid')
@@ -1079,7 +1086,7 @@ export async function findAccountByPhone(
   return parseFindAccountByHandle(data)
 }
 const SETTINGS_COLS =
-  'teacher_id, whatsapp_template, center_share_percent, reminder_minutes, theme, brand_name, brand_logo_path, brand_accent, push_daily_digest_enabled, push_daily_digest_time, push_daily_digest_last_sent_on, mascot_accessory, show_mascot, portal_link_ttl_days, portal_guardian_show_attendance, portal_guardian_show_scores, portal_guardian_show_notes, portal_guardian_show_money, portal_guardian_show_groups, portal_student_show_schedule, portal_student_show_homework, portal_student_show_grades, portal_student_show_money, last_export_at, created_at, updated_at, print_font'
+  'teacher_id, whatsapp_template, center_share_percent, reminder_minutes, theme, brand_name, brand_logo_path, brand_accent, push_daily_digest_enabled, push_daily_digest_time, push_daily_digest_last_sent_on, mascot_accessory, show_mascot, portal_link_ttl_days, portal_guardian_show_attendance, portal_guardian_show_scores, portal_guardian_show_notes, portal_guardian_show_money, portal_guardian_show_groups, portal_student_show_schedule, portal_student_show_homework, portal_student_show_grades, portal_student_show_money, portal_student_show_content, last_export_at, created_at, updated_at, print_font'
 const MEMBER_COLS =
   'id, teacher_id, user_id, invited_email, role, permissions, status, created_at, updated_at'
 
@@ -1122,8 +1129,8 @@ export async function ensureTeacherProfile(
   // المسار الأول: RPC البوابة (0057) — ينشئ الملف غير مفعّل ويرفض
   // المسجّل المرفوض خادمياً؛ غياب الدالة قبل تطبيق المهاجرة يرجع
   // null فيسقط للمسار القديم أدناه (التسجيل المفتوح الحالي).
-  const viaRpc = await createTeacherProfileViaRpc(displayName, phone)
-  if (viaRpc) return claimHandleBestEffort(viaRpc, handle)
+  const viaRpc = await createTeacherProfileViaRpc(displayName, phone, handle)
+  if (viaRpc) return ensureGeneratedHandle(await claimHandleBestEffort(viaRpc, handle), displayName)
   const existing = await fetchOwnTeacher(userId)
   if (!existing) {
     const { error } = await client.from('teachers').insert({
@@ -1145,7 +1152,7 @@ export async function ensureTeacherProfile(
 
   const teacher = await fetchOwnTeacher(userId)
   if (!teacher) throw new Error(t('auth.authApiTeacherProfileFailed'))
-  return claimHandleBestEffort(teacher, handle)
+  return ensureGeneratedHandle(await claimHandleBestEffort(teacher, handle), displayName)
 }
 
 /**
@@ -1169,6 +1176,64 @@ async function claimHandleBestEffort(
     // يُستكمل من الإعدادات؛ لا ابتلاع لخطأ إنشاء الملف نفسه.
     return teacher
   }
+}
+
+/**
+ * ضمان اسم مستخدم لكل حساب جديد (MR-D121): التسجيل كان يقبل حقل
+ * الاسم فارغاً، فيبقى teachers.handle = null للأبد — فلا صفحة
+ * /t/<handle> ولا دعوة فريق بالاسم، والحساب لا يكتمل أبداً. هنا
+ * نولّد مرشّحاً من الاسم (بنقل صوتي للعربية) ثم نجرّبه، فالمرشّح
+ * التالي، ثم لاحقة عشوائية. الخادم هو الحكم الأخير: فهرس التفرد
+ * teachers_handle_uq + الشاهد الدائم (0085) يمنعان تكرار اسمين،
+ * وأي تصادم ينتقل للمرشّح التالي — فالنتيجة إما اسم فريد أو لا
+ * شيء (0085 غير مطبقة)، وليس أبداً اسم مكرر.
+ */
+export async function ensureGeneratedHandle(
+  teacher: TeacherRow,
+  displayName: string,
+): Promise<TeacherRow> {
+  if (teacher.handle) return teacher
+  const claimed = await claimFirstAvailableHandle(
+    handleCandidates(displayName, null, 6),
+    async (candidate) => {
+      const availability = await checkHandleAvailability(candidate)
+      // null = دالة الفحص غائبة (0085 لم تُطبّق) — نجرّب الادعاء نفسه
+      return availability === null || isAvailableReason(availability.reason)
+    },
+    (candidate) => setTeacherHandle(teacher.id, candidate),
+    () => `teacher_${Math.random().toString(36).slice(2, 6)}`,
+  )
+  return claimed ? { ...teacher, handle: claimed } : teacher
+}
+
+/**
+ * أول مرشّح يُدّعى بنجاح (MR-D121) — منطق خالص قابل للاختبار: يتخطى
+ * غير المتاح، ويجرّب التالي عند أي رفض (تصادم/سباق)، ثم يجرّب لاحقة
+ * عشوائية من مولّد خارجي. يرجع null إن فشل كل شيء (0085 غائبة) —
+ * والتفرد مضمون خادمياً بفهرس teachers_handle_uq في كل الأحوال.
+ */
+export async function claimFirstAvailableHandle(
+  candidates: readonly string[],
+  isAvailable: (candidate: string) => Promise<boolean>,
+  claim: (candidate: string) => Promise<string>,
+  randomCandidate: () => string,
+): Promise<string | null> {
+  for (const candidate of candidates) {
+    try {
+      if (!(await isAvailable(candidate))) continue
+      return await claim(candidate)
+    } catch {
+      // تصادم لحظي أو رفض — المرشّح التالي
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await claim(randomCandidate())
+    } catch {
+      // لاحقة أخرى
+    }
+  }
+  return null
 }
 
 export async function updateOwnTeacherProfile(

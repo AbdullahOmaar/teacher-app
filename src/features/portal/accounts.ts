@@ -447,10 +447,11 @@ type SettingsPortalCols = Pick<
   | 'portal_student_show_homework'
   | 'portal_student_show_grades'
   | 'portal_student_show_money'
+  | 'portal_student_show_content'
 >
 
 const ACCESS_COLS =
-  'portal_link_ttl_days, portal_guardian_show_attendance, portal_guardian_show_scores, portal_guardian_show_notes, portal_guardian_show_money, portal_guardian_show_groups, portal_student_show_schedule, portal_student_show_homework, portal_student_show_grades, portal_student_show_money'
+  'portal_link_ttl_days, portal_guardian_show_attendance, portal_guardian_show_scores, portal_guardian_show_notes, portal_guardian_show_money, portal_guardian_show_groups, portal_student_show_schedule, portal_student_show_homework, portal_student_show_grades, portal_student_show_money, portal_student_show_content'
 
 const GUARDIAN_FLAG_COLS: Record<GuardianSectionKey, keyof SettingsPortalCols> = {
   attendance: 'portal_guardian_show_attendance',
@@ -465,6 +466,7 @@ const STUDENT_FLAG_COLS: Record<StudentSectionKey, keyof SettingsPortalCols> = {
   homework: 'portal_student_show_homework',
   grades: 'portal_student_show_grades',
   money: 'portal_student_show_money',
+  content: 'portal_student_show_content',
 }
 
 /** تحويل صف إعدادات (أو غيابه) لشكل الواجهة — الغائب/الشاذ = الافتراضي الآمن (ظاهر/30) */
@@ -489,6 +491,7 @@ export function accessSettingsToColumns(s: PortalAccessSettings): SettingsPortal
     portal_student_show_homework: s.student.homework,
     portal_student_show_grades: s.student.grades,
     portal_student_show_money: s.student.money,
+    portal_student_show_content: s.student.content,
   }
 }
 
