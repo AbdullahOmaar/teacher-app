@@ -20,3 +20,21 @@ export function portalInvoiceBadge(inv: {
   if (inv.total <= 0 && inv.paid <= 0) return 'nothing_due'
   return 'remaining'
 }
+
+/**
+ * ملخص «الموقف المالي» في البوابة (D144): «مسدد» مش تظهر لمجرد إن الرصيد
+ * صفر — كل الفواتير ملغاة أو إجماليها صفر معناها «مفيش مستحق»، مش إن
+ * ولي الأمر دفع. «مسدد» بتحتاج دفعة فعلية على فاتورة غير ملغاة.
+ */
+export type PortalSummaryState = 'due' | 'paid' | 'no_invoices' | 'no_dues'
+
+export function portalSummaryState(o: {
+  balance: number
+  invoices: { status: string; paid: number; total: number; is_paid: boolean }[]
+}): PortalSummaryState {
+  const live = o.invoices.filter((i) => i.status !== 'voided')
+  if (o.balance > 0) return 'due'
+  if (live.length === 0) return o.invoices.length === 0 ? 'no_invoices' : 'no_dues'
+  if (live.some((i) => i.paid > 0)) return 'paid'
+  return 'no_dues'
+}

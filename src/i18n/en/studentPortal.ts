@@ -81,6 +81,7 @@ export const studentPortal = {
   pageInvoiceNoAmount: 'Nothing due',
   pageGroupArchived: 'Archived',
   pageNoActiveGroup: 'This student is not on an active group',
+  pageNoDues: 'Nothing due',
   pageInvoiceVoided: "Voided",
   pageRecentPaymentsTitle: "My Recent Payments",
   pagePaymentReceiptLine: "{date} · Receipt",

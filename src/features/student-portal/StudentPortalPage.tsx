@@ -25,7 +25,7 @@ import { daysLabel, formatMoney, formatTime12, safeExternalUrl } from '../../lib
 import { PublicPageShell } from '../../components/PublicPageShell'
 import { fmtScore, pctOf, ASSESSMENT_TYPE_LABELS } from '../grades/api'
 import { PAYMENT_METHOD_LABELS } from '../invoices/api'
-import { portalInvoiceBadge } from './invoiceBadge'
+import { portalInvoiceBadge, portalSummaryState } from './invoiceBadge'
 import { periodLabel } from '../schedule/api'
 import {
   studentPortalAttMeta,
@@ -336,9 +336,14 @@ export function StudentPortalPage() {
                 <div className="text-muted text-[12px] font-semibold mb-0.5">{t('studentPortal.pageBalanceDueLabel')}</div>
             {o.balance > 0 ? (
               <div className="text-[20px] font-extrabold text-bad-text">{formatMoney(o.balance)}</div>
-            ) : o.invoices.length === 0 ? (
+            ) : portalSummaryState(o) === 'no_invoices' ? (
               <div className="text-[20px] font-extrabold text-muted">
                 {t('studentPortal.pageNoInvoices')}
+              </div>
+            ) : portalSummaryState(o) === 'no_dues' ? (
+              /* D144: كل الفواتير ملغاة/صفرية — «مفيش مستحق»، مش «مسدد» */
+              <div className="text-[20px] font-extrabold text-muted">
+                {t('studentPortal.pageNoDues')}
               </div>
             ) : (
               <div className="text-[20px] font-extrabold text-ok-text flex items-center justify-center gap-1.5">
