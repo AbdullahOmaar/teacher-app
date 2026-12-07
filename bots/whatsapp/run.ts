@@ -3,27 +3,33 @@ import { WhatsAppAdapter, parseWebhook } from './adapter.ts';
 import { WhatsAppMisterBot } from './bot.ts';
 import { WritableDemoMisterData } from '../mister/writes.ts';
 import { DEMO_TODAY } from '../mister/data.ts';
-import { DemoTeacherDirectory } from './identity.ts';
-import { DemoPersonDirectory } from '../mister/roles.ts';
+import { buildLayeredDirectories } from '../mister/directory-source.ts';
 
 /**
- * WhatsApp entry point — DEMO ONLY in this form.
+ * WhatsApp entry point — demo dataset, real-capable directory.
  *
- * Wires the phone-identity Mister bot to a webhook server with the fake demo
- * dataset and demo teacher directory. Going live replaces the directory with
- * the app's teacher table and the dataset with scoped per-teacher access —
- * and needs the owner-side Meta setup in docs/WHATSAPP.md (platform number,
- * Meta app, tokens in the vault). Without WHATSAPP_PHONE_NUMBER_ID and
- * WHATSAPP_TOKEN this refuses to start.
+ * Wires the phone-identity Mister bot to a webhook server with the fake
+ * demo dataset. The identity directories are the SAME layered sources the
+ * Telegram channel uses (mister/directory-source.ts): the host-side link
+ * file (MISTER_LINK_FILE) and/or the app's own tables over Supabase
+ * (MISTER_DIRECTORY_SUPABASE_* — teachers.phone, students.phone,
+ * students.guardian_phone) layered over the demo directory. With nothing
+ * configured the directories are exactly the fake demo ones, so demo
+ * behavior is unchanged. Going live still needs the dataset replaced with
+ * scoped per-teacher access and the owner-side Meta setup in
+ * docs/WHATSAPP.md (platform number, Meta app, tokens in the vault).
+ * Without WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_TOKEN this refuses to
+ * start.
  */
-export function buildWhatsAppBot() {
+export async function buildWhatsAppBot(env: Record<string, string | undefined> = process.env) {
   const data = new WritableDemoMisterData();
+  const dirs = await buildLayeredDirectories(env);
   return new WhatsAppMisterBot({
     data,
     writes: data,
-    today: process.env.MISTER_TODAY ?? DEMO_TODAY,
-    directory: new DemoTeacherDirectory(),
-    persons: new DemoPersonDirectory(),
+    today: env.MISTER_TODAY ?? DEMO_TODAY,
+    directory: dirs.teachers,
+    persons: dirs.persons,
   });
 }
 
@@ -67,7 +73,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   }
   const adapter = new WhatsAppAdapter({ phoneNumberId: e.WHATSAPP_PHONE_NUMBER_ID, accessToken: e.WHATSAPP_TOKEN });
+  const verifyToken: string = e.WHATSAPP_VERIFY_TOKEN;
   const port = Number(e.PORT ?? 3103);
-  buildServer(adapter, buildWhatsAppBot(), e.WHATSAPP_VERIFY_TOKEN)
-    .listen(port, '127.0.0.1', () => console.log(`whatsapp mister bot (demo data) on http://127.0.0.1:${port}/webhook`));
+  void (async () => {
+    buildServer(adapter, await buildWhatsAppBot(e), verifyToken)
+      .listen(port, '127.0.0.1', () => console.log(`whatsapp mister bot (demo data) on http://127.0.0.1:${port}/webhook`));
+  })().catch((err) => { console.error(`whatsapp startup failed: ${(err as Error).message}`); process.exit(1); });
 }
