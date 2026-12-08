@@ -460,6 +460,32 @@ export async function fetchPortalOverview(
 }
 
 /** رسالة مهذبة لولي الأمر من خطأ الـ RPC — بلا أي تفاصيل داخلية */
+/**
+ * D147: توكن البوابة الميت (منتهي/ملغي/اتقفل بعد تعيين كلمة سر) لازم يتقرأ
+ * كحالة معروفة توصل صاحبه لباب الدخول — مش «حصلت مشكلة مؤقتة». الخادم
+ * بيرجّع النص بأشكال مختلفة (رسالة الدالة، أو غلاف PostgREST)، فالمطابقة
+ * بتغطي كل الصيغ المعروفة.
+ */
+export function isDeadPortalCredential(error: unknown): boolean {
+  // أخطاء PostgREST كائنات عادية مش Error — لازم نقرأ message منها برضه.
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && typeof (error as { message?: unknown }).message === 'string'
+        ? (error as { message: string }).message
+        : String(error ?? '')
+  const msg = raw.toLowerCase()
+  return (
+    msg.includes('invalid or expired') ||
+    msg.includes('not authorized') ||
+    msg.includes('token not valid') ||
+    msg.includes('no session') ||
+    msg.includes('session expired') ||
+    msg.includes('permission denied') ||
+    msg.includes('jwt expired')
+  )
+}
+
 export function portalErrorInfo(error: unknown): {
   title: string
   hint: string
@@ -467,7 +493,7 @@ export function portalErrorInfo(error: unknown): {
   retryable: boolean
 } {
   const msg = error instanceof Error ? error.message : String(error ?? '')
-  if (msg.includes('invalid or expired')) {
+  if (isDeadPortalCredential(error)) {
     return {
       title: t('portal.apiErrorExpiredTitle'),
       hint: t('portal.apiErrorExpiredHint'),

@@ -9,7 +9,8 @@ import type {
   StudentAccessTokenRow,
   StudentRow,
 } from '../../types/database'
-import { generateRawToken, sha256Hex } from '../portal/api'
+import { generateRawToken, sha256Hex, isDeadPortalCredential } from '../portal/api'
+export { isDeadPortalCredential }
 import {
   parseCourseItems,
   type PublicProfileLinkItem,
@@ -337,8 +338,7 @@ export function studentPortalErrorInfo(error: unknown): {
   /** خطأ غير معروف (شبكة/5xx) — الرابط نفسه ممكن يكون سليم، فنعرض إعادة محاولة */
   retryable: boolean
 } {
-  const msg = error instanceof Error ? error.message : String(error ?? '')
-  if (msg.includes('invalid or expired')) {
+  if (isDeadPortalCredential(error)) {
     return {
       title: t('studentPortal.apiErrorExpiredTitle'),
       hint: t('studentPortal.apiErrorExpiredHint'),
