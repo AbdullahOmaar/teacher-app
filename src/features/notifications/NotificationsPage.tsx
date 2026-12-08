@@ -349,6 +349,8 @@ export function NotificationsPage() {
   }, [alerts])
 
   const finCount = useMemo(() => alerts.filter((a) => a.kind === 'fin').length, [alerts])
+  // D130: نفس عدّ شارة الجرس (AppShell) — التنبيهات الصامتة لا تُحسب
+  const urgentCount = useMemo(() => alerts.filter((a) => !a.silent).length, [alerts])
   const overdueText = useMemo(() => overdueListText(alerts), [alerts])
 
   // حالة فتح الأقسام (W3 — R-11 أكورديون بقواعد NN/g): فتح متعدد مسموح
@@ -484,7 +486,11 @@ export function NotificationsPage() {
             <div className="flex items-center gap-2">
               <Mascot state="alert" size={54} />
               <Bell size={24} className="text-primary" />
-              <span className="font-bold text-[16px]">{t('notifications.page.summaryTitle', { count: alerts.length })}</span>
+              <span className="font-bold text-[16px]">
+                {urgentCount > 0
+                  ? t('notifications.page.summaryTitle', { count: urgentCount })
+                  : t('notifications.page.summaryQuiet')}
+              </span>
             </div>
             <div className="text-muted text-[13.5px] mt-1">
               {sections
