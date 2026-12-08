@@ -30,6 +30,7 @@ import {
   PROOF_METHODS,
   fetchGuardianPushStatus,
   portalErrorInfo,
+  isDeadPortalCredential,
   portalMoneyState,
   portalNotifMeta,
   portalProofStatusMeta,
@@ -595,12 +596,7 @@ export function PortalPage() {
     // له — أخطاء الشبكة العابرة تبقى رسالة بلا نموذج. رسالة الخطأ تُقرأ
     // من خاصية message مباشرة: أخطاء PostgREST كائنات عادية لا مثيلات
     // Error فـ instanceof لا يكفي.
-    const errMsg =
-      (overviewQ.error as { message?: string } | null)?.message ?? String(overviewQ.error ?? '')
-    const credentialDead =
-      errMsg.includes('invalid or expired') ||
-      errMsg.includes('not authorized') ||
-      errMsg.includes('token not valid')
+    const credentialDead = isDeadPortalCredential(overviewQ.error)
     return (
       <PortalMessage
         icon={Clock}

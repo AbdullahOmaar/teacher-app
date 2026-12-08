@@ -112,7 +112,7 @@ export const portal = {
   apiCredentialsWaStudent: "Hello, here are your sign-in details for the student portal to follow your sessions, homework and grades without needing the link every time:\nSign-in name: {username} (or your mobile number registered with the teacher)\nPassword: {password}\nOpen the portal from here: {url}\nKeep these details to yourself and do not share them with anyone.",
   apiNoGuardianPhoneError: "The student has no guardian mobile number — add the number from “Edit Student” first",
   apiErrorExpiredTitle: "Link Expired or Revoked",
-  apiErrorExpiredHint: "This portal link has expired or the teacher revoked it. Ask the teacher for a new link and it will reach you on WhatsApp, or sign in with your account if the teacher set a password for you.",
+  apiErrorExpiredHint: "This link has expired or been revoked - and if you set a password before, the link closes automatically after that. Ask the teacher for a new link on WhatsApp, or sign in with your password here.",
   apiErrorInvalidTitle: "Invalid Link",
   apiErrorNotLinkedHint: "This link is not linked to this student. Make sure you opened the link exactly as you received it, or ask the teacher for a new link.",
   apiErrorGenericHint: "We couldn't open the portal with this link. Make sure you opened it exactly as you received it, or ask the teacher for a new link.",

@@ -94,7 +94,7 @@ export const studentPortal = {
   loginUsernamePlaceholder: "01xxxxxxxxx or the code in your file with the teacher",
   apiStudentLinkWa: "Hello {name}, this is your student portal link (your upcoming sessions, homework, grades, and payments): {link} — the link is valid for {days} days.",
   apiErrorExpiredTitle: "Link Expired or Revoked",
-  apiErrorExpiredHint: "Your portal link has expired or the teacher revoked it. Ask the teacher for a new link and it will reach you on WhatsApp, or sign in with your account if the teacher set a password for you.",
+  apiErrorExpiredHint: "This link has expired or been revoked - and if you set a password before, the link closes automatically after that. Ask the teacher for a new link on WhatsApp, or sign in with your password here.",
   apiErrorInvalidTitle: "Invalid Link",
   apiErrorGenericHint: "We couldn't open the portal with this link. Make sure you opened it exactly as you received it, or ask the teacher for a new link.",
   apiPushErrorInvalidLink: "Your portal link has expired or is invalid — ask the teacher for a new link before enabling notifications.",

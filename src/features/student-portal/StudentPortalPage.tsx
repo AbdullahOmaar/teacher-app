@@ -31,6 +31,7 @@ import {
   studentPortalAttMeta,
   fetchStudentPushStatus,
   studentPortalErrorInfo,
+  isDeadPortalCredential,
   subscribeStudentPush,
   unsubscribeStudentPush,
   type StudentPortalBrand,
@@ -262,9 +263,7 @@ export function StudentPortalPage() {
     // غير صالحة) — أخطاء الشبكة العابرة تبقى رسالة بلا نموذج. رسالة
     // الخطأ تُقرأ من خاصية message مباشرة: أخطاء PostgREST كائنات
     // عادية لا مثيلات Error فـ instanceof لا يكفي.
-    const errMsg =
-      (overviewQ.error as { message?: string } | null)?.message ?? String(overviewQ.error ?? '')
-    const credentialDead = errMsg.includes('invalid or expired')
+    const credentialDead = isDeadPortalCredential(overviewQ.error)
     return (
       <PortalMessage
         icon={Clock}
