@@ -392,6 +392,7 @@ export function StudentsPage() {
                     grade: s.grade,
                     groupNames: groupNamesByStudent.get(s.id) ?? [],
                     phone: s.phone ?? s.guardian_phone ?? null,
+                    phoneIsGuardian: !s.phone && !!s.guardian_phone,
                     selected: paneStudentId === s.id,
                     balanceBadge:
                       !isAssistant && balancesQ.data ? (

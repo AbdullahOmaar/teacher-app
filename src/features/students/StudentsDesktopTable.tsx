@@ -15,6 +15,8 @@ export interface StudentTableRow {
   grade: string | null
   groupNames: string[]
   phone: string | null
+  /** الرقم المعروض رقم ولي الأمر (الطالب ملوش رقم) — يُعلَّم في الخلية */
+  phoneIsGuardian?: boolean
   selected: boolean
   balanceBadge: ReactNode
 }
@@ -81,9 +83,14 @@ export function StudentsDesktopTable({
             </td>
             <td className="px-4 py-2.5 text-muted type-body">
               {r.phone ? (
-                <span dir="ltr" className="inline-block">
-                  {r.phone}
-                </span>
+                <>
+                  <span dir="ltr" className="inline-block">
+                    {r.phone}
+                  </span>
+                  {r.phoneIsGuardian ? (
+                    <span className="block type-caption text-muted">{t('students.guardianPhoneLabel')}</span>
+                  ) : null}
+                </>
               ) : (
                 '—'
               )}
