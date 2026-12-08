@@ -143,8 +143,14 @@ export function SchedulePage() {
 
   const tid = teacher.teacherId
   const primaryError = groupsQ.error ?? genQ.error ?? sessionsQ.error ?? holidaysQ.error
+  // (D132 — أداء) التوليد لا يحبس الشاشة لو الحصص موجودة فعلاً: التوليد
+  // idempotent ولا يضيف شيئاً في الفتح العادي، وحبس الشاشة عليه كان يكلّف
+  // جولة RPC كاملة (الأثقل مع داتا كبيرة) في كل فتح. الشهر الجديد أو
+  // المجموعة الجديدة — حصصها لسه مش موجودة — تظل محبوسة حتى ينتهي التوليد،
+  // فلا تظهر قائمة ناقصة أبداً، وإعادة القراءة بعد التوليد قائمة كما هي.
+  const waitingForGeneration = genQ.isPending && sessions.length === 0
   const primaryPending =
-    groupsQ.isPending || holidaysQ.isPending || genQ.isPending || sessionsQ.isPending
+    groupsQ.isPending || holidaysQ.isPending || sessionsQ.isPending || waitingForGeneration
 
   const refreshAll = async () => {
     // إعادة توليد كاملة: مسح ذاكرة الجلسة ثم RPC ثم إعادة قراءة الحصص
