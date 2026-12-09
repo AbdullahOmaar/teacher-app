@@ -16,6 +16,7 @@ import { SkeletonCards } from '../../components/ui/states'
 import { Field, FormError, Select, TextArea, TextInput } from '../../components/ui/form'
 import type { IconComponent } from '../../components/ui/EmptyState'
 import { daysLabel, formatTime12 } from '../../lib/format'
+import { cleanText, stripHtmlTags } from '../../lib/text'
 import { PublicPageShell } from '../../components/PublicPageShell'
 import { t } from '../../i18n'
 import {
@@ -196,7 +197,9 @@ export function EnrolPage() {
     // تحقق الحقول دفعة واحدة — كل خطأ على حقله نفسه (ملاحظة مالك
     // 2026-11-28)، فولي الأمر يرى كل ما يحتاج إصلاحه مرة واحدة.
     const errors: typeof fieldErrors = {}
-    const name = studentName.trim()
+    // (D6): اسم الطالب يُنزع وسومه ويُنظَّف هنا أيضاً — ده المدخل العام
+    // الوحيد خارج normalizeStudentInput (قبول الانتظار يمرّ به أصلاً).
+    const name = cleanText(stripHtmlTags(studentName))
     if (name.length < 3) errors.name = t('enrol.pageNameError')
     const phone = normalizeEgPhone(guardianPhone)
     if (!isValidEgMobile(guardianPhone)) errors.phone = t('enrol.pagePhoneError')

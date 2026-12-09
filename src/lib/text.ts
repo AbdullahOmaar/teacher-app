@@ -10,3 +10,13 @@
 export function cleanText(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }
+
+/**
+ * نزع وسوم HTML من نص حر (D6): اسم مكتوب أو ملصوق فيه وسوم مثل
+ * ‎«<b>x</b> TEST» كان يُخزَّن حرفياً ويظهر مشوّهاً في القوائم. الوسم
+ * يُحذف ويبقى محتواه النصي؛ يُطبَّق على حقول الأسماء عند الحفظ
+ * (normalizeStudentInput + نموذج الحجز العام) قبل cleanText.
+ */
+export function stripHtmlTags(value: string): string {
+  return value.replace(/<[^>]*>/g, '')
+}
