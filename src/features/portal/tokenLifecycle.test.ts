@@ -7,6 +7,8 @@ import {
   buildAttMeta,
   clampTtlDays,
   createTokenLink,
+  displayExpiresAt,
+  displayRevokedAt,
   isForbiddenDbError,
   normalizeOverviewHead,
   normalizePortalBrand,
@@ -114,6 +116,29 @@ describe('tokenStatusOf', () => {
   })
   it('نشط', () => {
     expect(tokenStatusOf({ revoked_at: null, expires_at: future })).toBe('active')
+  })
+})
+
+describe('displayRevokedAt / displayExpiresAt — طوابع العرض الآمنة (D4)', () => {
+  const created = '2026-12-01T10:00:00.000Z'
+  it('تاريخ إلغاء بعد الإنشاء يُعرض كما هو', () => {
+    expect(displayRevokedAt({ created_at: created, revoked_at: '2026-12-03T10:00:00.000Z' })).toBe(
+      '2026-12-03T10:00:00.000Z',
+    )
+  })
+  it('تاريخ إلغاء قبل الإنشاء (ساعة عميل مجمّدة) يسقط ولا يُعرض', () => {
+    // القيمة الحقيقية المرصودة في الديمو: أساس التجميد 2026-11-21T22:00Z
+    expect(displayRevokedAt({ created_at: created, revoked_at: '2026-11-21T22:00:00.000Z' })).toBeNull()
+  })
+  it('غياب الإلغاء يبقى غياباً', () => {
+    expect(displayRevokedAt({ created_at: created, revoked_at: null })).toBeNull()
+  })
+  it('انتهاء بعد الإنشاء يُعرض كما هو، وقبله/عنده يسقط', () => {
+    expect(displayExpiresAt({ created_at: created, expires_at: '2026-12-31T10:00:00.000Z' })).toBe(
+      '2026-12-31T10:00:00.000Z',
+    )
+    expect(displayExpiresAt({ created_at: created, expires_at: created })).toBeNull()
+    expect(displayExpiresAt({ created_at: created, expires_at: '2026-11-21T22:00:00.000Z' })).toBeNull()
   })
 })
 

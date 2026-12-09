@@ -2,7 +2,7 @@ import { t } from '../../i18n'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
 import { normalizeStoredPhone, validateEgyptianMobile } from '../../lib/phone'
-import { cleanText } from '../../lib/text'
+import { cleanText, stripHtmlTags } from '../../lib/text'
 import { isMissingRpcFunction } from '../auth/api'
 import { logActivity } from '../activity/api'
 import { checkUsageLimit } from '../platform-admin/usage'
@@ -140,13 +140,16 @@ export function validateStudentPhones(
 export function normalizeStudentInput(input: StudentInput): StudentInput {
   const cleanNullable = (v: string | null): string | null =>
     v == null ? null : cleanText(v)
+  // (D6): الأسماء تُنزع وسومها قبل التنظيف — اسم ملصوق فيه وسوم كان
+  // يُخزَّن حرفياً ويظهر مشوّهاً في القوائم.
+  const cleanName = (v: string): string => cleanText(stripHtmlTags(v))
   return {
     ...input,
-    name: cleanText(input.name),
+    name: cleanName(input.name),
     grade: cleanNullable(input.grade),
     school: cleanNullable(input.school),
     phone: normalizeStoredPhone(input.phone),
-    guardian_name: cleanNullable(input.guardian_name),
+    guardian_name: input.guardian_name == null ? null : cleanName(input.guardian_name),
     guardian_phone: normalizeStoredPhone(input.guardian_phone),
     level_note: cleanNullable(input.level_note),
   }

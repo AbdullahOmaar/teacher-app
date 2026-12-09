@@ -4,7 +4,7 @@ import { copyText } from '../../lib/clipboard'
 import { t } from '../../i18n'
 import { Sheet } from '../../components/ui/Sheet'
 import { useToast } from '../../components/ui/toast'
-import { AlertTriangle, Check, Copy, Link2, MessageCircle, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Check, Copy, KeyRound, Link2, MessageCircle, RefreshCw } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import type { StudentRow } from '../../types/database'
 import {
@@ -18,10 +18,12 @@ import {
   useCreatePortalLink,
   useGuardianIdForStudent,
   usePortalAccessSettings,
+  usePortalAccounts,
   useRevokePortalToken,
   useStudentPortalTokens,
   useUpdatePortalAccessSettings,
 } from './hooks'
+import { TOKEN_ROWS_PREVIEW_COUNT, displayExpiresAt } from './tokenLifecycle'
 import { TokenRow } from './TokenRow'
 import { LinkDurationField, PortalAccountBlock } from './accessUi'
 
@@ -51,6 +53,7 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
   const settingsQ = usePortalAccessSettings(teacherId)
   const updateSettings = useUpdatePortalAccessSettings(teacherId)
   const guardianIdQ = useGuardianIdForStudent(teacherId, student.id)
+  const accountsQ = usePortalAccounts(teacherId)
   const teacher = useCurrentTeacher()
   // توليد الرابط للمالك فقط (guardians وguardian_access_tokens بلا أي
   // سياسة مساعد في RLS — MR-D51): المساعد لا يرى زر التوليد أصلاً.
@@ -60,10 +63,20 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
   const [freshDays, setFreshDays] = useState(PORTAL_TOKEN_TTL_DAYS)
   const [ttlChoice, setTtlChoice] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
+  const [showAllTokens, setShowAllTokens] = useState(false)
 
   const guardian = effectiveGuardianFromStudent(student)
   const tokens = tokensQ.data ?? []
   const hasActive = tokens.some((t) => tokenStatus(t) === 'active')
+  // (D2): حساب دخول قائم لولي الأمر = كلمة سر معيّنة — وبوجودها بتتقفل
+  // روابط البوابة تلقائياً خادمياً، فأي رابط يُولَّد بيبقى ميتاً عند
+  // الوصول. الشيت يعرض الشرح المصمم بدل عرض التوليد أصلاً (نفس مطابقة
+  // الحساب في PortalAccountBlock تحت). أثناء تحميل الحسابات/الارتباط
+  // أو فشلهما يبقى عرض التوليد كما هو (لا إخفاء بناءً على حالة مجهولة).
+  const hasPasswordAccount =
+    guardianIdQ.data != null &&
+    (accountsQ.data ?? []).some((a) => a.guardian_id === guardianIdQ.data)
+  const visibleTokens = showAllTokens ? tokens : tokens.slice(0, TOKEN_ROWS_PREVIEW_COUNT)
   // مدة الرابط: اختيار الشيت الحالي، وإلا افتراضي المدرس المحفوظ (3A-385)
   const ttlDays = ttlChoice ?? settingsQ.data?.ttlDays ?? PORTAL_TOKEN_TTL_DAYS
   const waUrl = freshLink ? portalLinkWaUrl(student, freshLink, freshDays) : null
@@ -91,6 +104,15 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
         {t('portal.sheetValidityNote', { days: ttlDays })}
       </p>
 
+      {hasPasswordAccount ? (
+        <div className="rounded-xl border border-primary/30 bg-soft p-3 mb-3">
+          <div className="font-bold text-[13.5px] mb-1 flex items-center gap-1.5">
+            <KeyRound size={18} className="text-primary" /> {t('portal.sheetPasswordSetTitle')}
+          </div>
+          <p className="text-[13.5px] mt-0 mb-0">{t('portal.sheetPasswordSetBody')}</p>
+        </div>
+      ) : (
+        <>
       <LinkDurationField value={ttlDays} onChange={setTtlChoice} />
 
       {!guardian.phone && (
@@ -170,6 +192,8 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
           {createLink.error instanceof Error ? createLink.error.message : t('portal.sheetGenerateError')}
         </p>
       )}
+        </>
+      )}
 
       <h4 className="type-section mt-4 mb-2">{t('portal.sheetTokensTitle')}</h4>
       {tokensQ.isPending ? (
@@ -179,8 +203,12 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
       ) : tokens.length === 0 ? (
         <div className="text-muted text-[13.5px]">{t('portal.sheetNoTokens')}</div>
       ) : (
-        tokens.map((tok) => {
+        <>
+        {visibleTokens.map((tok) => {
           const meta = STATUS_META[tokenStatus(tok)]
+          // (D4): انتهاء مخزَّن لا يأتي بعد الإنشاء قيمة فاسدة — يُعرض
+          // سطر الإنشاء وحده بدل رسم تاريخ مستحيل.
+          const saneExpires = displayExpiresAt(tok)
           return (
             <TokenRow
               key={tok.id}
@@ -189,7 +217,9 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
               texts={{
                 statusLabel: meta.label,
                 statusCls: meta.cls,
-                createdLine: t('portal.sheetCreatedLine', { created: formatDateTimeAr(tok.created_at), expires: formatDateTimeAr(tok.expires_at) }),
+                createdLine: saneExpires
+                  ? t('portal.sheetCreatedLine', { created: formatDateTimeAr(tok.created_at), expires: formatDateTimeAr(saneExpires) })
+                  : t('portal.sheetCreatedOnlyLine', { created: formatDateTimeAr(tok.created_at) }),
                 lastUsedLine: t('portal.sheetLastUsed', { value: tok.last_used_at ? formatDateTimeAr(tok.last_used_at) : t('portal.sheetNeverOpened') }),
                 revokedLine: (date) => t('portal.sheetRevokedLine', { date }),
                 revokeConfirm: t('portal.sheetRevokeConfirm'),
@@ -202,7 +232,13 @@ export function PortalLinkSheet({ teacherId, student, onClose }: PortalLinkSheet
               }
             />
           )
-        })
+        })}
+        {!showAllTokens && tokens.length > TOKEN_ROWS_PREVIEW_COUNT && (
+          <Button variant="ghost" full onClick={() => setShowAllTokens(true)}>
+            {t('portal.sheetShowMoreTokens', { count: tokens.length - TOKEN_ROWS_PREVIEW_COUNT })}
+          </Button>
+        )}
+        </>
       )}
 
       <PortalAccountBlock
