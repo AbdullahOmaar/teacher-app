@@ -161,6 +161,25 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     // ترميهما طبقة بيانات الطلاب قبل أي كتابة، فيُعرضان بمفتاحهما
     // لا بالاحتياطي العام (درس F2-T4).
     'students_form_phone_error' => l10n.students_form_phone_error,
+    'students_form_name_required' => l10n.students_form_name_required,
+    'students_form_name_too_long' => l10n.students_form_name_too_long,
+    'students_form_conflict_error' => l10n.students_form_conflict_error,
+    'students_enroll_error' => l10n.students_enroll_error,
+    'students_enroll_group_full' =>
+      l10n.students_enroll_group_full((error.params['capacity'] as num?)?.toInt() ?? 0),
+    'students_enroll_group_archived' =>
+      l10n.students_enroll_group_archived('${error.params['name'] ?? ''}'),
+    'students_detail_unarchive_group_full' =>
+      l10n.students_detail_unarchive_group_full(
+        (error.params['capacity'] as num?)?.toInt() ?? 0,
+        '${error.params['group'] ?? ''}',
+      ),
+    'students_detail_unarchive_error' =>
+      l10n.students_detail_unarchive_error,
+    'students_detail_cancel_enroll_error' =>
+      l10n.students_detail_cancel_enroll_error,
+    'settings_usage_limit_students_reached' =>
+      l10n.settings_usage_limit_students_reached,
     'students_form_guardian_phone_error' =>
       l10n.students_form_guardian_phone_error,
     'enrol_card_create_error' => l10n.enrol_card_create_error,

@@ -70,12 +70,19 @@ class FakeStudentsRepository implements StudentsRepository {
   Future<Student> update(
     String teacherId,
     String studentId,
-    StudentInput input,
-  ) async {
+    StudentInput input, {
+    DateTime? expectedUpdatedAt,
+  }) async {
     final normalized = _normalizeAndValidatePhones(input);
     await _delay();
     final index = _db.students.indexWhere((s) => s.id == studentId);
     final old = _db.students[index];
+    if (expectedUpdatedAt != null && old.updatedAt != expectedUpdatedAt) {
+      throw const AppError(
+        kind: AppErrorKind.conflict,
+        arbKey: 'students_form_conflict_error',
+      );
+    }
     final updated = Student(
       id: old.id,
       teacherId: old.teacherId,
@@ -120,6 +127,38 @@ class FakeStudentsRepository implements StudentsRepository {
   @override
   Future<Enrollment> enroll(String teacherId, EnrollmentInput input) async {
     await _delay();
+    final isExisting = _db.enrollments.any(
+      (e) => e.studentId == input.studentId && e.groupId == input.groupId,
+    );
+    if (!isExisting) {
+      for (final g in _db.groups) {
+        if (g.id != input.groupId) continue;
+        if (g.archivedAt != null) {
+          throw AppError(
+            kind: AppErrorKind.validation,
+            arbKey: 'students_enroll_group_archived',
+            params: {'name': g.name},
+          );
+        }
+        if (g.capacity != null) {
+          final activeIds = _db.students
+              .where((s) => !s.paused)
+              .map((s) => s.id)
+              .toSet();
+          final active = _db.enrollments
+              .where((e) =>
+                  e.groupId == g.id && activeIds.contains(e.studentId),)
+              .length;
+          if (active >= g.capacity!) {
+            throw AppError(
+              kind: AppErrorKind.validation,
+              arbKey: 'students_enroll_group_full',
+              params: {'capacity': g.capacity},
+            );
+          }
+        }
+      }
+    }
     // upsert على (student_id, group_id) — كما في الويب.
     final existingIndex = _db.enrollments.indexWhere(
       (e) => e.studentId == input.studentId && e.groupId == input.groupId,
@@ -150,6 +189,85 @@ class FakeStudentsRepository implements StudentsRepository {
     );
     _db.enrollments.add(enrollment);
     return enrollment;
+  }
+
+  @override
+  Future<void> setPaused(
+    String teacherId,
+    String studentId,
+    bool paused,
+  ) async {
+    await _delay();
+    if (!paused) {
+      final groupIds = _db.enrollments
+          .where((e) => e.studentId == studentId)
+          .map((e) => e.groupId)
+          .toSet();
+      final activeIds =
+          _db.students.where((s) => !s.paused).map((s) => s.id).toSet();
+      for (final g in _db.groups) {
+        if (!groupIds.contains(g.id) || g.capacity == null) continue;
+        final active = _db.enrollments
+            .where((e) => e.groupId == g.id && activeIds.contains(e.studentId))
+            .length;
+        if (active >= g.capacity!) {
+          throw AppError(
+            kind: AppErrorKind.validation,
+            arbKey: 'students_detail_unarchive_group_full',
+            params: {'group': g.name, 'capacity': g.capacity},
+          );
+        }
+      }
+    }
+    final i = _db.students.indexWhere((s) => s.id == studentId);
+    if (i >= 0) {
+      _db.students[i] = _db.students[i].copyWith(paused: paused);
+    }
+  }
+
+  @override
+  Future<void> deleteEnrollment(String teacherId, String enrollmentId) async {
+    await _delay();
+    _db.enrollments.removeWhere((e) => e.id == enrollmentId);
+  }
+
+  @override
+  Future<StudentFootprint> footprint(
+    String teacherId,
+    String studentId,
+  ) async {
+    await _delay();
+    final hasInvoices = _db.balancesMap.containsKey(studentId);
+    return StudentFootprint(
+      invoiceCount: hasInvoices ? 1 : 0,
+      paymentCount: 0,
+      enrollmentCount:
+          _db.enrollments.where((e) => e.studentId == studentId).length,
+      attendanceCount: 0,
+      scoreCount: _db.scores.where((s) => s.studentId == studentId).length,
+    );
+  }
+
+  @override
+  Future<StudentPhoneClash?> findPhoneClash(
+    String teacherId,
+    StudentInput input, {
+    String? excludeStudentId,
+  }) async {
+    await _delay();
+    final normalized = normalizeStudentInputPhones(input);
+    if (normalized.phone == null && normalized.guardianPhone == null) {
+      return null;
+    }
+    for (final s in _db.students) {
+      if (s.id == excludeStudentId) continue;
+      if ((normalized.phone != null && s.phone == normalized.phone) ||
+          (normalized.guardianPhone != null &&
+              s.guardianPhone == normalized.guardianPhone)) {
+        return StudentPhoneClash(id: s.id, name: s.name);
+      }
+    }
+    return null;
   }
 
   @override

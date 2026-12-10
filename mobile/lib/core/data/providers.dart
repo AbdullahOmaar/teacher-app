@@ -98,7 +98,10 @@ final teacherRepositoryProvider = Provider<TeacherRepository>(
 );
 
 final studentsRepositoryProvider = Provider<StudentsRepository>(
-  (ref) => StudentsRepositoryImpl(ref.watch(supabaseServiceProvider)),
+  (ref) => StudentsRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    activityWriter: ref.watch(activityWriterProvider),
+  ),
 );
 
 final groupsRepositoryProvider = Provider<GroupsRepository>(

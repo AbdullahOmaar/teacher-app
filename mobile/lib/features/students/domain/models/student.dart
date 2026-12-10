@@ -75,6 +75,7 @@ class StudentInput {
     this.guardianName,
     this.guardianPhone,
     this.levelNote,
+    this.paused = false,
   });
 
   final String name;
@@ -84,6 +85,9 @@ class StudentInput {
   final String? guardianName;
   final String? guardianPhone;
   final String? levelNote;
+
+  /// يُحفظ كما هو عند التعديل (مرآة الويب) — لا يُقلب من النموذج.
+  final bool paused;
 
   /// للإرسال للخادم — بلا public_code (يولّده trigger).
   Map<String, dynamic> toJson(String teacherId) => {
@@ -95,6 +99,7 @@ class StudentInput {
         'guardian_name': guardianName,
         'guardian_phone': guardianPhone,
         'level_note': levelNote,
+        'paused': paused,
       };
 }
 
@@ -163,4 +168,33 @@ class StudentBalance {
   final String teacherId;
   final String studentId;
   final double balance;
+}
+
+/// بصمة الطالب — مرآة `fetchStudentFootprint` في الويب: أساس قرار
+/// «حذف نهائي أم أرشفة فقط». الحذف مسموح بلا أي فاتورة أو دفعة.
+class StudentFootprint {
+  const StudentFootprint({
+    required this.invoiceCount,
+    required this.paymentCount,
+    required this.enrollmentCount,
+    required this.attendanceCount,
+    required this.scoreCount,
+  });
+
+  final int invoiceCount;
+  final int paymentCount;
+  final int enrollmentCount;
+  final int attendanceCount;
+  final int scoreCount;
+
+  bool get canDelete => invoiceCount == 0 && paymentCount == 0;
+}
+
+/// صدام رقم هاتف مع طالب آخر — مرآة `findStudentPhoneClash`:
+/// تحذير لا منع (إخوة يشاركون رقم ولي الأمر).
+class StudentPhoneClash {
+  const StudentPhoneClash({required this.id, required this.name});
+
+  final String id;
+  final String name;
 }

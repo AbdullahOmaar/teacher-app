@@ -25,8 +25,8 @@ class FakeHomeRepository implements HomeRepository {
         .toSet()
         .length;
     final outstanding = _db.balancesMap.values
-        .where((b) => b < 0)
-        .fold(0.0, (sum, b) => sum + -b);
+        .where((b) => b > 0)
+        .fold(0.0, (sum, b) => sum + b);
     return TodaySummary(
       sessionsToday: todaySessions,
       presentCount: 0,
