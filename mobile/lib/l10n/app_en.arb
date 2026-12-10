@@ -826,7 +826,7 @@
   "groups_wl_add_error": "Something went wrong while adding",
   "groups_archived_info": "Archived group: it does not generate new sessions, does not appear as a new enrollment option, and all its historical data is preserved and viewable.",
   "groups_detail_duration": "({minutes} minutes)",
-  "groups_detail_capacity": "Capacity: {done}/{capacity} students",
+  "groups_detail_capacity": "Capacity: {done}/{capacity} active students",
   "groups_view_in_students": "View in student list",
   "groups_add_student_btn": "+ Add student",
   "groups_homework_btn": "Track group homework",
@@ -912,8 +912,8 @@
   "groups_list_empty_archived_hint": "Groups you archive from their details page will appear here",
   "groups_list_empty_active_hint": "All your groups are currently archived — view them from the “Archived” filter",
   "groups_list_duration": "({minutes} min)",
-  "groups_list_capacity_count": "{count}/{capacity} students",
-  "groups_list_enrolled_count": "{count} enrolled students",
+  "groups_list_capacity_count": "{count}/{capacity} active students",
+  "groups_list_enrolled_count": "{count} active students",
   "groups_fab_aria": "Create a new group",
   "groups_api_trial_note": "Trial session request from the booking page",
   "groups_api_booking_note": "Booking note: {note}",
@@ -1323,6 +1323,7 @@
   "notifications_page_empty_title": "No alerts right now",
   "notifications_page_empty_hint": "Everything's fine: attendance is recorded, and there are no arrears, packages running out, or low grades needing follow-up.",
   "notifications_page_summary_title": "You have {count} alerts",
+  "notifications_page_summary_quiet": "No urgent alerts",
   "notifications_page_definitions": "Quick definitions: \"Payment arrears\" here = any unpaid balance across all months · \"Arrears\" on the Invoices screen = previous months only · \"At risk of leaving\" on Home = repeated absence or arrears extending ≥ 2 months.",
   "notifications_page_owner_only_note": "The arrears and backup sections are financial and are shown to the owner only.",
   "notifications_page_overdue_actions_title": "Arrears actions",
@@ -7863,6 +7864,9 @@
         "type": "int"
       }
     }
+  },
+  "@notifications_page_summary_quiet": {
+    "description": "مصدر الويب: notifications.page.summaryQuiet — D130: العنوان يعدّ غير الصامت فقط"
   },
   "@notifications_page_definitions": {
     "description": "مصدر الويب: notifications.page.definitions"

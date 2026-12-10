@@ -84,11 +84,17 @@ class _NotificationsBody extends StatelessWidget {
     for (final item in items) {
       grouped.putIfAbsent(item.kind, () => []).add(item);
     }
+    // D130: العنوان يعدّ غير الصامت فقط (مطابق لشارة الجرس في الويب) —
+    // الصامت (backup) يظهر في قسمه ولا يرفع عدّ العنوان؛ وعند صامت
+    // فقط العنوان «مفيش تنبيهات عاجلة» لا «عندك N تنبيه».
+    final urgentCount = items.where((i) => !i.silent).length;
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 32),
       children: [
         Text(
-          l10n.notifications_page_summary_title(items.length),
+          urgentCount > 0
+              ? l10n.notifications_page_summary_title(urgentCount)
+              : l10n.notifications_page_summary_quiet,
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 12),

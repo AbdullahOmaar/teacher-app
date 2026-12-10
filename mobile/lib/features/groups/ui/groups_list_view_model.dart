@@ -4,14 +4,14 @@ import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/groups/domain/models/group.dart';
 
-/// بيانات قائمة المجموعات — مجموعات + عدّاد مسجلين لكل مجموعة.
+/// بيانات قائمة المجموعات — مجموعات + عدّاد طلاب نشطين لكل مجموعة (D7).
 class GroupsData {
-  const GroupsData({required this.groups, required this.enrolledCounts});
+  const GroupsData({required this.groups, required this.activeCounts});
 
   final List<Group> groups;
-  final Map<String, int> enrolledCounts;
+  final Map<String, int> activeCounts;
 
-  int enrolledOf(String groupId) => enrolledCounts[groupId] ?? 0;
+  int activeOf(String groupId) => activeCounts[groupId] ?? 0;
 }
 
 /// فيوموديل قائمة المجموعات — الأرشفة أرشفة لا حذف (عقد §3).
@@ -26,14 +26,11 @@ class GroupsListViewModel extends Notifier<UiState<GroupsData>> {
     state = const UiState.loading();
     try {
       final teacherId = await ref.read(currentTeacherIdProvider.future);
-      final groups = await ref.read(groupsRepositoryProvider).list(teacherId);
-      final enrollments =
-          await ref.read(studentsRepositoryProvider).listEnrollments(teacherId);
-      final counts = <String, int>{};
-      for (final e in enrollments) {
-        counts[e.groupId] = (counts[e.groupId] ?? 0) + 1;
-      }
-      state = UiState.data(GroupsData(groups: groups, enrolledCounts: counts));
+      final repo = ref.read(groupsRepositoryProvider);
+      final groups = await repo.list(teacherId);
+      // D7: العدّاد نشط فقط — الموقوف لا يشغل كرسيًا (مرآة الويب).
+      final counts = await repo.activeEnrollmentCounts(teacherId);
+      state = UiState.data(GroupsData(groups: groups, activeCounts: counts));
     } on AppError catch (e) {
       state = UiState.error(e);
     } catch (_) {
