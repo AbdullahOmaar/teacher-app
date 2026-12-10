@@ -13,7 +13,10 @@ class AppChip extends StatelessWidget {
 
   final String label;
   final bool selected;
-  final ValueChanged<bool> onSelected;
+
+  /// null = رقاقة معطّلة (حالة ChoiceChip الأصلية — قفل تعليم
+  /// الواجب للحصة القادمة/الملغاة مرآة `disabled` في الويب).
+  final ValueChanged<bool>? onSelected;
 
   @override
   Widget build(BuildContext context) {

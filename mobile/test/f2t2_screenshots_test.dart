@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_theme.dart';
@@ -31,6 +32,9 @@ List<Override> _fakeOverrides() => [
       activityRepositoryProvider.overrideWithValue(FakeActivityRepository()),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
+      // نفس مرساة FakeDatabase.nowFn المثبّتة في setUpAll — تقسيم
+      // حصص الواجبات ماضيًا/قادمة يقرأ nowProvider فلا يتعفّن مع الأيام.
+      nowProvider.overrideWithValue(() => DateTime(2026, 11, 28, 18, 30)),
     ];
 
 Widget _harness(Widget child, {required bool dark}) {
