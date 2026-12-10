@@ -51,6 +51,26 @@ class Session {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  Session copyWith({
+    DateTime? sessionDate,
+    String? startTime,
+    SessionStatus? status,
+  }) =>
+      Session(
+        id: id,
+        teacherId: teacherId,
+        groupId: groupId,
+        sessionDate: sessionDate ?? this.sessionDate,
+        startTime: startTime ?? this.startTime,
+        durationMinutes: durationMinutes,
+        kind: kind,
+        status: status ?? this.status,
+        originSessionId: originSessionId,
+        note: note,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'teacher_id': teacherId,
@@ -109,14 +129,20 @@ class ExtraSessionInput {
   final int durationMinutes;
   final String? note;
 
-  Map<String, dynamic> toJson(String teacherId) => {
+  /// [status] يحسمه الريبو: حصة تُنشأ في يوم إجازة تُنشأ `cancelled`
+  /// اتساقًا مع دالة التوليد في المخطط (مرآة `createExtraSession`).
+  Map<String, dynamic> toJson(
+    String teacherId, {
+    SessionStatus status = SessionStatus.scheduled,
+  }) =>
+      {
         'teacher_id': teacherId,
         'group_id': groupId,
         'session_date': sessionDate.toIso8601String().substring(0, 10),
         'start_time': startTime,
         'duration_minutes': durationMinutes,
         'kind': 'extra',
-        'status': 'scheduled',
+        'status': status.name,
         'note': note,
       };
 }
