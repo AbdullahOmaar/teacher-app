@@ -923,12 +923,12 @@
   "home_quick_attendance": "Attendance",
   "home_quick_schedule": "Schedule",
   "home_quick_invoices": "Invoices",
-  "home_start_here_title": "Start here — 3 steps and you're up and running",
+  "home_start_here_title": "Start here — steps and you are working",
   "home_start_here_hide": "Hide the getting started card permanently",
   "home_start_here_step1": "Create your first group and set its schedule and payment system",
   "home_start_here_step2": "Add your students and enrol them in the group",
   "home_start_here_step3": "Record your first session attendance",
-  "home_start_here_note": "This card disappears on its own once you complete the three steps.",
+  "home_start_here_note": "This card disappears on its own as soon as you finish all the steps.",
   "home_hero_next_session": "Next session",
   "home_hero_today": "Today",
   "home_hero_tomorrow": "Tomorrow",
@@ -977,6 +977,12 @@
   "home_api_after": "In {duration}",
   "home_api_started_ago": "Started {duration} ago",
   "home_api_finished": "Finished",
+  "home_welcome_teacher_fallback": "Our teacher",
+  "home_welcome_subtitle": "Duffy is ready to help you today — your day organized from the first session to the last receipt.",
+  "home_welcome_hide": "Hide Duffy’s greeting today",
+  "home_start_here_step4": "Enable your optional channels (WhatsApp from your number, or the assistant key)",
+  "home_kpi_arrears_split": "Due this month: {dueCount} ({dueAmount}) · Overdue: {overdueCount} ({overdueAmount})",
+  "home_today_progress_error": "Could not load — retry",
   "homework_toggle_title_done": "Tap to mark as “Not submitted”",
   "homework_toggle_title_not_done": "Tap to mark as “Homework submitted”",
   "homework_submitted": "Submitted",
@@ -6178,7 +6184,7 @@
     "description": "مصدر الويب: home.kpi.points",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "String"
       }
     }
   },
@@ -6338,6 +6344,38 @@
   },
   "@home_api_finished": {
     "description": "مصدر الويب: home.apiFinished"
+  },
+  "@home_welcome_teacher_fallback": {
+    "description": "مصدر الويب: home.welcome.teacherFallback"
+  },
+  "@home_welcome_subtitle": {
+    "description": "مصدر الويب: home.welcome.subtitle"
+  },
+  "@home_welcome_hide": {
+    "description": "مصدر الويب: home.welcome.hide"
+  },
+  "@home_start_here_step4": {
+    "description": "مصدر الويب: home.startHere.step4"
+  },
+  "@home_kpi_arrears_split": {
+    "description": "مصدر الويب: home.kpi.arrearsSplit",
+    "placeholders": {
+      "dueCount": {
+        "type": "String"
+      },
+      "dueAmount": {
+        "type": "String"
+      },
+      "overdueCount": {
+        "type": "String"
+      },
+      "overdueAmount": {
+        "type": "String"
+      }
+    }
+  },
+  "@home_today_progress_error": {
+    "description": "مصدر الويب: home.today.progressError"
   },
   "@homework_toggle_title_done": {
     "description": "مصدر الويب: homework.toggleTitleDone"

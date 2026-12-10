@@ -923,12 +923,12 @@
   "home_quick_attendance": "الحضور",
   "home_quick_schedule": "الجدول",
   "home_quick_invoices": "الفواتير",
-  "home_start_here_title": "ابدأ هنا — 3 خطوات وتشتغل",
+  "home_start_here_title": "ابدأ هنا — خطوات وتشتغل",
   "home_start_here_hide": "إخفاء بطاقة البدء نهائياً",
   "home_start_here_step1": "أنشئ أول مجموعة وحدّد جدولها ونظام دفعها",
   "home_start_here_step2": "أضف طلابك وسجّلهم في المجموعة",
   "home_start_here_step3": "سجّل أول حضور لحصة",
-  "home_start_here_note": "البطاقة دي بتختفي لوحدها أول ما تخلّص الخطوات التلاتة.",
+  "home_start_here_note": "البطاقة دي بتختفي لوحدها أول ما تخلّص كل الخطوات.",
   "home_hero_next_session": "الحصة القادمة",
   "home_hero_today": "اليوم",
   "home_hero_tomorrow": "غداً",
@@ -977,6 +977,12 @@
   "home_api_after": "بعد {duration}",
   "home_api_started_ago": "بدأت من {duration}",
   "home_api_finished": "خلصت",
+  "home_welcome_teacher_fallback": "أستاذنا",
+  "home_welcome_subtitle": "دُفّي جاهز يساعدك النهاردة — يومك منظم من أول حصة لآخر إيصال.",
+  "home_welcome_hide": "إخفاء ترحيب دُفّي النهاردة",
+  "home_start_here_step4": "فعّل قنواتك الاختيارية (واتساب من رقمك أو مفتاح المساعد)",
+  "home_kpi_arrears_split": "مستحق هذا الشهر: {dueCount} ({dueAmount}) · متأخر: {overdueCount} ({overdueAmount})",
+  "home_today_progress_error": "تعذّر التحميل — إعادة المحاولة",
   "homework_toggle_title_done": "اضغط لتعليمه «لم يسلّم»",
   "homework_toggle_title_not_done": "اضغط لتعليمه «سلّم الواجب»",
   "homework_submitted": "سلّم",
@@ -6178,7 +6184,7 @@
     "description": "مصدر الويب: home.kpi.points",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "String"
       }
     }
   },
@@ -6338,6 +6344,38 @@
   },
   "@home_api_finished": {
     "description": "مصدر الويب: home.apiFinished"
+  },
+  "@home_welcome_teacher_fallback": {
+    "description": "مصدر الويب: home.welcome.teacherFallback"
+  },
+  "@home_welcome_subtitle": {
+    "description": "مصدر الويب: home.welcome.subtitle"
+  },
+  "@home_welcome_hide": {
+    "description": "مصدر الويب: home.welcome.hide"
+  },
+  "@home_start_here_step4": {
+    "description": "مصدر الويب: home.startHere.step4"
+  },
+  "@home_kpi_arrears_split": {
+    "description": "مصدر الويب: home.kpi.arrearsSplit",
+    "placeholders": {
+      "dueCount": {
+        "type": "String"
+      },
+      "dueAmount": {
+        "type": "String"
+      },
+      "overdueCount": {
+        "type": "String"
+      },
+      "overdueAmount": {
+        "type": "String"
+      }
+    }
+  },
+  "@home_today_progress_error": {
+    "description": "مصدر الويب: home.today.progressError"
   },
   "@homework_toggle_title_done": {
     "description": "مصدر الويب: homework.toggleTitleDone"

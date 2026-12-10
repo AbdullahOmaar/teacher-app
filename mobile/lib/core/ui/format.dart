@@ -69,6 +69,22 @@ String formatAmount(double value) {
   return value.toString();
 }
 
+/// مبلغ بعملة — `formatMoney` في الويب حرفيًا: تجميع آلاف
+/// (toLocaleString en-US) ثم مفتاح `format_money_amount`.
+String formatMoney(AppLocalizations l10n, double value) {
+  final negative = value < 0;
+  final abs = value.abs();
+  final whole = abs.truncate();
+  final grouped = whole
+      .toString()
+      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  final fraction = abs - whole;
+  final amount = fraction == 0
+      ? grouped
+      : '$grouped.${(fraction * 100).round().toString().padLeft(2, '0').replaceAll(RegExp(r'0+$'), '')}';
+  return l10n.format_money_amount('${negative ? '-' : ''}$amount');
+}
+
 /// اسم اليوم بترقيم الويب (0 = الأحد … 6 = السبت) من مفاتيح القاموس.
 String weekdayName(AppLocalizations l10n, int jsDay) {
   return switch (jsDay) {

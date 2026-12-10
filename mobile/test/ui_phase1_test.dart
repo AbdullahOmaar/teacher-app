@@ -6,6 +6,7 @@ import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_theme.dart';
+import 'package:mister/features/atrisk/data/fake_at_risk_repository.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/home/data/fake_home_repository.dart';
@@ -14,7 +15,11 @@ import 'package:mister/features/schedule/data/fake_schedule_repository.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/features/students/ui/students_list_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/main.dart';
+
+import 'assistant_test_fakes.dart';
 
 /// اختبارات دخان واجهة فيز 1 (الخط ب) — كلها على الـFake Repos
 /// بنفس واجهات العقد، وبلا أي خادم.
@@ -23,6 +28,10 @@ List<Override> fakeOverrides() => [
       groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
       scheduleRepositoryProvider.overrideWithValue(FakeScheduleRepository()),
       homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
+      atRiskRepositoryProvider.overrideWithValue(FakeAtRiskRepository()),
+      teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
+      authGatewayProvider.overrideWithValue(FakeAuthGateway()),
+      settingsRepositoryProvider.overrideWithValue(FakeSettingsRepository()),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
     ];
@@ -47,6 +56,9 @@ Widget harness(Widget child) {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
   testWidgets('المعرض يعرض أقسامه الأحد عشر', (tester) async {
     await tester.pumpWidget(harness(const GalleryView()));
     await tester.pump(const Duration(milliseconds: 300));
@@ -65,16 +77,22 @@ void main() {
 
   testWidgets('الرئيسية تعرض بطاقة «ابدأ هنا» وحصص اليوم من الـFake',
       (tester) async {
+    // الرئيسية صارت أطول (ترحيب + إجراءات + ابدأ هنا) — نافذة
+    // طويلة حتى تُبنى البطاقة في القائمة الكسولة.
+    tester.view.physicalSize = const Size(375, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(harness(const HomeView()));
     // سلسلة الـFake: today + groups + students (250ms لكل نداء).
-    await tester.pump(const Duration(milliseconds: 1200));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
     await tester.pump();
-    expect(find.text('ابدأ هنا — 3 خطوات وتشتغل'), findsOneWidget);
+    expect(find.text('ابدأ هنا — خطوات وتشتغل'), findsOneWidget);
     expect(find.text('حصص اليوم'), findsWidgets);
   });
 
-  testWidgets('قائمة الطلاب تعرض البيانات والبحث يصفّي محليًا',
-      (tester) async {
+  testWidgets('قائمة الطلاب تعرض البيانات والبحث يصفّي محليًا', (tester) async {
     await tester.pumpWidget(harness(const StudentsListView()));
     // سلسلة الـFake: list + enrollments + balances + groups.
     await tester.pump(const Duration(milliseconds: 1500));
