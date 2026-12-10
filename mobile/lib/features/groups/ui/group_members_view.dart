@@ -76,14 +76,19 @@ class GroupMembersView extends ConsumerWidget {
                 [
                   billingTypeLabel(l10n, group.billingType),
                   formatAmount(group.price),
+                  // D7: السعة تعدّ الكراسي المشغولة فعلًا — الموقوف لا
+                  // يشغل كرسيًا؛ عنوان القائمة أسفل يبقى بعدد كل
+                  // التسجيلات كما في الويب.
                   if (group.capacity != null)
                     // ترتيب وسائط gen-l10n أبجدي: (capacity, done).
                     l10n.groups_detail_capacity(
                       '${group.capacity}',
-                      '${data.members.length}',
+                      '${data.members.where((m) => !m.studentPaused).length}',
                     )
                   else
-                    l10n.groups_list_enrolled_count(data.members.length),
+                    l10n.groups_list_enrolled_count(
+                      data.members.where((m) => !m.studentPaused).length,
+                    ),
                 ].join(' · '),
                 style: theme.textTheme.bodySmall,
               ),

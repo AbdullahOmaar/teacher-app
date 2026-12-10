@@ -221,3 +221,18 @@ class WaitlistInput {
         'note': note,
       };
 }
+
+/// عدّاد الطلاب النشطين لكل مجموعة (نقي — D7/MR-D32، مرآة
+/// `countActiveByGroup` في الويب): التسجيلات المرتبطة بطالب موقوف
+/// (مؤرشف) لا تُحسب — الكرسي يتحرّر بالأرشفة. مجموعة بلا طلاب
+/// نشطين لا تظهر في الخريطة (القارئ يستخدم `counts[id] ?? 0`).
+Map<String, int> countActiveByGroup(
+  Iterable<({String groupId, bool studentPaused})> rows,
+) {
+  final map = <String, int>{};
+  for (final r in rows) {
+    if (r.studentPaused) continue;
+    map[r.groupId] = (map[r.groupId] ?? 0) + 1;
+  }
+  return map;
+}

@@ -826,7 +826,7 @@
   "groups_wl_add_error": "حصلت مشكلة أثناء الإضافة",
   "groups_archived_info": "مجموعة مؤرشفة: لا تولّد حصصاً جديدة ولا تظهر كخيار تسجيل جديد، وكل بياناتها التاريخية محفوظة وقابلة للعرض.",
   "groups_detail_duration": "({minutes} دقيقة)",
-  "groups_detail_capacity": "السعة: {done}/{capacity} طالب",
+  "groups_detail_capacity": "السعة: {done}/{capacity} طالب نشط",
   "groups_view_in_students": "عرض في قائمة الطلاب",
   "groups_add_student_btn": "+ إضافة طالب",
   "groups_homework_btn": "متابعة واجبات المجموعة",
@@ -912,8 +912,8 @@
   "groups_list_empty_archived_hint": "المجموعات التي تؤرشفها من صفحة تفاصيلها ستظهر هنا",
   "groups_list_empty_active_hint": "كل مجموعاتك مؤرشفة حالياً — اعرضها من فلتر «المؤرشفة»",
   "groups_list_duration": "({minutes} د)",
-  "groups_list_capacity_count": "{count}/{capacity} طالب",
-  "groups_list_enrolled_count": "{count} طالب مسجل",
+  "groups_list_capacity_count": "{count}/{capacity} طالب نشط",
+  "groups_list_enrolled_count": "{count} طالب نشط",
   "groups_fab_aria": "إنشاء مجموعة جديدة",
   "groups_api_trial_note": "طلب حصة تجريبية من صفحة الحجز",
   "groups_api_booking_note": "ملاحظة الحجز: {note}",
@@ -1323,6 +1323,7 @@
   "notifications_page_empty_title": "مفيش أي تنبيهات حالياً",
   "notifications_page_empty_hint": "كل حاجة تمام: الحضور متسجل، ومفيش متأخرات ولا باقات بتنفد ولا درجات منخفضة تحتاج متابعة.",
   "notifications_page_summary_title": "عندك {count} تنبيه",
+  "notifications_page_summary_quiet": "مفيش تنبيهات عاجلة",
   "notifications_page_definitions": "تعريفات سريعة: «متأخرات الدفع» هنا = أي رصيد غير مسدد بكل الشهور · «متأخرات» شاشة الفواتير = شهور سابقة فقط · «المعرّضون للفقد» في الرئيسية = غياب متكرر أو متأخرات ممتدة ≥ شهرين.",
   "notifications_page_owner_only_note": "أقسام المتأخرات والنسخ الاحتياطي مالية وتظهر للمالك فقط.",
   "notifications_page_overdue_actions_title": "إجراءات المتأخرات",
@@ -7863,6 +7864,9 @@
         "type": "int"
       }
     }
+  },
+  "@notifications_page_summary_quiet": {
+    "description": "مصدر الويب: notifications.page.summaryQuiet — D130: العنوان يعدّ غير الصامت فقط"
   },
   "@notifications_page_definitions": {
     "description": "مصدر الويب: notifications.page.definitions"
