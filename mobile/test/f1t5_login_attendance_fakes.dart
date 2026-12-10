@@ -50,9 +50,6 @@ class FakeAuthRepository implements AuthRepository {
   Stream<bool> get authStateChanges => _authChanges.stream;
 
   @override
-  Future<void> claimPendingInvites() async {}
-
-  @override
   Future<void> signInWithPhoneOtp(String phoneE164) async =>
       throw AppError.unknown();
 
