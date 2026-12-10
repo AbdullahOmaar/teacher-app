@@ -165,6 +165,7 @@ class FakePortalRepository implements PortalRepository {
       studentName: 'طالب تجريبي',
       studentCode: 'T-001',
       studentGrade: 'الصف الثالث',
+      activeGroupCount: 1,
       brand: PortalBrand(
         name: 'منصة تجريبية',
         logoUrl: null,
