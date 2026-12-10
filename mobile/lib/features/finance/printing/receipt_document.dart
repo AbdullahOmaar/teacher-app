@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:mister/core/ui/format.dart';
 import 'package:mister/features/finance/domain/models/invoice.dart';
 import 'package:mister/features/finance/domain/models/payment.dart';
+import 'package:mister/features/finance/domain/receipt_state.dart';
 import 'package:mister/features/finance/printing/print_document_frame.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -34,6 +35,9 @@ class ReceiptDocument extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final receiptNo = payment.receiptNo;
+    // D145: إيصال فاتورة ملغاة أو دفعة معكوسة ما يعرضش مبلغ محصّل —
+    // الفاتورة الملغاة بتتصفّر والدفعة بتتعكس (مرآة الويب).
+    final receiptVoided = isReceiptVoided(invoice, payment);
     return PrintDocumentFrame(
       brandTitle: brandTitle,
       logoUrl: logoUrl,
@@ -54,6 +58,24 @@ class ReceiptDocument extends StatelessWidget {
             PrintFieldRow(
               label: l10n.invoices_sheet_receipt_no_label,
               value: receiptNo,
+            ),
+          if (receiptVoided)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                border: Border.all(color: PrintPaperColors.badBorder),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                l10n.invoices_sheet_receipt_voided,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: PrintPaperColors.badText,
+                ),
+              ),
             ),
           PrintFieldRow(
             label: l10n.invoices_sheet_receipt_student,
@@ -92,7 +114,7 @@ class ReceiptDocument extends StatelessWidget {
           const Divider(color: PrintPaperColors.line, height: 20),
           PrintAmountRow(
             label: l10n.invoices_sheet_receipt_this_payment,
-            amount: formatAmount(payment.amount),
+            amount: formatAmount(receiptVoided ? 0 : payment.amount),
             bold: true,
           ),
           PrintAmountRow(
