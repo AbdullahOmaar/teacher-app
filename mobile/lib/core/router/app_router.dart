@@ -37,6 +37,7 @@ import 'package:mister/features/profile/ui/profile_content_view.dart';
 import 'package:mister/features/profile/ui/profile_manage_view.dart';
 import 'package:mister/features/profile/ui/profile_posts_view.dart';
 import 'package:mister/features/profile/ui/profile_ratings_view.dart';
+import 'package:mister/features/quran/ui/quran_view.dart';
 import 'package:mister/features/schedule/ui/schedule_view.dart';
 import 'package:mister/features/support/ui/announcements_view.dart';
 import 'package:mister/features/support/ui/support_view.dart';
@@ -179,6 +180,13 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
           ),
         ),
       ],
+    ),
+    // الحفظ والقرآن (مزامنة الويب 2026-12-10): سطح نايم بصفحة
+    // تشويق «قريبًا» مصممة كما الويب — خارج القشرة، والدخول إليه
+    // من قسم «التدريس» في الرئيسية (لا تبويب خامس).
+    GoRoute(
+      path: '/quran',
+      builder: (context, state) => const QuranView(),
     ),
     GoRoute(
       path: '/at-risk',
