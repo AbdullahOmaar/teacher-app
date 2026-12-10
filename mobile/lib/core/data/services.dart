@@ -73,6 +73,36 @@ abstract class SupabaseService {
     required int to,
   });
 
+  /// قراءة مرشّحة مركّبة خادميًا — للاستعلامات التي لا تكفيها
+  /// الأشكال الضيقة أعلاه (سجل النشاط: مساواة + نطاق created_at +
+  /// بحث ilike + ترتيب تنازلي + حد؛ وحضور التحليلات: ربط
+  /// `sessions!inner` بفلاتر على العمود المضمّن + تصفح 1000).
+  /// كل الفلاتر تُطبَّق خادميًا قبل الترتيب والحد/النطاق — لا
+  /// ترشيح عميل بعد الحد (تكافؤ الويب حرفيًا).
+  /// - [filters] مساواة (eq)؛ [gteFilters]/[lteFilters]/[ltFilters]
+  ///   مقارنات على أعمدة (يجوز عمود مضمّن مثل `sessions.session_date`).
+  /// - [notNullColumns] شرط «ليس خاليًا» (IS NOT NULL).
+  /// - [orIlikeColumns] + [orIlikeTerm]: بحث `ilike.%term%` بأو
+  ///   بين الأعمدة — المتصل ينظّف المصطلح من محارف PostgREST
+  ///   قبل تمريره (كما يفعل الويب).
+  /// - [orderBy] ترتيب متعدد بترتيب القائمة؛ [limit] حد أقصى؛
+  ///   [rangeFrom]/[rangeTo] نطاق صفوف شامل (تصفح fetchPaged).
+  Future<List<Map<String, dynamic>>> selectFiltered(
+    String table, {
+    required String columns,
+    Map<String, Object> filters = const {},
+    Map<String, Object> gteFilters = const {},
+    Map<String, Object> lteFilters = const {},
+    Map<String, Object> ltFilters = const {},
+    List<String> notNullColumns = const [],
+    List<String> orIlikeColumns = const [],
+    String? orIlikeTerm,
+    List<({String column, bool ascending})> orderBy = const [],
+    int? limit,
+    int? rangeFrom,
+    int? rangeTo,
+  });
+
   /// عدّ دقيق بلا صفوف (HEAD + count=exact — مرآة `count: 'exact',
   /// head: true` في الويب) — لعدّاد غير المقروء بلا جلب الصفوف.
   Future<int> countExact(

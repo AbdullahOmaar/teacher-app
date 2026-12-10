@@ -9,7 +9,8 @@ import 'package:mister/features/atrisk/domain/models/at_risk.dart';
 ///   «ولي أمر {الاسم الأول}»؛ والهاتف = جهة الاتصال، ثم
 ///   `guardian_phone`، ثم هاتف الطالب.
 /// - `waLink` (‏`lib/format.ts`): أرقام فقط؛ `00` البادئة تُحذف؛
-///   صفر بادئ يُستبدل بـ`20` (مصر)؛ بلا أرقام ← null.
+///   صفر بادئ يُستبدل بـ`20` (مصر)؛ والجزء الوطني وحده (10 أرقام
+///   تبدأ بـ1 — MR-D82 في الويب) يُسبق بـ`20`؛ بلا أرقام ← null.
 /// - الرسالة: تحية (ولي الأمر + اسم السنتر) + سطر لكل سبب فعلي +
 ///   خاتمة، مفصولة بـ`\n` ومُرمَّزة في `?text=`؛ والرسالة نفسها
 ///   تُبنى من مفاتيح ARB ‏(atrisk_api_wa_*) — نصوص الويب حرفيًا.
@@ -41,7 +42,13 @@ String? buildWaLink(String? phone) {
   var digits = phone.replaceAll(RegExp(r'\D'), '');
   if (digits.isEmpty) return null;
   if (digits.startsWith('00')) digits = digits.substring(2);
-  if (digits.startsWith('0')) digits = '20${digits.substring(1)}';
+  if (digits.startsWith('0')) {
+    digits = '20${digits.substring(1)}';
+  } else if (digits.length == 10 && digits.startsWith('1')) {
+    // صفوف قديمة مخزّنة بالجزء الوطني وحده (MR-D82 في الويب):
+    // بلا كود دولة ينكسر الرابط — دفاع في العمق للبيانات القديمة.
+    digits = '20$digits';
+  }
   return 'https://wa.me/$digits';
 }
 
