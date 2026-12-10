@@ -19,6 +19,9 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'auth_too_many_attempts' => l10n.auth_too_many_attempts,
     // F1-T7 — حصة الرابط غير موجودة (شاشة الحضور تتفرع على
     // المفتاح نفسه لعرض حالتها المصممة).
+    // مطابقة تفاصيل التقييم 2026-12-10 — تحقق بنك الأسئلة.
+    'grades_builder_text_required' => l10n.grades_builder_text_required,
+    'grades_builder_points_invalid' => l10n.grades_builder_points_invalid,
     'attendance_param_session_missing' =>
       l10n.attendance_param_session_missing,
     'attendance_sync_failed_error' => l10n.attendance_sync_failed_error,
