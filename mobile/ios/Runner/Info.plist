@@ -16,6 +16,20 @@
 		<string>6.0</string>
 		<key>CFBundleName</key>
 		<string>mister</string>
+		<!-- روابط عميقة بمخطط التطبيق (مزامنة 2026-12-10)؛
+		     Universal Links تنتظر تأكيد دومين الإنتاج وملف
+		     apple-app-site-association — فجوة مسماة في الـPR. -->
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleURLName</key>
+				<string>co.automation3a.mister</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>mister</string>
+				</array>
+			</dict>
+		</array>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
