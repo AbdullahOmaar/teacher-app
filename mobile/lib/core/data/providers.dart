@@ -53,11 +53,14 @@ import 'package:mister/features/schedule/data/schedule_repository_impl.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:mister/features/students/data/students_repository_impl.dart';
 import 'package:mister/features/activity/data/activity_repository.dart';
+import 'package:mister/features/activity/data/activity_repository_impl.dart';
 import 'package:mister/features/activity/data/activity_writer.dart';
 import 'package:mister/features/analytics/data/analytics_repository.dart';
+import 'package:mister/features/analytics/data/analytics_repository_impl.dart';
 import 'package:mister/features/assistant/data/assistant_service.dart';
 import 'package:mister/features/assistant/data/assistant_service_impl.dart';
 import 'package:mister/features/atrisk/data/at_risk_repository.dart';
+import 'package:mister/features/atrisk/data/at_risk_repository_impl.dart';
 import 'package:mister/features/enrol/data/enrol_repository.dart';
 import 'package:mister/features/enrol/data/enrol_repository_impl.dart';
 import 'package:mister/features/enrol/data/enrol_share_service.dart';
@@ -66,6 +69,7 @@ import 'package:mister/features/feedback/data/teacher_feedback_repository_impl.d
 import 'package:mister/features/grades/data/grades_repository.dart';
 import 'package:mister/features/homework/data/homework_repository.dart';
 import 'package:mister/features/notifications/data/notifications_repository.dart';
+import 'package:mister/features/notifications/data/notifications_repository_impl.dart';
 import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/plan/data/plan_repository_impl.dart';
 import 'package:mister/features/new_features/data/new_features_service.dart';
@@ -282,23 +286,43 @@ final gradesRepositoryProvider = Provider<GradesRepository>(
   (ref) => throw UnimplementedError('GradesRepository تُحقن في main'),
 );
 
+/// التنفيذات الحقيقية للمعرّضين وسجل النشاط (مرآة atrisk/activity
+/// في الويب — حمولة home_payload وقراءة activity_log المرشّحة).
+/// الترجمة تُحلّ من لغة الواجهة الحالية (بديل اسم المجموعة واسم
+/// الفاعل) فيعيد الريبو بناؤه عند تبديل اللغة — نمط النسخ
+/// الاحتياطي. وفي وضع USE_FAKE_DATA تستبدلهما main بالوهميين.
 final atRiskRepositoryProvider = Provider<AtRiskRepository>(
-  (ref) => throw UnimplementedError('AtRiskRepository تُحقن في main'),
+  (ref) => AtRiskRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    lookupAppLocalizations(ref.watch(localeProvider)),
+  ),
 );
 
 final activityRepositoryProvider = Provider<ActivityRepository>(
-  (ref) => throw UnimplementedError('ActivityRepository تُحقن في main'),
+  (ref) => ActivityRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    lookupAppLocalizations(ref.watch(localeProvider)),
+  ),
 );
 
-/// F2-T3 — المؤشرات والمساعد (عقود v2.0 §8-3): التنفيذات الحقيقية عند
-/// طبقة البيانات لاحقًا؛ تُحقن هنا (override) كما في appDatabaseProvider —
-/// وفي وضع USE_FAKE_DATA تستبدلها main بالتنفيذات الوهمية.
+/// F2-T3 — المؤشرات والمساعد (عقود v2.0 §8-3): التنفيذات الحقيقية
+/// للتحليلات والتنبيهات (مرآة analytics/notifications في الويب —
+/// تجميع عميل وحمولة alerts_payload). نصوص التنبيهات تُبنى في
+/// الريبو كما في الويب، فالترجمة من لغة الواجهة الحالية ويعيد
+/// بناؤه عند تبديلها. وفي وضع USE_FAKE_DATA تستبدلهما main
+/// بالتنفيذات الوهمية.
 final analyticsRepositoryProvider = Provider<AnalyticsRepository>(
-  (ref) => throw UnimplementedError('AnalyticsRepository تُحقن في main'),
+  (ref) => AnalyticsRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    lookupAppLocalizations(ref.watch(localeProvider)),
+  ),
 );
 
 final notificationsRepositoryProvider = Provider<NotificationsRepository>(
-  (ref) => throw UnimplementedError('NotificationsRepository تُحقن في main'),
+  (ref) => NotificationsRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    lookupAppLocalizations(ref.watch(localeProvider)),
+  ),
 );
 
 /// F3-T1 — المساعد الشغال (خط أ): التنفيذ الحقيقي فوق خدمة Supabase

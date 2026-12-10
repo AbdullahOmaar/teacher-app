@@ -142,6 +142,84 @@ class FakeSupabaseService implements SupabaseService {
     return rows.take(limit).toList();
   }
 
+  /// قراءة مرشّحة مركّبة بمعناها الخادمي في الذاكرة: مساواة +
+  /// مقارنات نصية (gte/lte/lt) + ليس خاليًا + بحث ilike بأو +
+  /// ترتيب متعدد + حد/نطاق — الفلاتر قبل الحد كما في PostgREST.
+  /// العمود المضمّن (`sessions.session_date`) يُقرأ من الخريطة
+  /// المتداخلة في الصف الوهمي.
+  @override
+  Future<List<Map<String, dynamic>>> selectFiltered(
+    String table, {
+    required String columns,
+    Map<String, Object> filters = const {},
+    Map<String, Object> gteFilters = const {},
+    Map<String, Object> lteFilters = const {},
+    Map<String, Object> ltFilters = const {},
+    List<String> notNullColumns = const [],
+    List<String> orIlikeColumns = const [],
+    String? orIlikeTerm,
+    List<({String column, bool ascending})> orderBy = const [],
+    int? limit,
+    int? rangeFrom,
+    int? rangeTo,
+  }) async {
+    _maybeThrow();
+    Object? valueOf(Map<String, dynamic> row, String column) {
+      final dot = column.indexOf('.');
+      if (dot < 0) return row[column];
+      final nested = row[column.substring(0, dot)];
+      if (nested is Map) return nested[column.substring(dot + 1)];
+      return null;
+    }
+
+    bool cmp(
+      Map<String, dynamic> row,
+      Map<String, Object> bounds,
+      bool Function(int) ok,
+    ) =>
+        bounds.entries.every((entry) {
+          final value = valueOf(row, entry.key)?.toString();
+          if (value == null) return false;
+          return ok(value.compareTo(entry.value.toString()));
+        });
+
+    var rows = _filtered(table, filters)
+        .where((row) => cmp(row, gteFilters, (c) => c >= 0))
+        .where((row) => cmp(row, lteFilters, (c) => c <= 0))
+        .where((row) => cmp(row, ltFilters, (c) => c < 0))
+        .where(
+          (row) => notNullColumns.every((c) => valueOf(row, c) != null),
+        )
+        .where((row) {
+          if (orIlikeTerm == null || orIlikeColumns.isEmpty) return true;
+          final term = orIlikeTerm.toLowerCase();
+          return orIlikeColumns.any(
+            (c) =>
+                valueOf(row, c)?.toString().toLowerCase().contains(term) ??
+                false,
+          );
+        })
+        .toList();
+    if (orderBy.isNotEmpty) {
+      rows.sort((a, b) {
+        for (final order in orderBy) {
+          final av = valueOf(a, order.column)?.toString() ?? '';
+          final bv = valueOf(b, order.column)?.toString() ?? '';
+          final c = order.ascending ? av.compareTo(bv) : bv.compareTo(av);
+          if (c != 0) return c;
+        }
+        return 0;
+      });
+    }
+    if (rangeFrom != null && rangeTo != null) {
+      if (rangeFrom >= rows.length) return const [];
+      final end = rangeTo >= rows.length ? rows.length - 1 : rangeTo;
+      rows = rows.sublist(rangeFrom, end + 1);
+    }
+    if (limit != null) rows = rows.take(limit).toList();
+    return rows;
+  }
+
   /// الحذوفات بنطاق المسجَّلة (table, filters, inColumn, inValues,
   /// rangeColumn, rangeFrom) — لفحص تنظيف التنبيهات في الاستيراد.
   final List<

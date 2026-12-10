@@ -222,5 +222,9 @@ PctTone pctTone(int? pct, Assessment assessment) {
   return PctTone.warn;
 }
 
-/// تنسيق رقم درجة/نهائية: بلا كسور زائدة — fmtScore في الويب.
-String fmtScore(double n) => '${(n * 100).round() / 100}';
+/// تنسيق رقم درجة/نهائية: بلا كسور زائدة — fmtScore في الويب
+/// (`String(Math.round(n * 100) / 100)`: الصحيح بلا «.0»).
+String fmtScore(double n) {
+  final v = (n * 100).round() / 100;
+  return v == v.truncateToDouble() ? '${v.toInt()}' : '$v';
+}
