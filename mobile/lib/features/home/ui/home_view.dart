@@ -158,11 +158,22 @@ class _HomeBody extends StatelessWidget {
         const SizedBox(height: 8),
         AppCard(
           padding: EdgeInsets.zero,
-          child: AppListRow(
-            leading: const Icon(Icons.receipt_long_outlined),
-            title: l10n.shell_title_invoices,
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () => context.push('/invoices'),
+          child: Column(
+            children: [
+              AppListRow(
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: l10n.shell_title_invoices,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => context.push('/invoices'),
+              ),
+              const Divider(height: 1),
+              AppListRow(
+                leading: const Icon(Icons.account_balance_outlined),
+                title: l10n.settings_more_money,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => context.push('/money'),
+              ),
+            ],
           ),
         ),
       ],

@@ -122,7 +122,10 @@ final paymentProofsRepositoryProvider = Provider<PaymentProofsRepository>(
 );
 
 final moneyRepositoryProvider = Provider<MoneyRepository>(
-  (ref) => MoneyRepositoryImpl(ref.watch(supabaseServiceProvider)),
+  (ref) => MoneyRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    ref.watch(activityWriterProvider),
+  ),
 );
 
 /// F3-T15 — استخراج إثباتات الدفع (عقود v3.10 §9-12): خدمة دالة
