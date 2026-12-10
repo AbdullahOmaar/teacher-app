@@ -5,6 +5,7 @@ import 'package:mister/core/data/supabase_service.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/finance/domain/models/invoice.dart';
 import 'package:mister/features/finance/domain/models/payment.dart';
+import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 
 /// حالة تفاصيل الفاتورة — F3-T15: البنود والدفعات من الريبو،
@@ -19,6 +20,8 @@ class InvoiceDetailState {
     this.lines = const [],
     this.payments = const [],
     this.brandTitle = '',
+    this.teacherId = '',
+    this.isAttendedBilling = false,
     this.logoUrl,
     this.accentHex,
     this.printFontKey,
@@ -35,6 +38,10 @@ class InvoiceDetailState {
 
   /// اسم السنتر التجاري أو اسم المدرس — ترويسة المستندات.
   final String brandTitle;
+  final String teacherId;
+
+  /// مجموعة «حسب الحضور» — زر تسوية الحضور يظهر لها فقط (الويب).
+  final bool isAttendedBilling;
 
   /// الرابط العام للشعار المرفوع (null = شعار التطبيق).
   final String? logoUrl;
@@ -50,6 +57,8 @@ class InvoiceDetailState {
     List<InvoiceLine>? lines,
     List<Payment>? payments,
     String? brandTitle,
+    String? teacherId,
+    bool? isAttendedBilling,
     String? logoUrl,
     String? accentHex,
     String? printFontKey,
@@ -62,6 +71,8 @@ class InvoiceDetailState {
         lines: lines ?? this.lines,
         payments: payments ?? this.payments,
         brandTitle: brandTitle ?? this.brandTitle,
+        teacherId: teacherId ?? this.teacherId,
+        isAttendedBilling: isAttendedBilling ?? this.isAttendedBilling,
         logoUrl: logoUrl ?? this.logoUrl,
         accentHex: accentHex ?? this.accentHex,
         printFontKey: printFontKey ?? this.printFontKey,
@@ -102,6 +113,18 @@ class InvoiceDetailViewModel
         state = state.copyWith(loading: false, isOwner: true);
         return;
       }
+      var isAttendedBilling = false;
+      if (invoice.groupId != null) {
+        try {
+          final group = await ref
+              .read(groupsRepositoryProvider)
+              .get(teacherId, invoice.groupId!);
+          isAttendedBilling =
+              group?.billingType == BillingType.perSessionAttended;
+        } catch (_) {
+          // سقوط مصمم: زر التسوية يختفي فقط.
+        }
+      }
       final lines = await repo.lines(teacherId, invoiceId);
       final payments = await repo.payments(teacherId, invoiceId);
       // الهوية وخط الطباعة من الإعدادات — فشلها لا يكسر التفاصيل:
@@ -132,6 +155,8 @@ class InvoiceDetailViewModel
         lines: lines,
         payments: payments,
         brandTitle: brandTitle,
+        teacherId: teacherId,
+        isAttendedBilling: isAttendedBilling,
         logoUrl: logoUrl,
         accentHex: accentHex,
         printFontKey: printFontKey,

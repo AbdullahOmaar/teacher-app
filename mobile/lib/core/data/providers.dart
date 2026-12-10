@@ -111,7 +111,10 @@ final scheduleRepositoryProvider = Provider<ScheduleRepository>(
 
 /// F2-T1 — المالية (خط أ): فواتير + إثباتات + فلوس.
 final invoicesRepositoryProvider = Provider<InvoicesRepository>(
-  (ref) => InvoicesRepositoryImpl(ref.watch(supabaseServiceProvider)),
+  (ref) => InvoicesRepositoryImpl(
+    ref.watch(supabaseServiceProvider),
+    activityWriter: ref.watch(activityWriterProvider),
+  ),
 );
 
 final paymentProofsRepositoryProvider = Provider<PaymentProofsRepository>(

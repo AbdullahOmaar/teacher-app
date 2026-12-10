@@ -91,3 +91,24 @@ String billingTypeLabel(AppLocalizations l10n, BillingType type) {
     BillingType.weeklyPackage => l10n.format_billing_weekly_package,
   };
 }
+
+/// مبلغ بفواصل آلاف en-US — قلب `formatMoney` في الويب؛ العملة
+/// تُضاف من مفتاح `format_money_amount` في طبقة العرض.
+String groupThousands(double value) {
+  final n = value.isFinite ? value : 0.0;
+  final negative = n < 0;
+  final abs = n.abs();
+  final whole = abs.truncate();
+  final frac = ((abs - whole) * 100).round();
+  final digits = whole.toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buf.write(',');
+    buf.write(digits[i]);
+  }
+  var out = buf.toString();
+  if (frac > 0) {
+    out += '.${frac.toString().padLeft(2, '0').replaceFirst(RegExp(r'0$'), '')}';
+  }
+  return '${negative ? '-' : ''}$out';
+}

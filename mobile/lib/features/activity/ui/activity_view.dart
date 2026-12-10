@@ -129,6 +129,7 @@ class ActivityView extends ConsumerWidget {
       'payment_created' => l10n.activity_event_payment_created,
       'payment_voided' => l10n.activity_event_payment_voided,
       'invoice_created' => l10n.activity_event_invoice_created,
+      'invoice_voided' => l10n.activity_event_invoice_voided,
       'invoices_generated' => l10n.activity_event_invoices_generated,
       'attendance_saved' => l10n.activity_event_attendance_saved,
       'member_invited' => l10n.activity_event_member_invited,
