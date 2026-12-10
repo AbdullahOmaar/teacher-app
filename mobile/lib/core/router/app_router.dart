@@ -32,6 +32,7 @@ import 'package:mister/features/platform_admin/ui/platform_admin_view.dart';
 import 'package:mister/features/platform_admin/ui/workspace_manager_view.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/ui/exam_view.dart';
+import 'package:mister/features/portal/ui/portal_manage_view.dart';
 import 'package:mister/features/portal/ui/portal_mode_view.dart';
 import 'package:mister/features/profile/ui/profile_content_view.dart';
 import 'package:mister/features/profile/ui/profile_manage_view.dart';
@@ -235,6 +236,12 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
     GoRoute(
       path: '/enrol',
       builder: (context, state) => const EnrolView(),
+    ),
+    // إدارة روابط البوابة (مطابقة الويب /portal-links): خارج
+    // القشرة، والدخول إليها من الإعدادات (لا تبويب خامس).
+    GoRoute(
+      path: '/portal-links',
+      builder: (context, state) => const PortalManageView(),
     ),
     // وضع البوابات (F2-T5b — عقود v2.1 §8-6): خارج القشرة (بلا تبويبات).
     // شكل الرابط مرآة الويب: ولي أمر `?student=<uuid>&t=<token>`،
