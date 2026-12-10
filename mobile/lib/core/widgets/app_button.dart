@@ -15,6 +15,7 @@ class AppButton extends StatelessWidget {
     this.full = false,
     this.loading = false,
     this.icon,
+    this.compact = false,
     super.key,
   });
 
@@ -24,6 +25,10 @@ class AppButton extends StatelessWidget {
   final bool full;
   final bool loading;
   final IconData? icon;
+
+  /// حجم صغير (حشوة/خط أصغر) لصفوف إجراءات متعددة على 375px —
+  /// نظير `size="sm"` في زر الويب؛ الافتراضي الحجم الموحد 48px.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -53,8 +58,8 @@ class AppButton extends StatelessWidget {
         return fg;
       }),
       minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 16),
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: compact ? 8 : 16),
       ),
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -79,19 +84,23 @@ class AppButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 20),
-                const SizedBox(width: 8),
+                Icon(icon, size: compact ? 16 : 20),
+                SizedBox(width: compact ? 4 : 8),
               ],
               Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  // الخط صراحة: أزرار Material ترسم التسمية بنمطها
-                  // الداخلي ولا ترث عائلة خط الثيم دائمًا (درس الشيبس).
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // الخط صراحة: أزرار Material ترسم التسمية بنمطها
+                    // الداخلي ولا ترث عائلة خط الثيم دائمًا (درس الشيبس).
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: compact ? 13.5 : 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),

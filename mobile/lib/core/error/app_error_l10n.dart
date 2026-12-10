@@ -11,6 +11,10 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'common_no_permission' => l10n.common_no_permission,
     'common_delete_blocked_by_links' => l10n.common_delete_blocked_by_links,
     'common_session_expired' => l10n.common_session_expired,
+    // مزامنة المجموعات مع الويب (2026-12-10): تحقق موبايل الانتظار
+    // (MR-D76) وخطأ الحذف النهائي المصمم — بمفتاحيهما لا بالعام.
+    'groups_wl_phone_error' => l10n.groups_wl_phone_error,
+    'groups_api_delete_group_error' => l10n.groups_api_delete_group_error,
     // F1-T5 — مفاتيح أخطاء الدخول (يرميها mapSupabaseError وكانت
     // تسقط للاحتياطي العام — درس F2-T4): بيانات خاطئة / بريد غير
     // مؤكد / محاولات كثيرة تُعرض برسائلها المصممة في شاشة الدخول.
