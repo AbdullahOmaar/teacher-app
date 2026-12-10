@@ -22,6 +22,7 @@ class AppError implements Exception {
     required this.arbKey,
     this.display = DisplayStyle.snackBar,
     this.postgresCode,
+    this.params = const {},
   });
 
   factory AppError.network() => const AppError(
@@ -95,6 +96,10 @@ class AppError implements Exception {
   /// كود Postgres الخام عند التعيين منه (null = ليس خطأ Postgres) —
   /// لتمييز حالات خاصة (غياب مخطط) دون كشف النص الخام للواجهة.
   final String? postgresCode;
+
+  /// قيم placeholders مفتاح ARB (مثل {max} في أخطاء تحقق الدرجات) —
+  /// تُحلّ في `localizeAppError`؛ فارغة لأغلب الأخطاء.
+  final Map<String, String> params;
 
   @override
   String toString() => 'AppError($kind, $arbKey)';
