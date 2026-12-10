@@ -45,10 +45,11 @@ class PortalRepositoryImpl implements PortalRepository {
     String rawToken,
     String studentId,
   ) async {
-    final data = await _supabase.rpc('portal_overview_by_token', {
-      'p_token': rawToken,
-      'p_student_id': studentId,
-    });
+    final data = await _supabase.rpc(
+      'portal_overview_by_token',
+      {'p_token': rawToken, 'p_student_id': studentId},
+      classifyError: classifyPortalOverviewError,
+    );
     if (data == null) {
       throw const AppError(
         kind: AppErrorKind.auth,
@@ -60,9 +61,11 @@ class PortalRepositoryImpl implements PortalRepository {
 
   @override
   Future<StudentPortalOverview> studentOverview(String rawToken) async {
-    final data = await _supabase.rpc('student_portal_overview_by_token', {
-      'p_token': rawToken,
-    });
+    final data = await _supabase.rpc(
+      'student_portal_overview_by_token',
+      {'p_token': rawToken},
+      classifyError: classifyPortalOverviewError,
+    );
     if (data == null) {
       throw const AppError(
         kind: AppErrorKind.auth,
@@ -281,10 +284,11 @@ class PortalRepositoryImpl implements PortalRepository {
     String rawToken,
     String studentId,
   ) async {
-    final rows = await _supabase.rpcList('portal_list_payment_proofs', {
-      'p_token': rawToken,
-      'p_student_id': studentId,
-    });
+    final rows = await _supabase.rpcList(
+      'portal_list_payment_proofs',
+      {'p_token': rawToken, 'p_student_id': studentId},
+      classifyError: classifyPortalOverviewError,
+    );
     return rows.map(PortalProof.fromJson).toList();
   }
 
@@ -293,10 +297,11 @@ class PortalRepositoryImpl implements PortalRepository {
     String rawToken,
     String studentId,
   ) async {
-    final data = await _supabase.rpc('portal_list_guardian_notifications', {
-      'p_token': rawToken,
-      'p_student_id': studentId,
-    });
+    final data = await _supabase.rpc(
+      'portal_list_guardian_notifications',
+      {'p_token': rawToken, 'p_student_id': studentId},
+      classifyError: classifyPortalOverviewError,
+    );
     final error = data?['error'] as String?;
     if (error != null) throw mapPortalNotificationsError(error);
     if (data == null) throw AppError.unknown();

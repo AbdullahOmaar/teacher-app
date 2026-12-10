@@ -3,6 +3,7 @@
 // RPCs تعيد {error} داخل البيانات (لا استثناء) فالريبو يلتقطها هنا؛
 // النص الخام لا يغادر هذه الطبقة أبدًا.
 import 'package:mister/core/error/app_error.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 AppError _auth(String arbKey) =>
     AppError(kind: AppErrorKind.auth, arbKey: arbKey);
@@ -14,11 +15,40 @@ AppError _validation(String arbKey) =>
 AppError mapPortalAuthError(String? message, String fallbackKey) =>
     _auth(fallbackKey);
 
-/// خطأ رابط بوابة غير صالح/منتهٍ (overview / proofs / notifications).
+/// خطأ رابط بوابة غير صالح/منتهٍ (proofs / notifications / exams —
+/// مصنّفات الويب القائمة كما هي، لم يمسّها D147).
 bool _isInvalidLink(String message) =>
     message.contains('invalid or expired') ||
     message.contains('not authorized') ||
     message.contains('token not valid');
+
+/// D147 — اعتماد بوابة ميت (منتهٍ/ملغي/اتقفل بعد تعيين كلمة سر):
+/// مرآة `isDeadPortalCredential` في الويب بنفس الأنماط السبعة.
+/// الخادم يرجّع النص بأشكال مختلفة (رسالة الدالة أو غلاف PostgREST)
+/// فالمطابقة تغطي كل الصيغ المعروفة، وبحروف صغيرة دائمًا.
+bool isDeadPortalCredentialMessage(String? message) {
+  final msg = (message ?? '').toLowerCase();
+  return msg.contains('invalid or expired') ||
+      msg.contains('not authorized') ||
+      msg.contains('token not valid') ||
+      msg.contains('no session') ||
+      msg.contains('session expired') ||
+      msg.contains('permission denied') ||
+      msg.contains('jwt expired');
+}
+
+/// مصنّف خطأ نظرة البوابة (D147) — يُمرَّر لـ`SupabaseService.rpc`
+/// ليفحص رسالة PostgREST قبل أن تفقدها الترجمة المركزية (التي تقرأ
+/// الكود فقط). الاعتماد الميت وحده يُترجم هنا لمفتاح الرابط المنتهي؛
+/// أي خطأ آخر يعيد null فتتولاه الترجمة المركزية (شبكة/مهلة/عام —
+/// قابل لإعادة المحاولة كما الويب). النص الخام لا يغادر هذه الطبقة.
+AppError? classifyPortalOverviewError(Object error) {
+  if (error is PostgrestException &&
+      isDeadPortalCredentialMessage(error.message)) {
+    return _auth('portal_link_invalid_error');
+  }
+  return null;
+}
 
 /// أخطاء إثباتات الدفع في البوابة (proofErrorMessage في الويب).
 AppError mapPortalProofError(String? message) {

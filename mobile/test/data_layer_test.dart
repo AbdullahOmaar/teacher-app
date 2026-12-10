@@ -270,8 +270,8 @@ class FakeSupabaseService implements SupabaseService {
   Object? uploadErrorToThrow;
 
   @override
-  Future<Map<String, dynamic>?> rpc(
-      String name, Map<String, dynamic> params,) async {
+  Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params,
+      {AppError? Function(Object error)? classifyError,}) async {
     _maybeThrow();
     rpcCalls.add((name: name, params: params));
     return rpcResults[name];
@@ -279,7 +279,8 @@ class FakeSupabaseService implements SupabaseService {
 
   @override
   Future<List<Map<String, dynamic>>> rpcList(
-      String name, Map<String, dynamic> params,) async {
+      String name, Map<String, dynamic> params,
+      {AppError? Function(Object error)? classifyError,}) async {
     _maybeThrow();
     rpcCalls.add((name: name, params: params));
     return rpcListResults[name] ?? const [];

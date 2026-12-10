@@ -25,8 +25,9 @@ class StubSupabaseService implements SupabaseService {
   @override
   Future<Map<String, dynamic>?> rpc(
     String name,
-    Map<String, dynamic> params,
-  ) async {
+    Map<String, dynamic> params, {
+    AppError? Function(Object error)? classifyError,
+  }) async {
     rpcCalls.add((name: name, params: params));
     final handler = rpcHandler;
     if (handler == null) return null;
