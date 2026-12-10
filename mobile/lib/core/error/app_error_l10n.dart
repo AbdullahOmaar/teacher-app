@@ -17,6 +17,8 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'auth_invalid_credentials' => l10n.auth_invalid_credentials,
     'auth_email_not_confirmed' => l10n.auth_email_not_confirmed,
     'auth_too_many_attempts' => l10n.auth_too_many_attempts,
+    'auth_err_google_not_enabled' => l10n.auth_err_google_not_enabled,
+    'auth_err_google_failed' => l10n.auth_err_google_failed,
     // F1-T7 — حصة الرابط غير موجودة (شاشة الحضور تتفرع على
     // المفتاح نفسه لعرض حالتها المصممة).
     'attendance_param_session_missing' =>

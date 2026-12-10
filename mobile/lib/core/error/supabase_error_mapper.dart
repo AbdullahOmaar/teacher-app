@@ -28,6 +28,13 @@ AppError mapSupabaseError(Object error) {
       return const AppError(
           kind: AppErrorKind.auth, arbKey: 'auth_email_not_confirmed',);
     }
+    // مزود OAuth غير مفعّل (سباق إعداد رغم بوابة جوجل — مرآة
+    // translateAuthError في الويب): رسالة مصممة لا نص GoTrue الخام.
+    if (msg.contains('unsupported provider') ||
+        msg.contains('provider is not enabled')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_google_not_enabled',);
+    }
     if (msg.contains('rate limit') || msg.contains('too many')) {
       return const AppError(
           kind: AppErrorKind.auth, arbKey: 'auth_too_many_attempts',);
