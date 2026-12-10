@@ -4,6 +4,7 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/attendance/data/attendance_repository.dart';
 import 'package:mister/features/attendance/domain/models/attendance.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
+import 'package:mister/features/auth/data/google_provider_gate.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 
 /// وهميات F1-T5/F1-T7 لاختبارات الدخول والحضور — بنفس واجهات
@@ -17,6 +18,8 @@ class FakeAuthRepository implements AuthRepository {
   String? lastEmail;
   String? lastResetEmail;
   bool signedIn = false;
+  GoogleGateState googleGate = GoogleGateState.unavailable;
+  int googleCalls = 0;
 
   final StreamController<bool> _authChanges =
       StreamController<bool>.broadcast();
@@ -44,6 +47,14 @@ class FakeAuthRepository implements AuthRepository {
     final error = resetError;
     if (error != null) throw error;
     lastResetEmail = email;
+  }
+
+  @override
+  Future<GoogleGateState> googleGateState() async => googleGate;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    googleCalls++;
   }
 
   @override
