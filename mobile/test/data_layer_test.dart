@@ -289,7 +289,11 @@ class FakeSupabaseService implements SupabaseService {
   Object? scalarResult = '2026-0001';
 
   @override
-  Future<T?> rpcScalar<T>(String name, Map<String, dynamic> params) async {
+  Future<T?> rpcScalar<T>(
+    String name,
+    Map<String, dynamic> params, {
+    AppError? Function(String? message)? classifyError,
+  }) async {
     _maybeThrow();
     rpcCalls.add((name: name, params: params));
     final result = scalarResult;

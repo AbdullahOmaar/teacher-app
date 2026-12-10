@@ -15,6 +15,7 @@ import 'package:mister/features/platform_admin/ui/sections/devices_section.dart'
 import 'package:mister/features/platform_admin/ui/sections/excel_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/plans_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/system_status_section.dart';
+import 'package:mister/features/platform_admin/ui/sections/team_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/templates_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/tickets_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/workspaces_section.dart';
@@ -43,6 +44,7 @@ class _PlatformAdminViewState extends ConsumerState<PlatformAdminView> {
     'plans': GlobalKey(),
     'audit': GlobalKey(),
     'sections': GlobalKey(),
+    'team': GlobalKey(),
   };
   bool _sectionsStarted = false;
   bool _redirectedToLogin = false;
@@ -168,6 +170,11 @@ class _PanelBody extends StatelessWidget {
               selected: false,
               onSelected: (_) => onNav('sections'),
             ),
+            AppChip(
+              label: l10n.platform_admin_nav_team,
+              selected: false,
+              onSelected: (_) => onNav('team'),
+            ),
           ],
         ),
         const SizedBox(height: 14),
@@ -196,6 +203,8 @@ class _PanelBody extends StatelessWidget {
         const AdminTicketsSection(),
         const SizedBox(height: 16),
         anchored('audit', const AdminAuditSection()),
+        const SizedBox(height: 16),
+        anchored('team', const AdminTeamSection()),
         const SizedBox(height: 16),
         const AdminExcelSection(),
         const SizedBox(height: 16),
