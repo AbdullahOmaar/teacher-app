@@ -1309,6 +1309,17 @@ class _StudentOverview extends StatelessWidget {
                       color: colors.muted,
                     ),
               ),
+              // D143: طالب مش على أي مجموعة نشطة — سطر واضح بدل السكوت.
+              if (overview.activeGroupCount == 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                  l10n.student_portal_page_no_active_group,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.badText,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
               if (showHomework || showMoney) ...[
                 const SizedBox(height: 12),
                 Row(
@@ -1346,31 +1357,53 @@ class _StudentOverview extends StatelessWidget {
                         child: _KpiCell(
                           label:
                               l10n.student_portal_page_balance_due_label,
-                          child: overview.balance > 0
-                              ? Text(
-                                  formatAmount(overview.balance),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(color: colors.badText),
-                                )
-                              : overview.invoices.isEmpty
-                                  ? Text(
-                                      l10n
-                                          .student_portal_page_no_invoices,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(color: colors.muted),
-                                    )
-                                  : Text(
-                                      l10n
-                                          .student_portal_page_paid_label,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(color: colors.okText),
-                                    ),
+                          // D144: «مسدد» بدفعة فعلية على فاتورة حية فقط —
+                          // كل الفواتير ملغاة/صفرية = «مفيش مستحق».
+                          child: switch (studentPortalSummaryState(
+                            balance: overview.balance,
+                            invoices: overview.invoices,
+                          )) {
+                            StudentPortalSummaryState.due => Text(
+                                formatAmount(overview.balance),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(color: colors.badText),
+                              ),
+                            StudentPortalSummaryState.noInvoices => Text(
+                                l10n.student_portal_page_no_invoices,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(color: colors.muted),
+                              ),
+                            StudentPortalSummaryState.noDues => Text(
+                                l10n.student_portal_page_no_dues,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(color: colors.muted),
+                              ),
+                            StudentPortalSummaryState.paid => Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    l10n.student_portal_page_paid_label,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(color: colors.okText),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.check,
+                                    size: 22,
+                                    color: colors.okText,
+                                  ),
+                                ],
+                              ),
+                          },
                         ),
                       ),
                   ],
@@ -1448,15 +1481,34 @@ class _StudentOverview extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            overview.groups[i].name,
-                            style: Theme.of(context).textTheme.titleSmall,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  overview.groups[i].name,
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              // D143: المؤرشفة تتعلّم بوضوح ومواعيدها
+                              // مش معروضة (مخفية خادميًا أصلًا).
+                              if (overview.groups[i].archived) ...[
+                                const SizedBox(width: 8),
+                                AppBadge(
+                                  label: l10n
+                                      .student_portal_page_group_archived,
+                                  tone: AppBadgeTone.neutral,
+                                ),
+                              ],
+                            ],
                           ),
-                          ..._groupSlotLines(
-                            context,
-                            overview.groups[i],
-                            studentStyle: true,
-                          ),
+                          if (!overview.groups[i].archived)
+                            ..._groupSlotLines(
+                              context,
+                              overview.groups[i],
+                              studentStyle: true,
+                            ),
                           for (final link in overview.groups[i].links)
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
@@ -1876,6 +1928,26 @@ class _StudentInvoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
+    // D144: الشارة من الدالة النقية — «خالصة» بدفعة فعلية فقط.
+    final badge = studentPortalInvoiceBadge(invoice);
+    final (label, tone) = switch (badge) {
+      StudentPortalInvoiceBadge.voided => (
+          l10n.student_portal_page_invoice_voided,
+          AppBadgeTone.neutral,
+        ),
+      StudentPortalInvoiceBadge.paid => (
+          l10n.student_portal_page_invoice_paid,
+          AppBadgeTone.ok,
+        ),
+      StudentPortalInvoiceBadge.nothingDue => (
+          l10n.student_portal_page_invoice_no_amount,
+          AppBadgeTone.neutral,
+        ),
+      StudentPortalInvoiceBadge.remaining => (
+          '${l10n.invoices_remaining} ${formatAmount(invoice.balance)}',
+          AppBadgeTone.bad,
+        ),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1888,24 +1960,23 @@ class _StudentInvoiceRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            AppBadge(
-              label: invoice.isPaid
-                  ? l10n.student_portal_page_invoice_paid
-                  : '${l10n.invoices_remaining} ${formatAmount(invoice.balance)}',
-              tone: invoice.isPaid ? AppBadgeTone.ok : AppBadgeTone.bad,
-            ),
+            AppBadge(label: label, tone: tone),
           ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          l10n.student_portal_page_invoice_line(
-            formatAmount(invoice.paid),
-            formatAmount(invoice.total),
+        // الملغاة والصفرية بلا سطر مال (D144) — أرقامهما لا تُقرأ خالصة.
+        if (badge != StudentPortalInvoiceBadge.voided &&
+            badge != StudentPortalInvoiceBadge.nothingDue) ...[
+          const SizedBox(height: 2),
+          Text(
+            l10n.student_portal_page_invoice_line(
+              formatAmount(invoice.paid),
+              formatAmount(invoice.total),
+            ),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.muted,
+                ),
           ),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.muted,
-              ),
-        ),
+        ],
       ],
     );
   }
