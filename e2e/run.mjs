@@ -380,10 +380,14 @@ const tests = [
       );
       const studentHrefs = await page.evaluate(() =>
         [...document.querySelectorAll('a[href^="/students/"]')]
-          .slice(0, 3)
+          .slice(0, 6)
           .map((a) => ({ href: a.getAttribute('href'), name: (a.innerText || '').split('\n')[0].trim() })),
       );
-      let guardianDone = false;
+      // (D2) طالب عنده حساب بوابة بكلمة سر مش مسموح يولّد له رابط — الشيت
+      // بيعرض الشرح المصمم بدل التوليد. ده سلوك مقصود، فالاختبار يعدّي
+      // للطالب اللي بعده بدل ما يسقط، ويقول في الرسالة مين اتخطى وليه.
+      const skipped = [];
+      let done = false;
       for (const s of studentHrefs) {
         await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
         await waitBodyText(page, 'رابط ولي الأمر');
@@ -394,25 +398,34 @@ const tests = [
           studentName: s.name,
           allowDisabled: true,
         });
-        if (res === 'done') {
-          guardianDone = true;
-          shared.studentHref = s.href;
-          shared.studentName = s.name;
-          break;
+        if (res !== 'done') {
+          skipped.push(`${s.name || s.href} — ولي الأمر: ${res}`);
+          continue;
         }
+        // بوابة الطالب لنفس الطالب الناجح
+        await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+        await waitBodyText(page, 'رابط بوابة الطالب');
+        const res2 = await portalFlow(page, ctx, {
+          tile: 'رابط بوابة الطالب',
+          generateTexts: ['توليد رابط بوابة الطالب', 'إعادة توليد رابط جديد (يبطل القديم)'],
+          linkRe: /https?:\/\/\S+\/student-portal\?\S+/i,
+          studentName: s.name,
+          allowDisabled: false,
+        });
+        if (res2 !== 'done') {
+          skipped.push(`${s.name || s.href} — الطالب: ${res2}`);
+          continue;
+        }
+        shared.studentHref = s.href;
+        shared.studentName = s.name;
+        done = true;
+        break;
       }
-      assert(guardianDone, 'تعذّر إكمال تدفق بوابة ولي الأمر لأي طالب من أول ٣');
-      // بوابة الطالب لنفس الطالب الناجح
-      await page.goto(BASE + shared.studentHref, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-      await waitBodyText(page, 'رابط بوابة الطالب');
-      const res2 = await portalFlow(page, ctx, {
-        tile: 'رابط بوابة الطالب',
-        generateTexts: ['توليد رابط بوابة الطالب', 'إعادة توليد رابط جديد (يبطل القديم)'],
-        linkRe: /https?:\/\/\S+\/student-portal\?\S+/i,
-        studentName: shared.studentName,
-        allowDisabled: false,
-      });
-      assert(res2 === 'done', 'تعذّر إكمال تدفق بوابة الطالب');
+      assert(
+        done,
+        `تعذّر إكمال تدفق البوابتين لأي طالب من أول ${studentHrefs.length}` +
+          (skipped.length ? ` — المتخطّى: ${skipped.join(' | ')}` : ''),
+      );
     },
   },
   {
@@ -480,20 +493,61 @@ const tests = [
  */
 async function portalFlow(page, ctx, { tile, generateTexts, linkRe, studentName, allowDisabled }) {
   await clickByText(page, tile);
-  // انتظر زر التوليد بأي صيغتيه
-  const genHandle = await page
-    .waitForFunction(
-      (texts) =>
-        [...document.querySelectorAll('button')].find(
-          (b) => texts.some((t) => b.innerText.includes(t)),
-        ) || null,
-      { timeout: WAIT_TIMEOUT },
-      generateTexts,
-    )
-    .catch(() => null);
-  assert(genHandle, `زر توليد الرابط لم يظهر في شيت: ${tile}`);
-  const genBtn = genHandle.asElement();
-  const disabled = await page.evaluate((el) => el.disabled, genBtn);
+  // (D2) حساب بوابة قائم بكلمة سر بيستبدل منطقة التوليد بشرح مصمم. الشيت
+  // بيرسم التوليد الأول ثم يستبدله بعد ما بيانات الحسابات توصل، فالنقر على
+  // العقدة القديمة بيفشل بـ «Node is detached from document». بنقرا حالة
+  // الحوار نفسه (مش الصفحة كلها) ونستنى ثباتها قبل ما نلمس أي عقدة.
+  const pwSrc = '(ولي الأمر|الطالب) عنده كلمة سر دخول';
+  const readState = () =>
+    page
+      .evaluate((pwS) => {
+        const dlg = document.querySelector('[role="dialog"]');
+        if (!dlg) return 'none';
+        if (new RegExp(pwS).test(dlg.innerText || '')) return 'password';
+        const gen = [...dlg.querySelectorAll('button')].find((b) =>
+          /توليد رابط|إعادة توليد رابط/.test(b.innerText || ''),
+        );
+        return gen ? 'generate' : 'loading';
+      }, pwSrc)
+      .catch(() => 'none');
+  let state = 'none';
+  for (let i = 0; i < 10; i++) {
+    state = await readState();
+    if (state === 'password') break;
+    if (state === 'generate') {
+      // ثبات: نفس الحالة بعد مهلة = الشيت استقر (الحسابات وصلت أو فشلت)
+      await sleep(1200);
+      const again = await readState();
+      if (again === 'generate') break;
+      state = again;
+      if (state === 'password') break;
+      continue;
+    }
+    await sleep(400);
+  }
+  assert(state !== 'none', `شيت ${tile} لم يُفتح`);
+  assert(state !== 'loading', `شيت ${tile} لم يستقر (لا زر توليد ولا كتلة كلمة سر)`);
+  if (state === 'password') {
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    return 'password';
+  }
+  const genBtn = await page
+    .evaluateHandle(() => {
+      const dlg = document.querySelector('[role="dialog"]');
+      const gen = dlg
+        ? [...dlg.querySelectorAll('button')].find((b) => /توليد رابط|إعادة توليد رابط/.test(b.innerText || ''))
+        : null;
+      return gen || null;
+    })
+    .then((h) => h.asElement());
+  assert(genBtn, `زر توليد الرابط لم يظهر في شيت: ${tile}`);
+  const disabled = await page.evaluate((el) => el.disabled, genBtn).catch(() => null);
+  if (disabled === null) {
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    return (await readState()) === 'password' ? 'password' : 'disabled';
+  }
   if (disabled) {
     await page.keyboard.press('Escape');
     await sleep(600);
@@ -501,7 +555,15 @@ async function portalFlow(page, ctx, { tile, generateTexts, linkRe, studentName,
     throw new Error(`زر توليد الرابط معطّل في: ${tile}`);
   }
   await waitElementStable(page, genBtn);
-  await genBtn.click();
+  try {
+    await genBtn.click();
+  } catch (e) {
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    const now = await readState();
+    if (now === 'password') return 'password';
+    throw e;
+  }
   // الرابط الجديد يظهر نصاً داخل الشيت
   const marker = linkRe.source.includes('student-portal') ? '/student-portal?' : '/portal?';
   const link = await page
@@ -696,7 +758,12 @@ async function main() {
     const watcher = watchPage(page);
     if (RELAY) await enableRelay(page, relayStats);
     const ctx = { browser, relayStats };
-    for (const t of tests) {
+    // تشغيل مجموعة جزئية محلياً: E2E_ONLY=06-portals,07-portal-login (فارغ = الكل)
+    const ONLY = (process.env.E2E_ONLY || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const t of tests.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
       const from = { pe: watcher.pageErrors.length, ce: watcher.consoleErrors.length };
       const started = Date.now();
       try {
