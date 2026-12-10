@@ -175,7 +175,7 @@ void main() {
       await tester.tap(find.text('دخول'));
       await tester.pump();
       expect(find.text('اكتب بريدك الإلكتروني الأول.'), findsOneWidget);
-      expect(find.text('اكتب كلمة المرور.'), findsOneWidget);
+      expect(find.text('اكتب كلمة المرور الأول.'), findsOneWidget);
       expect(auth.lastEmail, isNull);
     });
 

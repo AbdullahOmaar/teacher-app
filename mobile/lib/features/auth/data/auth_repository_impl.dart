@@ -3,7 +3,9 @@ import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
+import 'package:mister/features/auth/data/teacher_repository.dart';
 import 'package:mister/features/auth/data/whatsapp_recovery_error_mapper.dart';
+import 'package:mister/features/auth/domain/auth_validation.dart';
 
 /// تنفيذ AuthRepository — عقود §3.
 /// بعد كل دخول ناجح: ادّعاء الدعوات المعلّقة (claim_teacher_invites 0006)
@@ -12,12 +14,21 @@ import 'package:mister/features/auth/data/whatsapp_recovery_error_mapper.dart';
 /// (نمط PushTokenRepository): مطفأ = خطأ مصمم ولا أي استدعاء — حتى
 /// بوابة تفعيل المالك (إنتاج الويب + الرقم الرسمي).
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._gateway, this._service, {bool? whatsappEnabled})
-      : _whatsappEnabled = whatsappEnabled ?? FeatureFlags.whatsappOtp;
+  AuthRepositoryImpl(
+    this._gateway,
+    this._service, {
+    bool? whatsappEnabled,
+    TeacherRepository? teacherRepository,
+  })  : _whatsappEnabled = whatsappEnabled ?? FeatureFlags.whatsappOtp,
+        _teacherRepository = teacherRepository;
 
   final AuthGateway _gateway;
   final SupabaseService _service;
   final bool _whatsappEnabled;
+
+  /// لإنشاء ملف المدرّس في عقد ما بعد التسجيل — null في
+  /// اختبارات لا تلمس المسار (الإكمال عندها لشاشة Onboarding).
+  final TeacherRepository? _teacherRepository;
 
   static const String _recoveryFunction = 'send-whatsapp-recovery';
 
@@ -40,6 +51,118 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> claimPendingInvites() async {
     await _service.rpc('claim_teacher_invites', const {});
   }
+
+  /// ادعاء الدعوات مع عدد المُدّعاة — مرآة `claimTeacherInvites`
+  /// في الويب (يرجع `{claimed, skipped_duplicates, teacher_ids}`).
+  Future<int> _claimInvitesCount() async {
+    final data = await _service.rpc('claim_teacher_invites', const {});
+    final claimed = data?['claimed'];
+    return claimed is num ? claimed.toInt() : 0;
+  }
+
+  /// بوابة قفل التسجيل (0057): هل التسجيل الذاتي مسموح لهذا
+  /// البريد/الهاتف؟ الدالة غائبة قبل 0057 ← مسموح؛ أي خطأ آخر
+  /// يصعد (فشل مغلق: لا تسجيل بلا قرار بوابة).
+  Future<bool> _checkSelfRegistrationAllowed(
+    String email,
+    String? phone,
+  ) async {
+    try {
+      final allowed = await _service.rpcScalar<bool>('can_self_register', {
+        'p_email': email.trim(),
+        'p_phone': phone?.trim() ?? '',
+      });
+      return allowed == true;
+    } on AppError catch (e) {
+      if (e.arbKey == 'common_schema_missing') return true;
+      rethrow;
+    }
+  }
+
+  /// عقد ما بعد التسجيل — مرآة `finishSignUpSession` في الويب:
+  /// ادعاء الدعوات أولًا (فشله لا يمنع المسار)، وإن لم تُدّعَ
+  /// دعوة ووُجد اسم معروض يُنشأ ملف المدرّس (فشله تستكمله
+  /// شاشة الإكمال). مساعد انضم بدعوة لا يُنشأ له ملف خاص.
+  Future<void> _finishSignUpSession({
+    required String displayName,
+    String? phone,
+  }) async {
+    var claimed = 0;
+    try {
+      claimed = await _claimInvitesCount();
+    } catch (_) {
+      claimed = 0;
+    }
+    if (claimed == 0 && displayName.trim().isNotEmpty) {
+      try {
+        await _teacherRepository?.ensureOwnProfile(
+          displayName: displayName,
+          phone: phone,
+        );
+      } catch (_) {
+        // تجاهل: Onboarding سيعيد المحاولة (مرآة الويب).
+      }
+    }
+  }
+
+  @override
+  Future<SignUpOutcome> signUpWithEmail({
+    required String email,
+    required String password,
+    required String displayName,
+    String? phone,
+  }) async {
+    // بوابة الدعوة تُفحص قبل signUp حتى لا ينشأ حساب Auth أصلًا
+    // لمرفوض؛ رفضها لا يمنع مسار الدخول — التسجيل وحده المقفول.
+    final allowed = await _checkSelfRegistrationAllowed(email, phone);
+    if (!allowed) {
+      throw const AppError(
+          kind: AppErrorKind.permission,
+          arbKey: 'auth_registration_invite_only',);
+    }
+    final result = await _gateway.signUpWithPassword(
+      email: email,
+      password: password,
+      displayName: displayName,
+      phone: phone,
+    );
+    // دخول فوري بنفس البيانات عند غياب الجلسة الفورية (3A-904):
+    // نظام التأكيد مطفأ افتراضيًا فينجح الدخول ويدخل المسجّل
+    // فورًا؛ ومتى فُعّل يرفض الخادم فتسقط المحاولة لشاشة الكود.
+    var instantSignInOk = false;
+    if (!result.hasSession) {
+      try {
+        await _gateway.signInWithPassword(email: email, password: password);
+        instantSignInOk = true;
+      } catch (_) {
+        instantSignInOk = false;
+      }
+    }
+    if (signUpNextStep(
+          hasSession: result.hasSession,
+          instantSignInOk: instantSignInOk,
+        ) ==
+        SignUpNextStep.enter) {
+      await _finishSignUpSession(displayName: displayName, phone: phone);
+      return SignUpOutcome.entered;
+    }
+    return SignUpOutcome.needsCode;
+  }
+
+  @override
+  Future<void> confirmSignUpCode({
+    required String email,
+    required String code,
+    String displayName = '',
+    String? phone,
+  }) async {
+    await _gateway.verifySignUpCode(email: email, code: code);
+    await _finishSignUpSession(displayName: displayName, phone: phone);
+  }
+
+  @override
+  Future<void> resendSignUpConfirmation(String email) =>
+      _gateway.resendSignUpConfirmation(email);
 
   /// بوابة العلم لسطحَي الدخول/الربط: مطفأ = حالة «غير مفعّل»
   /// المصممة — الواجهة تخفي السطح أصلًا، وهذا حارس طبقة البيانات.

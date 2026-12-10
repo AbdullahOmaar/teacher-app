@@ -166,6 +166,31 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'enrol_card_create_error' => l10n.enrol_card_create_error,
     'enrol_card_toggle_error' => l10n.enrol_card_toggle_error,
     'enrol_no_origin' => l10n.enrol_no_origin,
+    // إنشاء حساب المدرس + Onboarding + حساب محذوف (مزامنة
+    // 2026-12-10): مفاتيح تحقق النموذج وبوابتا الدعوة/التفعيل
+    // وأخطاء Auth — تُعرض بمفتاحها لا بالاحتياطي العام.
+    'auth_name_required' => l10n.auth_name_required,
+    'auth_err_email_required' => l10n.auth_err_email_required,
+    'auth_auth_api_invalid_email' => l10n.auth_auth_api_invalid_email,
+    'auth_password_too_short' => l10n.auth_password_too_short,
+    'auth_password_mismatch' => l10n.auth_password_mismatch,
+    'auth_registration_invite_only' => l10n.auth_registration_invite_only,
+    'auth_auth_api_already_registered' =>
+      l10n.auth_auth_api_already_registered,
+    'auth_auth_api_weak_password' => l10n.auth_auth_api_weak_password,
+    'auth_auth_api_same_password' => l10n.auth_auth_api_same_password,
+    'auth_auth_api_security_wait' => l10n.auth_auth_api_security_wait,
+    'auth_err_account_deleted' => l10n.auth_err_account_deleted,
+    'auth_err_code_length' => l10n.auth_err_code_length,
+    'auth_err_otp_invalid' => l10n.auth_err_otp_invalid,
+    'auth_err_otp_expired' => l10n.auth_err_otp_expired,
+    'auth_resend_failed' => l10n.auth_resend_failed,
+    'auth_sign_up_failed' => l10n.auth_sign_up_failed,
+    'auth_profile_create_failed' => l10n.auth_profile_create_failed,
+    'auth_auth_api_teacher_profile_failed' =>
+      l10n.auth_auth_api_teacher_profile_failed,
+    'auth_reset_link_invalid' => l10n.auth_reset_link_invalid,
+    'common_account_not_activated' => l10n.common_account_not_activated,
     _ => l10n.common_unexpected_error,
   };
 }

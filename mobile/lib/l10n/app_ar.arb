@@ -262,8 +262,8 @@
   "attendance_departure_wa_message": "أهلاً {guardian}، نحيطكم علماً بمغادرة الطالب {name}{place} — حصة {group} بتاريخ {date}.",
   "auth_email_required_for_resend": "اكتب بريدك الإلكتروني الأول علشان نبعت رسالة التأكيد.",
   "auth_err_email_required": "اكتب بريدك الإلكتروني الأول.",
-  "auth_err_password_required": "اكتب كلمة المرور.",
-  "auth_resend_confirmation_sent": "أعدنا إرسال رسالة التأكيد — راجع بريدك (ومجلد الرسائل غير المرغوبة)، وافتح الرابط وبعدين سجّل دخولك.",
+  "auth_err_password_required": "اكتب كلمة المرور الأول.",
+  "auth_resend_confirmation_sent": "أعدنا إرسال كود التأكيد — راجع بريدك (ومجلد الرسائل غير المرغوبة) واكتب الكود هنا.",
   "auth_resend_failed": "تعذّرت إعادة الإرسال.",
   "auth_password_reset_sent": "لو البريد ده مسجل عندنا، هتوصلك رسالة فيها رابط لتعيين كلمة مرور جديدة خلال دقائق.",
   "auth_password_reset_failed": "تعذّر إرسال رسالة الاستعادة.",
@@ -272,7 +272,7 @@
   "auth_name_required": "اكتب اسمك (هيظهر كاسم المدرس في التطبيق).",
   "auth_password_too_short": "كلمة المرور قصيرة — لازم 8 أحرف على الأقل.",
   "auth_password_mismatch": "كلمة المرور وتأكيدها مش متطابقين.",
-  "auth_account_created_notice": "تم إنشاء حسابك — افتح رسالة التأكيد في بريدك الإلكتروني، وبعدين سجّل دخولك من هنا.",
+  "auth_account_created_notice": "تم إنشاء حسابك — اكتب كود التأكيد اللي وصلك على بريدك علشان تفعّل حسابك وتدخل.",
   "auth_sign_up_failed": "تعذّر إنشاء الحساب.",
   "auth_app_title": "تطبيق المدرس",
   "auth_sign_in_subtitle": "سجّل دخولك علشان تكمل",
@@ -321,7 +321,7 @@
   "auth_save_password": "حفظ كلمة المرور",
   "auth_auth_api_invalid_credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "auth_auth_api_already_registered": "الحساب ده مسجل بالفعل — جرّب تسجيل الدخول.",
-  "auth_err_email_not_confirmed": "البريد لسه مش متأكد — افتح رسالة التأكيد في بريدك الأول وبعدين سجّل دخول.",
+  "auth_err_email_not_confirmed": "البريد لسه مش متأكد — اكتب كود التأكيد اللي وصلك على بريدك علشان تفعّله وتدخل.",
   "auth_auth_api_security_wait": "لأسباب أمنية لازم تستنى دقيقة بين كل طلب إرسال وطلب.",
   "auth_auth_api_weak_password": "كلمة المرور ضعيفة — اختر كلمة أقوى (أحرف وأرقام).",
   "auth_auth_api_invalid_email": "صيغة البريد الإلكتروني غير صحيحة.",
@@ -356,7 +356,7 @@
   "auth_verify_code": "تأكيد ودخول",
   "auth_verifying": "جارٍ التأكيد…",
   "auth_resend_code": "إعادة إرسال الكود",
-  "auth_resend_in": "إعادة الإرسال متاحة بعد {seconds} ثانية",
+  "auth_resend_in": "{seconds, plural, zero{إعادة الإرسال متاحة الآن} one{إعادة الإرسال متاحة بعد ثانية واحدة} two{إعادة الإرسال متاحة بعد ثانيتين} few{إعادة الإرسال متاحة بعد {seconds} ثواني} many{إعادة الإرسال متاحة بعد {seconds} ثانية} other{إعادة الإرسال متاحة بعد {seconds} ثانية}}",
   "auth_change_number": "تغيير الرقم",
   "auth_phone_signup_note": "الدخول بالهاتف متاح بس لو ربطت رقمك من إعدادات حسابك وفعّلت واتسابك هناك — إنشاء الحساب الأول بيكون بالإيميل دايماً.",
   "auth_phone_email_fallback_hint": "مش مربوط رقمك أو القناة مش مفعّلة؟ ادخل بالإيميل من التبويب اللي فوق — هو الطريقة الأساسية دايماً.",
@@ -406,7 +406,7 @@
   "common_session_expired": "جلستك انتهت — سجّل دخولك تاني.",
   "common_schema_missing": "الميزة دي لسه مش جاهزة — هتتوفر قريبًا.",
   "auth_invalid_credentials": "البريد أو كلمة السر مش صح — راجعهم وحاول تاني.",
-  "auth_email_not_confirmed": "البريد لسه متأكدش — راجع رسايل بريدك وأكّد حسابك الأول.",
+  "auth_email_not_confirmed": "البريد لسه مش متأكد — اكتب كود التأكيد اللي وصلك على بريدك علشان تفعّله وتدخل.",
   "auth_too_many_attempts": "محاولات كتير أوي — استنى شوية وحاول تاني.",
   "auth_otp_expired": "الكود انتهت صلاحيته أو مش صح — اطلب كود جديد وحاول تاني.",
   "common_supabase_env_missing": "[تطبيق المدرس] متغيرات VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY غير موجودة — التطبيق يعمل في وضع تجريبي بلا اتصال بـ Supabase. انسخ .env.example إلى .env واملأ القيم.",
@@ -3800,10 +3800,10 @@
     "description": "مصدر الويب: auth.resendCode"
   },
   "@auth_resend_in": {
-    "description": "مصدر الويب: auth.resendIn",
+    "description": "مصدر الويب: auth.resendIn (جمع ICU)",
     "placeholders": {
       "seconds": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -14639,5 +14639,47 @@
   },
   "invoices_sheet_invoice_print": "طباعة الفاتورة",
   "invoices_print_failed": "ما قدرناش نجهّز الطباعة — حاول تاني.",
-  "home_finance_title": "المالية"
+  "home_finance_title": "المالية",
+  "auth_registration_invite_only": "التسجيل بالدعوة فقط حالياً — لو معاك دعوة من إدارة المنصة تأكد إن بريدك أو رقم موبايلك هو نفسه المسجّل في الدعوة، أو اسأل الإدارة عن تفعيل حسابك.",
+  "auth_handle_label": "اسم المستخدم (بالإنجليزية)",
+  "auth_handle_placeholder": "مثال: ahmed.math",
+  "auth_handle_hint": "حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية — من 3 لـ 30 حرف. ده اسمك العام اللي هيظهر للناس وهيبقى رابط صفحتك.",
+  "auth_handle_checking": "بنتأكد من إتاحة الاسم…",
+  "auth_handle_available": "الاسم متاح.",
+  "auth_handle_taken": "الاسم ده مستخدم من حساب تاني — جرّب اسم مختلف.",
+  "auth_handle_reserved": "الاسم ده محجوز من المنصة — جرّب اسم مختلف.",
+  "auth_handle_pending_activation": "حسابك اتعمل. اسم المستخدم @{handle} محفوظ وهيتثبت أوتوماتيك أول ما الإدارة تفعّل حسابك — مش محتاج تعمله تاني.",
+  "@auth_handle_pending_activation": {
+    "description": "مصدر الويب: auth.handlePendingActivation",
+    "placeholders": {
+      "handle": {
+        "type": "String"
+      }
+    }
+  },
+  "auth_handle_invalid": "الاسم لازم يكون حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية، من 3 لـ 30 حرف، ويبدأ وينتهي بحرف أو رقم وبلا نقطتين ورا بعض.",
+  "auth_handle_own_released": "ده كان اسمك قبل كده — تقدر ترجع له.",
+  "auth_handle_suggestions_label": "اقتراحات جاهزة:",
+  "auth_handle_auto_note": "اسم المستخدم بيتولّد تلقائياً بعد تفعيل حسابك — وتقدر تغيّره بعدين من الإعدادات.",
+  "auth_email_code_sent_notice": "بعتنا كود تأكيد من 6 أرقام على بريدك — اكتبه هنا علشان يكمّل إنشاء حسابك ويدخّلك على طول.",
+  "auth_email_code_resent_notice": "بعتنا كود جديد على بريدك — اكتب أحدث كود يوصلك هنا.",
+  "auth_enter_confirmation_code": "إدخال كود التأكيد",
+  "auth_change_email": "تغيير البريد",
+  "auth_err_account_deleted": "الحساب ده محذوف — الدخول مقفول عليه. لو الحذف كان بالغلط تواصل مع إدارة المنصة خلال 30 يومًا من الحذف.",
+  "auth_auth_api_same_password": "كلمة المرور الجديدة لازم تختلف عن الحالية.",
+  "settings_account_deleted_title": "الحساب ده محذوف",
+  "settings_account_deleted_body": "حسابك اتحذف يوم {date} والدخول مقفول عليه. بياناتك هتتمسح نهائيًا بعد يوم {purgeDate}. لو الحذف كان بالغلط، تواصل مع إدارة المنصة قبل التاريخ ده لاسترجاع الحساب.",
+  "@settings_account_deleted_body": {
+    "description": "مصدر الويب: settings.accountDeletedBody",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "purgeDate": {
+        "type": "String"
+      }
+    }
+  },
+  "settings_account_deleted_sign_out": "تسجيل الخروج",
+  "common_account_not_activated": "حسابك لسه مش مفعّل — في انتظار موافقة الإدارة"
 }

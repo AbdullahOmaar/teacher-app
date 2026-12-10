@@ -11,6 +11,8 @@ class Teacher {
     this.avatarUrl,
     this.phone,
     this.handle,
+    this.accountActivated = true,
+    this.deletedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -22,6 +24,12 @@ class Teacher {
         avatarUrl: json['avatar_url'] as String?,
         phone: json['phone'] as String?,
         handle: json['handle'] as String?,
+        // أعمدة 0091/0075 — غيابها (قراءة قديمة/قبل المهاجرة) يعني
+        // الافتراضي الآمن في الويب: مفعّل وغير محذوف.
+        accountActivated: json['account_activated'] as bool? ?? true,
+        deletedAt: json['deleted_at'] == null
+            ? null
+            : DateTime.tryParse(json['deleted_at'] as String),
         createdAt: DateTime.parse(json['created_at'] as String),
         updatedAt: DateTime.parse(json['updated_at'] as String),
       );
@@ -36,6 +44,15 @@ class Teacher {
   /// اسم المستخدم العام (0085 — مرآة `teachers.handle` في الويب).
   /// null = بلا اسم مُدّعى بعد، أو قبل تطبيق 0085.
   final String? handle;
+
+  /// تفعيل الإدارة (0091 — مرآة `teachers.account_activated`):
+  /// الحساب الجديد غير مفعّل حتى توافق الإدارة؛ الكتابة مرفوضة
+  /// خادميًا قبلها. غياب العمود = مفعّل (افتراضي الويب).
+  final bool accountActivated;
+
+  /// حذف الحساب (0075 — مرآة `teachers.deleted_at`): غير null =
+  /// محذوف، والتصفية النهائية بعد 30 يومًا. لا بيانات تُعرض عندها.
+  final DateTime? deletedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
 }

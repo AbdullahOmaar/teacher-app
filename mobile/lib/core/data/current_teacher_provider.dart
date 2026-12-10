@@ -54,3 +54,17 @@ final currentTeacherIdProvider = FutureProvider<String>((ref) async {
     }
   }
 });
+
+/// تاريخ حذف حساب المستخدم الحالي (0075 — مرآة
+/// `useAccountDeletedAt` في الويب): قراءة مستقلة متسامحة عبر
+/// الريبو — أي فشل يرجع null فلا حبس. بوابة الهوية في الغلاف
+/// تعرض شاشة «الحساب محذوف» المصممة عند وجوده.
+final accountDeletedAtProvider = FutureProvider<DateTime?>((ref) async {
+  try {
+    return await ref.watch(teacherRepositoryProvider).accountDeletedAt();
+  } catch (_) {
+    // بلا عميل مهيأ (بناء دخاني/بيانات وهمية) بناء سلسلة الريبو
+    // نفسه يفشل — متسامحة كما في الويب: لا حبس أبدًا.
+    return null;
+  }
+});

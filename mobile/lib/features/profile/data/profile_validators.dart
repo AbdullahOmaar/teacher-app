@@ -354,3 +354,81 @@ String buildPublicProfileUrl(String origin, String slug) =>
   }
   return null;
 }
+
+/// نقل صوتي مبسّط للحروف العربية ← قاعدة لاتينية صالحة (MR-D121 —
+/// مرآة `transliterateArabic` في `src/lib/handle.ts`): اسم عربي
+/// («أحمد محمد») كان يزلق إلى شرطة سفلية واحدة ثم يُسقط كله،
+/// فيخرج التسجيل بلا اسم مستخدم إطلاقًا. الخريطة حرف بحرف + حذف
+/// التشكيل والتطويل وتحويل الأرقام العربية-الهندية إلى لاتينية.
+const Map<String, String> _arTranslit = {
+  '\u0627': 'a', '\u0623': 'a', '\u0625': 'a', '\u0622': 'a',
+  '\u0671': 'a', '\u0649': 'a', '\u0629': 'a',
+  '\u0628': 'b', '\u062A': 't', '\u062B': 'th', '\u062C': 'j',
+  '\u062D': 'h', '\u062E': 'kh', '\u062F': 'd', '\u0630': 'dh',
+  '\u0631': 'r', '\u0632': 'z', '\u0633': 's', '\u0634': 'sh',
+  '\u0635': 's', '\u0636': 'd', '\u0637': 't', '\u0638': 'z',
+  '\u0639': 'a', '\u063A': 'gh', '\u0641': 'f', '\u0642': 'q',
+  '\u0643': 'k', '\u0644': 'l', '\u0645': 'm', '\u0646': 'n',
+  '\u0647': 'h', '\u0648': 'w', '\u0624': 'w', '\u064A': 'y',
+  '\u0626': 'y', '\u0621': '',
+};
+
+String transliterateArabic(String text) {
+  final out = StringBuffer();
+  for (final rune in text.runes) {
+    final ch = String.fromCharCode(rune);
+    if (ch == '\u0640') continue;
+    // التشكيل (فتحة/ضمة/كسرة/شدة/سكون/تنوين…) لا يُنطق حرفاً مستقلاً
+    if ((rune >= 0x064B && rune <= 0x065F) || rune == 0x0670) continue;
+    out.write(_arTranslit[ch] ?? ch);
+  }
+  return out
+      .toString()
+      .replaceAllMapped(
+        RegExp(r'[\u0660-\u0669]'),
+        (m) => String.fromCharCode(m.group(0)!.codeUnitAt(0) - 0x0660 + 0x30),
+      )
+      .replaceAllMapped(
+        RegExp(r'[\u06F0-\u06F9]'),
+        (m) => String.fromCharCode(m.group(0)!.codeUnitAt(0) - 0x06F0 + 0x30),
+      );
+}
+
+/// مرشّحو اسم مستخدم مضمونون (MR-D121 — مرآة `handleCandidates` في
+/// الويب): الاسم المعروض (بعد النقل الصوتي) ثم البريد ثم قاعدة
+/// احتياطية؛ كل مرشّح صالح الصيغة وغير محجوز، واللاحقة الرقمية
+/// تولّد بدائل عند التصادم — بحد أقصى [limit].
+List<String> handleCandidates(String name, [String? email, int limit = 6]) {
+  final bases = <String>[];
+  void addBase(String raw) {
+    final base = slugifyHandleBase(transliterateArabic(raw));
+    if (base.length >= handleMinLength && !bases.contains(base)) {
+      bases.add(base);
+    }
+  }
+
+  addBase(name);
+  if (email != null) addBase(emailLocalPart(email));
+  // احتياطي دائم: 'teacher' نفسه محجوز، و'teacher2' وما بعده صالح
+  addBase('teacher');
+
+  final out = <String>[];
+  for (final base in bases) {
+    for (var n = 1; n <= 4 && out.length < limit; n++) {
+      final suffix = n == 1 ? '' : '$n';
+      final stem = n == 1
+          ? base
+          : (base.length > handleMaxLength - suffix.length
+                  ? base.substring(0, handleMaxLength - suffix.length)
+                  : base)
+              .replaceAll(RegExp(r'[._]+$'), '');
+      final candidate = stem + suffix;
+      if (isValidHandle(candidate) &&
+          !isReservedHandle(candidate) &&
+          !out.contains(candidate)) {
+        out.add(candidate);
+      }
+    }
+  }
+  return out;
+}
