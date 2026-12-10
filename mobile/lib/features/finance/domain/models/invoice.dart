@@ -51,6 +51,9 @@ class InvoiceBalance {
     required this.paid,
     required this.balance,
     required this.isPaid,
+    this.status = 'issued',
+    this.voidedAt,
+    this.voidReason,
   });
 
   factory InvoiceBalance.fromJson(Map<String, dynamic> json) =>
@@ -64,6 +67,13 @@ class InvoiceBalance {
         paid: (json['paid'] as num).toDouble(),
         balance: (json['balance'] as num).toDouble(),
         isPaid: json['is_paid'] as bool,
+        // status من الـview (0086)؛ صف بلا العمود = صادرة — لا ملغاة صامتة.
+        status: json['status'] is String ? json['status'] as String : 'issued',
+        voidedAt: json['voided_at'] is String
+            ? DateTime.tryParse(json['voided_at'] as String)
+            : null,
+        voidReason:
+            json['void_reason'] is String ? json['void_reason'] as String : null,
       );
 
   final String invoiceId;
@@ -75,6 +85,13 @@ class InvoiceBalance {
   final double paid;
   final double balance;
   final bool isPaid;
+
+  /// 'issued' | 'voided' (0086) — الملغاة حالة مستقلة ولو صفّر الـview رصيدها.
+  final String status;
+  final DateTime? voidedAt;
+  final String? voidReason;
+
+  bool get isVoided => status == 'voided';
 }
 
 /// صف قائمة الفواتير: الرصيد + اسم الطالب وكوده واسم المجموعة.
@@ -89,6 +106,9 @@ class InvoiceListItem extends InvoiceBalance {
     required super.paid,
     required super.balance,
     required super.isPaid,
+    super.status,
+    super.voidedAt,
+    super.voidReason,
     required this.createdAt,
     required this.studentName,
     required this.studentCode,
@@ -106,6 +126,12 @@ class InvoiceListItem extends InvoiceBalance {
         paid: (json['paid'] as num).toDouble(),
         balance: (json['balance'] as num).toDouble(),
         isPaid: json['is_paid'] as bool,
+        status: json['status'] is String ? json['status'] as String : 'issued',
+        voidedAt: json['voided_at'] is String
+            ? DateTime.tryParse(json['voided_at'] as String)
+            : null,
+        voidReason:
+            json['void_reason'] is String ? json['void_reason'] as String : null,
         createdAt: DateTime.parse(json['created_at'] as String),
         studentName: json['student_name'] as String,
         studentCode: json['student_code'] as String,

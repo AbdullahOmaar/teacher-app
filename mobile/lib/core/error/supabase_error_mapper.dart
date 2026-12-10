@@ -15,6 +15,22 @@ AppError mapSupabaseError(Object error) {
   if (error is TimeoutException) return AppError.timeout();
 
   if (error is PostgrestException) {
+    // رموز رفض void_invoice (0086) تُترجم لرسائل محددة — لا خطأ عام.
+    final msg = error.message;
+    for (final (token, key) in const [
+      ('invoice_has_payments', 'invoices_api_void_has_payments'),
+      ('invoice_already_voided', 'invoices_api_void_already_voided'),
+      ('void_reason_required', 'invoices_api_void_reason_required'),
+      ('invoice_not_found', 'invoices_api_void_invoice_not_found'),
+    ]) {
+      if (msg.contains(token)) {
+        return AppError(
+          kind: AppErrorKind.validation,
+          arbKey: key,
+          postgresCode: error.code,
+        );
+      }
+    }
     return AppError.fromPostgresCode(error.code ?? '');
   }
 

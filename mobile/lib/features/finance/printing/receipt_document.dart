@@ -8,6 +8,7 @@ import 'package:mister/core/ui/format.dart';
 import 'package:mister/features/finance/domain/models/invoice.dart';
 import 'package:mister/features/finance/domain/models/payment.dart';
 import 'package:mister/features/finance/printing/print_document_frame.dart';
+import 'package:mister/features/finance/ui/line_description.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 class ReceiptDocument extends StatelessWidget {
@@ -77,7 +78,7 @@ class ReceiptDocument extends StatelessWidget {
           const Divider(color: PrintPaperColors.line, height: 20),
           for (final line in lines) ...[
             PrintAmountRow(
-              label: line.description ?? '',
+              label: lineDescriptionLabel(l10n, line, periodMonth: invoice.periodMonth),
               amount: formatAmount(line.amount),
             ),
             if (line.reason != null)

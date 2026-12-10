@@ -56,6 +56,12 @@ Widget _app(
   );
 }
 
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(375, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+}
+
 Future<void> _settle(WidgetTester tester) async {
   // الوهميات تتأخر 250ms — تقدّم زمني كافٍ بدل pumpAndSettle
   // (مؤشرات التحميل الدوّارة تمنع الاستقرار الكامل).
@@ -67,6 +73,7 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   testWidgets('قائمة الفواتير: قسم مراجعة الإثباتات فوق القائمة',
       (tester) async {
+    _tall(tester);
     await tester.pumpWidget(_app(const InvoicesView()));
     await _settle(tester);
     expect(find.text('إثباتات دفع قيد المراجعة'), findsOneWidget);
@@ -110,11 +117,10 @@ void main() {
     await _settle(tester);
     expect(find.text('اللي اتقرأ من اللقطة'), findsOneWidget);
     expect(find.text('مختلف عن المدّعى — راجع اللقطة'), findsOneWidget);
-    // الحقل اتعبّى بالمستخرَج (450) بدل المدّعى (300).
-    final field = tester.widget<TextField>(
-      find.byType(TextField).first,
-    );
-    expect(field.controller?.text, '450');
+    // الحقل اتعبّى بالمستخرَج (450) بدل المدّعى (300) — حقل البحث
+    // في القائمة خلف الشيت، فنفحص كل الحقول.
+    final fields = tester.widgetList<TextField>(find.byType(TextField));
+    expect(fields.any((f) => f.controller?.text == '450'), isTrue);
   });
 
   testWidgets('شيت المراجعة: الاعتماد يسجّل ويغلق بتوست الإيصال',
@@ -136,6 +142,7 @@ void main() {
 
   testWidgets('تفاصيل الفاتورة: البنود والدفعات وفتح شيت الإيصال للطباعة',
       (tester) async {
+    _tall(tester);
     final printService = FakeDocumentPrintService();
     await tester.pumpWidget(
       _app(
@@ -146,9 +153,12 @@ void main() {
     await _settle(tester);
     expect(find.text('سجل الدفعات'), findsOneWidget);
     expect(find.text('طباعة الفاتورة'), findsOneWidget);
-    await tester.tap(find.text('الإيصال').last);
+    await tester.tap(find.text('إيصال').first);
     await _settle(tester);
     expect(find.text('طباعة الإيصال'), findsWidgets);
+    // شيت الإيصال/واتساب أولاً، ثم معاينة الطباعة بزرها.
+    await tester.tap(find.text('طباعة الإيصال').last);
+    await _settle(tester);
     await tester.tap(find.text('طباعة الإيصال').last);
     await _settle(tester);
     expect(printService.calls, hasLength(1));

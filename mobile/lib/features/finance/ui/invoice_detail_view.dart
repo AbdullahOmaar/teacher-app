@@ -11,14 +11,19 @@ import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/ui/format.dart';
 import 'package:mister/core/widgets/app_badge.dart';
 import 'package:mister/core/widgets/app_button.dart';
+import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/widgets/app_card.dart';
+import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/finance/domain/models/invoice.dart';
 import 'package:mister/features/finance/domain/models/payment.dart';
 import 'package:mister/features/finance/domain/pay_state.dart';
 import 'package:mister/features/finance/printing/invoice_document.dart';
 import 'package:mister/features/finance/printing/print_preview_sheet.dart';
 import 'package:mister/features/finance/printing/receipt_document.dart';
 import 'package:mister/features/finance/ui/invoice_detail_view_model.dart';
+import 'package:mister/features/finance/ui/invoice_sheets.dart';
+import 'package:mister/features/finance/ui/line_description.dart';
 import 'package:mister/features/finance/ui/payment_method_label.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -88,17 +93,18 @@ class InvoiceDetailView extends ConsumerWidget {
   }
 }
 
-class _DetailBody extends StatelessWidget {
+class _DetailBody extends ConsumerWidget {
   const _DetailBody({required this.state});
 
   final InvoiceDetailState state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final invoice = state.invoice!;
     final payState = payStateOf(invoice);
+    final overpaid = overpaidOf(invoice);
     final latestPayment = state.payments
         .where((p) => p.amount > 0 && p.reversesPaymentId == null)
         .firstOrNull;
@@ -132,6 +138,15 @@ class _DetailBody extends StatelessWidget {
                     ),
                   ),
                   switch (payState) {
+                    InvoicePayState.voided => AppBadge(
+                        label: l10n.invoices_detail_invoice_voided_badge,
+                        tone: AppBadgeTone.neutral,
+                      ),
+                    InvoicePayState.paid when overpaid > 0 => AppBadge(
+                        label: l10n.invoices_overpaid_by(
+                            formatMoneyText(l10n, overpaid),),
+                        tone: AppBadgeTone.ok,
+                      ),
                     InvoicePayState.paid => AppBadge(
                         label: l10n.invoices_badge_paid,
                         tone: AppBadgeTone.ok,
@@ -166,7 +181,7 @@ class _DetailBody extends StatelessWidget {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    line.description ?? '',
+                                    lineDescriptionLabel(l10n, line, periodMonth: invoice.periodMonth),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -223,11 +238,20 @@ class _DetailBody extends StatelessWidget {
               ),
               _TotalRow(
                 label: l10n.invoices_remaining,
-                value: invoice.balance > 0
+                value: invoice.isVoided
                     ? formatAmount(invoice.balance)
-                    : l10n.invoices_paid_in_full,
+                    : overpaid > 0
+                        ? l10n.invoices_overpaid_by(
+                            formatMoneyText(l10n, overpaid),)
+                        : invoice.balance > 0
+                            ? formatAmount(invoice.balance)
+                            : l10n.invoices_paid_in_full,
                 bold: true,
-                color: invoice.balance > 0 ? colors.warnText : colors.ok,
+                color: invoice.isVoided
+                    ? null
+                    : invoice.balance > 0
+                        ? colors.warnText
+                        : colors.ok,
               ),
               const SizedBox(height: 16),
               Row(
@@ -266,6 +290,96 @@ class _DetailBody extends StatelessWidget {
                   ),
                 ],
               ),
+              if (!invoice.isVoided && invoice.balance > 0) ...[
+                const SizedBox(height: 8),
+                AppButton(
+                  label: l10n.invoices_record_payment,
+                  icon: Icons.payments_outlined,
+                  full: true,
+                  onPressed: () => showPaySheet(
+                    context,
+                    teacherId: state.teacherId,
+                    invoice: invoice,
+                    onPaid: (payment) {
+                      ref
+                          .read(invoiceDetailViewModelProvider(invoice.invoiceId)
+                              .notifier,)
+                          .load();
+                      // إيصال فوري بعد الدفع بأرصدة محدثة (الويب).
+                      final updated = InvoiceListItem(
+                        invoiceId: invoice.invoiceId,
+                        teacherId: invoice.teacherId,
+                        studentId: invoice.studentId,
+                        groupId: invoice.groupId,
+                        periodMonth: invoice.periodMonth,
+                        total: invoice.total,
+                        paid: invoice.paid + payment.amount,
+                        balance: invoice.balance - payment.amount,
+                        isPaid: invoice.balance - payment.amount <= 0,
+                        status: invoice.status,
+                        voidedAt: invoice.voidedAt,
+                        voidReason: invoice.voidReason,
+                        createdAt: invoice.createdAt,
+                        studentName: invoice.studentName,
+                        studentCode: invoice.studentCode,
+                        groupName: invoice.groupName,
+                      );
+                      showReceiptWhatsAppSheet(
+                        context,
+                        teacherId: state.teacherId,
+                        invoice: updated,
+                        payment: payment,
+                        onPrint: () =>
+                            _openReceipt(context, state, payment),
+                      );
+                    },
+                  ),
+                ),
+              ],
+              if (!invoice.isVoided) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (state.isAttendedBilling) ...[
+                      Expanded(
+                        child: AppButton(
+                          label: l10n.invoices_sheet_adjust_title,
+                          icon: Icons.fact_check_outlined,
+                          variant: AppButtonVariant.soft,
+                          onPressed: () => showAdjustSheet(
+                            context,
+                            teacherId: state.teacherId,
+                            invoice: invoice,
+                            onDone: () => ref
+                                .read(invoiceDetailViewModelProvider(
+                                        invoice.invoiceId,)
+                                    .notifier,)
+                                .load(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: AppButton(
+                        label: l10n.invoices_discount_sheet_title,
+                        icon: Icons.percent_outlined,
+                        variant: AppButtonVariant.soft,
+                        onPressed: () => showDiscountSheet(
+                          context,
+                          teacherId: state.teacherId,
+                          invoice: invoice,
+                          onDone: () => ref
+                              .read(invoiceDetailViewModelProvider(
+                                      invoice.invoiceId,)
+                                  .notifier,)
+                              .load(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               if (latestPayment != null) ...[
                 const SizedBox(height: 8),
                 AppButton(
@@ -273,7 +387,14 @@ class _DetailBody extends StatelessWidget {
                   icon: Icons.receipt_outlined,
                   variant: AppButtonVariant.ghost,
                   full: true,
-                  onPressed: () => _openReceipt(context, state, latestPayment),
+                  onPressed: () => showReceiptWhatsAppSheet(
+                    context,
+                    teacherId: state.teacherId,
+                    invoice: invoice,
+                    payment: latestPayment,
+                    onPrint: () =>
+                        _openReceipt(context, state, latestPayment),
+                  ),
                 ),
               ],
             ],
@@ -299,13 +420,112 @@ class _DetailBody extends StatelessWidget {
                 for (final payment in state.payments)
                   _PaymentRow(
                     payment: payment,
-                    onReceipt: () => _openReceipt(context, state, payment),
+                    onReceipt: () => showReceiptWhatsAppSheet(
+                      context,
+                      teacherId: state.teacherId,
+                      invoice: invoice,
+                      payment: payment,
+                      onPrint: () => _openReceipt(context, state, payment),
+                    ),
+                    onVoid: (payment.amount > 0 &&
+                            !payment.voided &&
+                            payment.reversesPaymentId == null)
+                        ? () => _confirmVoidPayment(context, ref, payment)
+                        : null,
                   ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 20),
+        if (invoice.isVoided)
+          AppCard(
+            child: Text(
+              '${l10n.invoices_detail_void_invoice_note}'
+              '${invoice.voidReason != null ? ' — ${invoice.voidReason}' : ''}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
+        else
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppButton(
+                  label: l10n.invoices_detail_void_invoice_btn,
+                  icon: Icons.block_outlined,
+                  variant: AppButtonVariant.danger,
+                  full: true,
+                  onPressed: invoice.paid > 0
+                      ? null
+                      : () => showVoidInvoiceSheet(
+                            context,
+                            teacherId: state.teacherId,
+                            invoice: invoice,
+                            onDone: () => ref
+                                .read(invoiceDetailViewModelProvider(
+                                        invoice.invoiceId,)
+                                    .notifier,)
+                                .load(),
+                          ),
+                ),
+                if (invoice.paid > 0) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.invoices_detail_void_invoice_blocked_payments,
+                    style: Theme.of(context).textTheme.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
             ),
           ),
       ],
     );
+  }
+
+  Future<void> _confirmVoidPayment(
+    BuildContext context,
+    WidgetRef ref,
+    Payment payment,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final invoice = state.invoice!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.invoices_detail_void),
+        content: Text(
+          l10n.invoices_detail_void_confirm(
+            formatMoneyText(l10n, payment.amount),
+            payment.receiptNo ?? '',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.invoices_cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.invoices_detail_void),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref
+          .read(invoicesRepositoryProvider)
+          .voidPayment(state.teacherId, payment);
+      if (!context.mounted) return;
+      showAppSuccessToast(context, l10n.invoices_detail_void_success_toast);
+      await ref
+          .read(invoiceDetailViewModelProvider(invoice.invoiceId).notifier)
+          .load();
+    } catch (e) {
+      if (!context.mounted) return;
+      showAppToast(context, sheetErrorText(l10n, e));
+    }
   }
 
   void _openReceipt(
@@ -370,10 +590,15 @@ class _TotalRow extends StatelessWidget {
 }
 
 class _PaymentRow extends StatelessWidget {
-  const _PaymentRow({required this.payment, required this.onReceipt});
+  const _PaymentRow({
+    required this.payment,
+    required this.onReceipt,
+    this.onVoid,
+  });
 
   final Payment payment;
   final VoidCallback onReceipt;
+  final VoidCallback? onVoid;
 
   @override
   Widget build(BuildContext context) {
@@ -423,6 +648,12 @@ class _PaymentRow extends StatelessWidget {
             icon: const Icon(Icons.receipt_outlined, size: 18),
             label: Text(l10n.invoices_detail_receipt_btn),
           ),
+          if (onVoid != null)
+            TextButton.icon(
+              onPressed: onVoid,
+              icon: const Icon(Icons.undo_outlined, size: 18),
+              label: Text(l10n.invoices_detail_void),
+            ),
         ],
       ),
     );
