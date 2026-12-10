@@ -73,6 +73,7 @@ import 'package:mister/features/new_features/data/new_features_service_impl.dart
 import 'package:mister/features/platform_admin/data/admin_excel_file_service.dart';
 import 'package:mister/features/platform_admin/data/platform_admin_repository.dart';
 import 'package:mister/features/platform_admin/data/platform_admin_repository_impl.dart';
+import 'package:mister/features/portal/data/proof_image_picker.dart';
 import 'package:mister/features/settings/data/logo_image_picker.dart';
 import 'package:mister/features/settings/data/settings_repository.dart';
 import 'package:mister/features/settings/data/settings_repository_impl.dart';
@@ -322,6 +323,12 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
 /// F3-T15 — منتقي صورة شعار الهوية (image_picker خلف واجهة ضيقة).
 final logoImagePickerProvider = Provider<LogoImagePicker>(
   (ref) => DeviceLogoImagePicker(),
+);
+
+/// مزامنة الويب — منتقي لقطة إثبات دفع بوابة ولي الأمر
+/// (image_picker خلف واجهة ضيقة، إعادة مقاس 1600px/جودة 85).
+final proofImagePickerProvider = Provider<ProofImagePicker>(
+  (ref) => DeviceProofImagePicker(),
 );
 
 /// F3-T3 — النسخ الاحتياطي والاستيراد (عقود v3.2 §9-2 — خط أ):
