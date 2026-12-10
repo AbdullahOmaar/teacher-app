@@ -15,6 +15,15 @@ AppError mapSupabaseError(Object error) {
   if (error is TimeoutException) return AppError.timeout();
 
   if (error is PostgrestException) {
+    // علامة حاجز نقل الحصة للماضي (trigger ‏0083 — MR-D20): الكود
+    // 23514 وحده لا يميّزها، فتُقرأ العلامة من الرسالة كـ `classifyError`
+    // في الويب وتُعرض برسالتها المصممة لا بالخطأ العام.
+    if (error.message.contains('session_move_to_past')) {
+      return const AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'schedule_move_past_date_error',
+      );
+    }
     return AppError.fromPostgresCode(error.code ?? '');
   }
 
