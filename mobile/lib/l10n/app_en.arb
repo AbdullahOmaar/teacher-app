@@ -1373,6 +1373,9 @@
   "portal_access_sec_student_homework": "Homework and attendance rate",
   "portal_access_sec_student_grades": "Grades and exam results",
   "portal_access_sec_student_money": "Money status, invoices and payments",
+  "portal_access_sec_student_content": "Content section (courses and playlists)",
+  "portal_access_saved_toast": "Portal settings saved",
+  "portal_access_save_error_toast": "We could not save the settings — try again",
   "portal_sheet_status_active": "Active",
   "portal_sheet_status_expired": "Expired",
   "portal_sheet_status_revoked": "Revoked",
@@ -1401,9 +1404,10 @@
   "portal_sheet_no_tokens": "No links have been created for this student yet.",
   "portal_sheet_revoke_error_toast": "Something went wrong while revoking the link — try again",
   "portal_manage_loading": "Loading link status…",
-  "portal_manage_intro_pre": "Each student has their own portal link sent to their guardian on WhatsApp, valid for",
-  "portal_manage_intro_days": "30 days",
-  "portal_manage_intro_post": "and it shows only attendance, grades, and financial status (read-only). Regenerating a link revokes the old one immediately.",
+  "portal_manage_intro_short": "Each student has their own portal link sent to their parent on WhatsApp, showing attendance, grades and the financial position only (read-only).",
+  "portal_manage_search_placeholder": "Search by name, code or parent mobile…",
+  "portal_manage_no_match_title": "No student matches your search",
+  "portal_manage_no_match_hint": "Try a different name, code or number",
   "portal_manage_empty_title": "No Active Students",
   "portal_manage_empty_hint": "Add students first, then generate portal links from here or from the student's profile",
   "portal_manage_code_label": "Code:",
@@ -8058,6 +8062,15 @@
   "@portal_access_sec_student_money": {
     "description": "مصدر الويب: portal.secStudentMoney"
   },
+  "@portal_access_sec_student_content": {
+    "description": "مصدر الويب: portal.secStudentContent"
+  },
+  "@portal_access_saved_toast": {
+    "description": "مصدر الويب: portal.accessSavedToast"
+  },
+  "@portal_access_save_error_toast": {
+    "description": "مصدر الويب: portal.accessSaveErrorToast"
+  },
   "@portal_sheet_status_active": {
     "description": "مصدر الويب: portal.sheetStatusActive"
   },
@@ -8170,14 +8183,17 @@
   "@portal_manage_loading": {
     "description": "مصدر الويب: portal.manageLoading"
   },
-  "@portal_manage_intro_pre": {
-    "description": "مصدر الويب: portal.manageIntroPre"
+  "@portal_manage_intro_short": {
+    "description": "مصدر الويب: portal.manageIntroShort"
   },
-  "@portal_manage_intro_days": {
-    "description": "مصدر الويب: portal.manageIntroDays"
+  "@portal_manage_search_placeholder": {
+    "description": "مصدر الويب: portal.manageSearchPlaceholder"
   },
-  "@portal_manage_intro_post": {
-    "description": "مصدر الويب: portal.manageIntroPost"
+  "@portal_manage_no_match_title": {
+    "description": "مصدر الويب: portal.manageNoMatchTitle"
+  },
+  "@portal_manage_no_match_hint": {
+    "description": "مصدر الويب: portal.manageNoMatchHint"
   },
   "@portal_manage_empty_title": {
     "description": "مصدر الويب: portal.manageEmptyTitle"

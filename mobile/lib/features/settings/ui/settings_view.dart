@@ -597,6 +597,15 @@ class _SettingsContent extends ConsumerWidget {
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/enrol'),
         ),
+        // إدارة روابط البوابة (مطابقة الويب /portal-links): صف في
+        // الإعدادات مرآة بند «بوابة ولي الأمر» في قائمة «المزيد»
+        // بالويب — بلا صفحة «المزيد» هنا.
+        AppListRow(
+          leading: const Icon(Icons.account_box_outlined),
+          title: l10n.settings_more_portal,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/portal-links'),
+        ),
         // F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): صف في
         // الإعدادات (حيث يعيش تلميح النسخة) — لا صفحة «المزيد».
         AppListRow(

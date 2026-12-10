@@ -90,6 +90,7 @@ class FakeDatabase {
       portalStudentShowHomework: true,
       portalStudentShowGrades: true,
       portalStudentShowMoney: true,
+      portalStudentShowContent: true,
       lastExportAt: null,
       printFont: null,
       createdAt: created,
