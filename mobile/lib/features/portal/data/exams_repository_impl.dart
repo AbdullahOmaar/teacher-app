@@ -188,6 +188,21 @@ class ExamsRepositoryImpl implements ExamsRepository {
   }
 
   @override
+  Future<ExamStartResult> startAttemptAccount(
+    String rawToken,
+    String sessionToken,
+  ) async {
+    final data = await _supabase.rpc('exam_start_attempt_account', {
+      'p_token': rawToken,
+      'p_session_token': sessionToken,
+    });
+    final error = data?['error'] as String?;
+    if (error != null) throw mapExamError(error);
+    if (data == null) throw AppError.unknown();
+    return ExamStartResult.fromJson(data);
+  }
+
+  @override
   Future<ExamSubmitResult> submitAttempt(
     String rawToken,
     String attemptId,

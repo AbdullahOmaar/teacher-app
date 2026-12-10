@@ -10,6 +10,16 @@ import 'package:mister/features/portal/domain/models/portal.dart';
 /// واجهة مصادقة البوابات (الخدمة عديمة الحالة — لا تعرف الموديلات
 /// إلا كقيم مرجَعة؛ التخزين عبر PortalSessionStore).
 abstract class PortalAuthService {
+  /// بدء الدخول (0099): جلسة فورية أو قائمة سناتر للاختيار أو خطأ.
+  Future<LoginOutcome> loginStart(String username, String password);
+
+  /// إكمال الدخول بعد اختيار السنتر بنفس الاعتماد (portal_login_choose).
+  Future<PortalLoginResult> loginChoose(
+    String username,
+    String password,
+    String accountId,
+  );
+
   Future<PortalLoginResult> login(String username, String password);
   Future<PortalSessionInfo> sessionStudents(String sessionToken);
   Future<void> logout(String sessionToken);
@@ -36,8 +46,7 @@ class PortalSessionStore {
 
   final SecureKeyValueStore _store;
 
-  static String keyFor(PortalAccountRole role) =>
-      'portal.session.${role.name}';
+  static String keyFor(PortalAccountRole role) => 'portal.session.${role.name}';
 
   Future<void> save(PortalAccountRole role, String token) =>
       _store.write(keyFor(role), token);
@@ -58,17 +67,53 @@ class PortalAuthServiceImpl implements PortalAuthService {
   final SupabaseService _supabase;
 
   @override
-  Future<PortalLoginResult> login(String username, String password) async {
+  Future<LoginOutcome> loginStart(String username, String password) async {
     final data = await _supabase.rpc('portal_login', {
       'p_username': username,
       'p_password': password,
     });
-    final error = data?['error'] as String?;
-    if (error != null) {
-      throw mapPortalAuthError(error, 'portal_login_error');
-    }
-    if (data == null) throw AppError.unknown();
-    return PortalLoginResult.fromJson(data);
+    return LoginOutcome.resolve(data);
+  }
+
+  @override
+  Future<PortalLoginResult> loginChoose(
+    String username,
+    String password,
+    String accountId,
+  ) async {
+    final data = await _supabase.rpc('portal_login_choose', {
+      'p_username': username,
+      'p_password': password,
+      'p_account_id': accountId,
+    });
+    final outcome = LoginOutcome.resolve(data);
+    return switch (outcome.kind) {
+      LoginOutcomeKind.session => outcome.result!,
+      LoginOutcomeKind.choices => throw mapPortalAuthError(
+          'multiple accounts match',
+          'portal_login_error',
+        ),
+      LoginOutcomeKind.error => throw mapPortalAuthError(
+          outcome.message,
+          'portal_login_error',
+        ),
+    };
+  }
+
+  @override
+  Future<PortalLoginResult> login(String username, String password) async {
+    final outcome = await loginStart(username, password);
+    return switch (outcome.kind) {
+      LoginOutcomeKind.session => outcome.result!,
+      LoginOutcomeKind.choices => throw mapPortalAuthError(
+          'multiple accounts match',
+          'portal_login_error',
+        ),
+      LoginOutcomeKind.error => throw mapPortalAuthError(
+          outcome.message,
+          'portal_login_error',
+        ),
+    };
   }
 
   @override

@@ -18,6 +18,7 @@ import 'package:mister/core/widgets/app_text_field.dart';
 import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/portal/domain/models/exam.dart';
+import 'package:mister/features/portal/ui/portal_access_widgets.dart';
 import 'package:mister/features/portal/ui/exam_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -42,8 +43,7 @@ class ExamView extends ConsumerWidget {
         ),
       ),
       body: switch (state) {
-        UiLoading<ExamData>() || UiInitial<ExamData>() =>
-          const LoadingState(),
+        UiLoading<ExamData>() || UiInitial<ExamData>() => const LoadingState(),
         UiError<ExamData>(:final error) => ErrorState(
             message: localizeAppError(l10n, error),
             onRetry: () => ref.read(provider.notifier).load(),
@@ -59,7 +59,8 @@ class _ExamBody extends StatelessWidget {
   const _ExamBody({required this.data, required this.provider});
 
   final ExamData data;
-  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String> provider;
+  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String>
+      provider;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +77,8 @@ class _ExamIntro extends ConsumerStatefulWidget {
   const _ExamIntro({required this.data, required this.provider});
 
   final ExamData data;
-  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String> provider;
+  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String>
+      provider;
 
   @override
   ConsumerState<_ExamIntro> createState() => _ExamIntroState();
@@ -127,8 +129,7 @@ class _ExamIntroState extends ConsumerState<_ExamIntro> {
     final now = DateTime.now();
     final startsAt =
         info.startsAt == null ? null : DateTime.tryParse(info.startsAt!);
-    final endsAt =
-        info.endsAt == null ? null : DateTime.tryParse(info.endsAt!);
+    final endsAt = info.endsAt == null ? null : DateTime.tryParse(info.endsAt!);
     if (startsAt != null && now.isBefore(startsAt)) {
       return EmptyState(
         icon: Icons.schedule,
@@ -152,77 +153,188 @@ class _ExamIntroState extends ConsumerState<_ExamIntro> {
         top: 16,
         bottom: 32,
       ),
-      child: AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              info.groupName == null
-                  ? info.title
-                  : l10n.exams_page_group_prefix(info.groupName!) +
-                      info.title,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppBadge(
-                  label: info.durationMinutes == null
-                      ? l10n.exams_page_no_time_limit
-                      : l10n.exams_page_duration_chip(
-                          info.durationMinutes.toString(),
-                        ),
+                Text(
+                  info.groupName == null
+                      ? info.title
+                      : l10n.exams_page_group_prefix(info.groupName!) +
+                          info.title,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-                AppBadge(
-                  label: l10n.exams_page_attempts_chip(
-                    info.maxAttempts,
-                  ),
-                ),
-                AppBadge(
-                  label: l10n.exams_page_questions_summary(
-                    info.questionsCount,
-                    formatAmount(info.totalPoints),
-                  ),
-                ),
-                if (info.endsAt != null)
-                  AppBadge(
-                    label: l10n.exams_page_deadline_chip(
-                      info.endsAt!.length >= 10
-                          ? info.endsAt!.substring(0, 10)
-                          : info.endsAt!,
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    AppBadge(
+                      label: info.durationMinutes == null
+                          ? l10n.exams_page_no_time_limit
+                          : l10n.exams_page_duration_chip(
+                              info.durationMinutes.toString(),
+                            ),
                     ),
-                  ),
+                    AppBadge(
+                      label: l10n.exams_page_attempts_chip(
+                        info.maxAttempts,
+                      ),
+                    ),
+                    AppBadge(
+                      label: l10n.exams_page_questions_summary(
+                        info.questionsCount,
+                        formatAmount(info.totalPoints),
+                      ),
+                    ),
+                    if (info.endsAt != null)
+                      AppBadge(
+                        label: l10n.exams_page_deadline_chip(
+                          info.endsAt!.length >= 10
+                              ? info.endsAt!.substring(0, 10)
+                              : info.endsAt!,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.exams_page_intro_note,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.muted,
+                      ),
+                ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  controller: _code,
+                  label: l10n.exams_page_code_label,
+                  hint: l10n.exams_page_code_placeholder,
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  FieldError(message: _error!),
+                ],
+                const SizedBox(height: 16),
+                AppButton(
+                  label: _busy
+                      ? l10n.exams_page_starting
+                      : l10n.exams_page_start_exam,
+                  onPressed: _busy || _code.text.trim().isEmpty ? null : _start,
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.exams_page_intro_note,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.muted,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            AppTextField(
-              controller: _code,
-              label: l10n.exams_page_code_label,
-              hint: l10n.exams_page_code_placeholder,
-              onChanged: (_) => setState(() {}),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              FieldError(message: _error!),
+          ),
+          const SizedBox(height: 16),
+          _ExamAccountCard(data: widget.data, provider: widget.provider),
+        ],
+      ),
+    );
+  }
+}
+
+/// بطاقة الدخول بحساب الطالب (0121): نفس نموذج دخول البوابة ونفس
+/// جلستها — جلسة قائمة تعرض زر المتابعة وتبديل الحساب، وبلا جلسة
+/// نموذج الدخول (ومنتقي السنتر عند تعدد المطابقات 0099).
+class _ExamAccountCard extends ConsumerStatefulWidget {
+  const _ExamAccountCard({required this.data, required this.provider});
+
+  final ExamData data;
+  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String>
+      provider;
+
+  @override
+  ConsumerState<_ExamAccountCard> createState() => _ExamAccountCardState();
+}
+
+class _ExamAccountCardState extends ConsumerState<_ExamAccountCard> {
+  String? _error;
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } on AppError catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = localizeAppError(AppLocalizations.of(context), e),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final notifier = ref.read(widget.provider.notifier);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.login, size: 19, color: colors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.exams_page_account_title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ],
-            const SizedBox(height: 16),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.exams_page_account_hint,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colors.muted,
+                ),
+          ),
+          const SizedBox(height: 16),
+          if (widget.data.choices.isNotEmpty)
+            PortalCentrePicker(
+              choices: widget.data.choices,
+              onChoose: notifier.chooseCentre,
+              onBack: notifier.backFromCentrePicker,
+            )
+          else if (widget.data.sessionStudentName != null) ...[
             AppButton(
-              label:
-                  _busy ? l10n.exams_page_starting : l10n.exams_page_start_exam,
-              onPressed:
-                  _busy || _code.text.trim().isEmpty ? null : _start,
+              label: _busy
+                  ? l10n.exams_page_starting
+                  : l10n.exams_page_account_continue(
+                      widget.data.sessionStudentName!,
+                    ),
+              onPressed: _busy ? null : () => _run(notifier.startWithAccount),
             ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: _busy ? null : () => _run(notifier.switchAccount),
+                child: Text(l10n.exams_page_account_switch),
+              ),
+            ),
+          ] else
+            PortalLoginFormFields(
+              usernameLabel: l10n.portal_login_username_code,
+              usernamePlaceholder: l10n.portal_login_username_code_placeholder,
+              onSubmit: notifier.loginWithAccount,
+            ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            FieldError(message: _error!),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -233,7 +345,8 @@ class _ExamAnswering extends ConsumerStatefulWidget {
   const _ExamAnswering({required this.data, required this.provider});
 
   final ExamData data;
-  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String> provider;
+  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String>
+      provider;
 
   @override
   ConsumerState<_ExamAnswering> createState() => _ExamAnsweringState();
@@ -514,9 +627,8 @@ class _QuestionCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: chosen == option ? colors.soft : null,
                       border: Border.all(
-                        color: chosen == option
-                            ? colors.primary
-                            : colors.border,
+                        color:
+                            chosen == option ? colors.primary : colors.border,
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -551,7 +663,8 @@ class _ExamResult extends ConsumerWidget {
   const _ExamResult({required this.data, required this.provider});
 
   final ExamData data;
-  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String> provider;
+  final NotifierFamilyProvider<ExamViewModel, UiState<ExamData>, String>
+      provider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

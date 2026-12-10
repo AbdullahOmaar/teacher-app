@@ -11,8 +11,14 @@ AppError _validation(String arbKey) =>
     AppError(kind: AppErrorKind.validation, arbKey: arbKey);
 
 /// خطأ دخول/claim/تغيير كلمة سر بوابة — الرسالة الخادمية عامة عمدًا.
-AppError mapPortalAuthError(String? message, String fallbackKey) =>
-    _auth(fallbackKey);
+/// تعدد المطابقات (0099) له رسالته المصممة كما في showError بالويب.
+AppError mapPortalAuthError(String? message, String fallbackKey) {
+  final msg = (message ?? '').toLowerCase();
+  if (msg.contains('multiple accounts match')) {
+    return _auth('portal_login_multiple_error');
+  }
+  return _auth(fallbackKey);
+}
 
 /// خطأ رابط بوابة غير صالح/منتهٍ (overview / proofs / notifications).
 bool _isInvalidLink(String message) =>
@@ -88,6 +94,12 @@ AppError mapExamError(String? message) {
   }
   if (msg.contains('time expired')) {
     return _validation('exam_error_time_expired');
+  }
+  if (msg.contains('portal session invalid')) {
+    return _auth('exam_error_session_invalid');
+  }
+  if (msg.contains('student account required')) {
+    return _auth('exam_error_student_account_required');
   }
   return _validation('exam_error_generic');
 }

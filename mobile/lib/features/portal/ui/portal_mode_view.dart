@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/app_colors.dart';
@@ -22,8 +23,12 @@ import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/finance/domain/models/payment.dart';
 import 'package:mister/features/finance/domain/models/payment_proof.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
+import 'package:mister/features/portal/domain/portal_calendar.dart';
+import 'package:mister/features/portal/domain/portal_helpers.dart';
+import 'package:mister/features/portal/ui/portal_access_widgets.dart';
 import 'package:mister/features/portal/ui/portal_mode_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// شاشة وضع البوابة — الدور + معرّف الطالب + التوكن الخام من المسار.
 class PortalModeView extends ConsumerWidget {
@@ -77,8 +82,8 @@ class _PortalModeBody extends ConsumerWidget {
   const _PortalModeBody({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,6 +97,22 @@ class _PortalModeBody extends ConsumerWidget {
           ),
           child: _LoginCard(data: data, provider: provider),
         ),
+      PortalModeStep.centrePicker => SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.only(
+            start: 16,
+            end: 16,
+            top: 16,
+            bottom: 32,
+          ),
+          child: AppCard(
+            child: PortalCentrePicker(
+              choices: data.choices,
+              onChoose: (accountId) =>
+                  ref.read(provider.notifier).chooseCentre(accountId),
+              onBack: () => ref.read(provider.notifier).backToLogin(),
+            ),
+          ),
+        ),
       PortalModeStep.picker => _StudentPicker(data: data, provider: provider),
       PortalModeStep.message => _PortalMessage(data: data),
       PortalModeStep.overview =>
@@ -101,56 +122,17 @@ class _PortalModeBody extends ConsumerWidget {
 }
 
 /// بطاقة الدخول بحساب (اسم دخول + كلمة سر) — مرآة PortalLoginForm.
-class _LoginCard extends ConsumerStatefulWidget {
+class _LoginCard extends ConsumerWidget {
   const _LoginCard({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
-  ConsumerState<_LoginCard> createState() => _LoginCardState();
-}
-
-class _LoginCardState extends ConsumerState<_LoginCard> {
-  final _username = TextEditingController();
-  final _password = TextEditingController();
-  String? _error;
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _username.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ref.read(widget.provider.notifier).login(
-            _username.text.trim(),
-            _password.text,
-          );
-    } on AppError catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = localizeAppError(AppLocalizations.of(context), e),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final guardian = widget.data.role == PortalAccountRole.guardian;
+    final guardian = data.role == PortalAccountRole.guardian;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -167,41 +149,15 @@ class _LoginCardState extends ConsumerState<_LoginCard> {
                 ),
           ),
           const SizedBox(height: 16),
-          AppTextField(
-            controller: _username,
-            label: guardian
+          PortalLoginFormFields(
+            usernameLabel: guardian
                 ? l10n.portal_login_username_guardian
                 : l10n.portal_login_username_code,
-            hint: guardian
+            usernamePlaceholder: guardian
                 ? l10n.portal_login_username_guardian_placeholder
                 : l10n.portal_login_username_code_placeholder,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          AppField(
-            label: l10n.portal_login_password,
-            child: TextField(
-              controller: _password,
-              obscureText: true,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(),
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            FieldError(message: _error!),
-          ],
-          const SizedBox(height: 16),
-          AppButton(
-            label:
-                _busy ? l10n.portal_login_logging_in : l10n.portal_login_submit,
-            onPressed: _busy ||
-                    _username.text.trim().isEmpty ||
-                    _password.text.isEmpty
-                ? null
-                : _submit,
+            onSubmit: (username, password) =>
+                ref.read(provider.notifier).login(username, password),
           ),
         ],
       ),
@@ -214,8 +170,8 @@ class _StudentPicker extends ConsumerWidget {
   const _StudentPicker({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -280,8 +236,8 @@ class _OverviewScroll extends ConsumerWidget {
   const _OverviewScroll({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -296,14 +252,19 @@ class _OverviewScroll extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _BrandHeader(data: data),
           if (data.role == PortalAccountRole.guardian &&
               data.guardianOverview != null)
             _GuardianOverview(data: data, provider: provider)
           else if (data.role == PortalAccountRole.student &&
               data.studentOverview != null)
             _StudentOverview(data: data),
-          const SizedBox(height: 24),
-          _AccountCard(data: data, provider: provider),
+          // بطاقة حساب الطالب في آخر الصفحة كما الويب؛ ولي الأمر
+          // بطاقته بعد البانر مباشرة داخل نظرة ولي الأمر.
+          if (data.role == PortalAccountRole.student) ...[
+            const SizedBox(height: 24),
+            _AccountCard(data: data, provider: provider),
+          ],
           const SizedBox(height: 16),
           Text(
             data.role == PortalAccountRole.guardian
@@ -313,6 +274,62 @@ class _OverviewScroll extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: context.appColors.muted,
                 ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// هوية المركز البيضاء أعلى النظرة (PublicPageShell في الويب): شعار
+/// السنتر واسمه والعنوان الفرعي — تظهر فقط عند وجود اسم في الهوية.
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader({required this.data});
+
+  final PortalModeData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final brand = data.guardianOverview?.brand ?? data.studentOverview?.brand;
+    final name = brand?.name;
+    if (name == null || name.isEmpty) return const SizedBox.shrink();
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        children: [
+          if (brand?.logoUrl != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                brand!.logoUrl!,
+                width: 44,
+                height: 44,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  name,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                Text(
+                  data.role == PortalAccountRole.guardian
+                      ? l10n.portal_page_shell_subtitle
+                      : l10n.student_portal_page_title,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.muted,
+                      ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -396,9 +413,7 @@ String _clockTime(String value) {
 /// نسبة الحضور للعرض (92.0 → '92%').
 String _rateText(double? rate) {
   if (rate == null) return '';
-  return rate == rate.truncateToDouble()
-      ? '${rate.toInt()}%'
-      : '$rate%';
+  return rate == rate.truncateToDouble() ? '${rate.toInt()}%' : '$rate%';
 }
 
 /// تسمية شهر 'YYYY-MM' — مرآة periodLabel في الويب (اسم الشهر + السنة).
@@ -447,8 +462,8 @@ class _GuardianOverview extends ConsumerWidget {
   const _GuardianOverview({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -472,6 +487,10 @@ class _GuardianOverview extends ConsumerWidget {
             ],
           ),
         ],
+        // بطاقة الحساب بعد البانر ومبدّل الأبناء مباشرة (بند مالك
+        // 2026-12-01 في الويب — قسم كلمة السر واضح فوق، لا مدفون).
+        const SizedBox(height: 16),
+        _AccountCard(data: data, provider: provider),
         if (sections[GuardianSectionKey.attendance] ?? true) ...[
           const SizedBox(height: 16),
           _NotificationsSection(data: data, provider: provider),
@@ -484,18 +503,18 @@ class _GuardianOverview extends ConsumerWidget {
           const SizedBox(height: 16),
           _GuardianGroupsSection(groups: overview.groups),
         ],
-        if (sections[GuardianSectionKey.scores] ?? true &&
-            overview.latestScores.isNotEmpty) ...[
+        // الدرجات والحضور يعرضان حالة الفراغ المصممة كالويب؛
+        // الملاحظات وحدها تختفي عند الفراغ (شرط الويب حرفيًا).
+        if (sections[GuardianSectionKey.scores] ?? true) ...[
           const SizedBox(height: 16),
           _GuardianScoresSection(scores: overview.latestScores),
         ],
-        if (sections[GuardianSectionKey.notes] ?? true &&
-            overview.notes.isNotEmpty) ...[
+        if (sections[GuardianSectionKey.notes] ??
+            true && overview.notes.isNotEmpty) ...[
           const SizedBox(height: 16),
           _GuardianNotesSection(notes: overview.notes),
         ],
-        if (sections[GuardianSectionKey.attendance] ?? true &&
-            overview.recentAttendance.isNotEmpty) ...[
+        if (sections[GuardianSectionKey.attendance] ?? true) ...[
           const SizedBox(height: 16),
           _GuardianAttendanceSection(rows: overview.recentAttendance),
         ],
@@ -652,21 +671,32 @@ class _NotificationsSection extends ConsumerWidget {
   const _NotificationsSection({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final notifs = data.notifications;
     if (notifs == null) {
-      return AppCard(
-        child: Text(
-          l10n.portal_page_notif_loading,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.appColors.muted,
-              ),
-        ),
+      // عزل فشل القسم: رسالة الخطأ المصممة داخل القسم وحده،
+      // وباقي النظرة يعمل (مرآة notifQ.isError في الويب).
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionTitle(title: l10n.portal_page_notif_title),
+          const SizedBox(height: 8),
+          AppCard(
+            child: Text(
+              data.notificationsFailed
+                  ? l10n.portal_page_notif_error
+                  : l10n.portal_page_notif_loading,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: context.appColors.muted,
+                  ),
+            ),
+          ),
+        ],
       );
     }
     final unread = notifs.unreadCount;
@@ -714,9 +744,7 @@ class _NotificationsSection extends ConsumerWidget {
             label: l10n.portal_page_notif_mark_all_read,
             onPressed: () async {
               try {
-                await ref
-                    .read(provider.notifier)
-                    .markAllNotificationsRead();
+                await ref.read(provider.notifier).markAllNotificationsRead();
               } on AppError catch (e) {
                 if (context.mounted) {
                   showAppToast(
@@ -812,8 +840,8 @@ class _ProofSection extends ConsumerStatefulWidget {
   const _ProofSection({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   ConsumerState<_ProofSection> createState() => _ProofSectionState();
@@ -1054,6 +1082,73 @@ List<Widget> _groupSlotLines(
   return lines;
 }
 
+/// روابط ملازم مجموعة — شرائح قابلة للضغط تفتح الرابط الآمن فقط
+/// (safeExternalUrl: http/https؛ غيره لا يُعرض أصلًا كما الويب).
+class _GroupLinks extends StatelessWidget {
+  const _GroupLinks({required this.links});
+
+  final List<String> links;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final safe = [
+      for (final link in links)
+        if (safeExternalUrl(link) != null) safeExternalUrl(link)!,
+    ];
+    if (safe.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final href in safe)
+            InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => launchUrl(
+                Uri.parse(href),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsetsDirectional.only(
+                  start: 12,
+                  end: 12,
+                  top: 8,
+                  bottom: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.soft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.link, size: 16, color: colors.primary),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        href,
+                        textDirection: TextDirection.ltr,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// قسم مواعيد الحصص لولي الأمر — عنوانه `pageScheduleTitle` في الويب.
 class _GuardianGroupsSection extends StatelessWidget {
   const _GuardianGroupsSection({required this.groups});
@@ -1091,14 +1186,14 @@ class _GuardianGroupsSection extends StatelessWidget {
                       children: [
                         Text(
                           groups[i].name,
-                          style:
-                              Theme.of(context).textTheme.titleSmall,
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
                         ..._groupSlotLines(
                           context,
                           groups[i],
                           studentStyle: false,
                         ),
+                        _GroupLinks(links: groups[i].links),
                       ],
                     ),
                   ),
@@ -1106,6 +1201,25 @@ class _GuardianGroupsSection extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// بطاقة فراغ قسم بوابة (PortalEmptyNote في الويب بلا سطر جديد).
+class _PortalEmptyNote extends StatelessWidget {
+  const _PortalEmptyNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: context.appColors.muted,
+            ),
+      ),
     );
   }
 }
@@ -1120,6 +1234,16 @@ class _GuardianScoresSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
+    if (scores.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionTitle(title: l10n.portal_page_scores_title),
+          const SizedBox(height: 8),
+          _PortalEmptyNote(text: l10n.portal_page_no_scores),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1140,8 +1264,7 @@ class _GuardianScoresSection extends StatelessWidget {
                           children: [
                             Text(
                               scores[i].title,
-                              style:
-                                  Theme.of(context).textTheme.titleSmall,
+                              style: Theme.of(context).textTheme.titleSmall,
                             ),
                             Text(
                               _dateOnly(scores[i].date),
@@ -1227,6 +1350,16 @@ class _GuardianAttendanceSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (rows.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionTitle(title: l10n.portal_page_attendance_title),
+          const SizedBox(height: 8),
+          _PortalEmptyNote(text: l10n.portal_page_no_attendance),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1290,6 +1423,7 @@ class _StudentOverview extends StatelessWidget {
     final showHomework = sections[StudentSectionKey.homework] ?? true;
     final showGrades = sections[StudentSectionKey.grades] ?? true;
     final showMoney = sections[StudentSectionKey.money] ?? true;
+    final showContent = sections[StudentSectionKey.content] ?? true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1316,12 +1450,10 @@ class _StudentOverview extends StatelessWidget {
                     if (showHomework)
                       Expanded(
                         child: _KpiCell(
-                          label: l10n
-                              .student_portal_page_attendance_rate_label,
+                          label: l10n.student_portal_page_attendance_rate_label,
                           child: overview.attendanceRate == null
                               ? Text(
-                                  l10n
-                                      .student_portal_page_no_sessions_yet,
+                                  l10n.student_portal_page_no_sessions_yet,
                                   style: Theme.of(context)
                                       .textTheme
                                       .titleMedium
@@ -1333,10 +1465,9 @@ class _StudentOverview extends StatelessWidget {
                                       .textTheme
                                       .titleLarge
                                       ?.copyWith(
-                                        color:
-                                            overview.attendanceRate! >= 80
-                                                ? colors.okText
-                                                : colors.warnText,
+                                        color: overview.attendanceRate! >= 80
+                                            ? colors.okText
+                                            : colors.warnText,
                                       ),
                                 ),
                         ),
@@ -1344,8 +1475,7 @@ class _StudentOverview extends StatelessWidget {
                     if (showMoney)
                       Expanded(
                         child: _KpiCell(
-                          label:
-                              l10n.student_portal_page_balance_due_label,
+                          label: l10n.student_portal_page_balance_due_label,
                           child: overview.balance > 0
                               ? Text(
                                   formatAmount(overview.balance),
@@ -1356,16 +1486,14 @@ class _StudentOverview extends StatelessWidget {
                                 )
                               : overview.invoices.isEmpty
                                   ? Text(
-                                      l10n
-                                          .student_portal_page_no_invoices,
+                                      l10n.student_portal_page_no_invoices,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleLarge
                                           ?.copyWith(color: colors.muted),
                                     )
                                   : Text(
-                                      l10n
-                                          .student_portal_page_paid_label,
+                                      l10n.student_portal_page_paid_label,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleLarge
@@ -1386,51 +1514,12 @@ class _StudentOverview extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           if (overview.upcomingSessions.isEmpty)
-            AppCard(
-              child: Text(
-                l10n.student_portal_page_upcoming_empty,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.muted,
-                    ),
-              ),
+            _PortalEmptyNote(
+              text: l10n.student_portal_page_upcoming_empty,
             )
           else
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (var i = 0; i < overview.upcomingSessions.length; i++)
-                    _CardRow(
-                      last: i == overview.upcomingSessions.length - 1,
-                      // سطران بدل صف واحد: سطر الجلسة طويل على 375px
-                      // (التاريخ + الساعة + المدة) فيفيض لو حطيناه جنب الاسم.
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            overview.upcomingSessions[i].groupName,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.student_portal_page_session_line(
-                              overview.upcomingSessions[i].date,
-                              overview.upcomingSessions[i].durationMinutes
-                                  .toString(),
-                              _clockTime(
-                                overview.upcomingSessions[i].startTime,
-                              ),
-                            ),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+            _UpcomingSessionsCalendar(
+              sessions: overview.upcomingSessions,
             ),
           if (overview.groups.isNotEmpty) ...[
             const SizedBox(height: 16),
@@ -1457,32 +1546,7 @@ class _StudentOverview extends StatelessWidget {
                             overview.groups[i],
                             studentStyle: true,
                           ),
-                          for (final link in overview.groups[i].links)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.link,
-                                    size: 16,
-                                    color: colors.primary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      link,
-                                      textDirection: TextDirection.ltr,
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(color: colors.primary),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          _GroupLinks(links: overview.groups[i].links),
                         ],
                       ),
                     ),
@@ -1507,8 +1571,7 @@ class _StudentOverview extends StatelessWidget {
                       Expanded(
                         child: Text(
                           l10n.student_portal_page_homework_submitted_label,
-                          style:
-                              Theme.of(context).textTheme.titleSmall,
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
                       Text(
@@ -1518,10 +1581,7 @@ class _StudentOverview extends StatelessWidget {
                           overview.homeworkMarked.toStringAsFixed(0),
                           overview.homeworkSubmitted.toStringAsFixed(0),
                         ),
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
                               color: overview.homeworkSubmitted >=
                                       overview.homeworkMarked / 2
                                   ? colors.okText
@@ -1539,8 +1599,8 @@ class _StudentOverview extends StatelessWidget {
                     ),
                     child: FractionallySizedBox(
                       alignment: AlignmentDirectional.centerStart,
-                      widthFactor: overview.homeworkSubmitted /
-                          overview.homeworkMarked,
+                      widthFactor:
+                          overview.homeworkSubmitted / overview.homeworkMarked,
                       child: Container(
                         decoration: BoxDecoration(
                           color: colors.primary,
@@ -1681,9 +1741,481 @@ class _StudentOverview extends StatelessWidget {
             ),
           ],
         ],
+        // محتوى المدرس المنشور (0133) — آخر أقسام الويب قبل بطاقة الحساب.
+        if (showContent) ...[
+          const SizedBox(height: 16),
+          _SectionTitle(
+            title: l10n.student_portal_page_content_title,
+          ),
+          const SizedBox(height: 8),
+          if (overview.content.isEmpty)
+            _PortalEmptyNote(
+              text: l10n.student_portal_page_content_empty,
+            )
+          else ...[
+            for (final item in overview.content.courses) ...[
+              _ContentItemCard(item: item),
+              const SizedBox(height: 8),
+            ],
+            for (final item in overview.content.playlists) ...[
+              _ContentItemCard(item: item),
+              const SizedBox(height: 8),
+            ],
+          ],
+        ],
       ],
     );
   }
+}
+
+/// تقويم «حصصي القادمة» الشهري (UpcomingSessionsCalendar في الويب):
+/// شبكة 42 خلية تبدأ الأحد، نقاط للحصص، تنقّل محصور بين شهر اليوم
+/// وشهر آخر حصة، وحصص اليوم المختار تحت الشبكة.
+class _UpcomingSessionsCalendar extends ConsumerStatefulWidget {
+  const _UpcomingSessionsCalendar({required this.sessions});
+
+  final List<StudentPortalSession> sessions;
+
+  @override
+  ConsumerState<_UpcomingSessionsCalendar> createState() =>
+      _UpcomingSessionsCalendarState();
+}
+
+class _UpcomingSessionsCalendarState
+    extends ConsumerState<_UpcomingSessionsCalendar> {
+  String? _selected;
+  String? _cursor;
+
+  String _todayKey() {
+    final now = ref.read(nowProvider)();
+    String pad2(int n) => n.toString().padLeft(2, '0');
+    return '${now.year}-${pad2(now.month)}-${pad2(now.day)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final today = _todayKey();
+    final byDate = groupSessionsByDate(widget.sessions);
+    final sortedDates = byDate.keys.toList()..sort();
+    final firstDate = sortedDates.isEmpty ? today : sortedDates.first;
+    final lastDate = sortedDates.isEmpty ? today : sortedDates.last;
+    final minMonth = monthKeyOf(today);
+    final maxMonth = monthKeyOf(lastDate);
+    final selected = _selected ?? firstDate;
+    final cursor = _cursor ?? monthKeyOf(firstDate);
+    final dates = monthGridDates(cursor);
+    final cursorParts = cursor.split('-');
+    final daySessions = byDate[selected] ?? const <StudentPortalSession>[];
+    final weekdays = [
+      l10n.student_portal_cal_weekday_sun,
+      l10n.student_portal_cal_weekday_mon,
+      l10n.student_portal_cal_weekday_tue,
+      l10n.student_portal_cal_weekday_wed,
+      l10n.student_portal_cal_weekday_thu,
+      l10n.student_portal_cal_weekday_fri,
+      l10n.student_portal_cal_weekday_sat,
+    ];
+
+    void goMonth(int n) {
+      final next = shiftMonthKey(cursor, n);
+      if (next.compareTo(minMonth) < 0 || next.compareTo(maxMonth) > 0) {
+        return;
+      }
+      setState(() => _cursor = next);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: l10n.student_portal_cal_prev_month,
+                    onPressed: cursor.compareTo(minMonth) <= 0
+                        ? null
+                        : () => goMonth(-1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${monthName(l10n, int.parse(cursorParts[1]))} ${cursorParts[0]}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.student_portal_cal_next_month,
+                    onPressed: cursor.compareTo(maxMonth) >= 0
+                        ? null
+                        : () => goMonth(1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  for (final day in weekdays)
+                    Expanded(
+                      child: Text(
+                        day,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: colors.muted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              for (var week = 0; week < 6; week++)
+                Row(
+                  children: [
+                    for (var dow = 0; dow < 7; dow++)
+                      Expanded(
+                        child: _CalendarDayCell(
+                          date: dates[week * 7 + dow],
+                          inMonth: monthKeyOf(dates[week * 7 + dow]) == cursor,
+                          isToday: dates[week * 7 + dow] == today,
+                          isSelected: dates[week * 7 + dow] == selected,
+                          sessionCount:
+                              byDate[dates[week * 7 + dow]]?.length ?? 0,
+                          onTap: () => setState(
+                            () => _selected = dates[week * 7 + dow],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          selected,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+        if (daySessions.isEmpty)
+          _PortalEmptyNote(text: l10n.student_portal_cal_no_sessions_day)
+        else
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < daySessions.length; i++)
+                  _CardRow(
+                    last: i == daySessions.length - 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                daySessions[i].groupName,
+                                style: Theme.of(context).textTheme.titleSmall,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (daySessions[i].kind == 'extra')
+                              AppBadge(
+                                label: l10n
+                                    .student_portal_page_session_extra_badge,
+                              )
+                            else if (daySessions[i].kind == 'moved')
+                              AppBadge(
+                                label: l10n
+                                    .student_portal_page_session_moved_badge,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.student_portal_page_session_time_line(
+                                daySessions[i].durationMinutes.toString(),
+                                _clockTime(daySessions[i].startTime),
+                              ) +
+                              (daySessions[i].room != null
+                                  ? ' · ${daySessions[i].room}'
+                                  : ''),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// خلية يوم في شبكة التقويم: رقم اليوم + نقاط الحصص (حتى 3).
+class _CalendarDayCell extends StatelessWidget {
+  const _CalendarDayCell({
+    required this.date,
+    required this.inMonth,
+    required this.isToday,
+    required this.isSelected,
+    required this.sessionCount,
+    required this.onTap,
+  });
+
+  final String date;
+  final bool inMonth;
+  final bool isToday;
+  final bool isSelected;
+  final int sessionCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final dayNumber = int.parse(date.substring(8, 10));
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.only(top: 6, bottom: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? colors.soft : null,
+          border: Border.all(
+            color: isSelected
+                ? colors.primary
+                : isToday
+                    ? colors.primary.withValues(alpha: 0.5)
+                    : Colors.transparent,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Text(
+              '$dayNumber',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: isToday
+                        ? colors.primary
+                        : inMonth
+                            ? null
+                            : colors.muted,
+                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                  ),
+            ),
+            if (sessionCount > 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < sessionCount && i < 3; i++)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsetsDirectional.only(end: 2),
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// بطاقة عنصر محتوى (ContentItemCard في الويب): عنوان ووصف؛ بدروس
+/// يفتح مشغّل الكورس، وبلا دروس زر يفتح الوسيط الخارجي الآمن.
+class _ContentItemCard extends StatelessWidget {
+  const _ContentItemCard({required this.item});
+
+  final PortalContentItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final hasLessons = item.lessons.isNotEmpty;
+    final total = hasLessons ? totalDurationLabel(item.lessons) : null;
+    final safeUrl = safeExternalUrl(item.externalUrl);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            item.title,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (item.description != null && item.description!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              item.description!,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.muted,
+                  ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (hasLessons) ...[
+            Text(
+              l10n.profile_course_lessons_count(item.lessons.length) +
+                  (total != null ? ' · $total' : ''),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.muted,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            AppButton(
+              variant: AppButtonVariant.soft,
+              label: l10n.profile_course_open,
+              onPressed: () => _openCourseSheet(context, item),
+            ),
+          ] else if (safeUrl != null)
+            AppButton(
+              variant: AppButtonVariant.soft,
+              label: l10n.profile_course_open,
+              onPressed: () => launchUrl(
+                Uri.parse(safeUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// مشغّل الكورس (CourseSheet في الويب): قائمة الدروس المنشورة —
+/// الدرس يفتح رابطه الخارجي الآمن، والمقال يعرض نصه.
+void _openCourseSheet(BuildContext context, PortalContentItem item) {
+  final l10n = AppLocalizations.of(context);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheetContext) {
+      final colors = sheetContext.appColors;
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.only(
+            start: 16,
+            end: 16,
+            top: 16,
+            bottom: 32,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                item.title,
+                style: Theme.of(sheetContext).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              for (final lesson in item.lessons) ...[
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  onTap: () {
+                    if (lesson.kind == 'article') {
+                      showDialog<void>(
+                        context: sheetContext,
+                        builder: (dialogContext) => AlertDialog(
+                          title: Text(lesson.title),
+                          content: SingleChildScrollView(
+                            child: Text(lesson.body ?? ''),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.of(dialogContext).pop(),
+                              child: Text(l10n.shell_back),
+                            ),
+                          ],
+                        ),
+                      );
+                      return;
+                    }
+                    final href = lesson.externalUrl == null
+                        ? null
+                        : safeExternalUrl(lesson.externalUrl!);
+                    if (href != null) {
+                      launchUrl(
+                        Uri.parse(href),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 14,
+                      end: 14,
+                      top: 12,
+                      bottom: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          switch (lesson.kind) {
+                            'pdf' => Icons.picture_as_pdf,
+                            'article' => Icons.article,
+                            _ => Icons.play_circle,
+                          },
+                          size: 20,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                lesson.title,
+                                style:
+                                    Theme.of(sheetContext).textTheme.titleSmall,
+                              ),
+                              Text(
+                                switch (lesson.kind) {
+                                      'pdf' => l10n.profile_lesson_kind_pdf,
+                                      'article' =>
+                                        l10n.profile_lesson_kind_article,
+                                      _ => l10n.profile_lesson_kind_video,
+                                    } +
+                                    (lesson.durationLabel != null
+                                        ? ' · ${lesson.durationLabel}'
+                                        : ''),
+                                style: Theme.of(sheetContext)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: colors.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// صف واجب طالب: اسم المجموعة + شارة الحضور + التاريخ + شارة الواجب.
@@ -1841,9 +2373,9 @@ class _StudentExamResultRow extends StatelessWidget {
             Expanded(
               child: Text(
                 l10n.student_portal_page_exam_attempt_line(
-                  result.attemptNo.toString(),
-                  _dateOnly(result.submittedAt),
-                ) +
+                      result.attemptNo.toString(),
+                      _dateOnly(result.submittedAt),
+                    ) +
                     (result.scorePosted
                         ? l10n.student_portal_page_exam_posted_suffix
                         : ''),
@@ -1945,8 +2477,8 @@ class _AccountCard extends StatelessWidget {
   const _AccountCard({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   Widget build(BuildContext context) {
@@ -1994,8 +2526,8 @@ class _ClaimCard extends ConsumerStatefulWidget {
   const _ClaimCard({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   ConsumerState<_ClaimCard> createState() => _ClaimCardState();
@@ -2035,6 +2567,10 @@ class _ClaimCardState extends ConsumerState<_ClaimCard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final guardian = widget.data.role == PortalAccountRole.guardian;
+    // تحقق حي بحدود الخادم 6..72 كما الويب: الرسالة أثناء الكتابة
+    // وزر الحفظ معطّل حتى تصح.
+    final problem =
+        _password.text.isEmpty ? null : portalPasswordProblem(_password.text);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2062,6 +2598,10 @@ class _ClaimCardState extends ConsumerState<_ClaimCard> {
               decoration: const InputDecoration(),
             ),
           ),
+          if (problem != null) ...[
+            const SizedBox(height: 8),
+            FieldError(message: l10n.portal_account_password_problem),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 8),
             FieldError(message: _error!),
@@ -2069,7 +2609,9 @@ class _ClaimCardState extends ConsumerState<_ClaimCard> {
           const SizedBox(height: 12),
           AppButton(
             label: _busy ? l10n.portal_claim_saving : l10n.portal_claim_submit,
-            onPressed: _busy || _password.text.isEmpty ? null : _submit,
+            onPressed: _busy || _password.text.isEmpty || problem != null
+                ? null
+                : _submit,
           ),
           const SizedBox(height: 8),
           Text(
@@ -2091,8 +2633,8 @@ class _SessionCard extends ConsumerStatefulWidget {
   const _SessionCard({required this.data, required this.provider});
 
   final PortalModeData data;
-  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>
-      provider;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   ConsumerState<_SessionCard> createState() => _SessionCardState();
@@ -2145,6 +2687,10 @@ class _SessionCardState extends ConsumerState<_SessionCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // تحقق حي لكلمة السر الجديدة بحدود 6..72 كما الويب.
+    final problem = _newPassword.text.isEmpty
+        ? null
+        : portalPasswordProblem(_newPassword.text);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2176,6 +2722,10 @@ class _SessionCardState extends ConsumerState<_SessionCard> {
               decoration: const InputDecoration(),
             ),
           ),
+          if (problem != null) ...[
+            const SizedBox(height: 8),
+            FieldError(message: l10n.portal_account_password_problem),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 8),
             FieldError(message: _error!),
@@ -2196,7 +2746,8 @@ class _SessionCardState extends ConsumerState<_SessionCard> {
                 : l10n.portal_session_change_submit,
             onPressed: _busy ||
                     _oldPassword.text.isEmpty ||
-                    _newPassword.text.isEmpty
+                    _newPassword.text.isEmpty ||
+                    problem != null
                 ? null
                 : _change,
           ),

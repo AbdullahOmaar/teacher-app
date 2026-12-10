@@ -11,8 +11,9 @@ enum PortalAccountRole {
 
   String toDb() => name;
 
-  static PortalAccountRole fromDb(String value) =>
-      value == 'student' ? PortalAccountRole.student : PortalAccountRole.guardian;
+  static PortalAccountRole fromDb(String value) => value == 'student'
+      ? PortalAccountRole.student
+      : PortalAccountRole.guardian;
 }
 
 /// حالة رابط للعرض (tokenStatusOf في الويب).
@@ -76,6 +77,95 @@ class PortalLoginResult {
 
 /// معلومات جلسة قائمة — نفس حقول الدخول بلا توكن الجلسة.
 typedef PortalSessionInfo = PortalLoginResult;
+
+/// اختيار سنتر واحد في حمولة 0099 — بيانات عرض فقط، لا تحمل أي سر،
+/// ولا تظهر إلا بعد تحقق كلمة السر خادميًا (PortalLoginChoice).
+class PortalLoginChoice {
+  const PortalLoginChoice({
+    required this.accountId,
+    required this.teacherId,
+    required this.teacherName,
+    required this.role,
+    required this.studentName,
+  });
+
+  /// تحقق شكل صارم (isPortalLoginChoice) — المشوّه يرجع null فيُسقط.
+  static PortalLoginChoice? tryFromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final accountId = value['account_id'];
+    final teacherId = value['teacher_id'];
+    final teacherName = value['teacher_name'];
+    final role = value['role'];
+    final studentName = value['student_name'];
+    if (accountId is! String || accountId.isEmpty) return null;
+    if (teacherId is! String || teacherId.isEmpty) return null;
+    if (teacherName is! String) return null;
+    if (role != 'student' && role != 'guardian') return null;
+    if (studentName != null && studentName is! String) return null;
+    return PortalLoginChoice(
+      accountId: accountId,
+      teacherId: teacherId,
+      teacherName: teacherName,
+      role: PortalAccountRole.fromDb(role as String),
+      studentName: studentName as String?,
+    );
+  }
+
+  final String accountId;
+  final String teacherId;
+  final String teacherName;
+  final PortalAccountRole role;
+  final String? studentName;
+}
+
+/// مآلات الدخول الثلاثة (0099 — resolveLoginOutcome حرفيًا): جلسة
+/// فورية، أو قائمة سناتر للاختيار، أو خطأ برسالة الخادم العامة.
+enum LoginOutcomeKind { session, choices, error }
+
+class LoginOutcome {
+  const LoginOutcome._(this.kind, {this.result, this.choices, this.message});
+
+  factory LoginOutcome.resolve(Map<String, dynamic>? json) {
+    final error = json?['error'];
+    if (error is String) {
+      return LoginOutcome._(LoginOutcomeKind.error, message: error);
+    }
+    if (json?['needs_choice'] == true) {
+      final raw = json?['choices'];
+      final choices = raw is List
+          ? raw
+              .map(PortalLoginChoice.tryFromJson)
+              .whereType<PortalLoginChoice>()
+              .toList()
+          : <PortalLoginChoice>[];
+      // قائمة أقصر من اثنين/فاسدة = حمولة غير متوقعة — خطأ التوجيه
+      // المصمم القديم بدل منتقي ناقص (كما الويب حرفيًا).
+      if (choices.length < 2) {
+        return const LoginOutcome._(
+          LoginOutcomeKind.error,
+          message: 'multiple accounts match',
+        );
+      }
+      return LoginOutcome._(LoginOutcomeKind.choices, choices: choices);
+    }
+    final token = json?['session_token'];
+    if (json != null && token is String && token.isNotEmpty) {
+      return LoginOutcome._(
+        LoginOutcomeKind.session,
+        result: PortalLoginResult.fromJson(json),
+      );
+    }
+    return const LoginOutcome._(
+      LoginOutcomeKind.error,
+      message: 'unexpected response',
+    );
+  }
+
+  final LoginOutcomeKind kind;
+  final PortalLoginResult? result;
+  final List<PortalLoginChoice>? choices;
+  final String? message;
+}
 
 /// شكل نتيجة الـ claim (0056 الكاملة أو 0044 القديمة).
 enum ClaimKind { session, legacy }
@@ -162,8 +252,8 @@ class PortalAccount {
 /// مفاتيح أقسام بوابة ولي الأمر القابلة للإخفاء (3A-385).
 enum GuardianSectionKey { attendance, scores, notes, money, groups }
 
-/// مفاتيح أقسام بوابة الطالب القابلة للإخفاء.
-enum StudentSectionKey { schedule, homework, grades, money }
+/// مفاتيح أقسام بوابة الطالب القابلة للإخفاء (content — 0133).
+enum StudentSectionKey { schedule, homework, grades, money, content }
 
 /// مدة الرابط الافتراضية.
 const int tokenTtlDays = 30;
@@ -173,9 +263,7 @@ const int tokenTtlDays = 30;
 /// والاستيراد العكسي دائري).
 int clampTtlDays(Object? value) {
   if (value == null) return tokenTtlDays;
-  final n = value is num
-      ? value.toDouble()
-      : double.tryParse(value.toString());
+  final n = value is num ? value.toDouble() : double.tryParse(value.toString());
   if (n == null || n.isNaN || n.isInfinite) return tokenTtlDays;
   return n.floor().clamp(1, 365);
 }
@@ -194,8 +282,7 @@ class PortalAccessSettings {
     return PortalAccessSettings(
       ttlDays: clampTtlDays(row?['portal_link_ttl_days']),
       guardian: {
-        GuardianSectionKey.attendance:
-            flag('portal_guardian_show_attendance'),
+        GuardianSectionKey.attendance: flag('portal_guardian_show_attendance'),
         GuardianSectionKey.scores: flag('portal_guardian_show_scores'),
         GuardianSectionKey.notes: flag('portal_guardian_show_notes'),
         GuardianSectionKey.money: flag('portal_guardian_show_money'),
@@ -206,6 +293,7 @@ class PortalAccessSettings {
         StudentSectionKey.homework: flag('portal_student_show_homework'),
         StudentSectionKey.grades: flag('portal_student_show_grades'),
         StudentSectionKey.money: flag('portal_student_show_money'),
+        StudentSectionKey.content: flag('portal_student_show_content'),
       },
     );
   }
@@ -222,6 +310,7 @@ class PortalAccessSettings {
         'portal_student_show_homework': student[StudentSectionKey.homework],
         'portal_student_show_grades': student[StudentSectionKey.grades],
         'portal_student_show_money': student[StudentSectionKey.money],
+        'portal_student_show_content': student[StudentSectionKey.content],
       };
 
   final int ttlDays;
@@ -390,7 +479,9 @@ class PortalGroup {
             .map((s) => s as Map<String, dynamic>)
             .toList(),
         room: json['room'] as String?,
-        links: (json['links'] as List? ?? const []).map((l) => l as String).toList(),
+        links: (json['links'] as List? ?? const [])
+            .map((l) => l as String)
+            .toList(),
       );
 
   final String name;
@@ -483,8 +574,7 @@ class PortalOverview {
       studentGrade: student['grade'] as String?,
       brand: PortalBrand.fromJson(json['brand'] as Map<String, dynamic>?),
       sections: {
-        for (final k in GuardianSectionKey.values)
-          k: sections[k.name] != false,
+        for (final k in GuardianSectionKey.values) k: sections[k.name] != false,
       },
       attendanceRate: json['attendance_rate'] == null
           ? null
@@ -695,6 +785,120 @@ class StudentPortalPayment {
   final String receiptNo;
 }
 
+/// درس منشور داخل كورس/قائمة (PublicProfileLesson — 0113).
+class PortalContentLesson {
+  const PortalContentLesson({
+    required this.id,
+    required this.title,
+    required this.kind,
+    required this.externalUrl,
+    required this.body,
+    required this.durationLabel,
+  });
+
+  final String id;
+  final String title;
+
+  /// 'video' | 'pdf' | 'article'.
+  final String kind;
+  final String? externalUrl;
+  final String? body;
+  final String? durationLabel;
+}
+
+/// عنصر كورس/قائمة منشور (PublicProfileLinkItem — parseCourseItems
+/// بصرامته: بلا id/title/external_url يُسقط، والدروس المشوّهة تُسقط).
+class PortalContentItem {
+  const PortalContentItem({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.externalUrl,
+    required this.lessons,
+  });
+
+  static PortalContentItem? tryFromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final id = value['id'];
+    final title = value['title'];
+    final url = value['external_url'];
+    if (id is! String || id.isEmpty) return null;
+    if (title is! String || title.isEmpty) return null;
+    if (url is! String || url.isEmpty) return null;
+    final description = value['description'];
+    return PortalContentItem(
+      id: id,
+      title: title,
+      description: description is String ? description : null,
+      externalUrl: url,
+      lessons: _parseLessons(value['lessons']),
+    );
+  }
+
+  static List<PortalContentLesson> _parseLessons(Object? value) {
+    if (value is! List) return const [];
+    final out = <PortalContentLesson>[];
+    for (final item in value) {
+      if (item is! Map<String, dynamic>) continue;
+      final id = item['id'];
+      final title = item['title'];
+      final kind = item['lesson_kind'];
+      if (id is! String || id.isEmpty) continue;
+      if (title is! String || title.isEmpty) continue;
+      if (kind != 'video' && kind != 'pdf' && kind != 'article') continue;
+      final externalUrl = item['external_url'];
+      final body = item['body'];
+      if (kind == 'article' ? body is! String : externalUrl is! String) {
+        continue;
+      }
+      final duration = item['duration_label'];
+      out.add(
+        PortalContentLesson(
+          id: id,
+          title: title,
+          kind: kind as String,
+          externalUrl: externalUrl is String ? externalUrl : null,
+          body: body is String ? body : null,
+          durationLabel: duration is String ? duration : null,
+        ),
+      );
+    }
+    return out;
+  }
+
+  final String id;
+  final String title;
+  final String? description;
+  final String externalUrl;
+  final List<PortalContentLesson> lessons;
+}
+
+/// محتوى المدرس المنشور لبوابة الطالب (0133) — الغياب = قوائم فارغة.
+class StudentPortalContent {
+  const StudentPortalContent({required this.courses, required this.playlists});
+
+  factory StudentPortalContent.fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) {
+      return const StudentPortalContent(courses: [], playlists: []);
+    }
+    List<PortalContentItem> items(Object? raw) => raw is List
+        ? raw
+            .map(PortalContentItem.tryFromJson)
+            .whereType<PortalContentItem>()
+            .toList()
+        : const [];
+    return StudentPortalContent(
+      courses: items(value['courses']),
+      playlists: items(value['playlists']),
+    );
+  }
+
+  final List<PortalContentItem> courses;
+  final List<PortalContentItem> playlists;
+
+  bool get isEmpty => courses.isEmpty && playlists.isEmpty;
+}
+
 /// عرض بوابة الطالب كما يعيده student_portal_build_overview حرفيًا.
 class StudentPortalOverview {
   const StudentPortalOverview({
@@ -714,6 +918,7 @@ class StudentPortalOverview {
     required this.examResults,
     required this.invoices,
     required this.recentPayments,
+    this.content = const StudentPortalContent(courses: [], playlists: []),
   });
 
   factory StudentPortalOverview.fromJson(Map<String, dynamic> json) {
@@ -726,8 +931,7 @@ class StudentPortalOverview {
       studentGrade: student['grade'] as String?,
       brand: PortalBrand.fromJson(json['brand'] as Map<String, dynamic>?),
       sections: {
-        for (final k in StudentSectionKey.values)
-          k: sections[k.name] != false,
+        for (final k in StudentSectionKey.values) k: sections[k.name] != false,
       },
       attendanceRate: json['attendance_rate'] == null
           ? null
@@ -748,7 +952,10 @@ class StudentPortalOverview {
           .map((g) => StudentPortalGrade.fromJson(g as Map<String, dynamic>))
           .toList(),
       examResults: (json['exam_results'] as List? ?? const [])
-          .map((r) => StudentPortalExamResult.fromJson(r as Map<String, dynamic>))
+          .map(
+            (r) =>
+                StudentPortalExamResult.fromJson(r as Map<String, dynamic>),
+          )
           .toList(),
       invoices: (json['invoices'] as List? ?? const [])
           .map((i) => StudentPortalInvoice.fromJson(i as Map<String, dynamic>))
@@ -756,6 +963,7 @@ class StudentPortalOverview {
       recentPayments: (json['recent_payments'] as List? ?? const [])
           .map((p) => StudentPortalPayment.fromJson(p as Map<String, dynamic>))
           .toList(),
+      content: StudentPortalContent.fromJson(json['content']),
     );
   }
 
@@ -775,6 +983,7 @@ class StudentPortalOverview {
   final List<StudentPortalExamResult> examResults;
   final List<StudentPortalInvoice> invoices;
   final List<StudentPortalPayment> recentPayments;
+  final StudentPortalContent content;
 }
 
 /// إثبات دفع في بوابة ولي الأمر — المرفوعة فعليًا فقط.
@@ -833,9 +1042,8 @@ class PortalNotification {
         startTime: json['start_time'] as String?,
         groupName: json['group_name'] as String?,
         invoicePeriod: json['invoice_period'] as String?,
-        invoiceTotal: json['invoice_total'] == null
-            ? null
-            : _num(json['invoice_total']),
+        invoiceTotal:
+            json['invoice_total'] == null ? null : _num(json['invoice_total']),
         invoiceBalance: json['invoice_balance'] == null
             ? null
             : _num(json['invoice_balance']),

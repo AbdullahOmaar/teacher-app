@@ -159,6 +159,13 @@ class _ExpiredDeadlineExamsRepository implements ExamsRepository {
   }
 
   @override
+  Future<ExamStartResult> startAttemptAccount(
+    String rawToken,
+    String sessionToken,
+  ) =>
+      _inner.startAttemptAccount(rawToken, sessionToken);
+
+  @override
   Future<ExamSubmitResult> submitAttempt(
     String rawToken,
     String attemptId,
@@ -281,11 +288,11 @@ void main() {
       ),
     );
     await _settle(tester);
-    // بطاقة تعيين كلمة السر أسفل تمرير طويل — أظهرها أولًا وإلا
-    // وقع الضغط خارج نافذة العرض ولم يُرسل النموذج.
-    await tester.ensureVisible(find.byType(TextField).last);
+    // بطاقة تعيين كلمة السر بعد البانر مباشرة (مزامنة 2026-12-10) —
+    // حقلها أول حقل نصي في النظرة.
+    await tester.ensureVisible(find.byType(TextField).first);
     await tester.pump();
-    await tester.enterText(find.byType(TextField).last, 'abc');
+    await tester.enterText(find.byType(TextField).first, 'abc');
     await tester.pump();
     await tester.ensureVisible(find.text('تعيين كلمة السر'));
     await tester.pump();
