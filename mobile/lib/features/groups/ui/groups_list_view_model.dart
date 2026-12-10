@@ -3,13 +3,22 @@ import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/groups/domain/models/group.dart';
+import 'package:mister/features/groups/ui/group_access_provider.dart';
 
-/// بيانات قائمة المجموعات — مجموعات + عدّاد مسجلين لكل مجموعة.
+/// بيانات قائمة المجموعات — مجموعات + عدّاد مسجلين لكل مجموعة +
+/// دور/صلاحيات المستخدم (لبطاقة «لا صلاحية» وزر الإنشاء).
+/// نقطة ربط: عدّ/تسمية «طالب نشط» في PR #374 — مصدر العدّ هنا
+/// كما هو على main حتى يدمج، ثم يُستبدل بعدّاده النشط.
 class GroupsData {
-  const GroupsData({required this.groups, required this.enrolledCounts});
+  const GroupsData({
+    required this.groups,
+    required this.enrolledCounts,
+    required this.access,
+  });
 
   final List<Group> groups;
   final Map<String, int> enrolledCounts;
+  final GroupAccess access;
 
   int enrolledOf(String groupId) => enrolledCounts[groupId] ?? 0;
 }
@@ -26,6 +35,7 @@ class GroupsListViewModel extends Notifier<UiState<GroupsData>> {
     state = const UiState.loading();
     try {
       final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final access = await ref.read(groupAccessProvider.future);
       final groups = await ref.read(groupsRepositoryProvider).list(teacherId);
       final enrollments =
           await ref.read(studentsRepositoryProvider).listEnrollments(teacherId);
@@ -33,7 +43,9 @@ class GroupsListViewModel extends Notifier<UiState<GroupsData>> {
       for (final e in enrollments) {
         counts[e.groupId] = (counts[e.groupId] ?? 0) + 1;
       }
-      state = UiState.data(GroupsData(groups: groups, enrolledCounts: counts));
+      state = UiState.data(
+        GroupsData(groups: groups, enrolledCounts: counts, access: access),
+      );
     } on AppError catch (e) {
       state = UiState.error(e);
     } catch (_) {

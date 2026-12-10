@@ -9,7 +9,11 @@ import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
+import 'package:mister/features/auth/data/fake_auth_gateway.dart';
+import 'package:mister/features/auth/data/fake_teacher_repository.dart';
+import 'package:mister/features/enrol/data/fake_enrol_repository.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
+import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/features/groups/ui/group_members_view.dart';
 import 'package:mister/features/groups/ui/group_waitlist_view.dart';
 import 'package:mister/features/groups/ui/groups_list_view.dart';
@@ -29,6 +33,10 @@ import 'package:mister/l10n/app_localizations.dart';
 List<Override> _fakeOverrides() => [
       studentsRepositoryProvider.overrideWithValue(FakeStudentsRepository()),
       groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
+      teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
+      authGatewayProvider.overrideWithValue(FakeAuthGateway()),
+      settingsRepositoryProvider.overrideWithValue(FakeSettingsRepository()),
+      enrolRepositoryProvider.overrideWithValue(FakeEnrolRepository()),
       scheduleRepositoryProvider.overrideWithValue(FakeScheduleRepository()),
       homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
       currentTeacherIdProvider
@@ -77,7 +85,11 @@ Future<void> _shot(
   await tester.pumpWidget(
     _harness(screen, dark: dark, extraOverrides: extraOverrides),
   );
-  await tester.pump(Duration(milliseconds: settleMs));
+  // خطوات متدرجة: سلاسل التأخير الوهمية المتتابعة (تفاصيل
+  // المجموعة الكاملة) تحتاج مضخات بين كل حلقة حتى تكتمل.
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(Duration(milliseconds: settleMs ~/ 8));
+  }
   await tester.pump();
   await expectLater(
     capture ?? find.byWidget(screen),
@@ -164,7 +176,9 @@ void main() {
         'group_members_$suffix',
         const GroupMembersView(groupId: 'g1'),
         dark: dark,
-        settleMs: 1300,
+        // التفاصيل الكاملة (مزامنة الويب): بصمة/إعدادات/رابط حجز
+        // بسلاسل تأخير وهمية أطول من الشاشة القديمة.
+        settleMs: 3200,
         capture: find.byType(GroupMembersView),
       );
     });
