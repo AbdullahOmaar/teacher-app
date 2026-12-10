@@ -131,7 +131,7 @@ class FakePortalRepository implements PortalRepository {
             {'day': 3, 'start_time': '16:00:00'},
           ],
           room: 'قاعة 1',
-          links: [],
+          links: ['https://example.com/materials'],
         ),
       ],
       latestScores: [
@@ -176,6 +176,7 @@ class FakePortalRepository implements PortalRepository {
         StudentSectionKey.homework: true,
         StudentSectionKey.grades: true,
         StudentSectionKey.money: true,
+        StudentSectionKey.content: true,
       },
       attendanceRate: 92,
       balance: 300,
@@ -189,7 +190,7 @@ class FakePortalRepository implements PortalRepository {
             {'day': 3, 'start_time': '16:00:00'},
           ],
           room: 'قاعة 1',
-          links: [],
+          links: ['https://example.com/materials'],
         ),
       ],
       upcomingSessions: [
@@ -198,6 +199,14 @@ class FakePortalRepository implements PortalRepository {
           startTime: '16:00:00',
           durationMinutes: 60,
           kind: 'regular',
+          groupName: 'مجموعة تجريبية',
+          room: 'قاعة 1',
+        ),
+        StudentPortalSession(
+          date: '2026-12-02',
+          startTime: '18:00:00',
+          durationMinutes: 90,
+          kind: 'extra',
           groupName: 'مجموعة تجريبية',
           room: 'قاعة 1',
         ),
@@ -267,6 +276,35 @@ class FakePortalRepository implements PortalRepository {
           receiptNo: 'R-0001',
         ),
       ],
+      content: StudentPortalContent(
+        courses: [
+          PortalContentItem(
+            id: 'course-1',
+            title: 'كورس تأسيسي تجريبي',
+            description: 'دروس مسجلة للمراجعة قبل الحصة.',
+            externalUrl: 'https://example.com/course',
+            lessons: [
+              PortalContentLesson(
+                id: 'lesson-1',
+                title: 'الدرس الأول',
+                kind: 'video',
+                externalUrl: 'https://example.com/lesson-1',
+                body: null,
+                durationLabel: '12:30',
+              ),
+              PortalContentLesson(
+                id: 'lesson-2',
+                title: 'ملخص الدرس الأول',
+                kind: 'pdf',
+                externalUrl: 'https://example.com/lesson-2.pdf',
+                body: null,
+                durationLabel: null,
+              ),
+            ],
+          ),
+        ],
+        playlists: [],
+      ),
     );
   }
 

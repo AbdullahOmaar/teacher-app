@@ -4,12 +4,59 @@ import 'package:mister/features/portal/data/portal_auth_service.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 
 class FakePortalAuthService implements PortalAuthService {
+  FakePortalAuthService({this.choices});
+
+  /// عند ضبطها يعيد بدء الدخول قائمة سناتر (0099) بدل جلسة فورية.
+  final List<PortalLoginChoice>? choices;
+
   String? lastUsername;
   String? lastPassword;
+  String? lastChosenAccountId;
   bool loggedOut = false;
 
   Future<void> _delay() =>
       Future<void>.delayed(const Duration(milliseconds: 250));
+
+  @override
+  Future<LoginOutcome> loginStart(String username, String password) async {
+    if (choices != null) {
+      await _delay();
+      lastUsername = username;
+      lastPassword = password;
+      return LoginOutcome.resolve({
+        'needs_choice': true,
+        'choices': [
+          for (final c in choices!)
+            {
+              'account_id': c.accountId,
+              'teacher_id': c.teacherId,
+              'teacher_name': c.teacherName,
+              'role': c.role.toDb(),
+              'student_name': c.studentName,
+            },
+        ],
+      });
+    }
+    final result = await login(username, password);
+    return LoginOutcome.resolve({
+      'session_token': result.sessionToken,
+      'role': result.role.toDb(),
+      'username': result.username,
+      'teacher_id': result.teacherId,
+      'student_id': result.studentId,
+      'students': [for (final s in result.students) s.toJson()],
+    });
+  }
+
+  @override
+  Future<PortalLoginResult> loginChoose(
+    String username,
+    String password,
+    String accountId,
+  ) async {
+    lastChosenAccountId = accountId;
+    return login(username, password);
+  }
 
   @override
   Future<PortalLoginResult> login(String username, String password) async {

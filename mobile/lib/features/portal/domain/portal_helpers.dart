@@ -39,7 +39,8 @@ DateTime tokenExpiresAt(int ttlDays, [DateTime? now]) =>
 Map<T, bool> normalizeSections<T>(
   List<T> keys,
   Map<T, bool>? sections,
-) => {for (final k in keys) k: sections?[k] != false};
+) =>
+    {for (final k in keys) k: sections?[k] != false};
 
 /// حالة رابط للعرض (tokenStatusOf): الملغى أولًا، ثم المنتهي، ثم النشط.
 TokenStatus tokenStatusOf({
@@ -73,3 +74,56 @@ String buildStudentPortalLink(String origin, String rawToken) =>
 /// بناء رابط امتحان أونلاين.
 String buildExamLink(String origin, String rawToken) =>
     '$origin/exam?t=$rawToken';
+
+/// رابط خارجي آمن للعرض/الفتح (safeExternalUrl في الويب): http/https
+/// فقط بعد التقليم — أي شكل آخر يرجع null فلا يُعرض ولا يُفتح.
+String? safeExternalUrl(String raw) {
+  final t = raw.trim();
+  if (t.isEmpty) return null;
+  final uri = Uri.tryParse(t);
+  if (uri == null || !uri.hasAuthority) return null;
+  return (uri.scheme == 'https' || uri.scheme == 'http') ? t : null;
+}
+
+/// فهم تسمية مدة بصيغة ساعة «M:SS» أو «H:MM:SS» (أرقام لاتينية أو
+/// عربية مشرقية) — مرآة parseDurationLabelSeconds؛ غيرها null.
+int? parseDurationLabelSeconds(String? label) {
+  if (label == null) return null;
+  final ascii = label.trim().replaceAllMapped(
+        RegExp(r'[\u0660-\u0669]'),
+        (m) => '${m.group(0)!.codeUnitAt(0) - 0x660}',
+      );
+  final match =
+      RegExp(r'^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$').firstMatch(ascii);
+  if (match == null) return null;
+  final first = int.parse(match.group(1)!);
+  final second = int.parse(match.group(2)!);
+  final third = match.group(3);
+  return third == null
+      ? first * 60 + second
+      : first * 3600 + second * 60 + int.parse(third);
+}
+
+/// تنسيق ثوانٍ لتسمية ساعة: «M:SS» تحت الساعة و«H:MM:SS» فوقها.
+String formatDurationSeconds(int totalSeconds) {
+  final h = totalSeconds ~/ 3600;
+  final m = (totalSeconds % 3600) ~/ 60;
+  final s = totalSeconds % 60;
+  String pad2(int n) => n.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${pad2(m)}:${pad2(s)}' : '$m:${pad2(s)}';
+}
+
+/// إجمالي مدة دروس كورس (totalDurationLabel) — null لو لا تسمية
+/// واحدة قابلة للفهم، فالإجمالي يُحذف بدل صفر مضلّل.
+String? totalDurationLabel(List<PortalContentLesson> lessons) {
+  var total = 0;
+  var any = false;
+  for (final lesson in lessons) {
+    final secs = parseDurationLabelSeconds(lesson.durationLabel);
+    if (secs != null) {
+      total += secs;
+      any = true;
+    }
+  }
+  return any ? formatDurationSeconds(total) : null;
+}

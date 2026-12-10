@@ -6,11 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/finance/domain/models/payment.dart';
+import 'package:mister/features/portal/data/portal_error_mapper.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/domain/portal_helpers.dart';
 
-/// خطوة وضع البوابة الحالية.
-enum PortalModeStep { login, picker, overview, message }
+/// خطوة وضع البوابة الحالية (centrePicker — تعدد السناتر 0099).
+enum PortalModeStep { login, centrePicker, picker, overview, message }
 
 /// رسالة مصممة بلا بيانات (رابط ناقص / حساب بلا طلاب).
 enum PortalModeMessage { incompleteLink, noStudents }
@@ -25,6 +26,8 @@ class PortalModeData {
     this.guardianOverview,
     this.studentOverview,
     this.notifications,
+    this.notificationsFailed = false,
+    this.choices = const [],
     this.proofs = const [],
     this.rawToken,
     this.studentId,
@@ -43,6 +46,12 @@ class PortalModeData {
   final PortalOverview? guardianOverview;
   final StudentPortalOverview? studentOverview;
   final PortalNotificationsResult? notifications;
+
+  /// فشل قسم التنبيهات وحده (عزل الأقسام — باقي النظرة يعمل).
+  final bool notificationsFailed;
+
+  /// سناتر الاختيار عند تعدد المطابقات (0099).
+  final List<PortalLoginChoice> choices;
   final List<PortalProof> proofs;
   final String? rawToken;
   final String? studentId;
@@ -61,6 +70,8 @@ class PortalModeData {
     PortalOverview? guardianOverview,
     StudentPortalOverview? studentOverview,
     PortalNotificationsResult? notifications,
+    bool? notificationsFailed,
+    List<PortalLoginChoice>? choices,
     List<PortalProof>? proofs,
     String? rawToken,
     String? studentId,
@@ -79,6 +90,8 @@ class PortalModeData {
         guardianOverview: guardianOverview ?? this.guardianOverview,
         studentOverview: studentOverview ?? this.studentOverview,
         notifications: notifications ?? this.notifications,
+        notificationsFailed: notificationsFailed ?? this.notificationsFailed,
+        choices: choices ?? this.choices,
         proofs: proofs ?? this.proofs,
         rawToken: rawToken ?? this.rawToken,
         studentId: studentId ?? this.studentId,
@@ -103,6 +116,11 @@ class PortalModeViewModel
     extends FamilyNotifier<UiState<PortalModeData>, PortalModeArgs> {
   String? _sessionToken;
   String? _pickedStudentId;
+
+  // اعتماد الدخول أثناء اختيار السنتر — ذاكرة الفيوموديل فقط،
+  // لا يُحفظ في أي تخزين (كما حالة نموذج الويب حرفيًا).
+  String? _pendingUsername;
+  String? _pendingPassword;
 
   PortalAccountRole get _role => arg.role;
 
@@ -166,9 +184,7 @@ class PortalModeViewModel
       _sessionToken = saved;
       PortalLoginResult info;
       try {
-        info = await ref
-            .read(portalAuthServiceProvider)
-            .sessionStudents(saved);
+        info = await ref.read(portalAuthServiceProvider).sessionStudents(saved);
       } on AppError {
         // الجلسة المحفوظة ماتت خادميًا — امسحها محليًا وارجع للدخول
         // (مرآة الويب: catch ← clearPortalSessionToken).
@@ -179,11 +195,10 @@ class PortalModeViewModel
       }
       if (info.students.isEmpty) {
         state = UiState.data(
-          _base(PortalModeStep.message)
-              .copyWith(
-                sessionStudents: info.students,
-                message: PortalModeMessage.noStudents,
-              ),
+          _base(PortalModeStep.message).copyWith(
+            sessionStudents: info.students,
+            message: PortalModeMessage.noStudents,
+          ),
         );
         return;
       }
@@ -214,19 +229,35 @@ class PortalModeViewModel
   }) async {
     final repo = ref.read(portalRepositoryProvider);
     if (_role == PortalAccountRole.guardian) {
-      final results = await Future.wait([
-        repo.overviewByToken(credential, studentId!),
-        repo.notifications(credential, studentId),
-        repo.proofs(credential, studentId),
+      // عزل فشل الأقسام كما استعلامات الويب المستقلة: النظرة أساسية،
+      // وفشل التنبيهات/الإثباتات لا يُسقط باقي الصفحة — قسم التنبيهات
+      // يعرض رسالة خطئه المصممة، والإثباتات قائمة فارغة بنموذجها.
+      final overview = await repo.overviewByToken(credential, studentId!);
+      PortalNotificationsResult? notifs;
+      var notifsFailed = false;
+      var proofs = const <PortalProof>[];
+      await Future.wait([
+        () async {
+          try {
+            notifs = await repo.notifications(credential, studentId);
+          } catch (_) {
+            notifsFailed = true;
+          }
+        }(),
+        () async {
+          try {
+            proofs = await repo.proofs(credential, studentId);
+          } catch (_) {
+            proofs = const [];
+          }
+        }(),
       ]);
-      final overview = results[0] as PortalOverview;
-      final notifs = results[1] as PortalNotificationsResult;
-      final proofs = results[2] as List<PortalProof>;
       state = UiState.data(
         _base(PortalModeStep.overview).copyWith(
           sessionStudents: sessionStudents ?? _sessionStudents(),
           guardianOverview: overview,
           notifications: notifs,
+          notificationsFailed: notifsFailed,
           proofs: proofs,
           rawToken: credential,
           studentId: studentId,
@@ -245,11 +276,55 @@ class PortalModeViewModel
     }
   }
 
-  /// دخول بحساب (اسم دخول + كلمة سر) — يحفظ الجلسة ويتابع للمنتقي/النظرة.
+  /// دخول بحساب (اسم دخول + كلمة سر) — عند تعدد السناتر (0099) يعرض
+  /// المنتقي بدل خطأ التوجيه، وإلا يحفظ الجلسة ويتابع للمنتقي/النظرة.
   /// الخطأ يُرمى AppError ليعرضه النموذج (نمط group_form_sheet).
   Future<void> login(String username, String password) async {
     final auth = ref.read(portalAuthServiceProvider);
-    final result = await auth.login(username, password);
+    final outcome = await auth.loginStart(username, password);
+    switch (outcome.kind) {
+      case LoginOutcomeKind.choices:
+        _pendingUsername = username;
+        _pendingPassword = password;
+        state = UiState.data(
+          _base(PortalModeStep.centrePicker).copyWith(choices: outcome.choices),
+        );
+        return;
+      case LoginOutcomeKind.error:
+        throw mapPortalAuthError(outcome.message, 'portal_login_error');
+      case LoginOutcomeKind.session:
+        await _completeLogin(outcome.result!);
+    }
+  }
+
+  /// إكمال الدخول باختيار سنتر — فشله يرجع لنموذج الدخول بالرسالة.
+  Future<void> chooseCentre(String accountId) async {
+    final username = _pendingUsername;
+    final password = _pendingPassword;
+    if (username == null || password == null) return;
+    try {
+      final result = await ref
+          .read(portalAuthServiceProvider)
+          .loginChoose(username, password, accountId);
+      _pendingUsername = null;
+      _pendingPassword = null;
+      await _completeLogin(result);
+    } on AppError {
+      _pendingUsername = null;
+      _pendingPassword = null;
+      state = UiState.data(_base(PortalModeStep.login));
+      rethrow;
+    }
+  }
+
+  /// رجوع من منتقي السنتر لتعديل بيانات الدخول.
+  void backToLogin() {
+    _pendingUsername = null;
+    _pendingPassword = null;
+    state = UiState.data(_base(PortalModeStep.login));
+  }
+
+  Future<void> _completeLogin(PortalLoginResult result) async {
     if (result.sessionToken == null) throw AppError.unknown();
     _sessionToken = result.sessionToken;
     await ref
@@ -410,14 +485,13 @@ class PortalModeViewModel
           imageBytes: imageBytes,
           ext: ext,
         );
-    final proofs = await ref
-        .read(portalRepositoryProvider)
-        .proofs(credential, studentId);
+    final proofs =
+        await ref.read(portalRepositoryProvider).proofs(credential, studentId);
     state = UiState.data(data.value.copyWith(proofs: proofs));
   }
 }
 
-final portalModeViewModelProvider = NotifierProvider.family<
-    PortalModeViewModel, UiState<PortalModeData>, PortalModeArgs>(
+final portalModeViewModelProvider = NotifierProvider.family<PortalModeViewModel,
+    UiState<PortalModeData>, PortalModeArgs>(
   PortalModeViewModel.new,
 );

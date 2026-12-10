@@ -28,6 +28,12 @@ abstract class ExamsRepository {
   // جهة الطالب (برابط خام — بلا جلسة مدرس).
   Future<ExamInfo> info(String rawToken);
   Future<ExamStartResult> startAttempt(String rawToken, String studentCode);
+
+  /// بدء بجلسة حساب الطالب (0121 — exam_start_attempt_account).
+  Future<ExamStartResult> startAttemptAccount(
+    String rawToken,
+    String sessionToken,
+  );
   Future<ExamSubmitResult> submitAttempt(
     String rawToken,
     String attemptId,
