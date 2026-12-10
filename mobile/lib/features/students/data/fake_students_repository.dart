@@ -3,7 +3,7 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:mister/features/students/domain/models/bulk_import.dart';
 import 'package:mister/features/students/domain/models/student.dart';
-import 'package:mister/features/students/domain/student_phone_rules.dart';
+import 'package:mister/features/students/domain/student_input_rules.dart';
 
 /// تنفيذ وهمي لـ StudentsRepository بنفس واجهة عقد F1-T1 v1.1 حرفيًا —
 /// لوضع تطوير الواجهة (USE_FAKE_DATA) فقط؛ البيانات في الذاكرة وقابلة
@@ -34,8 +34,8 @@ class FakeStudentsRepository implements StudentsRepository {
 
   /// نفس قاعدة التنفيذ الحقيقي حرفيًا (تطبيع ثم تحقق قبل الحفظ)
   /// حتى لا يختلف سلوك وضع البيانات الوهمية عن الإنتاج (PAR-03).
-  StudentInput _normalizeAndValidatePhones(StudentInput input) {
-    final normalized = normalizeStudentInputPhones(input);
+  StudentInput _normalizeAndValidate(StudentInput input) {
+    final normalized = normalizeStudentInput(input);
     final errorKey = studentPhoneErrorKey(normalized);
     if (errorKey != null) {
       throw AppError(kind: AppErrorKind.validation, arbKey: errorKey);
@@ -45,7 +45,7 @@ class FakeStudentsRepository implements StudentsRepository {
 
   @override
   Future<Student> create(String teacherId, StudentInput input) async {
-    final normalized = _normalizeAndValidatePhones(input);
+    final normalized = _normalizeAndValidate(input);
     await _delay();
     final now = DateTime.now();
     final student = Student(
@@ -72,7 +72,7 @@ class FakeStudentsRepository implements StudentsRepository {
     String studentId,
     StudentInput input,
   ) async {
-    final normalized = _normalizeAndValidatePhones(input);
+    final normalized = _normalizeAndValidate(input);
     await _delay();
     final index = _db.students.indexWhere((s) => s.id == studentId);
     final old = _db.students[index];
@@ -174,9 +174,11 @@ class FakeStudentsRepository implements StudentsRepository {
     String? publicCode,
   }) async {
     await _delay();
+    // نفس التطبيع المركزي للتنفيذ الحقيقي (D6) — الوهمي لا يختلف.
+    final normalized = normalizeBulkStudentInput(input);
     final phoneErrorKey = studentPhonesErrorKey(
-      phone: input.phone,
-      guardianPhone: input.guardianPhone,
+      phone: normalized.phone,
+      guardianPhone: normalized.guardianPhone,
     );
     if (phoneErrorKey != null) {
       throw AppError(kind: AppErrorKind.validation, arbKey: phoneErrorKey);
@@ -186,14 +188,14 @@ class FakeStudentsRepository implements StudentsRepository {
       id: 's-new-${now.microsecondsSinceEpoch}',
       teacherId: teacherId,
       publicCode: publicCode ?? 'ST${9000 + _db.students.length}XY',
-      name: input.name,
-      grade: input.grade,
-      school: input.school,
-      paused: input.paused,
-      phone: input.phone,
-      guardianName: input.guardianName,
-      guardianPhone: input.guardianPhone,
-      levelNote: input.levelNote,
+      name: normalized.name,
+      grade: normalized.grade,
+      school: normalized.school,
+      paused: normalized.paused,
+      phone: normalized.phone,
+      guardianName: normalized.guardianName,
+      guardianPhone: normalized.guardianPhone,
+      levelNote: normalized.levelNote,
       createdAt: now,
       updatedAt: now,
     );

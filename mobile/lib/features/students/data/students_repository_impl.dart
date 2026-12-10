@@ -3,7 +3,7 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:mister/features/students/domain/models/bulk_import.dart';
 import 'package:mister/features/students/domain/models/student.dart';
-import 'package:mister/features/students/domain/student_phone_rules.dart';
+import 'package:mister/features/students/domain/student_input_rules.dart';
 
 /// تنفيذ StudentsRepository — أعمدة الويب حرفيًا (features/students/api.ts).
 class StudentsRepositoryImpl implements StudentsRepository {
@@ -36,12 +36,14 @@ class StudentsRepositoryImpl implements StudentsRepository {
     return rows.isEmpty ? null : Student.fromJson(rows.first);
   }
 
-  /// تطبيع الموبايلات ثم التحقق منها قبل أي كتابة — مرآة مسار
-  /// الويب في `students/api.ts` (normalizeStudentInput ثم
-  /// validateStudentPhones): غير الصالح يرمي AppError بمفتاح ARB
-  /// فتعرضه الواجهة رسالة مصممة، ولا يُحفَظ رقم خام أبدًا (PAR-03).
-  StudentInput _normalizeAndValidatePhones(StudentInput input) {
-    final normalized = normalizeStudentInputPhones(input);
+  /// التطبيع المركزي ثم التحقق من الموبايلات قبل أي كتابة —
+  /// مرآة مسار الويب في `students/api.ts` (normalizeStudentInput
+  /// ثم validateStudentPhones): أسماء منزوعة الوسوم ومنظفة (D6)
+  /// ونصوص حرة منظفة وموبايلات موحدة، وغير الصالح يرمي AppError
+  /// بمفتاح ARB فتعرضه الواجهة رسالة مصممة، ولا يُحفَظ خام أبدًا
+  /// (PAR-03).
+  StudentInput _normalizeAndValidate(StudentInput input) {
+    final normalized = normalizeStudentInput(input);
     final errorKey = studentPhoneErrorKey(normalized);
     if (errorKey != null) {
       throw AppError(kind: AppErrorKind.validation, arbKey: errorKey);
@@ -51,7 +53,7 @@ class StudentsRepositoryImpl implements StudentsRepository {
 
   @override
   Future<Student> create(String teacherId, StudentInput input) async {
-    final normalized = _normalizeAndValidatePhones(input);
+    final normalized = _normalizeAndValidate(input);
     final row =
         await _service.insertRow('students', normalized.toJson(teacherId));
     return Student.fromJson(row);
@@ -63,7 +65,7 @@ class StudentsRepositoryImpl implements StudentsRepository {
     String studentId,
     StudentInput input,
   ) async {
-    final normalized = _normalizeAndValidatePhones(input);
+    final normalized = _normalizeAndValidate(input);
     final row = await _service.updateRow(
       'students',
       normalized.toJson(teacherId),
@@ -186,9 +188,12 @@ class StudentsRepositoryImpl implements StudentsRepository {
     List<AtomicEnrollmentInput> enrollments, {
     String? publicCode,
   }) async {
+    // التطبيع المركزي قبل التحقق والإرسال — مرآة الويب (D6):
+    // الحمولة الذرّية والمسار القديم معًا لا يرسلان خامًا أبدًا.
+    final normalized = normalizeBulkStudentInput(input);
     final phoneErrorKey = studentPhonesErrorKey(
-      phone: input.phone,
-      guardianPhone: input.guardianPhone,
+      phone: normalized.phone,
+      guardianPhone: normalized.guardianPhone,
     );
     if (phoneErrorKey != null) {
       throw AppError(kind: AppErrorKind.validation, arbKey: phoneErrorKey);
@@ -197,7 +202,7 @@ class StudentsRepositoryImpl implements StudentsRepository {
     try {
       final data = await _service.rpc('create_student_with_enrollments', {
         'p_teacher_id': teacherId,
-        'p_student': input.toJson(),
+        'p_student': normalized.toJson(),
         'p_enrollments': enrollments.map((e) => e.toJson()).toList(),
         'p_public_code': publicCode,
       });
@@ -218,7 +223,7 @@ class StudentsRepositoryImpl implements StudentsRepository {
       // (بالكود الصريح إن وُجد — التريجر يحترمه) ثم تسجيل كل مجموعة.
       final row = await _service.insertRow('students', {
         'teacher_id': teacherId,
-        ...input.toJson(),
+        ...normalized.toJson(),
         if (publicCode != null) 'public_code': publicCode,
       });
       final student = Student.fromJson(row);
@@ -240,9 +245,11 @@ class StudentsRepositoryImpl implements StudentsRepository {
   /// حجم دفعة الاستيراد الجماعي للنداء الواحد (0088).
   static const int bulkChunkSize = 50;
 
+  /// حمولة صف الاستيراد — نفس تطبيع بقية مسارات الحفظ (مرآة
+  /// `bulkRowPayload` في الويب، MR-D82 + D6).
   Map<String, dynamic> _bulkRowPayload(BulkImportRow row) => {
         'row_number': row.rowNumber,
-        'student': row.student.toJson(),
+        'student': normalizeBulkStudentInput(row.student).toJson(),
         'enrollments': row.enrollments.map((e) => e.toJson()).toList(),
         'public_code': row.publicCode,
       };

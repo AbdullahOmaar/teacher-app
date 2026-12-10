@@ -4,9 +4,9 @@ import 'package:mister/features/enrol/domain/enrol_models.dart';
 ///
 /// مرآة `src/features/enrol/api.ts` حرفيًا: القراءة (null إن لم
 /// يوجد) + التوليد (upsert على `teacher_id` — الرابط القديم
-/// يتوقف فورًا) + التفعيل/الإيقاف. الرابط الكامل يُرجَع مرة
-/// واحدة فقط عند التوليد؛ القراءة لا تعيده أبدًا (القاعدة
-/// تخزن بصمة التوكن فقط).
+/// يتوقف فورًا) + التفعيل/الإيقاف. الرمز الخام يُحفَظ في
+/// token_plain عند التوليد (0111) فتقرأه القراءة ويبقى الرابط
+/// ظاهرًا دائمًا للمالك؛ صفوف ما قبل 0111 بلا رمز محفوظ (D3).
 abstract interface class EnrolRepository {
   Future<EnrolmentLink?> myLink(String teacherId);
   Future<GeneratedEnrolmentLink> generateLink(String teacherId);

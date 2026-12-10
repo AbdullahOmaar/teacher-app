@@ -5,8 +5,8 @@ import 'package:mister/features/enrol/data/enrol_repository.dart';
 import 'package:mister/features/enrol/domain/enrol_models.dart';
 
 /// تنفيذ EnrolRepository — مرآة `src/features/enrol/api.ts`
-/// حرفيًا (أعمدة الاستعلامات + upsert على `teacher_id` +
-/// التوكن الخام يُعرض مرة واحدة فقط عند التوليد).
+/// حرفيًا (أعمدة الاستعلامات + upsert على `teacher_id` + الرمز
+/// الخام في token_plain لاسترجاع المالك — 0111/D3).
 /// الأخطاء: الشبكة/المهلة وغياب المخطط يُعادان كما هما، والباقي
 /// خطأ بمفتاح ARB (الويب يعرض نص الخطأ الخام — الموبايل يمنع
 /// النص الخام من الوصول للواجهة بقاعدة البيت).
@@ -16,7 +16,7 @@ class EnrolRepositoryImpl implements EnrolRepository {
   final SupabaseService _service;
 
   static const String linkCols =
-      'teacher_id, enabled, last_used_at, created_at, updated_at';
+      'teacher_id, token_plain, enabled, last_used_at, created_at, updated_at';
 
   AppError _error(AppError e, String fallbackKey) {
     if (e.arbKey == 'common_network_error' ||
@@ -60,6 +60,9 @@ class EnrolRepositoryImpl implements EnrolRepository {
         {
           'teacher_id': teacherId,
           'token_hash': tokenHash,
+          // الرمز الخام لاسترجاع المالك وحده (0111 — بند المالك
+          // 27): الرابط يبقى ظاهرًا وقابلًا للنسخ في أي وقت.
+          'token_plain': rawToken,
           'enabled': true,
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         },
