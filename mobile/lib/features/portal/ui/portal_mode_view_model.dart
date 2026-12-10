@@ -12,8 +12,10 @@ import 'package:mister/features/portal/domain/portal_helpers.dart';
 /// خطوة وضع البوابة الحالية.
 enum PortalModeStep { login, picker, overview, message }
 
-/// رسالة مصممة بلا بيانات (رابط ناقص / حساب بلا طلاب).
-enum PortalModeMessage { incompleteLink, noStudents }
+/// رسالة مصممة بلا بيانات (رابط ناقص / حساب بلا طلاب / رابط ميت).
+/// deadLink (D147): اعتماد منتهٍ/ملغي/مقفل بعد تعيين كلمة سر —
+/// رسالة انتهاء + بطاقة دخول، لا خطأ عام بإعادة محاولة.
+enum PortalModeMessage { incompleteLink, noStudents, deadLink }
 
 /// بيانات وضع البوابة — خطوة واحدة + محتواها.
 class PortalModeData {
@@ -135,6 +137,16 @@ class PortalModeViewModel
     return arg.rawToken;
   }
 
+  /// D147: خطأ اعتماد ميت من النظرة يتحول لرسالة انتهاء + بطاقة
+  /// دخول (مرآة الويب) — لا حالة خطأ عامة بإعادة محاولة. أي خطأ
+  /// آخر (شبكة/مجهول) يبقى UiError قابلًا لإعادة المحاولة.
+  bool _isDeadLink(AppError e) => e.arbKey == 'portal_link_invalid_error';
+
+  UiState<PortalModeData> _deadLinkState() => UiState.data(
+        _base(PortalModeStep.message)
+            .copyWith(message: PortalModeMessage.deadLink),
+      );
+
   Future<void> load() async {
     state = const UiState.loading();
     try {
@@ -200,7 +212,7 @@ class PortalModeViewModel
         _base(PortalModeStep.picker).copyWith(sessionStudents: info.students),
       );
     } on AppError catch (e) {
-      state = UiState.error(e);
+      state = _isDeadLink(e) ? _deadLinkState() : UiState.error(e);
     } catch (_) {
       state = UiState.error(AppError.unknown());
     }
@@ -294,7 +306,7 @@ class PortalModeViewModel
         studentId: studentId,
       );
     } on AppError catch (e) {
-      state = UiState.error(e);
+      state = _isDeadLink(e) ? _deadLinkState() : UiState.error(e);
     } catch (_) {
       state = UiState.error(AppError.unknown());
     }

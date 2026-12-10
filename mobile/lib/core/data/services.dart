@@ -1,3 +1,4 @@
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/attendance/domain/models/attendance.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 
@@ -121,9 +122,20 @@ abstract class SupabaseService {
     required Map<String, Object> filters,
     required String nullColumn,
   });
-  Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params);
+  /// استدعاء RPC يعيد صفًا واحدًا. [classifyError] مصنّف اختياري
+  /// من الفيتشر يفحص الخطأ الخام قبل الترجمة المركزية (D147: رسالة
+  /// PostgREST تُفقد لو تُرجمت بالكود فقط) — يعيد AppError مصنّفًا
+  /// أو null فتتولى الترجمة المركزية. النص الخام لا يعبر للريبو.
+  Future<Map<String, dynamic>?> rpc(
+    String name,
+    Map<String, dynamic> params, {
+    AppError? Function(Object error)? classifyError,
+  });
   Future<List<Map<String, dynamic>>> rpcList(
-      String name, Map<String, dynamic> params,);
+    String name,
+    Map<String, dynamic> params, {
+    AppError? Function(Object error)? classifyError,
+  });
 
   /// RPC يعيد قيمة قياسية واحدة (مثل next_receipt_no — نص الإيصال) —
   /// rpc العادي يعيد صفًا فقط فيعيد null للقيم القياسية.

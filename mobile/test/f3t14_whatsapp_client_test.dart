@@ -81,8 +81,8 @@ class FakeFunctionService implements SupabaseService {
   String? get currentUserId => 'user-1';
 
   @override
-  Future<Map<String, dynamic>?> rpc(
-      String name, Map<String, dynamic> params,) async {
+  Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params,
+      {AppError? Function(Object error)? classifyError,}) async {
     rpcNames.add(name);
     return null;
   }

@@ -1478,10 +1478,12 @@
   "portal_api_portal_link_wa": "أهلاً {guardian}، ده رابط بوابة ولي الأمر لمتابعة الطالب {name} (الحضور والدرجات والموقف المالي): {link} — الرابط صالح لمدة {days} يوم.",
   "portal_api_no_guardian_phone_error": "الطالب مالوش رقم موبايل لولي الأمر — ضيف الرقم من «تعديل الطالب» الأول",
   "portal_api_error_expired_title": "الرابط منتهي أو ملغي",
-  "portal_api_error_expired_hint": "رابط البوابة ده انتهت صلاحيته (30 يوم) أو المدرس ألغاه. اطلب من المدرس رابط جديد وهيوصلك على واتساب.",
+  "portal_api_error_expired_hint": "الرابط ده انتهت صلاحيته أو اتلغى — ولو كنت عيّنت كلمة سر قبل كده، الرابط بيتقفل تلقائيًا بعدها. اطلب من المدرس رابط جديد وهيوصلك على واتساب، أو ادخل بكلمة السر من هنا.",
   "portal_api_error_invalid_title": "الرابط غير صالح",
   "portal_api_error_not_linked_hint": "الرابط ده مش مربوط بالطالب ده. تأكد إنك فتحت الرابط زي ما وصلك بالظبط، أو اطلب من المدرس رابط جديد.",
   "portal_api_error_generic_hint": "ماقدرناش نفتح البوابة بالرابط ده. تأكد إنك فتحته زي ما وصلك بالظبط، أو اطلب من المدرس رابط جديد.",
+  "portal_api_error_temporary_title": "حصلت مشكلة مؤقتة",
+  "portal_api_error_temporary_hint": "الرابط سليم. جرّب تاني بعد شوية.",
   "portal_api_proof_method_vodafone": "فودافون كاش",
   "portal_api_proof_method_instapay": "إنستاباي",
   "portal_api_proof_method_bank": "تحويل بنكي",
@@ -2124,7 +2126,7 @@
   "student_portal_page_footer": "بوابة الطالب — الرابط صالح لمدة 30 يوم من إنشائه، ودي بياناتك انت بس.",
   "student_portal_api_student_link_wa": "أهلاً {name}، ده رابط بوابة الطالب الخاصة بيك (حصصك الجاية وواجباتك ودرجاتك ومدفوعاتك): {link} — الرابط صالح لمدة {days} يوم.",
   "student_portal_api_error_expired_title": "الرابط منتهي أو ملغي",
-  "student_portal_api_error_expired_hint": "رابط بوابتك انتهت صلاحيته (30 يوم) أو المدرس ألغاه. اطلب من المدرس رابط جديد وهيوصلك على واتساب.",
+  "student_portal_api_error_expired_hint": "الرابط ده انتهت صلاحيته أو اتلغى — ولو كنت عيّنت كلمة سر قبل كده، الرابط بيتقفل تلقائيًا بعدها. اطلب من المدرس رابط جديد وهيوصلك على واتساب، أو ادخل بكلمة السر من هنا.",
   "student_portal_api_error_invalid_title": "الرابط غير صالح",
   "student_portal_api_error_generic_hint": "ماقدرناش نفتح البوابة بالرابط ده. تأكد إنك فتحته زي ما وصلك بالظبط، أو اطلب من المدرس رابط جديد.",
   "student_portal_api_push_error_invalid_link": "رابط بوابتك منتهي أو مش صالح — اطلب من المدرس رابط جديد قبل تفعيل الإشعارات.",
@@ -8440,6 +8442,12 @@
   },
   "@portal_api_error_generic_hint": {
     "description": "مصدر الويب: portal.apiErrorGenericHint"
+  },
+  "@portal_api_error_temporary_title": {
+    "description": "مصدر الويب: portal.apiErrorTemporaryTitle"
+  },
+  "@portal_api_error_temporary_hint": {
+    "description": "مصدر الويب: portal.apiErrorTemporaryHint"
   },
   "@portal_api_proof_method_vodafone": {
     "description": "مصدر الويب: portal.apiProofMethodVodafone"
