@@ -121,6 +121,22 @@ abstract class SupabaseService {
     required Map<String, Object> filters,
     required String nullColumn,
   });
+
+  /// تحديث بفلاتر مساواة + شرط «العمود خالٍ» (IS NULL) + مهلة خاصة —
+  /// لإلغاء رابط بوابة فقط إن لم يُلغَ بعد (`revokeTokenRow` في الويب:
+  /// `.is('revoked_at', null)` + مهلة 8 ثوانٍ MR-D66؛ صف ملغي أصلًا =
+  /// نجاح بلا تغيير فإعادة المحاولة آمنة). تنفيذ افتراضي يرمي حتى لا
+  /// تنكسر وهميات الاختبارات القائمة — التنفيذ الحقيقي في
+  /// `SupabaseServiceImpl`.
+  Future<void> updateRowIsNull(
+    String table,
+    Map<String, dynamic> values, {
+    required Map<String, Object> filters,
+    required String nullColumn,
+    Duration? timeout,
+  }) async {
+    throw UnimplementedError('updateRowIsNull');
+  }
   Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params);
   Future<List<Map<String, dynamic>>> rpcList(
       String name, Map<String, dynamic> params,);

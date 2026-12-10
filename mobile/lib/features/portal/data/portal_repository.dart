@@ -60,4 +60,24 @@ abstract class PortalRepository {
     String studentId, [
     List<String>? ids,
   ]);
+
+  // بطاقة تقييم المدرس في البوابتين (0074 — TeacherRatingCard):
+  // القراءة null عند غياب تقييم أو غياب المخطط؛ الإرسال upsert
+  // خادمي فلا تكرار أبدًا.
+  Future<MyTeacherRating?> myGuardianRating(
+    String rawToken,
+    String studentId,
+  );
+  Future<void> submitGuardianRating(
+    String rawToken,
+    String studentId, {
+    required int stars,
+    String? comment,
+  });
+  Future<MyTeacherRating?> myStudentRating(String rawToken);
+  Future<void> submitStudentRating(
+    String rawToken, {
+    required int stars,
+    String? comment,
+  });
 }

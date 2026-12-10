@@ -91,6 +91,7 @@ class FakePortalRepository implements PortalRepository {
   late final List<PortalNotification> _notifications;
 
   int _tokenCounter = 1;
+  MyTeacherRating? _myRating;
 
   Future<void> _delay() =>
       Future<void>.delayed(const Duration(milliseconds: 250));
@@ -276,13 +277,15 @@ class FakePortalRepository implements PortalRepository {
     String? studentId,
   }) async {
     await _delay();
+    // الأحدث أولًا كما التنفيذ الحقيقي (fetchTokenRows).
     return _guardianTokens
         .where(
           (t) =>
               t.teacherId == teacherId &&
               (studentId == null || t.studentId == studentId),
         )
-        .toList();
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   @override
@@ -340,7 +343,8 @@ class FakePortalRepository implements PortalRepository {
               t.teacherId == teacherId &&
               (studentId == null || t.studentId == studentId),
         )
-        .toList();
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   @override
@@ -447,6 +451,42 @@ class FakePortalRepository implements PortalRepository {
       notifications: List.of(_notifications),
       unreadCount: _notifications.where((n) => n.readAt == null).length,
     );
+  }
+
+  @override
+  Future<MyTeacherRating?> myGuardianRating(
+    String rawToken,
+    String studentId,
+  ) async {
+    await _delay();
+    return _myRating;
+  }
+
+  @override
+  Future<void> submitGuardianRating(
+    String rawToken,
+    String studentId, {
+    required int stars,
+    String? comment,
+  }) async {
+    await _delay();
+    _myRating = MyTeacherRating(stars: stars, comment: comment);
+  }
+
+  @override
+  Future<MyTeacherRating?> myStudentRating(String rawToken) async {
+    await _delay();
+    return _myRating;
+  }
+
+  @override
+  Future<void> submitStudentRating(
+    String rawToken, {
+    required int stars,
+    String? comment,
+  }) async {
+    await _delay();
+    _myRating = MyTeacherRating(stars: stars, comment: comment);
   }
 
   @override

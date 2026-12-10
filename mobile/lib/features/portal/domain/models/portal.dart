@@ -878,3 +878,24 @@ double _num(Object? v) {
   if (v is String) return double.tryParse(v) ?? 0;
   return 0;
 }
+
+/// تقييمي الحالي للمدرس (MyRating في profile/api.ts — 0074):
+/// نجوم 1..5 + تعليق اختياري؛ إعادة الإرسال تحدّثه نفسه خادميًا.
+class MyTeacherRating {
+  const MyTeacherRating({required this.stars, this.comment});
+
+  /// تحليل حمولة RPC — مرآة `parseMyRating`: بلا نجوم رقمية = null.
+  static MyTeacherRating? tryParse(Map<String, dynamic>? json) {
+    if (json == null) return null;
+    final stars = json['stars'];
+    if (stars is! num) return null;
+    final comment = json['comment'];
+    return MyTeacherRating(
+      stars: stars.toInt(),
+      comment: comment is String ? comment : null,
+    );
+  }
+
+  final int stars;
+  final String? comment;
+}

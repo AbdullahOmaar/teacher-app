@@ -262,6 +262,41 @@ class FakeSupabaseService implements SupabaseService {
     );
   }
 
+  /// التحديثات المحروسة بـ IS NULL المسجَّلة — لفحص إلغاء رابط
+  /// بوابة (حارس revoked_at + مهلة 8 ثوانٍ): تُنفَّذ فعلًا على
+  /// الجدول الوهمي فلا تُكتب فوق قيمة قائمة.
+  final List<
+      ({
+        String table,
+        Map<String, dynamic> values,
+        Map<String, Object> filters,
+        String nullColumn,
+        Duration? timeout,
+      })> guardedUpdates = [];
+
+  @override
+  Future<void> updateRowIsNull(
+    String table,
+    Map<String, dynamic> values, {
+    required Map<String, Object> filters,
+    required String nullColumn,
+    Duration? timeout,
+  }) async {
+    _maybeThrow();
+    guardedUpdates.add((
+      table: table,
+      values: values,
+      filters: filters,
+      nullColumn: nullColumn,
+      timeout: timeout,
+    ),);
+    for (final row in tables[table] ?? const <Map<String, dynamic>>[]) {
+      if (_matches(row, filters) && row[nullColumn] == null) {
+        row.addAll(values);
+      }
+    }
+  }
+
   /// نتائج RPC الجاهزة حسب الاسم (لاختبارات البوابات/الامتحانات).
   final Map<String, Map<String, dynamic>> rpcResults = {};
   final Map<String, List<Map<String, dynamic>>> rpcListResults = {};

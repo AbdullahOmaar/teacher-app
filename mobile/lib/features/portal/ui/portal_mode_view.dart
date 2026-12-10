@@ -23,6 +23,7 @@ import 'package:mister/features/finance/domain/models/payment.dart';
 import 'package:mister/features/finance/domain/models/payment_proof.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/ui/portal_mode_view_model.dart';
+import 'package:mister/features/portal/ui/teacher_rating_card.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// شاشة وضع البوابة — الدور + معرّف الطالب + التوكن الخام من المسار.
@@ -302,6 +303,19 @@ class _OverviewScroll extends ConsumerWidget {
           else if (data.role == PortalAccountRole.student &&
               data.studentOverview != null)
             _StudentOverview(data: data),
+          // بطاقة تقييم المدرس (0074) — بوضع الرابط فقط كما الويب
+          // (TeacherRatingCard بتوكن خام)؛ خطأ جلبها يخفيها بصمت.
+          if (data.rawToken != null &&
+              data.rawToken!.isNotEmpty &&
+              (data.role == PortalAccountRole.student ||
+                  data.studentId != null)) ...[
+            const SizedBox(height: 24),
+            TeacherRatingCard(
+              mode: data.role,
+              rawToken: data.rawToken!,
+              studentId: data.studentId,
+            ),
+          ],
           const SizedBox(height: 24),
           _AccountCard(data: data, provider: provider),
           const SizedBox(height: 16),
