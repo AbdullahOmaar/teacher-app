@@ -323,6 +323,30 @@ class SupabaseServiceImpl implements SupabaseService {
     }
   }
 
+  /// تحديث محروس بـ IS NULL + مهلة المتصل (إلغاء رابط بوابة — MR-D66:
+  /// 8 ثوانٍ بدل مهلة الكتابة العامة، وحارس revoked_at IS NULL يجعل
+  /// إعادة المحاولة بعد انقضاء المهلة آمنة).
+  @override
+  Future<void> updateRowIsNull(
+    String table,
+    Map<String, dynamic> values, {
+    required Map<String, Object> filters,
+    required String nullColumn,
+    Duration? timeout,
+  }) async {
+    try {
+      var query = client.from(table).update(values);
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      await query
+          .isFilter(nullColumn, null)
+          .withTimeoutPolicy(timeout ?? NetworkPolicy.write);
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
   @override
   Future<Map<String, dynamic>?> rpc(
     String name,

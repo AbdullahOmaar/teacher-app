@@ -77,13 +77,18 @@ class PortalRepositoryImpl implements PortalRepository {
     String teacherId, {
     String? studentId,
   }) async {
-    final rows = await _supabase.selectUnordered(
+    // الأحدث أولًا (fetchTokenRows في tokenLifecycle.ts) — بلا ترتيب
+    // يختل سجل الروابط واختيار النشط. الحد 1000 = سقف PostgREST
+    // الافتراضي نفسه الذي يقف عنده الويب بلا حد صريح.
+    final rows = await _supabase.selectDesc(
       'guardian_access_tokens',
       columns: _guardianTokenCols,
       filters: {
         'teacher_id': teacherId,
         if (studentId != null) 'student_id': studentId,
       },
+      orderColumn: 'created_at',
+      limit: 1000,
     );
     return rows.map(GuardianAccessToken.fromJson).toList();
   }
@@ -108,10 +113,15 @@ class PortalRepositoryImpl implements PortalRepository {
 
   @override
   Future<void> revokeGuardianToken(String teacherId, String tokenId) async {
-    await _supabase.updateRow(
+    // مرآة revokeTokenRow: مهلة 8 ثوانٍ (MR-D66) + حارس
+    // revoked_at IS NULL — إعادة المحاولة آمنة ولا تُكتب فوق تاريخ
+    // إلغاء قائم.
+    await _supabase.updateRowIsNull(
       'guardian_access_tokens',
-      {'revoked_at': DateTime.now().toIso8601String()},
+      {'revoked_at': DateTime.now().toUtc().toIso8601String()},
       filters: {'teacher_id': teacherId, 'id': tokenId},
+      nullColumn: 'revoked_at',
+      timeout: revokeTokenTimeout,
     );
   }
 
@@ -120,13 +130,15 @@ class PortalRepositoryImpl implements PortalRepository {
     String teacherId, {
     String? studentId,
   }) async {
-    final rows = await _supabase.selectUnordered(
+    final rows = await _supabase.selectDesc(
       'student_access_tokens',
       columns: _studentTokenCols,
       filters: {
         'teacher_id': teacherId,
         if (studentId != null) 'student_id': studentId,
       },
+      orderColumn: 'created_at',
+      limit: 1000,
     );
     return rows.map(StudentAccessToken.fromJson).toList();
   }
@@ -149,10 +161,12 @@ class PortalRepositoryImpl implements PortalRepository {
 
   @override
   Future<void> revokeStudentToken(String teacherId, String tokenId) async {
-    await _supabase.updateRow(
+    await _supabase.updateRowIsNull(
       'student_access_tokens',
-      {'revoked_at': DateTime.now().toIso8601String()},
+      {'revoked_at': DateTime.now().toUtc().toIso8601String()},
       filters: {'teacher_id': teacherId, 'id': tokenId},
+      nullColumn: 'revoked_at',
+      timeout: revokeTokenTimeout,
     );
   }
 
@@ -265,6 +279,67 @@ class PortalRepositoryImpl implements PortalRepository {
     if (confirmError != null) throw mapPortalProofError(confirmError);
   }
 
+  // بطاقة تقييم المدرس (0074) — مرآة profile/api.ts: غياب المخطط
+  // في القراءة = null (البطاقة تختفي بصمت)، وباقي أخطاء القراءة
+  // تصعد فتخفيها الواجهة أيضًا (سطح اختياري لا يكسر البوابة).
+  @override
+  Future<MyTeacherRating?> myGuardianRating(
+    String rawToken,
+    String studentId,
+  ) async {
+    try {
+      final data = await _supabase.rpc('my_teacher_rating_guardian', {
+        'p_token': rawToken,
+        'p_student_id': studentId,
+      });
+      return MyTeacherRating.tryParse(data);
+    } on AppError catch (e) {
+      if (e.arbKey == 'common_schema_missing') return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> submitGuardianRating(
+    String rawToken,
+    String studentId, {
+    required int stars,
+    String? comment,
+  }) async {
+    await _supabase.rpc('submit_teacher_rating_guardian', {
+      'p_token': rawToken,
+      'p_student_id': studentId,
+      'p_stars': stars,
+      if (comment != null) 'p_comment': comment,
+    });
+  }
+
+  @override
+  Future<MyTeacherRating?> myStudentRating(String rawToken) async {
+    try {
+      final data = await _supabase.rpc('my_teacher_rating_student', {
+        'p_token': rawToken,
+      });
+      return MyTeacherRating.tryParse(data);
+    } on AppError catch (e) {
+      if (e.arbKey == 'common_schema_missing') return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> submitStudentRating(
+    String rawToken, {
+    required int stars,
+    String? comment,
+  }) async {
+    await _supabase.rpc('submit_teacher_rating_student', {
+      'p_token': rawToken,
+      'p_stars': stars,
+      if (comment != null) 'p_comment': comment,
+    });
+  }
+
   Future<void> _deleteProofBestEffort(String rawToken, String proofId) async {
     try {
       await _supabase.rpc('portal_delete_payment_proof', {
@@ -326,43 +401,50 @@ class PortalRepositoryImpl implements PortalRepository {
   ) async {
     final linked = await _fetchLinkedGuardian(teacherId, studentId);
     if (linked != null) return linked;
+    // أعمدة الويب حرفيًا — `name` ضمنها: بدونه كان بديل الاسم
+    // «ولي أمر » بلا اسم الطالب (فحص مطابقة 2026-12-10).
     final studentRows = await _supabase.select(
       'students',
-      columns: 'id, guardian_name, guardian_phone, phone',
+      columns: 'id, name, guardian_name, guardian_phone, phone',
       filters: {'teacher_id': teacherId, 'id': studentId},
     );
     if (studentRows.isEmpty) throw AppError.unknown();
     final student = studentRows.first;
-    final phone = normalizePhoneDigits(
-      (student['guardian_phone'] as String?) ??
-          (student['phone'] as String?) ??
-          '',
+    // الهاتف خام مقصوص بلا تطبيع (effectiveGuardianFromStudent) —
+    // البحث/الإنشاء يطابق ما خُزّن فعلًا فلا ولي أمر مكرر.
+    final effective = effectiveGuardianFromStudent(
+      studentName: (student['name'] as String?) ?? '',
+      guardianName: student['guardian_name'] as String?,
+      guardianPhone: student['guardian_phone'] as String?,
+      phone: student['phone'] as String?,
+      // نص البديل من ARB عند الواجهة؛ الريبو بلا l10n فيستخدم صيغة
+      // الويب العربية الحرفية (portal.apiGuardianFallback).
+      fallbackName: (first) => 'ولي أمر $first',
     );
-    if (phone.isEmpty) {
+    final phone = effective.phone;
+    if (phone == null) {
       throw const AppError(
         kind: AppErrorKind.validation,
-        arbKey: 'portal_no_guardian_phone_error',
+        arbKey: 'portal_api_no_guardian_phone_error',
       );
     }
-    final name = (student['guardian_name'] as String?)?.trim();
-    final firstName =
-        ((student['name'] as String?) ?? '').split(' ').firstWhere(
-              (p) => p.isNotEmpty,
-              orElse: () => '',
-            );
-    final displayName = (name != null && name.isNotEmpty)
-        ? name
-        : 'ولي أمر $firstName';
     final existing = await _fetchGuardianByPhone(teacherId, phone);
     final guardianId = existing ??
         await _insertGuardian(
           teacherId: teacherId,
-          displayName: displayName,
+          displayName: effective.name,
           phone: phone,
         );
+    // teacher_id إلزامي (NOT NULL في المخطط) — حذفه كان يُفشل إنشاء
+    // رابط ولي أمر غير مرتبط إنتاجيًا (فحص مطابقة 2026-12-10)؛
+    // الويب يرسله في ensureGuardianAndLink حرفيًا.
     await _supabase.upsertRow(
       'guardian_students',
-      {'guardian_id': guardianId, 'student_id': studentId},
+      {
+        'teacher_id': teacherId,
+        'guardian_id': guardianId,
+        'student_id': studentId,
+      },
       onConflict: 'guardian_id,student_id',
     );
     return guardianId;
