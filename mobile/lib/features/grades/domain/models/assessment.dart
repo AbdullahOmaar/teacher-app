@@ -224,3 +224,37 @@ PctTone pctTone(int? pct, Assessment assessment) {
 
 /// تنسيق رقم درجة/نهائية: بلا كسور زائدة — fmtScore في الويب.
 String fmtScore(double n) => '${(n * 100).round() / 100}';
+
+/// درجة طالب في تبويب درجات ملفه — `StudentScoreItem` في الويب
+/// حرفيًا (grades/api.ts — المرجع §3.4).
+class StudentScoreItem {
+  const StudentScoreItem({
+    required this.assessmentId,
+    required this.title,
+    required this.type,
+    required this.assessDate,
+    required this.groupId,
+    required this.groupName,
+    required this.maxScore,
+    required this.passScore,
+    required this.score,
+    required this.source,
+    required this.pct,
+  });
+
+  final String assessmentId;
+  final String title;
+  final AssessmentType type;
+
+  /// 'YYYY-MM-DD'.
+  final String assessDate;
+  final String groupId;
+  final String groupName;
+  final double maxScore;
+  final double passScore;
+  final double score;
+  final ScoreSource source;
+
+  /// النسبة % مقربة — محسوبة دائمًا من الدرجة والنهائية (كالويب).
+  final int pct;
+}

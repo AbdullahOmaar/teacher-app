@@ -100,7 +100,14 @@ class InvoicesRepositoryImpl implements InvoicesRepository {
   @override
   Future<({int created, int skipped})> generateMonth(
       String teacherId, String periodMonth,
-      {String? studentId,}) async {
+      {String? studentId, double discount = 0, String? discountNote,}) async {
+    // حارس الخصم السالب أولاً (MR-D43) — قبل أي قراءة أو كتابة.
+    if (discount < 0) {
+      throw const AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'invoices_api_error_discount_negative',
+      );
+    }
     final period = _monthStart(periodMonth);
     final periodEnd = _monthEnd(period);
     final ym = period.substring(0, 7);
@@ -190,28 +197,50 @@ class InvoicesRepositoryImpl implements InvoicesRepository {
       }
     }
 
-    var created = 0;
-    var skipped = 0;
-    for (final e in enrollments) {
+    // البند الأساسي لتسجيل — يُحسب في التخطيط والتنفيذ معًا.
+    BaseCharge? chargeFor(Map<String, dynamic> e) {
       final group = groupById[e['group_id'] as String];
-      if (group == null) continue;
+      if (group == null) return null;
       final key = "${e['student_id']}|${e['group_id']}";
-      if (existingKeys.contains(key)) {
-        skipped += 1;
-        continue;
-      }
       final price = (e['price_override'] as num?)?.toDouble() ?? group.price;
-      final groupSessions = groupById[e['group_id'] as String];
       final prepaidQty = (e['prepaid_sessions'] as int?) ??
           (monthSessionCount[e['group_id'] as String] ??
-              calendarSessionsInMonth(groupSessions!.days, period));
-      final charge = baseChargeFor(BaseChargeInput(
+              calendarSessionsInMonth(group.days, period));
+      return baseChargeFor(BaseChargeInput(
         billingType: group.billingType,
         price: price,
         ym: ym,
         prepaidQty: prepaidQty,
         attendedCount: attendedCount[key] ?? 0,
       ),);
+    }
+
+    // تجاوز الخصم لأي بند أساسي يرفض الإصدار كله أثناء التخطيط
+    // قبل أي كتابة (MR-D43 — مرآة الويب) — لا قص صامت.
+    if (discount > 0) {
+      for (final e in enrollments) {
+        final key = "${e['student_id']}|${e['group_id']}";
+        if (existingKeys.contains(key)) continue;
+        final charge = chargeFor(e);
+        if (charge != null && discount > charge.amount) {
+          throw const AppError(
+            kind: AppErrorKind.validation,
+            arbKey: 'invoices_api_error_discount_exceeds_total',
+          );
+        }
+      }
+    }
+
+    var created = 0;
+    var skipped = 0;
+    for (final e in enrollments) {
+      final key = "${e['student_id']}|${e['group_id']}";
+      if (existingKeys.contains(key)) {
+        skipped += 1;
+        continue;
+      }
+      final charge = chargeFor(e);
+      if (charge == null) continue;
       // الإدراج متسلسل (لا إدراج جماعي في SupabaseService) — نفس الحالة
       // النهائية للويب؛ وفشل البنود يحذف الفاتورة (لا فاتورة بلا بنود).
       final invoiceRow = await _service.insertRow('invoices', {
@@ -229,6 +258,20 @@ class InvoicesRepositoryImpl implements InvoicesRepository {
           'amount': charge.amount,
           'reason': null,
         });
+        if (discount > 0) {
+          final note = discountNote?.trim();
+          await _service.insertRow('invoice_lines', {
+            'teacher_id': teacherId,
+            'invoice_id': invoiceRow['id'],
+            'line_type': 'discount',
+            // نص الويب حرفيًا (apiDiscountDesc/apiDiscountFallback) —
+            // الوصف يُخزَّن نصًا كما يكتبه الويب.
+            'description':
+                'خصم (${note != null && note.isNotEmpty ? note : 'خصم خاص'})',
+            'amount': -discount,
+            'reason': note != null && note.isNotEmpty ? note : null,
+          });
+        }
       } catch (err) {
         await _service.deleteRow('invoices',
             filters: {'teacher_id': teacherId, 'id': invoiceRow['id']},);

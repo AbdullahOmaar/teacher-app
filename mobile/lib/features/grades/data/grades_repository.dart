@@ -20,4 +20,9 @@ abstract class GradesRepository {
     String assessmentId,
     List<ScoreEntry> entries,
   );
+
+  /// درجات طالب واحد — تبويب الدرجات في ملفه (المرجع §3.4؛
+  /// `fetchStudentScores` في الويب): الأحدث أولًا.
+  Future<List<StudentScoreItem>> studentScores(
+      String teacherId, String studentId,);
 }

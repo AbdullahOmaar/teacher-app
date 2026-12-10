@@ -157,4 +157,35 @@ class FakeGradesRepository implements GradesRepository {
     }
     return '—';
   }
+
+  @override
+  Future<List<StudentScoreItem>> studentScores(
+      String teacherId, String studentId,) async {
+    await _delay();
+    final items = <StudentScoreItem>[];
+    for (final score in _db.scores.where((s) => s.studentId == studentId)) {
+      final a = _db.assessments
+          .where((x) => x.id == score.assessmentId)
+          .firstOrNull;
+      if (a == null) continue;
+      items.add(StudentScoreItem(
+        assessmentId: a.id,
+        title: a.title,
+        type: a.type,
+        assessDate: a.assessDate,
+        groupId: a.groupId,
+        groupName: _groupName(a.groupId),
+        maxScore: a.maxScore,
+        passScore: a.passScore,
+        score: score.score,
+        source: score.source,
+        pct: a.maxScore > 0
+            ? (score.score / a.maxScore * 100).round()
+            : 0,
+      ),);
+    }
+    // الأحدث أولًا — كالويب.
+    items.sort((a, b) => b.assessDate.compareTo(a.assessDate));
+    return items;
+  }
 }

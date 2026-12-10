@@ -14639,5 +14639,55 @@
   },
   "invoices_sheet_invoice_print": "Print invoice",
   "invoices_print_failed": "We could not prepare printing — try again.",
-  "home_finance_title": "Finance"
+  "home_finance_title": "Finance",
+  "common_paid": "Paid",
+  "@common_paid": {
+    "description": "مصدر الويب: common.paid"
+  },
+  "common_remaining": "{amount} remaining",
+  "@common_remaining": {
+    "description": "مصدر الويب: common.remaining",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_overpaid_by": "Overpaid by {amount}",
+  "@invoices_overpaid_by": {
+    "description": "مصدر الويب: invoices.overpaidBy",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_sheet_issue_none_created_student": "An invoice for {name} for {month} is already issued",
+  "@invoices_sheet_issue_none_created_student": {
+    "description": "مصدر الويب: invoices.sheetIssueNoneCreatedStudent",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_sheet_month_invalid": "Invalid month — pick a month between 1 and 12",
+  "@invoices_sheet_month_invalid": {
+    "description": "مصدر الويب: invoices.sheetMonthInvalid"
+  },
+  "invoices_api_error_discount_negative": "The discount value cannot be negative",
+  "@invoices_api_error_discount_negative": {
+    "description": "مصدر الويب: invoices.apiErrorDiscountNegative"
+  },
+  "invoices_api_error_discount_exceeds_total": "The discount is larger than the invoice total",
+  "@invoices_api_error_discount_exceeds_total": {
+    "description": "مصدر الويب: invoices.apiErrorDiscountExceedsTotal"
+  },
+  "invoices_api_error_discount_invalid": "Invalid discount value — enter a number only",
+  "@invoices_api_error_discount_invalid": {
+    "description": "مصدر الويب: invoices.apiErrorDiscountInvalid"
+  }
 }

@@ -165,4 +165,21 @@ class FakeAttendanceRepository implements AttendanceRepository {
   ) async {
     leftMarked.add(studentId);
   }
+
+  List<StudentAttendanceRecord> historyRows = [];
+  StudentAttendanceStats stats = StudentAttendanceStats.empty;
+
+  @override
+  Future<List<StudentAttendanceRecord>> studentHistory(
+    String teacherId,
+    String studentId,
+  ) async =>
+      List.of(historyRows);
+
+  @override
+  Future<StudentAttendanceStats> studentStats(
+    String teacherId,
+    String studentId,
+  ) async =>
+      stats;
 }

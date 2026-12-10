@@ -147,4 +147,58 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       filters: {'session_id': sessionId, 'student_id': studentId},
     );
   }
+
+  @override
+  Future<List<StudentAttendanceRecord>> studentHistory(
+      String teacherId, String studentId,) async {
+    // أعمدة الويب حرفيًا (fetchStudentAttendance) — الترتيب محلي
+    // الأحدث أولًا لأن الترتيب على جدول مرتبط غير مضمون الشكل.
+    final rows = await _service.selectUnordered(
+      'attendance',
+      columns:
+          'session_id, status, homework_done, starred, sessions!inner(session_date, start_time, group_id, groups(name))',
+      filters: {'teacher_id': teacherId, 'student_id': studentId},
+    );
+    final records = rows.map((row) {
+      final se = (row['sessions'] as Map?)?.cast<String, dynamic>() ??
+          const <String, dynamic>{};
+      final group =
+          (se['groups'] as Map?)?.cast<String, dynamic>() ??
+              const <String, dynamic>{};
+      return StudentAttendanceRecord(
+        sessionId: row['session_id'] as String? ?? '',
+        sessionDate: se['session_date'] as String? ?? '',
+        startTime: se['start_time'] as String? ?? '',
+        groupId: se['group_id'] as String? ?? '',
+        groupName: group['name'] as String? ?? '—',
+        status: AttendanceValue.statusFromChar(row['status'] as String?),
+        homeworkDone: row['homework_done'] as bool? ?? false,
+        starred: row['starred'] as bool? ?? false,
+      );
+    }).toList()
+      ..sort((a, b) {
+        final byDate = b.sessionDate.compareTo(a.sessionDate);
+        return byDate != 0
+            ? byDate
+            : b.startTime.compareTo(a.startTime);
+      });
+    return records;
+  }
+
+  @override
+  Future<StudentAttendanceStats> studentStats(
+      String teacherId, String studentId,) async {
+    final rows = await _service.selectUnordered(
+      'student_attendance_stats',
+      columns: 'marked_sessions, attended_sessions, attendance_rate',
+      filters: {'teacher_id': teacherId, 'student_id': studentId},
+    );
+    if (rows.isEmpty) return StudentAttendanceStats.empty;
+    final row = rows.first;
+    return StudentAttendanceStats(
+      marked: (row['marked_sessions'] as num?)?.toInt() ?? 0,
+      attended: (row['attended_sessions'] as num?)?.toInt() ?? 0,
+      rate: (row['attendance_rate'] as num?)?.toDouble(),
+    );
+  }
 }

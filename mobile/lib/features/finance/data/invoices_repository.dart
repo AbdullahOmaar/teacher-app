@@ -18,8 +18,11 @@ abstract class InvoicesRepository {
   /// (طالب غير موقوف) وعدّادات الحضور/الحصص، ويحسب البند الأساسي بالمنطق
   /// النقي (billing.dart)، ويتخطى الفواتير القائمة لنفس الفترة.
   /// يعيد عدد المنشأة والمتخطاة.
+  /// [discount] خصم عام لكل فاتورة (لا يتجاوز بندها الأساسي —
+  /// MR-D43) و[discountNote] سببه الاختياري — مرآة IssueOptions.
   Future<({int created, int skipped})> generateMonth(
-      String teacherId, String periodMonth, {String? studentId,});
+      String teacherId, String periodMonth,
+      {String? studentId, double discount = 0, String? discountNote,});
 
   /// دفعة جديدة: حارس الدفع الزائد (3A-910) — المبلغ ≤ الرصيد الحي من
   /// invoice_balances قبل حجز رقم الإيصال؛ المقارنة بالقرش.

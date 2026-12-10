@@ -119,7 +119,7 @@ class FakeInvoicesRepository implements InvoicesRepository {
   @override
   Future<({int created, int skipped})> generateMonth(
       String teacherId, String periodMonth,
-      {String? studentId,}) async {
+      {String? studentId, double discount = 0, String? discountNote,}) async {
     await _delay();
     return (created: 0, skipped: _items.length);
   }
