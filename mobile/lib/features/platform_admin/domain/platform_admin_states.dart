@@ -37,15 +37,17 @@ PanelSectionState panelSectionState({
   return PanelSectionState.ready;
 }
 
-/// حالة قسم إعدادات واتساب المنصة: لا رقم منصة مسجّلاً بعد (لا مصدر
-/// بيانات له أصلاً — الرقم قرار مالك Q4 والعدّادات مع الخطوة 5/T24)
-/// فالحالة «قريباً» دائماً في هذه الخطوة.
+/// حالة قسم واتساب المنصة (0119): قرار `panelSectionState` العام
+/// نفسه — «قريباً» فقط عندما تكون دوال القسم غائبة (0119 لم
+/// تُطبَّق بعد)، لا لأن الرقم غير مسجّل: غياب الرقم حالة مصممة
+/// داخل القسم الجاهز (بطاقة «لا يوجد رقم مسجل بعد» + نموذج
+/// التسجيل)، لا قسم نائم.
 PanelSectionState whatsappSectionState({
-  required bool platformNumberRegistered,
+  required bool pending,
+  required bool failed,
+  required bool missing,
 }) =>
-    platformNumberRegistered
-        ? PanelSectionState.ready
-        : PanelSectionState.comingSoon;
+    panelSectionState(pending: pending, failed: failed, missing: missing);
 
 /// هل التجاوز نشط الآن؟ دائم (بلا انتهاء) أو انتهاؤه في المستقبل —
 /// المنتهي تاريخ صامت لا أثر له (نفس دلالة effective_entitlements).

@@ -15,6 +15,7 @@ import 'package:mister/features/platform_admin/domain/platform_admin_dashboard.d
 import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
 import 'package:mister/features/platform_admin/domain/platform_admin_system_status.dart';
+import 'package:mister/features/platform_admin/domain/platform_admin_whatsapp.dart';
 
 /// مهلة بوابة الأدمن (web `api.ts`: `ADMIN_GATE_TIMEOUT_MS = 8000`) —
 /// أي تجاوز ⇒ denied (البوابة تفشل مغلقة).
@@ -750,6 +751,41 @@ class PlatformAdminRepositoryImpl implements PlatformAdminRepository {
       return const SystemLinks(production: null, demo: null, booking: null);
     }
     return buildSystemLinks(origin, null);
+  }
+
+  @override
+  Future<PlatformWhatsappOverview?> whatsappOverview() async {
+    final row = await _rpcOrNull(
+      () => _service.rpc('platform_whatsapp_overview', const {}),
+    );
+    if (row == null) return null;
+    return PlatformWhatsappOverview.parse(row);
+  }
+
+  @override
+  Future<void> setPlatformWhatsappNumber({
+    required String? displayNumber,
+    required String? phoneNumberId,
+    required String? wabaId,
+    required bool channelEnabled,
+  }) async {
+    await _service.rpc('platform_whatsapp_set_number', {
+      'p_display_number': displayNumber,
+      'p_phone_number_id': phoneNumberId,
+      'p_waba_id': wabaId,
+      'p_channel_enabled': channelEnabled,
+    });
+  }
+
+  @override
+  Future<void> setWhatsappCentreSettings(
+    WhatsappCentreSettingsInput input,
+  ) async {
+    await _service.rpc('platform_whatsapp_set_centre', {
+      'p_teacher_id': input.teacherId,
+      'p_channel_enabled': input.channelEnabled,
+      'p_monthly_cap': input.monthlyCap,
+    });
   }
 
   @override

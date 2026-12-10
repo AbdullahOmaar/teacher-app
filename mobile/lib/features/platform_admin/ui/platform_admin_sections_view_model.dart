@@ -14,6 +14,7 @@ import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
 import 'package:mister/features/platform_admin/domain/platform_admin_plans.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_states.dart';
+import 'package:mister/features/platform_admin/domain/platform_admin_whatsapp.dart';
 import 'package:mister/features/platform_admin/ui/platform_admin_view_model.dart';
 import 'package:mister/features/support/domain/models/support.dart'
     as support;
@@ -44,6 +45,7 @@ class PlatformAdminSectionsState {
     this.excelImporting = false,
     this.excelSummary,
     this.excelExporting = false,
+    this.whatsapp = const SectionState(),
   });
 
   final SectionState<List<PlanDefinition>> plans;
@@ -77,6 +79,9 @@ class PlatformAdminSectionsState {
   final AllowlistImportSummary? excelSummary;
   final bool excelExporting;
 
+  /// نظرة واتساب المنصة (0119) — null جاهز = الدالة غائبة.
+  final SectionState<PlatformWhatsappOverview> whatsapp;
+
   PlatformAdminSectionsState copyWith({
     SectionState<List<PlanDefinition>>? plans,
     SectionState<List<GlobalFeatureState>>? globalStates,
@@ -105,6 +110,7 @@ class PlatformAdminSectionsState {
     AllowlistImportSummary? excelSummary,
     bool clearExcelSummary = false,
     bool? excelExporting,
+    SectionState<PlatformWhatsappOverview>? whatsapp,
   }) =>
       PlatformAdminSectionsState(
         plans: plans ?? this.plans,
@@ -134,6 +140,7 @@ class PlatformAdminSectionsState {
         excelSummary:
             clearExcelSummary ? null : (excelSummary ?? this.excelSummary),
         excelExporting: excelExporting ?? this.excelExporting,
+        whatsapp: whatsapp ?? this.whatsapp,
       );
 }
 
@@ -169,6 +176,7 @@ class PlatformAdminSectionsViewModel
       _loadAnnouncements(),
       _loadTickets(),
       _loadAudit(),
+      _loadWhatsapp(),
     ]);
   }
 
@@ -713,6 +721,72 @@ class PlatformAdminSectionsViewModel
       return false;
     } finally {
       if (!_disposed) state = state.copyWith(excelExporting: false);
+    }
+  }
+
+  // ——— واتساب المنصة (0119) ———
+
+  Future<void> _loadWhatsapp() async {
+    state = state.copyWith(whatsapp: const SectionState());
+    try {
+      final value = await _repo.whatsappOverview();
+      if (_disposed) return;
+      state = state.copyWith(
+        whatsapp: SectionState(
+          section: whatsappSectionState(
+            pending: false,
+            failed: false,
+            missing: value == null,
+          ),
+          value: value,
+        ),
+      );
+    } catch (_) {
+      if (_disposed) return;
+      state = state.copyWith(
+        whatsapp: SectionState(
+          section: whatsappSectionState(
+            pending: false,
+            failed: true,
+            missing: false,
+          ),
+        ),
+      );
+    }
+  }
+
+  /// تسجيل/تبديل/مسح رقم المنصة — موثّق خادميًا؛ النجاح يبطل
+  /// الكاش الموحّد (مرآة `useInvalidatePanel` في الويب).
+  Future<bool> setPlatformWhatsappNumber({
+    required String? displayNumber,
+    required String? phoneNumberId,
+    required String? wabaId,
+    required bool channelEnabled,
+  }) async {
+    try {
+      await _repo.setPlatformWhatsappNumber(
+        displayNumber: displayNumber,
+        phoneNumberId: phoneNumberId,
+        wabaId: wabaId,
+        channelEnabled: channelEnabled,
+      );
+      _invalidateAll();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// ضبط قناة/سقف سنتر — موثّق خادميًا؛ النجاح يبطل الكاش الموحّد.
+  Future<bool> setWhatsappCentreSettings(
+    WhatsappCentreSettingsInput input,
+  ) async {
+    try {
+      await _repo.setWhatsappCentreSettings(input);
+      _invalidateAll();
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 

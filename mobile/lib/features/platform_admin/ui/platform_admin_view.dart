@@ -17,8 +17,8 @@ import 'package:mister/features/platform_admin/ui/sections/plans_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/system_status_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/templates_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/tickets_section.dart';
+import 'package:mister/features/platform_admin/ui/sections/whatsapp_section.dart';
 import 'package:mister/features/platform_admin/ui/sections/workspaces_section.dart';
-import 'package:mister/features/platform_admin/ui/widgets/admin_panel_section.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// شاشة أدمن المنصة — مرآة `PlatformAdminPage.tsx` + البوابة
@@ -199,15 +199,7 @@ class _PanelBody extends StatelessWidget {
         const SizedBox(height: 16),
         const AdminExcelSection(),
         const SizedBox(height: 16),
-        AdminPanelSection(
-          title: l10n.platform_admin_whatsapp_title,
-          state: PanelSectionState.comingSoon,
-          onRetry: () {},
-          comingSoonHint:
-              '${l10n.platform_admin_whatsapp_coming_soon} — '
-              '${l10n.platform_admin_whatsapp_coming_soon_hint}',
-          childBuilder: (context) => const SizedBox.shrink(),
-        ),
+        const AdminWhatsappSection(),
         const SizedBox(height: 16),
         AppCard(
           child: Text(
