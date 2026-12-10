@@ -142,6 +142,53 @@ class FakeSupabaseService implements SupabaseService {
     return rows.take(limit).toList();
   }
 
+  @override
+  Future<List<Map<String, dynamic>>> selectOrdered(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required List<({String column, bool ascending})> order,
+    int? limit,
+  }) async {
+    _maybeThrow();
+    final rows = _filtered(table, filters);
+    rows.sort((a, b) {
+      for (final o in order) {
+        final cmp = (a[o.column]?.toString() ?? '')
+            .compareTo(b[o.column]?.toString() ?? '');
+        if (cmp != 0) return o.ascending ? cmp : -cmp;
+      }
+      return 0;
+    });
+    return limit == null ? rows : rows.take(limit).toList();
+  }
+
+  @override
+  Future<void> upsertRows(
+    String table,
+    List<Map<String, dynamic>> rows, {
+    required String onConflict,
+  }) async {
+    _maybeThrow();
+    for (final row in rows) {
+      inserts.add((table: table, values: row));
+    }
+    lastUpsertOnConflict = onConflict;
+  }
+
+  @override
+  Future<void> deleteIn(
+    String table, {
+    required Map<String, Object> filters,
+    required String inColumn,
+    required List<Object> inValues,
+  }) async {
+    _maybeThrow();
+    tables[table]?.removeWhere(
+      (row) => _matches(row, filters) && inValues.contains(row[inColumn]),
+    );
+  }
+
   /// الحذوفات بنطاق المسجَّلة (table, filters, inColumn, inValues,
   /// rangeColumn, rangeFrom) — لفحص تنظيف التنبيهات في الاستيراد.
   final List<

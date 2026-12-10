@@ -704,6 +704,8 @@
   "grades_pass_score_invalid": "درجة النجاح لازم تكون رقماً صفراً أو أكبر",
   "grades_pass_above_max": "درجة النجاح ({pass}) أكبر من الدرجة النهائية ({max}) — لازم تكون أقل منها أو تساويها",
   "grades_score_above_max": "في درجة أكبر من النهائية ({max}) — صحّحها قبل الحفظ",
+  "grades_max_score_too_large": "الدرجة النهائية كبيرة أوي — لازم تكون 10000 أو أقل",
+  "grades_max_below_recorded_score": "الدرجة النهائية ({max}) أقل من أعلى درجة محفوظة للطلاب ({top}) — ارفع النهائية أو صحّح الدرجات أولاً",
   "grades_detail_summary_line": "{type} · {group} · {date} · النهائية {max} · النجاح {pass}",
   "grades_detail_auto_save_hint": "الحفظ عند الخروج من الحقل",
   "grades_detail_progress": "{progress} درجة مسجلة",
@@ -5069,6 +5071,20 @@
     "description": "مصدر الويب: grades.scoreAboveMax",
     "placeholders": {
       "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@grades_max_score_too_large": {
+    "description": "مصدر الويب: grades.maxScoreTooLarge"
+  },
+  "@grades_max_below_recorded_score": {
+    "description": "مصدر الويب: grades.maxBelowRecordedScore",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "top": {
         "type": "String"
       }
     }

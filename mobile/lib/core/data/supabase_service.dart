@@ -238,6 +238,65 @@ class SupabaseServiceImpl implements SupabaseService {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> selectOrdered(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required List<({String column, bool ascending})> order,
+    int? limit,
+  }) async {
+    try {
+      var query = client.from(table).select(columns);
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      PostgrestTransformBuilder<PostgrestList> ordered = query;
+      for (final o in order) {
+        ordered = ordered.order(o.column, ascending: o.ascending);
+      }
+      final result = await (limit == null ? ordered : ordered.limit(limit))
+          .withReadTimeout();
+      return (result as List).cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> upsertRows(
+    String table,
+    List<Map<String, dynamic>> rows, {
+    required String onConflict,
+  }) async {
+    try {
+      await client
+          .from(table)
+          .upsert(rows, onConflict: onConflict)
+          .withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> deleteIn(
+    String table, {
+    required Map<String, Object> filters,
+    required String inColumn,
+    required List<Object> inValues,
+  }) async {
+    try {
+      var query = client.from(table).delete();
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      await query.inFilter(inColumn, inValues).withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
   Future<void> upsertRow(
     String table,
     Map<String, dynamic> values, {

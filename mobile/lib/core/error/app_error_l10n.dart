@@ -166,6 +166,24 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'enrol_card_create_error' => l10n.enrol_card_create_error,
     'enrol_card_toggle_error' => l10n.enrol_card_toggle_error,
     'enrol_no_origin' => l10n.enrol_no_origin,
+    // مطابقة الواجبات/الدرجات — مفاتيح تحقق GradesRepositoryImpl
+    // (مرآة validateAssessmentInput/saveScores في الويب): ذات
+    // البارامترات تُحلّ من AppError.params، والباقي بمفتاحه.
+    'grades_max_score_invalid' => l10n.grades_max_score_invalid,
+    'grades_max_score_too_large' => l10n.grades_max_score_too_large,
+    'grades_pass_score_invalid' => l10n.grades_pass_score_invalid,
+    'grades_pass_above_max' => l10n.grades_pass_above_max(
+        error.params['pass'] ?? '',
+        error.params['max'] ?? '',
+      ),
+    'grades_score_above_max' =>
+      l10n.grades_score_above_max(error.params['max'] ?? ''),
+    'grades_max_below_recorded_score' =>
+      l10n.grades_max_below_recorded_score(
+        error.params['max'] ?? '',
+        error.params['top'] ?? '',
+      ),
+    'grades_detail_not_found_title' => l10n.grades_detail_not_found_title,
     _ => l10n.common_unexpected_error,
   };
 }
