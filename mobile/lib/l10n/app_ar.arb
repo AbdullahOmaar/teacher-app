@@ -2219,8 +2219,6 @@
   "students_form_name_placeholder": "اسم الطالب",
   "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_name_required": "اسم الطالب إلزامي",
-  "students_form_phone_error": "موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)",
-  "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_grade_placeholder": "مثال: 3 ثانوي",
   "students_form_level_note_label": "ملاحظات المستوى",
   "students_form_groups_title": "التسجيل في المجموعات",
@@ -10973,12 +10971,6 @@
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
   },
-  "@students_form_phone_error": {
-    "description": "مصدر الويب: students.formPhoneError"
-  },
-  "@students_form_guardian_phone_error": {
-    "description": "مصدر الويب: students.formGuardianPhoneError"
-  },
   "@students_form_grade_placeholder": {
     "description": "مصدر الويب: students.formGradePlaceholder"
   },
@@ -14639,5 +14631,200 @@
   },
   "invoices_sheet_invoice_print": "طباعة الفاتورة",
   "invoices_print_failed": "ما قدرناش نجهّز الطباعة — حاول تاني.",
-  "home_finance_title": "المالية"
+  "home_finance_title": "المالية",
+  "money_daily_audit_title": "تدقيق اليوم",
+  "@money_daily_audit_title": {
+    "description": "مصدر الويب: money.daily_audit_title"
+  },
+  "money_daily_audit_hint": "فحص سريع من أربع نقاط: إغلاق اليوم، مطابقة الخزنة، إيصالات بلا اعتماد، وإشعارات فاشلة.",
+  "@money_daily_audit_hint": {
+    "description": "مصدر الويب: money.daily_audit_hint"
+  },
+  "money_daily_audit_run": "دقّق اليوم",
+  "@money_daily_audit_run": {
+    "description": "مصدر الويب: money.daily_audit_run"
+  },
+  "money_daily_audit_running": "جارٍ التدقيق…",
+  "@money_daily_audit_running": {
+    "description": "مصدر الويب: money.daily_audit_running"
+  },
+  "money_daily_audit_ok": "تدقيق اليوم: كله تمام — اليوم مُغلق والخزنة مطابقة ولا إيصالات معلّقة ولا إشعارات فاشلة.",
+  "@money_daily_audit_ok": {
+    "description": "مصدر الويب: money.daily_audit_ok"
+  },
+  "money_daily_audit_issues_prefix": "تدقيق اليوم: ",
+  "@money_daily_audit_issues_prefix": {
+    "description": "مصدر الويب: money.daily_audit_issues_prefix"
+  },
+  "money_daily_audit_day_open": "اليوم لسه مفتوح (لا إغلاق)",
+  "@money_daily_audit_day_open": {
+    "description": "مصدر الويب: money.daily_audit_day_open"
+  },
+  "money_daily_audit_cashbox_diff": "الخزنة فيها فرق عن المتوقع",
+  "@money_daily_audit_cashbox_diff": {
+    "description": "مصدر الويب: money.daily_audit_cashbox_diff"
+  },
+  "money_daily_audit_pending_proofs": "{count} إيصالات بانتظار الاعتماد",
+  "@money_daily_audit_pending_proofs": {
+    "description": "مصدر الويب: money.daily_audit_pending_proofs",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "money_daily_audit_failed_notifications": "{count} إشعارات فاشلة اليوم",
+  "@money_daily_audit_failed_notifications": {
+    "description": "مصدر الويب: money.daily_audit_failed_notifications",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "money_daily_audit_error": "تعذّر إتمام التدقيق — حاول تاني.",
+  "@money_daily_audit_error": {
+    "description": "مصدر الويب: money.daily_audit_error"
+  },
+  "money_ledger_title": "دفتر السنتر — المشتريات والمبيعات",
+  "@money_ledger_title": {
+    "description": "مصدر الويب: money.ledger_title"
+  },
+  "money_ledger_subtitle": "مشترياتك من الموردين ومستحقاتهم، ومبيعات الكتب والملازم خارج الفواتير الدراسية — المالية للمالك فقط.",
+  "@money_ledger_subtitle": {
+    "description": "مصدر الويب: money.ledger_subtitle"
+  },
+  "money_ledger_loading": "بنحمّل الدفتر…",
+  "@money_ledger_loading": {
+    "description": "مصدر الويب: money.ledger_loading"
+  },
+  "money_ledger_load_error": "حصل خطأ أثناء تحميل الدفتر — حاول تاني",
+  "@money_ledger_load_error": {
+    "description": "مصدر الويب: money.ledger_load_error"
+  },
+  "money_ledger_detail_error": "حصل خطأ أثناء تحميل التفاصيل",
+  "@money_ledger_detail_error": {
+    "description": "مصدر الويب: money.ledger_detail_error"
+  },
+  "money_ledger_finance_title": "ملخص {month} الموحّد",
+  "@money_ledger_finance_title": {
+    "description": "مصدر الويب: money.ledger_finance_title",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "money_ledger_finance_note": "إجمالي مبيعات الشهر {sales} وإجمالي مشترياته {purchases} (استحقاقي) — والصافي فوق نقدي: اتحصّل واتدفع فعلياً.",
+  "@money_ledger_finance_note": {
+    "description": "مصدر الويب: money.ledger_finance_note",
+    "placeholders": {
+      "purchases": {
+        "type": "String"
+      },
+      "sales": {
+        "type": "String"
+      }
+    }
+  },
+  "money_ledger_tuition": "تحصيل دراسي",
+  "@money_ledger_tuition": {
+    "description": "مصدر الويب: money.ledger_tuition"
+  },
+  "money_ledger_sales_collected": "محصّل المبيعات",
+  "@money_ledger_sales_collected": {
+    "description": "مصدر الويب: money.ledger_sales_collected"
+  },
+  "money_ledger_sales_total": "إجمالي المبيعات",
+  "@money_ledger_sales_total": {
+    "description": "مصدر الويب: money.ledger_sales_total"
+  },
+  "money_ledger_purchases_paid": "مدفوع للموردين",
+  "@money_ledger_purchases_paid": {
+    "description": "مصدر الويب: money.ledger_purchases_paid"
+  },
+  "money_ledger_purchases_total": "إجمالي المشتريات",
+  "@money_ledger_purchases_total": {
+    "description": "مصدر الويب: money.ledger_purchases_total"
+  },
+  "money_ledger_net_cash": "صافي نقدي الشهر",
+  "@money_ledger_net_cash": {
+    "description": "مصدر الويب: money.ledger_net_cash"
+  },
+  "money_ledger_payables_title": "إجمالي مستحقات الموردين",
+  "@money_ledger_payables_title": {
+    "description": "مصدر الويب: money.ledger_payables_title"
+  },
+  "money_ledger_aging_d0_30": "حتى 30 يوم",
+  "@money_ledger_aging_d0_30": {
+    "description": "مصدر الويب: money.ledger_aging_d0_30"
+  },
+  "money_ledger_aging_d31_60": "31–60 يوم",
+  "@money_ledger_aging_d31_60": {
+    "description": "مصدر الويب: money.ledger_aging_d31_60"
+  },
+  "money_ledger_aging_d61_90": "61–90 يوم",
+  "@money_ledger_aging_d61_90": {
+    "description": "مصدر الويب: money.ledger_aging_d61_90"
+  },
+  "money_ledger_aging_over90": "أكثر من 90 يوم",
+  "@money_ledger_aging_over90": {
+    "description": "مصدر الويب: money.ledger_aging_over90"
+  },
+  "money_ledger_remaining": "الباقي",
+  "@money_ledger_remaining": {
+    "description": "مصدر الويب: money.ledger_remaining"
+  },
+  "money_ledger_total": "الإجمالي",
+  "@money_ledger_total": {
+    "description": "مصدر الويب: money.ledger_total"
+  },
+  "money_ledger_paid": "المدفوع",
+  "@money_ledger_paid": {
+    "description": "مصدر الويب: money.ledger_paid"
+  },
+  "money_ledger_status_paid": "مسددة",
+  "@money_ledger_status_paid": {
+    "description": "مصدر الويب: money.ledger_status_paid"
+  },
+  "money_ledger_status_partial": "جزئية",
+  "@money_ledger_status_partial": {
+    "description": "مصدر الويب: money.ledger_status_partial"
+  },
+  "money_ledger_status_unpaid": "غير مسددة",
+  "@money_ledger_status_unpaid": {
+    "description": "مصدر الويب: money.ledger_status_unpaid"
+  },
+  "money_ledger_status_overpaid": "زائدة",
+  "@money_ledger_status_overpaid": {
+    "description": "مصدر الويب: money.ledger_status_overpaid"
+  },
+  "money_ledger_supplier_delete_error": "المورد لا يمكن حذفه وله عمليات شراء مسجلة",
+  "@money_ledger_supplier_delete_error": {
+    "description": "مصدر الويب: money.ledger_supplier_delete_error"
+  },
+  "money_ledger_empty_purchases_title": "مفيش مشتريات مسجلة",
+  "@money_ledger_empty_purchases_title": {
+    "description": "مصدر الويب: money.ledger_empty_purchases_title"
+  },
+  "money_ledger_empty_purchases_hint": "سجّل أول عملية شراء (كتب، ملازم، أدوات) ومتابعة مستحقات مورديها من هنا.",
+  "@money_ledger_empty_purchases_hint": {
+    "description": "مصدر الويب: money.ledger_empty_purchases_hint"
+  },
+  "money_ledger_empty_sales_title": "مفيش مبيعات مسجلة",
+  "@money_ledger_empty_sales_title": {
+    "description": "مصدر الويب: money.ledger_empty_sales_title"
+  },
+  "money_ledger_empty_sales_hint": "سجّل مبيعات الكتب والملازم للطلاب أو غيرهم — دخل إضافي خارج الفواتير الدراسية.",
+  "@money_ledger_empty_sales_hint": {
+    "description": "مصدر الويب: money.ledger_empty_sales_hint"
+  },
+  "money_ledger_empty_suppliers_title": "مفيش موردين مسجلين",
+  "@money_ledger_empty_suppliers_title": {
+    "description": "مصدر الويب: money.ledger_empty_suppliers_title"
+  },
+  "money_ledger_empty_suppliers_hint": "أضف مورديك (مطابع، مكتبات، موزعين) عشان تربط مشترياتك بيهم وتتابع مستحقاتهم.",
+  "@money_ledger_empty_suppliers_hint": {
+    "description": "مصدر الويب: money.ledger_empty_suppliers_hint"
+  }
 }

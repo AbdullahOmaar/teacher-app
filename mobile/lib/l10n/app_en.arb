@@ -2219,8 +2219,6 @@
   "students_form_name_placeholder": "Student name",
   "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_name_required": "Student name is required",
-  "students_form_phone_error": "The student mobile must be a valid Egyptian number (010/011/012/015)",
-  "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_grade_placeholder": "Example: Grade 12",
   "students_form_level_note_label": "Level notes",
   "students_form_groups_title": "Group enrollment",
@@ -10973,12 +10971,6 @@
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
   },
-  "@students_form_phone_error": {
-    "description": "مصدر الويب: students.formPhoneError"
-  },
-  "@students_form_guardian_phone_error": {
-    "description": "مصدر الويب: students.formGuardianPhoneError"
-  },
   "@students_form_grade_placeholder": {
     "description": "مصدر الويب: students.formGradePlaceholder"
   },
@@ -14639,5 +14631,200 @@
   },
   "invoices_sheet_invoice_print": "Print invoice",
   "invoices_print_failed": "We could not prepare printing — try again.",
-  "home_finance_title": "Finance"
+  "home_finance_title": "Finance",
+  "money_daily_audit_title": "Daily audit",
+  "@money_daily_audit_title": {
+    "description": "مصدر الويب: money.daily_audit_title"
+  },
+  "money_daily_audit_hint": "A quick four-point check: day closing, cashbox match, unapproved receipts, and failed notifications.",
+  "@money_daily_audit_hint": {
+    "description": "مصدر الويب: money.daily_audit_hint"
+  },
+  "money_daily_audit_run": "Audit the day",
+  "@money_daily_audit_run": {
+    "description": "مصدر الويب: money.daily_audit_run"
+  },
+  "money_daily_audit_running": "Auditing…",
+  "@money_daily_audit_running": {
+    "description": "مصدر الويب: money.daily_audit_running"
+  },
+  "money_daily_audit_ok": "Daily audit: all good — the day is closed, the cashbox matches, and there are no pending receipts or failed notifications.",
+  "@money_daily_audit_ok": {
+    "description": "مصدر الويب: money.daily_audit_ok"
+  },
+  "money_daily_audit_issues_prefix": "Daily audit: ",
+  "@money_daily_audit_issues_prefix": {
+    "description": "مصدر الويب: money.daily_audit_issues_prefix"
+  },
+  "money_daily_audit_day_open": "The day is still open (not closed)",
+  "@money_daily_audit_day_open": {
+    "description": "مصدر الويب: money.daily_audit_day_open"
+  },
+  "money_daily_audit_cashbox_diff": "The cashbox differs from the expected",
+  "@money_daily_audit_cashbox_diff": {
+    "description": "مصدر الويب: money.daily_audit_cashbox_diff"
+  },
+  "money_daily_audit_pending_proofs": "{count} receipts awaiting approval",
+  "@money_daily_audit_pending_proofs": {
+    "description": "مصدر الويب: money.daily_audit_pending_proofs",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "money_daily_audit_failed_notifications": "{count} failed notifications today",
+  "@money_daily_audit_failed_notifications": {
+    "description": "مصدر الويب: money.daily_audit_failed_notifications",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "money_daily_audit_error": "Could not complete the audit — try again.",
+  "@money_daily_audit_error": {
+    "description": "مصدر الويب: money.daily_audit_error"
+  },
+  "money_ledger_title": "Centre ledger — purchases and sales",
+  "@money_ledger_title": {
+    "description": "مصدر الويب: money.ledger_title"
+  },
+  "money_ledger_subtitle": "Your purchases from suppliers and what you owe them, and sales of books and handouts outside tuition invoices — finances are for the owner only.",
+  "@money_ledger_subtitle": {
+    "description": "مصدر الويب: money.ledger_subtitle"
+  },
+  "money_ledger_loading": "Loading the ledger…",
+  "@money_ledger_loading": {
+    "description": "مصدر الويب: money.ledger_loading"
+  },
+  "money_ledger_load_error": "Something went wrong loading the ledger — try again",
+  "@money_ledger_load_error": {
+    "description": "مصدر الويب: money.ledger_load_error"
+  },
+  "money_ledger_detail_error": "Something went wrong loading the details",
+  "@money_ledger_detail_error": {
+    "description": "مصدر الويب: money.ledger_detail_error"
+  },
+  "money_ledger_finance_title": "Unified {month} summary",
+  "@money_ledger_finance_title": {
+    "description": "مصدر الويب: money.ledger_finance_title",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "money_ledger_finance_note": "Total sales for the month {sales} and total purchases {purchases} (accrual) — and the net above is cash: actually collected and actually paid.",
+  "@money_ledger_finance_note": {
+    "description": "مصدر الويب: money.ledger_finance_note",
+    "placeholders": {
+      "purchases": {
+        "type": "String"
+      },
+      "sales": {
+        "type": "String"
+      }
+    }
+  },
+  "money_ledger_tuition": "Tuition collected",
+  "@money_ledger_tuition": {
+    "description": "مصدر الويب: money.ledger_tuition"
+  },
+  "money_ledger_sales_collected": "Sales collected",
+  "@money_ledger_sales_collected": {
+    "description": "مصدر الويب: money.ledger_sales_collected"
+  },
+  "money_ledger_sales_total": "Total sales",
+  "@money_ledger_sales_total": {
+    "description": "مصدر الويب: money.ledger_sales_total"
+  },
+  "money_ledger_purchases_paid": "Paid to suppliers",
+  "@money_ledger_purchases_paid": {
+    "description": "مصدر الويب: money.ledger_purchases_paid"
+  },
+  "money_ledger_purchases_total": "Total purchases",
+  "@money_ledger_purchases_total": {
+    "description": "مصدر الويب: money.ledger_purchases_total"
+  },
+  "money_ledger_net_cash": "Month net cash",
+  "@money_ledger_net_cash": {
+    "description": "مصدر الويب: money.ledger_net_cash"
+  },
+  "money_ledger_payables_title": "Total supplier payables",
+  "@money_ledger_payables_title": {
+    "description": "مصدر الويب: money.ledger_payables_title"
+  },
+  "money_ledger_aging_d0_30": "Up to 30 days",
+  "@money_ledger_aging_d0_30": {
+    "description": "مصدر الويب: money.ledger_aging_d0_30"
+  },
+  "money_ledger_aging_d31_60": "31–60 days",
+  "@money_ledger_aging_d31_60": {
+    "description": "مصدر الويب: money.ledger_aging_d31_60"
+  },
+  "money_ledger_aging_d61_90": "61–90 days",
+  "@money_ledger_aging_d61_90": {
+    "description": "مصدر الويب: money.ledger_aging_d61_90"
+  },
+  "money_ledger_aging_over90": "Over 90 days",
+  "@money_ledger_aging_over90": {
+    "description": "مصدر الويب: money.ledger_aging_over90"
+  },
+  "money_ledger_remaining": "Remaining",
+  "@money_ledger_remaining": {
+    "description": "مصدر الويب: money.ledger_remaining"
+  },
+  "money_ledger_total": "Total",
+  "@money_ledger_total": {
+    "description": "مصدر الويب: money.ledger_total"
+  },
+  "money_ledger_paid": "Paid",
+  "@money_ledger_paid": {
+    "description": "مصدر الويب: money.ledger_paid"
+  },
+  "money_ledger_status_paid": "Paid",
+  "@money_ledger_status_paid": {
+    "description": "مصدر الويب: money.ledger_status_paid"
+  },
+  "money_ledger_status_partial": "Partial",
+  "@money_ledger_status_partial": {
+    "description": "مصدر الويب: money.ledger_status_partial"
+  },
+  "money_ledger_status_unpaid": "Unpaid",
+  "@money_ledger_status_unpaid": {
+    "description": "مصدر الويب: money.ledger_status_unpaid"
+  },
+  "money_ledger_status_overpaid": "Overpaid",
+  "@money_ledger_status_overpaid": {
+    "description": "مصدر الويب: money.ledger_status_overpaid"
+  },
+  "money_ledger_supplier_delete_error": "The supplier cannot be deleted while it has recorded purchases",
+  "@money_ledger_supplier_delete_error": {
+    "description": "مصدر الويب: money.ledger_supplier_delete_error"
+  },
+  "money_ledger_empty_purchases_title": "No purchases recorded",
+  "@money_ledger_empty_purchases_title": {
+    "description": "مصدر الويب: money.ledger_empty_purchases_title"
+  },
+  "money_ledger_empty_purchases_hint": "Record your first purchase (books, handouts, tools) and track what you owe its suppliers from here.",
+  "@money_ledger_empty_purchases_hint": {
+    "description": "مصدر الويب: money.ledger_empty_purchases_hint"
+  },
+  "money_ledger_empty_sales_title": "No sales recorded",
+  "@money_ledger_empty_sales_title": {
+    "description": "مصدر الويب: money.ledger_empty_sales_title"
+  },
+  "money_ledger_empty_sales_hint": "Record sales of books and handouts to students or others — extra income outside tuition invoices.",
+  "@money_ledger_empty_sales_hint": {
+    "description": "مصدر الويب: money.ledger_empty_sales_hint"
+  },
+  "money_ledger_empty_suppliers_title": "No suppliers recorded",
+  "@money_ledger_empty_suppliers_title": {
+    "description": "مصدر الويب: money.ledger_empty_suppliers_title"
+  },
+  "money_ledger_empty_suppliers_hint": "Add your suppliers (print shops, bookstores, distributors) to link your purchases to them and track what you owe them.",
+  "@money_ledger_empty_suppliers_hint": {
+    "description": "مصدر الويب: money.ledger_empty_suppliers_hint"
+  }
 }
