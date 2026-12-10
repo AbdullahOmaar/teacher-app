@@ -6,8 +6,13 @@ import 'package:mister/features/portal/data/portal_repository.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 
 class FakePortalRepository implements PortalRepository {
-  FakePortalRepository() {
-    _guardianTokens = [
+  FakePortalRepository({
+    List<GuardianAccessToken>? guardianTokens,
+    List<StudentAccessToken>? studentTokens,
+    List<PortalAccount>? accounts,
+    this.linkedGuardianId = 'gdn-1',
+  }) {
+    _guardianTokens = List.of(guardianTokens ?? [
       const GuardianAccessToken(
         id: 'gt-fake-1',
         teacherId: 't-1',
@@ -18,8 +23,9 @@ class FakePortalRepository implements PortalRepository {
         lastUsedAt: null,
         createdAt: '2026-11-29T00:00:00.000Z',
       ),
-    ];
-    _studentTokens = [
+      ],
+    );
+    _studentTokens = List.of(studentTokens ?? [
       const StudentAccessToken(
         id: 'stt-fake-1',
         teacherId: 't-1',
@@ -29,8 +35,9 @@ class FakePortalRepository implements PortalRepository {
         lastUsedAt: null,
         createdAt: '2026-11-29T00:00:00.000Z',
       ),
-    ];
-    _accounts = [
+      ],
+    );
+    _accounts = List.of(accounts ?? [
       const PortalAccount(
         id: 'acc-fake-1',
         teacherId: 't-1',
@@ -42,7 +49,8 @@ class FakePortalRepository implements PortalRepository {
         lastLoginAt: null,
         createdAt: '2026-11-29T00:00:00.000Z',
       ),
-    ];
+      ],
+    );
     _proofs = [
       const PortalProof(
         id: 'proof-fake-1',
@@ -83,6 +91,9 @@ class FakePortalRepository implements PortalRepository {
       ),
     ];
   }
+
+  /// ولي الأمر المرتبط بالطالب التجريبي (شيت الروابط D2).
+  final String? linkedGuardianId;
 
   late final List<GuardianAccessToken> _guardianTokens;
   late final List<StudentAccessToken> _studentTokens;
@@ -271,6 +282,15 @@ class FakePortalRepository implements PortalRepository {
   }
 
   @override
+  Future<String?> guardianIdForStudent(
+    String teacherId,
+    String studentId,
+  ) async {
+    await _delay();
+    return linkedGuardianId;
+  }
+
+  @override
   Future<List<GuardianAccessToken>> guardianTokens(
     String teacherId, {
     String? studentId,
@@ -398,17 +418,51 @@ class FakePortalRepository implements PortalRepository {
     String password,
   ) async {
     await _delay();
-    return (
-      accountId: 'acc-fake-new',
-      username: role == PortalAccountRole.guardian
-          ? 'guardian-demo'
-          : 'student-demo',
+    final username =
+        role == PortalAccountRole.guardian ? 'guardian-demo' : 'student-demo';
+    final index = _accounts.indexWhere(
+      (a) =>
+          a.teacherId == teacherId &&
+          (role == PortalAccountRole.guardian
+              ? a.guardianId == targetId
+              : a.studentId == targetId),
     );
+    final account = PortalAccount(
+      id: index >= 0 ? _accounts[index].id : 'acc-fake-new',
+      teacherId: teacherId,
+      studentId: role == PortalAccountRole.student ? targetId : null,
+      guardianId: role == PortalAccountRole.guardian ? targetId : null,
+      role: role,
+      username: username,
+      isActive: true,
+      lastLoginAt: index >= 0 ? _accounts[index].lastLoginAt : null,
+      createdAt: '2026-11-29T00:00:00.000Z',
+    );
+    if (index >= 0) {
+      _accounts[index] = account;
+    } else {
+      _accounts.add(account);
+    }
+    return (accountId: account.id, username: username);
   }
 
   @override
   Future<void> setAccountActive(String accountId, bool active) async {
     await _delay();
+    final index = _accounts.indexWhere((a) => a.id == accountId);
+    if (index < 0) return;
+    final old = _accounts[index];
+    _accounts[index] = PortalAccount(
+      id: old.id,
+      teacherId: old.teacherId,
+      studentId: old.studentId,
+      guardianId: old.guardianId,
+      role: old.role,
+      username: old.username,
+      isActive: active,
+      lastLoginAt: old.lastLoginAt,
+      createdAt: old.createdAt,
+    );
   }
 
   @override
