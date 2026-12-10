@@ -71,8 +71,7 @@ class _SupportViewState extends ConsumerState<SupportView> {
     final subject = _subjectController.text.trim();
     final body = _bodyController.text.trim();
     setState(() {
-      _subjectError =
-          subject.isEmpty ? l10n.support_subject_required : null;
+      _subjectError = subject.isEmpty ? l10n.support_subject_required : null;
       _bodyError = body.isEmpty ? l10n.support_body_required : null;
     });
     if (_subjectError != null || _bodyError != null) return;
@@ -213,6 +212,8 @@ class _SupportViewState extends ConsumerState<SupportView> {
                         replyError: _replyError,
                         replying: _replying,
                         onReply: () => _reply(ticket.id),
+                        onReplyChanged: (v) =>
+                            _limit(_replyController, v, 4000),
                       ),
                     ),
                   ),
@@ -245,6 +246,7 @@ class _TicketCard extends StatelessWidget {
     required this.replyError,
     required this.replying,
     required this.onReply,
+    required this.onReplyChanged,
   });
 
   final SupportTicket ticket;
@@ -256,6 +258,7 @@ class _TicketCard extends StatelessWidget {
   final String? replyError;
   final bool replying;
   final VoidCallback onReply;
+  final ValueChanged<String> onReplyChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -322,6 +325,7 @@ class _TicketCard extends StatelessWidget {
                   replyError: replyError,
                   replying: replying,
                   onReply: onReply,
+                  onReplyChanged: onReplyChanged,
                 ),
             },
           ],
@@ -338,6 +342,7 @@ class _ThreadMessages extends StatelessWidget {
     required this.replyError,
     required this.replying,
     required this.onReply,
+    required this.onReplyChanged,
   });
 
   final SupportTicketThread thread;
@@ -345,6 +350,7 @@ class _ThreadMessages extends StatelessWidget {
   final String? replyError;
   final bool replying;
   final VoidCallback onReply;
+  final ValueChanged<String> onReplyChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -399,7 +405,9 @@ class _ThreadMessages extends StatelessWidget {
             hint: l10n.support_reply_placeholder,
             controller: replyController,
             error: replyError,
-            maxLines: 4,
+            maxLines: 3,
+            // حد الرد 4000 حرف — مرآة maxLength في الويب.
+            onChanged: onReplyChanged,
           ),
           const SizedBox(height: 8),
           AppButton(

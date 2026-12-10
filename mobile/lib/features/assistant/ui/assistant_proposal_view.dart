@@ -8,16 +8,41 @@ import 'package:mister/l10n/app_localizations.dart';
 /// ترجمة رسالة نصية مُعلَّبة (مخزنة كمفتاح ARB + معاملات) —
 /// المفاتيح الأربعة الوحيدة التي يكتبها الفيوموديل.
 String assistantChatText(AppLocalizations l10n, ChatTextMessage message) {
+  int paramInt(String key) =>
+      message.params[key] is num ? (message.params[key] as num).toInt() : 0;
   return switch (message.textKey) {
     'assistant_stopped_msg' => l10n.assistant_stopped_msg,
     'assistant_executed_msg' => l10n.assistant_executed_msg,
-    'assistant_executed_created' => l10n.assistant_executed_created(
-        message.params['count'] is num
-            ? (message.params['count'] as num).toInt()
-            : 0,
-      ),
+    'assistant_executed_created' =>
+      l10n.assistant_executed_created(paramInt('count')),
     'assistant_cancelled_msg' => l10n.assistant_cancelled_msg,
+    'assistant_mem_saved_msg' =>
+      l10n.assistant_mem_saved_msg('${message.params['value'] ?? ''}'),
+    'assistant_batch_partial_msg' =>
+      '${l10n.assistant_batch_partial_msg(paramInt('done'), paramInt('skipped'))}'
+          '\n${_batchPartialDetail(l10n, '${message.params['detail'] ?? ''}')}',
     _ => message.text ?? '',
+  };
+}
+
+/// تفصيل خطوات الحزمة المُتخطّاة: «• اسم الأداة: السبب» لكل سطر
+/// «toolId\tالسبب» خزّنه الفيوموديل (مرآة فقاعة الويب).
+String _batchPartialDetail(AppLocalizations l10n, String detail) {
+  return detail.split('\n').where((line) => line.isNotEmpty).map((line) {
+    final parts = line.split('\t');
+    final tool = parts.first;
+    final reason = parts.length > 1 ? parts.sublist(1).join('\t') : '';
+    return '• ${batchToolLabel(l10n, tool)}: $reason';
+  }).join('\n');
+}
+
+/// اسم عرض أداة داخل أسطر الحزمة — مرآة `batchToolLabel` في الويب.
+String batchToolLabel(AppLocalizations l10n, String tool) {
+  return switch (tool) {
+    'add_student' => l10n.assistant_proposal_add_student,
+    'generate_sessions' => l10n.assistant_tool_generate_sessions,
+    'set_homework' => l10n.assistant_tool_set_homework,
+    _ => tool,
   };
 }
 
@@ -91,7 +116,7 @@ class AssistantProposalCard extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      line.value,
+                      _lineValue(l10n, line),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                       ),
@@ -166,6 +191,13 @@ class AssistantProposalCard extends StatelessWidget {
         l10n.assistant_proposal_generate_sessions(
           message.titleMonth ?? '',
         ),
+      'assistant_proposal_batch' => l10n.assistant_proposal_batch,
+      'assistant_proposal_alert_rule' => l10n.assistant_proposal_alert_rule,
+      'assistant_proposal_delete_alert_rule' =>
+        l10n.assistant_proposal_delete_alert_rule,
+      'assistant_proposal_reminder' => l10n.assistant_proposal_reminder,
+      'assistant_proposal_mem_remember' => l10n.assistant_proposal_mem_remember,
+      'assistant_proposal_mem_forget' => l10n.assistant_proposal_mem_forget,
       _ => message.tool,
     };
   }
@@ -179,7 +211,42 @@ class AssistantProposalCard extends StatelessWidget {
       'assistant_field_student' => l10n.assistant_field_student,
       'assistant_field_session' => l10n.assistant_field_session,
       'assistant_field_month' => l10n.assistant_field_month,
+      'assistant_field_condition' => l10n.assistant_field_condition,
+      'assistant_field_note' => l10n.assistant_field_note,
+      'assistant_field_due_date' => l10n.assistant_field_due_date,
+      'assistant_field_mem_key' => l10n.assistant_field_mem_key,
+      'assistant_field_mem_value' => l10n.assistant_field_mem_value,
+      'assistant_batch_skipped_label' => l10n.assistant_batch_skipped_label,
+      'assistant_proposal_add_student' => l10n.assistant_proposal_add_student,
+      'assistant_proposal_set_homework_done' =>
+        l10n.assistant_proposal_set_homework_done,
+      'assistant_proposal_set_homework_missing' =>
+        l10n.assistant_proposal_set_homework_missing,
+      'assistant_proposal_generate_sessions' =>
+        l10n.assistant_proposal_generate_sessions(
+          '${line.labelParams['month'] ?? ''}',
+        ),
       _ => line.labelRaw ?? '',
+    };
+  }
+
+  String _lineValue(AppLocalizations l10n, ProposalLine line) {
+    int paramInt(String key) => line.valueParams[key] is num
+        ? (line.valueParams[key] as num).toInt()
+        : 0;
+    return switch (line.valueKey) {
+      'assistant_group_recovered_line' => l10n.assistant_group_recovered_line(
+          '${line.valueParams['resolved'] ?? ''}',
+          '${line.valueParams['written'] ?? ''}',
+        ),
+      'assistant_alert_condition_absence' =>
+        l10n.assistant_alert_condition_absence(paramInt('count')),
+      'assistant_alert_delete_all' => l10n.assistant_alert_delete_all,
+      'assistant_mem_forget_all' => l10n.assistant_mem_forget_all,
+      'assistant_batch_skipped_value' =>
+        '${batchToolLabel(l10n, '${line.valueParams['tool'] ?? ''}')} — '
+            '${line.valueParams['reason'] ?? ''}',
+      _ => line.value,
     };
   }
 
