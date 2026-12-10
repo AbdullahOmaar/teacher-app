@@ -73,6 +73,13 @@ class PortalRepositoryImpl implements PortalRepository {
   }
 
   @override
+  Future<String?> guardianIdForStudent(
+    String teacherId,
+    String studentId,
+  ) =>
+      _fetchLinkedGuardian(teacherId, studentId);
+
+  @override
   Future<List<GuardianAccessToken>> guardianTokens(
     String teacherId, {
     String? studentId,
