@@ -217,12 +217,14 @@ class _PostFormSheetState extends ConsumerState<_PostFormSheet> {
             AppTextField(
               label: l10n.profile_post_title_label,
               controller: _title,
+              maxLength: 160,
             ),
             const SizedBox(height: 12),
-            AppTextField(
+            AppTextArea(
               label: l10n.profile_post_body_label,
               controller: _body,
-              maxLines: 5,
+              maxLines: 8,
+              maxLength: 20000,
             ),
             Material(
               color: Colors.transparent,

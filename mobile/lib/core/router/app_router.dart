@@ -37,6 +37,7 @@ import 'package:mister/features/profile/ui/profile_content_view.dart';
 import 'package:mister/features/profile/ui/profile_manage_view.dart';
 import 'package:mister/features/profile/ui/profile_posts_view.dart';
 import 'package:mister/features/profile/ui/profile_ratings_view.dart';
+import 'package:mister/features/profile/ui/public_profile_view.dart';
 import 'package:mister/features/schedule/ui/schedule_view.dart';
 import 'package:mister/features/support/ui/announcements_view.dart';
 import 'package:mister/features/support/ui/support_view.dart';
@@ -288,6 +289,13 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
     GoRoute(
       path: '/profile-page/ratings',
       builder: (context, state) => const ProfileRatingsView(),
+    ),
+    // مزامنة 2026-12-10 — الصفحة العامة الأصلية داخل التطبيق
+    // (مرآة `/t/:slug` في الويب) بدل فتح المتصفح.
+    GoRoute(
+      path: '/t/:slug',
+      builder: (context, state) =>
+          PublicProfileView(slug: state.pathParameters['slug'] ?? ''),
     ),
     // F3-T15 — الفواتير + تفاصيلها (§9-12): خارج القشرة، والدخول
     // من قسم «المالية» في الرئيسية وبطاقة الإثباتات المعلّقة

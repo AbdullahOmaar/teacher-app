@@ -33,4 +33,57 @@ abstract class ProfileRepository {
 
   /// إخفاء/إظهار تقييم عبر RPC — لا حذف ولا تعديل نص بالتصميم.
   Future<void> setRatingHidden(String ratingId, bool hidden);
+
+  // ---------------------------------------------------------------------
+  // مزامنة 2026-12-10 — دروس/صفحة عامة/صور/حالة باقة (مرآة api.ts)
+  // ---------------------------------------------------------------------
+
+  /// كل دروس المدرّس — course_id ثم sort_order ثم الأقدم (0113).
+  /// غياب المخطط ⇒ AppError ‏`common_schema_missing` («قريبًا»).
+  Future<List<ProfileLesson>> myLessons(String teacherId);
+  Future<void> createLesson(String teacherId, LessonInput input);
+  Future<void> updateLesson(String id, LessonInput input);
+  Future<void> deleteLesson(String id);
+
+  /// رفع PDF كتاب/درس إلى bucket ‏teacher-content — يعيد الرابط
+  /// العام الجاهز للحفظ في external_url (0105/0113).
+  Future<String> uploadBookPdf(
+    String teacherId, {
+    required List<int> bytes,
+    required String? contentType,
+    required String name,
+  });
+  Future<String> uploadLessonPdf(
+    String teacherId, {
+    required List<int> bytes,
+    required String? contentType,
+    required String name,
+  });
+
+  /// الصفحة العامة بالسلاج عبر RPC ‏public_teacher_profile —
+  /// null = غير موجودة/مخفية/غير مستحقة (حالة واحدة كما الويب).
+  Future<PublicProfile?> publicProfile(String slug);
+
+  /// حالة الصفحة لصاحبها (0106) — null = غير معروفة (المحرّر
+  /// معروض)؛ القفل فقط عند entitled=false صريحًا.
+  Future<PersonalPageStatus?> personalPageStatus(String teacherId);
+
+  /// رفع صورة ملف (شخصية/غلاف) إلى brand-logos بمسار
+  /// `<teacherId>/<kind>.<ext>` وupsert — يعيد الرابط العام، وينظّف
+  /// الملف القديم مختلف الامتداد أفضل-جهد (مرآة uploadProfileImage).
+  Future<String> uploadProfileImage(
+    String teacherId,
+    ProfileImageKind kind, {
+    required List<int> bytes,
+    required String? contentType,
+    required String? currentUrl,
+  });
+
+  /// حذف ملف صورة مرفوع عندنا من التخزين (أفضل جهد — الروابط
+  /// الخارجية لا تُمس أبدًا).
+  Future<void> removeUploadedProfileImage(String? currentUrl);
+
+  /// حفظ رابط الأفاتار في teachers.avatar_url (حفظ تلقائي — مرآة
+  /// updateOwnAvatarUrl)؛ null = إزالة.
+  Future<void> updateOwnAvatarUrl(String teacherId, String? url);
 }

@@ -2219,8 +2219,6 @@
   "students_form_name_placeholder": "Student name",
   "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_name_required": "Student name is required",
-  "students_form_phone_error": "The student mobile must be a valid Egyptian number (010/011/012/015)",
-  "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_grade_placeholder": "Example: Grade 12",
   "students_form_level_note_label": "Level notes",
   "students_form_groups_title": "Group enrollment",
@@ -10973,12 +10971,6 @@
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
   },
-  "@students_form_phone_error": {
-    "description": "مصدر الويب: students.formPhoneError"
-  },
-  "@students_form_guardian_phone_error": {
-    "description": "مصدر الويب: students.formGuardianPhoneError"
-  },
   "@students_form_grade_placeholder": {
     "description": "مصدر الويب: students.formGradePlaceholder"
   },
@@ -12283,11 +12275,11 @@
   "@profile_bio_placeholder": {
     "description": "web source: profile.bioPlaceholder (F3-T5)"
   },
-  "profile_cover_label": "Cover image link (optional)",
+  "profile_cover_label": "Cover photo (optional)",
   "@profile_cover_label": {
     "description": "web source: profile.coverLabel (F3-T5)"
   },
-  "profile_cover_hint": "An external image link (https) — images are not uploaded here.",
+  "profile_cover_hint": "Upload a photo from your device — JPG, PNG or WebP, up to 2 MB.",
   "@profile_cover_hint": {
     "description": "web source: profile.coverHint (F3-T5)"
   },
@@ -12419,7 +12411,7 @@
   "@profile_kind_article": {
     "description": "web source: profile.kindArticle (F3-T5)"
   },
-  "profile_kind_book": "Book (PDF link)",
+  "profile_kind_book": "Book (PDF)",
   "@profile_kind_book": {
     "description": "web source: profile.kindBook (F3-T5)"
   },
@@ -12447,7 +12439,7 @@
   "@profile_content_url_label": {
     "description": "web source: profile.contentUrlLabel (F3-T5)"
   },
-  "profile_content_url_hint": "Books, courses and playlists are external links only — no file uploads here.",
+  "profile_content_url_hint": "Books, courses and playlists are external links — and if a course or playlist link is a YouTube video or playlist, students will watch it in a player inside your page without leaving it.",
   "@profile_content_url_hint": {
     "description": "web source: profile.contentUrlHint (F3-T5)"
   },
@@ -14639,5 +14631,108 @@
   },
   "invoices_sheet_invoice_print": "Print invoice",
   "invoices_print_failed": "We could not prepare printing — try again.",
-  "home_finance_title": "Finance"
+  "home_finance_title": "Finance",
+  "profile_lessons_manage": "Manage lessons",
+  "profile_lessons_title": "Lessons of {title}",
+  "@profile_lessons_title": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profile_lesson_new": "New lesson",
+  "profile_lesson_edit": "Edit lesson",
+  "profile_lesson_actions": "Lesson actions",
+  "profile_lesson_preview": "Preview lesson",
+  "profile_lesson_kind_video": "Video",
+  "profile_lesson_kind_pdf": "PDF file",
+  "profile_lesson_kind_article": "Article",
+  "profile_lesson_title_label": "Lesson title",
+  "profile_lesson_url_label": "Lesson link",
+  "profile_lesson_url_hint_video": "A YouTube video link — students will watch it in a player inside the course without leaving your page.",
+  "profile_lesson_body_label": "Lesson text",
+  "profile_lesson_duration_label": "Duration (optional)",
+  "profile_lesson_duration_hint": "In M:SS or H:MM:SS format — summed into the total course duration shown to students.",
+  "profile_lessons_empty": "No lessons yet — add the first lesson for this item.",
+  "profile_err_lesson_video_invalid": "A video lesson must be a valid YouTube video link.",
+  "profile_err_lesson_kind_for_playlist": "Playlists can only hold video lessons.",
+  "profile_course_open": "Open course",
+  "profile_course_lessons_count": "{count} lessons",
+  "@profile_course_lessons_count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profile_lesson_delete_confirm_title": "Delete the lesson?",
+  "profile_lesson_delete_confirm_body": "The lesson will be deleted permanently from the course and will not come back.",
+  "profile_move_up": "Move up",
+  "profile_move_down": "Move down",
+  "profile_content_url_hint_book": "Paste the book link here, or upload a PDF file from your device with the button above — up to 20 MB — and visitors will open it from your page.",
+  "profile_book_upload_action": "Upload a PDF file",
+  "profile_book_uploading": "Uploading the file…",
+  "profile_book_uploaded": "\"{name}\" uploaded and the link filled in — save to show it.",
+  "@profile_book_uploaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profile_err_pdf_invalid": "The file must be a PDF.",
+  "profile_err_pdf_too_large": "The file is too large (over 20 MB) — choose a smaller file.",
+  "profile_err_pdf_upload_failed": "We could not upload the file — check your connection and try again.",
+  "profile_open_pdf": "Open the book (PDF)",
+  "profile_yt_watch_on_youtube": "Watch on YouTube",
+  "profile_yt_playlist": "YouTube playlist",
+  "profile_open_external": "Open link",
+  "profile_page_not_found_title": "Page not available",
+  "profile_page_not_found_hint": "This link is not working right now — the teacher may have paused their page temporarily. Try contacting them directly.",
+  "profile_book_now": "Book your place",
+  "profile_tab_about": "About",
+  "profile_tab_groups": "Groups",
+  "profile_tab_courses": "Courses",
+  "profile_tab_reviews": "Reviews",
+  "profile_articles_title": "Teacher articles",
+  "profile_playlists_title": "Playlists",
+  "profile_public_groups_note": "The teacher’s groups are not shown on the public page currently.",
+  "profile_review_by_guardian": "Parent of {name}",
+  "@profile_review_by_guardian": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profile_review_by_student": "{name}",
+  "@profile_review_by_student": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profile_review_by_guardian_anon": "Parent",
+  "profile_review_by_student_anon": "Student",
+  "profile_empty_posts": "No posts published yet — follow the page soon.",
+  "profile_empty_courses": "No courses published yet — follow the page soon.",
+  "profile_empty_about": "The teacher has not written an intro yet.",
+  "profile_empty_ratings": "No ratings yet — ratings here are from real students and parents only.",
+  "profile_read_more": "Read the article",
+  "profile_posts_title": "Posts",
+  "profile_edit_profile": "Edit profile",
+  "profile_change_cover": "Change cover photo",
+  "profile_change_photo": "Change profile photo",
+  "profile_plan_locked_title": "The personal page is a Pro plan feature",
+  "profile_plan_locked_body": "Your current plan doesn't include the public personal page — that's why the link doesn't open for visitors. Upgrade to the Pro plan to activate your page and share its link.",
+  "profile_img_upload": "Upload photo",
+  "profile_img_change": "Change photo",
+  "profile_img_uploading": "Uploading…",
+  "profile_img_format_invalid": "Choose a photo in JPG, PNG or WebP format.",
+  "profile_img_too_large": "The photo is too large (over 2 MB) — choose a smaller photo.",
+  "profile_img_upload_failed": "We couldn't upload the photo — check your connection and try again.",
+  "profile_avatar_label": "Profile photo (optional — appears in the top bar)",
+  "profile_books_title": "Books"
 }

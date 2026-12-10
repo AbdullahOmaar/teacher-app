@@ -19,6 +19,7 @@ import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/feedback/ui/feedback_view_model.dart';
 import 'package:mister/features/new_features/ui/new_badge_view.dart';
 import 'package:mister/features/platform_admin/ui/platform_admin_view_model.dart';
+import 'package:mister/features/profile/ui/profile_settings_entry.dart';
 import 'package:mister/features/new_features/ui/new_features_view_model.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/features/settings/ui/delete_account_dialog.dart';
@@ -605,18 +606,33 @@ class _SettingsContent extends ConsumerWidget {
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/backup'),
         ),
-        // F3-T5 — الصفحة العامة (عقود v3.3 §9-3): صف في
-        // الإعدادات مرآة بطاقة الويب `ProfileSettingsCard`
-        // (عنوانها `profile.cardTitle` + تلميحها `profile.cardHint`
-        // — بلا صفحة «المزيد»). تلميح القفل يظهر داخل شاشة
-        // الإدارة نفسها (الاستحقاق يقرأ هناك من PlanRepository).
-        AppListRow(
-          leading: const Icon(Icons.person_outline),
-          title: l10n.profile_card_title,
-          subtitle: l10n.profile_card_hint,
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-          onTap: () => context.push('/profile-page'),
-        ),
+        // F3-T5 + مزامنة 2026-12-10 — الصفحة العامة: مرآة بطاقة
+        // الويب `ProfileSettingsCard` كاملة: تختفي للمساعد وعند
+        // حالة `hidden` وعند غياب بيانات الاستحقاق؛ شارة «برو»
+        // وتلميح القفل عند عدم الاستحقاق؛ والتنقّل يعمل مقفولًا.
+        if (ref.watch(profileSettingsEntryProvider).valueOrNull
+            case final entry?)
+          AppListRow(
+            leading: const Icon(Icons.person_outline),
+            title: l10n.profile_card_title,
+            subtitle: entry.entitled
+                ? l10n.profile_card_hint
+                : l10n.profile_card_locked_hint,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!entry.entitled) ...[
+                  AppBadge(
+                    label: l10n.profile_pro_badge,
+                    tone: AppBadgeTone.primary,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                const Icon(Icons.arrow_forward_ios, size: 16),
+              ],
+            ),
+            onTap: () => context.push('/profile-page'),
+          ),
         // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): صف في
         // الإعدادات مرآة قسم الفريق في صفحة إعدادات الويب
         // (بلا صفحة «المزيد»). الصف يظهر للجميع كما صف الصفحة

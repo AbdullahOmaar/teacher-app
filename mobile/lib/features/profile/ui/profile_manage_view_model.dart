@@ -60,6 +60,9 @@ class ProfileManageState {
     this.isPublic = false,
     this.saving = false,
     this.sharing = false,
+    this.pageStatus,
+    this.avatarUrl,
+    this.uploadingImage,
     this.messageKey,
     this.errorKey,
   });
@@ -86,6 +89,16 @@ class ProfileManageState {
 
   final bool saving;
   final bool sharing;
+
+  /// حالة الصفحة من الخادم (0106) — null = غير معروفة فالمحرّر
+  /// معروض؛ القفل الكلي فقط عند entitled=false صريحًا.
+  final PersonalPageStatus? pageStatus;
+
+  /// رابط الأفاتار الحالي (حفظ تلقائي عند الرفع/الإزالة).
+  final String? avatarUrl;
+
+  /// نوع الصورة الجاري رفعها الآن (عملية واحدة في المرة).
+  final ProfileImageKind? uploadingImage;
 
   /// مفتاح ARB لرسالة نجاح آخر أمر (الـView تترجمه).
   final String? messageKey;
@@ -154,6 +167,11 @@ class ProfileManageState {
     bool? isPublic,
     bool? saving,
     bool? sharing,
+    PersonalPageStatus? pageStatus,
+    String? avatarUrl,
+    bool clearAvatarUrl = false,
+    ProfileImageKind? uploadingImage,
+    bool clearUploadingImage = false,
     String? messageKey,
     bool clearMessageKey = false,
     String? errorKey,
@@ -171,6 +189,11 @@ class ProfileManageState {
         isPublic: isPublic ?? this.isPublic,
         saving: saving ?? this.saving,
         sharing: sharing ?? this.sharing,
+        pageStatus: pageStatus ?? this.pageStatus,
+        avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
+        uploadingImage: clearUploadingImage
+            ? null
+            : (uploadingImage ?? this.uploadingImage),
         messageKey: clearMessageKey ? null : (messageKey ?? this.messageKey),
         errorKey: clearErrorKey ? null : (errorKey ?? this.errorKey),
       );
@@ -235,8 +258,13 @@ class ProfileManageViewModel extends Notifier<ProfileManageState> {
         ratings: ratings,
         entitlements: entitlements,
       );
+      // حالة قفل الباقة منفصلة: أي فشل = «غير معروفة» فالمحرّر
+      // معروض (مرآة الويب — القفل عند entitled=false صريحًا فقط).
+      final pageStatus = await _repo.personalPageStatus(teacherId);
       state = state.copyWith(
         status: UiState.data(data),
+        pageStatus: pageStatus,
+        avatarUrl: workspace.avatarUrl,
         // تهيئة الحقول: الاسم من الـhandle أولًا ثم السلاج (مرآة
         // `currentHandle ?? profile.slug ?? ''`).
         handle: workspace.handle ?? profile?.slug ?? '',
@@ -298,6 +326,108 @@ class ProfileManageViewModel extends Notifier<ProfileManageState> {
       } else {
         state = state.copyWith(saving: false, errorKey: e.arbKey);
       }
+    }
+  }
+
+  /// رفع صورة (شخصية/غلاف) بحفظ تلقائي — مرآة
+  /// `useProfileImageUpload`: الأفاتار يُحفظ في teachers فورًا؛
+  /// الغلاف يُحفظ في صف الملف إن وُجد، وإلا يبقى في النموذج
+  /// ويُنشأ الصف عند حفظ النموذج (لا صف يُخلق بالرفع وحده).
+  Future<void> uploadImage(ProfileImageKind kind) async {
+    if (state.uploadingImage != null) return;
+    final picked = await ref.read(logoImagePickerProvider).pick();
+    if (picked == null) return;
+    state = state.copyWith(
+      uploadingImage: kind,
+      clearMessageKey: true,
+      clearErrorKey: true,
+    );
+    try {
+      final teacherId = await _teacherId();
+      final currentUrl =
+          kind == ProfileImageKind.avatar ? state.avatarUrl : state.coverUrl;
+      final url = await _repo.uploadProfileImage(
+        teacherId,
+        kind,
+        bytes: picked.bytes,
+        contentType: picked.contentType,
+        currentUrl: currentUrl,
+      );
+      if (kind == ProfileImageKind.avatar) {
+        await _repo.updateOwnAvatarUrl(teacherId, url);
+        state = state.copyWith(
+          avatarUrl: url,
+          clearUploadingImage: true,
+          messageKey: 'profile_saved_toast',
+        );
+      } else {
+        final profile = state.data?.profile;
+        if (profile != null) {
+          await _repo.upsertProfile(
+            teacherId,
+            ProfileUpsertInput(
+              slug: profile.slug,
+              headline: profile.headline,
+              bio: profile.bio,
+              coverImageUrl: url,
+              isPublic: profile.isPublic,
+            ),
+          );
+        }
+        state = state.copyWith(
+          coverUrl: url,
+          clearUploadingImage: true,
+          messageKey: 'profile_saved_toast',
+        );
+      }
+    } on AppError catch (e) {
+      state = state.copyWith(clearUploadingImage: true, errorKey: e.arbKey);
+    }
+  }
+
+  /// إزالة صورة: حفظ null أولًا، ثم حذف ملف التخزين إن كان
+  /// مرفوعًا عندنا (الروابط الخارجية لا تُمس) — مرآة الويب.
+  Future<void> removeImage(ProfileImageKind kind) async {
+    if (state.uploadingImage != null) return;
+    state = state.copyWith(
+      uploadingImage: kind,
+      clearMessageKey: true,
+      clearErrorKey: true,
+    );
+    try {
+      final teacherId = await _teacherId();
+      if (kind == ProfileImageKind.avatar) {
+        final oldUrl = state.avatarUrl;
+        await _repo.updateOwnAvatarUrl(teacherId, null);
+        await _repo.removeUploadedProfileImage(oldUrl);
+        state = state.copyWith(
+          clearAvatarUrl: true,
+          clearUploadingImage: true,
+          messageKey: 'profile_saved_toast',
+        );
+      } else {
+        final oldUrl = state.coverUrl;
+        final profile = state.data?.profile;
+        if (profile != null) {
+          await _repo.upsertProfile(
+            teacherId,
+            ProfileUpsertInput(
+              slug: profile.slug,
+              headline: profile.headline,
+              bio: profile.bio,
+              isPublic: profile.isPublic,
+            ),
+          );
+        }
+        await _repo.removeUploadedProfileImage(oldUrl);
+        state = state.copyWith(
+          coverUrl: '',
+          clearUploadingImage: true,
+          messageKey: 'profile_saved_toast',
+        );
+      }
+    } on AppError catch (e) {
+      state = state.copyWith(clearUploadingImage: true, errorKey: e.arbKey);
     }
   }
 
