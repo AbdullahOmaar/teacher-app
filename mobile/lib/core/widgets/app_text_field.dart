@@ -44,6 +44,7 @@ class AppTextField extends StatelessWidget {
     this.keyboardType,
     this.onChanged,
     this.maxLines = 1,
+    this.maxLength,
     this.enabled = true,
     this.obscureText = false,
     super.key,
@@ -56,6 +57,9 @@ class AppTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
   final int maxLines;
+
+  /// حد طول الإدخال (مرآة maxLength في حقول الويب) — بلا عدّاد ظاهر.
+  final int? maxLength;
   final bool enabled;
 
   /// إخفاء النص (كلمات السر) — `obscureText` في `TextField`.
@@ -71,9 +75,10 @@ class AppTextField extends StatelessWidget {
         keyboardType: keyboardType,
         onChanged: onChanged,
         maxLines: maxLines,
+        maxLength: maxLength,
         enabled: enabled,
         obscureText: obscureText,
-        decoration: InputDecoration(hintText: hint),
+        decoration: InputDecoration(hintText: hint, counterText: ''),
       ),
     );
   }
@@ -88,6 +93,7 @@ class AppTextArea extends StatelessWidget {
     this.error,
     this.onChanged,
     this.maxLines = 3,
+    this.maxLength,
     super.key,
   });
 
@@ -97,6 +103,7 @@ class AppTextArea extends StatelessWidget {
   final String? error;
   final ValueChanged<String>? onChanged;
   final int maxLines;
+  final int? maxLength;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +114,7 @@ class AppTextArea extends StatelessWidget {
       error: error,
       onChanged: onChanged,
       maxLines: maxLines,
+      maxLength: maxLength,
     );
   }
 }

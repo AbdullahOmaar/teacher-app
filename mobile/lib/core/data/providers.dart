@@ -40,6 +40,7 @@ import 'package:mister/features/portal/data/portal_auth_service.dart';
 import 'package:mister/features/portal/data/portal_repository.dart';
 import 'package:mister/features/portal/data/portal_repository_impl.dart';
 import 'package:mister/features/profile/data/handle_service.dart';
+import 'package:mister/features/profile/data/profile_pdf_picker.dart';
 import 'package:mister/features/profile/data/profile_repository.dart';
 import 'package:mister/features/profile/data/profile_repository_impl.dart';
 import 'package:mister/features/error_log/data/client_error_reporter.dart';
@@ -401,6 +402,12 @@ final backupFilePickerProvider = Provider<BackupFilePicker>(
 /// بالتنفيذ الوهمي.
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => ProfileRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// منتقي PDF الكتب/الدروس (مزامنة 2026-12-10 — file_picker خلف
+/// واجهة ضيقة قابلة للاستبدال في الاختبارات).
+final profilePdfPickerProvider = Provider<ProfilePdfPicker>(
+  (ref) => DeviceProfilePdfPicker(),
 );
 
 final handleServiceProvider = Provider<HandleService>(

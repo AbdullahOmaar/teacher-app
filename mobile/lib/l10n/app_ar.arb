@@ -2219,8 +2219,6 @@
   "students_form_name_placeholder": "اسم الطالب",
   "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_name_required": "اسم الطالب إلزامي",
-  "students_form_phone_error": "موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)",
-  "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_grade_placeholder": "مثال: 3 ثانوي",
   "students_form_level_note_label": "ملاحظات المستوى",
   "students_form_groups_title": "التسجيل في المجموعات",
@@ -10973,12 +10971,6 @@
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
   },
-  "@students_form_phone_error": {
-    "description": "مصدر الويب: students.formPhoneError"
-  },
-  "@students_form_guardian_phone_error": {
-    "description": "مصدر الويب: students.formGuardianPhoneError"
-  },
   "@students_form_grade_placeholder": {
     "description": "مصدر الويب: students.formGradePlaceholder"
   },
@@ -12283,11 +12275,11 @@
   "@profile_bio_placeholder": {
     "description": "مصدر الويب: profile.bioPlaceholder"
   },
-  "profile_cover_label": "رابط صورة الغلاف (اختياري)",
+  "profile_cover_label": "صورة الغلاف (اختياري)",
   "@profile_cover_label": {
     "description": "مصدر الويب: profile.coverLabel"
   },
-  "profile_cover_hint": "رابط صورة خارجي (https) — الصور مش بتترفع عندنا.",
+  "profile_cover_hint": "ارفع صورة من جهازك — JPG أو PNG أو WebP، لحد 2 ميجا.",
   "@profile_cover_hint": {
     "description": "مصدر الويب: profile.coverHint"
   },
@@ -12419,7 +12411,7 @@
   "@profile_kind_article": {
     "description": "مصدر الويب: profile.kindArticle"
   },
-  "profile_kind_book": "كتاب (رابط PDF)",
+  "profile_kind_book": "كتاب (PDF)",
   "@profile_kind_book": {
     "description": "مصدر الويب: profile.kindBook"
   },
@@ -12447,7 +12439,7 @@
   "@profile_content_url_label": {
     "description": "مصدر الويب: profile.contentUrlLabel"
   },
-  "profile_content_url_hint": "الكتب والكورسات والقوائم روابط خارجية بس — مفيش رفع ملفات عندنا.",
+  "profile_content_url_hint": "الكتب والكورسات والقوائم روابط خارجية — ولو رابط الكورس أو القائمة فيديو أو قائمة يوتيوب، الطالب هيشاهده بمشغّل جوه صفحتك من غير ما يخرج منها.",
   "@profile_content_url_hint": {
     "description": "مصدر الويب: profile.contentUrlHint"
   },
@@ -14639,5 +14631,108 @@
   },
   "invoices_sheet_invoice_print": "طباعة الفاتورة",
   "invoices_print_failed": "ما قدرناش نجهّز الطباعة — حاول تاني.",
-  "home_finance_title": "المالية"
+  "home_finance_title": "المالية",
+  "profile_lessons_manage": "إدارة الدروس",
+  "profile_lessons_title": "دروس {title}",
+  "@profile_lessons_title": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profile_lesson_new": "درس جديد",
+  "profile_lesson_edit": "تعديل الدرس",
+  "profile_lesson_actions": "إجراءات الدرس",
+  "profile_lesson_preview": "معاينة الدرس",
+  "profile_lesson_kind_video": "فيديو",
+  "profile_lesson_kind_pdf": "ملف PDF",
+  "profile_lesson_kind_article": "مقال",
+  "profile_lesson_title_label": "عنوان الدرس",
+  "profile_lesson_url_label": "رابط الدرس",
+  "profile_lesson_url_hint_video": "رابط فيديو يوتيوب — الطالب هيشاهده بمشغّل جوه الكورس من غير ما يخرج من صفحتك.",
+  "profile_lesson_body_label": "نص الدرس",
+  "profile_lesson_duration_label": "المدة (اختياري)",
+  "profile_lesson_duration_hint": "بصيغة 12:30 أو 1:05:00 — وبتتجمع في إجمالي مدة الكورس المعروض للطالب.",
+  "profile_lessons_empty": "لا دروس بعد — ضيف أول درس للعنصر ده.",
+  "profile_err_lesson_video_invalid": "درس الفيديو لازم يكون رابط فيديو يوتيوب صحيح.",
+  "profile_err_lesson_kind_for_playlist": "قوائم التشغيل دروسها فيديوهات بس.",
+  "profile_course_open": "افتح الكورس",
+  "profile_course_lessons_count": "{count} درس",
+  "@profile_course_lessons_count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profile_lesson_delete_confirm_title": "حذف الدرس؟",
+  "profile_lesson_delete_confirm_body": "الدرس هيتحذف نهائياً من الكورس ومش هيرجع.",
+  "profile_move_up": "نقل لأعلى",
+  "profile_move_down": "نقل لأسفل",
+  "profile_content_url_hint_book": "الصق رابط الكتاب هنا، أو ارفع ملف PDF من جهازك بالزرار اللي فوق — لحد 20 ميجا — وهيتفتح للزوار من صفحتك.",
+  "profile_book_upload_action": "رفع ملف PDF",
+  "profile_book_uploading": "جارٍ رفع الملف…",
+  "profile_book_uploaded": "تم رفع «{name}» واتملأ الرابط — احفظ عشان يظهر.",
+  "@profile_book_uploaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profile_err_pdf_invalid": "الملف لازم يكون PDF.",
+  "profile_err_pdf_too_large": "الملف كبير أوي (أكتر من 20 ميجا) — اختار ملف أصغر.",
+  "profile_err_pdf_upload_failed": "ماقدرناش نرفع الملف — اتأكد من النت وحاول تاني.",
+  "profile_open_pdf": "افتح الكتاب (PDF)",
+  "profile_yt_watch_on_youtube": "شاهد على يوتيوب",
+  "profile_yt_playlist": "قائمة تشغيل يوتيوب",
+  "profile_open_external": "افتح الرابط",
+  "profile_page_not_found_title": "الصفحة غير متاحة",
+  "profile_page_not_found_hint": "الرابط ده مش شغال دلوقتي — يمكن المدرّس وقّف ظهور صفحته مؤقتاً. جرّب تتواصل معاه مباشرة.",
+  "profile_book_now": "احجز مكانك",
+  "profile_tab_about": "نبذة",
+  "profile_tab_groups": "المجموعات",
+  "profile_tab_courses": "الكورسات",
+  "profile_tab_reviews": "المراجعات",
+  "profile_articles_title": "مقالات المدرّس",
+  "profile_playlists_title": "قوائم تشغيل",
+  "profile_public_groups_note": "مجموعات المدرّس غير معروضة على الصفحة العامة حالياً.",
+  "profile_review_by_guardian": "ولي أمر {name}",
+  "@profile_review_by_guardian": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profile_review_by_student": "{name}",
+  "@profile_review_by_student": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profile_review_by_guardian_anon": "ولي أمر",
+  "profile_review_by_student_anon": "طالب",
+  "profile_empty_posts": "لا منشورات منشورة بعد — تابع الصفحة قريباً.",
+  "profile_empty_courses": "لا كورسات منشورة بعد — تابع الصفحة قريباً.",
+  "profile_empty_about": "المدرّس لسه ما كتبش نبذة تعريفية.",
+  "profile_empty_ratings": "لا تقييمات بعد — التقييمات هنا من طلاب وأولياء أمور حقيقيين بس.",
+  "profile_read_more": "اقرأ المقال",
+  "profile_posts_title": "المنشورات",
+  "profile_edit_profile": "تعديل الملف الشخصي",
+  "profile_change_cover": "تغيير صورة الغلاف",
+  "profile_change_photo": "تغيير الصورة الشخصية",
+  "profile_plan_locked_title": "الصفحة الشخصية من مزايا باقة برو",
+  "profile_plan_locked_body": "باقتك الحالية ما تشملش الصفحة الشخصية العامة — عشان كده الرابط مش بيفتح للزوار. رقّي لباقة برو عشان تفعّل صفحتك وتشارك رابطها.",
+  "profile_img_upload": "رفع صورة",
+  "profile_img_change": "تغيير الصورة",
+  "profile_img_uploading": "جارٍ الرفع…",
+  "profile_img_format_invalid": "اختار صورة بصيغة JPG أو PNG أو WebP.",
+  "profile_img_too_large": "الصورة كبيرة أوي (أكتر من 2 ميجا) — اختار صورة أصغر.",
+  "profile_img_upload_failed": "ماقدرناش نرفع الصورة — اتأكد من النت وحاول تاني.",
+  "profile_avatar_label": "الصورة الشخصية (اختياري — تظهر في الشريط العلوي)",
+  "profile_books_title": "الكتب"
 }
