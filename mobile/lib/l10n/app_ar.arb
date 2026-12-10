@@ -158,7 +158,7 @@
   "attendance_no_groups_title": "لا توجد مجموعات بعد — فلا حصص تُولّد",
   "attendance_no_groups_hint": "أنشئ مجموعة وحدد أيامها وميعادها، وحصصها هتتولّد تلقائياً وتظهر هنا للتحضير.",
   "attendance_no_sessions_title": "لا توجد حصص في اليوم ده",
-  "attendance_no_sessions_hint": "جرّب تاريخاً تاني، أو راجع جدول المجموعات من شاشة الجدول.",
+  "attendance_no_sessions_hint": "الحصص بتتولد من جدول المجموعات الأسبوعي — لو في حصة النهارده خارج الجدول، ضيفها كحصة إضافية من الزر اللي تحت.",
   "attendance_chip_cancelled_suffix": " (ملغاة)",
   "attendance_kind_extra": "إضافية",
   "attendance_kind_moved": "منقولة",
@@ -201,6 +201,7 @@
   "attendance_no_phone_left": "لا يوجد رقم ولي أمر لإرسال «غادر»",
   "attendance_remaining_no_status": "باقي {count} بلا حالة",
   "attendance_all_marked": "الكل اتحضّر",
+  "attendance_add_extra_action": "إضافة حصة إضافية",
   "attendance_scan_qr": "مسح QR",
   "attendance_mark_all_present": "الكل حاضر",
   "attendance_scanner_session_label": "{group} · {date} · الساعة {time}",
@@ -3200,6 +3201,9 @@
   },
   "@attendance_all_marked": {
     "description": "مصدر الويب: attendance.allMarked"
+  },
+  "@attendance_add_extra_action": {
+    "description": "مصدر الويب: attendance.addExtraAction"
   },
   "@attendance_scan_qr": {
     "description": "مصدر الويب: attendance.scanQr"
