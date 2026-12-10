@@ -50,4 +50,14 @@ abstract class SettingsRepository {
   /// حرفيًا: upsert جزئي بعمود `show_mascot` فقط (مهاجرة 0028).
   /// `mascot_accessory` موقوف بلا واجهة (v3.10) — لا يُكتب هنا.
   Future<void> updateMascotVisibility(String teacherId, {required bool visible});
+
+  /// كتابة المظهر وحده فوريًا عند الاختيار — مرآة `handleThemePick`
+  /// في الويب (يطبّق فورًا ويُحفظ في الحساب معه، لا ينتظر حفظ
+  /// النموذج).
+  Future<void> updateTheme(String teacherId, SettingsTheme theme);
+
+  /// كتابة خط الطباعة وحده فوريًا عند الاختيار — مرآة
+  /// `useUpdatePrintFontSettings` في الويب (upsert جزئي
+  /// `print_font` فقط؛ null = الافتراضي plex).
+  Future<void> updatePrintFont(String teacherId, String? printFont);
 }

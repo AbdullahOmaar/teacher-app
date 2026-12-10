@@ -100,7 +100,14 @@ class FakeAuthGateway implements AuthGateway {
     this.currentUserId = 'owner-uid',
     this.currentUserEmail,
     this.currentUserCreatedAt,
+    this.emailUnconfirmed = false,
+    this.freshEmailConfirmed,
   });
+
+  final bool emailUnconfirmed;
+  final bool? freshEmailConfirmed;
+  int resendCount = 0;
+  String? confirmedCode;
 
   @override
   final String? currentUserId;
@@ -110,6 +117,22 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   final DateTime? currentUserCreatedAt;
+
+  @override
+  bool get currentUserEmailUnconfirmed => emailUnconfirmed;
+
+  @override
+  Future<bool?> fetchEmailConfirmed() async => freshEmailConfirmed;
+
+  @override
+  Future<void> resendConfirmation(String email) async => resendCount++;
+
+  @override
+  Future<void> confirmSignUpWithCode({
+    required String email,
+    required String code,
+  }) async => confirmedCode = code;
+
 
   @override
   Future<void> signInWithPassword({

@@ -7,6 +7,7 @@ import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/core/widgets/app_badge.dart';
 import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
+import 'package:mister/core/widgets/app_chip.dart';
 import 'package:mister/core/widgets/app_text_field.dart';
 import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/states.dart';
@@ -21,7 +22,7 @@ import 'package:url_launcher/url_launcher.dart';
 ///
 /// مرآة `TeamPage.tsx` + `TeamSection.tsx`: مقدمة + سطر الحد +
 /// بانر البلوغ + بطاقة دعوة بالبريد + المعلّقة + بطاقة إضافة
-/// بمعرّف الحساب + قائمة الأعضاء. الدخول من صف الإعدادات
+/// باليوزرنيم/التليفون + قائمة الأعضاء. الدخول من صف الإعدادات
 /// (بلا صفحة «المزيد»)؛ والصفحة نفسها مالك فقط (`OwnerOnlyCard`
 /// مرآة الويب — الصف في الإعدادات يظهر للجميع كما صف الصفحة
 /// العامة، والقفل داخل الشاشة).
@@ -495,7 +496,8 @@ class _EmailInviteCard extends StatelessWidget {
   }
 }
 
-/// بطاقة إضافة بمعرّف الحساب — مرآة بطاقة `addByIdTitle` في الويب.
+/// بطاقة إضافة باليوزرنيم/التليفون — مرآة بطاقة `addByIdTitle`
+/// في الويب (لا UUID خام في الواجهة أبدًا).
 class _AddByIdCard extends StatelessWidget {
   const _AddByIdCard({
     required this.state,
@@ -528,15 +530,37 @@ class _AddByIdCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          AppChipRow(
+            children: [
+              AppChip(
+                label: l10n.settings_add_method_handle,
+                selected: state.addMethod == TeamAddMethod.handle,
+                onSelected: (_) => vm.setAddMethod(TeamAddMethod.handle),
+              ),
+              AppChip(
+                label: l10n.settings_add_method_phone,
+                selected: state.addMethod == TeamAddMethod.phone,
+                onSelected: (_) => vm.setAddMethod(TeamAddMethod.phone),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           AppField(
-            label: l10n.settings_assistant_id_label,
+            label: state.addMethod == TeamAddMethod.phone
+                ? l10n.settings_assistant_phone_label
+                : l10n.settings_assistant_id_label,
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: TextField(
                 controller: idController,
                 onChanged: vm.setAssistantId,
-                decoration: const InputDecoration(
-                  hintText: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+                keyboardType: state.addMethod == TeamAddMethod.phone
+                    ? TextInputType.phone
+                    : TextInputType.text,
+                decoration: InputDecoration(
+                  hintText: state.addMethod == TeamAddMethod.phone
+                      ? '01xxxxxxxxx'
+                      : l10n.settings_assistant_handle_placeholder,
                 ),
               ),
             ),
@@ -708,8 +732,9 @@ class _PendingInviteCard extends StatelessWidget {
   }
 }
 
-/// بطاقة عضو — مرآة `TeamSection.tsx`: الاسم (البريد أو
-/// `shortId`) + شارة الحالة + شرائح قابلة للتبديل (معطّلة عند
+/// بطاقة عضو — مرآة `TeamSection.tsx`: الاسم من الدليل (وإلا
+/// بريد الدعوة أو وسم «مساعد» — لا معرّف خام أبدًا) + شارة
+/// الحالة + شرائح قابلة للتبديل (معطّلة عند
 /// الإيقاف/الحفظ) + إيقاف/تفعيل + إزالة — كلها بتأكيد خطوتين
 /// حيث يفرض الويب ذلك.
 class _MemberCard extends StatelessWidget {
@@ -729,8 +754,13 @@ class _MemberCard extends StatelessWidget {
     final theme = Theme.of(context);
     final saving = state.savingMemberIds.contains(member.id);
     final suspended = member.status == MemberStatus.suspended;
-    final displayName =
-        member.invitedEmail ?? shortId(member.userId ?? '');
+    final directoryEntry = state.data?.directory[member.id];
+    final directoryName = directoryEntry?.displayName?.trim();
+    final displayName = (directoryName != null && directoryName.isNotEmpty)
+        ? directoryName
+        : (member.invitedEmail != null
+            ? '${l10n.settings_member_assistant_prefix} ${member.invitedEmail}'
+            : l10n.settings_member_assistant_prefix.replaceAll(' —', ''));
     final statusLabel = switch (member.status) {
       MemberStatus.active => l10n.settings_status_active,
       MemberStatus.invited => l10n.settings_status_invited,
@@ -743,9 +773,19 @@ class _MemberCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  '${l10n.settings_member_assistant_prefix} $displayName',
-                  style: theme.textTheme.titleSmall,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(displayName, style: theme.textTheme.titleSmall),
+                    if (directoryEntry?.handle != null)
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          '@${directoryEntry!.handle}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               AppBadge(label: statusLabel, tone: AppBadgeTone.primary),

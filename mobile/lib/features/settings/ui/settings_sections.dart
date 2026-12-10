@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/widgets/app_button.dart';
@@ -24,6 +25,150 @@ Color? parseAccentColor(String? raw) {
   if (raw == null || !isValidAccent(raw)) return null;
   final hex = raw.substring(1);
   return Color(int.parse('FF$hex', radix: 16));
+}
+
+/// مفاتيح متغيرات قالب الإيصال — `RECEIPT_TEMPLATE_KEYS` في
+/// `invoices/apiReceipt.ts` حرفيًا (النص المخزَّن بالمفاتيح الخام).
+const List<String> receiptTemplateKeys = [
+  '{guardian}',
+  '{name}',
+  '{period}',
+  '{paid}',
+  '{total}',
+  '{balance}',
+];
+
+/// تسميات المتغيرات العربية/الإنجليزية من ARB — مرآة
+/// `LABEL_BY_KEY` في `TemplateTextEditor.tsx`.
+Map<String, String> receiptTemplateLabels(AppLocalizations l10n) => {
+      '{guardian}': l10n.settings_wa_var_guardian,
+      '{name}': l10n.settings_wa_var_student,
+      '{period}': l10n.settings_wa_var_period,
+      '{paid}': l10n.settings_wa_var_paid,
+      '{total}': l10n.settings_wa_var_total,
+      '{balance}': l10n.settings_wa_var_balance,
+    };
+
+/// متحكم محرر قالب الإيصال — مرآة `TemplateTextEditor` في الويب:
+/// المتغيرات تظهر شرائح موسومة بتسميتها العربية فقط (المفتاح
+/// الخام لا يظهر أبدًا)، والنص المخزَّن يبقى بالمفاتيح الخام
+/// حرفيًا فلا يتغيّر خط التعويض والحفظ.
+class TemplateTextController extends TextEditingController {
+  TemplateTextController({super.text});
+
+  /// تسميات المتغيرات بلغة الواجهة الحالية — تُضبط من الـView
+  /// عند كل بناء (تتبع تبديل اللغة).
+  Map<String, String> labels = const {};
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final colors = context.appColors;
+    final children = <InlineSpan>[];
+    var rest = text;
+    while (rest.isNotEmpty) {
+      String? hitKey;
+      var hitIndex = rest.length;
+      for (final key in receiptTemplateKeys) {
+        final i = rest.indexOf(key);
+        if (i >= 0 && i < hitIndex) {
+          hitIndex = i;
+          hitKey = key;
+        }
+      }
+      if (hitKey == null) {
+        children.add(TextSpan(text: rest, style: style));
+        break;
+      }
+      if (hitIndex > 0) {
+        children.add(TextSpan(text: rest.substring(0, hitIndex), style: style));
+      }
+      children.add(
+        TextSpan(
+          text: ' ${labels[hitKey] ?? hitKey} ',
+          style: (style ?? const TextStyle()).copyWith(
+            backgroundColor: colors.soft,
+            color: colors.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+      rest = rest.substring(hitIndex + hitKey.length);
+    }
+    return TextSpan(style: style, children: children);
+  }
+
+  /// إدراج متغير عند المؤشر (أو في الآخر) — مرآة
+  /// `insertVariable` في الويب.
+  void insertVariable(String key) {
+    final sel = selection;
+    final start = sel.isValid ? sel.start : text.length;
+    final end = sel.isValid ? sel.end : text.length;
+    final next = text.replaceRange(start, end, key);
+    value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: start + key.length),
+    );
+  }
+}
+
+/// حذف ذرّي لمتغير القالب: أي حذف يمسّ جزءًا من مفتاح معروف
+/// يحذف المفتاح كله دفعة واحدة (مرآة شريحة الويب غير القابلة
+/// للتحرير من جواها). دالة نقية مختبرة وحدويًا.
+String applyTemplateDeletion(String oldText, String newText) {
+  if (newText.length >= oldText.length) return newText;
+  // موضع أول اختلاف وآخره لاستنتاج مدى الحذف في النص القديم.
+  var start = 0;
+  while (start < newText.length && oldText[start] == newText[start]) {
+    start++;
+  }
+  var oldEnd = oldText.length;
+  var newEnd = newText.length;
+  while (oldEnd > start &&
+      newEnd > start &&
+      oldText[oldEnd - 1] == newText[newEnd - 1]) {
+    oldEnd--;
+    newEnd--;
+  }
+  var deleteStart = start;
+  var deleteEnd = oldEnd;
+  for (final key in receiptTemplateKeys) {
+    var from = 0;
+    while (true) {
+      final i = oldText.indexOf(key, from);
+      if (i < 0) break;
+      final keyEnd = i + key.length;
+      if (i < deleteEnd && keyEnd > deleteStart) {
+        if (i < deleteStart) deleteStart = i;
+        if (keyEnd > deleteEnd) deleteEnd = keyEnd;
+      }
+      from = i + 1;
+    }
+  }
+  if (deleteStart == start && deleteEnd == oldEnd) return newText;
+  return oldText.replaceRange(deleteStart, deleteEnd, '');
+}
+
+/// منسّق إدخال يفرض الحذف الذرّي لمتغيرات القالب.
+class TemplateDeletionFormatter extends TextInputFormatter {
+  const TemplateDeletionFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final next = applyTemplateDeletion(oldValue.text, newValue.text);
+    if (next == newValue.text) return newValue;
+    final offset = newValue.selection.baseOffset.clamp(0, next.length);
+    return TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
 }
 
 /// صف مبدّل (Switch) باتجاهي — التسمية start، والمبدّل end.
@@ -72,6 +217,7 @@ class SettingsBrandSection extends StatelessWidget {
     required this.accentController,
     required this.accentColor,
     required this.onAccentChanged,
+    required this.onAccentPicked,
     required this.logoPath,
     required this.logoUrl,
     required this.logoBusy,
@@ -84,6 +230,10 @@ class SettingsBrandSection extends StatelessWidget {
   final TextEditingController accentController;
   final Color? accentColor;
   final VoidCallback onAccentChanged;
+
+  /// اختيار لهجة من العيّنات/الافتراضي (null = الافتراضي بلا
+  /// لهجة) — مرآة `setBrandAccent` في الويب.
+  final ValueChanged<String?> onAccentPicked;
 
   /// مسار الشعار المحفوظ (`<teacherId>/logo.<ext>`) — null = افتراضي.
   final String? logoPath;
@@ -119,32 +269,125 @@ class SettingsBrandSection extends StatelessWidget {
           label: l10n.settings_brand_name_label,
           controller: nameController,
           hint: l10n.settings_brand_name_placeholder,
+          maxLength: 80,
         ),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: AppTextField(
-                label: l10n.settings_accent_label,
-                controller: accentController,
-                hint: '#6c5ce7',
-                onChanged: (_) => onAccentChanged(),
+        AppField(
+          label: l10n.settings_accent_label,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // عيّنات اللهجة + مخصص + افتراضي — مرآة BrandSection
+              // في الويب (دوائر 48 بعلامة عند النشاط).
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final hex in accentPresets)
+                    _AccentSwatch(
+                      hex: hex,
+                      label: _accentLabel(l10n, hex),
+                      active: accentController.text.trim().toLowerCase() ==
+                          hex,
+                      onTap: () => onAccentPicked(hex),
+                    ),
+                  AppChip(
+                    label: l10n.settings_accent_default,
+                    selected: accentController.text.trim().isEmpty,
+                    onSelected: (_) => onAccentPicked(null),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: accentColor ?? context.appColors.soft,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: context.appColors.border),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: AppTextField(
+                      label: l10n.settings_custom_color_title,
+                      controller: accentController,
+                      hint: '#4f46e5',
+                      onChanged: (_) => onAccentChanged(),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: accentColor ?? context.appColors.soft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: context.appColors.border),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                l10n.settings_accent_hint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
         ),
       ],
+    );
+  }
+}
+
+String _accentLabel(AppLocalizations l10n, String hex) => switch (hex) {
+      '#7c3aed' => l10n.common_accent_violet,
+      '#1d4ed8' => l10n.common_accent_blue,
+      '#0f766e' => l10n.common_accent_teal,
+      '#15803d' => l10n.common_accent_green,
+      '#b45309' => l10n.common_accent_amber,
+      '#be185d' => l10n.common_accent_pink,
+      '#dc2626' => l10n.common_accent_red,
+      _ => l10n.common_accent_indigo,
+    };
+
+/// دائرة عيّنة لهجة 48 — مرآة أزرار `ACCENT_PRESETS` في الويب.
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
+    required this.hex,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String hex;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      selected: active,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: parseAccentColor(hex),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: active
+                  ? Theme.of(context).colorScheme.onSurface
+                  : context.appColors.border,
+              width: 2,
+            ),
+          ),
+          child: active
+              ? const Icon(Icons.check, size: 20, color: Colors.white)
+              : null,
+        ),
+      ),
     );
   }
 }
@@ -159,7 +402,7 @@ class SettingsMoneySection extends StatelessWidget {
     super.key,
   });
 
-  final TextEditingController templateController;
+  final TemplateTextController templateController;
   final TextEditingController centreShareController;
   final int reminderMinutes;
   final ValueChanged<int> onReminderChanged;
@@ -172,10 +415,33 @@ class SettingsMoneySection extends StatelessWidget {
       children: [
         PageToolBar(title: l10n.settings_section_whatsapp),
         const SizedBox(height: 8),
-        AppTextArea(
+        AppField(
           label: l10n.settings_wa_template_label,
-          controller: templateController,
-          maxLines: 3,
+          child: TextField(
+            controller: templateController,
+            maxLines: 3,
+            inputFormatters: const [TemplateDeletionFormatter()],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.settings_wa_template_vars_hint,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        // شرائح منتقي المتغيرات — ضغطة تُدرج عند المؤشر (مرآة
+        // AppSettingsSection في الويب).
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final entry in receiptTemplateLabels(l10n).entries)
+              AppChip(
+                label: entry.value,
+                selected: false,
+                onSelected: (_) => templateController.insertVariable(entry.key),
+              ),
+          ],
         ),
         const SizedBox(height: 20),
         PageToolBar(title: l10n.settings_section_account),
@@ -294,6 +560,7 @@ class SettingsPortalAccessSection extends StatelessWidget {
         StudentSection.homework => l10n.portal_access_sec_student_homework,
         StudentSection.grades => l10n.portal_access_sec_student_grades,
         StudentSection.money => l10n.portal_access_sec_student_money,
+        StudentSection.content => l10n.portal_access_sec_student_content,
       };
 
   @override

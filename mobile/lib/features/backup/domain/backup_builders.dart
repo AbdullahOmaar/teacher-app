@@ -122,6 +122,7 @@ Map<String, dynamic> teacherSettingsRow(TeacherSettings s) => {
       'portal_student_show_homework': s.portalStudentShowHomework,
       'portal_student_show_grades': s.portalStudentShowGrades,
       'portal_student_show_money': s.portalStudentShowMoney,
+      'portal_student_show_content': s.portalStudentShowContent,
       'last_export_at': _iso(s.lastExportAt),
       'created_at': _iso(s.createdAt),
       'updated_at': _iso(s.updatedAt),

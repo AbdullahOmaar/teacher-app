@@ -53,6 +53,28 @@ abstract class AuthGateway {
   /// `useCurrentTeacher` يقرأ `user.created_at`)؛ نظير
   /// `user.created_at` في الويب.
   DateTime? get currentUserCreatedAt;
+
+  /// بريد المستخدم الحالي غير مؤكَّد؟ — مرآة `isEmailUnconfirmed`
+  /// في الويب (3A-904): مصدر الحقيقة `email_confirmed_at` عند
+  /// GoTrue؛ غيابه = لم يُؤكَّد، وبلا مستخدم = false. القراءة من
+  /// نسخة الجلسة؛ والحالة الطازجة عبر [fetchEmailConfirmed].
+  bool get currentUserEmailUnconfirmed;
+
+  /// حالة تأكيد البريد الطازجة من الخادم (`getUser` — مرآة
+  /// `fetchAuthUser`): true = مؤكَّد، false = غير مؤكَّد،
+  /// null = فشلت القراءة (السقوط لنسخة الجلسة).
+  Future<bool?> fetchEmailConfirmed();
+
+  /// إعادة إرسال كود تأكيد التسجيل — مرآة `resendConfirmation`
+  /// في الويب (`auth.resend` نوع signup).
+  Future<void> resendConfirmation(String email);
+
+  /// تأكيد التسجيل بكود 6 أرقام — مرآة `confirmSignUpWithCode`
+  /// في الويب (`verifyOtp` نوع signup).
+  Future<void> confirmSignUpWithCode({
+    required String email,
+    required String code,
+  });
 }
 
 /// تنفيذ Supabase — نظير features/auth/api.ts في الويب (GoTrue، PKCE).
@@ -151,6 +173,55 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   String? get currentUserEmail => _auth.currentUser?.email;
+
+  @override
+  bool get currentUserEmailUnconfirmed {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    return user.emailConfirmedAt == null;
+  }
+
+  @override
+  Future<bool?> fetchEmailConfirmed() async {
+    try {
+      final res = await _auth.getUser().withReadTimeout();
+      final user = res.user;
+      if (user == null) return null;
+      return user.emailConfirmedAt != null;
+    } catch (_) {
+      // فشل القراءة الطازجة = سقوط لنسخة الجلسة (مرآة الويب).
+      return null;
+    }
+  }
+
+  @override
+  Future<void> resendConfirmation(String email) async {
+    try {
+      await _auth
+          .resend(type: OtpType.signup, email: email.trim())
+          .withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> confirmSignUpWithCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      await _auth
+          .verifyOTP(
+            email: email.trim(),
+            token: code.trim(),
+            type: OtpType.signup,
+          )
+          .withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
 
   @override
   DateTime? get currentUserCreatedAt {

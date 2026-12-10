@@ -228,16 +228,15 @@ void main() {
     });
   });
 
-  group('الدعوة بالمعرّف', () {
-    const uuid = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';
+  group('الإضافة باليوزرنيم/التليفون', () {
 
-    test('معرّف خاطئ ⇒ مفتاح settings_invite_invalid_id', () async {
+    test('يوزرنيم خاطئ ⇒ مفتاح settings_invite_invalid_id', () async {
       final container = ProviderContainer(overrides: _overrides());
       addTearDown(container.dispose);
       final vm = container.read(teamViewModelProvider.notifier);
       await _settle();
 
-      vm.setAssistantId('not-a-uuid');
+      vm.setAssistantId('not a handle!');
       await vm.inviteById();
 
       expect(
@@ -246,10 +245,8 @@ void main() {
       );
     });
 
-    test('معرّفي أنا ⇒ مفتاح settings_invite_own_id', () async {
-      // الفحص الودود «مش معرّفي» يأتي بعد فحص الصيغة — فمعرّف
-      // الجلسة نفسه لازم يكون UUID صالحًا ليصل إليه.
-      const myUuid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    test('حسابي أنا ⇒ مفتاح settings_invite_own_id', () async {
+      const myUuid = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';
       final container = ProviderContainer(
         overrides: _overrides(
           auth: FakeAuthGateway(currentUserId: myUuid),
@@ -259,7 +256,7 @@ void main() {
       final vm = container.read(teamViewModelProvider.notifier);
       await _settle();
 
-      vm.setAssistantId(myUuid);
+      vm.setAssistantId('@demo.assistant');
       await vm.inviteById();
 
       expect(
@@ -274,7 +271,7 @@ void main() {
       final vm = container.read(teamViewModelProvider.notifier);
       await _settle();
 
-      vm.setAssistantId(uuid);
+      vm.setAssistantId('@demo.assistant');
       await vm.inviteById();
       await _settle();
 

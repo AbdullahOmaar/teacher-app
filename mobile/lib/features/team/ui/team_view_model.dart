@@ -3,6 +3,7 @@ import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
 import 'package:mister/features/auth/domain/models/teacher.dart';
+import 'package:mister/features/profile/data/profile_validators.dart';
 import 'package:mister/features/team/data/team_repository.dart';
 import 'package:mister/features/team/domain/models/team.dart';
 
@@ -13,6 +14,7 @@ class TeamData {
     required this.members,
     required this.pending,
     required this.limits,
+    this.directory = const {},
   });
 
   final List<TeamMember> members;
@@ -20,6 +22,9 @@ class TeamData {
 
   /// null = الحد غير معروف (استحقاقات غائبة — يُخفى سطر الحد).
   final TeamLimits? limits;
+
+  /// دليل أسماء/يوزرنيمات الأعضاء (0108) — فاضي عند غيابه.
+  final Map<String, TeamDirectoryEntry> directory;
 }
 
 class TeamState {
@@ -31,6 +36,7 @@ class TeamState {
     this.idPerms = MemberPermissions.defaults,
     this.email = '',
     this.assistantId = '',
+    this.addMethod = TeamAddMethod.handle,
     this.savingEmail = false,
     this.savingId = false,
     this.savingMemberIds = const {},
@@ -63,6 +69,9 @@ class TeamState {
   /// حقول النموذجين (تُزامَن من الـView عند كل تغيير).
   final String email;
   final String assistantId;
+
+  /// طريقة إضافة العضو الموجود: يوزرنيم أو تليفون (لا UUID خام).
+  final TeamAddMethod addMethod;
 
   final bool savingEmail;
   final bool savingId;
@@ -101,6 +110,7 @@ class TeamState {
     MemberPermissions? idPerms,
     String? email,
     String? assistantId,
+    TeamAddMethod? addMethod,
     bool? savingEmail,
     bool? savingId,
     Set<String>? savingMemberIds,
@@ -128,6 +138,7 @@ class TeamState {
         idPerms: idPerms ?? this.idPerms,
         email: email ?? this.email,
         assistantId: assistantId ?? this.assistantId,
+        addMethod: addMethod ?? this.addMethod,
         savingEmail: savingEmail ?? this.savingEmail,
         savingId: savingId ?? this.savingId,
         savingMemberIds: savingMemberIds ?? this.savingMemberIds,
@@ -190,7 +201,14 @@ class TeamViewModel extends Notifier<TeamState> {
       // (التريجر 0064 الضمان الصلب خادميًا).
       limits = null;
     }
+    Map<String, TeamDirectoryEntry> directory;
+    try {
+      directory = await _repo.directory(teacherId);
+    } catch (_) {
+      directory = const {};
+    }
     return TeamData(
+      directory: directory,
       members: rows.where((m) => m.userId != null).toList(),
       pending: rows
           .where((m) => m.userId == null && m.status == MemberStatus.invited)
@@ -247,6 +265,14 @@ class TeamViewModel extends Notifier<TeamState> {
 
   void setAssistantId(String assistantId) {
     state = state.copyWith(assistantId: assistantId, clearIdErrorKey: true);
+  }
+
+  void setAddMethod(TeamAddMethod method) {
+    state = state.copyWith(
+      addMethod: method,
+      clearIdErrorKey: true,
+      clearIdMessageKey: true,
+    );
   }
 
   void toggleEmailPerm(String key) {
@@ -317,7 +343,9 @@ class TeamViewModel extends Notifier<TeamState> {
     }
   }
 
-  /// الإضافة بمعرّف الحساب — مرآة `handleInvite` في `TeamPage.tsx`.
+  /// الإضافة باليوزرنيم/التليفون — مرآة `handleInvite` في
+  /// `TeamPage.tsx`: الحلّ داخلي بالكامل والـUUID لا يظهر أبدًا؛
+  /// غياب دالة الحل = حالة «لسه مش مفعّلة» المصممة.
   Future<void> inviteById() async {
     if (state.savingId) return;
     if (state.data?.limits?.atLimit == true) {
@@ -327,21 +355,35 @@ class TeamViewModel extends Notifier<TeamState> {
       );
       return;
     }
-    final id = state.assistantId.trim();
-    if (!uuidRe.hasMatch(id)) {
-      state = state.copyWith(
-        idErrorKey: 'settings_invite_invalid_id',
-        clearIdMessageKey: true,
+    final typed = state.assistantId.trim();
+    final String unavailableKey;
+    final String notFoundKey;
+    final Future<FoundAccount?> Function() resolve;
+    if (state.addMethod == TeamAddMethod.phone) {
+      if (!isValidEgPhone(typed)) {
+        state = state.copyWith(
+          idErrorKey: 'settings_invite_invalid_phone',
+          clearIdMessageKey: true,
+        );
+        return;
+      }
+      resolve = () => _repo.findAccountByPhone(typed);
+      unavailableKey = 'settings_invite_phone_unavailable';
+      notFoundKey = 'settings_invite_phone_not_found';
+    } else {
+      final handle = normalizeHandleInput(
+        typed.startsWith('@') ? typed.substring(1) : typed,
       );
-      return;
-    }
-    final uid = ref.read(authGatewayProvider).currentUserId;
-    if (uid != null && id == uid) {
-      state = state.copyWith(
-        idErrorKey: 'settings_invite_own_id',
-        clearIdMessageKey: true,
-      );
-      return;
+      if (!isValidHandle(handle) || isReservedHandle(handle)) {
+        state = state.copyWith(
+          idErrorKey: 'settings_invite_invalid_id',
+          clearIdMessageKey: true,
+        );
+        return;
+      }
+      resolve = () => _repo.findAccountByHandle(handle);
+      unavailableKey = 'settings_invite_handle_unavailable';
+      notFoundKey = 'settings_invite_handle_not_found';
     }
     state = state.copyWith(
       savingId: true,
@@ -349,10 +391,27 @@ class TeamViewModel extends Notifier<TeamState> {
       clearIdMessageKey: true,
     );
     try {
+      final found = await resolve();
+      if (found == null) {
+        state = state.copyWith(idErrorKey: unavailableKey);
+        return;
+      }
+      if (!found.found || found.accountId == null) {
+        state = state.copyWith(idErrorKey: notFoundKey);
+        return;
+      }
+      final uid = ref.read(authGatewayProvider).currentUserId;
+      if (uid != null && found.accountId == uid) {
+        state = state.copyWith(idErrorKey: 'settings_invite_own_id');
+        return;
+      }
       final teacherId = await _teamTeacherId();
       await _repo.invite(
         teacherId,
-        InviteInput.byId(userId: id, permissions: state.idPerms),
+        InviteInput.byId(
+          userId: found.accountId!,
+          permissions: state.idPerms,
+        ),
       );
       state = state.copyWith(
         assistantId: '',

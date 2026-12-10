@@ -19,6 +19,7 @@ const String settingsCols =
     'portal_guardian_show_money, portal_guardian_show_groups, '
     'portal_student_show_schedule, portal_student_show_homework, '
     'portal_student_show_grades, portal_student_show_money, '
+    'portal_student_show_content, '
     'last_export_at, created_at, updated_at, print_font';
 
 class SettingsRepositoryImpl implements SettingsRepository {
@@ -98,6 +99,8 @@ class SettingsRepositoryImpl implements SettingsRepository {
             access.student[StudentSection.grades] ?? true,
         'portal_student_show_money':
             access.student[StudentSection.money] ?? true,
+        'portal_student_show_content':
+            access.student[StudentSection.content] ?? true,
       },
       filters: {'teacher_id': teacherId},
     );
@@ -258,6 +261,33 @@ class SettingsRepositoryImpl implements SettingsRepository {
     await _supabase.upsertRow(
       'teacher_settings',
       {'teacher_id': teacherId, 'show_mascot': visible},
+      onConflict: 'teacher_id',
+    );
+  }
+
+  @override
+  Future<void> updateTheme(String teacherId, SettingsTheme theme) async {
+    // upsert جزئي بعمود المظهر وحده — اختيار المظهر في الويب
+    // يطبّق فورًا ويُحفظ في الحساب معه.
+    await _supabase.upsertRow(
+      'teacher_settings',
+      {'teacher_id': teacherId, 'theme': theme.toJson()},
+      onConflict: 'teacher_id',
+    );
+  }
+
+  @override
+  Future<void> updatePrintFont(String teacherId, String? printFont) async {
+    if (printFont != null && !isPrintFontKey(printFont)) {
+      throw const AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'settings_settings_api_print_font_invalid',
+      );
+    }
+    // upsert جزئي بعمود خط الطباعة وحده — مرآة PrintFontCard.
+    await _supabase.upsertRow(
+      'teacher_settings',
+      {'teacher_id': teacherId, 'print_font': printFont},
       onConflict: 'teacher_id',
     );
   }

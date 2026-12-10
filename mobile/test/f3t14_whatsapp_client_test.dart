@@ -67,6 +67,22 @@ class RecordingAuthGateway implements AuthGateway {
 
   @override
   DateTime? get currentUserCreatedAt => null;
+
+  @override
+  bool get currentUserEmailUnconfirmed => false;
+
+  @override
+  Future<bool?> fetchEmailConfirmed() async => true;
+
+  @override
+  Future<void> resendConfirmation(String email) async {}
+
+  @override
+  Future<void> confirmSignUpWithCode({
+    required String email,
+    required String code,
+  }) async {}
+
 }
 
 /// خدمة وهمية — rpc + invokeFunction مسجّلان، والباقي noSuchMethod

@@ -73,6 +73,22 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   DateTime? get currentUserCreatedAt => null;
+
+  @override
+  bool get currentUserEmailUnconfirmed => false;
+
+  @override
+  Future<bool?> fetchEmailConfirmed() async => true;
+
+  @override
+  Future<void> resendConfirmation(String email) async {}
+
+  @override
+  Future<void> confirmSignUpWithCode({
+    required String email,
+    required String code,
+  }) async {}
+
 }
 
 /// خدمة Supabase وهمية مختصرة — F1-T5 يحتاج rpc فقط هنا.

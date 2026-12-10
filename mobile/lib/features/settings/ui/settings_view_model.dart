@@ -4,6 +4,55 @@ import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 
+/// سياق صلاحيات الإعدادات — مرآة `useManagedCentre` في الويب:
+/// السنتر المُدار (النشط إن كان مملوكًا وإلا الأساسي) هو هدف
+/// قراءة/كتابة نموذج الإعدادات والهوية، و`isOwnerWorkspace`
+/// (مالك السنتر النشط) يحكم أسطح المالك فقط (ماسكوت/خط
+/// طباعة/ملخص يومي/حذف حساب/باقة/فريق/حجز).
+class SettingsAccess {
+  const SettingsAccess({
+    required this.managedCentreId,
+    required this.isOwnerWorkspace,
+    required this.ownHandle,
+  });
+
+  /// null = بلا سنتر مملوك (مساعد فقط) — نموذج الإعدادات مخفي
+  /// كما صفّا «إعدادات التطبيق»/«الهوية» في فهرس الويب.
+  final String? managedCentreId;
+  final bool isOwnerWorkspace;
+
+  /// اسم مستخدم السنتر المُدار (@handle — 0085) لبطاقة
+  /// «اسم مستخدمي»؛ null = لم يُدَّعَ بعد أو بلا سنتر مملوك.
+  final String? ownHandle;
+
+  bool get hasManagedCentre => managedCentreId != null;
+}
+
+/// حلّ سياق الإعدادات من عقود الهوية القائمة. أي فشل في حلّ
+/// الهوية (لا جلسة/لا خادم في وضع الوهمي) يسقط للسلوك السابق:
+/// السنتر الحالي مالكًا — فلا تنكسر الشاشة في وضع البيانات
+/// الوهمية، وRLS تبقى التفويض الحقيقي خادميًا.
+final settingsAccessProvider = FutureProvider<SettingsAccess>((ref) async {
+  try {
+    final teachers = ref.read(teacherRepositoryProvider);
+    final workspace = await teachers.currentWorkspace();
+    final uid = ref.read(authGatewayProvider).currentUserId;
+    final managed = await teachers.managedCentre();
+    return SettingsAccess(
+      managedCentreId: managed?.id,
+      isOwnerWorkspace: uid != null && workspace.ownerUserId == uid,
+      ownHandle: managed?.handle,
+    );
+  } catch (_) {
+    final id = await ref.read(currentTeacherIdProvider.future);
+    return SettingsAccess(
+      managedCentreId: id,
+      isOwnerWorkspace: true,
+      ownHandle: null,
+    );
+  }
+});
+
 /// حالة نموذج الإعدادات — قيم الحقول حالة View (controllers)،
 /// والفيوموديل يملك: التحميل + أمر الحفظ وحالته (نمط
 /// `StudentFormViewModel`).
@@ -16,6 +65,7 @@ class SettingsFormState {
     this.logoBusy = false,
     this.noticeKey,
     this.noticeError = false,
+    this.access,
   });
 
   /// الإعدادات المحمّلة من الريبو (أو خطأ تحميل inline).
@@ -39,6 +89,10 @@ class SettingsFormState {
   final String? noticeKey;
   final bool noticeError;
 
+  /// سياق الصلاحيات المحلول (null = لم يُحلّ بعد) — الـView
+  /// تُبوّب الأقسام عليه مرآة فهرس الويب.
+  final SettingsAccess? access;
+
   SettingsFormState copyWith({
     UiState<TeacherSettings>? settings,
     bool? saving,
@@ -49,6 +103,7 @@ class SettingsFormState {
     String? noticeKey,
     bool clearNotice = false,
     bool? noticeError,
+    SettingsAccess? access,
   }) =>
       SettingsFormState(
         settings: settings ?? this.settings,
@@ -58,6 +113,7 @@ class SettingsFormState {
         logoBusy: logoBusy ?? this.logoBusy,
         noticeKey: clearNotice ? null : (noticeKey ?? this.noticeKey),
         noticeError: noticeError ?? this.noticeError,
+        access: access ?? this.access,
       );
 }
 
@@ -73,10 +129,34 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
     return const SettingsFormState();
   }
 
+  /// معرّف السنتر المُدار هدف كل قراءة/كتابة إعدادات (مرآة
+  /// `useManagedCentre`) — يُحلّ مرة ويُخزَّن في الحالة.
+  Future<SettingsAccess> _access() async {
+    final cached = state.access;
+    if (cached != null) return cached;
+    final access = await ref.read(settingsAccessProvider.future);
+    state = state.copyWith(access: access);
+    return access;
+  }
+
+  Future<String> _managedId() async {
+    final access = await _access();
+    final id = access.managedCentreId;
+    if (id == null) throw AppError.noTeacher();
+    return id;
+  }
+
   Future<void> load() async {
     state = state.copyWith(settings: const UiState.loading());
     try {
-      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final access = await _access();
+      final teacherId = access.managedCentreId;
+      if (teacherId == null) {
+        // مساعد بلا سنتر مملوك: لا نموذج إعدادات (مرآة فهرس
+        // الويب) — الـView تعرض المداخل وبطاقة البريد فقط.
+        state = state.copyWith(access: access);
+        return;
+      }
       final settings = await ref.read(settingsRepositoryProvider).get(teacherId);
       state = state.copyWith(settings: UiState.data(settings));
     } on AppError catch (e) {
@@ -93,7 +173,7 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
       saved: false,
     );
     try {
-      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final teacherId = await _managedId();
       final input = raw.normalized();
       final errorKey = validateTeacherSettingsInput(input, teacherId);
       if (errorKey != null) {
@@ -127,7 +207,7 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
         state = state.copyWith(logoBusy: false);
         return;
       }
-      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final teacherId = await _managedId();
       final repo = ref.read(settingsRepositoryProvider);
       await repo.uploadBrandLogo(
         teacherId,
@@ -161,7 +241,7 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
     if (state.logoBusy) return;
     state = state.copyWith(logoBusy: true, clearNotice: true);
     try {
-      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final teacherId = await _managedId();
       final repo = ref.read(settingsRepositoryProvider);
       await repo.removeBrandLogo(teacherId);
       final settings = await repo.get(teacherId);
@@ -193,7 +273,7 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
   Future<void> setMascotVisible(bool visible) async {
     state = state.copyWith(clearNotice: true);
     try {
-      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final teacherId = await _managedId();
       final repo = ref.read(settingsRepositoryProvider);
       await repo.updateMascotVisibility(teacherId, visible: visible);
       final settings = await repo.get(teacherId);
@@ -219,7 +299,7 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
       saved: false,
     );
     try {
-      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final teacherId = await _managedId();
       final input = raw.normalized();
       final errorKey = validateTeacherSettingsInput(input, teacherId);
       if (errorKey != null) {
@@ -241,6 +321,47 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
         saving: false,
         saveError: AppError.unknown().arbKey,
       );
+    }
+  }
+
+  /// اختيار المظهر: يطبّق فورًا في الواجهة (themeModeProvider)
+  /// ويُحفظ في الحساب معه بكتابة جزئية — مرآة `handleThemePick`
+  /// في الويب، لا ينتظر حفظ النموذج. بلا سنتر مُدار لا كتابة
+  /// (المظهر المحلي وحده — مرآة `if (!managedCentre) return`).
+  Future<void> setTheme(SettingsTheme theme) async {
+    state = state.copyWith(clearNotice: true);
+    try {
+      final access = await _access();
+      final teacherId = access.managedCentreId;
+      if (teacherId == null) return;
+      await ref.read(settingsRepositoryProvider).updateTheme(teacherId, theme);
+    } catch (_) {
+      state = state.copyWith(
+        noticeKey: 'settings_theme_save_failed',
+        noticeError: true,
+      );
+    }
+  }
+
+  /// اختيار خط الطباعة: حفظ فوري جزئي عند الاختيار — مرآة
+  /// `PrintFontCard` في الويب. الفشل إشعار مصمم وإعادة تحميل
+  /// لتصحيح الاختيار المعروض.
+  Future<void> setPrintFont(String? printFont) async {
+    state = state.copyWith(clearNotice: true);
+    try {
+      final teacherId = await _managedId();
+      await ref
+          .read(settingsRepositoryProvider)
+          .updatePrintFont(teacherId, printFont);
+      final settings =
+          await ref.read(settingsRepositoryProvider).get(teacherId);
+      state = state.copyWith(settings: UiState.data(settings));
+    } catch (_) {
+      state = state.copyWith(
+        noticeKey: 'common_save_error',
+        noticeError: true,
+      );
+      load();
     }
   }
 }
