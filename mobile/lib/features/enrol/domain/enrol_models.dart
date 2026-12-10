@@ -2,8 +2,11 @@
 // (F3-T9). منقولة حرفيًا من `src/features/enrol/api.ts`
 // (LINK_COLS / generateEnrolmentLink / buildEnrolLink /
 // buildCentreLink / enrolShareWaUrl) + `src/types/database.ts`
-// (EnrolmentLinkRow). التوكن الخام لا يُخزَّن أبدًا — القاعدة
-// تحتفظ ببصمته (SHA-256) فقط.
+// (EnrolmentLinkRow). التحقق العام بالبصمة (SHA-256) فقط، ومن
+// 0111 (بند المالك 27) الرمز الخام محفوظ كمان في token_plain
+// لاسترجاع المالك وحده في أي وقت (الجدول بسياسات مالك فقط) —
+// فالرابط ظاهر دائمًا، وصفوف ما قبل 0111 بلا رمز محفوظ تعرض
+// حالة مصممة تدعو لتجديد واحد (D3).
 
 import 'package:mister/features/portal/domain/portal_helpers.dart';
 
@@ -12,6 +15,7 @@ import 'package:mister/features/portal/domain/portal_helpers.dart';
 class EnrolmentLink {
   const EnrolmentLink({
     required this.teacherId,
+    this.tokenPlain,
     required this.enabled,
     required this.lastUsedAt,
     required this.createdAt,
@@ -21,6 +25,7 @@ class EnrolmentLink {
   factory EnrolmentLink.fromJson(Map<String, dynamic> json) =>
       EnrolmentLink(
         teacherId: json['teacher_id'] as String,
+        tokenPlain: json['token_plain'] as String?,
         enabled: json['enabled'] as bool,
         lastUsedAt: json['last_used_at'] == null
             ? null
@@ -30,14 +35,18 @@ class EnrolmentLink {
       );
 
   final String teacherId;
+
+  /// الرمز الخام المحفوظ للمالك (0111) — null في صفوف ما قبل
+  /// 0111: رابطها شغال لكن نصّه غير قابل للاسترجاع (D3).
+  final String? tokenPlain;
   final bool enabled;
   final DateTime? lastUsedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
 }
 
-/// نتيجة توليد رابط جديد — الرابط الكامل يُعرض مرة واحدة فقط
-/// عند التوليد/التجديد (التوكن الخام لا يُحفَظ ولا يُسترجَع).
+/// نتيجة توليد رابط جديد — الرابط الكامل بالرمز الخام؛ ويبقى
+/// ظاهرًا بعدها دائمًا لأن الرمز يُحفَظ في token_plain (0111).
 class GeneratedEnrolmentLink {
   const GeneratedEnrolmentLink({
     required this.link,

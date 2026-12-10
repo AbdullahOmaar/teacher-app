@@ -16,8 +16,9 @@ import 'package:mister/l10n/app_localizations.dart';
 /// مرآة `EnrolLinkCard.tsx`: تحميل / بلا رابط (زر إنشاء) /
 /// رابط (تسمية مفعّل/موقوف + آخر زيارة + مبدّل + صندوق الرابط
 /// الخام LTR + نسخ + مشاركة + صندوق رابط المركز + نسخ +
-/// تجديد بتأكيد خطوتين). الرابط الكامل يظهر مرة واحدة فقط بعد
-/// التوليد/التجديد — وإعادة فتح الشاشة لا تعيده أبدًا.
+/// تجديد بتأكيد خطوتين). الرابط الكامل ظاهر دائمًا من
+/// token_plain المحفوظ (0111/D3)؛ وصف ما قبل 0111 يعرض
+/// الملاحظة الداعية لتجديد واحد بدل الرابط.
 /// **مشاركة واتساب مخفية في v1 بأمر مالك** — الدالة باقية في
 /// الـViewModel للتفعيل لاحقًا، بلا زر في هذه الشاشة.
 /// الصفحتان العامتان (الحجز + المركز) تبقيان ويب.
@@ -198,11 +199,6 @@ class _LinkCard extends ConsumerWidget {
                 style: theme.textTheme.bodyMedium,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.enrol_card_raw_link_note,
-              style: theme.textTheme.bodySmall,
-            ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -223,6 +219,24 @@ class _LinkCard extends ConsumerWidget {
                   onPressed: () => vm.share(state.rawLink!),
                 ),
               ],
+            ),
+          ],
+          // رابط ما قبل 0111: شغال لكن نصّه غير قابل للعرض —
+          // الملاحظة هنا فقط، لا مع الرابط الظاهر (D3).
+          if (state.hasUnshowableLink) ...[
+            const SizedBox(height: 16),
+            Text(
+              l10n.enrol_card_raw_link_note,
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+          // الرمز محفوظ لكن أصل الويب غير مضبوط في هذا البناء:
+          // حالة مصممة صادقة بدل ادعاء أن الرابط ظاهر.
+          if (state.originMissing) ...[
+            const SizedBox(height: 16),
+            Text(
+              l10n.enrol_no_origin,
+              style: theme.textTheme.bodySmall,
             ),
           ],
           if (state.centreLink != null) ...[

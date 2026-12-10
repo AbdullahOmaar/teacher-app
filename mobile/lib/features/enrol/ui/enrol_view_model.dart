@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/providers.dart';
+import 'package:mister/core/data/supabase_service.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
 import 'package:mister/features/enrol/data/enrol_repository.dart';
@@ -24,11 +25,13 @@ class EnrolState {
     this.errorKey,
   });
 
-  /// رابط الحجز الحالي (null = لا يوجد رابط بعد) — القراءة لا
-  /// تعيد الرابط الكامل أبدًا (القاعدة تخزن البصمة فقط).
+  /// رابط الحجز الحالي (null = لا يوجد رابط بعد).
   final UiState<EnrolmentLink?> status;
 
-  /// الرابط الكامل — يُعرض مرة واحدة فقط بعد التوليد/التجديد.
+  /// الرابط الكامل المعروض دائمًا (بند المالك 27/D3): رابط
+  /// الجلسة لو لسه متولّد، وإلا المسترجع من token_plain
+  /// المحفوظ للمالك (0111). null إن كان الرابط من ما قبل 0111
+  /// بلا رمز محفوظ، أو أصل الويب غير مضبوط في هذا البناء.
   final String? rawLink;
 
   /// رابط صفحة المركز المشتق من الرابط الكامل (null بلا رابط
@@ -67,6 +70,21 @@ class EnrolState {
         UiData(value: final l) => l,
         _ => null,
       };
+
+  /// رابط موجود لكن نصّه غير قابل للعرض (ما قبل 0111 — بصمته
+  /// فقط محفوظة): الحالة المصممة تدعو لتجديد واحد (D3).
+  bool get hasUnshowableLink =>
+      link != null &&
+      rawLink == null &&
+      (link!.tokenPlain == null || link!.tokenPlain!.isEmpty);
+
+  /// الرمز محفوظ لكن أصل الويب غير مضبوط في هذا البناء فلا
+  /// رابط يُبنى — حالة مصممة صادقة، لا ادعاء أن الرابط ظاهر.
+  bool get originMissing =>
+      link != null &&
+      rawLink == null &&
+      link!.tokenPlain != null &&
+      link!.tokenPlain!.isNotEmpty;
 
   EnrolState copyWith({
     UiState<EnrolmentLink?>? status,
@@ -108,9 +126,10 @@ class EnrolState {
 /// مرآة `EnrolLinkCard.tsx`: تحميل / بلا رابط (زر إنشاء) /
 /// رابط (تسمية مفعّل/موقوف + آخر زيارة + مبدّل + صندوق الرابط
 /// الخام LTR + نسخ + مشاركة + صندوق رابط المركز + نسخ +
-/// تجديد بتأكيد خطوتين). الرابط الكامل يظهر مرة واحدة فقط بعد
-/// التوليد/التجديد — وإعادة فتح الشاشة لا تعيده أبدًا (معه
-/// ملاحظة `enrol_card_raw_link_note`).
+/// تجديد بتأكيد خطوتين). الرابط الكامل ظاهر دائمًا من
+/// token_plain المحفوظ (0111 — بند المالك 27/D3)؛ وصف ما قبل
+/// 0111 بلا رمز محفوظ يعرض ملاحظة `enrol_card_raw_link_note`
+/// الداعية لتجديد واحد، وبعدها يظهر الرابط على طول.
 class EnrolViewModel extends Notifier<EnrolState> {
   @override
   EnrolState build() {
@@ -124,6 +143,21 @@ class EnrolViewModel extends Notifier<EnrolState> {
   EnrolShareService get _share => ref.read(enrolShareServiceProvider);
 
   Future<String> _teacherId() => ref.read(currentTeacherIdProvider.future);
+
+  /// اشتقاق الرابط المعروض + رابط المركز من token_plain
+  /// المحفوظ (مرآة `shownLink`/`centreLink` في EnrolLinkCard):
+  /// بلا رمز محفوظ أو بلا أصل ويب مضبوط ⇒ null (حالة مصممة).
+  ({String? rawLink, String? centreLink}) _deriveLinks(
+    EnrolmentLink? link,
+  ) {
+    final token = link?.tokenPlain;
+    final origin = AppConfig.webOrigin;
+    if (token == null || token.isEmpty || origin.isEmpty) {
+      return (rawLink: null, centreLink: null);
+    }
+    final shown = buildEnrolLink(origin, token);
+    return (rawLink: shown, centreLink: buildCentreLink(shown));
+  }
 
   Future<void> load() async {
     state = state.copyWith(
@@ -151,7 +185,14 @@ class EnrolViewModel extends Notifier<EnrolState> {
         return;
       }
       final link = await _repo.myLink(teacherId);
-      state = state.copyWith(status: UiState.data(link));
+      final derived = _deriveLinks(link);
+      state = state.copyWith(
+        status: UiState.data(link),
+        rawLink: derived.rawLink,
+        clearRawLink: derived.rawLink == null,
+        centreLink: derived.centreLink,
+        clearCentreLink: derived.centreLink == null,
+      );
     } on AppError catch (e) {
       state = state.copyWith(status: UiState.error(e), loaded: true);
     } catch (_) {
@@ -162,8 +203,8 @@ class EnrolViewModel extends Notifier<EnrolState> {
     }
   }
 
-  /// إنشاء رابط جديد (أو تجديد بعد التأكيد) — الرابط الكامل
-  /// يُعرض مرة واحدة فقط.
+  /// إنشاء رابط جديد (أو تجديد بعد التأكيد) — الرابط الجديد
+  /// يظهر فورًا ويبقى ظاهرًا (token_plain — 0111/D3).
   Future<void> generate({required bool isRegen}) async {
     if (state.busy) return;
     state = state.copyWith(
@@ -177,6 +218,8 @@ class EnrolViewModel extends Notifier<EnrolState> {
       final link = await _repo.myLink(teacherId);
       state = state.copyWith(
         status: UiState.data(link),
+        // رابط الجلسة المتولّد توًا (مرآة rawLink في الويب) —
+        // ويطابق المسترجع من token_plain عند إعادة الفتح.
         rawLink: generated.link,
         centreLink: generated.centreLink,
         confirmRegen: false,
@@ -205,8 +248,11 @@ class EnrolViewModel extends Notifier<EnrolState> {
       final teacherId = await _teacherId();
       await _repo.setEnabled(teacherId, enabled);
       final link = await _repo.myLink(teacherId);
+      final derived = _deriveLinks(link);
       state = state.copyWith(
         status: UiState.data(link),
+        rawLink: derived.rawLink ?? state.rawLink,
+        centreLink: derived.centreLink ?? state.centreLink,
         messageKey: enabled
             ? 'enrol_card_enabled_toast'
             : 'enrol_card_disabled_toast',

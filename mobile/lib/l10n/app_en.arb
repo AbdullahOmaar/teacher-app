@@ -470,7 +470,7 @@
   "enrol_card_copied": "Copied",
   "enrol_card_copy_link": "Copy Link",
   "enrol_card_share_whatsapp": "Share on WhatsApp",
-  "enrol_card_raw_link_note": "The full link was shown only once when it was created (the database stores only its fingerprint to protect it). If you lost it, regenerate the link and the new one will be shown to you — the old one will stop working immediately.",
+  "enrol_card_raw_link_note": "Your current link still works as-is and keeps receiving bookings, but it cannot be shown again: only its fingerprint is stored, for verification, and its text itself was never saved because it was created before link saving for display became available. Regenerate it once: the new link appears here immediately and stays visible afterwards — copy and share it any time. Note: regenerating stops the old link immediately.",
   "enrol_card_regen_warning": "Regenerating will stop the currently published link immediately. Are you sure?",
   "enrol_card_regenerating": "Regenerating…",
   "enrol_card_regen_confirm": "Yes, regenerate the link",
