@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/plan/domain/models/entitlements.dart';
 import 'package:mister/features/plan/domain/models/plan_limits.dart';
 import 'package:mister/features/plan/domain/models/subscription.dart';
 import 'package:mister/features/plan/domain/models/usage.dart';
@@ -16,6 +17,7 @@ class PlanData {
     this.usage,
     required this.anyAtLimit,
     required this.hasOverride,
+    this.entitlements,
   });
 
   /// المالك فقط يرى البطاقة (مرآة `ownerOnly` في `CardPages` —
@@ -37,6 +39,11 @@ class PlanData {
 
   /// تجاوز نشط من إدارة المنصة (سطر «تفعيل خاص»).
   final bool hasOverride;
+
+  /// الاستحقاقات الفعّالة — حالات الفيتشرز (0100) لقسم «مزايا
+  /// باقتك» وبطاقة الصفحة الشخصية؛ null ⇒ القسمان مخفيان بأدب
+  /// (مرآة الويب: غياب الحمولة يخفي البطاقة لا يرمي خطأ).
+  final EffectiveEntitlements? entitlements;
 }
 
 /// فيوموديل شاشة الباقة — `UiState<PlanData>` واحدة (عقود §6).
@@ -71,19 +78,23 @@ class PlanViewModel extends Notifier<UiState<PlanData>> {
       final planRepository = ref.read(planRepositoryProvider);
       final subscription =
           await _orNull(() => planRepository.mySubscription(teacherId));
+      // الاستحقاقات تُجلب حتى بلا اشتراك: بطاقة الصفحة الشخصية
+      // في صفحة الباقة مستقلة عن بطاقة الاشتراك (مرآة PlanPage:
+      // SubscriptionCard + ProfileSettingsCard).
+      final entitlements =
+          await _orNull(() => planRepository.myEntitlements(teacherId));
       if (subscription == null) {
-        state = const UiState.data(
+        state = UiState.data(
           PlanData(
             isOwner: true,
-            limits: PlanLimits(),
+            limits: entitlements?.limits ?? const PlanLimits(),
             anyAtLimit: false,
-            hasOverride: false,
+            hasOverride: entitlements?.overridesApplied.isNotEmpty ?? false,
+            entitlements: entitlements,
           ),
         );
         return;
       }
-      final entitlements =
-          await _orNull(() => planRepository.myEntitlements(teacherId));
       final usage =
           await _orNull(() => planRepository.usageSummary(teacherId));
       final limits = entitlements?.limits ?? subscription.limits;
@@ -103,6 +114,7 @@ class PlanViewModel extends Notifier<UiState<PlanData>> {
           usage: usage,
           anyAtLimit: anyAtLimit,
           hasOverride: entitlements?.overridesApplied.isNotEmpty ?? false,
+          entitlements: entitlements,
         ),
       );
     } on AppError catch (e) {

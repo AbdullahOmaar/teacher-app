@@ -18,6 +18,10 @@ import 'package:mister/l10n/app_localizations.dart';
 /// نفسه يعيد التقييم عند حدث الجلسة فلا ملاحة مزدوجة.
 /// بلا عميل مهيأ (بناء دخاني) تعرض الشاشة ملاحظة «غير مربوط»
 /// المصممة ويُعطَّل الإرسال — لا خطأ خام (نمط الويب).
+/// إخفاء زر الدخول التجريبي ببيئة بناء — مرآة
+/// `VITE_HIDE_DEMO_LOGIN=1` في الويب (`--dart-define` فقط).
+const bool hideDemoLogin = bool.fromEnvironment('HIDE_DEMO_LOGIN');
+
 class LoginView extends ConsumerStatefulWidget {
   const LoginView({super.key});
 
@@ -51,6 +55,15 @@ class _LoginViewState extends ConsumerState<LoginView> {
           email: email,
           password: _password.text,
         );
+    if (!ok || !mounted) return;
+    final from = GoRouterState.of(context).uri.queryParameters['from'];
+    context.go(
+      from != null && from.startsWith('/') ? from : '/home',
+    );
+  }
+
+  Future<void> _demo() async {
+    final ok = await ref.read(loginViewModelProvider.notifier).signInDemo();
     if (!ok || !mounted) return;
     final from = GoRouterState.of(context).uri.queryParameters['from'];
     context.go(
@@ -116,7 +129,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     controller: _email,
                     error: _emailError,
                     keyboardType: TextInputType.emailAddress,
-                    enabled: configured && !state.submitting,
+                    enabled:
+                        configured && !state.submitting && !state.demoSubmitting,
                   ),
                   const SizedBox(height: 16),
                   AppTextField(
@@ -125,7 +139,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     hint: l10n.auth_password_placeholder,
                     error: _passwordError,
                     obscureText: true,
-                    enabled: configured && !state.submitting,
+                    enabled:
+                        configured && !state.submitting && !state.demoSubmitting,
                   ),
                   if (state.error != null) ...[
                     const SizedBox(height: 16),
@@ -140,8 +155,11 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         : l10n.auth_sign_in_submit,
                     full: true,
                     loading: state.submitting,
-                    onPressed:
-                        configured && !state.submitting ? _submit : null,
+                    onPressed: configured &&
+                            !state.submitting &&
+                            !state.demoSubmitting
+                        ? _submit
+                        : null,
                   ),
                   const SizedBox(height: 8),
                   AppButton(
@@ -153,6 +171,46 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         ? _forgotPassword
                         : null,
                   ),
+                  if (!hideDemoLogin) ...[
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(child: Divider(color: colors.border)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            l10n.auth_try_divider,
+                            style: TextStyle(
+                              color: colors.muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: Divider(color: colors.border)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    AppButton(
+                      label: state.demoSubmitting
+                          ? l10n.auth_demo_loading
+                          : l10n.auth_demo_cta,
+                      variant: AppButtonVariant.soft,
+                      full: true,
+                      icon: Icons.science_outlined,
+                      loading: state.demoSubmitting,
+                      onPressed: configured &&
+                              !state.submitting &&
+                              !state.demoSubmitting
+                          ? _demo
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.auth_demo_warning,
+                      style: TextStyle(color: colors.muted, fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                   if (!configured) ...[
                     const SizedBox(height: 16),
                     Text(

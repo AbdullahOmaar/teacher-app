@@ -27,6 +27,17 @@ class AuthRepositoryImpl implements AuthRepository {
     await claimPendingInvites();
   }
 
+  /// كلمة سر الحساب التجريبي المشترك — معلنة عمدًا في الويب
+  /// (`DEMO_PASSWORD` في `features/auth/api.ts`) وزر الدخول
+  /// التجريبي ثابت في صفحة الدخول؛ ليست سرًا.
+  static const String _demoPassword = 'Demo123456';
+
+  @override
+  Future<void> signInDemo() => signInWithEmail(
+        email: demoEmail,
+        password: _demoPassword,
+      );
+
   @override
   Future<void> signOut() => _gateway.signOut();
 

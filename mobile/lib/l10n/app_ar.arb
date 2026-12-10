@@ -14639,5 +14639,26 @@
   },
   "invoices_sheet_invoice_print": "طباعة الفاتورة",
   "invoices_print_failed": "ما قدرناش نجهّز الطباعة — حاول تاني.",
-  "home_finance_title": "المالية"
+  "home_finance_title": "المالية",
+  "settings_plan_usage_title": "استخدامك وحدودك",
+  "@settings_plan_usage_title": {"description": "مصدر الويب: settings.planUsageTitle"},
+  "settings_plan_upgrade_title": "الترقية لباقة أعلى",
+  "@settings_plan_upgrade_title": {"description": "مصدر الويب: settings.planUpgradeTitle"},
+  "settings_plan_upgrade_body": "باقة أعلى تفتح لك حدوداً أكبر ومزايا أكثر — والمزايا المقفولة في القائمة فوق مكتوب جنبها الباقة اللي بتفتحها. الترقية بيتم تفعيلها من إدارة المنصة: ابعتلنا من صفحة الدعم وهنفعّل الباقة الجديدة على حسابك.",
+  "@settings_plan_upgrade_body": {"description": "مصدر الويب: settings.planUpgradeBody"},
+  "settings_plan_upgrade_cta": "تواصل مع الدعم للترقية",
+  "@settings_plan_upgrade_cta": {"description": "مصدر الويب: settings.planUpgradeCta"},
+  "plan_features_card_title": "مزايا باقتك",
+  "@plan_features_card_title": {"description": "مصدر الويب: planFeatures.cardFeaturesTitle"},
+  "plan_features_card_intro": "الشغالة عندك دلوقتي، والمقفولة بشارة الباقة اللي بتفتحها.",
+  "@plan_features_card_intro": {"description": "مصدر الويب: planFeatures.cardFeaturesIntro"},
+  "plan_features_badge_higher": "باقة أعلى",
+  "@plan_features_badge_higher": {"description": "مصدر الويب: planFeatures.badgeHigherPlan"},
+  "plan_features_label_at_risk": "معرّضون للفقد",
+  "@plan_features_label_at_risk": {"description": "مصدر الويب: shell.title.atrisk"},
+  "settings_plan_trial_days_left": "{days, plural, zero{باقي {days} يوم} one{باقي يوم واحد} two{باقي يومين} few{باقي {days} أيام} many{باقي {days} يوم} other{باقي {days} يوم}}",
+  "@settings_plan_trial_days_left": {
+    "description": "مصدر الويب: settings.planTrialDaysLeft",
+    "placeholders": {"days": {"type": "int"}}
+  }
 }

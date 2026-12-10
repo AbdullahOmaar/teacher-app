@@ -37,6 +37,8 @@ class FakePlanRepository implements PlanRepository {
     this.subscription,
     this.usage,
     this.overridesApplied = const [],
+    this.states,
+    this.unlockPlans = const {},
   });
 
   final bool personalPage;
@@ -52,6 +54,13 @@ class FakePlanRepository implements PlanRepository {
 
   /// تجاوزات نشطة ثابتة — غير فارغة ⇒ سطر «تفعيل خاص».
   final List<String> overridesApplied;
+
+  /// حالات فيتشرز ثابتة (0100) — null = الحمولة بلا حقل states
+  /// (قبل المهاجرة) فلا قسم مزايا؛ غير null ⇒ statesAvailable.
+  final Map<String, String>? states;
+
+  /// باقة فتح كل فيتشر مقفول (0100).
+  final Map<String, String> unlockPlans;
 
   @override
   Future<Subscription?> mySubscription(String teacherId) async =>
@@ -74,9 +83,9 @@ class FakePlanRepository implements PlanRepository {
       verification: const {},
       confirmation: const {},
       overridesApplied: overridesApplied,
-      states: const {},
-      unlockPlans: const {},
-      statesAvailable: false,
+      states: states ?? const {},
+      unlockPlans: unlockPlans,
+      statesAvailable: states != null,
     );
   }
 

@@ -33,6 +33,17 @@ class FakeAuthRepository implements AuthRepository {
     _authChanges.add(true);
   }
 
+  bool demoSignedIn = false;
+
+  @override
+  Future<void> signInDemo() async {
+    final error = signInError;
+    if (error != null) throw error;
+    demoSignedIn = true;
+    signedIn = true;
+    _authChanges.add(true);
+  }
+
   @override
   Future<void> signOut() async {
     signedIn = false;
