@@ -9,6 +9,7 @@ import 'package:mister/core/widgets/app_logo.dart';
 import 'package:mister/core/widgets/app_text_field.dart';
 import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/field_error.dart';
+import 'package:mister/features/auth/domain/recovery_link.dart';
 import 'package:mister/features/auth/ui/login_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -58,6 +59,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
     );
   }
 
+  /// «نسيت كلمة المرور» — مرآة handleForgot في الويب: فحص البريد
+  /// بالعربية، إرسال الكود (الرد محايد)، ثم الانتقال لشاشة
+  /// الاستعادة بالبريد محمولًا في الحالتين لإدخال الكود هناك.
   Future<void> _forgotPassword() async {
     final l10n = AppLocalizations.of(context);
     final email = _email.text.trim();
@@ -65,6 +69,11 @@ class _LoginViewState extends ConsumerState<LoginView> {
       setState(() => _emailError = l10n.auth_email_required_for_resend);
       return;
     }
+    if (validateEmailFieldKey(email) != null) {
+      setState(() => _emailError = l10n.auth_auth_api_invalid_email);
+      return;
+    }
+    setState(() => _emailError = null);
     final error = await ref
         .read(loginViewModelProvider.notifier)
         .sendPasswordReset(email);
@@ -72,7 +81,12 @@ class _LoginViewState extends ConsumerState<LoginView> {
     if (error != null) {
       showAppToast(context, localizeAppError(l10n, error));
     } else {
-      showAppSuccessToast(context, l10n.auth_password_reset_sent);
+      context.go(
+        Uri(
+          path: '/reset-password',
+          queryParameters: {'email': email},
+        ).toString(),
+      );
     }
   }
 

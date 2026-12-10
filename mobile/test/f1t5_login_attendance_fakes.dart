@@ -14,8 +14,14 @@ import 'package:mister/features/schedule/domain/models/session.dart';
 class FakeAuthRepository implements AuthRepository {
   AppError? signInError;
   AppError? resetError;
+  AppError? recoveryCodeError;
+  AppError? adoptLinkError;
+  AppError? updatePasswordError;
   String? lastEmail;
   String? lastResetEmail;
+  String? lastRecoveryCode;
+  String? lastAdoptedLink;
+  String? lastNewPassword;
   bool signedIn = false;
 
   final StreamController<bool> _authChanges =
@@ -45,6 +51,37 @@ class FakeAuthRepository implements AuthRepository {
     if (error != null) throw error;
     lastResetEmail = email;
   }
+
+  @override
+  Future<void> confirmRecoveryWithCode({
+    required String email,
+    required String code,
+  }) async {
+    final error = recoveryCodeError;
+    if (error != null) throw error;
+    lastRecoveryCode = code;
+    signedIn = true;
+    _authChanges.add(true);
+  }
+
+  @override
+  Future<void> adoptRecoveryLink(String rawLink) async {
+    final error = adoptLinkError;
+    if (error != null) throw error;
+    lastAdoptedLink = rawLink;
+    signedIn = true;
+    _authChanges.add(true);
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    final error = updatePasswordError;
+    if (error != null) throw error;
+    lastNewPassword = newPassword;
+  }
+
+  @override
+  bool get isSignedIn => signedIn;
 
   @override
   Stream<bool> get authStateChanges => _authChanges.stream;

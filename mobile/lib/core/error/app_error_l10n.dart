@@ -166,6 +166,20 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'enrol_card_create_error' => l10n.enrol_card_create_error,
     'enrol_card_toggle_error' => l10n.enrol_card_toggle_error,
     'enrol_no_origin' => l10n.enrol_no_origin,
+    // مزامنة /reset-password (2026-12-10) — مفاتيح مسار الاستعادة
+    // تُعرض برسائلها المصممة لا بالاحتياطي العام (درس F2-T4).
+    'auth_reset_link_invalid' => l10n.auth_reset_link_invalid,
+    'auth_password_too_short' => l10n.auth_password_too_short,
+    'auth_password_mismatch' => l10n.auth_password_mismatch,
+    'auth_auth_api_same_password' => l10n.auth_auth_api_same_password,
+    'auth_auth_api_weak_password' => l10n.auth_auth_api_weak_password,
+    'auth_auth_api_invalid_email' => l10n.auth_auth_api_invalid_email,
+    'auth_err_otp_invalid' => l10n.auth_err_otp_invalid,
+    'auth_err_otp_expired' => l10n.auth_err_otp_expired,
+    'auth_password_reset_failed' => l10n.auth_password_reset_failed,
+    'auth_reset_failed' => l10n.auth_reset_failed,
+    'auth_resend_failed' => l10n.auth_resend_failed,
+    'auth_err_email_required' => l10n.auth_err_email_required,
     _ => l10n.common_unexpected_error,
   };
 }
