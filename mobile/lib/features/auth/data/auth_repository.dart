@@ -6,6 +6,11 @@
 abstract class AuthRepository {
   Future<void> signInWithEmail(
       {required String email, required String password,});
+
+  /// دخول الحساب التجريبي المشترك بضغطة واحدة — مرآة
+  /// `signInDemo` في الويب: بياناته معلنة عمدًا وبياناته معزولة
+  /// بـRLS؛ لا تُدخل فيه بيانات حقيقية أبدًا.
+  Future<void> signInDemo();
   Future<void> signOut();
   Future<void> requestPasswordResetEmail(String email);
   Stream<bool> get authStateChanges;

@@ -14639,5 +14639,26 @@
   },
   "invoices_sheet_invoice_print": "Print invoice",
   "invoices_print_failed": "We could not prepare printing — try again.",
-  "home_finance_title": "Finance"
+  "home_finance_title": "Finance",
+  "settings_plan_usage_title": "Your usage and limits",
+  "@settings_plan_usage_title": {"description": "web source: settings.planUsageTitle"},
+  "settings_plan_upgrade_title": "Upgrade to a higher plan",
+  "@settings_plan_upgrade_title": {"description": "web source: settings.planUpgradeTitle"},
+  "settings_plan_upgrade_body": "A higher plan unlocks bigger limits and more features — locked features in the list above show the plan that unlocks them. Upgrades are activated by platform management: message us from the support page and we will activate the new plan on your account.",
+  "@settings_plan_upgrade_body": {"description": "web source: settings.planUpgradeBody"},
+  "settings_plan_upgrade_cta": "Contact support to upgrade",
+  "@settings_plan_upgrade_cta": {"description": "web source: settings.planUpgradeCta"},
+  "plan_features_card_title": "Your plan’s features",
+  "@plan_features_card_title": {"description": "web source: planFeatures.cardFeaturesTitle"},
+  "plan_features_card_intro": "What is working for you now, and what is locked with the plan badge that opens it.",
+  "@plan_features_card_intro": {"description": "web source: planFeatures.cardFeaturesIntro"},
+  "plan_features_badge_higher": "Higher plan",
+  "@plan_features_badge_higher": {"description": "web source: planFeatures.badgeHigherPlan"},
+  "plan_features_label_at_risk": "At risk of leaving",
+  "@plan_features_label_at_risk": {"description": "web source: shell.title.atrisk"},
+  "settings_plan_trial_days_left": "{days, plural, zero{{days} days left} one{1 day left} two{2 days left} few{{days} days left} many{{days} days left} other{{days} days left}}",
+  "@settings_plan_trial_days_left": {
+    "description": "web source: settings.planTrialDaysLeft",
+    "placeholders": {"days": {"type": "int"}}
+  }
 }

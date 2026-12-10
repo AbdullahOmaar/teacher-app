@@ -9,6 +9,7 @@ class LoginState {
     this.submitting = false,
     this.error,
     this.resetSending = false,
+    this.demoSubmitting = false,
   });
 
   final bool submitting;
@@ -17,16 +18,21 @@ class LoginState {
   final AppError? error;
   final bool resetSending;
 
+  /// دخول تجريبي جارٍ — يعطّل أزرار الدخول كلها (مرآة الويب).
+  final bool demoSubmitting;
+
   LoginState copyWith({
     bool? submitting,
     AppError? error,
     bool clearError = false,
     bool? resetSending,
+    bool? demoSubmitting,
   }) {
     return LoginState(
       submitting: submitting ?? this.submitting,
       error: clearError ? null : (error ?? this.error),
       resetSending: resetSending ?? this.resetSending,
+      demoSubmitting: demoSubmitting ?? this.demoSubmitting,
     );
   }
 }
@@ -59,6 +65,26 @@ class LoginViewModel extends Notifier<LoginState> {
     } catch (_) {
       state = state.copyWith(
         submitting: false,
+        error: AppError.unknown(),
+      );
+      return false;
+    }
+  }
+
+  /// الدخول التجريبي بضغطة واحدة — true عند النجاح؛ الفشل
+  /// خطأ مصمم بمفتاحه (لا خام)، مرآة `handleDemo` في الويب.
+  Future<bool> signInDemo() async {
+    state = state.copyWith(demoSubmitting: true, clearError: true);
+    try {
+      await ref.read(authRepositoryProvider).signInDemo();
+      state = state.copyWith(demoSubmitting: false);
+      return true;
+    } on AppError catch (e) {
+      state = state.copyWith(demoSubmitting: false, error: e);
+      return false;
+    } catch (_) {
+      state = state.copyWith(
+        demoSubmitting: false,
         error: AppError.unknown(),
       );
       return false;

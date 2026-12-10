@@ -81,6 +81,13 @@ FakePlanRepository _trialPlanRepository() => FakePlanRepository(
         ),
       ),
       overridesApplied: const ['demo-override'],
+      // حالات فيتشرز (0100) للقطة قسم «مزايا باقتك»: مقفولة
+      // بشارة باقة الفتح + مخفية غائبة من القائمة.
+      states: const {
+        'ai_assistant': 'plan_locked',
+        'whatsapp_settings': 'hidden',
+      },
+      unlockPlans: const {'ai_assistant': 'pro'},
     );
 
 Teacher _membershipTeacher() => Teacher(
