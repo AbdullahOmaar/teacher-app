@@ -3,6 +3,7 @@ import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/schedule/domain/generation.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 
 /// بيانات أسبوع الجدول — حصص + إجازات + أسماء مجموعات.
@@ -46,9 +47,14 @@ class ScheduleData {
 }
 
 /// فيوموديل الجدول — أسبوع قابل للتنقل؛ التوليد RPC خادمي (0022)
-/// والعميل يعرض فقط. إلغاء الحصة أمر مباشر على الريبو.
+/// يُضمَن تلقائياً عند الفتح والتنقّل (D132-ب — مرآة SchedulePage
+/// في الويب) والعميل يعرض فقط. إلغاء الحصة أمر مباشر على الريبو.
 class ScheduleViewModel extends Notifier<UiState<ScheduleData>> {
   int _weekOffset = 0;
+
+  /// رقم التحميل الحالي — نتيجة توليد/إعادة قراءة متأخرة من تحميل
+  /// سابق (تنقّل أسرع من الشبكة) لا تكتب فوق حالة التحميل الأحدث.
+  int _loadSeq = 0;
 
   @override
   UiState<ScheduleData> build() {
@@ -62,29 +68,76 @@ class ScheduleViewModel extends Notifier<UiState<ScheduleData>> {
   }
 
   Future<void> load() async {
+    await _load();
+  }
+
+  /// تحميل الأسبوع الحالي مع ضمان التوليد (D132-ب — مرآة الويب):
+  /// قراءات الحصص والإجازات والمجموعات تنطلق بالتوازي، والتوليد
+  /// ينطلق فور وصول المجموعات بالتوازي مع قراءة الحصص — الكلفة
+  /// max(توليد، قراءة) بدل مجموعهما. التوليد لا يحبس الشاشة لو
+  /// الحصص موجودة فعلاً (idempotent ولا يضيف شيئاً في الفتح
+  /// العادي)؛ ولو لا حصص بعد — شهر/مجموعة جديدة — ننتظره فلا تظهر
+  /// قائمة ناقصة. بعد نجاح التوليد إعادة قراءة واحدة لالتقاط حصص
+  /// الشهور المولودة للتو. فشل التوليد (بعد إعادة محاولات الريبو)
+  /// يظهر حالة خطأ مصممة كالويب (`genQ.error` خطأ أساسي عنده)،
+  /// لا خطأ خاماً أبداً. يعيد الخطأ أو null لزر التحديث اليدوي.
+  Future<AppError?> _load() async {
+    final seq = ++_loadSeq;
     state = const UiState.loading();
     try {
       final teacherId = await ref.read(currentTeacherIdProvider.future);
-      final weekStart = _sundayOf(ref.read(nowProvider)())
-          .add(Duration(days: _weekOffset * 7));
+      final today = ref.read(nowProvider)();
+      final weekStart =
+          _sundayOf(today).add(Duration(days: _weekOffset * 7));
       final weekEnd = weekStart.add(const Duration(days: 6));
+      // شهور التوليد: النافذة الافتراضية (ماضٍ/حالي/قادم) + شهور
+      // مدى العرض — فالتنقّل لأي أسبوع يولّد حصصه عند الحاجة.
+      final neededMonths = <String>{
+        ...generationWindowMonths(today),
+        ...monthsCovering(weekStart, weekEnd),
+      }.toList()
+        ..sort();
       final scheduleRepo = ref.read(scheduleRepositoryProvider);
-      final sessions =
+      final sessionsF =
+          scheduleRepo.sessionsInRange(teacherId, weekStart, weekEnd);
+      final holidaysF = scheduleRepo.holidays(teacherId);
+      final groupsF = ref.read(groupsRepositoryProvider).list(teacherId);
+      // التوليد ينتظر المجموعات فقط؛ خطؤه يُلتقط هنا فلا يضيع
+      // كخطأ async غير معالَج لو فشلت قراءة أخرى قبله.
+      final generationErrorF = groupsF
+          .then(
+            (groups) => scheduleRepo.ensureSessionsGenerated(
+                teacherId, groups, neededMonths,),
+          )
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      final (sessions, holidays, groups) =
+          await (sessionsF, holidaysF, groupsF).wait;
+      ScheduleData dataWith(List<Session> s) => ScheduleData(
+            weekStart: weekStart,
+            sessions: s,
+            holidays: holidays,
+            groupNames: {for (final g in groups) g.id: g.name},
+          );
+      if (sessions.isNotEmpty && seq == _loadSeq) {
+        // حصص موجودة: الشاشة تظهر الآن والتوليد يكمل خلفها.
+        state = UiState.data(dataWith(sessions));
+      }
+      final generationError = await generationErrorF;
+      if (generationError != null) throw generationError;
+      // إعادة قراءة بعد التوليد — حصص الشهور الجديدة تظهر.
+      final fresh =
           await scheduleRepo.sessionsInRange(teacherId, weekStart, weekEnd);
-      final holidays = await scheduleRepo.holidays(teacherId);
-      final groups = await ref.read(groupsRepositoryProvider).list(teacherId);
-      state = UiState.data(
-        ScheduleData(
-          weekStart: weekStart,
-          sessions: sessions,
-          holidays: holidays,
-          groupNames: {for (final g in groups) g.id: g.name},
-        ),
-      );
+      if (seq == _loadSeq) {
+        state = UiState.data(dataWith(fresh));
+      }
+      return null;
     } on AppError catch (e) {
-      state = UiState.error(e);
+      if (seq == _loadSeq) state = UiState.error(e);
+      return e;
     } catch (_) {
-      state = UiState.error(AppError.unknown());
+      final error = AppError.unknown();
+      if (seq == _loadSeq) state = UiState.error(error);
+      return error;
     }
   }
 
@@ -105,20 +158,12 @@ class ScheduleViewModel extends Notifier<UiState<ScheduleData>> {
 
   bool get isCurrentWeek => _weekOffset == 0;
 
-  /// تحديث الحصص من جداول المجموعات (RPC التوليد الخادمي) ثم إعادة تحميل.
+  /// تحديث الحصص من جداول المجموعات — مرآة `refreshAll` في الويب:
+  /// مسح ذاكرة جلسة التوليد ثم إعادة تحميل تضمن التوليد كاملاً
+  /// (RPC بـ`p_months` لشهور النافذة والمدى) وتعيد قراءة الحصص.
   Future<AppError?> refreshFromGroups() async {
-    try {
-      final teacherId = await ref.read(currentTeacherIdProvider.future);
-      await ref
-          .read(scheduleRepositoryProvider)
-          .generateTeacherSessions(teacherId);
-      await load();
-      return null;
-    } on AppError catch (e) {
-      return e;
-    } catch (_) {
-      return AppError.unknown();
-    }
+    ref.read(scheduleRepositoryProvider).resetGenerationCache();
+    return _load();
   }
 
   /// إلغاء حصة — يعيد AppError عند الفشل وnull عند النجاح.
