@@ -1632,6 +1632,9 @@
   "settings_importing": "جارٍ الاستيراد…",
   "settings_preparing": "بنجهّز الإعدادات…",
   "settings_section_account": "حسابي",
+  "settings_section_about": "حول التطبيق",
+  "settings_advanced_title": "إعدادات متقدمة",
+  "settings_danger_zone_title": "منطقة الخطر",
   "settings_section_profile": "ملف المدرس",
   "settings_section_app": "إعدادات التطبيق",
   "settings_section_brand": "هوية السنتر",
@@ -13642,6 +13645,22 @@
   "@platform_admin_audit_action_registration_open_changed": {
     "description": "مصدر الويب: platformAdmin.auditActionRegistrationOpenChanged"
   },
+  "platform_admin_audit_action_admin_granted": "منح صفة أدمن",
+  "@platform_admin_audit_action_admin_granted": {
+    "description": "مصدر الويب: platformAdmin.auditActionAdminGranted"
+  },
+  "platform_admin_audit_action_admin_revoked": "سحب صفة أدمن",
+  "@platform_admin_audit_action_admin_revoked": {
+    "description": "مصدر الويب: platformAdmin.auditActionAdminRevoked"
+  },
+  "platform_admin_audit_action_whatsapp_number_changed": "تغيّر رقم واتساب المنصة",
+  "@platform_admin_audit_action_whatsapp_number_changed": {
+    "description": "مصدر الويب: platformAdmin.auditActionWhatsappNumberChanged"
+  },
+  "platform_admin_audit_action_whatsapp_centre_settings_changed": "ضبط واتساب سنتر",
+  "@platform_admin_audit_action_whatsapp_centre_settings_changed": {
+    "description": "مصدر الويب: platformAdmin.auditActionWhatsappCentreSettingsChanged"
+  },
   "platform_admin_allowlist_email_label": "الإيميل",
   "@platform_admin_allowlist_email_label": {
     "description": "مصدر الويب: platformAdmin.allowlistEmailLabel"
@@ -14116,13 +14135,156 @@
   "@platform_admin_whatsapp_title": {
     "description": "مصدر الويب: platformAdmin.whatsappTitle"
   },
-  "platform_admin_whatsapp_coming_soon": "قريباً — لا يوجد رقم واتساب للمنصة بعد",
-  "@platform_admin_whatsapp_coming_soon": {
-    "description": "مصدر الويب: platformAdmin.whatsappComingSoon"
+  "platform_admin_whatsapp_number_title": "رقم المنصة النشط",
+  "@platform_admin_whatsapp_number_title": {
+    "description": "مصدر الويب: platformAdmin.whatsappNumberTitle"
   },
-  "platform_admin_whatsapp_coming_soon_hint": "التسجيل الأول لأي رقم بيتم عند Meta، وبعدها الإدارة اليومية من هنا: الرقم النشط وتبديله، تفعيل القناة لكل سنتر، سقوف الصرف والحصص، واستهلاك الرسائل لكل سنتر. عدّادات الاستهلاك بتوصل مع خطوة الإنفاذ — مفيش أرقام هنا قبل ما يبقى لها مصدر حقيقي.",
-  "@platform_admin_whatsapp_coming_soon_hint": {
-    "description": "مصدر الويب: platformAdmin.whatsappComingSoonHint"
+  "platform_admin_whatsapp_no_number": "لا يوجد رقم واتساب مسجلاً للمنصة بعد",
+  "@platform_admin_whatsapp_no_number": {
+    "description": "مصدر الويب: platformAdmin.whatsappNoNumber"
+  },
+  "platform_admin_whatsapp_no_number_hint": "التسجيل الأول لأي رقم بيتم عند Meta (تحقق WABA) — بعد إتمام التسجيل هناك، سجّل الرقم ومعرّفاته هنا وتبدأ الإدارة اليومية من اللوحة.",
+  "@platform_admin_whatsapp_no_number_hint": {
+    "description": "مصدر الويب: platformAdmin.whatsappNoNumberHint"
+  },
+  "platform_admin_whatsapp_registered_badge": "مسجّل",
+  "@platform_admin_whatsapp_registered_badge": {
+    "description": "مصدر الويب: platformAdmin.whatsappRegisteredBadge"
+  },
+  "platform_admin_whatsapp_not_registered_badge": "غير مسجّل",
+  "@platform_admin_whatsapp_not_registered_badge": {
+    "description": "مصدر الويب: platformAdmin.whatsappNotRegisteredBadge"
+  },
+  "platform_admin_whatsapp_display_number_label": "رقم العرض",
+  "@platform_admin_whatsapp_display_number_label": {
+    "description": "مصدر الويب: platformAdmin.whatsappDisplayNumberLabel"
+  },
+  "platform_admin_whatsapp_phone_number_id_label": "معرّف رقم الهاتف عند Meta",
+  "@platform_admin_whatsapp_phone_number_id_label": {
+    "description": "مصدر الويب: platformAdmin.whatsappPhoneNumberIdLabel"
+  },
+  "platform_admin_whatsapp_waba_id_label": "معرّف WABA (اختياري)",
+  "@platform_admin_whatsapp_waba_id_label": {
+    "description": "مصدر الويب: platformAdmin.whatsappWabaIdLabel"
+  },
+  "platform_admin_whatsapp_channel_enabled_label": "قناة المنصة مفعّلة",
+  "@platform_admin_whatsapp_channel_enabled_label": {
+    "description": "مصدر الويب: platformAdmin.whatsappChannelEnabledLabel"
+  },
+  "platform_admin_whatsapp_channel_on": "مفعّلة",
+  "@platform_admin_whatsapp_channel_on": {
+    "description": "مصدر الويب: platformAdmin.whatsappChannelOn"
+  },
+  "platform_admin_whatsapp_channel_off": "موقوفة",
+  "@platform_admin_whatsapp_channel_off": {
+    "description": "مصدر الويب: platformAdmin.whatsappChannelOff"
+  },
+  "platform_admin_whatsapp_save_number": "حفظ الرقم والإعدادات",
+  "@platform_admin_whatsapp_save_number": {
+    "description": "مصدر الويب: platformAdmin.whatsappSaveNumber"
+  },
+  "platform_admin_whatsapp_clear_hint": "لمسح الرقم المسجّل: فرّغ رقم العرض ومعرّف Meta ثم احفظ.",
+  "@platform_admin_whatsapp_clear_hint": {
+    "description": "مصدر الويب: platformAdmin.whatsappClearHint"
+  },
+  "platform_admin_whatsapp_pair_error": "رقم العرض ومعرّف Meta بييجوا مع بعض — سجّلهما معاً أو فرّغهما معاً.",
+  "@platform_admin_whatsapp_pair_error": {
+    "description": "مصدر الويب: platformAdmin.whatsappPairError"
+  },
+  "platform_admin_whatsapp_sending_gate_note": "الإرسال الآلي الحي لسه مقفولاً بقرار تشغيل المنصة (ق4) — اللي هنا طبقة إدارة وتجهيز وعدّ بس.",
+  "@platform_admin_whatsapp_sending_gate_note": {
+    "description": "مصدر الويب: platformAdmin.whatsappSendingGateNote"
+  },
+  "platform_admin_whatsapp_centres_title": "السناتر — القناة والسقف والاستهلاك",
+  "@platform_admin_whatsapp_centres_title": {
+    "description": "مصدر الويب: platformAdmin.whatsappCentresTitle"
+  },
+  "platform_admin_whatsapp_centres_empty": "لا سناتر مسجلة بعد.",
+  "@platform_admin_whatsapp_centres_empty": {
+    "description": "مصدر الويب: platformAdmin.whatsappCentresEmpty"
+  },
+  "platform_admin_whatsapp_centre_channel_label": "قناة المنصة للسنتر",
+  "@platform_admin_whatsapp_centre_channel_label": {
+    "description": "مصدر الويب: platformAdmin.whatsappCentreChannelLabel"
+  },
+  "platform_admin_whatsapp_cap_label": "السقف الإداري الشهري (رسالة)",
+  "@platform_admin_whatsapp_cap_label": {
+    "description": "مصدر الويب: platformAdmin.whatsappCapLabel"
+  },
+  "platform_admin_whatsapp_cap_placeholder": "بلا سقف",
+  "@platform_admin_whatsapp_cap_placeholder": {
+    "description": "مصدر الويب: platformAdmin.whatsappCapPlaceholder"
+  },
+  "platform_admin_whatsapp_cap_invalid": "السقف لازم يكون عدد رسائل صحيحاً أكبر من صفر (أو فاضي = بلا سقف إداري).",
+  "@platform_admin_whatsapp_cap_invalid": {
+    "description": "مصدر الويب: platformAdmin.whatsappCapInvalid"
+  },
+  "platform_admin_whatsapp_cap_save": "حفظ",
+  "@platform_admin_whatsapp_cap_save": {
+    "description": "مصدر الويب: platformAdmin.whatsappCapSave"
+  },
+  "platform_admin_whatsapp_usage_label": "استهلاك الشهر الحالي",
+  "@platform_admin_whatsapp_usage_label": {
+    "description": "مصدر الويب: platformAdmin.whatsappUsageLabel"
+  },
+  "platform_admin_whatsapp_usage_of_cap": "{used} من {cap} رسالة",
+  "@platform_admin_whatsapp_usage_of_cap": {
+    "description": "مصدر الويب: platformAdmin.whatsappUsageOfCap",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_whatsapp_usage_no_cap": "{used} رسالة — بلا سقف ملزم",
+  "@platform_admin_whatsapp_usage_no_cap": {
+    "description": "مصدر الويب: platformAdmin.whatsappUsageNoCap",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_whatsapp_cap_warn": "قرب السقف",
+  "@platform_admin_whatsapp_cap_warn": {
+    "description": "مصدر الويب: platformAdmin.whatsappCapWarn"
+  },
+  "platform_admin_whatsapp_cap_full": "بلغ السقف",
+  "@platform_admin_whatsapp_cap_full": {
+    "description": "مصدر الويب: platformAdmin.whatsappCapFull"
+  },
+  "platform_admin_whatsapp_plan_limit_note": "حد الباقة: {limit}",
+  "@platform_admin_whatsapp_plan_limit_note": {
+    "description": "مصدر الويب: platformAdmin.whatsappPlanLimitNote",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_whatsapp_admin_cap_note": "السقف الإداري: {cap}",
+  "@platform_admin_whatsapp_admin_cap_note": {
+    "description": "مصدر الويب: platformAdmin.whatsappAdminCapNote",
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_whatsapp_own_number_yes": "له رقم Meta خاص مُعدّ",
+  "@platform_admin_whatsapp_own_number_yes": {
+    "description": "مصدر الويب: platformAdmin.whatsappOwnNumberYes"
+  },
+  "platform_admin_whatsapp_own_number_no": "بلا رقم خاص مُعدّ",
+  "@platform_admin_whatsapp_own_number_no": {
+    "description": "مصدر الويب: platformAdmin.whatsappOwnNumberNo"
+  },
+  "platform_admin_whatsapp_own_channel_on": "قناته الخاصة مفعّلة",
+  "@platform_admin_whatsapp_own_channel_on": {
+    "description": "مصدر الويب: platformAdmin.whatsappOwnChannelOn"
   },
   "platform_admin_devices_title": "الأجهزة",
   "@platform_admin_devices_title": {

@@ -118,13 +118,12 @@ void main() {
       expect(find.text('المنصة في أرقام'), findsOneWidget);
       // الـFake فيه جهاز غير موثوق ⇒ الشريط ظاهر (بلا زر تجاهل).
       expect(find.text('جهاز جديد سجّل دخول'), findsOneWidget);
-      // قسم واتساب «قريبًا» دائمًا في أسفل اللوحة.
+      // قسم واتساب الحي (0119) في أسفل اللوحة — الـFake فيه رقم
+      // مسجّل فتظهر شارة «مسجّل» ونموذج الإدارة (مطابقة الويب).
       await scrollMainUntil(tester, find.text('إعدادات واتساب المنصة'));
       await tester.pump();
-      expect(
-        find.textContaining('لا يوجد رقم واتساب للمنصة بعد'),
-        findsOneWidget,
-      );
+      expect(find.text('مسجّل'), findsOneWidget);
+      expect(find.text('حفظ الرقم والإعدادات'), findsOneWidget);
     });
 
     testWidgets('غير الأدمن: شاشة رفض مصممة بلا أي خطأ خام', (tester) async {

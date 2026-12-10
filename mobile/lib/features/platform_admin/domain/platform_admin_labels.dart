@@ -252,6 +252,15 @@ String auditActionLabel(AppLocalizations l10n, String action) {
       return l10n.platform_admin_audit_action_allowlist_removed;
     case 'registration_open_changed':
       return l10n.platform_admin_audit_action_registration_open_changed;
+    case 'admin_granted':
+      return l10n.platform_admin_audit_action_admin_granted;
+    case 'admin_revoked':
+      return l10n.platform_admin_audit_action_admin_revoked;
+    case 'whatsapp_number_changed':
+      return l10n.platform_admin_audit_action_whatsapp_number_changed;
+    case 'whatsapp_centre_settings_changed':
+      return l10n
+          .platform_admin_audit_action_whatsapp_centre_settings_changed;
     default:
       return action;
   }

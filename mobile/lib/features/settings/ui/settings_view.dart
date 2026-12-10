@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mister/app_build_info.dart';
 import 'package:mister/core/data/supabase_service.dart' show AppConfig;
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/appearance_providers.dart';
 import 'package:mister/core/widgets/app_badge.dart';
 import 'package:mister/core/widgets/app_button.dart';
-import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/app_chip.dart';
 import 'package:mister/core/widgets/app_logo.dart';
 import 'package:mister/core/widgets/app_toast.dart';
@@ -30,9 +28,10 @@ import 'package:mister/l10n/app_localizations.dart';
 ///
 /// الأقسام: المظهر/اللغة (محليان — فيز 1) + الهوية البيضاء + واتساب/
 /// نسبة السنتر/التذكير + الملخص اليومي + دخول البوابات + الباقة
-/// («قريبًا») + حذف الحساب (حوار تأكيد مزدوج) + مداخل خدمات
-/// المعلّم (F2-T3) ومعرض المكونات (F1-T3).
-/// سطر الإصدار من بيانات البناء (قاعدة مالك 2026-11-25).
+/// + مداخل خدمات المعلّم (F2-T3) ومعرض المكونات (F1-T3) +
+/// «إعدادات متقدمة» (منطقة الخطر — مدخل حذف الحساب بشروط الويب)
+/// + «حول التطبيق» (الاسم + سطر ختم الإصدار من بيانات البناء —
+/// قاعدة مالك 2026-11-25، محصور في السبلاش وهنا).
 /// قيم حقول النموذج حالة View (controllers)؛ والفيوموديل يملك
 /// التحميل والحفظ فقط.
 class SettingsView extends ConsumerStatefulWidget {
@@ -339,13 +338,6 @@ class _SettingsContent extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 24),
       children: [
         const Center(child: AppLogo(size: 56, showTitle: true)),
-        const SizedBox(height: 8),
-        Center(
-          child: Text(
-            AppBuildInfo.releaseLine,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
         const SizedBox(height: 24),
         PageToolBar(title: l10n.settings_theme_label),
         const SizedBox(height: 8),
@@ -453,26 +445,6 @@ class _SettingsContent extends ConsumerWidget {
         const SizedBox(height: 20),
         const Divider(),
         const SettingsPlanSection(),
-        const SizedBox(height: 20),
-        const Divider(),
-        PageToolBar(title: l10n.settings_section_account),
-        const SizedBox(height: 8),
-        AppCard(
-          child: Row(
-            children: [
-              const Icon(Icons.delete_forever_outlined),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(l10n.settings_delete_account_title),
-              ),
-              AppButton(
-                label: l10n.settings_delete,
-                variant: AppButtonVariant.danger,
-                onPressed: onDeleteAccount,
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 20),
         if (formState.saveError != null) ...[
           FormError(
@@ -655,6 +627,22 @@ class _SettingsContent extends ConsumerWidget {
         // بقرار مالك 2026-11-30 (الأسطح «المخفية خالص») — إخفاء
         // عرض فقط بنمط #182: الشاشة والمسار وطبقة المُرسِل/
         // القارئ كاملة، والصف وحده لا يُرسم هنا حتى قرار الإظهار.
+        // «إعدادات متقدمة» (طلب مالك 2026-12-04 — مرآة
+        // `AdvancedPage`): منطقة الخطر ومدخل الحذف في أسفل
+        // الصفحة، والقسم كله مخفي بلا شروط سلسلة الدخول
+        // (مالك + بريد غير تجريبي — مرآة `DeleteAccountEntry`).
+        if (formState.deleteEntryVisible) ...[
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 20),
+          SettingsAdvancedSection(onDeleteAccount: onDeleteAccount),
+        ],
+        // «حول التطبيق» آخر قسم (مرآة فهرس الويب: آخر صف في
+        // مجموعة البيانات والدعم) — الاسم + سطر ختم الإصدار.
+        const SizedBox(height: 20),
+        const Divider(),
+        const SizedBox(height: 20),
+        const SettingsAboutSection(),
       ],
     );
   }

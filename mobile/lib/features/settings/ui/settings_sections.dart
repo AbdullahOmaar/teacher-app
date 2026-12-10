@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mister/app_build_info.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/widgets/app_button.dart';
+import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/app_chip.dart';
 import 'package:mister/core/widgets/app_logo.dart';
 import 'package:mister/core/widgets/app_text_field.dart';
@@ -751,6 +753,107 @@ class SettingsPlanSection extends StatelessWidget {
       title: l10n.settings_section_plan,
       trailing: const Icon(Icons.arrow_forward_ios, size: 16),
       onTap: () => context.push('/settings/plan'),
+    );
+  }
+}
+
+/// «إعدادات متقدمة» (طلب مالك 2026-12-04 — مرآة `AdvancedPage`
+/// في الويب): قسم هادئ في أسفل الإعدادات جوّاه «منطقة الخطر»
+/// وبس اللي فيها مدخل حذف الحساب، فالفعل المدمّر ما يظهرش
+/// مكشوف في أي سطح رئيسي. القسم كله لا يُرسم إلا بشروط سلسلة
+/// الدخول في الويب (مساحة مالك + بريد غير تجريبي — يحسمها
+/// الفيوموديل)؛ وتدفق الحذف وتأكيداته كما هما حرفيًا (حوار
+/// التأكيد المزدوج القائم).
+class SettingsAdvancedSection extends StatelessWidget {
+  const SettingsAdvancedSection({required this.onDeleteAccount, super.key});
+
+  final VoidCallback onDeleteAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageToolBar(title: l10n.settings_advanced_title),
+        const SizedBox(height: 16),
+        const Divider(),
+        const SizedBox(height: 16),
+        Text(
+          l10n.settings_danger_zone_title,
+          style: theme.textTheme.titleMedium
+              ?.copyWith(color: colors.badText),
+        ),
+        const SizedBox(height: 12),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.delete_forever_outlined,
+                    size: 22,
+                    color: colors.badText,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.settings_delete_account_title,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.settings_delete_account_body,
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              AppButton(
+                label: l10n.settings_delete_account_title,
+                variant: AppButtonVariant.danger,
+                full: true,
+                onPressed: onDeleteAccount,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// «حول التطبيق» (قاعدة المالك 2026-11-25 — مرآة `AboutPage` في
+/// الويب): الاسم + سطر ختم الإصدار ووقت النشر الموحّد من بيانات
+/// البناء (`AppBuildInfo`) — لا قيمة مكتوبة يدويًا في موضع العرض.
+/// السطر محصور في السبلاش وهنا (قرار المالك 2026-12-02).
+class SettingsAboutSection extends StatelessWidget {
+  const SettingsAboutSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageToolBar(title: l10n.settings_section_about),
+        const SizedBox(height: 8),
+        Text(
+          l10n.shell_app_name,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          AppBuildInfo.releaseLine,
+          style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+        ),
+      ],
     );
   }
 }
