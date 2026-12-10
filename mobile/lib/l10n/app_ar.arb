@@ -13034,6 +13034,18 @@
   "@settings_plan_usage_reached": {
     "description": "مصدر الويب: settings.planUsageReached"
   },
+  "settings_plan_upgrade_title": "الترقية لباقة أعلى",
+  "@settings_plan_upgrade_title": {
+    "description": "مصدر الويب: settings.planUpgradeTitle — طريق الترقية عبر الدعم (لا دفع داخل التطبيق في v1)"
+  },
+  "settings_plan_upgrade_body": "باقة أعلى تفتح لك حدوداً أكبر ومزايا أكثر — والمزايا المقفولة في القائمة فوق مكتوب جنبها الباقة اللي بتفتحها. الترقية بيتم تفعيلها من إدارة المنصة: ابعتلنا من صفحة الدعم وهنفعّل الباقة الجديدة على حسابك.",
+  "@settings_plan_upgrade_body": {
+    "description": "مصدر الويب: settings.planUpgradeBody"
+  },
+  "settings_plan_upgrade_cta": "تواصل مع الدعم للترقية",
+  "@settings_plan_upgrade_cta": {
+    "description": "مصدر الويب: settings.planUpgradeCta"
+  },
   "settings_plan_no_plan": "بلا اشتراك",
   "@settings_plan_no_plan": {
     "description": "مصدر الويب: platformAdmin.noPlan"

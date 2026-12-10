@@ -13034,6 +13034,18 @@
   "@settings_plan_usage_reached": {
     "description": "web source: settings.planUsageReached"
   },
+  "settings_plan_upgrade_title": "Upgrade to a higher plan",
+  "@settings_plan_upgrade_title": {
+    "description": "web source: settings.planUpgradeTitle — upgrade via support (no in-app payment in v1)"
+  },
+  "settings_plan_upgrade_body": "A higher plan unlocks bigger limits and more features — locked features in the list above show the plan that unlocks them. Upgrades are activated by platform management: message us from the support page and we will activate the new plan on your account.",
+  "@settings_plan_upgrade_body": {
+    "description": "web source: settings.planUpgradeBody"
+  },
+  "settings_plan_upgrade_cta": "Contact support to upgrade",
+  "@settings_plan_upgrade_cta": {
+    "description": "web source: settings.planUpgradeCta"
+  },
   "settings_plan_no_plan": "No subscription",
   "@settings_plan_no_plan": {
     "description": "web source: platformAdmin.noPlan"
