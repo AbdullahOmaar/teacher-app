@@ -315,10 +315,19 @@
   "auth_preparing_page": "Preparing the page…",
   "auth_reset_success": "Your new password has been set successfully.",
   "auth_continue_to_app": "Continue to the app",
-  "auth_reset_link_invalid": "This link is invalid or has expired — request a new recovery link from the sign-in page.",
+  "auth_reset_link_invalid": "This link is invalid or expired — request a new recovery code from here and continue with the code.",
   "auth_new_password_label": "New password",
   "auth_saving": "Saving…",
   "auth_save_password": "Save password",
+  "auth_recovery_code_sent_notice": "If this email is registered with us, a 6-digit recovery code will reach it — type it here to set a new password.",
+  "auth_verify_recovery_code": "Verify the code",
+  "auth_change_email": "Change email",
+  "auth_send_reset_code": "Send the recovery code",
+  "auth_reset_code_intro": "Type your email and we will send you a 6-digit recovery code — with the code itself you set a new password here.",
+  "auth_recovery_link_paste_hint": "Paste the email link here.",
+  "auth_recovery_link_paste_cta": "Open it",
+  "auth_email_code_resent_notice": "We sent a new code to your email — type the latest code that reaches you here.",
+  "auth_auth_api_same_password": "Your new password must be different from your current one.",
   "auth_auth_api_invalid_credentials": "Incorrect email or password.",
   "auth_auth_api_already_registered": "This account is already registered — try signing in.",
   "auth_err_email_not_confirmed": "Email is not confirmed yet — open the confirmation message in your email first, then sign in.",
@@ -380,6 +389,9 @@
   "common_crash_reload": "Refresh page",
   "common_bootstrap_error_body": "The app couldn't start right now — please try again. Your data on the server is safe and nothing was lost.",
   "common_sign_in_first": "Sign in first",
+  "common_not_found_title": "This page is not in the book",
+  "common_not_found_hint": "This link does not exist or has changed — go back to home and continue from there.",
+  "common_not_found_home": "Back to home",
   "common_sign_in_first_body": "This data belongs to your account and is protected — you must sign in to view it.",
   "common_sign_in": "Sign in",
   "common_no_teacher_title": "No teacher profile is linked to your account",
@@ -3688,6 +3700,33 @@
   "@auth_save_password": {
     "description": "مصدر الويب: auth.savePassword"
   },
+  "@auth_recovery_code_sent_notice": {
+    "description": "مصدر الويب: auth.recoveryCodeSentNotice"
+  },
+  "@auth_verify_recovery_code": {
+    "description": "مصدر الويب: auth.verifyRecoveryCode"
+  },
+  "@auth_change_email": {
+    "description": "مصدر الويب: auth.changeEmail"
+  },
+  "@auth_send_reset_code": {
+    "description": "مصدر الويب: auth.sendResetCode"
+  },
+  "@auth_reset_code_intro": {
+    "description": "مصدر الويب: auth.resetCodeIntro"
+  },
+  "@auth_recovery_link_paste_hint": {
+    "description": "مصدر الويب: auth.recoveryLinkPasteHint"
+  },
+  "@auth_recovery_link_paste_cta": {
+    "description": "مصدر الويب: auth.recoveryLinkPasteCta"
+  },
+  "@auth_email_code_resent_notice": {
+    "description": "مصدر الويب: auth.emailCodeResentNotice"
+  },
+  "@auth_auth_api_same_password": {
+    "description": "مصدر الويب: auth.authApiSamePassword"
+  },
   "@auth_auth_api_invalid_credentials": {
     "description": "مصدر الويب: auth.authApiInvalidCredentials"
   },
@@ -3875,6 +3914,15 @@
   },
   "@common_sign_in_first": {
     "description": "مصدر الويب: common.signInFirst"
+  },
+  "@common_not_found_title": {
+    "description": "مصدر الويب: common.notFoundTitle"
+  },
+  "@common_not_found_hint": {
+    "description": "مصدر الويب: common.notFoundHint"
+  },
+  "@common_not_found_home": {
+    "description": "مصدر الويب: common.notFoundHome"
   },
   "@common_sign_in_first_body": {
     "description": "مصدر الويب: common.signInFirstBody"

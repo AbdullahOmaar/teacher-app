@@ -315,10 +315,19 @@
   "auth_preparing_page": "بنجهّز الصفحة…",
   "auth_reset_success": "تم تعيين كلمة المرور الجديدة بنجاح.",
   "auth_continue_to_app": "متابعة للتطبيق",
-  "auth_reset_link_invalid": "الرابط ده غير صالح أو انتهت صلاحيته — اطلب رابط استعادة جديد من صفحة تسجيل الدخول.",
+  "auth_reset_link_invalid": "الرابط ده غير صالح أو انتهت صلاحيته — اطلب كود استعادة جديد من هنا وكمّل بالكود.",
   "auth_new_password_label": "كلمة المرور الجديدة",
   "auth_saving": "جارٍ الحفظ…",
   "auth_save_password": "حفظ كلمة المرور",
+  "auth_recovery_code_sent_notice": "لو البريد ده مسجل عندنا، هيوصله كود استعادة من 6 أرقام — اكتبه هنا علشان تعيّن كلمة مرور جديدة.",
+  "auth_verify_recovery_code": "تأكيد الكود",
+  "auth_change_email": "تغيير البريد",
+  "auth_send_reset_code": "إرسال كود الاستعادة",
+  "auth_reset_code_intro": "اكتب بريدك وهنبعت لك كود استعادة من 6 أرقام — بالكود نفسه تعيّن كلمة مرور جديدة هنا.",
+  "auth_recovery_link_paste_hint": "الصق رابط الإيميل هنا.",
+  "auth_recovery_link_paste_cta": "افتحه",
+  "auth_email_code_resent_notice": "بعتنا كود جديد على بريدك — اكتب أحدث كود يوصلك هنا.",
+  "auth_auth_api_same_password": "كلمة المرور الجديدة لازم تختلف عن الحالية.",
   "auth_auth_api_invalid_credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "auth_auth_api_already_registered": "الحساب ده مسجل بالفعل — جرّب تسجيل الدخول.",
   "auth_err_email_not_confirmed": "البريد لسه مش متأكد — افتح رسالة التأكيد في بريدك الأول وبعدين سجّل دخول.",
@@ -380,6 +389,9 @@
   "common_crash_reload": "تحديث الصفحة",
   "common_bootstrap_error_body": "تعذّر بدء التطبيق دلوقتي — جرّب إعادة المحاولة. بياناتك على الخادم محفوظة ومفيش حاجة ضاعت.",
   "common_sign_in_first": "سجل الدخول أولاً",
+  "common_not_found_title": "الصفحة دي مش في الدفتر",
+  "common_not_found_hint": "الرابط ده مش موجود أو اتغيّر — ارجع للرئيسية وكمل من هناك.",
+  "common_not_found_home": "الرجوع للرئيسية",
   "common_sign_in_first_body": "البيانات دي خاصة بحسابك ومحمية — لازم تسجل دخول علشان تظهر.",
   "common_sign_in": "تسجيل الدخول",
   "common_no_teacher_title": "لا يوجد ملف مدرس مرتبط بحسابك",
@@ -3688,6 +3700,33 @@
   "@auth_save_password": {
     "description": "مصدر الويب: auth.savePassword"
   },
+  "@auth_recovery_code_sent_notice": {
+    "description": "مصدر الويب: auth.recoveryCodeSentNotice"
+  },
+  "@auth_verify_recovery_code": {
+    "description": "مصدر الويب: auth.verifyRecoveryCode"
+  },
+  "@auth_change_email": {
+    "description": "مصدر الويب: auth.changeEmail"
+  },
+  "@auth_send_reset_code": {
+    "description": "مصدر الويب: auth.sendResetCode"
+  },
+  "@auth_reset_code_intro": {
+    "description": "مصدر الويب: auth.resetCodeIntro"
+  },
+  "@auth_recovery_link_paste_hint": {
+    "description": "مصدر الويب: auth.recoveryLinkPasteHint"
+  },
+  "@auth_recovery_link_paste_cta": {
+    "description": "مصدر الويب: auth.recoveryLinkPasteCta"
+  },
+  "@auth_email_code_resent_notice": {
+    "description": "مصدر الويب: auth.emailCodeResentNotice"
+  },
+  "@auth_auth_api_same_password": {
+    "description": "مصدر الويب: auth.authApiSamePassword"
+  },
   "@auth_auth_api_invalid_credentials": {
     "description": "مصدر الويب: auth.authApiInvalidCredentials"
   },
@@ -3875,6 +3914,15 @@
   },
   "@common_sign_in_first": {
     "description": "مصدر الويب: common.signInFirst"
+  },
+  "@common_not_found_title": {
+    "description": "مصدر الويب: common.notFoundTitle"
+  },
+  "@common_not_found_hint": {
+    "description": "مصدر الويب: common.notFoundHint"
+  },
+  "@common_not_found_home": {
+    "description": "مصدر الويب: common.notFoundHome"
   },
   "@common_sign_in_first_body": {
     "description": "مصدر الويب: common.signInFirstBody"

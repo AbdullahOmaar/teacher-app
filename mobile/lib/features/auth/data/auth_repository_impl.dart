@@ -4,6 +4,7 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
 import 'package:mister/features/auth/data/whatsapp_recovery_error_mapper.dart';
+import 'package:mister/features/auth/domain/recovery_link.dart';
 
 /// تنفيذ AuthRepository — عقود §3.
 /// بعد كل دخول ناجح: ادّعاء الدعوات المعلّقة (claim_teacher_invites 0006)
@@ -32,6 +33,35 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> requestPasswordResetEmail(String email) => _gateway.resetPasswordForEmail(email);
+
+  @override
+  Future<void> confirmRecoveryWithCode({
+    required String email,
+    required String code,
+  }) =>
+      _gateway.verifyRecoveryCode(email: email.trim(), code: code.trim());
+
+  @override
+  Future<void> adoptRecoveryLink(String rawLink) async {
+    switch (parseRecoveryLink(rawLink)) {
+      case RecoveryLinkSession(:final refreshToken):
+        await _gateway.adoptRecoverySession(refreshToken);
+      case RecoveryLinkCode(:final code):
+        await _gateway.exchangeRecoveryCode(code);
+      case RecoveryLinkInvalid():
+        throw const AppError(
+          kind: AppErrorKind.auth,
+          arbKey: 'auth_reset_link_invalid',
+        );
+    }
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) =>
+      _gateway.updatePassword(newPassword);
+
+  @override
+  bool get isSignedIn => _gateway.hasSession;
 
   @override
   Stream<bool> get authStateChanges => _gateway.authStateChanges;

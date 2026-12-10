@@ -46,6 +46,7 @@ class AppTextField extends StatelessWidget {
     this.maxLines = 1,
     this.enabled = true,
     this.obscureText = false,
+    this.textDirection,
     super.key,
   });
 
@@ -61,6 +62,11 @@ class AppTextField extends StatelessWidget {
   /// إخفاء النص (كلمات السر) — `obscureText` في `TextField`.
   final bool obscureText;
 
+  /// اتجاه نص الإدخال وحده (كود/رابط/بريد LTR داخل واجهة RTL —
+  /// نظير `dir="ltr"` على TextInput في الويب)؛ العنوان يبقى باتجاه
+  /// الواجهة. null = اتجاه الواجهة.
+  final TextDirection? textDirection;
+
   @override
   Widget build(BuildContext context) {
     return AppField(
@@ -73,6 +79,12 @@ class AppTextField extends StatelessWidget {
         maxLines: maxLines,
         enabled: enabled,
         obscureText: obscureText,
+        textDirection: textDirection,
+        // محاذاة الإدخال تتبع اتجاه النص نفسه (LTR = يسار كما
+        // dir="ltr" في الويب) لا اتجاه الواجهة المحيط.
+        textAlign: textDirection == TextDirection.ltr
+            ? TextAlign.left
+            : TextAlign.start,
         decoration: InputDecoration(hintText: hint),
       ),
     );

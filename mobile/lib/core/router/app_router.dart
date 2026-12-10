@@ -9,6 +9,8 @@ import 'package:mister/core/router/session_guard.dart';
 import 'package:mister/features/activity/ui/activity_view.dart';
 import 'package:mister/features/attendance/ui/attendance_session_view.dart';
 import 'package:mister/features/auth/ui/login_view.dart';
+import 'package:mister/features/auth/ui/reset_password_view.dart';
+import 'package:mister/features/notfound/ui/not_found_view.dart';
 import 'package:mister/features/analytics/ui/analytics_view.dart';
 import 'package:mister/features/assistant/ui/assistant_key_view.dart';
 import 'package:mister/features/assistant/ui/assistant_view.dart';
@@ -77,6 +79,9 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
   initialLocation: '/splash',
   refreshListenable: guard,
   redirect: (context, state) => guard.redirect(state.uri.toString()),
+  // 404 مصممة لأي مسار مجهول — مرآة catch-all الويب (P-5):
+  // قبلها كان الرابط الخاطئ فراغًا/خطأ راوتر خامًا.
+  errorBuilder: (context, state) => const NotFoundView(),
   routes: [
     GoRoute(
       path: '/splash',
@@ -85,6 +90,17 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
     GoRoute(
       path: '/login',
       builder: (context, state) => const LoginView(),
+    ),
+    // تعيين كلمة مرور جديدة (مزامنة الويب 2026-12-10): سطح عام
+    // كالدخول — جلسة الاستعادة تُبنى داخله بالكود أو الرابط
+    // الملصوق. `email` محمول من «نسيت كلمة المرور»، و`error`
+    // علامة هبوط رابط قديم منتهٍ (بانر مصمم كما في الويب).
+    GoRoute(
+      path: '/reset-password',
+      builder: (context, state) => ResetPasswordView(
+        carriedEmail: state.uri.queryParameters['email'] ?? '',
+        linkError: state.uri.queryParameters.containsKey('error'),
+      ),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
