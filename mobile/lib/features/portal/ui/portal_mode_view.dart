@@ -2,10 +2,14 @@
 // StudentPortalPage.tsx في الويب). آلة الحالات في PortalModeViewModel؛
 // الـView رفيع: يعرض الخطوة الحالية فقط. لا Supabase مباشر.
 // Push/FCM خارج النطاق (متوقف بقرار المالك) — بلا واجهة اشتراك.
-// اختيار ملف إثبات الدفع بلا image_picker — الصف مصمم «قريبًا».
+// اختيار لقطة إثبات الدفع عبر ProofImagePicker (image_picker خلف
+// واجهة ضيقة) — مرآة نموذج الويب: معاينة + إرسال + بانر نجاح.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/app_colors.dart';
@@ -21,6 +25,7 @@ import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/finance/domain/models/payment.dart';
 import 'package:mister/features/finance/domain/models/payment_proof.dart';
+import 'package:mister/features/portal/data/proof_image_picker.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/ui/portal_mode_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -807,7 +812,8 @@ class _NotificationRow extends StatelessWidget {
   }
 }
 
-/// قسم إثبات الدفع: النموذج (ملف «قريبًا» — بلا image_picker) + السجل.
+/// قسم إثبات الدفع: النموذج (اختيار لقطة + معاينة + إرسال) + السجل
+/// — مرآة PaymentProofSection في الويب.
 class _ProofSection extends ConsumerStatefulWidget {
   const _ProofSection({required this.data, required this.provider});
 
@@ -822,6 +828,10 @@ class _ProofSection extends ConsumerStatefulWidget {
 class _ProofSectionState extends ConsumerState<_ProofSection> {
   late final TextEditingController _amount;
   PaymentMethod _method = PaymentMethod.vodafoneCash;
+  PickedProofImage? _picked;
+  bool _sending = false;
+  bool _sent = false;
+  String? _error;
 
   @override
   void initState() {
@@ -836,6 +846,64 @@ class _ProofSectionState extends ConsumerState<_ProofSection> {
   void dispose() {
     _amount.dispose();
     super.dispose();
+  }
+
+  double get _amt =>
+      double.tryParse(_amount.text.replaceAll(',', '').trim()) ?? 0;
+
+  Future<void> _pick() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final picked = await ref.read(proofImagePickerProvider).pick();
+      if (picked == null || !mounted) return;
+      setState(() {
+        _picked = picked;
+        _sent = false;
+        _error = null;
+      });
+    } on FormatException {
+      if (!mounted) return;
+      setState(() => _error = l10n.portal_api_proof_error_invalid_file_type);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = l10n.portal_api_proof_error_generic);
+    }
+  }
+
+  Future<void> _submit() async {
+    final l10n = AppLocalizations.of(context);
+    final picked = _picked;
+    if (picked == null || _amt <= 0 || _sending) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref.read(widget.provider.notifier).submitProof(
+            amount: _amt,
+            method: _method,
+            imageBytes: picked.bytes,
+            ext: picked.ext,
+          );
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _sent = true;
+        _picked = null;
+      });
+    } on AppError catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = localizeAppError(l10n, e);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = l10n.portal_api_proof_error_generic;
+      });
+    }
   }
 
   @override
@@ -858,6 +926,42 @@ class _ProofSectionState extends ConsumerState<_ProofSection> {
                       color: colors.muted,
                     ),
               ),
+              if (_sent) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.okSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 18,
+                        color: colors.okText,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.portal_page_proof_sent,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(
+                                color: colors.okText,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               AppTextField(
                 controller: _amount,
@@ -898,37 +1002,83 @@ class _ProofSectionState extends ConsumerState<_ProofSection> {
                     ),
               ),
               const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 14,
-                  horizontal: 12,
-                ),
-                decoration: BoxDecoration(
-                  border: Border.all(color: colors.border),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.image, color: colors.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        l10n.portal_page_proof_choose_file,
-                        style: Theme.of(context).textTheme.bodyMedium,
+              InkWell(
+                onTap: _sending ? null : _pick,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 14,
+                    horizontal: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: colors.border),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.add_photo_alternate_outlined,
+                        color: colors.primary,
                       ),
-                    ),
-                    AppBadge(
-                      label: l10n.students_detail_coming_soon_title,
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _picked?.name ??
+                              l10n.portal_page_proof_choose_file,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              if (_picked != null) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: colors.border),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Image.memory(
+                      Uint8List.fromList(_picked!.bytes),
+                      semanticLabel: l10n.portal_page_proof_preview_alt,
+                      fit: BoxFit.contain,
+                      // مرآة الويب: w-full max-h-[260px] object-contain.
+                      width: double.infinity,
+                      height: 260,
+                      errorBuilder: (_, __, ___) => const SizedBox(
+                        height: 52,
+                        child: Icon(Icons.broken_image_outlined),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                FormError(message: _error!),
+              ],
               const SizedBox(height: 12),
               AppButton(
-                label: l10n.portal_page_proof_submit,
-                // بلا اختيار ملف (image_picker خارج النطاق) — الزر معطّل
-                // قصدًا حتى لا يوهم بإرسال بلا لقطة (مرآة الويب: !file).
-                onPressed: null,
+                label: _sending
+                    ? l10n.portal_page_proof_sending
+                    : l10n.portal_page_proof_submit,
+                icon: Icons.send_outlined,
+                loading: _sending,
+                // مرآة الويب: معطّل بلا ملف أو مبلغ ≤ 0 أو أثناء الإرسال.
+                onPressed:
+                    (_picked == null || _amt <= 0 || _sending) ? null : _submit,
               ),
             ],
           ),
