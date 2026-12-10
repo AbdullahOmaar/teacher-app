@@ -59,6 +59,8 @@ dependencies:
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
   excel: ^4.0.6
+  # كارت الطالب الرقمي: توليد QR من public_code (كان اعتمادًا عابرًا عبر pdf).
+  qr: ^3.0.3
 
 dev_dependencies:
   flutter_test:

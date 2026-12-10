@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/activity/data/activity_writer.dart';
+import 'package:mister/features/activity/domain/models/activity.dart';
 import 'package:mister/features/students/data/students_repository.dart';
 import 'package:mister/features/students/domain/models/bulk_import.dart';
 import 'package:mister/features/students/domain/models/student.dart';
@@ -7,9 +11,16 @@ import 'package:mister/features/students/domain/student_phone_rules.dart';
 
 /// تنفيذ StudentsRepository — أعمدة الويب حرفيًا (features/students/api.ts).
 class StudentsRepositoryImpl implements StudentsRepository {
-  StudentsRepositoryImpl(this._service);
+  StudentsRepositoryImpl(this._service, {ActivityWriter? activityWriter})
+      : _activityWriter = activityWriter;
 
   final SupabaseService _service;
+  final ActivityWriter? _activityWriter;
+
+  void _log(String teacherId, ActivityEvent event) {
+    final writer = _activityWriter;
+    if (writer != null) unawaited(writer.logActivity(teacherId, event));
+  }
 
   static const String studentCols =
       'id, teacher_id, public_code, name, grade, school, paused, phone, guardian_name, guardian_phone, level_note, created_at, updated_at';
@@ -61,23 +72,218 @@ class StudentsRepositoryImpl implements StudentsRepository {
   Future<Student> update(
     String teacherId,
     String studentId,
-    StudentInput input,
-  ) async {
+    StudentInput input, {
+    DateTime? expectedUpdatedAt,
+  }) async {
     final normalized = _normalizeAndValidatePhones(input);
-    final row = await _service.updateRow(
-      'students',
-      normalized.toJson(teacherId),
-      filters: {'teacher_id': teacherId, 'id': studentId},
-    );
-    return Student.fromJson(row);
+    try {
+      final row = await _service.updateRow(
+        'students',
+        normalized.toJson(teacherId),
+        filters: {
+          'teacher_id': teacherId,
+          'id': studentId,
+          if (expectedUpdatedAt != null)
+            'updated_at': expectedUpdatedAt.toUtc().toIso8601String(),
+        },
+      );
+      return Student.fromJson(row);
+    } on AppError catch (e) {
+      // صفر صفوف مع شرط updated_at = تغيّر الصف في مكان آخر (MR-D15).
+      if (expectedUpdatedAt != null && e.postgresCode == 'PGRST116') {
+        throw const AppError(
+          kind: AppErrorKind.conflict,
+          arbKey: 'students_form_conflict_error',
+        );
+      }
+      rethrow;
+    }
   }
 
   @override
-  Future<void> delete(String teacherId, String studentId) {
-    return _service.deleteRow(
+  Future<void> delete(String teacherId, String studentId) async {
+    Student? before;
+    try {
+      before = await get(teacherId, studentId);
+    } catch (_) {
+      before = null;
+    }
+    await _service.deleteRow(
       'students',
       filters: {'teacher_id': teacherId, 'id': studentId},
     );
+    _log(
+      teacherId,
+      ActivityEvent(
+        type: ActivityEventType.studentDeleted,
+        entityType: 'student',
+        entityId: studentId,
+        entityLabel: before?.name,
+        details: {
+          if (before != null) 'student_code': before.publicCode,
+        },
+      ),
+    );
+  }
+
+  @override
+  Future<void> setPaused(
+    String teacherId,
+    String studentId,
+    bool paused,
+  ) async {
+    if (!paused) await _assertRestoreCapacity(teacherId, studentId);
+    Student? before;
+    try {
+      before = await get(teacherId, studentId);
+    } catch (_) {
+      before = null;
+    }
+    await _service.updateRow(
+      'students',
+      {'paused': paused},
+      filters: {'teacher_id': teacherId, 'id': studentId},
+    );
+    _log(
+      teacherId,
+      ActivityEvent(
+        type: paused
+            ? ActivityEventType.studentArchived
+            : ActivityEventType.studentUnarchived,
+        entityType: 'student',
+        entityId: studentId,
+        entityLabel: before?.name,
+        details: {
+          if (before != null) 'student_code': before.publicCode,
+        },
+      ),
+    );
+  }
+
+  /// حارس سعة الاستئناف (MR-D32): كل مجموعة للطالب لازم فيها كرسي
+  /// شاغر؛ العدّ للنشطين فقط فالمؤرشف لا يُحسب ضد نفسه.
+  Future<void> _assertRestoreCapacity(
+    String teacherId,
+    String studentId,
+  ) async {
+    final enrollments = await listStudentEnrollments(teacherId, studentId);
+    final groupIds = enrollments.map((e) => e.groupId).toSet().toList();
+    if (groupIds.isEmpty) return;
+    final groups = await _service.selectIn(
+      'groups',
+      columns: 'id, name, capacity',
+      filters: {'teacher_id': teacherId},
+      inColumn: 'id',
+      inValues: groupIds,
+    );
+    for (final g in groups) {
+      final capacity = (g['capacity'] as num?)?.toInt();
+      if (capacity == null) continue;
+      final active = await _activeEnrollmentCount(
+        teacherId,
+        g['id'] as String,
+      );
+      if (active >= capacity) {
+        throw AppError(
+          kind: AppErrorKind.validation,
+          arbKey: 'students_detail_unarchive_group_full',
+          params: {'group': g['name'], 'capacity': capacity},
+        );
+      }
+    }
+  }
+
+  /// عدد النشطين في مجموعة: تسجيلات طلاب غير موقوفين فقط.
+  Future<int> _activeEnrollmentCount(String teacherId, String groupId) async {
+    final rows = await _service.select(
+      'enrollments',
+      columns: 'student_id',
+      filters: {'teacher_id': teacherId, 'group_id': groupId},
+    );
+    if (rows.isEmpty) return 0;
+    final ids = rows.map((r) => r['student_id'] as String).toSet().toList();
+    final students = await _service.selectIn(
+      'students',
+      columns: 'id, paused',
+      filters: {'teacher_id': teacherId},
+      inColumn: 'id',
+      inValues: ids,
+    );
+    return students.where((s) => s['paused'] != true).length;
+  }
+
+  @override
+  Future<void> deleteEnrollment(String teacherId, String enrollmentId) {
+    return _service.deleteRow(
+      'enrollments',
+      filters: {'teacher_id': teacherId, 'id': enrollmentId},
+    );
+  }
+
+  @override
+  Future<StudentFootprint> footprint(
+    String teacherId,
+    String studentId,
+  ) async {
+    Future<int> count(String table) => _service.countExact(
+          table,
+          filters: {'teacher_id': teacherId, 'student_id': studentId},
+        );
+    final invoiceRows = await _service.select(
+      'invoices',
+      columns: 'id',
+      filters: {'teacher_id': teacherId, 'student_id': studentId},
+    );
+    final invoiceIds =
+        invoiceRows.map((r) => r['id'] as String).toList();
+    final paymentCount = invoiceIds.isEmpty
+        ? 0
+        : (await _service.selectIn(
+            'payments',
+            columns: 'id',
+            filters: {'teacher_id': teacherId},
+            inColumn: 'invoice_id',
+            inValues: invoiceIds,
+          ))
+            .length;
+    return StudentFootprint(
+      invoiceCount: invoiceRows.length,
+      paymentCount: paymentCount,
+      enrollmentCount: await count('enrollments'),
+      attendanceCount: await count('attendance'),
+      scoreCount: await count('scores'),
+    );
+  }
+
+  @override
+  Future<StudentPhoneClash?> findPhoneClash(
+    String teacherId,
+    StudentInput input, {
+    String? excludeStudentId,
+  }) async {
+    final normalized = normalizeStudentInputPhones(input);
+    if (normalized.phone == null && normalized.guardianPhone == null) {
+      return null;
+    }
+    final rows = await _service.select(
+      'students',
+      columns: 'id, name, phone, guardian_phone',
+      filters: {'teacher_id': teacherId},
+    );
+    for (final r in rows) {
+      if (r['id'] == excludeStudentId) continue;
+      final clash = (normalized.phone != null &&
+              r['phone'] == normalized.phone) ||
+          (normalized.guardianPhone != null &&
+              r['guardian_phone'] == normalized.guardianPhone);
+      if (clash) {
+        return StudentPhoneClash(
+          id: r['id'] as String,
+          name: r['name'] as String,
+        );
+      }
+    }
+    return null;
   }
 
   @override
@@ -105,6 +311,7 @@ class StudentsRepositoryImpl implements StudentsRepository {
 
   @override
   Future<Enrollment> enroll(String teacherId, EnrollmentInput input) async {
+    await _assertEnrollGuards(teacherId, input);
     await _service.upsertRow(
       'enrollments',
       {'teacher_id': teacherId, ...input.toJson()},
@@ -120,6 +327,48 @@ class StudentsRepositoryImpl implements StudentsRepository {
       },
     );
     return Enrollment.fromJson(rows.first);
+  }
+
+  /// حارسا التسجيل الجديد (أرشفة ثم سعة — ترتيب الويب): تحديث
+  /// تسجيل قائم معفى دائمًا، والعدّ للنشطين فقط (MR-D32).
+  Future<void> _assertEnrollGuards(
+    String teacherId,
+    EnrollmentInput input,
+  ) async {
+    final existing = await _service.select(
+      'enrollments',
+      columns: 'id',
+      filters: {
+        'teacher_id': teacherId,
+        'student_id': input.studentId,
+        'group_id': input.groupId,
+      },
+    );
+    if (existing.isNotEmpty) return;
+    final groups = await _service.select(
+      'groups',
+      columns: 'name, capacity, archived_at',
+      filters: {'teacher_id': teacherId, 'id': input.groupId},
+    );
+    if (groups.isEmpty) return;
+    final group = groups.first;
+    if (group['archived_at'] != null) {
+      throw AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'students_enroll_group_archived',
+        params: {'name': group['name']},
+      );
+    }
+    final capacity = (group['capacity'] as num?)?.toInt();
+    if (capacity == null) return;
+    final active = await _activeEnrollmentCount(teacherId, input.groupId);
+    if (active >= capacity) {
+      throw AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'students_enroll_group_full',
+        params: {'capacity': capacity},
+      );
+    }
   }
 
   @override

@@ -57,7 +57,12 @@ void main() {
       const name = 'اختبار ربط v12';
       await container
           .read(studentFormViewModelProvider('').notifier)
-          .submit(const StudentInput(name: name), groupId: 'g1');
+          .submit(
+            const StudentInput(name: name),
+            selections: const [
+              StudentGroupSelection(groupId: 'g1', checked: true),
+            ],
+          );
       final state = container.read(studentFormViewModelProvider(''));
       expect(state.done, isTrue);
       expect(state.formError, isNull);
@@ -77,7 +82,7 @@ void main() {
       const name = 'اختبار بلا مجموعة v12';
       await container
           .read(studentFormViewModelProvider('').notifier)
-          .submit(const StudentInput(name: name));
+          .submit(const StudentInput(name: name), selections: const []);
       final state = container.read(studentFormViewModelProvider(''));
       expect(state.done, isTrue);
       final db = FakeDatabase.instance;

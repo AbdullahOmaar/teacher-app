@@ -6,12 +6,33 @@ abstract class StudentsRepository {
   Future<List<Student>> list(String teacherId);
   Future<Student?> get(String teacherId, String studentId);
   Future<Student> create(String teacherId, StudentInput input);
+  /// تحديث بحماية تفاؤلية اختيارية (MR-D15): عند تمرير
+  /// [expectedUpdatedAt] يُشترط تطابقه وإلا رُمي
+  /// `students_form_conflict_error`.
   Future<Student> update(
     String teacherId,
     String studentId,
-    StudentInput input,
-  );
+    StudentInput input, {
+    DateTime? expectedUpdatedAt,
+  });
   Future<void> delete(String teacherId, String studentId);
+
+  /// أرشفة/استئناف (paused) — الاستئناف محروس بسعة كل مجموعة
+  /// (MR-D32)، والحدثان يُسجلان في سجل النشاط.
+  Future<void> setPaused(String teacherId, String studentId, bool paused);
+
+  /// إلغاء تسجيل طالب من مجموعة (حذف صف enrollment).
+  Future<void> deleteEnrollment(String teacherId, String enrollmentId);
+
+  /// بصمة الطالب لقرار الحذف النهائي (للمالك فقط في الواجهة).
+  Future<StudentFootprint> footprint(String teacherId, String studentId);
+
+  /// أول طالب آخر يشارك رقم الطالب/ولي الأمر — تحذير لا منع.
+  Future<StudentPhoneClash?> findPhoneClash(
+    String teacherId,
+    StudentInput input, {
+    String? excludeStudentId,
+  });
   Future<List<Enrollment>> listEnrollments(String teacherId);
   Future<List<Enrollment>> listStudentEnrollments(
     String teacherId,
