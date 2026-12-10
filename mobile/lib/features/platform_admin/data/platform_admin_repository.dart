@@ -5,8 +5,11 @@ import 'package:mister/features/platform_admin/domain/models/platform_admin_enum
 import 'package:mister/features/platform_admin/domain/models/platform_admin_excel_models.dart';
 import 'package:mister/features/platform_admin/domain/models/platform_admin_panel_models.dart';
 import 'package:mister/features/platform_admin/domain/models/platform_admin_support_models.dart';
+import 'package:mister/features/platform_admin/domain/platform_admin_centre_excel.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
+import 'package:mister/features/platform_admin/domain/platform_admin_usage.dart';
+import 'package:mister/features/students/domain/models/bulk_import.dart';
 
 /// ريبو أدمن المنصة — عقود §9-4 v3.9 (F3-T6).
 ///
@@ -224,6 +227,28 @@ abstract interface class PlatformAdminRepository {
     ParsedAllowlistFile parsed,
     List<AllowlistEntry> existing,
   );
+
+  // استخدام مساحة العمل وإكسل المركز وعدّادات الإعلانات
+  /// rpc usage_summary — null عند غياب 0062 ⇒ «قريبًا» مصممة.
+  Future<AdminUsageSummary?> usageSummary(String teacherId);
+
+  /// rpc platform_centre_export — null عند غياب 0117 ⇒ «قريبًا».
+  /// الجلب نفسه يُسجَّل في سجل التدقيق خادمياً فلا يُستدعى إلا
+  /// بطلب صريح من الأدمن.
+  Future<CentreExportData?> centreExport(String teacherId);
+
+  /// rpc platform_import_students_bulk بمقاطع 50 — غياب 0117 في
+  /// المقطع الأول يرمي [CentreImportUnavailable] (لا مسار رجوع
+  /// بإدراجات مباشرة بحساب أدمن أبداً)؛ فشل مقطع لاحق = صفوفه
+  /// فاشلة برسالتها ويكمل الباقي.
+  Future<List<BulkImportRowResult>> importStudentsBulkAdmin(
+    String teacherId,
+    List<BulkImportRow> rows,
+  );
+
+  /// rpc platform_announcement_stats — null عند غياب 0118 فيُخفى
+  /// سطر العدّاد وحده وتبقى قائمة الإعلانات شغالة.
+  Future<AnnouncementStats?> announcementStats();
 }
 
 /// وهمي حتمي — لوضع البيانات الوهمية فقط (FakeDatabase).
@@ -642,6 +667,80 @@ class FakePlatformAdminRepository implements PlatformAdminRepository {
         production: null,
         demo: 'https://teacher-app-prod.pages.dev',
         booking: 'https://teacher-app-prod.pages.dev/book',
+      );
+
+  @override
+  Future<AdminUsageSummary?> usageSummary(String teacherId) async =>
+      AdminUsageSummary(
+        teacherId: teacherId,
+        periodMonth: '2026-11-01',
+        students: parseAdminUsageEntry({'limit': 100, 'used': 42}),
+        messagesMonth: parseAdminUsageEntry({'limit': 500, 'used': 500}),
+        storageMb: parseAdminUsageEntry({'limit': null, 'used': 12}),
+        teamMembers: parseAdminUsageEntry({'limit': 3, 'used': 1}),
+        aiMessagesMonth: parseAdminUsageEntry({'limit': 200, 'used': 0}),
+      );
+
+  @override
+  Future<CentreExportData?> centreExport(String teacherId) async =>
+      parseCentreExport({
+        'students': [
+          {
+            'id': 's1',
+            'public_code': 'ST1001',
+            'name': 'أحمد محمد',
+            'grade': '3 ثانوي',
+            'school': null,
+            'paused': false,
+            'phone': '01000000001',
+            'guardian_name': 'ولي أمر أحمد',
+            'guardian_phone': '01000000002',
+            'level_note': null,
+          },
+        ],
+        'groups': [
+          {'id': 'g1', 'name': 'فيزياء 3 ثانوي'},
+        ],
+        'enrollments': [
+          {'student_id': 's1', 'group_id': 'g1'},
+        ],
+        'invoices': [
+          {
+            'id': 'i1',
+            'period_month': '2026-11-01',
+            'students': {'name': 'أحمد محمد', 'public_code': 'ST1001'},
+            'groups': {'name': 'فيزياء 3 ثانوي'},
+          },
+        ],
+        'invoice_balances': [
+          {'invoice_id': 'i1', 'total': 400, 'paid': 400, 'balance': 0},
+        ],
+        'payments': const <Map<String, dynamic>>[],
+        'attendance': const <Map<String, dynamic>>[],
+        'scores': const <Map<String, dynamic>>[],
+        'expenses': const <Map<String, dynamic>>[],
+      });
+
+  @override
+  Future<List<BulkImportRowResult>> importStudentsBulkAdmin(
+    String teacherId,
+    List<BulkImportRow> rows,
+  ) async =>
+      [
+        for (final row in rows)
+          BulkImportRowResult(
+            rowNumber: row.rowNumber,
+            ok: true,
+            studentId: 'fake-student-${row.rowNumber}',
+            publicCode: row.publicCode,
+          ),
+      ];
+
+  @override
+  Future<AnnouncementStats?> announcementStats() async =>
+      const AnnouncementStats(
+        totalTeachers: 12,
+        readsByAnnouncement: {'an1': 5},
       );
 
   @override

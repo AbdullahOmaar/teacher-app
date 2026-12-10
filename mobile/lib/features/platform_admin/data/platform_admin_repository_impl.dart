@@ -12,8 +12,11 @@ import 'package:mister/features/platform_admin/domain/models/platform_admin_exce
 import 'package:mister/features/platform_admin/domain/models/platform_admin_panel_models.dart';
 import 'package:mister/features/platform_admin/domain/models/platform_admin_support_models.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_dashboard.dart';
+import 'package:mister/features/platform_admin/domain/platform_admin_centre_excel.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
+import 'package:mister/features/platform_admin/domain/platform_admin_usage.dart';
+import 'package:mister/features/students/domain/models/bulk_import.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_system_status.dart';
 
 /// مهلة بوابة الأدمن (web `api.ts`: `ADMIN_GATE_TIMEOUT_MS = 8000`) —
@@ -763,4 +766,97 @@ class PlatformAdminRepositoryImpl implements PlatformAdminRepository {
         ({required String email, required String phone, required String note}) =>
             addAllowlistEntry(email: email, phone: phone, note: note),
       );
+
+  @override
+  Future<AdminUsageSummary?> usageSummary(String teacherId) async {
+    final row = await _rpcOrNull(
+      () => _service.rpc('usage_summary', {'p_teacher_id': teacherId}),
+    );
+    return row == null ? null : parseAdminUsageSummary(row);
+  }
+
+  @override
+  Future<CentreExportData?> centreExport(String teacherId) async {
+    final row = await _rpcOrNull(
+      () => _service.rpc('platform_centre_export', {
+        'p_teacher_id': teacherId,
+      }),
+    );
+    return row == null ? null : parseCentreExport(row);
+  }
+
+  /// حجم دفعة استيراد الأدمن الجماعي للنداء الواحد (0088/0117).
+  static const int centreImportChunkSize = 50;
+
+  Map<String, dynamic> _bulkRowPayload(BulkImportRow row) => {
+        'row_number': row.rowNumber,
+        'student': row.student.toJson(),
+        'enrollments': row.enrollments.map((e) => e.toJson()).toList(),
+        'public_code': row.publicCode,
+      };
+
+  List<BulkImportRowResult> _parseBulkResults(Map<String, dynamic>? data) {
+    final results = data?['results'];
+    if (results is! List) {
+      throw const FormatException('malformed bulk results');
+    }
+    return results.map((r) {
+      final row = (r as Map).cast<String, dynamic>();
+      return BulkImportRowResult(
+        rowNumber: (row['row_number'] as num?)?.toInt() ?? 0,
+        ok: row['ok'] == true,
+        studentId: row['student_id'] as String?,
+        publicCode: row['public_code'] as String?,
+        errorMarker: row['error'] as String?,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<List<BulkImportRowResult>> importStudentsBulkAdmin(
+    String teacherId,
+    List<BulkImportRow> rows,
+  ) async {
+    if (rows.isEmpty) return const [];
+    final out = <BulkImportRowResult>[];
+    void failedChunk(List<BulkImportRow> chunk, String marker) {
+      for (final r in chunk) {
+        out.add(BulkImportRowResult.failed(r.rowNumber, marker));
+      }
+    }
+
+    for (var i = 0; i < rows.length; i += centreImportChunkSize) {
+      final end = i + centreImportChunkSize > rows.length
+          ? rows.length
+          : i + centreImportChunkSize;
+      final chunk = rows.sublist(i, end);
+      try {
+        final data = await _service.rpc('platform_import_students_bulk', {
+          'p_teacher_id': teacherId,
+          'p_rows': chunk.map(_bulkRowPayload).toList(),
+        });
+        out.addAll(_parseBulkResults(data));
+      } on FormatException {
+        // ردّ مشوّه — مصير المقطع مجهول: فاشل برسالة عامة، ويكمل الباقي.
+        failedChunk(chunk, 'arb:students_import_error_fallback');
+      } on AppError catch (e) {
+        // غياب 0117 في المقطع الأول ⇒ «قريبًا» مصممة بلا أي مسار
+        // رجوع (الإدراجات المباشرة محكومة بسياسات المالك ولا تجوز
+        // بحساب أدمن)؛ وفي مقطع لاحق ⇒ فشله وحده ويكمل الباقي.
+        if (i == 0 && _isMissingSchema(e)) {
+          throw const CentreImportUnavailable();
+        }
+        failedChunk(chunk, 'arb:${e.arbKey}');
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<AnnouncementStats?> announcementStats() async {
+    final row = await _rpcOrNull(
+      () => _service.rpc('platform_announcement_stats', const {}),
+    );
+    return row == null ? null : parseAnnouncementStats(row);
+  }
 }

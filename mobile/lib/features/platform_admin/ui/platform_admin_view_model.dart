@@ -366,6 +366,22 @@ class PlatformAdminViewModel extends Notifier<PlatformAdminPanelState> {
     }
   }
 
+  /// تفعيل مدرس معلّق من لوحة القيادة (كنترول مضمّن — مرآة
+  /// الويب) — بعده إبطال موحّد فتختفي الصف من المعلّقة.
+  Future<bool> activateTeacher(
+    String teacherId,
+    ActivationChoice choice,
+    String reason,
+  ) async {
+    try {
+      await _repo.activateTeacher(teacherId, choice, reason);
+      invalidatePanel();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// توثيق جهاز — بعده إبطال موحّد (الشريط يختفي وحده).
   Future<bool> trustDevice(String deviceId) async {
     state = state.copyWith(deviceBusy: true);

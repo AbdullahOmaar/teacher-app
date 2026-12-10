@@ -2219,8 +2219,6 @@
   "students_form_name_placeholder": "Student name",
   "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_name_required": "Student name is required",
-  "students_form_phone_error": "The student mobile must be a valid Egyptian number (010/011/012/015)",
-  "students_form_guardian_phone_error": "The guardian mobile must be a valid Egyptian number (010/011/012/015)",
   "students_form_grade_placeholder": "Example: Grade 12",
   "students_form_level_note_label": "Level notes",
   "students_form_groups_title": "Group enrollment",
@@ -10973,12 +10971,6 @@
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
   },
-  "@students_form_phone_error": {
-    "description": "مصدر الويب: students.formPhoneError"
-  },
-  "@students_form_guardian_phone_error": {
-    "description": "مصدر الويب: students.formGuardianPhoneError"
-  },
   "@students_form_grade_placeholder": {
     "description": "مصدر الويب: students.formGradePlaceholder"
   },
@@ -14639,5 +14631,169 @@
   },
   "invoices_sheet_invoice_print": "Print invoice",
   "invoices_print_failed": "We could not prepare printing — try again.",
-  "home_finance_title": "Finance"
+  "home_finance_title": "Finance",
+  "platform_admin_nav_exit_to_app": "Back to the app",
+  "@platform_admin_nav_exit_to_app": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_nav_team": "Admin team",
+  "@platform_admin_nav_team": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_back_to_teachers": "Back to teachers",
+  "@platform_admin_back_to_teachers": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_workspace_not_found": "This workspace does not exist — it may have been deleted or the link is outdated.",
+  "@platform_admin_workspace_not_found": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_trial_period_badge": "Trial period",
+  "@platform_admin_trial_period_badge": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_title": "Workspace usage",
+  "@platform_admin_usage_title": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_period_label": "Counting month",
+  "@platform_admin_usage_period_label": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_at_limit": "Limit reached",
+  "@platform_admin_usage_at_limit": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_remaining_label": "Remaining",
+  "@platform_admin_usage_remaining_label": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_empty": "No usage recorded in the current counting month.",
+  "@platform_admin_usage_empty": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_title": "Centre export and import",
+  "@platform_admin_centre_excel_title": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_intro": "The same data as the teacher's own export page (students, invoices, payments, attendance, scores and expenses) — fetching the snapshot itself is recorded in the platform audit log.",
+  "@platform_admin_centre_excel_intro": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_load": "Fetch centre data",
+  "@platform_admin_centre_excel_load": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_coming_soon": "Full-centre export and import is being prepared — it will be enabled soon.",
+  "@platform_admin_centre_excel_coming_soon": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_error": "The operation failed — try again.",
+  "@platform_admin_centre_excel_error": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_export_title": "Export the centre (CSV)",
+  "@platform_admin_centre_excel_export_title": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_rows": "{count} rows",
+  "@platform_admin_centre_excel_rows": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_download": "Download",
+  "@platform_admin_centre_excel_download": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_import_title": "Import students into this centre",
+  "@platform_admin_centre_excel_import_title": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_import_intro": "The same file and rules as the teacher's import — duplicates by code or name and mobile are detected before insertion, and the import is recorded in the audit log.",
+  "@platform_admin_centre_excel_import_intro": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_group_label": "Add students to a group (optional)",
+  "@platform_admin_centre_excel_group_label": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_no_group": "No group",
+  "@platform_admin_centre_excel_no_group": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_preview": "Ready to import: {ready} — duplicates: {duplicates} — errors: {errors}",
+  "@platform_admin_centre_excel_preview": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "ready": {
+        "type": "int"
+      },
+      "duplicates": {
+        "type": "int"
+      },
+      "errors": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_run": "Import students",
+  "@platform_admin_centre_excel_run": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_no_ready": "No ready rows to import in this file.",
+  "@platform_admin_centre_excel_no_ready": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_summary_created": "Created: {count}",
+  "@platform_admin_centre_excel_summary_created": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_summary_skipped": "Skipped: {count}",
+  "@platform_admin_centre_excel_summary_skipped": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_summary_failed": "Failed: {count}",
+  "@platform_admin_centre_excel_summary_failed": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_summary_enrolled": "Enrolled in the group: {count}",
+  "@platform_admin_centre_excel_summary_enrolled": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_announcement_reads": "Read by {reads} of {total} accounts",
+  "@platform_admin_announcement_reads": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "reads": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -2219,8 +2219,6 @@
   "students_form_name_placeholder": "اسم الطالب",
   "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_name_required": "اسم الطالب إلزامي",
-  "students_form_phone_error": "موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)",
-  "students_form_guardian_phone_error": "موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)",
   "students_form_grade_placeholder": "مثال: 3 ثانوي",
   "students_form_level_note_label": "ملاحظات المستوى",
   "students_form_groups_title": "التسجيل في المجموعات",
@@ -10973,12 +10971,6 @@
   "@students_form_name_required": {
     "description": "مصدر الويب: students.formNameRequired"
   },
-  "@students_form_phone_error": {
-    "description": "مصدر الويب: students.formPhoneError"
-  },
-  "@students_form_guardian_phone_error": {
-    "description": "مصدر الويب: students.formGuardianPhoneError"
-  },
   "@students_form_grade_placeholder": {
     "description": "مصدر الويب: students.formGradePlaceholder"
   },
@@ -14639,5 +14631,169 @@
   },
   "invoices_sheet_invoice_print": "طباعة الفاتورة",
   "invoices_print_failed": "ما قدرناش نجهّز الطباعة — حاول تاني.",
-  "home_finance_title": "المالية"
+  "home_finance_title": "المالية",
+  "platform_admin_nav_exit_to_app": "رجوع للتطبيق",
+  "@platform_admin_nav_exit_to_app": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_nav_team": "فريق الأدمن",
+  "@platform_admin_nav_team": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_back_to_teachers": "رجوع للمدرسين",
+  "@platform_admin_back_to_teachers": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_workspace_not_found": "مساحة العمل دي مش موجودة — ممكن تكون اتحذفت أو الرابط قديم.",
+  "@platform_admin_workspace_not_found": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_trial_period_badge": "فترة تجريبية",
+  "@platform_admin_trial_period_badge": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_title": "استخدام مساحة العمل",
+  "@platform_admin_usage_title": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_period_label": "شهر العدّ",
+  "@platform_admin_usage_period_label": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_at_limit": "بلغ الحد",
+  "@platform_admin_usage_at_limit": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_remaining_label": "المتبقي",
+  "@platform_admin_usage_remaining_label": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_usage_empty": "لا استهلاك مسجلاً في شهر العدّ الحالي.",
+  "@platform_admin_usage_empty": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_title": "تصدير واستيراد المركز",
+  "@platform_admin_centre_excel_title": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_intro": "نفس بيانات صفحة التصدير عند المدرس (طلاب وفواتير ومدفوعات وحضور ودرجات ومصروفات) — جلب اللقطة نفسها يُسجَّل في سجل تدقيق المنصة.",
+  "@platform_admin_centre_excel_intro": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_load": "جلب بيانات المركز",
+  "@platform_admin_centre_excel_load": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_coming_soon": "تصدير واستيراد المركز الكامل بيجهز — هيتفعل قريباً.",
+  "@platform_admin_centre_excel_coming_soon": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_error": "تعذّرت العملية — حاول تاني.",
+  "@platform_admin_centre_excel_error": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_export_title": "تصدير المركز (CSV)",
+  "@platform_admin_centre_excel_export_title": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_rows": "{count} صف",
+  "@platform_admin_centre_excel_rows": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_download": "تنزيل",
+  "@platform_admin_centre_excel_download": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_import_title": "استيراد طلاب لهذا المركز",
+  "@platform_admin_centre_excel_import_title": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_import_intro": "نفس ملف وقواعد استيراد المدرس — المكرر بالكود أو الاسم والموبايل يُكتشف قبل الإدراج، والاستيراد يُسجَّل في سجل التدقيق.",
+  "@platform_admin_centre_excel_import_intro": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_group_label": "إضافة الطلاب لمجموعة (اختياري)",
+  "@platform_admin_centre_excel_group_label": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_no_group": "من غير مجموعة",
+  "@platform_admin_centre_excel_no_group": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_preview": "جاهز للاستيراد: {ready} — مكرر: {duplicates} — أخطاء: {errors}",
+  "@platform_admin_centre_excel_preview": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "ready": {
+        "type": "int"
+      },
+      "duplicates": {
+        "type": "int"
+      },
+      "errors": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_run": "استيراد الطلاب",
+  "@platform_admin_centre_excel_run": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_no_ready": "مفيش صفوف جاهزة للاستيراد في الملف ده.",
+  "@platform_admin_centre_excel_no_ready": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)"
+  },
+  "platform_admin_centre_excel_summary_created": "أُنشئ: {count}",
+  "@platform_admin_centre_excel_summary_created": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_summary_skipped": "تُخطي: {count}",
+  "@platform_admin_centre_excel_summary_skipped": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_summary_failed": "فشل: {count}",
+  "@platform_admin_centre_excel_summary_failed": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_centre_excel_summary_enrolled": "سُجّل في المجموعة: {count}",
+  "@platform_admin_centre_excel_summary_enrolled": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "platform_admin_announcement_reads": "قُرئت من {reads} من {total} حساب",
+  "@platform_admin_announcement_reads": {
+    "description": "مصدر الويب: platformAdmin (مزامنة أدمن المنصة 2026-12-10)",
+    "placeholders": {
+      "reads": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

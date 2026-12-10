@@ -211,7 +211,7 @@ class OverridesBlock extends ConsumerWidget {
                 onRetry: () => ref
                     .read(
                       workspaceManagerViewModelProvider(
-                        data.workspace.teacherId,
+                        data.workspace!.teacherId,
                       ).notifier,
                     )
                     .load(),
@@ -233,14 +233,14 @@ class OverridesBlock extends ConsumerWidget {
                       if (i > 0) const Divider(height: 18),
                       _OverrideRow(
                         row: overrides.value![i],
-                        teacherId: data.workspace.teacherId,
+                        teacherId: data.workspace!.teacherId,
                         now: now,
                       ),
                     ],
                   const SizedBox(height: 14),
                   const Divider(),
                   const SizedBox(height: 10),
-                  _OverrideAddForm(teacherId: data.workspace.teacherId),
+                  _OverrideAddForm(teacherId: data.workspace!.teacherId),
                 ],
               ),
           },
@@ -569,7 +569,7 @@ class _TemplateApplyBlockState extends ConsumerState<TemplateApplyBlock> {
     final written = await ref
         .read(
           workspaceManagerViewModelProvider(
-            widget.data.workspace.teacherId,
+            widget.data.workspace!.teacherId,
           ).notifier,
         )
         .applyTemplate(

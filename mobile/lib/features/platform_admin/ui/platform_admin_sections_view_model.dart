@@ -10,6 +10,7 @@ import 'package:mister/features/platform_admin/domain/models/platform_admin_enum
 import 'package:mister/features/platform_admin/domain/models/platform_admin_excel_models.dart';
 import 'package:mister/features/platform_admin/domain/models/platform_admin_panel_models.dart';
 import 'package:mister/features/platform_admin/domain/models/platform_admin_support_models.dart';
+import 'package:mister/features/platform_admin/domain/platform_admin_centre_excel.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
 import 'package:mister/features/platform_admin/domain/platform_admin_plans.dart';
@@ -30,6 +31,7 @@ class PlatformAdminSectionsState {
     this.allowlist = const SectionState(),
     this.registration = const SectionState(),
     this.announcements = const SectionState(),
+    this.announcementStats,
     this.ticketFilter,
     this.tickets = const SectionState(),
     this.openTicketId,
@@ -54,6 +56,10 @@ class PlatformAdminSectionsState {
   /// قيمة التسجيل العام — null جاهز = الجدول/المفتاح غائب.
   final SectionState<bool> registration;
   final SectionState<List<PlatformAnnouncement>> announcements;
+
+  /// عدّادات قراءة الإعلانات (0118) — null = غائبة/فاشلة فيُخفى
+  /// سطر العدّاد وحده وتبقى القائمة شغالة (سلوك الويب حرفيًا).
+  final AnnouncementStats? announcementStats;
 
   /// مرشّح التذاكر — null = كل الحالات.
   final TicketStatus? ticketFilter;
@@ -84,6 +90,8 @@ class PlatformAdminSectionsState {
     SectionState<List<AllowlistEntry>>? allowlist,
     SectionState<bool>? registration,
     SectionState<List<PlatformAnnouncement>>? announcements,
+    AnnouncementStats? announcementStats,
+    bool clearAnnouncementStats = false,
     TicketStatus? ticketFilter,
     bool clearTicketFilter = false,
     SectionState<List<AdminTicketRow>>? tickets,
@@ -113,6 +121,9 @@ class PlatformAdminSectionsState {
         allowlist: allowlist ?? this.allowlist,
         registration: registration ?? this.registration,
         announcements: announcements ?? this.announcements,
+        announcementStats: clearAnnouncementStats
+            ? null
+            : (announcementStats ?? this.announcementStats),
         ticketFilter:
             clearTicketFilter ? null : (ticketFilter ?? this.ticketFilter),
         tickets: tickets ?? this.tickets,
@@ -436,7 +447,12 @@ class PlatformAdminSectionsViewModel
   // ——— الإعلانات ———
 
   Future<void> _loadAnnouncements() async {
-    state = state.copyWith(announcements: const SectionState());
+    state = state.copyWith(
+      announcements: const SectionState(),
+      clearAnnouncementStats: true,
+    );
+    // العدّادات مستقلة: فشلها/غيابها يخفي سطر العدّاد وحده.
+    unawaited(_loadAnnouncementStats());
     try {
       final value = await _repo.announcementsAdmin();
       if (_disposed) return;
@@ -451,6 +467,16 @@ class PlatformAdminSectionsViewModel
       state = state.copyWith(
         announcements: const SectionState(section: PanelSectionState.error),
       );
+    }
+  }
+
+  Future<void> _loadAnnouncementStats() async {
+    try {
+      final stats = await _repo.announcementStats();
+      if (_disposed || stats == null) return;
+      state = state.copyWith(announcementStats: stats);
+    } catch (_) {
+      // بلا عدّاد — القائمة نفسها لا تتأثر.
     }
   }
 
