@@ -20,4 +20,14 @@ abstract class AttendanceRepository {
 
   /// left_at (0012).
   Future<void> markLeft(String teacherId, String sessionId, String studentId);
+
+  /// سجل حضور طالب واحد — تبويب الحضور في ملفه (المرجع §3.4؛
+  /// `fetchStudentAttendance` في الويب): الأحدث أولًا.
+  Future<List<StudentAttendanceRecord>> studentHistory(
+      String teacherId, String studentId,);
+
+  /// نسبة الالتزام من view ‏`student_attendance_stats`
+  /// (`fetchStudentAttendanceStats` في الويب).
+  Future<StudentAttendanceStats> studentStats(
+      String teacherId, String studentId,);
 }

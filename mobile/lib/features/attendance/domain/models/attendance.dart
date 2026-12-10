@@ -172,3 +172,64 @@ class SyncResult {
   final int synced;
   final int failed;
 }
+
+/// حضور فعلي = p/l/m — `isAttended` في الويب (attendance/api.ts).
+bool isAttended(AttendanceStatus? status) =>
+    status == AttendanceStatus.present ||
+    status == AttendanceStatus.late ||
+    status == AttendanceStatus.makeup;
+
+/// سجل حصة في تبويب حضور ملف الطالب — `StudentAttendanceRecord`
+/// في الويب حرفيًا (attendance/api.ts — المرجع §3.4).
+class StudentAttendanceRecord {
+  const StudentAttendanceRecord({
+    required this.sessionId,
+    required this.sessionDate,
+    required this.startTime,
+    required this.groupId,
+    required this.groupName,
+    required this.status,
+    required this.homeworkDone,
+    required this.starred,
+  });
+
+  final String sessionId;
+
+  /// 'YYYY-MM-DD'.
+  final String sessionDate;
+
+  /// 'HH:MM:SS'.
+  final String startTime;
+  final String groupId;
+  final String groupName;
+
+  /// null = لم تُسجَّل حالة بعد (شارة «بلا حالة» في الويب).
+  final AttendanceStatus? status;
+  final bool homeworkDone;
+  final bool starred;
+}
+
+/// نسبة الالتزام من view ‏`student_attendance_stats` —
+/// `StudentAttendanceStats` في الويب حرفيًا.
+class StudentAttendanceStats {
+  const StudentAttendanceStats({
+    required this.marked,
+    required this.attended,
+    required this.rate,
+  });
+
+  static const empty = StudentAttendanceStats(
+    marked: 0,
+    attended: 0,
+    rate: null,
+  );
+
+  /// حصص سُجّلت لها حالة (status غير null).
+  final int marked;
+
+  /// منها الحضور الفعلي p/l/m.
+  final int attended;
+
+  /// النسبة % — null عند غياب أي تسجيل.
+  final double? rate;
+}

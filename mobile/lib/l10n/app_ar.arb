@@ -14639,5 +14639,55 @@
   },
   "invoices_sheet_invoice_print": "طباعة الفاتورة",
   "invoices_print_failed": "ما قدرناش نجهّز الطباعة — حاول تاني.",
-  "home_finance_title": "المالية"
+  "home_finance_title": "المالية",
+  "common_paid": "مسدد",
+  "@common_paid": {
+    "description": "مصدر الويب: common.paid"
+  },
+  "common_remaining": "باقي {amount}",
+  "@common_remaining": {
+    "description": "مصدر الويب: common.remaining",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_overpaid_by": "مدفوع زيادة {amount}",
+  "@invoices_overpaid_by": {
+    "description": "مصدر الويب: invoices.overpaidBy",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_sheet_issue_none_created_student": "فاتورة {name} لشهر {month} صادرة بالفعل",
+  "@invoices_sheet_issue_none_created_student": {
+    "description": "مصدر الويب: invoices.sheetIssueNoneCreatedStudent",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_sheet_month_invalid": "الشهر غير صحيح — لازم يكون بين ١ و١٢",
+  "@invoices_sheet_month_invalid": {
+    "description": "مصدر الويب: invoices.sheetMonthInvalid"
+  },
+  "invoices_api_error_discount_negative": "قيمة الخصم لا يمكن أن تكون سالبة",
+  "@invoices_api_error_discount_negative": {
+    "description": "مصدر الويب: invoices.apiErrorDiscountNegative"
+  },
+  "invoices_api_error_discount_exceeds_total": "الخصم أكبر من إجمالي الفاتورة",
+  "@invoices_api_error_discount_exceeds_total": {
+    "description": "مصدر الويب: invoices.apiErrorDiscountExceedsTotal"
+  },
+  "invoices_api_error_discount_invalid": "قيمة الخصم غير صالحة — اكتب رقمًا فقط",
+  "@invoices_api_error_discount_invalid": {
+    "description": "مصدر الويب: invoices.apiErrorDiscountInvalid"
+  }
 }

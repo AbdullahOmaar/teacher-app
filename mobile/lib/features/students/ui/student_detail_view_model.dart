@@ -12,6 +12,7 @@ class StudentDetailData {
     required this.enrollments,
     required this.groups,
     required this.balance,
+    this.isOwner = true,
   });
 
   /// null = طالب غير موجود (فراغ مهذب في الـView — لا خطأ).
@@ -19,6 +20,11 @@ class StudentDetailData {
   final List<Enrollment> enrollments;
   final List<Group> groups;
   final double balance;
+
+  /// تبويب المدفوعات للمالك فقط (الويب يخفيه عن المساعد).
+  /// تعذّر تحديد الملكية = يظهر التبويب ويفحصه فيوموديله بنفسه
+  /// (RLS هي الحارس الفعلي) — لا كسر لملف الطالب كله.
+  final bool isOwner;
 
   String groupName(String groupId) {
     for (final g in groups) {
@@ -58,12 +64,22 @@ class StudentDetailViewModel
       final enrollments = await repo.listStudentEnrollments(teacherId, arg);
       final balances = await repo.balances(teacherId);
       final groups = await ref.read(groupsRepositoryProvider).list(teacherId);
+      var isOwner = true;
+      try {
+        final workspace =
+            await ref.read(teacherRepositoryProvider).currentWorkspace();
+        final uid = ref.read(authGatewayProvider).currentUserId;
+        isOwner = uid == null || workspace.ownerUserId == uid;
+      } catch (_) {
+        // تبقى true — فيوموديل المدفوعات يعيد الفحص بصرامة.
+      }
       state = UiState.data(
         StudentDetailData(
           student: student,
           enrollments: enrollments,
           groups: groups,
           balance: balances[arg] ?? 0,
+          isOwner: isOwner,
         ),
       );
     } on AppError catch (e) {

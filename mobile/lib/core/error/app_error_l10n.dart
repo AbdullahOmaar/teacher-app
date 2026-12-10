@@ -166,6 +166,13 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'enrol_card_create_error' => l10n.enrol_card_create_error,
     'enrol_card_toggle_error' => l10n.enrol_card_toggle_error,
     'enrol_no_origin' => l10n.enrol_no_origin,
+    // إصدار فواتير الطالب (تبويب المدفوعات): أخطاء الخصم بمفاتيحها.
+    'invoices_api_error_discount_negative' =>
+      l10n.invoices_api_error_discount_negative,
+    'invoices_api_error_discount_exceeds_total' =>
+      l10n.invoices_api_error_discount_exceeds_total,
+    'invoices_api_error_discount_invalid' =>
+      l10n.invoices_api_error_discount_invalid,
     _ => l10n.common_unexpected_error,
   };
 }

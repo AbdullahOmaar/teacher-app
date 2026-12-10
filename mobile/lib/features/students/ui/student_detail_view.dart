@@ -13,13 +13,16 @@ import 'package:mister/core/widgets/app_sheet.dart';
 import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/students/ui/student_detail_tabs.dart';
 import 'package:mister/features/students/ui/student_detail_view_model.dart';
+import 'package:mister/features/students/ui/student_payments_tab.dart';
 import 'package:mister/features/students/ui/student_form_sheet.dart';
 import 'package:mister/features/students/ui/students_list_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// 4-3 ملف طالب — ترويسة + تبويبات (بيانات/مجموعات حقيقية،
-/// وبقية التبويبات بحالة «قريبًا» المصممة — سابقة الويب).
+/// 4-3 ملف طالب — ترويسة + تبويبات الويب الستة (المرجع §3.4):
+/// بيانات/مجموعات/حضور/مدفوعات (للمالك فقط)/درجات حقيقية،
+/// والملاحظات «قريبًا» كما في الويب نفسه.
 class StudentDetailView extends ConsumerStatefulWidget {
   const StudentDetailView({required this.studentId, super.key});
 
@@ -62,14 +65,18 @@ class _StudentDetailViewState extends ConsumerState<StudentDetailView> {
   Widget _body(BuildContext context, StudentDetailData data) {
     final l10n = AppLocalizations.of(context);
     final student = data.student!;
+    // المدفوعات مخفية عن المساعد كما في الويب (المالية بـRLS أيضًا).
     final tabs = [
       l10n.students_detail_tab_data,
       l10n.students_detail_tab_groups,
       l10n.students_detail_tab_att,
-      l10n.students_detail_tab_pay,
+      if (data.isOwner) l10n.students_detail_tab_pay,
       l10n.students_detail_tab_grades,
       l10n.students_detail_tab_notes,
     ];
+    final payIndex = data.isOwner ? 3 : -1;
+    final gradesIndex = data.isOwner ? 4 : 3;
+    final notesIndex = data.isOwner ? 5 : 4;
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 24),
       children: [
@@ -124,7 +131,19 @@ class _StudentDetailViewState extends ConsumerState<StudentDetailView> {
         const SizedBox(height: 16),
         if (_tab == 0) _dataTab(context, data),
         if (_tab == 1) _groupsTab(context, data),
-        if (_tab >= 2) const ComingSoonState(),
+        if (_tab == 2)
+          StudentAttendanceTab(
+            studentId: student.id,
+            enrollments: data.enrollments,
+            groups: data.groups,
+          ),
+        if (_tab == payIndex)
+          StudentPaymentsTab(
+            studentId: student.id,
+            studentName: student.name,
+          ),
+        if (_tab == gradesIndex) StudentGradesTab(studentId: student.id),
+        if (_tab == notesIndex) const StudentNotesTab(),
       ],
     );
   }
