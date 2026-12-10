@@ -6,18 +6,30 @@
 // المستخدم + نصوص المساعد الحقيقية فقط (المُعلَّبة استثناء موثّق:
 // نصوص تأكيد واجهة لا محتوى محادثة، فلا تشغل نافذة الأدوار العشرة).
 
+import 'package:mister/features/assistant/domain/models/assistant_reply.dart';
+
 /// حالة بطاقة الاقتراح — مرآة `ProposalState` في الويب.
 enum ProposalState { pending, executed, cancelled, stopped, failed }
 
-/// سطر واحد في معاينة الاقتراح: تسمية + قيمة. التسمية إما مفتاح
-/// ARB (`field*` — الـView تترجمه) أو نص خام (مدخلات حمولة أداة
-/// غير معروفة — مفاتيح الحمولة نفسها، لا نص واجهة).
+/// سطر واحد في معاينة الاقتراح: تسمية + قيمة. التسمية/القيمة إما
+/// مفتاح ARB بمعاملاته (الـView يترجمه — نصوص الويب حرفيًا) أو
+/// نص خام من الحمولة (أسماء محلولة/أسباب تخطٍّ من الخادم).
 class ProposalLine {
-  const ProposalLine({this.labelKey, this.labelRaw, required this.value});
+  const ProposalLine({
+    this.labelKey,
+    this.labelRaw,
+    this.labelParams = const {},
+    this.value = '',
+    this.valueKey,
+    this.valueParams = const {},
+  });
 
   final String? labelKey;
   final String? labelRaw;
+  final Map<String, Object> labelParams;
   final String value;
+  final String? valueKey;
+  final Map<String, Object> valueParams;
 }
 
 sealed class ChatMessage {
@@ -41,11 +53,15 @@ class ChatTextMessage extends ChatMessage {
     this.text,
     this.textKey,
     this.params = const {},
+    this.options = const [],
   });
 
   final String? text;
   final String? textKey;
   final Map<String, Object> params;
+
+  /// خيارات سريعة تحت الرد (تُعرض تحت أحدث رد فقط — مرآة الويب).
+  final List<AssistantReplyOption> options;
 }
 
 /// نتيجة قراءة منظمة: أداة + نتيجتها الخام — الـView يرسمها
@@ -55,10 +71,18 @@ class ChatReadMessage extends ChatMessage {
     required super.id,
     required this.tool,
     required this.result,
+    this.answerText,
+    this.options = const [],
   });
 
   final String tool;
   final Map<String, Object?> result;
+
+  /// نص الإجابة المختصر من الدالة — عند حضوره يُعرض بدل التفكيك.
+  final String? answerText;
+
+  /// خيارات متابعة تحت أحدث نتيجة قراءة فقط (مرآة الويب).
+  final List<AssistantReplyOption> options;
 }
 
 /// بطاقة اقتراح: أداة + runId + هاش الحمولة + انتهاء الصلاحية +
@@ -133,4 +157,103 @@ List<Map<String, Object?>> readRecords(Object? value) {
     }
   }
   return out;
+}
+
+/// قيمة احتياطي القراءة العامة كنص واحد — مرآة `genericValueText`
+/// في الويب: أرقام/نصوص كما هي، وقوائم بفاصلها، وكائنات متداخلة
+/// بأسطرها — فلا يظهر JSON خام مهما رجع. الفاصل يمرّره الـView
+/// من ARB (`settings_join_separator`).
+String genericValueText(Object? value, String separator) {
+  if (value is String) return value;
+  if (value is num || value is bool) return value.toString();
+  if (value is List) {
+    return value
+        .map((v) => genericValueText(v, separator))
+        .where((s) => s.isNotEmpty)
+        .join(separator);
+  }
+  if (value is Map) {
+    return value.entries
+        .map((e) => '${e.key}: ${genericValueText(e.value, separator)}')
+        .where((s) => !s.endsWith(': '))
+        .join(' · ');
+  }
+  return '';
+}
+
+/// مداخل نتيجة قراءة عامة كأسطر «تسمية: قيمة» مصممة — احتياطي
+/// أي أداة غير معروفة الشكل (group_report/compare_groups وغيرها).
+List<({String label, String value})> genericReadEntries(
+  Map<String, Object?> result,
+  String separator,
+) {
+  return [
+    for (final e in result.entries)
+      if (genericValueText(e.value, separator).isNotEmpty)
+        (label: e.key, value: genericValueText(e.value, separator)),
+  ];
+}
+
+/// شريط نسبة واحد في بطاقة نتيجة — تسميته إما مفتاح ARB
+/// (نسبة تسليم الواجب) أو اسم مجموعة خام.
+class ResultBar {
+  const ResultBar({this.labelKey, this.labelRaw, required this.rate});
+
+  final String? labelKey;
+  final String? labelRaw;
+  final num rate;
+}
+
+/// أشرطة النسب — مرآة `ResultBars` في الويب: من أرقام النتيجة
+/// نفسها؛ غياب المقام أو النسبة = لا شريط (لا نسبة مخترعة).
+List<ResultBar> resultBars(String tool, Map<String, Object?> result) {
+  final bars = <ResultBar>[];
+  if (tool == 'homework_summary') {
+    final attended = readNum(result['attended']);
+    if (attended > 0) {
+      bars.add(
+        ResultBar(
+          labelKey: 'assistant_bar_homework_rate',
+          rate: (readNum(result['submitted']) / attended * 100).round(),
+        ),
+      );
+    }
+  } else if (tool == 'group_report') {
+    final hw = result['homework'];
+    if (hw is Map && hw['rate'] is num) {
+      bars.add(
+        ResultBar(
+          labelKey: 'assistant_bar_homework_rate',
+          rate: hw['rate'] as num,
+        ),
+      );
+    }
+  } else if (tool == 'compare_groups') {
+    for (final g in readRecords(result['groups'])) {
+      final hw = g['homework'];
+      if (hw is Map && hw['rate'] is num) {
+        final name = readStr(g['name']);
+        bars.add(
+          ResultBar(
+            labelRaw: name.isNotEmpty ? name : readStr(g['group_id']),
+            rate: hw['rate'] as num,
+          ),
+        );
+      }
+    }
+  }
+  return bars;
+}
+
+/// نص النتيجة القابل للنسخ/المشاركة — مرآة `readShareText`:
+/// نص الإجابة المختصر إن حضر، وإلا أسطر «تسمية: قيمة».
+String readShareText(
+  Map<String, Object?> result,
+  String? answerText,
+  String separator,
+) {
+  if (answerText != null && answerText.isNotEmpty) return answerText;
+  return genericReadEntries(result, separator)
+      .map((e) => '${e.label}: ${e.value}')
+      .join('\n');
 }

@@ -74,17 +74,21 @@ class AssistantServiceImpl implements AssistantService {
       'action': 'message',
       'teacher_id': teacherId,
       'message': message,
-      'history': sliceAssistantHistory(history)
-          .map((turn) => turn.toJson())
-          .toList(),
+      'history':
+          sliceAssistantHistory(history).map((turn) => turn.toJson()).toList(),
     });
     final runId = data['run_id'] is String ? data['run_id'] as String : '';
     final tool = data['tool'] is String ? data['tool'] as String : '';
     if (data['status'] == 'answered') {
+      final answerText = data['answer_text'];
       return AssistantAnswered(
         runId: runId,
         tool: tool,
         result: _asResultMap(data['result']),
+        options: parseAssistantReplyOptions(data['options']),
+        // نص الإجابة المختصر — حقل إضافي؛ غيابه/فراغه = عرض هيكلي.
+        answerText:
+            answerText is String && answerText.isNotEmpty ? answerText : null,
       );
     }
     if (data['status'] == 'proposed') {
@@ -98,9 +102,8 @@ class AssistantServiceImpl implements AssistantService {
         payloadHash: data['payload_hash'] is String
             ? data['payload_hash'] as String
             : '',
-        expiresAt: data['expires_at'] is String
-            ? data['expires_at'] as String
-            : '',
+        expiresAt:
+            data['expires_at'] is String ? data['expires_at'] as String : '',
       );
     }
     // رد بلا حالة معروفة = بلا رد صالح من الدالة (الويب: خطأ شبكة).
@@ -134,6 +137,7 @@ class AssistantServiceImpl implements AssistantService {
     return ConfirmResult(
       tool: data['tool'] is String ? data['tool'] as String : '',
       result: _asResultMap(data['result']),
+      options: parseAssistantReplyOptions(data['options']),
     );
   }
 

@@ -1,5 +1,6 @@
 // حالة المساعد + دور المحادثة + التأكيد — عقود v3.1 §9-1
 // (من `src/features/assistant/apiAssistant.ts` حرفيًا).
+import 'package:mister/features/assistant/domain/models/assistant_reply.dart';
 
 /// مصدر المفتاح الفعّال: مفتاح المدرّس (BYOK) أو مفتاح المنصة.
 enum AssistantKeySource { byok, platform }
@@ -77,10 +78,16 @@ enum AssistantStopMode {
   final String wireValue;
 }
 
-/// نتيجة تأكيد اقتراح (`action: 'confirm'`).
+/// نتيجة تأكيد اقتراح (`action: 'confirm'`) — مع خيارات ما بعد
+/// التنفيذ (ذاكرة 0131: زر «انسَ ده» بعد الحفظ؛ غيابها = بلا خيارات).
 class ConfirmResult {
-  const ConfirmResult({required this.tool, required this.result});
+  const ConfirmResult({
+    required this.tool,
+    required this.result,
+    this.options = const [],
+  });
 
   final String tool;
   final Map<String, Object?> result;
+  final List<AssistantReplyOption> options;
 }

@@ -9,6 +9,7 @@ import 'package:mister/core/widgets/app_sheet.dart';
 import 'package:mister/features/assistant/data/assistant_error_mapper.dart';
 import 'package:mister/features/assistant/domain/models/assistant_chat.dart';
 import 'package:mister/features/assistant/domain/models/assistant_permissions.dart';
+import 'package:mister/features/assistant/domain/models/assistant_reply.dart';
 import 'package:mister/features/assistant/domain/models/assistant_status.dart';
 import 'package:mister/features/assistant/ui/assistant_proposal_view.dart';
 import 'package:mister/features/assistant/ui/assistant_quick_actions_view.dart';
@@ -263,16 +264,10 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
         body: l10n.assistant_disabled_body,
       );
     }
-    if (!status.chatReady) {
-      // قرار مدير #180 (أمر مالك ~06:08 — شاشة مفاتيح BYOK مخفية
-      // في v1): بطاقة «بلا مفتاح» بلا زر إجراء — الشاشة نفسها
-      // (/settings/assistant-key) باقية، بس بلا مدخل تنقّل في v1.
-      return _StatusCard(
-        icon: Icons.key_outlined,
-        title: l10n.assistant_no_key_title,
-        body: l10n.assistant_no_key_body,
-      );
-    }
+    // بطاقة «من غير مفتاح» اتشالت نهائيًا من جهة العميل (قرار
+    // مالك 2026-12-01: كارت «أضف مفتاحك» ممنوع يظهر للعميل
+    // أبدًا — مرآة الويب). بلا جاهزية محادثة تُعرض الشاشة بلا
+    // ملّحن ولا إجراءات سريعة فقط.
     return _chat(context, state);
   }
 
@@ -286,7 +281,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
         // `FeatureIntro featureId="assistant-deterministic"` في الويب).
         const FeatureIntro(featureId: 'assistant-deterministic'),
         Expanded(
-          child: isEmpty
+          child: isEmpty && state.chatReady
               ? ListView(
                   controller: _scrollController,
                   padding: const EdgeInsetsDirectional.all(16),
@@ -319,7 +314,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
                   },
                 ),
         ),
-        if (!isEmpty)
+        if (!isEmpty && state.chatReady)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
             child: AssistantQuickActionsPills(
@@ -352,9 +347,22 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
               ],
             ),
           ),
-        _composer(context, state),
+        if (state.chatReady) _composer(context, state),
       ],
     );
+  }
+
+  /// الخيارات السريعة تحت أحدث رد فقط وبلا شغل جارٍ (مرآة الويب).
+  bool _showOptions(AssistantChatState state, ChatMessage message) {
+    final options = switch (message) {
+      ChatTextMessage(options: final o) => o,
+      ChatReadMessage(options: final o) => o,
+      _ => const <AssistantReplyOption>[],
+    };
+    return !state.busy &&
+        options.isNotEmpty &&
+        state.messages.isNotEmpty &&
+        state.messages.last.id == message.id;
   }
 
   Widget _composer(BuildContext context, AssistantChatState state) {
@@ -436,17 +444,47 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
         final text = message.text ?? assistantChatText(l10n, message);
         return Align(
           alignment: AlignmentDirectional.centerStart,
-          child: Text(text, style: theme.textTheme.bodyMedium),
-        );
-      case ChatReadMessage(tool: final tool, result: final result):
-        return Container(
-          padding: const EdgeInsetsDirectional.all(12),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: colors.border),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(text, style: theme.textTheme.bodyMedium),
+              if (_showOptions(state, message))
+                _ReplyOptions(
+                  options: message.options,
+                  onPick: _viewModel.send,
+                ),
+            ],
           ),
-          child: AssistantReadView(tool: tool, result: result),
+        );
+      case ChatReadMessage(
+          tool: final tool,
+          result: final result,
+          answerText: final answerText,
+        ):
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsetsDirectional.all(12),
+              decoration: BoxDecoration(
+                color: colors.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.border),
+              ),
+              child: AssistantReadView(
+                tool: tool,
+                result: result,
+                answerText: answerText,
+              ),
+            ),
+            if (_showOptions(state, message))
+              _ReplyOptions(
+                options: message.options,
+                onPick: _viewModel.send,
+              ),
+          ],
         );
       case ChatProposalMessage():
         return AssistantProposalCard(
@@ -721,6 +759,114 @@ class _MatrixGroup extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// أزرار خيارات الرد السريعة — مرآة `ReplyOptions` في الويب:
+/// حبوب مدوّرة متراكبة عموديًا؛ ضغط النشط يرسل رسالته في مسار
+/// المحادثة نفسه، وغير الجاهز معطّل بشارة «قريبًا».
+class _ReplyOptions extends StatelessWidget {
+  const _ReplyOptions({required this.options, required this.onPick});
+
+  final List<AssistantReplyOption> options;
+  final void Function(String message) onPick;
+
+  static const _icons = <String, IconData>{
+    'unpaid_students': Icons.receipt_long_outlined,
+    'absence_summary': Icons.event_busy_outlined,
+    'collection_summary': Icons.account_balance_wallet_outlined,
+    'homework_summary': Icons.menu_book_outlined,
+    'sessions_overview': Icons.calendar_month_outlined,
+    'generate_sessions': Icons.event_available_outlined,
+    'add_student': Icons.person_add_outlined,
+    'set_homework': Icons.check_box_outlined,
+    'entity_search': Icons.search,
+    'alert_status': Icons.notifications_active_outlined,
+    'create_alert_rule': Icons.notifications_active_outlined,
+    'create_reminder': Icons.notifications_outlined,
+    'memory_list': Icons.menu_book_outlined,
+    'memory_remember': Icons.menu_book_outlined,
+    'memory_forget_last': Icons.menu_book_outlined,
+    'remind_unpaid': Icons.notifications_outlined,
+    'remind_absence': Icons.notifications_outlined,
+    'remind_homework': Icons.notifications_outlined,
+    'alert_rule': Icons.notifications_active_outlined,
+    'entity_group_report': Icons.search,
+    'entity_group_homework': Icons.menu_book_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final option in options)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 8),
+              child: Material(
+                color: colors.soft,
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: option.disabled || option.message == null
+                      ? null
+                      : () => onPick(option.message!),
+                  child: Opacity(
+                    opacity:
+                        option.disabled || option.message == null ? 0.5 : 1,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_icons[option.id] != null) ...[
+                            Icon(
+                              _icons[option.id],
+                              size: 15,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              option.label,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                          if (option.soon) ...[
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.schedule_outlined,
+                              size: 12,
+                              color: colors.muted,
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              l10n.assistant_soon_badge,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: colors.muted),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
