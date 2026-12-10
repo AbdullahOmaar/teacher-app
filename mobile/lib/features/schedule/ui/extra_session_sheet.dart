@@ -15,14 +15,24 @@ import 'package:mister/features/schedule/ui/schedule_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// يعرض ورقة حصة إضافية — يعيد true عند إضافة ناجحة.
-Future<bool?> showExtraSessionSheet(BuildContext context) {
-  return showAppSheet<bool>(context, child: const ExtraSessionSheet());
+/// [initialDate] تاريخ ابتدائي (منتقي الحضور يمرّر اليوم المختار
+/// كما الويب 3A-911) — بلا قيمة يبدأ الحقل فارغًا كما كان.
+Future<bool?> showExtraSessionSheet(
+  BuildContext context, {
+  DateTime? initialDate,
+}) {
+  return showAppSheet<bool>(
+    context,
+    child: ExtraSessionSheet(initialDate: initialDate),
+  );
 }
 
 /// نموذج حصة إضافية/مراجعة (تفصيل F1-T6 ‏4-8): مجموعة/تاريخ/ميعاد/مدة/ملحوظة.
 /// التاريخ والميعاد بمنتقيات النظام؛ التحقق بمفاتيح `schedule_extra_*`.
 class ExtraSessionSheet extends ConsumerStatefulWidget {
-  const ExtraSessionSheet({super.key});
+  const ExtraSessionSheet({this.initialDate, super.key});
+
+  final DateTime? initialDate;
 
   @override
   ConsumerState<ExtraSessionSheet> createState() => _ExtraSessionSheetState();
@@ -45,6 +55,7 @@ class _ExtraSessionSheetState extends ConsumerState<ExtraSessionSheet> {
   @override
   void initState() {
     super.initState();
+    _date = widget.initialDate;
     _loadGroups();
   }
 

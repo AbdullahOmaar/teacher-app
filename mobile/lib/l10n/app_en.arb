@@ -158,7 +158,7 @@
   "attendance_no_groups_title": "No groups yet — so no sessions are generated",
   "attendance_no_groups_hint": "Create a group and set its days and time, and its sessions will be generated automatically and appear here for attendance.",
   "attendance_no_sessions_title": "No sessions on this day",
-  "attendance_no_sessions_hint": "Try another date, or check the groups' schedule from the Schedule screen.",
+  "attendance_no_sessions_hint": "Sessions are generated from the groups’ weekly schedule — if there is a session today outside the schedule, add it as an extra session from the button below.",
   "attendance_chip_cancelled_suffix": " (cancelled)",
   "attendance_kind_extra": "Extra",
   "attendance_kind_moved": "Moved",
@@ -201,6 +201,7 @@
   "attendance_no_phone_left": "No guardian number to send “Left”",
   "attendance_remaining_no_status": "{count} remaining with no status",
   "attendance_all_marked": "Everyone is marked",
+  "attendance_add_extra_action": "Add an extra session",
   "attendance_scan_qr": "Scan QR",
   "attendance_mark_all_present": "Mark all present",
   "attendance_scanner_session_label": "{group} · {date} · {time}",
@@ -3200,6 +3201,9 @@
   },
   "@attendance_all_marked": {
     "description": "مصدر الويب: attendance.allMarked"
+  },
+  "@attendance_add_extra_action": {
+    "description": "مصدر الويب: attendance.addExtraAction"
   },
   "@attendance_scan_qr": {
     "description": "مصدر الويب: attendance.scanQr"
