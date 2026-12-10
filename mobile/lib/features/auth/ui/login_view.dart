@@ -10,6 +10,7 @@ import 'package:mister/core/widgets/app_text_field.dart';
 import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/features/auth/ui/login_view_model.dart';
+import 'package:mister/features/auth/ui/portal_entry_sheet.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// شاشة تسجيل الدخول (F1-T5) — بريد + كلمة سر عبر AuthRepository،
@@ -152,6 +153,15 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     onPressed: configured && !state.resetSending
                         ? _forgotPassword
                         : null,
+                  ),
+                  const SizedBox(height: 8),
+                  // مدخل ولي الأمر/الطالب (مزامنة 2026-12-10): رابط
+                  // موقّع أو حساب — الأسطح قائمة، ده طريق الوصول.
+                  AppButton(
+                    label: l10n.auth_portal_entry,
+                    variant: AppButtonVariant.soft,
+                    full: true,
+                    onPressed: () => showPortalEntrySheet(context),
                   ),
                   if (!configured) ...[
                     const SizedBox(height: 16),

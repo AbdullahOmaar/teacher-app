@@ -11,8 +11,9 @@ import 'package:flutter/foundation.dart';
 /// لا يصله أي حدث فلا يوجّه أبدًا، وسلوك التطبيق يبقى كما كان.
 ///
 /// الأسطح العامة (لا يلمسها الحارس أبدًا): `/splash` و`/login`
-/// وبوابات التوكن — `/portal-mode` و`/exam/:token` (جلسات بوابة
-/// منفصلة عن GoTrue بعقد F2-T5).
+/// وبوابات التوكن — `/portal-mode` و`/exam/:token` وأشكال روابط
+/// الويب العامة (`/portal`، `/student-portal`، `/exam`،
+/// `/reset-password`) — جلسات بوابة منفصلة عن GoTrue بعقد F2-T5.
 class SessionGuard extends ChangeNotifier {
   bool? _signedIn;
 
@@ -31,7 +32,12 @@ class SessionGuard extends ChangeNotifier {
     return path == '/splash' ||
         path == '/login' ||
         path == '/portal-mode' ||
-        path.startsWith('/exam/');
+        path == '/portal' ||
+        path.startsWith('/portal/') ||
+        path == '/student-portal' ||
+        path == '/exam' ||
+        path.startsWith('/exam/') ||
+        path == '/reset-password';
   }
 
   /// قرار التوجيه لمسار حالي — null = بلا توجيه.

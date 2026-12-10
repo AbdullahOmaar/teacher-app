@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/router/app_shell.dart';
+import 'package:mister/core/router/deep_link.dart';
+import 'package:mister/core/router/link_state_view.dart';
 import 'package:mister/core/router/session_guard.dart';
 import 'package:mister/features/activity/ui/activity_view.dart';
 import 'package:mister/features/attendance/ui/attendance_session_view.dart';
@@ -65,7 +67,15 @@ GoRouter? _liveAppRouter;
 GoRouter? get liveAppRouter => _liveAppRouter;
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final router = createAppRouter(ref.watch(sessionGuardProvider));
+  // رابط عميق عند الإقلاع (بوابة/امتحان/تعيين كلمة سر) يفتح سطحه
+  // مباشرة بدل السبلاش؛ غيره يبدأ بالسبلاش كالمعتاد.
+  final platformRoute =
+      WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+  final deepLink = parseDeepLink(platformRoute);
+  final router = createAppRouter(
+    ref.watch(sessionGuardProvider),
+    initialLocation: deepLink?.location ?? '/splash',
+  );
   _liveAppRouter = router;
   ref.onDispose(() {
     if (identical(_liveAppRouter, router)) _liveAppRouter = null;
@@ -73,10 +83,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-GoRouter createAppRouter(SessionGuard guard) => GoRouter(
-  initialLocation: '/splash',
-  refreshListenable: guard,
-  redirect: (context, state) => guard.redirect(state.uri.toString()),
+GoRouter createAppRouter(
+  SessionGuard guard, {
+  String initialLocation = '/splash',
+}) =>
+    GoRouter(
+      initialLocation: initialLocation,
+      refreshListenable: guard,
+      redirect: (context, state) => guard.redirect(state.uri.toString()),
+      // مسار غير معروف = 404 مصمم بنصوص الويب، لا خطأ خام.
+      errorBuilder: (context, state) => const LinkNotFoundView(),
   routes: [
     GoRoute(
       path: '/splash',
@@ -263,6 +279,56 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
       path: '/exam/:token',
       builder: (context, state) =>
           ExamView(rawToken: state.pathParameters['token']!),
+    ),
+    // أشكال روابط الويب العامة حرفيًا (روابط عميقة — مزامنة
+    // 2026-12-10): الرابط اللي بيتبعت لولي الأمر/الطالب يفتح نفس
+    // السطح داخل التطبيق. الاعتماد هو التوكن الموقّع خادميًا.
+    GoRoute(
+      path: '/portal',
+      builder: (context, state) {
+        final params = state.uri.queryParameters;
+        return PortalModeView(
+          role: PortalAccountRole.guardian,
+          studentId: params['student'],
+          rawToken: params['t'] ?? params['token'],
+        );
+      },
+      routes: [
+        GoRoute(
+          path: ':studentId',
+          builder: (context, state) {
+            final params = state.uri.queryParameters;
+            return PortalModeView(
+              role: PortalAccountRole.guardian,
+              studentId: state.pathParameters['studentId'],
+              rawToken: params['t'] ?? params['token'],
+            );
+          },
+        ),
+      ],
+    ),
+    GoRoute(
+      path: '/student-portal',
+      builder: (context, state) {
+        final params = state.uri.queryParameters;
+        return PortalModeView(
+          role: PortalAccountRole.student,
+          rawToken: params['t'] ?? params['token'],
+        );
+      },
+    ),
+    GoRoute(
+      path: '/exam',
+      builder: (context, state) {
+        final params = state.uri.queryParameters;
+        return ExamView(rawToken: params['t'] ?? params['token'] ?? '');
+      },
+    ),
+    // تعيين كلمة السر من رابط عميق — نقطة ربط #377 (الشاشة
+    // الكاملة هناك)؛ لحد الدمج حالة مصممة بلا خطأ خام.
+    GoRoute(
+      path: '/reset-password',
+      builder: (context, state) => const ResetPasswordLinkView(),
     ),
     // F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): خارج القشرة،
     // والدخول إليها من الإعدادات (لا تبويب خامس ولا صفحة «المزيد»).
