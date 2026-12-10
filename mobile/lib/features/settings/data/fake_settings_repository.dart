@@ -90,6 +90,8 @@ class FakeSettingsRepository implements SettingsRepository {
           access.student[StudentSection.homework] ?? true,
       portalStudentShowGrades: access.student[StudentSection.grades] ?? true,
       portalStudentShowMoney: access.student[StudentSection.money] ?? true,
+      portalStudentShowContent:
+          access.student[StudentSection.content] ?? true,
       updatedAt: FakeDatabase.nowFn(),
     );
   }
@@ -189,6 +191,30 @@ class FakeSettingsRepository implements SettingsRepository {
     await _delay();
     _db.teacherSettings = _db.teacherSettings.copyWith(
       showMascot: visible,
+      updatedAt: FakeDatabase.nowFn(),
+    );
+  }
+
+  @override
+  Future<void> updateTheme(String teacherId, SettingsTheme theme) async {
+    await _delay();
+    _db.teacherSettings = _db.teacherSettings.copyWith(
+      theme: theme,
+      updatedAt: FakeDatabase.nowFn(),
+    );
+  }
+
+  @override
+  Future<void> updatePrintFont(String teacherId, String? printFont) async {
+    await _delay();
+    if (printFont != null && !isPrintFontKey(printFont)) {
+      throw const AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'settings_settings_api_print_font_invalid',
+      );
+    }
+    _db.teacherSettings = _db.teacherSettings.copyWith(
+      printFont: printFont,
       updatedAt: FakeDatabase.nowFn(),
     );
   }

@@ -59,7 +59,7 @@ void main() {
       expect(find.text('فريق العمل (المساعدون)'), findsOneWidget);
       expect(find.text('أعضاء الفريق: 2 من 5'), findsOneWidget);
       expect(find.text('دعوة بالبريد الإلكتروني'), findsOneWidget);
-      expect(find.text('إضافة بمعرّف الحساب'), findsOneWidget);
+      expect(find.text('إضافة باليوزرنيم أو التليفون'), findsOneWidget);
       expect(
         find.text(
           'دعوات معلّقة (1) — بتتفعّل تلقائياً عند دخول صاحب البريد',
@@ -68,7 +68,8 @@ void main() {
       );
       expect(find.text('new@example.com'), findsOneWidget);
       expect(find.text('أعضاء الفريق الحاليون'), findsOneWidget);
-      expect(find.text('assistant@example.com'), findsOneWidget);
+      expect(find.text('مساعد الديمو'), findsOneWidget);
+      expect(find.text('@demo.assistant'), findsOneWidget);
       // ملاحظة قفل صلاحية المالية تحت رقائق الصلاحيات.
       expect(find.textContaining('عرض المالية'), findsWidgets);
       // زر الإرسال ظاهر دائمًا؛ ورابط mailto (`settings_notify_by_email`)

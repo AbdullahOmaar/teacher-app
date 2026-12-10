@@ -333,4 +333,49 @@ class TeamRepositoryImpl implements TeamRepository {
       },
     );
   }
+
+  static bool _isMissingRpc(AppError e) =>
+      e.postgresCode == 'PGRST202' ||
+      e.postgresCode == '42883' ||
+      e.arbKey == 'common_schema_missing';
+
+  @override
+  Future<Map<String, TeamDirectoryEntry>> directory(String teacherId) async {
+    try {
+      final rows = await _service.rpcList('my_team_directory', {
+        'p_teacher_id': teacherId,
+      });
+      return parseTeamDirectory(rows);
+    } catch (_) {
+      // مرآة الويب: أي خطأ في الدليل = خريطة فاضية، والعرض يرجع
+      // لبريد الدعوة أو وسم «مساعد» — لا خطأ يصل للمستخدم.
+      return const {};
+    }
+  }
+
+  @override
+  Future<FoundAccount?> findAccountByHandle(String handle) async {
+    try {
+      final row = await _service.rpc('find_account_by_handle', {
+        'p_handle': handle,
+      });
+      return parseFoundAccount(row);
+    } on AppError catch (e) {
+      if (_isMissingRpc(e)) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<FoundAccount?> findAccountByPhone(String phone) async {
+    try {
+      final row = await _service.rpc('find_account_by_phone', {
+        'p_phone': normalizeEgPhoneInput(phone),
+      });
+      return parseFoundAccount(row);
+    } on AppError catch (e) {
+      if (_isMissingRpc(e)) return null;
+      rethrow;
+    }
+  }
 }

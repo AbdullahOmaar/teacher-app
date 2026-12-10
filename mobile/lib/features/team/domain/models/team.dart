@@ -1,3 +1,4 @@
+import 'package:mister/core/phone/egyptian_phone.dart';
 import 'package:mister/features/auth/domain/models/teacher.dart';
 
 /// عضو الفريق = صف `teacher_members` — مرآة `TeacherMemberRow`
@@ -77,3 +78,87 @@ final uuidRe = RegExp(
 /// (`settings/sections/helpers.ts`): أول 8 أحرف … آخر 4.
 String shortId(String id) =>
     id.length <= 12 ? id : '${id.substring(0, 8)}…${id.substring(id.length - 4)}';
+
+
+/// طريقة إضافة عضو موجود — مرآة `addMethod` في TeamPage بالويب.
+enum TeamAddMethod { handle, phone }
+
+/// نتيجة حلّ يوزرنيم/تليفون لحساب — مرآة `FoundAccount` في الويب.
+/// المعرّف داخلي فقط ولا يُعرض في أي واجهة.
+class FoundAccount {
+  const FoundAccount({
+    required this.found,
+    this.accountId,
+    this.displayName,
+    this.handle,
+  });
+
+  final bool found;
+  final String? accountId;
+  final String? displayName;
+  final String? handle;
+}
+
+/// محلّل صارم لحمولة find_account_by_handle/phone — أي تشوّه null
+/// (مرآة `parseFindAccountByHandle` في الويب حرفيًا).
+FoundAccount? parseFoundAccount(Object? data) {
+  if (data is! Map) return null;
+  final found = data['found'];
+  if (found is! bool) return null;
+  if (!found) return const FoundAccount(found: false);
+  final accountId = data['account_id'];
+  final handle = data['handle'];
+  if (accountId is! String || handle is! String) return null;
+  final displayName = data['display_name'];
+  return FoundAccount(
+    found: true,
+    accountId: accountId,
+    displayName: displayName is String ? displayName : null,
+    handle: handle,
+  );
+}
+
+/// هوية عرض عضو من دليل الفريق (0108).
+class TeamDirectoryEntry {
+  const TeamDirectoryEntry({this.displayName, this.handle});
+
+  final String? displayName;
+  final String? handle;
+}
+
+/// تحليل حمولة my_team_directory لخريطة member_id → هوية؛ أي
+/// شكل غير متوقع = خريطة فاضية (تدهور آمن، لا معرّف خام أبدًا).
+Map<String, TeamDirectoryEntry> parseTeamDirectory(Object? raw) {
+  final out = <String, TeamDirectoryEntry>{};
+  if (raw is! List) return out;
+  for (final row in raw) {
+    if (row is! Map) continue;
+    final memberId = row['member_id'];
+    if (memberId is! String) continue;
+    final displayName = row['display_name'];
+    final handle = row['handle'];
+    out[memberId] = TeamDirectoryEntry(
+      displayName: displayName is String ? displayName : null,
+      handle: handle is String ? handle : null,
+    );
+  }
+  return out;
+}
+
+/// تطبيع رقم تليفون مصري لصيغة وطنية 01xxxxxxxxx — مرآة
+/// `normalizeEgPhoneInput` في الويب (أرقام عربية → لاتينية، حذف
+/// غير الأرقام، شيل 0020/20، إرجاع الصفر الأول).
+String normalizeEgPhoneInput(String raw) {
+  var d = toLatinDigits(raw).replaceAll(RegExp(r'\D'), '');
+  if (d.startsWith('0020')) {
+    d = d.substring(4);
+  } else if (d.startsWith('20') && d.length == 12) {
+    d = d.substring(2);
+  }
+  if (d.length == 10 && d.startsWith('1')) d = '0$d';
+  return d;
+}
+
+/// رقم موبايل مصري صحيح الشكل بعد التطبيع — مرآة `isValidEgPhone`.
+bool isValidEgPhone(String raw) =>
+    RegExp(r'^01[0125]\d{8}$').hasMatch(normalizeEgPhoneInput(raw));

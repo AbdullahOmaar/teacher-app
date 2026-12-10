@@ -33,6 +33,17 @@ abstract interface class TeamRepository {
   Future<void> setSuspended(String teacherId, String memberId, bool suspended);
 
   Future<void> remove(String teacherId, String memberId);
+
+  /// دليل أسماء/يوزرنيمات الأعضاء (0108) — أي فشل/غياب دالة =
+  /// خريطة فاضية (تدهور آمن؛ لا معرّف خام في العرض أبدًا).
+  Future<Map<String, TeamDirectoryEntry>> directory(String teacherId);
+
+  /// حلّ يوزرنيم لحسابه (0104) — null = الدالة غائبة/الحمولة
+  /// مشوّهة، فيعرض المتصل حالة «لسه مش مفعّلة» المصممة.
+  Future<FoundAccount?> findAccountByHandle(String handle);
+
+  /// حلّ رقم تليفون مصري لحسابه (0109) — نفس عقد اليوزرنيم.
+  Future<FoundAccount?> findAccountByPhone(String phone);
 }
 
 /// وهمي حتمي — لوضع تطوير الواجهة (`USE_FAKE_DATA`) والاختبارات:
@@ -55,6 +66,33 @@ class FakeTeamRepository implements TeamRepository {
 
   /// خطأ يُرمى من كل الطرق (لفحص حالات الخطأ في الفيوموديل).
   AppError? errorToThrow;
+
+  /// دليل وهمي قابل للضبط في الاختبارات (member_id → هوية).
+  Map<String, TeamDirectoryEntry> directoryEntries = {
+    'm-active-1': const TeamDirectoryEntry(
+      displayName: 'مساعد الديمو',
+      handle: 'demo.assistant',
+    ),
+  };
+
+  /// حسابات وهمية قابلة للحل باليوزرنيم/التليفون في الاختبارات
+  /// ووضع البيانات الوهمية؛ null = خدمة الحل غير مفعّلة.
+  Map<String, FoundAccount>? accountsByHandle = {
+    'demo.assistant': const FoundAccount(
+      found: true,
+      accountId: 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff',
+      displayName: 'مساعد الديمو',
+      handle: 'demo.assistant',
+    ),
+  };
+  Map<String, FoundAccount>? accountsByPhone = {
+    '01001234567': const FoundAccount(
+      found: true,
+      accountId: 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff',
+      displayName: 'مساعد الديمو',
+      handle: 'demo.assistant',
+    ),
+  };
 
   int _seq = 100;
 
@@ -189,5 +227,28 @@ class FakeTeamRepository implements TeamRepository {
   Future<void> remove(String teacherId, String memberId) async {
     _maybeThrow();
     _rows.removeWhere((m) => m.id == memberId);
+  }
+
+  @override
+  Future<Map<String, TeamDirectoryEntry>> directory(String teacherId) async {
+    _maybeThrow();
+    return Map.of(directoryEntries);
+  }
+
+  @override
+  Future<FoundAccount?> findAccountByHandle(String handle) async {
+    _maybeThrow();
+    final accounts = accountsByHandle;
+    if (accounts == null) return null;
+    return accounts[handle] ?? const FoundAccount(found: false);
+  }
+
+  @override
+  Future<FoundAccount?> findAccountByPhone(String phone) async {
+    _maybeThrow();
+    final accounts = accountsByPhone;
+    if (accounts == null) return null;
+    return accounts[normalizeEgPhoneInput(phone)] ??
+        const FoundAccount(found: false);
   }
 }

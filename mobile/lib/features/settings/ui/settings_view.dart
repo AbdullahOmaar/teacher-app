@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/app_build_info.dart';
+import 'package:mister/core/config/app_flavor.dart';
 import 'package:mister/core/data/supabase_service.dart' show AppConfig;
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
@@ -22,9 +24,19 @@ import 'package:mister/features/platform_admin/ui/platform_admin_view_model.dart
 import 'package:mister/features/new_features/ui/new_features_view_model.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/features/settings/ui/delete_account_dialog.dart';
+import 'package:mister/features/settings/ui/settings_cards.dart';
 import 'package:mister/features/settings/ui/settings_sections.dart';
 import 'package:mister/features/settings/ui/settings_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
+
+/// ظهور أسطح التطوير/الديمو (مبدّل اللغة + معرض المكونات) —
+/// مرآة `LANGUAGE_SWITCH_VISIBLE` في الويب (قرار مالك
+/// 2026-12-01): ظاهر في التطوير والديمو فقط ومخفي من بناء
+/// الإنتاج تمامًا. بناء الديمو يضبط
+/// `--dart-define=SHOW_LANGUAGE_SWITCH=true`.
+bool get showDevSurfaces => !kReleaseMode ||
+    AppConfig.flavor == AppFlavor.dev ||
+    const bool.fromEnvironment('SHOW_LANGUAGE_SWITCH');
 
 /// الإعدادات — القشرة + الإعدادات الكاملة (F2-T4 — عقود v2.2 §8-4).
 ///
@@ -45,7 +57,7 @@ class SettingsView extends ConsumerStatefulWidget {
 class _SettingsViewState extends ConsumerState<SettingsView> {
   late final TextEditingController _brandName;
   late final TextEditingController _accent;
-  late final TextEditingController _template;
+  late final TemplateTextController _template;
   late final TextEditingController _centreShare;
   late final TextEditingController _digestTime;
 
@@ -72,7 +84,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     super.initState();
     _brandName = TextEditingController();
     _accent = TextEditingController();
-    _template = TextEditingController();
+    _template = TemplateTextController();
     _centreShare = TextEditingController();
     _digestTime = TextEditingController();
   }
@@ -191,6 +203,53 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     });
   }
 
+  Widget _content(
+    SettingsFormState formState,
+    ThemeMode themeMode,
+    Locale locale, {
+    required TeacherSettings? settings,
+  }) {
+    _template.labels =
+        receiptTemplateLabels(AppLocalizations.of(context));
+    return _SettingsContent(
+      formState: formState,
+      settings: settings,
+      themeMode: themeMode,
+      locale: locale,
+      brandNameController: _brandName,
+      accentController: _accent,
+      templateController: _template,
+      centreShareController: _centreShare,
+      digestTimeController: _digestTime,
+      reminderMinutes: _reminderMinutes,
+      onReminderChanged: (value) =>
+          setState(() => _reminderMinutes = value),
+      digestEnabled: _digestEnabled,
+      onDigestEnabledChanged: (value) =>
+          setState(() => _digestEnabled = value),
+      portalAccess: _portalAccess,
+      onPortalAccessChanged: (value) =>
+          setState(() => _portalAccess = value),
+      accentColor: _accentColor,
+      onAccentChanged: () => setState(
+        () => _accentColor = parseAccentColor(_accent.text.trim()),
+      ),
+      onAccentPicked: (hex) => setState(() {
+        _accent.text = hex ?? '';
+        _accentColor = parseAccentColor(hex);
+      }),
+      printFont: _printFont,
+      onPrintFontChanged: (value) {
+        setState(() => _printFont = value);
+        ref.read(settingsViewModelProvider.notifier).setPrintFont(value);
+      },
+      showMascot: _showMascot,
+      onMascotChanged: _toggleMascot,
+      onSave: _save,
+      onDeleteAccount: _showDeleteDialog,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -227,7 +286,10 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: switch (formState.settings) {
+      body: (formState.access != null &&
+              !formState.access!.hasManagedCentre)
+          ? _content(formState, themeMode, locale, settings: null)
+          : switch (formState.settings) {
         UiLoading<TeacherSettings>() ||
         UiInitial<TeacherSettings>() =>
           const LoadingState(),
@@ -238,35 +300,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ref.read(settingsViewModelProvider.notifier).load(),
             ),
           ),
-        UiData<TeacherSettings>() => _SettingsContent(
-            formState: formState,
-            themeMode: themeMode,
-            locale: locale,
-            brandNameController: _brandName,
-            accentController: _accent,
-            templateController: _template,
-            centreShareController: _centreShare,
-            digestTimeController: _digestTime,
-            reminderMinutes: _reminderMinutes,
-            onReminderChanged: (value) =>
-                setState(() => _reminderMinutes = value),
-            digestEnabled: _digestEnabled,
-            onDigestEnabledChanged: (value) =>
-                setState(() => _digestEnabled = value),
-            portalAccess: _portalAccess,
-            onPortalAccessChanged: (value) =>
-                setState(() => _portalAccess = value),
-            accentColor: _accentColor,
-            onAccentChanged: () => setState(
-              () => _accentColor = parseAccentColor(_accent.text.trim()),
-            ),
-            printFont: _printFont,
-            onPrintFontChanged: (value) => setState(() => _printFont = value),
-            showMascot: _showMascot,
-            onMascotChanged: _toggleMascot,
-            onSave: _save,
-            onDeleteAccount: _showDeleteDialog,
-          ),
+        UiData<TeacherSettings>(:final value) =>
+          _content(formState, themeMode, locale, settings: value),
       },
     );
   }
@@ -275,6 +310,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
 class _SettingsContent extends ConsumerWidget {
   const _SettingsContent({
     required this.formState,
+    required this.settings,
     required this.themeMode,
     required this.locale,
     required this.brandNameController,
@@ -290,6 +326,7 @@ class _SettingsContent extends ConsumerWidget {
     required this.onPortalAccessChanged,
     required this.accentColor,
     required this.onAccentChanged,
+    required this.onAccentPicked,
     required this.printFont,
     required this.onPrintFontChanged,
     required this.showMascot,
@@ -299,11 +336,14 @@ class _SettingsContent extends ConsumerWidget {
   });
 
   final SettingsFormState formState;
+
+  /// null = بلا سنتر مُدار (مساعد فقط) — لا نموذج إعدادات.
+  final TeacherSettings? settings;
   final ThemeMode themeMode;
   final Locale locale;
   final TextEditingController brandNameController;
   final TextEditingController accentController;
-  final TextEditingController templateController;
+  final TemplateTextController templateController;
   final TextEditingController centreShareController;
   final TextEditingController digestTimeController;
   final int reminderMinutes;
@@ -314,6 +354,7 @@ class _SettingsContent extends ConsumerWidget {
   final ValueChanged<PortalAccessSettings> onPortalAccessChanged;
   final Color? accentColor;
   final VoidCallback onAccentChanged;
+  final ValueChanged<String?> onAccentPicked;
   final String? printFont;
   final ValueChanged<String?> onPrintFontChanged;
   final bool showMascot;
@@ -324,7 +365,9 @@ class _SettingsContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final settings = (formState.settings as UiData<TeacherSettings>).value;
+    final access0 = formState.access;
+    final hasManaged = access0?.hasManagedCentre ?? true;
+    final isOwner = access0?.isOwnerWorkspace ?? true;
     // F3-T9 — شارة غير المقروء على صف الملاحظات (مرآة شارة
     // `SideNav.tsx` في الويب): المراقبة هنا تحمّل القائمة +
     // العدّاد مرة واحدة عند فتح الإعدادات.
@@ -347,6 +390,8 @@ class _SettingsContent extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 24),
+        // بطاقة تأكيد البريد ذاتية الإخفاء (مرآة فهرس الويب).
+        const SettingsEmailConfirmCard(),
         PageToolBar(title: l10n.settings_theme_label),
         const SizedBox(height: 8),
         AppChipRow(
@@ -354,23 +399,38 @@ class _SettingsContent extends ConsumerWidget {
             AppChip(
               label: l10n.settings_settings_api_theme_auto,
               selected: themeMode == ThemeMode.system,
-              onSelected: (_) =>
-                  ref.read(themeModeProvider.notifier).state = ThemeMode.system,
+              onSelected: (_) {
+                ref.read(themeModeProvider.notifier).state = ThemeMode.system;
+                ref
+                    .read(settingsViewModelProvider.notifier)
+                    .setTheme(SettingsTheme.auto);
+              },
             ),
             AppChip(
               label: l10n.settings_settings_api_theme_light,
               selected: themeMode == ThemeMode.light,
-              onSelected: (_) =>
-                  ref.read(themeModeProvider.notifier).state = ThemeMode.light,
+              onSelected: (_) {
+                ref.read(themeModeProvider.notifier).state = ThemeMode.light;
+                ref
+                    .read(settingsViewModelProvider.notifier)
+                    .setTheme(SettingsTheme.light);
+              },
             ),
             AppChip(
               label: l10n.settings_settings_api_theme_dark,
               selected: themeMode == ThemeMode.dark,
-              onSelected: (_) =>
-                  ref.read(themeModeProvider.notifier).state = ThemeMode.dark,
+              onSelected: (_) {
+                ref.read(themeModeProvider.notifier).state = ThemeMode.dark;
+                ref
+                    .read(settingsViewModelProvider.notifier)
+                    .setTheme(SettingsTheme.dark);
+              },
             ),
           ],
         ),
+        // مبدّل اللغة مخفي من الإنتاج (قرار مالك 2026-12-01 —
+        // مرآة LANGUAGE_SWITCH_VISIBLE في الويب).
+        if (showDevSurfaces) ...[
         const SizedBox(height: 20),
         // أسماء اللغات أعلام (لا تُترجم) — العنوان نفسه بمفتاح ARB (عقود v1.2).
         PageToolBar(
@@ -393,6 +453,8 @@ class _SettingsContent extends ConsumerWidget {
             ),
           ],
         ),
+        ],
+        if (hasManaged) ...[
         const SizedBox(height: 20),
         const Divider(),
         SettingsBrandSection(
@@ -400,10 +462,11 @@ class _SettingsContent extends ConsumerWidget {
           accentController: accentController,
           accentColor: accentColor,
           onAccentChanged: onAccentChanged,
-          logoPath: settings.brandLogoPath,
+          onAccentPicked: onAccentPicked,
+          logoPath: settings?.brandLogoPath,
           logoUrl: brandLogoPublicUrl(
             AppConfig.supabaseUrl,
-            settings.brandLogoPath,
+            settings?.brandLogoPath,
           ),
           logoBusy: formState.logoBusy,
           onUploadLogo: () =>
@@ -411,14 +474,15 @@ class _SettingsContent extends ConsumerWidget {
           onRemoveLogo: () =>
               ref.read(settingsViewModelProvider.notifier).removeLogo(),
         ),
-        const SizedBox(height: 20),
-        const Divider(),
-        // F3-T15 — خط طباعة المستندات (قيمته تُستهلك في طباعة
-        // الفواتير/الإيصالات فعليًا).
-        SettingsPrintFontSection(
-          value: printFont,
-          onChanged: onPrintFontChanged,
-        ),
+        // خط الطباعة سطح مالك فقط (مرآة PrintFontCard في الويب).
+        if (isOwner) ...[
+          const SizedBox(height: 20),
+          const Divider(),
+          SettingsPrintFontSection(
+            value: printFont,
+            onChanged: onPrintFontChanged,
+          ),
+        ],
         const SizedBox(height: 20),
         const Divider(),
         SettingsMoneySection(
@@ -427,22 +491,26 @@ class _SettingsContent extends ConsumerWidget {
           reminderMinutes: reminderMinutes,
           onReminderChanged: onReminderChanged,
         ),
-        const SizedBox(height: 20),
-        const Divider(),
-        SettingsDigestSection(
-          enabled: digestEnabled,
-          onEnabledChanged: onDigestEnabledChanged,
-          timeController: digestTimeController,
-          lastSentOn: settings.pushDailyDigestLastSentOn,
-        ),
-        const SizedBox(height: 20),
-        const Divider(),
-        // F3-T15 — بطاقة الماسكوت دُفّي (مفتاح show_mascot +
-        // معرض معاينة قراءة فقط).
-        SettingsMascotSection(
-          showMascot: showMascot,
-          onChanged: onMascotChanged,
-        ),
+        // الملخص اليومي سطح مالك فقط (داخل بطاقة Push في الويب).
+        if (isOwner) ...[
+          const SizedBox(height: 20),
+          const Divider(),
+          SettingsDigestSection(
+            enabled: digestEnabled,
+            onEnabledChanged: onDigestEnabledChanged,
+            timeController: digestTimeController,
+            lastSentOn: settings?.pushDailyDigestLastSentOn,
+          ),
+        ],
+        // الماسكوت سطح مالك فقط (مرآة MascotCard في الويب).
+        if (isOwner) ...[
+          const SizedBox(height: 20),
+          const Divider(),
+          SettingsMascotSection(
+            showMascot: showMascot,
+            onChanged: onMascotChanged,
+          ),
+        ],
         const SizedBox(height: 20),
         const Divider(),
         if (access != null)
@@ -450,11 +518,19 @@ class _SettingsContent extends ConsumerWidget {
             access: access,
             onChanged: onPortalAccessChanged,
           ),
+        // الباقة وحذف الحساب سطحا مالك فقط (مرآة فهرس الويب:
+        // صفّا الباقة والفريق بشرط ownTeacher && isOwnerWorkspace،
+        // وصفحة الحذف OwnerOnly).
+        if (isOwner) ...[
+          const SizedBox(height: 20),
+          const Divider(),
+          const SettingsPlanSection(),
+        ],
         const SizedBox(height: 20),
         const Divider(),
-        const SettingsPlanSection(),
+        SettingsAccountIdCard(handle: access0?.ownHandle),
+        if (isOwner) ...[
         const SizedBox(height: 20),
-        const Divider(),
         PageToolBar(title: l10n.settings_section_account),
         const SizedBox(height: 8),
         AppCard(
@@ -473,6 +549,7 @@ class _SettingsContent extends ConsumerWidget {
             ],
           ),
         ),
+        ],
         const SizedBox(height: 20),
         if (formState.saveError != null) ...[
           FormError(
@@ -492,8 +569,11 @@ class _SettingsContent extends ConsumerWidget {
           loading: formState.saving,
           onPressed: formState.saving ? null : onSave,
         ),
+        ],
         const SizedBox(height: 20),
         const Divider(),
+        // صف معرض المكونات سطح تطوير — مخفي من الإنتاج.
+        if (showDevSurfaces)
         AppListRow(
           leading: const Icon(Icons.widgets_outlined),
           // سطح تطوير — عنوانه من مواصفة F1-T3 لا من القاموس.
@@ -591,11 +671,33 @@ class _SettingsContent extends ConsumerWidget {
         // F3-T9 — رابط التسجيل/الحجز (عقود v3.0 §9-7): صف في
         // الإعدادات مرآة بطاقة الويب `EnrolLinkCard` (تعيش في
         // الإعدادات هناك — بلا صفحة «المزيد»).
+        if (isOwner)
         AppListRow(
           leading: const Icon(Icons.link_outlined),
           title: l10n.enrol_card_title,
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/enrol'),
+        ),
+        // مداخل فهرس البيانات في الويب: سجل النشاط واستيراد
+        // الطلاب والتصدير (التصدير يعيش في شاشة النسخ هنا —
+        // الويب له صفحة /export منفصلة).
+        AppListRow(
+          leading: const Icon(Icons.history_outlined),
+          title: l10n.settings_more_activity_log,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/activity'),
+        ),
+        AppListRow(
+          leading: const Icon(Icons.upload_file_outlined),
+          title: l10n.settings_more_import_students,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/students/import'),
+        ),
+        AppListRow(
+          leading: const Icon(Icons.download_outlined),
+          title: l10n.settings_more_export_data,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () => context.push('/backup'),
         ),
         // F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): صف في
         // الإعدادات (حيث يعيش تلميح النسخة) — لا صفحة «المزيد».
@@ -610,6 +712,7 @@ class _SettingsContent extends ConsumerWidget {
         // (عنوانها `profile.cardTitle` + تلميحها `profile.cardHint`
         // — بلا صفحة «المزيد»). تلميح القفل يظهر داخل شاشة
         // الإدارة نفسها (الاستحقاق يقرأ هناك من PlanRepository).
+        if (isOwner)
         AppListRow(
           leading: const Icon(Icons.person_outline),
           title: l10n.profile_card_title,
@@ -617,12 +720,10 @@ class _SettingsContent extends ConsumerWidget {
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => context.push('/profile-page'),
         ),
-        // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): صف في
-        // الإعدادات مرآة قسم الفريق في صفحة إعدادات الويب
-        // (بلا صفحة «المزيد»). الصف يظهر للجميع كما صف الصفحة
-        // العامة؛ وبوابة المالك (`OwnerOnlyCard`) داخل الشاشة
-        // نفسها (الويب يخفي الصف لغير المالك — انحراف عرض
-        // موثّق: شاشة الإعدادات بلا حالة ملكية).
+        // إدارة الفريق: الصف للمالك فقط مرآة فهرس الويب
+        // (ownTeacher && isOwnerWorkspace) — بوابة المالك داخل
+        // الشاشة نفسها تبقى دفاعًا ثانيًا.
+        if (isOwner)
         AppListRow(
           leading: const Icon(Icons.group_outlined),
           title: l10n.settings_section_team,

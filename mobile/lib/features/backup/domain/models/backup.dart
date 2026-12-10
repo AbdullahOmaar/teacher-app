@@ -246,6 +246,7 @@ const List<String> settingsColumns = [
   'portal_student_show_homework',
   'portal_student_show_grades',
   'portal_student_show_money',
+  'portal_student_show_content',
   'last_export_at',
   'created_at',
   'updated_at',
