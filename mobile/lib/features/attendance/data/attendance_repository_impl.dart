@@ -147,4 +147,71 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       filters: {'session_id': sessionId, 'student_id': studentId},
     );
   }
+
+  @override
+  Future<void> clearLeft(
+    String teacherId,
+    String sessionId,
+    String studentId,
+  ) async {
+    // مرآة clearStudentLeft في الويب: left_at = null على نفس الصف.
+    await _service.updateRow(
+      'attendance',
+      {'left_at': null},
+      filters: {
+        'teacher_id': teacherId,
+        'session_id': sessionId,
+        'student_id': studentId,
+      },
+    );
+  }
+
+  @override
+  Future<Map<String, GuardianContact>> guardianContacts(
+    String teacherId,
+    List<String> studentIds,
+  ) async {
+    final map = <String, GuardianContact>{};
+    if (studentIds.isEmpty) return map;
+    // أعمدة الويب حرفيًا: student_id, guardians(display_name, phone).
+    final rows = await _service.selectIn(
+      'guardian_students',
+      columns: 'student_id, guardians(display_name, phone)',
+      filters: {'teacher_id': teacherId},
+      inColumn: 'student_id',
+      inValues: studentIds,
+    );
+    for (final row in rows) {
+      final sid = row['student_id'];
+      if (sid is! String || map.containsKey(sid)) continue;
+      final g = (row['guardians'] as Map?)?.cast<String, dynamic>();
+      final name = g?['display_name'] as String?;
+      map[sid] = GuardianContact(
+        name: (name?.trim().isNotEmpty ?? false) ? name : null,
+        phone: g?['phone'] as String?,
+      );
+    }
+    return map;
+  }
+
+  @override
+  Future<bool> monthHasInvoices(
+    String teacherId,
+    String groupId,
+    DateTime sessionDate,
+  ) async {
+    // period_month = أول الشهر بصيغة المخطط YYYY-MM-DD (monthStartStr).
+    final monthStart =
+        '${sessionDate.year.toString().padLeft(4, '0')}-'
+        '${sessionDate.month.toString().padLeft(2, '0')}-01';
+    final count = await _service.countExact(
+      'invoices',
+      filters: {
+        'teacher_id': teacherId,
+        'group_id': groupId,
+        'period_month': monthStart,
+      },
+    );
+    return count > 0;
+  }
 }

@@ -209,6 +209,7 @@ void main() {
           groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
           currentTeacherIdProvider
               .overrideWith((ref) async => FakeDatabase.teacherId),
+          currentMembershipProvider.overrideWith((ref) async => null),
         ];
 
     testWidgets('القائمة تعرض طلاب مجموعة الحصة والتعليم يحفظ فورًا',
@@ -234,7 +235,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1600));
       await tester.pump();
 
-      expect(find.text(firstStudent.name), findsOneWidget);
+      // الاسم في صف القائمة ورقاقة بطاقة الواجب معًا (أدوات الحصة).
+      expect(find.text(firstStudent.name), findsWidgets);
       await tester.tap(find.text('حاضر').first);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
