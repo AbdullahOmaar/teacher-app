@@ -21,8 +21,8 @@ class AdminAnnouncementsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final state =
-        ref.watch(platformAdminSectionsViewModelProvider).announcements;
+    final sectionsState = ref.watch(platformAdminSectionsViewModelProvider);
+    final state = sectionsState.announcements;
     final vm = ref.read(platformAdminSectionsViewModelProvider.notifier);
     return AdminPanelSection(
       title: l10n.platform_admin_announcements_title,
@@ -39,7 +39,12 @@ class AdminAnnouncementsSection extends ConsumerWidget {
           else
             for (var i = 0; i < state.value!.length; i++) ...[
               if (i > 0) const Divider(height: 20),
-              _AnnouncementRow(announcement: state.value![i]),
+              _AnnouncementRow(
+                announcement: state.value![i],
+                reads: sectionsState.announcementStats?.readsByAnnouncement[
+                    state.value![i].id],
+                totalTeachers: sectionsState.announcementStats?.totalTeachers,
+              ),
             ],
           const SizedBox(height: 18),
           const Divider(),
@@ -52,9 +57,17 @@ class AdminAnnouncementsSection extends ConsumerWidget {
 }
 
 class _AnnouncementRow extends ConsumerWidget {
-  const _AnnouncementRow({required this.announcement});
+  const _AnnouncementRow({
+    required this.announcement,
+    this.reads,
+    this.totalTeachers,
+  });
 
   final PlatformAnnouncement announcement;
+
+  /// عدّاد القراءة (0118) — null عند غياب العدّادات فيُخفى السطر.
+  final int? reads;
+  final int? totalTeachers;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -85,6 +98,13 @@ class _AnnouncementRow extends ConsumerWidget {
           '${formatAdminDateTime(announcement.publishedAt)}',
           style: theme.textTheme.bodySmall,
         ),
+        if (reads != null && totalTeachers != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            l10n.platform_admin_announcement_reads(reads!, totalTeachers!),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
         const SizedBox(height: 6),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -196,12 +216,14 @@ class _AnnouncementFormState extends ConsumerState<_AnnouncementForm> {
         AppTextField(
           label: l10n.platform_admin_announcement_title_label,
           controller: _title,
+          maxLength: 200,
         ),
         const SizedBox(height: 10),
         AppTextArea(
           label: l10n.platform_admin_announcement_body_label,
           controller: _body,
           maxLines: 4,
+          maxLength: 4000,
         ),
         const SizedBox(height: 10),
         AppSelectField<AnnouncementKind>(

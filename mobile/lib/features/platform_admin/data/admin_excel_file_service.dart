@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:mister/features/platform_admin/domain/models/platform_admin_excel_models.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart';
+import 'package:mister/features/students/import/domain/import_file_parser.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:xml/xml.dart';
 
@@ -32,6 +33,18 @@ abstract interface class AdminExcelFileService {
     required String sheetName,
     required List<String> headers,
     required List<List<Object>> rows,
+  });
+
+  /// يفتح منتقي الملفات ويحلّل ملف طلاب (نفس محرك استيراد
+  /// المدرس وحدوده)؛ null عند الإلغاء؛ أخطاء التحليل
+  /// [ImportFileError] بمفتاح ARB مصمم.
+  Future<ParsedImportFile?> pickAndParseStudentFile();
+
+  /// يشارك محتوى CSV جاهزًا (مع BOM) عبر ورقة المشاركة؛ أي فشل
+  /// يرمي [AdminExcelFileError] بمفتاح `export_error`.
+  Future<void> shareCsv({
+    required String fileName,
+    required String content,
   });
 }
 
@@ -92,6 +105,40 @@ class FileAdminExcelFileService implements AdminExcelFileService {
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       ),
     ]);
+  }
+
+  @override
+  Future<ParsedImportFile?> pickAndParseStudentFile() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['xlsx', 'csv'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return null;
+    final file = result.files.single;
+    final bytes = file.bytes;
+    if (bytes == null) return null;
+    return parseStudentFileBytes(file.name, bytes);
+  }
+
+  @override
+  Future<void> shareCsv({
+    required String fileName,
+    required String content,
+  }) async {
+    try {
+      await Share.shareXFiles([
+        XFile.fromData(
+          Uint8List.fromList(utf8.encode(content)),
+          name: fileName,
+          mimeType: 'text/csv;charset=utf-8',
+        ),
+      ]);
+    } on Object {
+      throw const AdminExcelFileError(
+        'platform_admin_excel_file_export_error',
+      );
+    }
   }
 }
 

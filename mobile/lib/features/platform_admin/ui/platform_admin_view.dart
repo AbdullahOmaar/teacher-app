@@ -36,33 +36,8 @@ class PlatformAdminView extends ConsumerStatefulWidget {
 }
 
 class _PlatformAdminViewState extends ConsumerState<PlatformAdminView> {
-  final _scrollController = ScrollController();
-  final _keys = <String, GlobalKey>{
-    'dashboard': GlobalKey(),
-    'teachers': GlobalKey(),
-    'plans': GlobalKey(),
-    'audit': GlobalKey(),
-    'sections': GlobalKey(),
-  };
   bool _sectionsStarted = false;
   bool _redirectedToLogin = false;
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _scrollTo(String key) {
-    final context = _keys[key]?.currentContext;
-    if (context == null) return;
-    Scrollable.ensureVisible(
-      context,
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeInOut,
-      alignment: 0.02,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,112 +82,125 @@ class _PlatformAdminViewState extends ConsumerState<PlatformAdminView> {
               onAction: () => context.go('/home'),
             ),
           ),
-        AdminGateState.allowed => _PanelBody(
-            scrollController: _scrollController,
-            keys: _keys,
-            onNav: _scrollTo,
-          ),
+        AdminGateState.allowed => const _PanelBody(),
       },
     );
   }
 }
 
-class _PanelBody extends StatelessWidget {
-  const _PanelBody({
-    required this.scrollController,
-    required this.keys,
-    required this.onNav,
-  });
+/// هيكل صفحات الأدمن — مرآة `AdminLayout.tsx` في الويب: رأس
+/// ثابت (مقدمة + «رجوع للتطبيق» دائم) وتنقّل ثابت بصفحات
+/// مستقلة (لوحة/مدرسون/باقات/تدقيق/أقسام) بدل سكرول واحد
+/// برقائق تمرير. صفحة فريق الأدمن ليست في main بعد (PR #380
+/// عند QA) — نقطة ربط مسماة لا فجوة صامتة.
+class _PanelBody extends StatefulWidget {
+  const _PanelBody();
 
-  final ScrollController scrollController;
-  final Map<String, GlobalKey> keys;
-  final ValueChanged<String> onNav;
+  @override
+  State<_PanelBody> createState() => _PanelBodyState();
+}
+
+class _PanelBodyState extends State<_PanelBody> {
+  int _page = 0;
+
+  Widget _pageList(List<Widget> children) => ListView(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 24),
+        children: children,
+      );
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    Widget anchored(String key, Widget child) => Container(
-          key: keys[key],
-          child: child,
-        );
-    return ListView(
-      controller: scrollController,
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 24),
+    final nav = <(String, int)>[
+      (l10n.platform_admin_nav_dashboard, 0),
+      (l10n.platform_admin_nav_teachers, 1),
+      (l10n.platform_admin_nav_plans, 2),
+      (l10n.platform_admin_nav_audit, 3),
+      (l10n.platform_admin_nav_sections, 4),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.platform_admin_intro),
-        const SizedBox(height: 12),
-        AppChipRow(
-          children: [
-            AppChip(
-              label: l10n.platform_admin_nav_dashboard,
-              selected: false,
-              onSelected: (_) => onNav('dashboard'),
-            ),
-            AppChip(
-              label: l10n.platform_admin_nav_teachers,
-              selected: false,
-              onSelected: (_) => onNav('teachers'),
-            ),
-            AppChip(
-              label: l10n.platform_admin_nav_plans,
-              selected: false,
-              onSelected: (_) => onNav('plans'),
-            ),
-            AppChip(
-              label: l10n.platform_admin_nav_audit,
-              selected: false,
-              onSelected: (_) => onNav('audit'),
-            ),
-            AppChip(
-              label: l10n.platform_admin_nav_sections,
-              selected: false,
-              onSelected: (_) => onNav('sections'),
-            ),
-          ],
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(l10n.platform_admin_intro)),
+                  TextButton.icon(
+                    onPressed: () => context.go('/home'),
+                    icon: const Icon(Icons.exit_to_app),
+                    label: Text(l10n.platform_admin_nav_exit_to_app),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AppChipRow(
+                children: [
+                  for (final (label, index) in nav)
+                    AppChip(
+                      label: label,
+                      selected: _page == index,
+                      onSelected: (_) => setState(() => _page = index),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 14),
-        const AdminNewDeviceBanner(),
-        const SizedBox(height: 14),
-        anchored('sections', const AdminOverviewSection()),
-        const SizedBox(height: 16),
-        anchored('dashboard', const AdminDashboardSection()),
-        const SizedBox(height: 16),
-        const AdminSystemStatusSection(),
-        const SizedBox(height: 16),
-        const AdminIndicatorsSection(),
-        const SizedBox(height: 16),
-        anchored('teachers', const AdminWorkspacesSection()),
-        const SizedBox(height: 16),
-        const AdminTemplatesSection(),
-        const SizedBox(height: 16),
-        anchored('plans', const AdminPlansSection()),
-        const SizedBox(height: 16),
-        const AdminAllowlistSection(),
-        const SizedBox(height: 16),
-        const AdminDevicesSection(),
-        const SizedBox(height: 16),
-        const AdminAnnouncementsSection(),
-        const SizedBox(height: 16),
-        const AdminTicketsSection(),
-        const SizedBox(height: 16),
-        anchored('audit', const AdminAuditSection()),
-        const SizedBox(height: 16),
-        const AdminExcelSection(),
-        const SizedBox(height: 16),
-        AdminPanelSection(
-          title: l10n.platform_admin_whatsapp_title,
-          state: PanelSectionState.comingSoon,
-          onRetry: () {},
-          comingSoonHint:
-              '${l10n.platform_admin_whatsapp_coming_soon} — '
-              '${l10n.platform_admin_whatsapp_coming_soon_hint}',
-          childBuilder: (context) => const SizedBox.shrink(),
-        ),
-        const SizedBox(height: 16),
-        AppCard(
-          child: Text(
-            l10n.platform_admin_foundation_note,
-            style: Theme.of(context).textTheme.bodySmall,
+        Expanded(
+          child: IndexedStack(
+            index: _page,
+            children: [
+              _pageList(const [
+                AdminNewDeviceBanner(),
+                SizedBox(height: 14),
+                AdminDashboardSection(),
+              ]),
+              _pageList(const [AdminWorkspacesSection()]),
+              _pageList(const [AdminPlansSection()]),
+              _pageList(const [AdminAuditSection()]),
+              _pageList([
+                const AdminNewDeviceBanner(),
+                const SizedBox(height: 14),
+                const AdminOverviewSection(),
+                const SizedBox(height: 16),
+                const AdminSystemStatusSection(),
+                const SizedBox(height: 16),
+                const AdminIndicatorsSection(),
+                const SizedBox(height: 16),
+                const AdminTemplatesSection(),
+                const SizedBox(height: 16),
+                const AdminAllowlistSection(),
+                const SizedBox(height: 16),
+                const AdminDevicesSection(),
+                const SizedBox(height: 16),
+                const AdminAnnouncementsSection(),
+                const SizedBox(height: 16),
+                const AdminTicketsSection(),
+                const SizedBox(height: 16),
+                const AdminExcelSection(),
+                const SizedBox(height: 16),
+                AdminPanelSection(
+                  title: l10n.platform_admin_whatsapp_title,
+                  state: PanelSectionState.comingSoon,
+                  onRetry: () {},
+                  comingSoonHint:
+                      '${l10n.platform_admin_whatsapp_coming_soon} — '
+                      '${l10n.platform_admin_whatsapp_coming_soon_hint}',
+                  childBuilder: (context) => const SizedBox.shrink(),
+                ),
+                const SizedBox(height: 16),
+                AppCard(
+                  child: Text(
+                    l10n.platform_admin_foundation_note,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ]),
+            ],
           ),
         ),
       ],

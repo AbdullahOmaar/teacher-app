@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:mister/core/widgets/app_badge.dart';
-import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/platform_admin/domain/models/platform_admin_core_models.dart';
@@ -11,6 +9,7 @@ import 'package:mister/features/platform_admin/domain/platform_admin_dashboard.d
 import 'package:mister/features/platform_admin/domain/platform_admin_labels.dart';
 import 'package:mister/features/platform_admin/ui/admin_format.dart';
 import 'package:mister/features/platform_admin/ui/platform_admin_view_model.dart';
+import 'package:mister/features/platform_admin/ui/widgets/activate_teacher_control.dart';
 import 'package:mister/features/platform_admin/ui/widgets/admin_panel_section.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -336,15 +335,16 @@ class _GrowthPainter extends CustomPainter {
       oldDelegate.growth != growth || oldDelegate.color != color;
 }
 
-/// طلبات التفعيل المعلّقة (الأقدم أولًا — الدالة النقية) — زر
-/// التفعيل يفتح مدير مساحة العمل (التفعيل نفسه هناك بحجته).
-class _PendingBlock extends StatelessWidget {
+/// طلبات التفعيل المعلّقة (الأقدم أولًا — الدالة النقية) — كل
+/// صف: الاسم والإيميل والباقة وتاريخ التسجيل وكنترول تفعيل
+/// مضمّن بباقة وسبب (مرآة لوحة الويب حرفيًا).
+class _PendingBlock extends ConsumerWidget {
   const _PendingBlock({required this.workspaces});
 
   final SectionState<List<PlatformWorkspace>> workspaces;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Column(
@@ -358,49 +358,47 @@ class _PendingBlock extends StatelessWidget {
         if (!workspaces.isReady)
           const SkeletonRows(count: 2)
         else
-          _rows(context, pendingActivations(workspaces.value!)),
+          _rows(context, ref, pendingActivations(workspaces.value!)),
       ],
     );
   }
 
-  Widget _rows(BuildContext context, List<PlatformWorkspace> pending) {
+  Widget _rows(
+    BuildContext context,
+    WidgetRef ref,
+    List<PlatformWorkspace> pending,
+  ) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     if (pending.isEmpty) {
       return Text(
         l10n.platform_admin_pending_empty,
-        style: Theme.of(context).textTheme.bodySmall,
+        style: theme.textTheme.bodySmall,
       );
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final workspace in pending) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      workspace.displayName,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      workspace.ownerEmail,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              AppButton(
-                label: l10n.platform_admin_activate_short,
-                variant: AppButtonVariant.soft,
-                onPressed: () => context.push(
-                  '/platform-admin/workspace/${workspace.teacherId}',
-                ),
-              ),
-            ],
+          Text(
+            workspace.displayName,
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 8),
+          Text(workspace.ownerEmail, style: theme.textTheme.bodySmall),
+          Text(
+            '${l10n.platform_admin_col_plan}: '
+            '${planLabel(l10n, workspace.planSlug)} · '
+            '${l10n.platform_admin_registered_on} '
+            '${formatAdminDate(workspace.createdAt)}',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 6),
+          ActivateTeacherControl(
+            onActivate: (choice, reason) => ref
+                .read(platformAdminViewModelProvider.notifier)
+                .activateTeacher(workspace.teacherId, choice, reason),
+          ),
+          const SizedBox(height: 12),
         ],
       ],
     );
@@ -436,15 +434,34 @@ class _LatestBlock extends StatelessWidget {
           for (final workspace in latestRegistrants(workspaces.value!, 5))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      workspace.displayName,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          workspace.displayName,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      AppBadge(
+                        label: workspace.accountActivated
+                            ? l10n.platform_admin_status_activated
+                            : l10n.platform_admin_status_deactivated,
+                        tone: workspace.accountActivated
+                            ? AppBadgeTone.ok
+                            : AppBadgeTone.warn,
+                      ),
+                    ],
                   ),
                   Text(
+                    workspace.ownerEmail,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  Text(
+                    '${l10n.platform_admin_col_plan}: '
+                    '${planLabel(l10n, workspace.planSlug)} · '
                     '${l10n.platform_admin_registered_on} '
                     '${formatAdminDate(workspace.createdAt)}',
                     style: theme.textTheme.bodySmall,

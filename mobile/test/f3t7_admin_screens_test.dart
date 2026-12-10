@@ -115,10 +115,16 @@ void main() {
       await tester.pumpWidget(harness(const PlatformAdminView()));
       await settle(tester);
       expect(find.text('لوحة أدمن المنصة'), findsOneWidget);
-      expect(find.text('المنصة في أرقام'), findsOneWidget);
+      // «رجوع للتطبيق» دائم في الرأس الثابت (مرآة AdminLayout).
+      expect(find.text('رجوع للتطبيق'), findsOneWidget);
       // الـFake فيه جهاز غير موثوق ⇒ الشريط ظاهر (بلا زر تجاهل).
       expect(find.text('جهاز جديد سجّل دخول'), findsOneWidget);
-      // قسم واتساب «قريبًا» دائمًا في أسفل اللوحة.
+      // صفحة الأقسام المستقلة: النظرة العامة وقسم واتساب «قريبًا».
+      await tester.ensureVisible(find.text('أقسام اللوحة').first);
+      await tester.pump();
+      await tester.tap(find.text('أقسام اللوحة').first);
+      await settle(tester);
+      expect(find.text('المنصة في أرقام'), findsOneWidget);
       await scrollMainUntil(tester, find.text('إعدادات واتساب المنصة'));
       await tester.pump();
       expect(

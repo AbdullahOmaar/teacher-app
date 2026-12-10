@@ -1,3 +1,4 @@
+import 'package:mister/features/students/import/domain/import_file_parser.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mister/core/data/now_provider.dart';
@@ -232,7 +233,7 @@ void main() {
         'manager data',
       );
       final data = (c.read(provider) as UiData<WorkspaceManagerData>).value;
-      expect(data.workspace.accountActivated, isFalse);
+      expect(data.workspace!.accountActivated, isFalse);
       expect(data.overrides.isReady, isTrue);
       final vm = c.read(provider.notifier);
       expect(await vm.setAccountActivated(true, 'اعتماد'), isTrue);
@@ -320,5 +321,14 @@ class _StubExcelService implements AdminExcelFileService {
     required String sheetName,
     required List<String> headers,
     required List<List<Object>> rows,
+  }) async {}
+
+  @override
+  Future<ParsedImportFile?> pickAndParseStudentFile() async => null;
+
+  @override
+  Future<void> shareCsv({
+    required String fileName,
+    required String content,
   }) async {}
 }
