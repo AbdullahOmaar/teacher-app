@@ -1,6 +1,12 @@
 import 'package:mister/core/data/network_policy.dart';
+import 'package:mister/core/data/supabase_service.dart';
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/supabase_error_mapper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// نتيجة إنشاء حساب بالبريد — مرآة `SignUpResult` في الويب:
+/// [hasSession] true إن وُجدت جلسة فورًا (تأكيد البريد غير مطلوب).
+typedef SignUpGatewayResult = ({bool hasSession, String? userId});
 
 /// بريد الحساب التجريبي المشترك — نظير `DEMO_EMAIL` في الويب
 /// (0081 — قفل التكاملات).
@@ -16,6 +22,28 @@ abstract class AuthGateway {
   Future<void> signInWithPassword({required String email, required String password});
   Future<void> signOut();
   Future<void> resetPasswordForEmail(String email);
+
+  /// إنشاء حساب مدرّس بالبريد — مرآة `signUpWithEmail` في الويب:
+  /// بيانات وصفية display_name + phone، وidentities فارغة =
+  /// بريد مسجّل أصلًا (خطأ مصمم). بلا جلسة = تأكيد بريد مطلوب.
+  Future<SignUpGatewayResult> signUpWithPassword({
+    required String email,
+    required String password,
+    required String displayName,
+    String? phone,
+  });
+
+  /// تأكيد بريد التسجيل بكود 6 أرقام (verifyOtp نوع signup —
+  /// 3A-904): يفعّل الحساب ويصدر الجلسة فورًا؛ يرجع معرّف
+  /// المستخدم أو null.
+  Future<String?> verifySignUpCode({
+    required String email,
+    required String code,
+  });
+
+  /// إعادة إرسال كود تأكيد التسجيل لنفس البريد (auth.resend
+  /// نوع signup — حد الخادم رسالة كل 60 ثانية).
+  Future<void> resendSignUpConfirmation(String email);
 
   /// طلب كود دخول بالهاتف — التوصيل عبر Send SMS Hook خادميًا
   /// (دالة `send-whatsapp-otp`)؛ `shouldCreateUser: false` عمدًا:
@@ -53,6 +81,14 @@ abstract class AuthGateway {
   /// `useCurrentTeacher` يقرأ `user.created_at`)؛ نظير
   /// `user.created_at` في الويب.
   DateTime? get currentUserCreatedAt;
+
+  /// بيانات المستخدم الوصفية من جلسة Auth (display_name/phone
+  /// من نموذج التسجيل) — لتعبئة Onboarding (3A-931). null = لا جلسة.
+  Map<String, dynamic>? get currentUserMetadata;
+
+  /// رقم هاتف الحساب نفسه (حسابات الهاتف P5-3) — لتعبئة
+  /// Onboarding. null = لا جلسة/بلا رقم.
+  String? get currentUserPhone;
 }
 
 /// تنفيذ Supabase — نظير features/auth/api.ts في الويب (GoTrue، PKCE).
@@ -87,6 +123,80 @@ class SupabaseAuthGateway implements AuthGateway {
   Future<void> resetPasswordForEmail(String email) async {
     try {
       await _auth.resetPasswordForEmail(email).withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  /// رابط هبوط إيميلات التأكيد القديمة — مرآة
+  /// `emailRedirectTo: origin/login` في الويب؛ بلا WEB_ORIGIN
+  /// مؤكد يُحذف المعامل (قالب التأكيد كود فقط منذ 3A-904 فلا
+  /// رابط يُرسل أصلًا).
+  String? get _loginRedirect =>
+      AppConfig.webOrigin.isEmpty ? null : '${AppConfig.webOrigin}/login';
+
+  @override
+  Future<SignUpGatewayResult> signUpWithPassword({
+    required String email,
+    required String password,
+    required String displayName,
+    String? phone,
+  }) async {
+    try {
+      final response = await _auth
+          .signUp(
+            email: email.trim(),
+            password: password,
+            emailRedirectTo: _loginRedirect,
+            data: {
+              'display_name': displayName.trim(),
+              'phone': (phone?.trim().isEmpty ?? true) ? null : phone!.trim(),
+            },
+          )
+          .withWriteTimeout();
+      final user = response.user;
+      // Supabase يرجع مستخدمًا بلا جلسة عند تفعيل تأكيد البريد،
+      // ويرجع identities فارغة عند تكرار بريد مسجل أصلًا.
+      if (user != null && (user.identities?.isEmpty ?? true)) {
+        throw const AppError(
+            kind: AppErrorKind.auth,
+            arbKey: 'auth_auth_api_already_registered',);
+      }
+      return (hasSession: response.session != null, userId: user?.id);
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<String?> verifySignUpCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      final response = await _auth
+          .verifyOTP(
+            email: email.trim(),
+            token: code.trim(),
+            type: OtpType.signup,
+          )
+          .withWriteTimeout();
+      return response.user?.id;
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> resendSignUpConfirmation(String email) async {
+    try {
+      await _auth
+          .resend(
+            type: OtpType.signup,
+            email: email.trim(),
+            emailRedirectTo: _loginRedirect,
+          )
+          .withWriteTimeout();
     } catch (e) {
       throw mapSupabaseError(e);
     }
@@ -158,4 +268,11 @@ class SupabaseAuthGateway implements AuthGateway {
     if (raw == null) return null;
     return DateTime.tryParse(raw);
   }
+
+  @override
+  Map<String, dynamic>? get currentUserMetadata =>
+      _auth.currentUser?.userMetadata;
+
+  @override
+  String? get currentUserPhone => _auth.currentUser?.phone;
 }

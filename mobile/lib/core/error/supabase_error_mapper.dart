@@ -15,6 +15,21 @@ AppError mapSupabaseError(Object error) {
   if (error is TimeoutException) return AppError.timeout();
 
   if (error is PostgrestException) {
+    // رسالتا بوابتين خادميتين بعلّامة نصية (مرآة الويب): رفض
+    // التفعيل 0091 (`account_not_activated` — isActivationError)
+    // ورفض بوابة التسجيل 0057 (`registration closed`) — لكلٍّ
+    // رسالتها المصممة بدل الخطأ العام.
+    final raw = error.message.toLowerCase();
+    if (raw.contains('account_not_activated')) {
+      return const AppError(
+          kind: AppErrorKind.permission,
+          arbKey: 'common_account_not_activated',);
+    }
+    if (raw.contains('registration closed')) {
+      return const AppError(
+          kind: AppErrorKind.permission,
+          arbKey: 'auth_registration_invite_only',);
+    }
     return AppError.fromPostgresCode(error.code ?? '');
   }
 
@@ -36,6 +51,53 @@ AppError mapSupabaseError(Object error) {
         (msg.contains('expired') || msg.contains('invalid'))) {
       return const AppError(
           kind: AppErrorKind.auth, arbKey: 'common_session_expired',);
+    }
+    // أخطاء إنشاء الحساب/التأكيد — مرآة translateAuthError في
+    // الويب (features/auth/api.ts) بنفس ترتيب الفحوص: حساب
+    // محذوف محظور، بريد مسجّل أصلًا، كلمة سر قصيرة/ضعيفة/مطابقة،
+    // بريد غير صالح، انتظار أمني، جلسة مفقودة (رابط منتهٍ).
+    if (msg.contains('banned')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_account_deleted',);
+    }
+    if (msg.contains('already registered') ||
+        msg.contains('already exists') ||
+        msg.contains('user already')) {
+      return const AppError(
+          kind: AppErrorKind.auth,
+          arbKey: 'auth_auth_api_already_registered',);
+    }
+    if (msg.contains('password should be at least') ||
+        msg.contains('password is too short')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_password_too_short',);
+    }
+    if (msg.contains('weak password') ||
+        msg.contains('password should contain')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_auth_api_weak_password',);
+    }
+    if (msg.contains('should be different from the old') ||
+        msg.contains('same as the old password')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_auth_api_same_password',);
+    }
+    if (msg.contains('invalid email') ||
+        msg.contains('unable to validate email')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_auth_api_invalid_email',);
+    }
+    if (msg.contains('for security purposes')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_auth_api_security_wait',);
+    }
+    if (msg.contains('auth session missing') ||
+        msg.contains('session not found')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_reset_link_invalid',);
+    }
+    if (msg.contains('network') || msg.contains('failed to fetch')) {
+      return AppError.network();
     }
     // أخطاء مسار الهاتف/OTP (F3-T14 — §9-11-ب): مرآة
     // translateAuthError في الويب (features/auth/api.ts) بنفس

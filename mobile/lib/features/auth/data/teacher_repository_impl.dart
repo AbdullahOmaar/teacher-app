@@ -6,6 +6,8 @@ import 'package:mister/features/auth/data/app_lock_service.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
 import 'package:mister/features/auth/domain/models/teacher.dart';
 import 'package:mister/features/auth/domain/workspace_selection.dart';
+import 'package:mister/features/profile/data/handle_service.dart';
+import 'package:mister/features/profile/data/profile_validators.dart';
 
 /// تنفيذ TeacherRepository — أعمدة الويب حرفيًا (features/auth/api.ts).
 /// مساحات العمل = سناتر يملكها المستخدم + سناتر هو عضو نشط فيها (0016).
@@ -17,10 +19,15 @@ import 'package:mister/features/auth/domain/workspace_selection.dart';
 /// العرض — الريبو يقرأ مرة واحدة ويرد فورًا؛ والفيوموديل يعيد
 /// المحاولة داخل النافذة (F3-T12).
 class TeacherRepositoryImpl implements TeacherRepository {
-  TeacherRepositoryImpl(this._service, {SecureKeyValueStore? store})
-      : _store = store;
+  TeacherRepositoryImpl(
+    this._service, {
+    SecureKeyValueStore? store,
+    HandleService? handleService,
+  })  : _store = store,
+        _handleService = handleService ?? HandleServiceImpl(_service);
 
   final SupabaseService _service;
+  final HandleService _handleService;
 
   /// مخزن الاختيار الآمن — null = ذاكرة فقط (الاختبارات)؛
   /// الإنتاج يمرّر `secureStorageServiceProvider` (providers.dart).
@@ -36,9 +43,10 @@ class TeacherRepositoryImpl implements TeacherRepository {
   static const String _activeTeacherKey = 'teacher-app-active-teacher';
 
   /// أعمدة الويب حرفيًا (features/auth/api.ts — TEACHER_COLS):
-  /// القاعدة + `handle` (0085 — آخر عمود كما في الويب).
+  /// القاعدة + `account_activated` (0091) + `deleted_at` (0075)
+  /// + `handle` (0085 — آخر عمود كما في الويب).
   static const String teacherCols =
-      'id, owner_user_id, display_name, avatar_url, phone, created_at, updated_at, handle';
+      'id, owner_user_id, display_name, avatar_url, phone, created_at, updated_at, account_activated, deleted_at, handle';
 
   /// حزمة الأعمدة قبل 0085 — للسقوط الآمن عند غياب عمود handle.
   static const String teacherColsLegacy =
@@ -188,5 +196,213 @@ class TeacherRepositoryImpl implements TeacherRepository {
       onConflict: 'teacher_id',
     );
     return Teacher.fromJson(row);
+  }
+
+  /// مفتاح الاسم المعلّق — حرفيًا من `src/features/auth/pendingHandle.ts`.
+  static const String _pendingHandleKey = 'teacher-app-pending-handle-v1';
+
+  @override
+  Future<DateTime?> accountDeletedAt() async {
+    try {
+      final uid = _service.currentUserId;
+      if (uid == null) return null;
+      final rows = await _service.selectUnordered(
+        'teachers',
+        columns: 'deleted_at',
+        filters: {'id': uid},
+      );
+      if (rows.isEmpty) return null;
+      final raw = rows.first['deleted_at'];
+      return raw is String ? DateTime.tryParse(raw) : null;
+    } catch (_) {
+      // متسامحة عمدًا (مرآة الويب): غياب العمود قبل 0075 أو أي
+      // فشل قراءة لا يحبس المستخدم — حظر الخادم هو الحارس.
+      return null;
+    }
+  }
+
+  /// صف المدرّس الأساسي للمستخدم الحالي أو null — مرآة
+  /// `fetchOwnTeacher` في الويب (قراءة متسامحة الأعمدة).
+  Future<Teacher?> _fetchOwnTeacher() async {
+    final uid = _uid;
+    final rows = await _withHandleColumns(
+      (columns) => _service.selectUnordered(
+        'teachers',
+        columns: columns,
+        filters: {'id': uid},
+      ),
+    );
+    return rows.isEmpty ? null : Teacher.fromJson(rows.first);
+  }
+
+  @override
+  Future<Teacher> ensureOwnProfile({
+    required String displayName,
+    String? phone,
+    String? handle,
+  }) async {
+    final uid = _uid;
+    // المسار الأول: RPC البوابة (0057) — ينشئ الملف غير مفعّل
+    // ويرفض المسجّل المرفوض خادميًا؛ غياب الدالة قبل تطبيق
+    // المهاجرة (`common_schema_missing`) يسقط للمسار القديم.
+    // (D121/0115) الاسم المختار يمرّ داخل RPC الإنشاء نفسه
+    // فيُحفظ مع الصف قبل التفعيل.
+    Teacher? viaRpc;
+    try {
+      final data = await _service.rpc('create_teacher_profile_for_self', {
+        'p_display_name': displayName.trim(),
+        'p_phone': phone?.trim() ?? '',
+        'p_handle': (handle?.trim().isEmpty ?? true) ? null : handle!.trim(),
+      });
+      if (data != null && data['id'] is String) {
+        viaRpc = Teacher.fromJson(data);
+      }
+    } on AppError catch (e) {
+      if (e.arbKey != 'common_schema_missing') rethrow;
+    }
+    if (viaRpc != null) {
+      return _ensureGeneratedHandle(
+        await _claimHandleBestEffort(viaRpc, handle),
+        displayName,
+      );
+    }
+    var existing = await _fetchOwnTeacher();
+    if (existing == null) {
+      try {
+        await _service.insertRow('teachers', {
+          'id': uid,
+          'owner_user_id': uid,
+          'display_name': displayName.trim(),
+          'phone': (phone?.trim().isEmpty ?? true) ? null : phone!.trim(),
+        });
+      } on AppError catch (e) {
+        // 23505 = أنشأه طلب متزامن آخر — نتجاهله ونكمل (مرآة الويب).
+        if (e.arbKey != 'common_duplicate_entry') rethrow;
+      }
+    }
+    await _service.upsertRow(
+      'teacher_settings',
+      {'teacher_id': uid},
+      onConflict: 'teacher_id',
+    );
+    existing = await _fetchOwnTeacher();
+    if (existing == null) {
+      throw const AppError(
+          kind: AppErrorKind.unknown,
+          arbKey: 'auth_auth_api_teacher_profile_failed',);
+    }
+    return _ensureGeneratedHandle(
+      await _claimHandleBestEffort(existing, handle),
+      displayName,
+    );
+  }
+
+  /// ادعاء الاسم الاختياري بعد إنشاء الملف — بأفضل جهد: فشل
+  /// الادعاء (سباق/0085 غائبة/بوابة تفعيل) لا يكسر إنشاء الملف
+  /// أبدًا؛ شاشة الإكمال تدّعي صراحةً وتُظهر سبب الرفض.
+  Future<Teacher> _claimHandleBestEffort(
+    Teacher teacher,
+    String? handle,
+  ) async {
+    final wanted = handle == null ? '' : normalizeHandleInput(handle);
+    if (wanted.isEmpty || teacher.handle == wanted) return teacher;
+    try {
+      final claimed = await _handleService.claimHandle(teacher.id, wanted);
+      return _withHandle(teacher, claimed);
+    } catch (_) {
+      return teacher;
+    }
+  }
+
+  /// ضمان اسم مستخدم لكل حساب جديد (MR-D121): مرشّحون من الاسم
+  /// (نقل صوتي للعربية) ثم لاحقة عشوائية — الخادم الحكم الأخير
+  /// بفهرس التفرد، فالنتيجة اسم فريد أو لا شيء (0085 غائبة).
+  Future<Teacher> _ensureGeneratedHandle(
+    Teacher teacher,
+    String displayName,
+  ) async {
+    if (teacher.handle != null) return teacher;
+    final claimed = await _claimFirstAvailableHandle(
+      handleCandidates(displayName, null, 6),
+      teacher.id,
+    );
+    return claimed == null ? teacher : _withHandle(teacher, claimed);
+  }
+
+  /// أول مرشّح يُدّعى بنجاح — مرآة `claimFirstAvailableHandle`:
+  /// يتخطى غير المتاح، ويجرّب التالي عند أي رفض، ثم 3 لواحق
+  /// عشوائية. null إن فشل كل شيء.
+  Future<String?> _claimFirstAvailableHandle(
+    List<String> candidates,
+    String teacherId,
+  ) async {
+    for (final candidate in candidates) {
+      try {
+        final availability =
+            await _handleService.checkHandleAvailability(candidate);
+        // null = دالة الفحص غائبة (0085 لم تُطبّق) — نجرّب الادعاء نفسه
+        if (availability != null && !isAvailableReason(availability.reason)) {
+          continue;
+        }
+        return await _handleService.claimHandle(teacherId, candidate);
+      } catch (_) {
+        // تصادم لحظي أو رفض — المرشّح التالي
+      }
+    }
+    for (var i = 0; i < 3; i++) {
+      try {
+        final suffix = DateTime.now().microsecondsSinceEpoch
+            .toRadixString(36)
+            .padLeft(4, '0');
+        return await _handleService.claimHandle(
+          teacherId,
+          'teacher_${suffix.substring(suffix.length - 4)}',
+        );
+      } catch (_) {
+        // لاحقة أخرى
+      }
+    }
+    return null;
+  }
+
+  Teacher _withHandle(Teacher t, String handle) => Teacher(
+        id: t.id,
+        ownerUserId: t.ownerUserId,
+        displayName: t.displayName,
+        avatarUrl: t.avatarUrl,
+        phone: t.phone,
+        handle: handle,
+        accountActivated: t.accountActivated,
+        deletedAt: t.deletedAt,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+      );
+
+  @override
+  Future<void> savePendingHandle(String teacherId, String handle) async {
+    await _store?.write(
+      _pendingHandleKey,
+      '$teacherId|${normalizeHandleInput(handle)}',
+    );
+  }
+
+  @override
+  Future<void> applyPendingHandleIfActivated(Teacher teacher) async {
+    try {
+      if (!teacher.accountActivated) return;
+      final raw = await _store?.read(_pendingHandleKey);
+      if (raw == null) return;
+      final parts = raw.split('|');
+      if (parts.length != 2 || parts[0] != teacher.id) return;
+      if (teacher.handle == parts[1]) {
+        await _store?.delete(_pendingHandleKey);
+        return;
+      }
+      await _handleService.claimHandle(teacher.id, parts[1]);
+      await _store?.delete(_pendingHandleKey);
+    } catch (_) {
+      // بأفضل جهد: الفشل يبقي المعلّق للمحاولة التالية عند حلّ
+      // الهوية — لا خطأ يصل للواجهة من مسار خلفي.
+    }
   }
 }

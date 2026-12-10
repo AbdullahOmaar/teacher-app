@@ -176,6 +176,8 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepositoryImpl(
     ref.watch(authGatewayProvider),
     ref.watch(supabaseServiceProvider),
+    // عقد ما بعد التسجيل ينشئ ملف المدرّس عبر TeacherRepository.
+    teacherRepository: ref.watch(teacherRepositoryProvider),
   ),
 );
 

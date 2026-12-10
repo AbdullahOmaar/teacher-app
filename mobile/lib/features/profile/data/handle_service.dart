@@ -64,7 +64,10 @@ class HandleServiceImpl implements HandleService {
       // الشبكة/المهلة والصلاحيات تُعاد كما هي (رسائل مصممة).
       if (e.arbKey == 'common_network_error' ||
           e.arbKey == 'common_timeout' ||
-          e.arbKey == 'common_no_permission') {
+          e.arbKey == 'common_no_permission' ||
+          // رفض بوابة التفعيل 0091 يصعد بمفتاحه المصمم — شاشة
+          // الإكمال تحفظ الاسم معلّقًا عنده (D121) بدل خطأ عام.
+          e.arbKey == 'common_account_not_activated') {
         rethrow;
       }
       // قيد معروف في طبقة الخدمة: رسائل الرفض الخادمية

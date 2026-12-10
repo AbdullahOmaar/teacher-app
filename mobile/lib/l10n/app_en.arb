@@ -263,7 +263,7 @@
   "auth_email_required_for_resend": "Enter your email first so we can send the confirmation message.",
   "auth_err_email_required": "Enter your email first.",
   "auth_err_password_required": "Enter your password.",
-  "auth_resend_confirmation_sent": "We resent the confirmation message — check your email (and spam folder), open the link, then sign in.",
+  "auth_resend_confirmation_sent": "We resent the confirmation code — check your email (and spam folder) and type the code here.",
   "auth_resend_failed": "Could not resend.",
   "auth_password_reset_sent": "If this email is registered with us, you'll receive a message with a link to set a new password within a few minutes.",
   "auth_password_reset_failed": "Could not send the recovery message.",
@@ -272,7 +272,7 @@
   "auth_name_required": "Enter your name (it will appear as the teacher's name in the app).",
   "auth_password_too_short": "Password is too short — it must be at least 8 characters.",
   "auth_password_mismatch": "Password and its confirmation don't match.",
-  "auth_account_created_notice": "Your account has been created — open the confirmation message in your email, then sign in from here.",
+  "auth_account_created_notice": "Your account has been created — type the confirmation code sent to your email to activate your account and sign in.",
   "auth_sign_up_failed": "Could not create the account.",
   "auth_app_title": "Teacher App",
   "auth_sign_in_subtitle": "Sign in to continue",
@@ -321,7 +321,7 @@
   "auth_save_password": "Save password",
   "auth_auth_api_invalid_credentials": "Incorrect email or password.",
   "auth_auth_api_already_registered": "This account is already registered — try signing in.",
-  "auth_err_email_not_confirmed": "Email is not confirmed yet — open the confirmation message in your email first, then sign in.",
+  "auth_err_email_not_confirmed": "Email is not confirmed yet — type the confirmation code sent to your email to activate it and sign in.",
   "auth_auth_api_security_wait": "For security reasons, you must wait one minute between send requests.",
   "auth_auth_api_weak_password": "Weak password — choose a stronger one (letters and numbers).",
   "auth_auth_api_invalid_email": "Invalid email format.",
@@ -356,7 +356,7 @@
   "auth_verify_code": "Verify and sign in",
   "auth_verifying": "Verifying…",
   "auth_resend_code": "Resend code",
-  "auth_resend_in": "Resend available in {seconds} seconds",
+  "auth_resend_in": "{seconds, plural, zero{Resend available in {seconds} seconds} one{Resend available in {seconds} second} other{Resend available in {seconds} seconds}}",
   "auth_change_number": "Change number",
   "auth_phone_signup_note": "Phone sign-in is only available if you linked your number in your account settings and enabled WhatsApp there — the first account is always created by email.",
   "auth_phone_email_fallback_hint": "Haven't linked your number or the channel isn't enabled? Sign in by email from the tab above — it's always the primary method.",
@@ -406,7 +406,7 @@
   "common_session_expired": "Your session has expired — please sign in again.",
   "common_schema_missing": "This feature is not ready yet — coming soon.",
   "auth_invalid_credentials": "The email or password is incorrect — check them and try again.",
-  "auth_email_not_confirmed": "Your email isn't confirmed yet — check your inbox and confirm your account first.",
+  "auth_email_not_confirmed": "Email is not confirmed yet — type the confirmation code sent to your email to activate it and sign in.",
   "auth_too_many_attempts": "Too many attempts — wait a bit and try again.",
   "auth_otp_expired": "The code has expired or is incorrect — request a new code and try again.",
   "common_supabase_env_missing": "[Teacher App] VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY variables are missing — the app is running in demo mode with no Supabase connection. Copy .env.example to .env and fill in the values.",
@@ -3800,10 +3800,10 @@
     "description": "مصدر الويب: auth.resendCode"
   },
   "@auth_resend_in": {
-    "description": "مصدر الويب: auth.resendIn",
+    "description": "مصدر الويب: auth.resendIn (جمع ICU)",
     "placeholders": {
       "seconds": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -14639,5 +14639,28 @@
   },
   "invoices_sheet_invoice_print": "Print invoice",
   "invoices_print_failed": "We could not prepare printing — try again.",
-  "home_finance_title": "Finance"
+  "home_finance_title": "Finance",
+  "auth_registration_invite_only": "Registration is invite-only currently — if you have an invitation from platform management, make sure your email or mobile number is the same one registered in the invitation, or ask management to activate your account.",
+  "auth_handle_label": "Username (in English)",
+  "auth_handle_placeholder": "Example: ahmed.math",
+  "auth_handle_hint": "Lowercase English letters, numbers, a dot and an underscore — from 3 to 30 characters. This is your public name that people will see, and it will be your page link.",
+  "auth_handle_checking": "Checking the name’s availability…",
+  "auth_handle_available": "The name is available.",
+  "auth_handle_taken": "This name is used by another account — try a different name.",
+  "auth_handle_reserved": "This name is reserved by the platform — try a different name.",
+  "auth_handle_pending_activation": "Your account is created. The username @{handle} is saved and will be set automatically as soon as the admin activates your account — you won't need to do it again.",
+  "auth_handle_invalid": "The name must be lowercase English letters, numbers, a dot and an underscore, from 3 to 30 characters, starting and ending with a letter or a number, with no two consecutive dots.",
+  "auth_handle_own_released": "This was your name before — you can return to it.",
+  "auth_handle_suggestions_label": "Ready suggestions:",
+  "auth_handle_auto_note": "Your username is generated automatically after your account is activated — you can change it later in Settings.",
+  "auth_email_code_sent_notice": "We sent a 6-digit confirmation code to your email — type it here to finish creating your account and sign you in right away.",
+  "auth_email_code_resent_notice": "We sent a new code to your email — type the latest code that reaches you here.",
+  "auth_enter_confirmation_code": "Enter the confirmation code",
+  "auth_change_email": "Change email",
+  "auth_err_account_deleted": "This account is deleted — sign-in is closed for it. If the deletion was a mistake, contact platform management within 30 days of the deletion.",
+  "auth_auth_api_same_password": "The new password must be different from the current one.",
+  "settings_account_deleted_title": "This account is deleted",
+  "settings_account_deleted_body": "Your account was deleted on {date} and sign-in is closed for it. Your data will be erased permanently after {purgeDate}. If the deletion was a mistake, contact platform management before that date to recover the account.",
+  "settings_account_deleted_sign_out": "Sign out",
+  "common_account_not_activated": "Your account is not activated yet — waiting for management approval"
 }

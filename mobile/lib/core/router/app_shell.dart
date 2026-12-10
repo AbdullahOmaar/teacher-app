@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/theme/appearance_providers.dart';
+import 'package:mister/features/auth/ui/identity_gate.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// قشرة التنقّل السفلي — F1-T3 (ملحق ب): 4 تبويبات فقط،
@@ -78,7 +79,10 @@ class AppShell extends ConsumerWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: navigationShell,
+      // بوابة الهوية (مرآة AppShell في الويب): محذوف ← شاشة
+      // الحذف، لا ملف ← إكمال الحساب، غير ذلك المحتوى — والقشرة
+      // (شريط علوي/تنقّل) تبقى ظاهرة حولها كما في الويب.
+      body: IdentityGate(child: navigationShell),
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {

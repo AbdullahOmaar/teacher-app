@@ -9,6 +9,7 @@ import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/plan/domain/models/subscription.dart';
 import 'package:mister/features/plan/ui/plan_view_model.dart';
+import 'package:mister/features/auth/ui/onboarding_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// تنسيق عدد صحيح بتجميع إنجليزي وأرقام لاتينية (مرآة الويب:
@@ -44,7 +45,7 @@ class PlanView extends ConsumerWidget {
         UiLoading<PlanData>() || UiInitial<PlanData>() =>
           const LoadingState(),
         UiError<PlanData>(:final error) => error.kind == AppErrorKind.noTeacher
-            ? const Center(child: NoTeacherProfile())
+            ? const OnboardingView()
             : Center(
                 child: ErrorState(
                   message: localizeAppError(l10n, error),

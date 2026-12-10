@@ -12,6 +12,7 @@ import 'package:mister/core/widgets/session_card.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/home/ui/home_view_model.dart';
 import 'package:mister/features/home/ui/pending_proofs_card.dart';
+import 'package:mister/features/auth/ui/onboarding_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// 4-1 الرئيسية + «ابدأ هنا» — View نحيفة على UiState<HomeData>.
@@ -29,7 +30,7 @@ class HomeView extends ConsumerWidget {
           // عامة — الرئيسية هي شاشة الدخول بعد تسجيل الدخول،
           // فنافذة السماح 45ث تنتهي هنا (عبر
           // `currentTeacherIdProvider`).
-          ? const Center(child: NoTeacherProfile())
+          ? const OnboardingView()
           : Center(
               child: ErrorState(
                 message: localizeAppError(AppLocalizations.of(context), error),
