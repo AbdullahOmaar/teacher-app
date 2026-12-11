@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Clock,
   Copy,
+  ExternalLink,
   ReceiptText,
   Search,
   Send,
@@ -37,6 +38,7 @@ import { t, type I18nKey } from '../../i18n'
 import {
   AssistantError,
   confirmAssistantProposal,
+  fetchAssistantGroups,
   fetchAssistantPermissions,
   fetchAssistantStatus,
   fetchGroupName,
@@ -49,8 +51,16 @@ import {
   type AssistantReplyOption,
   type ChatHistoryTurn,
 } from './apiAssistant'
+import { fetchGroupRoster } from '../groups/api'
+import { createStudentWithEnrollments, updateStudent } from '../students/api'
+import type { StudentRow } from '../../types/database'
 import { fetchAiUsage } from './aiUsage'
 import { AssistantQuickActions } from './AssistantQuickActions'
+import {
+  isAddStudentTrigger,
+  isPlausibleStudentName,
+  normalizePersonName,
+} from './addStudentIntent'
 import { FeatureIntro } from '../newFeatures/FeatureIntro'
 
 // ============================================================================
@@ -113,6 +123,9 @@ type ChatMessage =
       text: string
       /** خيارات سريعة تحت الرد (تصحيح المالك 2026-12-03) — أزرار تفاعلية */
       options?: AssistantReplyOption[]
+      /** معالج اختيار مخصّص (مسار «أضف طالب»): الضغطة تتنفذ في الشاشة
+       * نفسها بدل ما تتبعت كرسالة للدالة */
+      onPick?: (message: string) => void
     }
   | {
       id: number
@@ -150,6 +163,25 @@ function str(v: unknown): string {
 }
 function recs(v: unknown): Record<string, unknown>[] {
   return Array.isArray(v) ? v.filter(isRecord) : []
+}
+
+// ============================================================================
+// مسار «أضف طالب» التفاعلي (طلب المالك 2026-12-11 — من لقطة حقيقية: كتب
+// «أضف طالب» ثم «محمد» فردّ المساعد **نفس الرسالة الطويلة بالحرف**، لأن
+// الدالة بلا ذاكرة محادثة). الخطوات التلاتة تُدار هنا في الشاشة: الاسم
+// اللي كتبه المدرّس يُحفظ ويُستخدم، والمجموعات تُعرض أزراراً بنفس حبوب
+// الرد الموجودة، والإنشاء الفعلي يمرّ بنفس دالة التطبيق الذرية
+// (create_student_with_enrollments) — لا كتابة يدوية في القاعدة.
+//
+// القواعد الملزمة: الاسم والمجموعة في جملة واحدة = تنفيذ مباشر على مسار
+// الدالة بلا سؤال تاني؛ الاسم المكرر في نفس المجموعة = سؤال تأكيد قبل
+// الإنشاء (ممنوع تكرار صامت)؛ وممنوع نفس الرد مرتين — رسالة مش اسم في
+// خطوة الاسم تُترك للدالة ولا تُبلع كاسم طالب.
+// ============================================================================
+
+/** خيار رد جاهز (الحقول الخمسة إلزامية في نوع الخيار) */
+function flowOption(id: string, label: string): AssistantReplyOption {
+  return { id, label, message: label, disabled: false, soon: false }
 }
 
 /** قيمة احتياطي القراءة العامة كنص واحد: أرقام/نصوص كما هي، وقوائم
@@ -816,6 +848,15 @@ export function AssistantPage() {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
+  /** مسار «أضف طالب»: الاسم اللي كتبه المدرّس محفوظ هنا — الشاشة تحمله
+   * بين الخطوات بدل الدالة اللي بلا ذاكرة محادثة (طلب المالك 2026-12-11) */
+  const [addFlow, setAddFlow] = useState<
+    | { step: 'name' }
+    | { step: 'group'; name: string }
+    | { step: 'dup'; name: string; group: { id: string; name: string } }
+    | { step: 'editName'; student: StudentRow; groupName: string | null }
+    | null
+  >(null)
   const [matrixOpen, setMatrixOpen] = useState(false)
   const idRef = useRef(0)
   const stopRequestedRef = useRef(false)
@@ -903,10 +944,242 @@ export function AssistantPage() {
     return turns.slice(-10)
   }
 
+  /** كارت التأكيد بعد الإنشاء: الاسم والمجموعة والتاريخ، ومعه «تعديل»
+   * و«إضافة طالب تاني» (طلب المالك 2026-12-11) */
+  const pushStudentCard = (title: string, row: StudentRow, groupName: string | null) => {
+    const text = [
+      title,
+      `${t('assistant.fieldName')}: ${row.name}`,
+      `${t('assistant.fieldGroup')}: ${groupName ?? t('assistant.addNoGroupOption')}`,
+      `${t('assistant.addFieldDate')}: ${formatDateTimeAr(row.created_at)}`,
+    ].join('\n')
+    push({
+      id: nextId(),
+      role: 'assistant',
+      kind: 'text',
+      text,
+      options: [
+        flowOption('add-edit', t('assistant.addEditOption')),
+        flowOption('add-another', t('assistant.addAnotherOption')),
+      ],
+      onPick: (message) => {
+        push({ id: nextId(), role: 'user', text: message })
+        if (message === t('assistant.addEditOption')) {
+          setAddFlow({ step: 'editName', student: row, groupName })
+          push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addEditAsk') })
+          return
+        }
+        setAddFlow({ step: 'name' })
+        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addAskName') })
+      },
+    })
+  }
+
+  /** الخطوة الثالثة: إنشاء فعلي بنفس دالة التطبيق الذرية (0082) */
+  const createStudentStep = async (
+    name: string,
+    group: { id: string; name: string } | null,
+  ) => {
+    setBusy(true)
+    try {
+      const row = await createStudentWithEnrollments(
+        teacherId,
+        {
+          name,
+          grade: null,
+          school: null,
+          phone: null,
+          guardian_name: null,
+          guardian_phone: null,
+          level_note: null,
+          paused: false,
+        },
+        group ? [{ group_id: group.id, price_override: null, prepaid_sessions: null }] : [],
+      )
+      setAddFlow(null)
+      pushStudentCard(t('assistant.addCreatedTitle'), row, group?.name ?? null)
+    } catch (err) {
+      push({
+        id: nextId(),
+        role: 'assistant',
+        kind: 'error',
+        text: err instanceof Error ? err.message : t('assistant.errService'),
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** الخطوة الثانية: الاسم محفوظ ← أزرار المجموعات (أو تصريح صريح لو
+   * مفيش مجموعات)، وضغط المجموعة بيفحص التكرار الأول */
+  const askGroupStep = async (name: string) => {
+    const groups = await fetchAssistantGroups(teacherId).catch(() => [])
+    setAddFlow({ step: 'group', name })
+    if (groups.length === 0) {
+      push({
+        id: nextId(),
+        role: 'assistant',
+        kind: 'text',
+        text: t('assistant.addNoGroups'),
+        options: [
+          flowOption('add-no-group', t('assistant.addNoGroupOption')),
+          flowOption('add-new-group', t('assistant.addCreateGroupOption')),
+        ],
+        onPick: (message) => {
+          push({ id: nextId(), role: 'user', text: message })
+          setAddFlow(null)
+          if (message === t('assistant.addCreateGroupOption')) {
+            push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addGoToGroups') })
+            return
+          }
+          void pickGroupStep(name, null)
+        },
+      })
+      return
+    }
+    push({
+      id: nextId(),
+      role: 'assistant',
+      kind: 'text',
+      text: t('assistant.addAskGroup', { name }),
+      options: [
+        ...groups.map((g) => flowOption(`add-group-${g.id}`, g.name)),
+        flowOption('add-no-group', t('assistant.addNoGroupOption')),
+      ],
+      onPick: (message) => {
+        const group = groups.find((g) => g.name === message) ?? null
+        void pickGroupStep(name, group)
+      },
+    })
+  }
+
+  /** ضغط المجموعة: فحص تكرار الاسم في نفس المجموعة (ممنوع تكرار صامت)
+   * ثم الإنشاء */
+  const pickGroupStep = async (
+    name: string,
+    group: { id: string; name: string } | null,
+  ) => {
+    push({ id: nextId(), role: 'user', text: group ? group.name : t('assistant.addNoGroupOption') })
+    setAddFlow(null)
+    if (group) {
+      setBusy(true)
+      try {
+        const roster = await fetchGroupRoster(teacherId, group.id)
+        const target = normalizePersonName(name)
+        const duplicate = roster.some(
+          (row) => !row.student_paused && normalizePersonName(row.student_name) === target,
+        )
+        if (duplicate) {
+          setAddFlow({ step: 'dup', name, group })
+          push({
+            id: nextId(),
+            role: 'assistant',
+            kind: 'text',
+            text: t('assistant.addDuplicateAsk'),
+            options: [
+              flowOption('add-dup-yes', t('assistant.addDuplicateYes')),
+              flowOption('add-dup-no', t('assistant.addDuplicateNo')),
+            ],
+            onPick: (message) => {
+              push({ id: nextId(), role: 'user', text: message })
+              setAddFlow(null)
+              if (message === t('assistant.addDuplicateYes')) {
+                void createStudentStep(name, group)
+                return
+              }
+              push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addCancelled') })
+            },
+          })
+          return
+        }
+      } catch (err) {
+        push({
+          id: nextId(),
+          role: 'assistant',
+          kind: 'error',
+          text: err instanceof Error ? err.message : t('assistant.errService'),
+        })
+        return
+      } finally {
+        setBusy(false)
+      }
+    }
+    await createStudentStep(name, group)
+  }
+
+  /** «تعديل» بعد الإنشاء: تصحيح الاسم (حقل واحد بكتابة واحدة محروسة
+   * بـ updated_at) — المجموعة تفضل زي ما هي */
+  const renameStudentStep = async (
+    student: StudentRow,
+    groupName: string | null,
+    newName: string,
+  ) => {
+    setBusy(true)
+    try {
+      const row = await updateStudent(
+        teacherId,
+        student.id,
+        {
+          name: newName,
+          grade: student.grade,
+          school: student.school,
+          phone: student.phone,
+          guardian_name: student.guardian_name,
+          guardian_phone: student.guardian_phone,
+          level_note: student.level_note,
+          paused: student.paused,
+        },
+        student.updated_at,
+      )
+      setAddFlow(null)
+      pushStudentCard(t('assistant.addEditedTitle'), row, groupName)
+    } catch (err) {
+      push({
+        id: nextId(),
+        role: 'assistant',
+        kind: 'error',
+        text: err instanceof Error ? err.message : t('assistant.errService'),
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const sendText = async (rawText: string) => {
     const text = rawText.trim()
     if (!text || busy || !chatReady) return
+    // خطوة الاسم المفتوحة تستهلك الرسالة الحالية كاسم — والاسم يُحفظ
+    // ويُستخدم، وممنوع يتقال تاني أو تتكرر نفس الجملة.
+    if (addFlow?.step === 'name' && isPlausibleStudentName(text)) {
+      push({ id: nextId(), role: 'user', text })
+      await askGroupStep(text)
+      return
+    }
+    if (addFlow?.step === 'editName' && isPlausibleStudentName(text)) {
+      push({ id: nextId(), role: 'user', text })
+      await renameStudentStep(addFlow.student, addFlow.groupName, text)
+      return
+    }
+    // كتابة اسم المجموعة بدل ضغط زرها: تُقبل لو طابقت حرفياً
+    if (addFlow?.step === 'group') {
+      const groups = await fetchAssistantGroups(teacherId).catch(() => [])
+      const typed = groups.find(
+        (g) => normalizePersonName(g.name) === normalizePersonName(text),
+      )
+      if (typed) {
+        await pickGroupStep(addFlow.name, typed)
+        return
+      }
+    }
+    // رسالة مش اسم ولا اختيار: المسار يتقفل والدالة ترد زي ما هي
+    if (addFlow) setAddFlow(null)
     push({ id: nextId(), role: 'user', text })
+    // «أضف طالب» وحدها: الخطوة الأولى بلا نداء للدالة
+    if (isAddStudentTrigger(text)) {
+      setAddFlow({ step: 'name' })
+      push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addAskName') })
+      return
+    }
     setBusy(true)
     stopRequestedRef.current = false
     try {
@@ -1140,6 +1413,25 @@ export function AssistantPage() {
         </div>
       )}
 
+      {/* لينك بوت مستر على تليجرام (طلب المالك 2026-12-11): عنصر واضح
+          تحت «صلاحيات المساعد» بيفتح البوت — بنفس لغة صفوف الشاشة
+          (بطاقة بظلّ القشرة)، بلا أي تغيير في الهوية أو الألوان. */}
+      <a
+        href="https://t.me/MisterTeacherBot"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-2.5 rounded-2xl bg-card shadow-card px-3 py-2.5 no-underline text-text transition hover:opacity-90 active:scale-[0.99]"
+      >
+        <Send size={18} className="text-primary shrink-0 rtl:-scale-x-100" />
+        <span className="min-w-0">
+          <span className="block font-semibold text-[14.5px]">{t('assistant.botLinkName')}</span>
+          <span className="block text-muted text-[12.5px]">
+            {t('assistant.botLinkHandle')}
+          </span>
+        </span>
+        <ExternalLink size={15} className="ms-auto text-muted shrink-0" />
+      </a>
+
       {statusQ.isLoading && (
         <p className="text-muted text-[13.5px] min-w-0">{t('assistant.loadingStatus')}</p>
       )}
@@ -1232,7 +1524,7 @@ export function AssistantPage() {
                   {showOptions && m.options && (
                     <ReplyOptions
                       options={m.options}
-                      onPick={(message) => void sendText(message)}
+                      onPick={m.onPick ?? ((message) => void sendText(message))}
                     />
                   )}
                 </div>
@@ -1382,7 +1674,7 @@ export function AssistantPage() {
                 تنعكس في RTL. تركيز الحقل بيحلّق الشريط بس من غير حدّ.
                 الارتفاع الكلي بقى ~64px وحاجز الحجز فوقه اتظبط عليه،
                 وسلوك الإرسال/الإيقاف حرفي كما هو. */}
-            <div className="bg-card shadow-raised rounded-full p-1.5 transition focus-within:ring-2 focus-within:ring-primary-d/35">
+            <div className="bg-card shadow-raised rounded-full p-1.5 transition focus-within:bg-soft/70">
               <div className="flex items-center gap-2">
                 <div className="grow">
                   <input
@@ -1396,7 +1688,8 @@ export function AssistantPage() {
                     }}
                     placeholder={t('assistant.inputPlaceholder')}
                     aria-label={t('assistant.inputPlaceholder')}
-                    className="w-full bg-transparent border-none rounded-full ps-3 pe-1 min-h-[44px] text-text text-[15px] leading-[1.6] outline-none placeholder:text-muted"
+                    className="w-full bg-transparent border-none rounded-full ps-3 pe-1 min-h-[44px] text-text text-[15px] leading-[1.6] outline-none assistant-composer-input placeholder:text-muted"
+                    style={{ outline: 'none' }}
                   />
                 </div>
                 {busy ? (

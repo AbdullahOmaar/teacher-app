@@ -130,6 +130,28 @@ export function validateStudentPhones(
 }
 
 /**
+ * تحقق نقي من اسم الطالب (طلب المالك 2026-12-11): اسم من أرقام أو رموز
+ * بس («1234567890») كان بيتحفظ في الداتابيز.
+ * القاعدة: الاسم لازم يحتوي حرفاً واحداً على الأقل (عربي/لاتيني)،
+ * ويُسمح فيه بالأرقام والمسافات و«-» و«'» و«.» كأجزاء من اسم حقيقي
+ * («طالب 1»، «TEST-D116») — وترفض الرموز الغريبة (@#$%<>…).
+ * يعيد رسالة الخطأ العربية أو null. الاسم الفاضي له رسالة الإلزام.
+ */
+export function validateStudentName(name: string): string | null {
+  const trimmed = name.trim()
+  if (!trimmed) return null
+  // لا حرف واحد في الاسم؟ أرقام/رموز بس → مرفوض
+  if (!/\p{L}/u.test(trimmed)) {
+    return t('students.formNameNoDigits')
+  }
+  // رموز غريبة (خارج الحروف والأرقام والمسافات و«-» «'» «.») → مرفوض
+  if (!/^[\p{L}\p{N}\s'\u2019.\-]+$/u.test(trimmed)) {
+    return t('students.formNameNoSymbols')
+  }
+  return null
+}
+
+/**
  * تطبيع إدخال طالب قبل أي حفظ (دفعة 11): نصوص حرة منظفة (143 — قصّ +
  * دمج مسافات) وموبايلات بصيغة التخزين الموحدة 01xxxxxxxxx (140/177 —
  * أرقام عربية تُحوَّل للاتينية، والصفر المفقود يُستعاد). غير الصالح
@@ -216,6 +238,10 @@ export async function findStudentPhoneClash(
 
 export async function createStudent(teacherId: string, input: StudentInput): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
+  // (طلب المالك 2026-12-11) اسم من أرقام/رموز بس مرفوض على كل مسار
+  // إنشاء — مش في النموذج بس.
+  const nameIssue = validateStudentName(normalized.name)
+  if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
@@ -325,6 +351,10 @@ async function insertStudentWithEnrollments(
   publicCode?: string | null,
 ): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
+  // (طلب المالك 2026-12-11) اسم من أرقام/رموز بس مرفوض على كل مسار
+  // إنشاء — مش في النموذج بس.
+  const nameIssue = validateStudentName(normalized.name)
+  if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
@@ -545,6 +575,10 @@ async function importStudentsBulkLegacy(
   code: string,
 ): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
+  // (طلب المالك 2026-12-11) اسم من أرقام/رموز بس مرفوض على كل مسار
+  // إنشاء — مش في النموذج بس.
+  const nameIssue = validateStudentName(normalized.name)
+  if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
@@ -571,6 +605,10 @@ export async function updateStudent(
   expectedUpdatedAt: string,
 ): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
+  // (طلب المالك 2026-12-11) اسم من أرقام/رموز بس مرفوض على كل مسار
+  // إنشاء — مش في النموذج بس.
+  const nameIssue = validateStudentName(normalized.name)
+  if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   const { data, error } = await db()
