@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, type Plugin } from 'vite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 
 /*
  * نزع woff من البناء (COD-9 — 3A-383): ‏@fontsource يعلن لكل وزن
@@ -67,13 +67,32 @@ function emitVersionJson(): Plugin {
   }
 }
 
+
+/**
+ * يحقن بصمة البناء في dist/sw.js (انظر ترويسة public/sw.js): بدونها لا
+ * يتغيّر نص العامل بين بناءين، فلا يُعاد تثبيته ولا يتجدّد اسم كاش
+ * القشرة — وهو جذر مشكلة «قشرة قديمة بعد نشر».
+ */
+function stampServiceWorker(): Plugin {
+  return {
+    name: 'stamp-service-worker',
+    closeBundle() {
+      const swPath = new URL('./dist/sw.js', import.meta.url)
+      if (!existsSync(swPath)) return
+      const src = readFileSync(swPath, 'utf8')
+      const stamp = buildTime.replace(/[^0-9A-Za-z]/g, '')
+      writeFileSync(swPath, src.replace(/__BUILD_STAMP__/g, stamp))
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkgVersion),
     __BUILD_TIME__: JSON.stringify(buildTime),
   },
-  plugins: [react(), tailwindcss(), stripWoff(), emitVersionJson()],
+  plugins: [react(), tailwindcss(), stripWoff(), emitVersionJson(), stampServiceWorker()],
   build: {
     rolldownOptions: {
       output: {
