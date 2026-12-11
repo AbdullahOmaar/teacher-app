@@ -9,6 +9,7 @@ import {
   Clock,
   GraduationCap,
   Link2,
+  Link2Off,
   NotebookPen,
   Play,
   ReceiptText,
@@ -49,6 +50,7 @@ import {
 import { ClaimPasswordCard, PortalLoginForm, SessionAccountCard } from '../portal/accessUi'
 import { TeacherRatingCard } from '../profile/TeacherRatingCard'
 import { PortalInstallCard } from '../portal/PortalInstallCard'
+import { CopyLinkCard } from './CopyLinkCard'
 import { StudentPortalContentSection } from './StudentPortalContent'
 import { UpcomingSessionsCalendar } from './UpcomingSessionsCalendar'
 import { STUDENT_PORTAL, useStudentPortalOverview } from './hooks'
@@ -237,6 +239,17 @@ export function StudentPortalPage() {
     </Card>
   )
 
+  // «مش عندك كلمة سر؟ اطلب رابط من المدرس» (OS-2019): الرابط الميت/الناقص
+  // كان طريقاً مسدوداً لمن معندوش كلمة سر — الشاشة بتشرح الطريقين مع بعض.
+  const loginBlock = (
+    <>
+      {loginCard}
+      <p className="text-muted text-[13px] text-center mt-2 mb-0">
+        {t('studentPortal.noPasswordHint')}
+      </p>
+    </>
+  )
+
   if (!urlToken && !sessionChecked) {
     return (
       <StudentPortalShell>
@@ -246,7 +259,14 @@ export function StudentPortalPage() {
   }
 
   if (!rawToken) {
-    return <StudentPortalShell>{loginCard}</StudentPortalShell>
+    return (
+      <PortalMessage
+        icon={Link2Off}
+        title={t('studentPortal.pageIncompleteTitle')}
+        hint={t('studentPortal.pageIncompleteHint')}
+        extra={loginBlock}
+      />
+    )
   }
 
   if (overviewQ.isPending) {
@@ -275,7 +295,7 @@ export function StudentPortalPage() {
               <Button onClick={() => void overviewQ.refetch()}>{t('common.retry')}</Button>
             </div>
           ) : credentialDead ? (
-            loginCard
+            loginBlock
           ) : undefined
         }
       />
@@ -356,8 +376,10 @@ export function StudentPortalPage() {
       </Card>
 
       {/* تثبيت التطبيق على الجهاز (ملاحظة المالك 2026-11-28) — فوق
-          مفتاح الإشعارات كمجموعة واحدة «ثبّت وفعّل» */}
+          مفتاح الإشعارات كمجموعة واحدة «ثبّت وفعّل»، ومعاها نسخ الرابط
+          (OS-2019) لأن الرابط هو الاعتماد الوحيد وبيتوه من واتساب */}
       <div className="rise-in" style={{ animationDelay: '40ms' }}>
+        <CopyLinkCard />
         <PortalInstallCard />
       </div>
 
