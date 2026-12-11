@@ -36,6 +36,7 @@ export const attendance = {
   invoicesNotice:
     'تم إصدار فواتير بالحصة لهذا الشهر — تعديل الحضور لا يغيّر الفاتورة تلقائياً؛ طبّق التسوية من صفحة الفاتورة.',
   invoicesNoticeCloseAria: 'إغلاق تنبيه الفواتير',
+  invoicesNoticeAction: 'افتح فواتير الشهر وطبّق التسوية',
   groupLinksTitle: 'روابط الملازم والواجبات',
   noStudentsTitle: 'لا يوجد طلاب نشطون مسجلون في المجموعة دي',
   noStudentsHint:
@@ -46,6 +47,12 @@ export const attendance = {
     'حساب المساعد الحالي لا يملك صلاحية الحضور — الحصص والطلاب محجوبون في قاعدة البيانات نفسها (RLS) وليس في الواجهة فقط. اطلب من مالك السنتر تفعيل صلاحية الحضور.',
   homeworkDone: 'سلّم الواجب',
   rowFailed: 'فشل الحفظ',
+  rowRetry: 'إعادة المحاولة',
+  rowRetryAria: 'إعادة محاولة حفظ حضور {name}',
+  markAllLeft: 'تسجيل انصراف الكل',
+  markAllLeftConfirm: 'متأكد؟ اضغط تاني لتسجيل انصراف الكل',
+  leftAllMarked: 'اتسجّل انصراف {count} طالب — أولياء الأمور هيشوفوا تنبيه «غادر» في بوابتهم',
+  leftAllError: 'تعذّر تسجيل الانصراف الجماعي — جرّب تاني',
   starMark: 'تمييز الطالب',
   starUnmarkTitle: 'متميز — اضغط لإلغاء التمييز',
   starUnmarkAria: 'إلغاء تمييز الطالب',
