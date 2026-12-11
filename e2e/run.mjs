@@ -220,10 +220,19 @@ const shared = { studentHref: null, studentName: null, portalTest: null, loginTe
    الـsmoke أحمر على main. من هنا الاختبار بيملك بياناته: طالب واحد بمعرّف ثابت
    يتعمل في أول التشغيل ويتمسح في الآخر. ولو المسح فشل، التشغيل اللي بعده بينضّف
    وينشئ من جديد — يعني مستحيل يعلّق. */
-const PORTAL_TEST_NAME = 'zz-e2e-portals';
-const PORTAL_TEST_GUARDIAN = '01099999999';
-const LOGIN_TEST_NAME = 'zz-e2e-login';
-const LOGIN_TEST_GUARDIAN = '01099999998';
+// (OS-9969) المعرّف والموبايل فريدين لكل تشغيل: تشغيلان متوازيان (CI على
+// الفرع + تشغيل محلي، أو وكيلين) كانوا بيتشاركوا نفس الاسم ونفس موبايل
+// ولي الأمر — فكنس أحدهما بيمسح بيانات التاني في نصّه (طالب/ولي أمر
+// يختفي فيسقط دخول البوابة بـ«بيانات الدخول غير صحيحة»، وحساب البوابة
+// الواحد بيتعارك عليه الاتنين لأن اسم الدخول هو الموبايل).
+const RUN_STAMP = Date.now();
+const RUN_ID = RUN_STAMP.toString(36);
+/** بقايا أقدم من كده بتتكنس قبل التشغيل — الأحدث ممكن تكون لتشغيل شغّال */
+const STALE_MS = 10 * 60_000;
+const PORTAL_TEST_NAME = `zz-e2e-${RUN_ID}-portals`;
+const PORTAL_TEST_GUARDIAN = `010${String(RUN_STAMP % 100000000).padStart(8, '0')}`;
+const LOGIN_TEST_NAME = `zz-e2e-${RUN_ID}-login`;
+const LOGIN_TEST_GUARDIAN = `010${String((RUN_STAMP + 7) % 100000000).padStart(8, '0')}`;
 
 async function listStudentRows(page) {
   await page.goto(BASE + '/students', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
@@ -301,6 +310,49 @@ async function cleanupTestStudents(page, baseName) {
     const ok = await deleteStudentAtHref(page, r.href).catch(() => false);
   }
   return mine.length;
+}
+
+/** طابع التشغيل المدمج في اسم طالب الاختبار (zz-e2e-<stamp>-...) */
+function runStampOf(name) {
+  const m = /^zz-e2e-([0-9a-z]{6,10})-/.exec(name || '');
+  if (!m) return null;
+  const t = parseInt(m[1], 36);
+  return Number.isFinite(t) ? t : null;
+}
+
+/**
+ * كنس البقايا القديمة بس (أقدم من STALE_MS) — التشغيل الشغّال دلوقتي مش
+ * بيتبهدل. الأسماء القديمة بلا طابع (zz-e2e-portals / zz-e2e-login من
+ * النسخة الأولى) بتتحسب بقايا هي كمان.
+ */
+async function sweepStaleTestStudents(page) {
+  const cutoff = Date.now() - STALE_MS;
+  const isStale = (name) => {
+    if (!(name || '').startsWith('zz-e2e-') && name !== 'zz-probe-flow') return false;
+    const t = runStampOf(name);
+    return t === null ? name.startsWith('zz-e2e-') || name === 'zz-probe-flow' : t < cutoff;
+  };
+  const rows = await listStudentRows(page).catch(() => []);
+  const stale = rows.filter((r) => isStale(r.name));
+  let deleted = 0;
+  for (const r of stale) {
+    if (await deleteStudentAtHref(page, r.href).catch(() => false)) deleted += 1;
+  }
+  const after = await listStudentRows(page).catch(() => []);
+  const left = after.filter((r) => isStale(r.name));
+  console.log(
+    `تنضيف (بقايا أقدم من ١٠ دقايق): اتحذف ${deleted} من ${stale.length} · فاضل ${left.length}` +
+      (left.length ? ` — ${left.map((r) => r.name).join(' | ')}` : ''),
+  );
+  return { deleted, left };
+}
+
+/** فشل مُحقَن عمدًا — إثبات إن التشغيل الساقط ما بيسيبش أثر */
+function injectFailure(testId) {
+  if (process.env.E2E_INJECT_FAIL === testId)
+    throw new Error(
+      `فشل مُحقَن عمدًا (E2E_INJECT_FAIL=${testId}) — إثبات إن التنضيف بيمسح أثر التشغيل الساقط`,
+    );
 }
 
 async function createPortalTestStudent(page, name, guardian = PORTAL_TEST_GUARDIAN) {
@@ -544,6 +596,7 @@ const tests = [
       await ensureSession(page);
       // طالب مخصّص للاختبار — مش من بركة الديمو (OS-9969)
       const s = await ensureTestStudent(page, PORTAL_TEST_NAME);
+      injectFailure('06-portals');
       shared.portalTest = s;
       await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
       await waitBodyText(page, 'رابط ولي الأمر');
@@ -578,6 +631,7 @@ const tests = [
       // (OS-9969) طالب خاص بـ07 — مش أثر سايبه 06: 06 بينتهي بإبطال الرابط،
       // فلو 07 اشتغل على نفس الطالب بياخد حالة اتغيّرت مش حالة ابتدائية.
       const s = await ensureTestStudent(page, LOGIN_TEST_NAME);
+      injectFailure('07-portal-login');
       shared.loginTest = s;
       shared.studentHref = s.href;
       shared.studentName = s.name;
@@ -986,6 +1040,7 @@ async function main() {
   const relayStats = { aborted: 0 };
   let browser;
   const results = [];
+  let cleanupFailed = false;
   try {
     browser = await puppeteer.launch({
       headless: 'new',
@@ -1001,8 +1056,19 @@ async function main() {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    // قبل أي سيناريو: امسح بقايا تشغيل قديم (اللي اتقتل قبل finally).
+    // في سياق متصفح منفصل: localStorage مشترك بين صفحات نفس السياق، فلو
+    // دخلنا الديمو هنا هنسيب صفحة السيناريوهات مسجّلة و01 يبدأ من '/' مش /login
+    const sweepCtx = await browser.createBrowserContext();
+    const sweepPage = await sweepCtx.newPage();
+    try {
+      await sweepPage.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
+      await demoLogin(sweepPage);
+      await sweepStaleTestStudents(sweepPage);
+    } finally {
+      await sweepCtx.close().catch(() => {});
+    }
     if (process.env.E2E_CLEANUP_ONLY === '1') {
-      await demoLogin(page);
       const rows = await listStudentRows(page);
       await cleanupTestStudents(page, PORTAL_TEST_NAME);
       await cleanupTestStudents(page, LOGIN_TEST_NAME);
@@ -1036,6 +1102,16 @@ async function main() {
         await demoLogin(p).catch(() => {});
         await cleanupTestStudents(p, PORTAL_TEST_NAME).catch(() => {});
         await cleanupTestStudents(p, LOGIN_TEST_NAME).catch(() => {});
+        // تحقق فعلي: صفوف التشغيل ده اختفت من القائمة
+        const left = (await listStudentRows(p).catch(() => [])).filter(
+          (r) => r.name.startsWith(PORTAL_TEST_NAME) || r.name.startsWith(LOGIN_TEST_NAME),
+        );
+        if (left.length) {
+          cleanupFailed = true;
+          console.error(`✗ التنضيف فشل — لسه على الديمو: ${left.map((r) => r.name).join(' | ')}`);
+        } else {
+          console.log('تنضيف (بعد التشغيل): صفر أثر من التشغيل ده');
+        }
         await p.close().catch(() => {});
       }
     }
@@ -1048,6 +1124,7 @@ async function main() {
       (relayStats.aborted ? ` — طلبات ريلاي مُجهضة بعد إعادة المحاولة: ${relayStats.aborted} (تحذير)` : ''),
   );
   if (failed.length) process.exit(1);
+  if (cleanupFailed) process.exit(2);
 }
 
 main().catch((e) => {
