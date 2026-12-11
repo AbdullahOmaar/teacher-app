@@ -172,7 +172,9 @@ export function LoginPage() {
   const captchaWidgetRef = useRef<string | null>(null)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   useEffect(() => {
-    if (!captcha.enabled || mode !== 'signup' || method !== 'email') return
+    // F5 (2026-12-11): الودجت على كل مسارات البريد — تسجيل ودخول
+    // واستعادة — لأن تفعيل CAPTCHA في اللوحة يفرضه على الثلاثة.
+    if (!captcha.enabled || method !== 'email') return
     const container = captchaContainerRef.current
     if (!container) return
     let cancelled = false
@@ -277,9 +279,14 @@ export function LoginPage() {
       setError(emailError)
       return
     }
+    // F5: استعادة كلمة المرور مسار محمي بكابتشا في اللوحة أيضاً.
+    if (captcha.enabled && !captchaToken) {
+      setError(t('auth.errCaptchaIncomplete'))
+      return
+    }
     if (!beginBusy()) return
     try {
-      await requestPasswordReset(email)
+      await requestPasswordReset(email, captchaToken ?? undefined)
       // الرد محايد دائماً: لا نؤكد ولا ننفي تسجيل البريد — والانتقال
       // لشاشة الاستعادة بالبريد مكتوباً يحدث في الحالتين (الرابط أو
       // الكود يُدخَل هناك، فتنشئ جلسة الاستعادة ويظهر نموذج كلمة
@@ -289,6 +296,10 @@ export function LoginPage() {
       setError(err instanceof Error ? err.message : t('auth.passwordResetFailed'))
     } finally {
       endBusy()
+      if (captcha.enabled) {
+        resetCaptcha(captchaWidgetRef.current)
+        setCaptchaToken(null)
+      }
     }
   }
 
@@ -318,9 +329,14 @@ export function LoginPage() {
       setError(t('auth.passwordRequired'))
       return
     }
+    // F5: عند تفعيل CAPTCHA لا دخول بلا توكن تحدي مكتمل.
+    if (captcha.enabled && !captchaToken) {
+      setError(t('auth.errCaptchaIncomplete'))
+      return
+    }
     if (!beginBusy()) return
     try {
-      await signInWithEmail(email, password)
+      await signInWithEmail(email, password, captchaToken ?? undefined)
       clearLoginThrottle(localStorage, email)
       // تغيّر الجلسة في AuthProvider يعيد التوجيه تلقائياً بالأعلى
     } catch (err) {
@@ -332,6 +348,11 @@ export function LoginPage() {
       if (msg === t('auth.errEmailNotConfirmed')) setShowCodeCta(true)
     } finally {
       endBusy()
+      // توكن CAPTCHA صالح لاستخدام واحد: أي محاولة تستهلكه — تحدٍّ جديد.
+      if (captcha.enabled) {
+        resetCaptcha(captchaWidgetRef.current)
+        setCaptchaToken(null)
+      }
     }
   }
 
@@ -628,6 +649,9 @@ export function LoginPage() {
                   required
                 />
               </Field>
+              {captcha.enabled && (
+                <div ref={captchaContainerRef} className="flex justify-center mb-3" dir="ltr" />
+              )}
               <Button full type="submit" disabled={busy || !configured} aria-busy={busy}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
                 {busy ? t('auth.signingIn') : t('auth.signInSubmit')}
@@ -680,6 +704,9 @@ export function LoginPage() {
                   required
                 />
               </Field>
+              {captcha.enabled && (
+                <div ref={captchaContainerRef} className="flex justify-center mb-3" dir="ltr" />
+              )}
               <Button full type="submit" disabled={busy || !configured} aria-busy={busy}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                 {busy ? t('auth.sending') : t('auth.sendResetCode')}
@@ -829,4 +856,4 @@ export function LoginPage() {
       </div>
     </div>
   )
-}
+              }
