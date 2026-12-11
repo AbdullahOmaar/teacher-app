@@ -315,7 +315,7 @@ export function StudentsPage() {
               </StickyGroupHeader>
             )}
             <Card
-              className="rise-in p-0 overflow-hidden lg:hidden"
+              className="rise-in p-0 overflow-hidden md:hidden"
               style={{ animationDelay: `${Math.min(si, 8) * 35}ms` }}
             >
               {section.items.map((s, i) => {
@@ -348,7 +348,7 @@ export function StudentsPage() {
                 <ListRow
                   first={i === 0}
                   dense
-                  className={`${s.paused ? 'opacity-60' : ''} ${selected ? 'lg:bg-soft' : ''}`}
+                  className={`${s.paused ? 'opacity-60' : ''} ${selected ? 'md:bg-soft' : ''}`}
                   leading={<Avatar name={s.name} />}
                   title={
                     <span className="flex items-center gap-2">
@@ -378,7 +378,7 @@ export function StudentsPage() {
                 الاشتقاقات (رصيد/مجموعات/اختيار) — سطح عرض ثانٍ عند
                 ≥1024px فقط، والقائمة أعلاه سطح الموبايل الوحيد */}
             <Card
-              className="rise-in p-0 overflow-hidden hidden lg:block"
+              className="rise-in p-0 overflow-hidden hidden md:block"
               style={{ animationDelay: `${Math.min(si, 8) * 35}ms` }}
             >
               <StudentsDesktopTable
