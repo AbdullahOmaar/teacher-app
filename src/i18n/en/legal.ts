@@ -43,7 +43,8 @@ export const legal = {
     s5b1: 'Edit your account data from settings.',
     s5b2: 'Export your data: settings include CSV export of your tables (students, groups, sessions, attendance, invoices, payments).',
     s5b3: 'Delete your account yourself from settings (soft delete for 30 days as above).',
-    s5b4: 'Any other request (a copy of your data, correction, earlier permanent deletion): email',
+    s5b4: 'Any other request (a copy of your data, correction, earlier permanent deletion): contact support from inside the app.',
+    contactValue: 'from inside the app',
 
     s6t: 'Student and guardian data',
     s6p: "Student data is entered by the teacher (or the guardian) to run the account. A guardian can see their child's data through the guardian portal using the link the teacher sends. If a guardian wants their child's data removed, they contact the teacher who owns the account, and we help carry it out if needed.",
