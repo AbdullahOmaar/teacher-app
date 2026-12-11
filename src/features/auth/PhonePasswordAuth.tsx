@@ -96,31 +96,6 @@ export function PhonePasswordAuth() {
           {error}
         </p>
       )}
-      <div className="flex bg-soft rounded-xl p-1 mb-4" role="tablist" aria-label={t('auth.authTabsLabel')}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'signin'}
-          onClick={() => switchMode('signin')}
-          className={`flex-1 min-h-[44px] rounded-xl border-0 cursor-pointer font-bold text-[14px] ${
-            mode === 'signin' ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
-          }`}
-        >
-          {t('auth.signInTab')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'signup'}
-          onClick={() => switchMode('signup')}
-          className={`flex-1 min-h-[44px] rounded-xl border-0 cursor-pointer font-bold text-[14px] ${
-            mode === 'signup' ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
-          }`}
-        >
-          {t('auth.signUpTab')}
-        </button>
-      </div>
-
       {mode === 'signup' && (
         <Field label={t('auth.teacherNameLabel')}>
           <TextInput
@@ -165,6 +140,20 @@ export function PhonePasswordAuth() {
             ? t('auth.phonePasswordSignInCta')
             : t('auth.phonePasswordSignUpCta')}
       </Button>
+
+      {/* شريط واحد بس في الشاشة: طريقة الدخول (إيميل/تليفون) فوق.
+          التبديل بين «دخول» و«حساب جديد» هنا سطر صغير تحت الزر زي
+          وضع الإيميل، مش شريط تاني بنفس الوزن. */}
+      <p className="text-muted text-[13px] mt-3 mb-0 text-center">
+        {mode === 'signin' ? t('auth.noAccountPrompt') : t('auth.haveAccountPrompt')}{' '}
+        <button
+          type="button"
+          onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
+          className="bg-transparent border-0 p-0 cursor-pointer text-primary font-bold text-[13px]"
+        >
+          {mode === 'signin' ? t('auth.createAccountLink') : t('auth.signInLink')}
+        </button>
+      </p>
 
       <p className="text-muted text-[12px] mt-3 mb-0 text-center">{t('auth.phonePasswordRecoveryNote')}</p>
     </form>
