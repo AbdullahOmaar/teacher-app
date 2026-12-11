@@ -387,3 +387,24 @@ export function summarizeStudentInvoices(invoices: InvoiceListItem[]): StudentIn
     totalPaid: invoices.reduce((s, i) => s + i.paid, 0),
   }
 }
+
+
+/**
+ * تاريخ استحقاق الفاتورة (OS-116). القاعدة الافتراضية: آخر يوم في شهر
+ * الفاتورة. لو العمود `due_date` (هجرة 0142) موجود وقيمته متسجلة، بنحترمه
+ * (تجاوز صريح)؛ وإلا بنحسبها من `period_month`.
+ * الحساب هنا عن قصد: الواجهة بتشتغل قبل الهجرة وبعدها بنفس النتيجة.
+ */
+export function invoiceDueDate(inv: { period_month: string; due_date?: string | null }): string {
+  if (inv.due_date) return inv.due_date
+  const [y, m] = inv.period_month.split('-').map(Number)
+  // يوم ٠ من الشهر اللي بعده = آخر يوم في الشهر الحالي (صح في فبراير والكبيسة)
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+}
+
+/** '2026-12-31' → '٣١ ديسمبر' — للعرض بجانب الشهر */
+export function dueDateLabel(iso: string): string {
+  return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long' }).format(
+    new Date(`${iso}T00:00:00`),
+  )
+}
