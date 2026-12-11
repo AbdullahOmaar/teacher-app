@@ -5,7 +5,7 @@ import { t } from '../../i18n'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { Card } from '../../components/ui/Card'
-import { Check, UserPlus, Users, X } from 'lucide-react'
+import { Check, Upload, UserPlus, Users, X } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Fab } from '../../components/ui/Fab'
 import { PermissionDeniedCard } from '../../components/ui/PermissionDeniedCard'
@@ -272,6 +272,22 @@ export function StudentsPage() {
         onFilter={(groupsQ.data?.length ?? 0) > 1 ? () => setFilterOpen(true) : undefined}
         activeFilterCount={groupFilter ? 1 : 0}
         resultCount={loading ? undefined : filtered.length}
+        actions={
+          // مدخل الاستيراد (OS-2020): كان مدفون في «المزيد» (٣ لمسات)،
+          // فبقى ظاهر على الموبايل كأيقونة في صف البحث — بلا ارتفاع زائد
+          // (نفس قرار و-8 اللي شال الزرار الكبير من فوق القائمة).
+          canManageStudents ? (
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              aria-label={t('students.importAction')}
+              title={t('students.importAction')}
+              className="shrink-0 inline-flex items-center justify-center min-h-[48px] w-[48px] rounded-full border border-border-interactive bg-card text-text cursor-pointer hover:bg-soft"
+            >
+              <Upload size={19} />
+            </button>
+          ) : undefined
+        }
       />
 
       {/* زر الاستيراد كان هنا أعلى القائمة (يدفعها 64px كل زيارة) —
