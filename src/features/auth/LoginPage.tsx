@@ -28,7 +28,7 @@ import {
 } from './api'
 import { CodeEntry } from './CodeEntry'
 import { postLoginTarget } from './postLoginTarget'
-import { HandleField, type HandleCheckState } from './HandleField'
+import type { HandleCheckState } from './HandleField'
 import { useGoogleProviderGate } from './hooks'
 import { t } from '../../i18n'
 import { PHONE_SIGNIN_ENABLED, WHATSAPP_OTP_ENABLED } from '../../lib/phone'
@@ -104,8 +104,8 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   // اسم المستخدم (0085): يُدّعى بأفضل جهد داخل عقد ما بعد التسجيل —
   // الاقتراح من الاسم/البريد، والفحص الحي يرشد قبل الإرسال
-  const [handle, setHandle] = useState('')
-  const [handleCheck, setHandleCheck] = useState<HandleCheckState>({ kind: 'idle' })
+  const [handle] = useState('')
+  const [handleCheck] = useState<HandleCheckState>({ kind: 'idle' })
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [busy, setBusy] = useState(false)
@@ -697,19 +697,6 @@ export function LoginPage() {
                   required
                 />
               </Field>
-              {/* اسم المستخدم (MR-D121): الحساب الجديد غير مفعّل، وبوابة
-                  0091 ترفض set_teacher_handle قبل التفعيل — فالحقل مقفول
-                  وسطر واحد يوضّح إن الاسم بيتولّد تلقائياً بعد التفعيل،
-                  بدل حقل بيقبل كتابة من غير ما تتحفظ (قرار سند). */}
-              <HandleField
-                value={handle}
-                onChange={setHandle}
-                onCheckChange={setHandleCheck}
-                disabled
-              />
-              <p className="text-muted text-[12px] -mt-2 mb-3" role="status">
-                {t('auth.handleAutoNote')}
-              </p>
               <Field label={t('auth.passwordLabel')}>
                 <TextInput
                   type="password"
