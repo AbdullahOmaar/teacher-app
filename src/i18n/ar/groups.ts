@@ -21,6 +21,7 @@ export const groups = {
   archivedInfo:
     'مجموعة مؤرشفة: لا تولّد حصصاً جديدة، وحصصها المجدولة مسبقاً لا تظهر في الجدول ولا في الحضور ولا في الرئيسية — وكل بياناتها التاريخية محفوظة وقابلة للعرض.',
   detailDuration: '({minutes} دقيقة)',
+  activationBlockedCreate: 'مش هتقدر تنشئ مجموعة لحد ما الإدارة تفعّل حسابك.',
   detailCapacity: 'السعة: {done}/{capacity} طالب نشط',
   viewInStudents: 'قائمة الطلاب',
   addStudentBtn: 'إضافة طالب',
