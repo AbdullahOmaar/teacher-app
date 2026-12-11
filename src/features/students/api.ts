@@ -808,7 +808,25 @@ export async function upsertEnrollment(
     )
     .select(ENROLLMENT_COLS)
     .single()
-  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  if (error) throw mapEnrollmentError(error)
+
+/**
+ * ترجمة أخطاء التسجيل المباشر في جدول enrollments (0147): التريجر بيرفع
+ * نفس إشارة الدوال 'group_full:<السعة>' — لازم تتحوّل لنفس الرسالة
+ * العربية اللي بيشوفها المدرس من باقي المسارات، مش خطأ قاعدة بيانات خام.
+ */
+function mapEnrollmentError(error: unknown): Error {
+  const message =
+    typeof (error as { message?: unknown } | null)?.message === 'string'
+      ? (error as { message: string }).message
+      : ''
+  const full = message.match(/group_full:(\d+)/)
+  if (full) return new Error(t('students.enrollGroupFull', { capacity: Number(full[1]) }))
+  const archived = message.match(/group_archived:(.+)/)
+  if (archived) return new Error(t('students.enrollGroupArchived', { name: archived[1].trim() }))
+  return friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+}
+
   return data
 }
 
