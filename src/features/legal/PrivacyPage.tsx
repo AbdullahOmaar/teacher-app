@@ -21,8 +21,6 @@ import { getLocale } from '../../i18n/locale'
  * النص كله في القاموس (legal.privacy) لأن بوابة i18n تمنع نصاً ظاهراً هنا.
  */
 
-const CONTACT = 'mister.teachers.app@gmail.com'
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-5">
@@ -97,9 +95,7 @@ function PrivacyBody() {
             S.s5b1,
             S.s5b2,
             S.s5b3,
-            <>
-              {S.s5b4} <span dir="ltr">{CONTACT}</span>.
-            </>,
+            S.s5b4,
           ]}
         />
       </Section>
@@ -113,8 +109,7 @@ function PrivacyBody() {
         <p className="m-0">{S.s8p}</p>
       </Section>
       <p className="text-muted text-[13px] m-0">
-        {S.contactLabel} <span dir="ltr">{CONTACT}</span>{' '}
-        {S.updated}
+        {S.contactLabel} {S.contactValue} {S.updated}
       </p>
     </div>
   )
