@@ -3192,6 +3192,9 @@ function anagramKey(s: string): string {
 
 /** حدّ التشابه الغني للكلمة: أقل منه تُصفَّر المساهمة (ضد الضجيج) */
 const RICH_TOKEN_FLOOR = 0.55
+/** أقل طول لرمز يسمح بالمطابقة الضبابية في أسماء الكيانات — تحته
+ * المطابقة بالحرف فقط (عيب «محمد»/«أحمد»، 2026-12-11) */
+const MIN_FUZZY_TOKEN_LENGTH = 5
 
 /**
  * تشابه كلمتين غني (محرك التصنيف): تطابق = 1، جذر موحّد = 0.95،
@@ -6153,8 +6156,21 @@ export function entityNameMatches(query: string, name: string): boolean {
   const qTokens = similarityTokens(q)
   const nTokens = similarityTokens(n)
   if (qTokens.length === 0 || nTokens.length === 0) return false
+  // (عيب المالك 2026-12-11 — «محمد» كان بيرجّع أحمد ومحمود وحمدي)
+  // التشابه الضبابي على الرموز القصيرة (أقل من ٥ حروف) خطر: فرق حرف
+  // واحد بين اسمين حقيقيين («محمد»/«أحمد»/«محمود»/«حمدي») هو نفس
+  // حجم خطأ الكتابة، فالمطابقة الضبابية بتحوّل البحث لنتائج غلط.
+  // القاعدة: الرمز القصير لازم يطابق رمزًا من الاسم بالحرف (أو يكون
+  // الاسم نفسه محتويًا له — تم فوق)، والتشابه الضبابي مسموح فقط لما
+  // الرمزين ٥ حروف أو أكثر.
   return qTokens.every((qt) =>
-    nTokens.some((nt) => richTokenSimilarity(qt, nt) >= RICH_TOKEN_FLOOR),
+    nTokens.some(
+      (nt) =>
+        nt === qt ||
+        (qt.length >= MIN_FUZZY_TOKEN_LENGTH &&
+          nt.length >= MIN_FUZZY_TOKEN_LENGTH &&
+          richTokenSimilarity(qt, nt) >= RICH_TOKEN_FLOOR),
+    ),
   )
 }
 
