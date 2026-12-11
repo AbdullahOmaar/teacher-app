@@ -122,6 +122,7 @@ export const profile = {
   lessonNew: 'درس جديد',
   lessonEdit: 'تعديل الدرس',
   lessonActions: 'إجراءات الدرس',
+  contentActions: 'إجراءات المحتوى',
   lessonPreview: 'معاينة الدرس',
   lessonKindVideo: 'فيديو',
   lessonKindPdf: 'ملف PDF',
