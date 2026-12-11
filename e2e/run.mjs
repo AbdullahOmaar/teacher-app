@@ -149,14 +149,26 @@ async function createTestStudent(kind) {
 }
 
 /**
- * مسح كل بيانات الاختبار (طلاب + أولياء أمور، وحسابات البوابة بتتشال معاهم
- * بـ cascade) ثم التحقق بالقراءة إن مفيش حاجة فاضلة. بيتنادى قبل التشغيل
- * (بقايا تشغيل سابق) وبعده (أثر التشغيل الحالي).
+ * مسح بيانات الاختبار ثم التحقق بالقراءة إن صفر فاضل.
+ *
+ * وضعان، والفرق بينهم مقصود (تداخل التشغيلات):
+ * - `scope: 'this-run'` (بعد التشغيل): بيمسح صفوف التشغيل الحالي بس —
+ *   اسمها فيه RUN_ID — فالكنس ما بيلمسش تشغيل تاني شغال في نفس اللحظة.
+ * - `scope: 'stale'` (قبل التشغيل): بيمسح البقايا الأقدم من
+ *   STALE_MINUTES. تشغيل متوازي (CI + محلي، أو وكيلين) بيسيب صفوفه
+ *   الجديدة في حالها؛ الكنس الأعمى كان بيمسح بيانات التشغيل التاني في
+ *   نصّه (شوف OS-9969).
  */
-async function sweepTestData(label) {
-  const like = encodeURIComponent(`${TEST_PREFIX}*`);
+const STALE_MINUTES = 10;
+
+async function sweepTestData(label, { scope = 'stale' } = {}) {
+  const thisRun = scope === 'this-run';
+  const nameLike = encodeURIComponent(thisRun ? `${TEST_PREFIX}*${RUN_ID}*` : `${TEST_PREFIX}*`);
+  const staleCut = encodeURIComponent(new Date(Date.now() - STALE_MINUTES * 60_000).toISOString());
+  const createdFilter = thisRun ? '' : `&created_at=lt.${staleCut}`;
   const out = { students: 0, guardians: 0, remainingStudents: [], remainingGuardians: [] };
-  const students = (await sb(`students?name=like.${like}&select=id,name`)) ?? [];
+  const students =
+    (await sb(`students?name=like.${nameLike}&select=id,name${createdFilter}`)) ?? [];
   for (const s of students) {
     try {
       await sb(`students?id=eq.${s.id}`, { method: 'DELETE' });
@@ -165,7 +177,8 @@ async function sweepTestData(label) {
       console.error(`  ! فشل حذف طالب ${s.name}: ${e.message}`);
     }
   }
-  const guardians = (await sb(`guardians?display_name=like.${like}&select=id,display_name`)) ?? [];
+  const guardians =
+    (await sb(`guardians?display_name=like.${nameLike}&select=id,display_name${createdFilter}`)) ?? [];
   for (const g of guardians) {
     try {
       await sb(`guardians?id=eq.${g.id}`, { method: 'DELETE' });
@@ -174,8 +187,8 @@ async function sweepTestData(label) {
       console.error(`  ! فشل حذف ولي أمر ${g.display_name}: ${e.message}`);
     }
   }
-  out.remainingStudents = (await sb(`students?name=like.${like}&select=id,name`)) ?? [];
-  out.remainingGuardians = (await sb(`guardians?display_name=like.${like}&select=id,display_name`)) ?? [];
+  out.remainingStudents = (await sb(`students?name=like.${nameLike}&select=id,name`)) ?? [];
+  out.remainingGuardians = (await sb(`guardians?display_name=like.${nameLike}&select=id,display_name`)) ?? [];
   console.log(
     `تنضيف (${label}): اتحذف ${out.students} طالب و${out.guardians} ولي أمر · فاضل ` +
       `${out.remainingStudents.length} طالب و${out.remainingGuardians.length} ولي أمر`,
@@ -924,7 +937,7 @@ async function main() {
       await dataCtx.close().catch(() => {});
     }
     // قبل أي سيناريو: بقايا تشغيل سابق (تغطية الحالة اللي العملية اتقتلت فيها)
-    await sweepTestData('قبل التشغيل');
+    await sweepTestData('قبل التشغيل — بقايا أقدم من ١٠ دقايق');
 
     const page = await browser.newPage();
     await page.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
@@ -958,7 +971,7 @@ async function main() {
     preview.kill('SIGTERM');
     // التنضيف بعد التشغيل بلا متصفح — بيكمل حتى لو المتصفح وقع أو اتقتل
     try {
-      const after = await sweepTestData('بعد التشغيل');
+      const after = await sweepTestData('بعد التشغيل — صفوف التشغيل ده', { scope: 'this-run' });
       const left = [...after.remainingStudents, ...after.remainingGuardians];
       if (left.length) {
         cleanupFailed = true;
