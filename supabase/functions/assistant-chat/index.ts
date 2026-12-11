@@ -239,18 +239,28 @@ function makeDeps(req: Request): AssistantDeps {
       })
     },
     fetchPayments: async (teacherId, from, to) => {
+      // نفس دلالة invoice_balances (0093): دفعات الفاتورة الملغية لا تُحصَّل.
+      // بدون كده التحصيل يعدّ ١٠٠ ج من فاتورة ملغية والمتأخرات تستبعدها،
+      // فيتناقض الرقمان (عيب QA 2026-12-11). دفعات العكس تبقى — هي
+      // والدفعة الأصلية بيتصفّران مع بعض في السجل الصافي.
       const { data, error } = await db()
         .from('payments')
-        .select('amount, method, paid_on')
+        .select('amount, method, paid_on, invoices(status)')
         .eq('teacher_id', teacherId)
         .gte('paid_on', from)
         .lte('paid_on', to)
       if (error) throw new Error(`payments fetch failed: ${error.message}`)
-      return (data ?? []).map((r) => ({
-        amount: Number(r.amount) || 0,
-        method: String(r.method),
-        paid_on: String(r.paid_on),
-      }))
+      return (data ?? [])
+        .filter((r) => {
+          const rel = (r as { invoices?: { status?: string } | { status?: string }[] | null }).invoices
+          const inv = Array.isArray(rel) ? rel[0] : rel
+          return inv?.status !== 'voided'
+        })
+        .map((r) => ({
+          amount: Number(r.amount) || 0,
+          method: String(r.method),
+          paid_on: String(r.paid_on),
+        }))
     },
     fetchGroup: async (teacherId, groupId) => {
       const { data, error } = await db()
