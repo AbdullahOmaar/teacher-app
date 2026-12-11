@@ -38,6 +38,12 @@ export const studentPortal = {
   pageIncompleteTitle: 'الرابط غير مكتمل',
   pageIncompleteHint:
     'الرابط اللي فتحته ناقص. افتح الرابط زي ما وصلك من المدرس بالظبط على واتساب، أو اطلب منه يبعته تاني.',
+  noPasswordHint: "مش عندك كلمة سر؟ اطلب من المدرس يبعتلك الرابط تاني على واتساب — الرابط بيفتح البوابة على طول من غير كلمة سر.",
+  copyLinkTitle: "رابط بوابتي",
+  copyLinkIntro: "الرابط ده هو مفتاح بوابتك — احفظه عندك. لو ضاع، اطلب من المدرس يبعته تاني.",
+  copyLink: "انسخ رابط البوابة",
+  copyLinkDone: "اتنسخ — احفظه في ملاحظاتك",
+  copyLinkFailed: "النسخ مش متاح هنا — اضغط مطوّل على الرابط وانسخه",
   pageCodeLabel: 'الكود:',
   pageAttendanceRateLabel: 'نسبة حضوري',
   pageNoSessionsYet: 'لسه مفيش حصص متسجلة',
