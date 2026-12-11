@@ -264,7 +264,7 @@ describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)',
       target: { value: 'teacher@example.com' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'إرسال كود الاستعادة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }))
 
     const busyBtn = screen.getByRole('button', { name: /جارٍ الإرسال/ }) as HTMLButtonElement
     expect(busyBtn.disabled).toBe(true)
@@ -276,7 +276,7 @@ describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)',
     d.reject(new Error('تعذّر إرسال رسالة الاستعادة.'))
     await flush()
 
-    const idleBtn = screen.getByRole('button', { name: 'إرسال كود الاستعادة' }) as HTMLButtonElement
+    const idleBtn = screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }) as HTMLButtonElement
     expect(idleBtn.disabled).toBe(false)
     expect(screen.getByRole('alert').textContent).toContain('تعذّر إرسال رسالة الاستعادة')
   })
@@ -327,7 +327,7 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
   it('نسيت كلمة المرور بلا بريد: رسالة عربية ولا يُطلب الكود', () => {
     renderLogin()
     fireEvent.click(screen.getByRole('button', { name: 'نسيت كلمة المرور؟' }))
-    fireEvent.click(screen.getByRole('button', { name: 'إرسال كود الاستعادة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }))
     expect(screen.getByRole('alert').textContent).toContain('اكتب بريدك الإلكتروني الأول')
     expect(api.requestPasswordReset.mock.calls.length).toBe(0)
   })
