@@ -170,10 +170,20 @@ export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult>
   return { hasSession: Boolean(data.session), userId: data.user?.id ?? null }
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<void> {
+/**
+ * دخول بالبريد وكلمة المرور. توكن CAPTCHA اختياري (F5 — lib/captcha):
+ * عند تفعيل الحماية في اللوحة يرفض الخادم أي دخول بلا توكن، فيُمرَّر
+ * كما هو عندما يكون موجوداً. غيابه = السلوك الحالي حرفياً.
+ */
+export async function signInWithEmail(
+  email: string,
+  password: string,
+  captchaToken?: string,
+): Promise<void> {
   const { error } = await db().auth.signInWithPassword({
     email: email.trim(),
     password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
   })
   if (error) throw new Error(translateAuthError(error.message))
 }
@@ -201,9 +211,13 @@ export async function resendConfirmation(email: string): Promise<void> {
  * بـ verifyOtp (confirmRecoveryWithCode). redirectTo يوجه الرابط
  * للصفحة نفسها. الرد محايد دائماً من الخادم (لا يكشف تسجيل البريد).
  */
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(
+  email: string,
+  captchaToken?: string,
+): Promise<void> {
   const { error } = await db().auth.resetPasswordForEmail(email.trim(), {
     redirectTo: `${window.location.origin}/reset-password`,
+    ...(captchaToken ? { captchaToken } : {}),
   })
   if (error) throw new Error(translateAuthError(error.message))
 }
@@ -487,10 +501,16 @@ export function signUpNextStep(
  * للدخول فقط لحساب قائم ربط رقمه من إعداداته؛ أي رقم غير مربوط
  * يرفضه GoTrue قبل الـ Hook أصلاً، فلا تُنشأ حسابات هاتف شبحية.
  */
-export async function requestPhoneOtp(phoneE164: string): Promise<void> {
+export async function requestPhoneOtp(
+  phoneE164: string,
+  captchaToken?: string,
+): Promise<void> {
   const { error } = await db().auth.signInWithOtp({
     phone: phoneE164,
-    options: { shouldCreateUser: false },
+    options: {
+      shouldCreateUser: false,
+      ...(captchaToken ? { captchaToken } : {}),
+    },
   })
   if (error) throw new Error(translateAuthError(error.message))
 }
@@ -699,10 +719,17 @@ export function phoneProviderEnabled(): Promise<boolean> {
  * shouldCreateUser=true فينشئ GoTrue حساباً لرقم جديد، ويرجع
  * بجلسة قائمة لرقم مسجّل. الفشل يُرمى PhoneOtpError مصنّفاً.
  */
-export async function requestPhoneSmsOtp(phoneE164: string): Promise<void> {
+export async function requestPhoneSmsOtp(
+  phoneE164: string,
+  captchaToken?: string,
+): Promise<void> {
   const { error } = await db().auth.signInWithOtp({
     phone: phoneE164,
-    options: { shouldCreateUser: true, channel: 'sms' },
+    options: {
+      shouldCreateUser: true,
+      channel: 'sms',
+      ...(captchaToken ? { captchaToken } : {}),
+    },
   })
   if (error) throw new PhoneOtpError(classifyPhoneOtpError(error.message))
 }
@@ -1881,10 +1908,15 @@ export async function reactivateTeamMember(teacherId: string, memberId: string):
 export async function signInWithPhonePassword(
   phoneE164: string,
   password: string,
+  captchaToken?: string,
 ): Promise<void> {
   const email = derivePhoneEmail(phoneE164)
   if (!email) throw new Error(t('auth.errInvalidPhone'))
-  const { error } = await db().auth.signInWithPassword({ email, password })
+  const { error } = await db().auth.signInWithPassword({
+    email,
+    password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
+  })
   if (error) throw new Error(stripDerivedPhoneEmail(translateAuthError(error.message)))
 }
 
@@ -1897,6 +1929,7 @@ export async function signUpWithPhonePassword(
   phoneE164: string,
   password: string,
   displayName: string,
+  captchaToken?: string,
 ): Promise<PhoneSignUpResult> {
   const email = derivePhoneEmail(phoneE164)
   if (!email) throw new Error(t('auth.errInvalidPhone'))
@@ -1904,6 +1937,7 @@ export async function signUpWithPhonePassword(
     email,
     password,
     options: {
+      ...(captchaToken ? { captchaToken } : {}),
       data: {
         display_name: displayName.trim(),
         phone: phoneE164,
