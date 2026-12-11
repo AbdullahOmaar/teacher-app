@@ -1,6 +1,7 @@
 // علامة اختبار D141: تغيير هذا التعليق يغيّر هاش chunk صفحة الفواتير — يُستخدم لاختبار شفاء الشانك القديم بعد النشر.
 import { invalidatePrefixes } from '../../lib/invalidate'
 import { summarizeUnpaidByStudent } from './api'
+import { dueDateLabel, invoiceDueDate } from './apiHelpers'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { t } from '../../i18n'
@@ -183,6 +184,9 @@ export function InvoiceCard({
                 المدفوع — كلٌّ يُختصر كوحدة ولا ينكسر من الداخل أبدًا */}
             <span className="block truncate">
               {inv.group_name} {'·'} {periodLabel(inv.period_month)}
+            </span>
+            <span className="block truncate">
+              {t('invoices.rowDue', { date: dueDateLabel(invoiceDueDate(inv)) })}
             </span>
             <span className="block truncate">
               {t('invoices.rowTotal', { amount: formatMoney(inv.total) })}
