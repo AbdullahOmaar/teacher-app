@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { t } from '../../i18n'
+import { lockBodyScroll } from '../../lib/scrollLock'
 
 interface SheetProps {
   open: boolean
@@ -65,12 +66,12 @@ export function Sheet({ open, title, onClose, children, footer }: SheetProps) {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
-    // قفل تمرير الخلفية أثناء فتح الـ Sheet
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    // قفل تمرير الخلفية أثناء فتح الـ Sheet — بعدّاد مشترك حتى لا
+    // يتصارع مع قفل مشغّل الفيديو المكبّر (عيب 2026-12-11)
+    const release = lockBodyScroll()
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
+      release()
     }
   }, [open, onClose])
 

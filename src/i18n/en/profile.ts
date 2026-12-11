@@ -96,6 +96,7 @@ export const profile = {
   ytPlay: 'Play: {title}',
   ytPlaylist: 'YouTube playlist',
   ytWatchOnYouTube: 'Watch on YouTube',
+  ytRetry: 'Try again',
   contentPdfLabel: 'PDF book',
   openBookPdf: 'Open the book (PDF)',
   pdfPreview: 'Quick preview',

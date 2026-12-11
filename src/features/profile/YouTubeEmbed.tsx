@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ExternalLink, ListVideo, Maximize2, Minimize2, Play } from 'lucide-react'
 import { t } from '../../i18n'
+import { lockBodyScroll } from '../../lib/scrollLock'
 import { parseYouTubeUrl, youTubeEmbedUrl, youTubeThumbnailUrl } from './youtube'
 
 /**
@@ -37,7 +38,12 @@ import { parseYouTubeUrl, youTubeEmbedUrl, youTubeThumbnailUrl } from './youtube
  * مصافحة الـAPI بتكتمل عادة في أقل من ثانيتين حتى على اتصال
  * متواضع، فخمس ثوانٍ هامش بأكثر من الضعف — وفي أسوأ حال (اتصال
  * بطيء جدًا) التبديل الخاطئ بيروح لبديل محترم لا لطريق مسدود. */
-const PLAYER_READY_TIMEOUT_MS = 5000
+// (عيب المالك 2026-12-11 3:25: «ولما أشغّله بيقولي شاهد على يوتيوب»)
+// ٥ ثوانٍ كانت قصيرة على شبكة موبايل بطيئة أو سفاري (الـiframe بيتأخر
+// في المصافحة) فالمشغّل السليم كان بيتحوّل لبديل «شاهد على يوتيوب».
+// ١٢ ثانية + زرار «جرّب تاني» في البديل = صفر إنذار كاذب وتعارُف صريح
+// على الحجب الحقيقي (onError 101/150) اللي بيظهر فورًا بلا انتظار.
+const PLAYER_READY_TIMEOUT_MS = 12000
 export function YouTubeEmbed({
   url,
   title,
@@ -80,15 +86,23 @@ export function YouTubeEmbed({
   // من الأول). Esc يقفل، وتمرير الصفحة بيتقفل أثناء العرض.
   useEffect(() => {
     if (!expanded) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    // قفل بعدّاد مشترك + تحرير على أي مسار قفل (Esc / زر التكبير /
+    // خروج الفولسكرين الأصلي / تفكيك المكوّن) — عيب 2026-12-11:
+    // كان الجسم بيفضل مقفول بعد قفل التكبير فيتوقف سكرول التطبيق.
+    const release = lockBodyScroll()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setExpanded(false)
     }
+    const onFullscreenChange = () => {
+      // خروج من الفولسكرين الأصلي للمتصفح = الشاشة الكاملة انتهت
+      if (!document.fullscreenElement) setExpanded(false)
+    }
     window.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', onFullscreenChange)
     return () => {
-      document.body.style.overflow = prev
       window.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', onFullscreenChange)
+      release()
     }
   }, [expanded])
 
@@ -226,7 +240,7 @@ export function YouTubeEmbed({
         style={{ aspectRatio: '16 / 9' }}
       >
         {cover}
-        <span className="absolute inset-0 flex items-center justify-center bg-black/35">
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35">
           <a
             href={url}
             target="_blank"
@@ -236,6 +250,16 @@ export function YouTubeEmbed({
             <ExternalLink size={17} />
             {t('profile.ytWatchOnYouTube')}
           </a>
+          <button
+            type="button"
+            onClick={() => {
+              setBlocked(false)
+              setActive(false)
+            }}
+            className="cursor-pointer rounded-full border-0 bg-black/55 px-3 py-1.5 text-[12.5px] font-semibold text-white"
+          >
+            {t('profile.ytRetry')}
+          </button>
         </span>
       </div>
     )

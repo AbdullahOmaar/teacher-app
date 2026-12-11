@@ -121,7 +121,8 @@ describe('YouTubeEmbed — مؤقّت الجاهزية (حجب صامت بلا �
     play(container)
 
     // لا onError ولا onReady أبدًا — وثيقة خطأ «المحتوى محظور»
-    act(() => vi.advanceTimersByTime(5000))
+    // (المؤقّت بقى ١٢ ثانية — عيب 2026-12-11)
+    act(() => vi.advanceTimersByTime(12000))
 
     expect(container.querySelector('iframe')).toBeNull()
     const watch = screen.getByRole('link', { name: /شاهد على يوتيوب/ })
@@ -143,7 +144,7 @@ describe('YouTubeEmbed — مؤقّت الجاهزية (حجب صامت بلا �
     const { container } = render(<YouTubeEmbed url={VIDEO_URL} title="درس" />)
     const frame = play(container)
 
-    act(() => vi.advanceTimersByTime(5000))
+    act(() => vi.advanceTimersByTime(12000))
     expect(container.querySelector('iframe')).toBeNull()
 
     emitPlayerMessage(JSON.stringify({ event: 'onReady', id: frame?.id }))
@@ -159,7 +160,7 @@ describe('YouTubeEmbed — مؤقّت الجاهزية (حجب صامت بلا �
     play(container)
 
     emitPlayerMessage(JSON.stringify({ event: 'onReady', id: 'مشغل-آخر' }))
-    act(() => vi.advanceTimersByTime(5000))
+    act(() => vi.advanceTimersByTime(12000))
 
     expect(container.querySelector('iframe')).toBeNull()
     expect(

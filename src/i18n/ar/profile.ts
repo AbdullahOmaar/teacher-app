@@ -102,6 +102,7 @@ export const profile = {
   ytPlay: 'تشغيل: {title}',
   ytPlaylist: 'قائمة تشغيل يوتيوب',
   ytWatchOnYouTube: 'شاهد على يوتيوب',
+  ytRetry: 'جرّب تاني',
   contentPdfLabel: 'كتاب PDF',
   openBookPdf: 'افتح الكتاب (PDF)',
   pdfPreview: 'معاينة سريعة',
