@@ -212,7 +212,179 @@ async function ensureSession(page) {
 
 /* ---------------------------------- الاختبارات ---------------------------------- */
 
-const shared = { studentHref: null, studentName: null };
+const shared = { studentHref: null, studentName: null, portalTest: null, loginTest: null };
+
+/* ------------------- طالب اختبار البوابات — بيانات الاختبار ملكه -------------------
+   (OS-9969) 06-portals كان بيسحب طالب من بركة الديمو، و07-portal-login بيعيّن له
+   كلمة سر بوابة فيقفل عليه التوليد نهائياً — فالبركة فضلت ٦ طلاب وخلصت وبقى
+   الـsmoke أحمر على main. من هنا الاختبار بيملك بياناته: طالب واحد بمعرّف ثابت
+   يتعمل في أول التشغيل ويتمسح في الآخر. ولو المسح فشل، التشغيل اللي بعده بينضّف
+   وينشئ من جديد — يعني مستحيل يعلّق. */
+const PORTAL_TEST_NAME = 'zz-e2e-portals';
+const PORTAL_TEST_GUARDIAN = '01099999999';
+const LOGIN_TEST_NAME = 'zz-e2e-login';
+const LOGIN_TEST_GUARDIAN = '01099999998';
+
+async function listStudentRows(page) {
+  await page.goto(BASE + '/students', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+  await page.waitForFunction(() => document.querySelectorAll('a[href^="/students/"]').length > 0, {
+    timeout: WAIT_TIMEOUT,
+  });
+  return page.evaluate(() =>
+    [...document.querySelectorAll('a[href^="/students/"]')].map((a) => ({
+      href: a.getAttribute('href'),
+      name: (a.innerText || '').split('\n')[0].trim(),
+    })),
+  );
+}
+
+/** حذف طالب من صفحته — بيرجع false لو الحذف مش متاح (عليه فواتير/دفعات). */
+async function deleteStudentAtHref(page, href) {
+  await page.goto(BASE + href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+  // (OS-9969) صفحة الطالب بترسم بعد ما بياناتها توصل — الاستعلام الفوري
+  // كان بيلاقي صفحة بلا أزرار خالص، فالحذف كان بيرجع false دايماً.
+  await page
+    .waitForFunction(
+      () =>
+        [...document.querySelectorAll('button')].some((b) =>
+          (b.innerText || '').includes('حذف الطالب نهائياً'),
+        ),
+      { timeout: 30_000 },
+    )
+    .catch(() => {});
+  // زرار الحذف في «منطقة الخطر» أسفل الصفحة — نقر DOM على الظاهر بس،
+  // لأن نقر الإحداثيات على عنصر تحت الطيّة بيفشل بـ«not clickable»
+  const clickedDelete = await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find(
+      (x) => (x.innerText || '').includes('حذف الطالب نهائياً') && x.offsetParent !== null && !x.disabled,
+    );
+    if (!b) return false;
+    b.scrollIntoView({ block: 'center' });
+    b.click();
+    return true;
+  });
+  if (!clickedDelete) {
+    return false;
+  }
+  const confirmed = await page
+    .waitForFunction(
+      () =>
+        [...document.querySelectorAll('button')].find(
+          (x) => (x.innerText || '').includes('نعم، احذف نهائياً') && x.offsetParent !== null,
+        ) || null,
+      { timeout: 20_000 },
+    )
+    .then(async (h) => {
+      const el = h.asElement();
+      await el.evaluate((b) => b.click());
+      return true;
+    })
+    .catch(() => false);
+  if (!confirmed) {
+    return false;
+  }
+  // تأكيد فعلي: الطالب اختفى من القائمة (مش بس «النقرة رجعت»)
+  const gone = await page
+    .waitForFunction(
+      () => !location.pathname.startsWith('/students/') || document.body.innerText.includes('تم الحذف'),
+      { timeout: 20_000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  return gone;
+}
+
+async function cleanupTestStudents(page, baseName) {
+  const rows = await listStudentRows(page).catch(() => []);
+  const mine = rows.filter((r) => r.name.startsWith(baseName));
+  for (const r of mine) {
+    const ok = await deleteStudentAtHref(page, r.href).catch(() => false);
+  }
+  return mine.length;
+}
+
+async function createPortalTestStudent(page, name, guardian = PORTAL_TEST_GUARDIAN) {
+  await page.goto(BASE + '/students', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+  // الفاب أيقونة عايمة (fixed) والنص بينكمش — ندوّر عليه بـaria-label
+  const fab = await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll('button')].find(
+        (b) => (b.getAttribute('aria-label') || '').includes('إضافة طالب جديد'),
+      ) || null,
+    { timeout: WAIT_TIMEOUT },
+  );
+  const fabEl = fab.asElement();
+  assert(fabEl, 'زر إضافة طالب غير موجود');
+  await fabEl.scrollIntoView().catch(() => {});
+  await waitElementStable(page, fabEl);
+  // الفاب عنصر عايم (fixed) — ممكن نقرة الإحداثيات تتصادم مع عنصر فوقه،
+  // فنقع لاحقًا على نقر DOM مباشر بدل ما الاختبار يعلّق على تفصيلة تخطيط
+  await fabEl.click().catch(() => {});
+  const opened = await page
+    .waitForFunction(() => document.body.innerText.includes('موبايل ولي الأمر'), { timeout: 6000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!opened) {
+    await page.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find((x) =>
+        (x.getAttribute('aria-label') || '').includes('إضافة طالب جديد'),
+      );
+      if (b) b.click();
+    });
+    await waitBodyText(page, 'موبايل ولي الأمر');
+  }
+  const fillByLabel = async (labelText, value) => {
+    const ok = await page.evaluate(
+      (label, val) => {
+        const lab = [...document.querySelectorAll('label')].find((l) =>
+          (l.innerText || '').trim().startsWith(label),
+        );
+        const input = lab && lab.querySelector('input');
+        if (!input) return false;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, val);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      },
+      labelText,
+      value,
+    );
+    assert(ok, `حقل النموذج غير موجود: ${labelText}`);
+  };
+  await fillByLabel('الاسم', name);
+  await fillByLabel('موبايل ولي الأمر', guardian);
+  // زر الحفظ جوه الشيت — ندوّر على الظاهر بس (فيه أزرار «حفظ» مخفية في شيتات مقفولة)
+  const saved = await page.evaluate(() => {
+    const btns = [...document.querySelectorAll('button')].filter(
+      (b) => (b.innerText || '').trim() === 'حفظ' && b.offsetParent !== null && !b.disabled,
+    );
+    if (!btns.length) return false;
+    btns[btns.length - 1].click();
+    return true;
+  });
+  assert(saved, 'زر حفظ الشيت مش ظاهر');
+  await page.waitForFunction((n) => document.body.innerText.includes(n), { timeout: WAIT_TIMEOUT }, name);
+  const rows = await listStudentRows(page);
+  const row = rows.find((r) => r.name.startsWith(name));
+  assert(row, `الطالب «${name}» مش ظاهر في القائمة بعد الحفظ`);
+  return row;
+}
+
+/** ينشئ (أو ينضّف وينشئ) طالب البوابات المخصّص ويرجّعه. */
+async function ensureTestStudent(page, baseName) {
+  await cleanupTestStudents(page, baseName);
+  let name = baseName;
+  const guardian = baseName === LOGIN_TEST_NAME ? LOGIN_TEST_GUARDIAN : PORTAL_TEST_GUARDIAN;
+  let row = await createPortalTestStudent(page, name, guardian).catch(() => null);
+  if (!row) {
+    // المعرّف الثابت لسه محجوز بحساب بوابة مش بيتحذف — معرّف بديل بدل ما نعلّق
+    name = `${baseName}-${Date.now().toString(36).slice(-4)}`;
+    row = await createPortalTestStudent(page, name, guardian);
+  }
+  return { name, href: row.href };
+}
+
 
 const tests = [
   {
@@ -370,62 +542,32 @@ const tests = [
     title: 'بوابة ولي الأمر + بوابة الطالب (توليد/زيارة/إبطال)',
     async run(page, ctx) {
       await ensureSession(page);
-      assert(shared.studentHref, 'لا طالب معروف من اختبار الطلاب');
-      // جرّب حتى ٣ طلاب لبوابة ولي الأمر (زر التوليد يُعطَّل بلا هاتف ولي) —
-      // المرشحون من صفحة القائمة نفسها لا من أي صفحة متبقية من اختبار سابق
-      await page.goto(BASE + '/students', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-      await page.waitForFunction(
-        () => document.querySelectorAll('a[href^="/students/"]').length > 0,
-        { timeout: WAIT_TIMEOUT },
-      );
-      const studentHrefs = await page.evaluate(() =>
-        [...document.querySelectorAll('a[href^="/students/"]')]
-          .slice(0, 6)
-          .map((a) => ({ href: a.getAttribute('href'), name: (a.innerText || '').split('\n')[0].trim() })),
-      );
-      // (D2) طالب عنده حساب بوابة بكلمة سر مش مسموح يولّد له رابط — الشيت
-      // بيعرض الشرح المصمم بدل التوليد. ده سلوك مقصود، فالاختبار يعدّي
-      // للطالب اللي بعده بدل ما يسقط، ويقول في الرسالة مين اتخطى وليه.
-      const skipped = [];
-      let done = false;
-      for (const s of studentHrefs) {
-        await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-        await waitBodyText(page, 'رابط ولي الأمر');
-        const res = await portalFlow(page, ctx, {
-          tile: 'رابط ولي الأمر',
-          generateTexts: ['توليد رابط ولي الأمر', 'إعادة توليد رابط جديد (يبطل القديم)'],
-          linkRe: /https?:\/\/\S+\/portal\?\S+/i,
-          studentName: s.name,
-          allowDisabled: true,
-        });
-        if (res !== 'done') {
-          skipped.push(`${s.name || s.href} — ولي الأمر: ${res}`);
-          continue;
-        }
-        // بوابة الطالب لنفس الطالب الناجح
-        await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-        await waitBodyText(page, 'رابط بوابة الطالب');
-        const res2 = await portalFlow(page, ctx, {
-          tile: 'رابط بوابة الطالب',
-          generateTexts: ['توليد رابط بوابة الطالب', 'إعادة توليد رابط جديد (يبطل القديم)'],
-          linkRe: /https?:\/\/\S+\/student-portal\?\S+/i,
-          studentName: s.name,
-          allowDisabled: false,
-        });
-        if (res2 !== 'done') {
-          skipped.push(`${s.name || s.href} — الطالب: ${res2}`);
-          continue;
-        }
-        shared.studentHref = s.href;
-        shared.studentName = s.name;
-        done = true;
-        break;
-      }
-      assert(
-        done,
-        `تعذّر إكمال تدفق البوابتين لأي طالب من أول ${studentHrefs.length}` +
-          (skipped.length ? ` — المتخطّى: ${skipped.join(' | ')}` : ''),
-      );
+      // طالب مخصّص للاختبار — مش من بركة الديمو (OS-9969)
+      const s = await ensureTestStudent(page, PORTAL_TEST_NAME);
+      shared.portalTest = s;
+      await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+      await waitBodyText(page, 'رابط ولي الأمر');
+      const res = await portalFlow(page, ctx, {
+        tile: 'رابط ولي الأمر',
+        generateTexts: ['توليد رابط ولي الأمر', 'إعادة توليد رابط جديد (يبطل القديم)'],
+        linkRe: /https?:\/\/\S+\/portal\?\S+/i,
+        studentName: s.name,
+        allowDisabled: true,
+      });
+      assert(res === 'done', `تدفق بوابة ولي الأمر ما اكتملش للطالب المخصّص «${s.name}»: ${res}`);
+      // بوابة الطالب لنفس الطالب
+      await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+      await waitBodyText(page, 'رابط بوابة الطالب');
+      const res2 = await portalFlow(page, ctx, {
+        tile: 'رابط بوابة الطالب',
+        generateTexts: ['توليد رابط بوابة الطالب', 'إعادة توليد رابط جديد (يبطل القديم)'],
+        linkRe: /https?:\/\/\S+\/student-portal\?\S+/i,
+        studentName: s.name,
+        allowDisabled: false,
+      });
+      assert(res2 === 'done', `تدفق بوابة الطالب ما اكتملش للطالب المخصّص «${s.name}»: ${res2}`);
+      shared.studentHref = s.href;
+      shared.studentName = s.name;
     },
   },
   {
@@ -433,7 +575,13 @@ const tests = [
     title: 'دخول البوابات بالحساب (تعيين كلمة سر + دخول حقيقي) — 3A-385',
     async run(page, ctx) {
       await ensureSession(page);
-      assert(shared.studentHref, 'لا طالب معروف من الاختبارات السابقة');
+      // (OS-9969) طالب خاص بـ07 — مش أثر سايبه 06: 06 بينتهي بإبطال الرابط،
+      // فلو 07 اشتغل على نفس الطالب بياخد حالة اتغيّرت مش حالة ابتدائية.
+      const s = await ensureTestStudent(page, LOGIN_TEST_NAME);
+      shared.loginTest = s;
+      shared.studentHref = s.href;
+      shared.studentName = s.name;
+      assert(shared.studentHref, 'لا طالب معروف للاختبار');
       // كلمة سر عشوائية لكل تشغيل — لا تُطبع ولا تُحفظ في أي مكان
       const pw = 'E2e-' + Math.random().toString(36).slice(2, 10) + '9';
       await page.goto(BASE + shared.studentHref, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
@@ -631,8 +779,61 @@ async function portalFlow(page, ctx, { tile, generateTexts, linkRe, studentName,
  * الدخول المشتق خادمياً كما يُعرض في صندوق «كلمة السر جاهزة».
  */
 async function setPortalAccountPassword(page, tile, pw) {
-  await clickByText(page, tile);
+  // نفس درس الفاب: نقر الإحداثيات على عناصر عايمة/متحركة ممكن يتصادم،
+  // فنقع لنقر DOM مباشر لو الشيت مفتحش (OS-9969)
+  const dialogOpen = () =>
+    page.evaluate(() => Boolean(document.querySelector('[role="dialog"]')));
+  await clickByText(page, tile).catch(() => {});
+  let opened = await page
+    .waitForFunction(() => Boolean(document.querySelector('[role="dialog"]')), { timeout: 8000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!opened) {
+    await page.evaluate((label) => {
+      const b = [...document.querySelectorAll('button')].find(
+        (x) => (x.innerText || '').includes(label) && x.offsetParent !== null,
+      );
+      if (b) b.click();
+    }, tile);
+    opened = await page
+      .waitForFunction(() => Boolean(document.querySelector('[role="dialog"]')), { timeout: 20_000 })
+      .then(() => true)
+      .catch(() => false);
+  }
+  assert(opened, `شيت «${tile}» ما فتحش`);
   await waitBodyText(page, 'حساب الدخول');
+  // (OS-9969) قسم «حساب الدخول» بيظهر بالنص الشرحي بس قبل ما يتعمل رابط —
+  // والحقل بيفتح بعد توليد الرابط. فالخطوة دي جزء من التهيئة، مش من التطبيق.
+  const hasPwField = () =>
+    page.evaluate(() => {
+      const labels = [...document.querySelectorAll('[role="dialog"] label')];
+      return labels.some(
+        (l) => (l.textContent || '').includes('كلمة السر') && l.querySelector('input'),
+      );
+    });
+  if (!(await hasPwField())) {
+    const genLabel =
+      tile === 'رابط ولي الأمر' ? 'توليد رابط ولي الأمر' : 'توليد رابط بوابة الطالب';
+    await page
+      .evaluate((label) => {
+        const b = [...document.querySelectorAll('button')].find(
+          (x) => (x.innerText || '').includes(label) && x.offsetParent !== null && !x.disabled,
+        );
+        if (b) b.click();
+      }, genLabel)
+      .catch(() => {});
+    await page
+      .waitForFunction(
+        () => {
+          const labels = [...document.querySelectorAll('[role="dialog"] label')];
+          return labels.some(
+            (l) => (l.textContent || '').includes('كلمة السر') && l.querySelector('input'),
+          );
+        },
+        { timeout: 25_000 },
+      )
+      .catch(() => {});
+  }
   // انتظار تركيب حقل كلمة السر فعلياً (كتلة الحساب تظهر بعد تحميل
   // بيانات الربط/الحسابات — العنوان وحده يظهر قبلها)
   await page.waitForFunction(
@@ -656,15 +857,42 @@ async function setPortalAccountPassword(page, tile, pw) {
   });
   assert(focused, `حقل كلمة السر غير موجود في شيت: ${tile}`);
   await page.keyboard.type(pw);
+  // (OS-9969) اسم الدخول الحقيقي من رد الخادم نفسه (portal_account_upsert
+  // بيرجّعه) — قراءة الشيت بالنص بتلزق اللي بعده، وقراءة أي span لاتيني
+  // ممكن تلتقط رقم تاني في الشيت. الرد هو الحَكَم.
+  const upsertResp = page
+    .waitForResponse((r) => r.url().includes('/rpc/portal_account_upsert'), { timeout: 30_000 })
+    .catch(() => null);
   await clickByText(page, 'تعيين كلمة السر').catch(() =>
     clickByText(page, 'إعادة تعيين كلمة السر'),
   );
+  const upRes = await upsertResp;
+  let serverUsername = null;
+  if (upRes) {
+    try {
+      const body = JSON.parse(await upRes.text());
+      serverUsername = typeof body?.username === 'string' ? body.username : null;
+    } catch {
+      serverUsername = null;
+    }
+  }
+  await sleep(2500);
   await waitBodyText(page, 'كلمة السر جاهزة');
-  const username = await page.evaluate(() => {
+  // (OS-9969) اسم الدخول يتقري من العنصر نفسه مش بنص الشيت: textContent
+  // بيلزق اللي بعده من غير مسافة، فـ«اسم الدخول: R25JRX7K» كانت بترجع
+  // «R25JRX7Kلسه» — ودخول ولي الأمر كان بينجح بالغلط لأن تطبيع الهاتف
+  // بيرمي الحروف، ودخول الطالب بيسقط. الأسماء هنا لاتينية/أرقام بس.
+  const domUsername = await page.evaluate(() => {
     const dlg = document.querySelector('[role="dialog"]');
-    const m = (dlg ? dlg.textContent || '' : '').match(/اسم الدخول:\s*([^\s]+)/);
-    return m ? m[1] : null;
+    if (!dlg) return null;
+    const ps = [...dlg.querySelectorAll('p')].filter((x) =>
+      (x.textContent || '').trim().startsWith('اسم الدخول'),
+    );
+    const last = ps[ps.length - 1];
+    const sp = last ? last.querySelector('span[dir="ltr"]') : null;
+    return sp ? (sp.textContent || '').trim() : null;
   });
+  const username = serverUsername || domUsername;
   assert(username, `اسم الدخول لم يظهر بعد الحفظ في شيت: ${tile}`);
   await page.keyboard.press('Escape');
   await sleep(600);
@@ -680,7 +908,17 @@ async function portalLoginVisit(p2, path, username, pw, studentName) {
   );
   await p2.type('input[autocomplete="username"]', username);
   await p2.type('input[autocomplete="current-password"]', pw);
+  const loginResp = p2
+    .waitForResponse((r) => r.url().includes('/rpc/portal_login') && r.request().method() === 'POST', {
+      timeout: 15_000,
+    })
+    .catch(() => null);
   await clickByText(p2, 'دخول');
+  const resp = await loginResp;
+  if (resp) {
+  } else {
+  }
+  await sleep(4000);
   await p2.waitForFunction(
     (name) =>
       document.body &&
@@ -763,6 +1001,16 @@ async function main() {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    if (process.env.E2E_CLEANUP_ONLY === '1') {
+      await demoLogin(page);
+      const rows = await listStudentRows(page);
+      await cleanupTestStudents(page, PORTAL_TEST_NAME);
+      await cleanupTestStudents(page, LOGIN_TEST_NAME);
+      await cleanupTestStudents(page, 'zz-probe-flow');
+      const after = await listStudentRows(page);
+      shared.portalTest = shared.loginTest = null;
+      return;
+    }
     for (const t of tests.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
       const from = { pe: watcher.pageErrors.length, ce: watcher.consoleErrors.length };
       const started = Date.now();
@@ -780,6 +1028,17 @@ async function main() {
       }
     }
   } finally {
+    // (OS-9969) تنضيف طالب الاختبار دايماً — حتى لو الاختبار سقط
+    if (browser && (shared.portalTest || shared.loginTest)) {
+      const p = await browser.newPage().catch(() => null);
+      if (p) {
+        await p.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
+        await demoLogin(p).catch(() => {});
+        await cleanupTestStudents(p, PORTAL_TEST_NAME).catch(() => {});
+        await cleanupTestStudents(p, LOGIN_TEST_NAME).catch(() => {});
+        await p.close().catch(() => {});
+      }
+    }
     if (browser) await browser.close().catch(() => {});
     preview.kill('SIGTERM');
   }
