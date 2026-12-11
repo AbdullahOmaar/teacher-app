@@ -207,4 +207,16 @@ export const auth = {
   errWaRecoveryInvalid: 'الكود غير صحيح أو انتهت صلاحيته — راجعه أو اطلب كوداً جديداً.',
   errWaRecoverySendFailed: 'تعذّر إرسال كود الاستعادة دلوقتي — حاول تاني بعد شوية، أو استرد بالإيميل.',
   errWaRecoveryFailed: 'تعذّر إتمام الاسترداد دلوقتي — حاول تاني بعد شوية.',
+  // الدخول برقم الهاتف + كلمة مرور بلا SMS (قرار المالك 2026-12-11)
+  phonePasswordSubtitle: 'ادخل أو اعمل حساب جديد برقم موبايلك وكلمة مرور — من غير أي رسالة SMS.',
+  phonePasswordSignInCta: 'دخول',
+  phonePasswordSignUpCta: 'إنشاء حساب',
+  phonePasswordBusy: 'لحظة…',
+  phonePasswordSigningIn: 'تم الدخول — بنجهّز حسابك…',
+  phonePasswordCreated: 'اتعمل حسابك — كمّل بياناتك بعد الدخول.',
+  phonePasswordRecoveryNote: 'نسيت كلمة المرور؟ كلّم الأدمن — إعادة التعيين على رقم الهاتف بيد الأدمن.',
+  errPhonePasswordShort: 'كلمة المرور لازم 8 حروف على الأقل.',
+  errPhonePasswordFailed: 'تعذّر إتمام الطلب — راجع الرقم وكلمة المرور وحاول تاني.',
+  errPhonePasswordWrong: 'الرقم أو كلمة المرور غير صحيحة.',
+  errPhoneAlreadyRegistered: 'الرقم ده معمول عليه حساب بالفعل — ادخل بكلمة المرور بدل ما تعمل حساب جديد.',
 } as const
