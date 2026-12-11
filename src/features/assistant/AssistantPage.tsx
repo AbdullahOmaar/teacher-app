@@ -1226,7 +1226,7 @@ export function AssistantPage() {
             return (
               <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
                 <div className="min-w-0">
-                  <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
+                  <div className="bg-card shadow-card rounded-2xl px-3 py-2 min-w-0">
                     <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{m.text}</p>
                   </div>
                   {showOptions && m.options && (
@@ -1263,7 +1263,7 @@ export function AssistantPage() {
             return (
               <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
                 <div className="min-w-0">
-                  <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
+                  <div className="bg-card shadow-card rounded-2xl px-3 py-2 min-w-0">
                     <ReadResult tool={m.tool} result={m.result} answerText={m.answerText} />
                     <ResultBars tool={m.tool} result={m.result} />
                     <ReadActions text={readShareText(m.result, m.answerText)} />
@@ -1299,7 +1299,7 @@ export function AssistantPage() {
           }
           return (
             <div key={m.id} className="self-end w-full max-w-[92%] flex items-start gap-2">
-              <div className="flex-1 min-w-0 bg-card border border-primary/40 rounded-2xl px-3 py-2">
+              <div className="flex-1 min-w-0 bg-primary/5 shadow-card rounded-2xl px-3 py-2">
               <p className="mt-0 mb-2 font-semibold text-[14.5px] flex items-center gap-2">
                 <Sparkles size={16} className="text-primary shrink-0" />
                 {t('assistant.proposalTitle')}
