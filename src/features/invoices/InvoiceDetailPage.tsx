@@ -2,7 +2,7 @@ import { invalidatePrefixes } from '../../lib/invalidate'
 import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
@@ -17,6 +17,7 @@ import type { PaymentRow } from '../../types/database'
 import { useGroup } from '../groups/hooks'
 import { SG } from '../students/hooks'
 import { PAYMENT_METHOD_LABELS, overpaidOf, payStateOf, periodLabel } from './api'
+import { dueDateLabel, invoiceDueDate } from './apiHelpers'
 import { INV, useInvoice, useInvoiceLines, useInvoicePayments, useVoidPayment } from './hooks'
 import { AdjustSheet, DiscountSheet, PaySheet, ReceiptSheet, VoidInvoiceSheet } from './sheets'
 import { t } from '../../i18n'
@@ -39,7 +40,10 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
 
   const [payOpen, setPayOpen] = useState(false)
-  const [adjustOpen, setAdjustOpen] = useState(false)
+  // وصول من تنبيه الحضور (OS-2017): ?adjust=1 يفتح شيت التسوية على طول
+  // بدل ما المدرس يدور على زر «+ تسوية حضور» جوه صفحة الفاتورة
+  const [searchParams] = useSearchParams()
+  const [adjustOpen, setAdjustOpen] = useState(searchParams.get('adjust') === '1')
   // خصم/تسوية يدوية على فاتورة صادرة (MR-D128)
   const [discountOpen, setDiscountOpen] = useState(false)
   const [voidInvOpen, setVoidInvOpen] = useState(false)
@@ -123,6 +127,10 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               <span>{invoice.group_name}</span>
               <span aria-hidden="true">·</span>
               <span className="whitespace-nowrap">{periodLabel(invoice.period_month)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="whitespace-nowrap">
+                {t('invoices.detailDue', { date: dueDateLabel(invoiceDueDate(invoice)) })}
+              </span>
               {invoice.student_code ? (
                 <>
                   <span aria-hidden="true">·</span>

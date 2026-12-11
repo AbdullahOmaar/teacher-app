@@ -51,6 +51,11 @@ const FeedbackPage = lazy(() =>
 const SupportPage = lazy(() =>
   import('./features/support/SupportPage').then((m) => ({ default: m.SupportPage })),
 )
+const PrivacyPage = lazy(() =>
+  import('./features/legal/PrivacyPage').then((m) => ({
+    default: m.PrivacyPage,
+  })),
+)
 const AnnouncementsPage = lazy(() =>
   import('./features/support/AnnouncementsPage').then((m) => ({
     default: m.AnnouncementsPage,
@@ -302,6 +307,7 @@ registerRouteLoaders({
   '/notifications': () => import('./features/notifications/NotificationsPage'),
   '/settings': () => import('./features/settings/SettingsPage'),
   '/settings/profile': () => import('./features/settings/pages/ProfilePage'),
+  '/profile': () => import('./features/settings/pages/ProfilePage'),
   '/settings/app': () => import('./features/settings/pages/AppSettingsPage'),
   '/settings/brand': () => import('./features/settings/pages/BrandPage'),
   '/settings/centres': () => import('./features/settings/pages/CentresPage'),
@@ -380,6 +386,14 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route
+              path="/privacy"
+              element={
+                <LazyRoute>
+                  <PrivacyPage />
+                </LazyRoute>
+              }
+            />
             {/* بوابة ولي الأمر: صفحة عامة بلا جلسة مدرس — الاعتماد هو
                 الرابط الموقّع في الاستعلام (?student=&t=) عبر RPC فقط */}
             <Route
@@ -742,13 +756,19 @@ export default function App() {
                 path="settings/account"
                 element={<Navigate to="/settings" replace />}
               />
+              {/* (طلب المالك 2026-12-11 3:25) صفحة البروفايل مستقلة على
+                  /profile — مش تحت /settings. المسار القديم يتحوّل. */}
               <Route
-                path="settings/profile"
+                path="profile"
                 element={
                   <LazyRoute>
                     <SettingsProfilePage />
                   </LazyRoute>
                 }
+              />
+              <Route
+                path="settings/profile"
+                element={<Navigate to="/profile" replace />}
               />
               <Route
                 path="settings/app"

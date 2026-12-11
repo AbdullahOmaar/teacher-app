@@ -14,6 +14,7 @@ import {
   NotebookPen,
   NotebookText,
   Send,
+  Wallet,
 } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
 import { useToast } from '../../components/ui/toast'
@@ -54,6 +55,7 @@ import {
 import { ClaimPasswordCard, PortalLoginForm, SessionAccountCard } from './accessUi'
 import { TeacherRatingCard } from '../profile/TeacherRatingCard'
 import { PortalInstallCard } from './PortalInstallCard'
+import { proofAmountForBalance, proofDiffersFromDue } from './proofAmount'
 import {
   PORTAL,
   useMarkPortalNotificationsRead,
@@ -168,7 +170,7 @@ function SectionTitle({ icon: Icon, children }: { icon: IconComponent; children:
  * لStorage خاص ← RPC تأكيد)، وتحت النموذج تظهر إثباتاته السابقة
  * بحالاتها: قيد مراجعة المدرس / معتمد / مرفوض مع السبب.
  */
-function PaymentProofSection({
+export function PaymentProofSection({
   studentId,
   rawToken,
   balance,
@@ -180,7 +182,14 @@ function PaymentProofSection({
   const proofsQ = usePortalProofs(studentId, rawToken)
   const submit = useSubmitPortalProof(studentId, rawToken)
 
-  const [amount, setAmount] = useState(() => (balance > 0 ? String(balance) : ''))
+  const [amount, setAmount] = useState(() => proofAmountForBalance(balance))
+  // الخانة بتتبع المستحق لحد ما ولي الأمر يكتب بنفسه (OS-2018): قبل كده
+  // لو الرصيد اتحدّث بعد ما الصفحة فتحت (اعتماد إثبات سابق مثلاً) الخانة
+  // كانت تفضل على القيمة القديمة وولي الأمر يبعت مبلغ غلط.
+  const [amountTouched, setAmountTouched] = useState(false)
+  useEffect(() => {
+    if (!amountTouched) setAmount(proofAmountForBalance(balance))
+  }, [balance, amountTouched])
   const [method, setMethod] = useState<PaymentMethod>('vodafone_cash')
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -188,6 +197,7 @@ function PaymentProofSection({
 
   const amt = parseFloat(amount) || 0
   const proofs = proofsQ.data ?? []
+  const lastRejected = proofs.find((p) => p.status === 'rejected') ?? null
 
   return (
     <>
@@ -196,6 +206,25 @@ function PaymentProofSection({
         <p className="text-muted text-[13.5px] mt-0">
           {t('portal.pageProofIntro')}
         </p>
+
+        {/* المستحق ظاهر في نفس البطاقة (OS-2018): ولي الأمر كان بيشوف
+            الرصيد فوق في بطاقة الموقف المالي ويكتب المبلغ بإيده هنا */}
+        {balance > 0 ? (
+          <p className="flex items-center gap-2 bg-soft text-primary text-[14px] font-bold rounded-xl px-3 py-2 mb-3 mt-0">
+            <Wallet size={18} className="shrink-0" />
+            <span className="flex-1">{t('portal.pageProofDueLine', { amount: formatMoney(balance) })}</span>
+          </p>
+        ) : (
+          <p className="text-muted text-[13px] mb-3 mt-0">{t('portal.pageProofNoDueLine')}</p>
+        )}
+
+        {/* آخر إثبات مرفوض: السبب يظهر هنا فوق النموذج كمان، مش في
+            السجل تحت بس — عشان ولي الأمر يعرف يصلّح إيه قبل ما يبعت تاني */}
+        {lastRejected?.rejection_reason && (
+          <p className="text-bad-text text-[13.5px] font-semibold mt-0 mb-3">
+            {t('portal.pageProofLastRejected', { reason: lastRejected.rejection_reason })}
+          </p>
+        )}
 
         {sent && (
           <p className="flex items-start gap-2 bg-ok-soft text-ok-text text-[13.5px] font-semibold rounded-xl px-3 py-2.5 mb-3 mt-0" role="status">
@@ -228,10 +257,31 @@ function PaymentProofSection({
               inputMode="decimal"
               required
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={t('portal.pageProofAmountPlaceholder')}
+              onChange={(e) => {
+                setAmountTouched(true)
+                setAmount(e.target.value)
+              }}
+              placeholder={
+                balance > 0
+                  ? proofAmountForBalance(balance)
+                  : t('portal.pageProofAmountPlaceholder')
+              }
             />
           </Field>
+          {amountTouched && proofDiffersFromDue(amount, balance) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              className="-mt-1 mb-3"
+              onClick={() => {
+                setAmountTouched(false)
+                setAmount(proofAmountForBalance(balance))
+              }}
+            >
+              {t('portal.pageProofUseDue', { amount: formatMoney(balance) })}
+            </Button>
+          )}
 
           <div className="block mb-3">
             <span className="block text-[13.5px] leading-[1.7] text-muted font-semibold mb-1">

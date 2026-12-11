@@ -248,3 +248,22 @@ describe('planLimitWarning — تحذير حد الخطة في المعاينة 
     expect(planLimitWarning(50, 50, 0)).toBeNull()
   })
 })
+
+describe('classifyRows — سطور اللصق المش مفهومة (OS-2020)', () => {
+  it('صف في forceErrorRows يبقى error ويستبعد حتى لو الاسم مقبول', () => {
+    const [c] = classifyRows([row({ rowNumber: 1, name: 'سطر غلط' })], existing, new Set([1]))
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(t('students.impReasonUnclearLine'))
+  })
+  it('الصفوف التانية في نفس الدفعة مش بتتأثر', () => {
+    const out = classifyRows(
+      [
+        row({ rowNumber: 1, name: 'سطر غلط' }),
+        row({ rowNumber: 2, name: 'عمر خالد', phone: '01099887766' }),
+      ],
+      existing,
+      new Set([1]),
+    )
+    expect(out.map((c) => c.status)).toEqual(['error', 'ready'])
+  })
+})

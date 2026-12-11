@@ -1,6 +1,7 @@
 // علامة اختبار D141: تغيير هذا التعليق يغيّر هاش chunk صفحة الفواتير — يُستخدم لاختبار شفاء الشانك القديم بعد النشر.
 import { invalidatePrefixes } from '../../lib/invalidate'
 import { summarizeUnpaidByStudent } from './api'
+import { dueDateLabel, invoiceDueDate } from './apiHelpers'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { t } from '../../i18n'
@@ -39,6 +40,7 @@ import {
   payStateOf,
   periodLabel,
   resolveInvoiceMonthFilter,
+  resolveMonthParam,
   runBulkPayments,
   selectionTotals,
   type BulkPaySummary,
@@ -184,6 +186,9 @@ export function InvoiceCard({
               {inv.group_name} {'·'} {periodLabel(inv.period_month)}
             </span>
             <span className="block truncate">
+              {t('invoices.rowDue', { date: dueDateLabel(invoiceDueDate(inv)) })}
+            </span>
+            <span className="block truncate">
               {t('invoices.rowTotal', { amount: formatMoney(inv.total) })}
               {inv.paid > 0 && (
                 <>
@@ -229,7 +234,11 @@ export function InvoicesPage() {
     filterChoice ?? (params.get('filter') === 'due' ? 'due' : 'all')
   // فلتر الشهر (ملاحظة المالك 2026-11-28): null = لم يختر المستخدم بعد،
   // فتُحسم القيمة الفعّالة من البيانات (الشهر الحالي إن وُجد، وإلا الكل)
-  const [monthChoice, setMonthChoice] = useState<string | null>(null)
+  // وصول من تنبيه الحضور (OS-2017): ?month=YYYY-MM يفتح الفواتير على شهر
+  // الحصة نفسه بدل الشهر الحالي — نفس فلتر الشهر، بس بالقيمة الجاية من الرابط
+  const [monthChoice, setMonthChoice] = useState<string | null>(() =>
+    resolveMonthParam(params.get('month')),
+  )
   // Sheet «تصفية حسب الشهر» — النمط الموحّد لشاشات القوائم (كفلتر مجموعات
   // الطلاب): زر تصفية الشريط يفتحها، والاختيار غير الافتراضي يُشار إليه
   // بشارة على الزر وبرقاقة إزالة في صف الرقائق

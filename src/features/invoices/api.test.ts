@@ -17,6 +17,7 @@ import {
   RECEIPT_TEMPLATE_KEYS,
   receiptWaUrl,
   resolveInvoiceMonthFilter,
+  resolveMonthParam,
   splitArrears,
   summarizeStudentInvoices,
   summarizeUnpaidByStudent,
@@ -438,5 +439,28 @@ describe('filterInvoiceList — شهر ∩ حالة ∩ بحث', () => {
     expect(
       ids(filterInvoiceList(rows, { month: INVOICE_MONTH_ALL, status: 'paid', query: '' })),
     ).toEqual(['nov-paid'])
+  })
+})
+
+describe('resolveMonthParam — شهر الفواتير من رابط الصفحة (OS-2017)', () => {
+  it('يقبل YYYY-MM ويطبّعه لأول يوم الشهر', () => {
+    expect(resolveMonthParam('2026-11')).toBe('2026-11-01')
+  })
+  it('يقبل أول يوم الشهر بصيغة كاملة', () => {
+    expect(resolveMonthParam('2026-11-01')).toBe('2026-11-01')
+  })
+  it('يرفض الغياب والقيم غير الصالحة', () => {
+    expect(resolveMonthParam(null)).toBeNull()
+    expect(resolveMonthParam('')).toBeNull()
+    expect(resolveMonthParam('نوفمبر')).toBeNull()
+    expect(resolveMonthParam('2026-13')).toBeNull()
+    expect(resolveMonthParam('2026-00')).toBeNull()
+    // يوم مش أول الشهر: الفلتر بيقارن بأول يوم، فالقيمة دي مش شهر
+    expect(resolveMonthParam('2026-11-15')).toBeNull()
+    // لاحقة وقت أو أي زيادة مش صالحة
+    expect(resolveMonthParam('2026-11-01T00:00:00')).toBeNull()
+  })
+  it('يقبل مسافات حوالين القيمة', () => {
+    expect(resolveMonthParam(' 2026-09 ')).toBe('2026-09-01')
   })
 })

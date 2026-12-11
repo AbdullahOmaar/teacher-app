@@ -50,6 +50,12 @@ export function Onboarding() {
       setError(t('auth.nameRequired'))
       return
     }
+    // OS-42 (قرار المالك 2026-12-11): اسم المستخدم إجباري قبل الإرسال —
+    // الحساب ما يتعملش أصلاً بلا اسم، فالفحص هنا قبل أي إنشاء.
+    if (!handle.trim()) {
+      setError(t('auth.handleRequired'))
+      return
+    }
     // رفض محلي قاطع قبل أي إنشاء: الاسم بصيغة باطلة أو محجوز لا يُرسَل
     if (handle && handleCheck.kind === 'invalid') {
       setError(t('auth.handleInvalid'))
@@ -149,7 +155,7 @@ export function Onboarding() {
           suggestions={suggestions}
           onCheckChange={setHandleCheck}
         />
-        <Button full type="submit" disabled={busy}>
+        <Button full type="submit" disabled={busy || !handle.trim()}>
           <Check size={18} />
           {busy ? t('auth.creatingProfile') : t('auth.createProfileSubmit')}
         </Button>

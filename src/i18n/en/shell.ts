@@ -18,6 +18,7 @@ export const shell = {
     students: "Students",
     student: "Student file",
     invoice: "Invoice",
+    profile: 'My page',
     more: "More",
     schedule: "Schedule and calendar",
     groups: "Groups",

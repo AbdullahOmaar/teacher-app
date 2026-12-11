@@ -35,8 +35,17 @@ export function GroupsPage() {
   // بوابة التفعيل (0091): إنشاء مجموعة تنفيذ — حساب غير مفعّل يقف عند
   // رسالة التصميم ولا يُفتح النموذج (والخادم يرفض الكتابة أصلاً).
   const activation = useActivationGate()
+  // عيب e2e ١١ ديسمبر: زر «إنشاء مجموعة» في حساب مستني الموافقة كان
+  // بيضغط ومفيش أي حاجة تحصل — التوست العابر مش كفاية، خصوصاً إن البانر
+  // فوق بيقول إن الحساب مش مفعّل. الرسالة بقت ثابتة جنب الزر نفسه.
+  const activationBlocked = activation.known && !activation.activated
+  const [activationNotice, setActivationNotice] = useState(false)
   const openCreateForm = () => {
-    if (activation.guard()) setFormOpen(true)
+    if (activation.guard()) {
+      setFormOpen(true)
+      return
+    }
+    setActivationNotice(true)
   }
   const [filter, setFilter] = useState<GroupFilter>('active')
 
@@ -83,6 +92,14 @@ export function GroupsPage() {
   return (
     <PullToRefresh onRefresh={() => invalidatePrefixes(qc, [SG])}>
     <div>
+      {(activationBlocked || activationNotice) && (
+        <p
+          role="alert"
+          className="rounded-xl border border-line bg-soft px-3 py-2 text-[13px] text-muted mt-0 mb-3"
+        >
+          {t('common.accountNotActivated')} — {t('groups.activationBlockedCreate')}
+        </p>
+      )}
       {allGroups.length > 0 && (
         <ChipRow>
           <Chip active={filter === 'active'} onClick={() => setFilter('active')}>

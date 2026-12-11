@@ -590,6 +590,8 @@ export const settings = {
   planUpgradeCta: 'تواصل مع الدعم للترقية',
   usageLimitStudentsReached:
     'وصلت للحد الأقصى للطلاب في باقتك — مش هينفع تضيف طالب جديد دلوقتي. للترقية تواصل مع إدارة المنصة.',
+  usageLimitStudentsBatch:
+    'الاستيراد ده هيزوّد {adding} طالب وباقي في باقتك {remaining} بس — قلّل الصفوف أو رقّي الباقة الأول.',
   usageLimitMessagesReached:
     'وصلت لحد رسائل الشهر في باقتك — مش هينفع تبعت رسالة جديدة دلوقتي. للترقية تواصل مع إدارة المنصة.',
   usageLimitStorageReached:

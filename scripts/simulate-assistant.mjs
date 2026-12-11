@@ -871,9 +871,10 @@ console.log('DETERMINISTIC PLANNER (3A-924):')
   check('«مين عليه متأخرات؟» → read unpaid_students',
     unpaid.type === 'read' && unpaid.tool === 'unpaid_students', JSON.stringify(unpaid))
   const absence5 = await plan('مين غاب أكتر من ٥ مرات؟')
-  check('«غاب أكتر من ٥» → absence_summary min 5 (Arabic-Indic digit)',
+  // «أكتر من ٥» صارم: الحد الأدنى 6 (عيب QA 2026-12-11 — كان >= 5)
+  check('«غاب أكتر من ٥» → absence_summary min 6 (Arabic-Indic digit, strict)',
     absence5.type === 'read' && absence5.tool === 'absence_summary'
-      && absence5.args.min_absences === 5, JSON.stringify(absence5))
+      && absence5.args.min_absences === 6, JSON.stringify(absence5))
   const absenceDefault = await plan('مين غاب كتير؟')
   check('«مين غاب كتير؟» → absence_summary min 3 (default)',
     absenceDefault.type === 'read' && absenceDefault.args.min_absences === 3,
@@ -1089,9 +1090,10 @@ console.log('DETERMINISTIC PLANNER — PHASE-2 SIMILARITY (item 6d):')
     fuzzyAbsence.type === 'read' && fuzzyAbsence.tool === 'absence_summary'
       && fuzzyAbsence.args.min_absences === 3, JSON.stringify(fuzzyAbsence))
   const fuzzyAbsenceTypo = await plan('مين غااب أكتر من 4 مرات؟')
-  check('«غااب» (typo, edit distance) → absence_summary min 4',
+  // «أكتر من 4» صارم: الحد الأدنى 5 (عيب QA 2026-12-11 — كان >= 4)
+  check('«غااب» (typo, edit distance) → absence_summary min 5 (strict)',
     fuzzyAbsenceTypo.type === 'read' && fuzzyAbsenceTypo.tool === 'absence_summary'
-      && fuzzyAbsenceTypo.args.min_absences === 4, JSON.stringify(fuzzyAbsenceTypo))
+      && fuzzyAbsenceTypo.args.min_absences === 5, JSON.stringify(fuzzyAbsenceTypo))
   const fuzzyColl = await plan('ايرادات الشهر اللي فات كام؟')
   check('«ايرادات الشهر اللي فات» → collection 2026-10 full month',
     fuzzyColl.type === 'read' && fuzzyColl.tool === 'collection_summary'
@@ -1181,9 +1183,10 @@ console.log('DETERMINISTIC PLANNER — PROBABILISTIC ENGINE (restructure 2026-12
     inflected.type === 'read' && inflected.tool === 'collection_summary'
       && inflected.args.from === '2026-10-01', JSON.stringify(inflected))
   const wordNumber = await plan('مين غاب اكتر من خمس مرات؟')
-  check('«خمس مرات» (number word) → absence_summary min 5',
+  // «اكتر من خمس» صارم: الحد الأدنى 6 (عيب QA 2026-12-11 — كان >= 5)
+  check('«خمس مرات» (number word) → absence_summary min 6 (strict)',
     wordNumber.type === 'read' && wordNumber.tool === 'absence_summary'
-      && wordNumber.args.min_absences === 5, JSON.stringify(wordNumber))
+      && wordNumber.args.min_absences === 6, JSON.stringify(wordNumber))
   const noHijack = await plan('مين مبيجيش الحصص؟')
   check('«مين مبيجيش الحصص؟» → absence (sessions weak cue does not veto a full intent)',
     noHijack.type === 'read' && noHijack.tool === 'absence_summary',

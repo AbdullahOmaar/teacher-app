@@ -37,6 +37,7 @@ export function PageToolBar({
   onFilter,
   activeFilterCount = 0,
   resultCount,
+  actions,
   bleed = true,
 }: {
   search?: {
@@ -48,6 +49,12 @@ export function PageToolBar({
   onFilter?: () => void
   activeFilterCount?: number
   resultCount?: number
+  /**
+   * إجراءات الصفحة جنب البحث/التصفية (OS-2020): مدخل ظاهر على الموبايل
+   * لحاجة كانت مدفونة في «المزيد». بيقع في صف البحث نفسه — بلا أي
+   * ارتفاع إضافي على الشريط، فثوابت الالتصاق تحت ما تتغيّرش.
+   */
+  actions?: ReactNode
   /** true: يمتد لحواف الحاوية (صفحات العرض الواحد) — false داخل عمود List-Detail */
   bleed?: boolean
 }) {
@@ -104,6 +111,7 @@ export function PageToolBar({
                 aria-label={search.placeholder}
               />
             </div>
+            {actions}
             {filterBesideSearch && filterButton}
           </div>
         )}

@@ -31,6 +31,8 @@ export const invoices = {
   badgePartial: "Partial — {amount} remaining",
   copiedOverdueList: "Overdue list copied",
   rowTotal: "Total {amount}",
+  rowDue: "Due {date}",
+  detailDue: "Due {date}",
   rowPaidPart: "Paid {amount}",
   ownerOnlyTitle: "Invoices and finances are for the owner only",
   ownerOnlyBody: "Assistant accounts have no financial access — invoices and payments are blocked in the database itself (RLS), not just in the interface.",

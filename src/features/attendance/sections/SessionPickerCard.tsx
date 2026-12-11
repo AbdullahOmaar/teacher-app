@@ -70,7 +70,8 @@ export function SessionPickerCard({
           <button
             type="button"
             onClick={onOpenDatePicker}
-            aria-label={t('attendance.datePickerAria')}
+            aria-hidden="true"
+            tabIndex={-1}
             className="w-full flex items-center gap-2 border border-border rounded-xl px-3 min-h-[48px] bg-card text-text cursor-pointer"
           >
             <CalendarDays size={20} className="text-primary shrink-0" />
@@ -88,10 +89,9 @@ export function SessionPickerCard({
             ref={dateInputRef}
             type="date"
             value={date}
-            tabIndex={-1}
-            aria-hidden="true"
+            aria-label={t('attendance.datePickerAria')}
             onChange={(e) => onDateChange(e.target.value)}
-            className="absolute inset-0 w-full opacity-0 pointer-events-none"
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           />
         </div>
       </div>
