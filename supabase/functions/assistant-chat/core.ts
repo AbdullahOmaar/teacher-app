@@ -793,7 +793,7 @@ export const ASSISTANT_TOOL_SCHEMAS: ToolSchema[] = [
   {
     name: 'entity_search',
     description:
-      'قراءة: بحث موحّد بالاسم عن أي كيان في السنتر — طالب أو مجموعة (وحصة قادمة للمجموعات المطابقة) من سؤال واحد',
+      'قراءة: بحث موحّد بالاسم عن أي كيان في السنتر — طالب أو مجموعة (وحصة قادمة للمجموعات المطابقة) من سؤال واحد. النتائج دقيقة افتراضياً؛ لو رجّع match_quality=near قول للمدرّس صراحةً إن دي «نتائج قريبة» مش مطابقة بالاسم',
     parameters: {
       type: 'object',
       properties: {
@@ -6146,16 +6146,40 @@ function normalizeActionPayload(
  * محتملة بلا تخمين فضفاض).
  */
 export function entityNameMatches(query: string, name: string): boolean {
+  return entityNameMatchTier(query, name) !== 'none'
+}
+
+/**
+ * درجة مطابقة اسم كيان (إصلاح بحث المساعد — ١١ ديسمبر):
+ * - `exact`: **كل** رموز الاستعلام موجودة بالحرف نفسه في الاسم (مقارنة
+ *   رمز-برمز بعد التطبيع). «محمد» تطابق «محمد ريم حسن» بالحرف، و«أحمد»
+ *   **لا** تطابق «محمد» ولو فرق حرف واحد — الحرف الواحد يخرج من الدقيق.
+ * - `near`: كل رمز من الاستعلام يلاقي رمزاً **شبيهاً** في الاسم (نفس
+ *   محرك التشابه الغني المستخدم في تصنيف النوايا) — احتياطي فقط، لا يخلط
+ *   مع الدقيق في نفس القائمة.
+ * - `none`: لا مطابقة.
+ * المقارنة على مستوى الكلمة الواحدة، لا على السلسلة كلها: «أحمد» لا
+ * تصبح «قريبة» من «محمد سامي» بسبب تشابه بقية السلسلة.
+ */
+export function entityNameMatchTier(
+  query: string,
+  name: string,
+): 'exact' | 'near' | 'none' {
   const q = normalizeArabicText(query)
   const n = normalizeArabicText(name)
-  if (!q || !n) return false
-  if (n.includes(q) || q.includes(n)) return true
+  if (!q || !n) return 'none'
   const qTokens = similarityTokens(q)
   const nTokens = similarityTokens(n)
-  if (qTokens.length === 0 || nTokens.length === 0) return false
-  return qTokens.every((qt) =>
-    nTokens.some((nt) => richTokenSimilarity(qt, nt) >= RICH_TOKEN_FLOOR),
-  )
+  if (qTokens.length === 0 || nTokens.length === 0) return 'none'
+  if (qTokens.every((qt) => nTokens.some((nt) => nt === qt))) return 'exact'
+  if (
+    qTokens.every((qt) =>
+      nTokens.some((nt) => richTokenSimilarity(qt, nt) >= RICH_TOKEN_FLOOR),
+    )
+  ) {
+    return 'near'
+  }
+  return 'none'
 }
 
 /**
@@ -6427,12 +6451,32 @@ async function runReadTool(
       }
     }
     const students = await deps.fetchStudents(teacherId)
-    const matchedStudents = students
-      .filter((s) => entityNameMatches(query, s.name))
+    // الدقيق الأول، والتقريبي احتياطي بس (إصلاح ١١ ديسمبر): لو فيه أي
+    // مطابقة دقيقة، القائمة كلها دقيقة — مفيش خلط تقريبي جواها. ولو مفيش
+    // ولا مطابقة دقيقة، بنرجع أقرب النتائج ومعاها علم match_quality='near'
+    // عشان الإجابة تقول «نتائج قريبة» صراحةً بدل ما تقدّمها كأنها مطابقة.
+    const scoreEntities = <T extends { name: string }>(rows: T[]) => {
+      const exact: T[] = []
+      const near: T[] = []
+      for (const row of rows) {
+        const tier = entityNameMatchTier(query, row.name)
+        if (tier === 'exact') exact.push(row)
+        else if (tier === 'near') near.push(row)
+      }
+      return exact.length > 0
+        ? { rows: exact, quality: 'exact' as const }
+        : { rows: near, quality: 'near' as const }
+    }
+    const studentHits = scoreEntities(students)
+    const groupHits = scoreEntities(groups)
+    const matchQuality =
+      studentHits.quality === 'exact' || groupHits.quality === 'exact'
+        ? 'exact'
+        : 'near'
+    const matchedStudents = studentHits.rows
       .slice(0, 5)
       .map((s) => ({ id: s.id, name: s.name }))
-    const matchedGroups = groups
-      .filter((g) => entityNameMatches(query, g.name))
+    const matchedGroups = groupHits.rows
       .slice(0, 5)
     const nowIso = new Date(deps.now()).toISOString()
     const month = nowIso.slice(0, 7)
@@ -6458,7 +6502,15 @@ async function runReadTool(
     }
     return {
       ok: true,
-      data: { query, students: matchedStudents, groups: matchedGroups, sessions },
+      data: {
+        query,
+        students: matchedStudents,
+        groups: matchedGroups,
+        sessions,
+        match_quality: matchQuality,
+        // علم صريح للواجهة/الإجابة: النتائج دي قريبة مش مطابقة
+        note: matchQuality === 'near' ? 'نتائج قريبة' : null,
+      },
     }
   }
   if (tool === 'alert_status') {
