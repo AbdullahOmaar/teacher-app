@@ -51,6 +51,12 @@ const WAIT_TIMEOUT = 45_000;
 // وهذا الانتظار يغطي أسوأ حالة استقرار — دون أي تخفيف للفحص نفسه:
 // السيناريو ما زال يشترط ظهور قائمة الحصة أو حالة الفراغ المصممة.
 const ATTENDANCE_WAIT_TIMEOUT = 90_000;
+// (OS-9969) سقف كلي لبحث الحضور عن يوم فيه جلسة فيها طلاب: ٦٠٠ ثانية.
+// الرقم المرجعي المسجَّل: ٢٧٢ ثانية (تشغيل CI الأحمر 2026-12-11) و٢٧٣
+// ثانية محلياً — يعني كنا على حد المهلة. السقف هنا **كلي** عن قصد: رفع
+// مهلة اليوم الواحد لـ٦٠٠ كان هيخلي يوم واحد معلّق ياكل الميزانية كلها.
+// لو السقف خلص: خطأ صريح بيقول الأيام اللي اتجربت، مش مهلة صامتة.
+const ATTENDANCE_BUDGET_MS = 600_000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -525,7 +531,16 @@ const tests = [
       const EMPTY_GROUP_TEXT = 'لا يوجد طلاب نشطون مسجلون';
       let found = false;
       let emptyGroupsVerified = 0;
+      const budgetStart = Date.now();
+      const daysTried = [];
       for (let offset = 0; offset <= 7 && !found; offset++) {
+        if (Date.now() - budgetStart > ATTENDANCE_BUDGET_MS) {
+          assert(
+            false,
+            `الحضور: استنفدنا ${ATTENDANCE_BUDGET_MS / 1000}ث على ${daysTried.length} يوم (${daysTried.join(', ')}) وما لقيناش جلسة فيها طلاب`,
+          );
+        }
+        daysTried.push(offset === 0 ? 'اليوم' : `+${offset}`);
         if (offset > 0) {
           const d = new Date();
           d.setDate(d.getDate() + offset);
@@ -691,21 +706,52 @@ const tests = [
     async run(page) {
       await ensureSession(page);
       await page.goto(BASE + '/assistant', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-      await waitBodyText(page, 'المساعد الذكي');
+      // (OS-9969) انتظارين منفصلين برسالتين مختلفتين: «الصفحة ما فتحتش» و
+      // «الصفحة فتحت بحالة مش معروفة» سببان مختلفان — رسالة واحدة للاتنين
+      // بتخلي اللي يقرا الأحمر يعرف إن فيه مشكلة ومش يعرف هي فين.
+      const stateNow = () =>
+        page.evaluate(() => (document.body ? document.body.innerText : '').replace(/\s+/g, ' '));
+      try {
+        await waitBodyText(page, 'المساعد الذكي');
+      } catch {
+        const txt = await stateNow().catch(() => '<تعذّرت قراءة الصفحة>');
+        assert(
+          false,
+          `الصفحة ما فتحتش: «المساعد الذكي» مش موجود في الصفحة بعد ${WAIT_TIMEOUT / 1000}ث — الحالة المرصودة: ${txt.slice(0, 300)}`,
+        );
+      }
       // الحالة الصادقة واحدة من المعروفة (حسب علم المنصة ومفتاح الديمو
       // وقت التشغيل): مطفأ من المنصة / بلا مفتاح / الوضع الحتمي المفعّل
       // (3A-924 — يعمل بلا مفتاح) / جاهز بإدخال مفتوح /
       // خطأ اتصال صريح — أيٌّ منها يثبت أن السلسلة تعمل طرفاً لطرف
       // بلا شاشة فارغة صامتة.
-      await page.waitForFunction(
-        () =>
-          document.body.innerText.includes('المساعد مطفأ حالياً') ||
-          document.body.innerText.includes('لسه ما أضفتش مفتاح مزوّد') ||
-          document.body.innerText.includes('الوضع الحتمي') ||
-          document.body.innerText.includes('اكتب طلبك هنا') ||
-          document.body.innerText.includes('حصلت مشكلة'),
-        { timeout: WAIT_TIMEOUT },
-      );
+      const STATE_LABELS = [
+        'المساعد مطفأ حالياً',
+        'لسه ما أضفتش مفتاح مزوّد',
+        'الوضع الحتمي',
+        'اكتب طلبك هنا',
+        'حصلت مشكلة',
+      ];
+      const stateOf = (txt) => STATE_LABELS.find((l) => txt.includes(l)) || null;
+      try {
+        await page.waitForFunction(
+          (labels) => {
+            const t = document.body ? document.body.innerText : '';
+            return labels.some((l) => t.includes(l));
+          },
+          { timeout: WAIT_TIMEOUT },
+          STATE_LABELS,
+        );
+      } catch {
+        // (OS-9969) الحالة مش بتيجي: نطبع اللي على الصفحة فعلاً بدل «مهلتها خلصت»
+        const txt = await stateNow().catch(() => '<تعذّرت قراءة الصفحة>');
+        const seen = stateOf(txt);
+        assert(
+          false,
+          `الحالة الصادقة ما ظهرتش بعد ${WAIT_TIMEOUT / 1000}ث — الصفحة فتحت، واللي عليها: «${txt.slice(0, 300)}»` +
+            (seen ? ` (طابقت: ${seen})` : ' (مفيش ولا واحدة من الخمسة)'),
+        );
+      }
     },
   },
 ];
