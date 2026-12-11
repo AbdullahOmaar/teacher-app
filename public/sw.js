@@ -25,7 +25,25 @@
  *    للمستخدم في أول تحديث صفحة وهو متصل.
  */
 
-const CACHE_NAME = 'teacher-app-shell-v2'
+/*
+ * اسم الكاش مربوط ببصمة البناء (إصلاح 2026-12-11).
+ *
+ * الاسم الثابت السابق كان يسمح بأن تعود قشرة /index.html المخزنة للخدمة
+ * بعد فشل شبكة أثناء نشر، فتشير إلى حزمة JS من بناء سابق — ولو لم تعد
+ * موجودة يبقى التطبيق على شاشة الإقلاع بلا نهاية. ربط الاسم بالبصمة
+ * يجعل قشرة بناء قديم مستحيلة الخدمة بعد بناء جديد.
+ *
+ * البصمة تُحقن وقت البناء (vite.config.ts — closeBundle يكتبها في
+ * dist/sw.js). الحقن ضروري: عامل الخدمة لا يُعاد تثبيته إلا إذا تغيّر
+ * نص sw.js نفسه، وهو ثابت — فقراءة البصمة وقت التثبيت فقط كانت ستُبقي
+ * الاسم من أول تثبيت إلى الأبد. بحقنها يتغيّر نص العامل مع كل بناء
+ * فيُثبَّت الجديد ويحل محل القديم بكاشه الخاص.
+ */
+const CACHE_PREFIX = 'teacher-app-shell-'
+const FALLBACK_CACHE_NAME = CACHE_PREFIX + 'v2'
+const BUILD_STAMP = '__BUILD_STAMP__'
+const HAS_STAMP = /^[0-9A-Za-z]+$/.test(BUILD_STAMP)
+const CACHE_NAME = HAS_STAMP ? CACHE_PREFIX + BUILD_STAMP : FALLBACK_CACHE_NAME
 
 /** قشرة التطبيق المُخزّنة عند التثبيت — أصول ثابتة فقط، بلا أي بيانات */
 const SHELL_URLS = [
@@ -60,7 +78,13 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+        // نمسح كل قشرة سابقة (أي اسم تحت البادئة ليس قشرة هذا البناء)،
+        // ولا نلمس أي كاش لا يخصّنا
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k.startsWith(CACHE_PREFIX))
+            .map((k) => caches.delete(k)),
+        ),
       )
       .then(() => self.clients.claim()),
   )
