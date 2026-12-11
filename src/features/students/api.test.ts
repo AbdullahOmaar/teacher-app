@@ -11,6 +11,7 @@ import {
   normalizeStudentInput,
   normalizeStudentPhones,
   updateStudent,
+  upsertEnrollment,
   validateStudentName,
   validateStudentPhones,
   type BulkImportRow,
@@ -178,6 +179,25 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
     await expect(createStudentWithEnrollments('t1', input, enrolments)).rejects.toThrow(
       t('students.enrollGroupFull', { capacity: 30 }),
     )
+  })
+
+  // عيب e2e ١١ ديسمبر: التسجيل المباشر في مجموعة ممتلئة كان بيعدي بلا
+  // رسالة. التريجر 0147 بيرفع group_full على الجدول نفسه، والعميل لازم
+  // يترجمها لنفس الرسالة العربية.
+  it('التسجيل المباشر في مجموعة ممتلئة (0147) يترجم لرسالة السعة', async () => {
+    resetMocks()
+    h.singleResult = { data: null, error: { code: 'P0001', message: 'group_full:2' } }
+    await expect(
+      upsertEnrollment('t1', { student_id: 's1', group_id: 'g1' }),
+    ).rejects.toThrow(t('students.enrollGroupFull', { capacity: 2 }))
+  })
+
+  it('التسجيل المباشر في مجموعة مؤرشفة يترجم لرسالة الأرشفة', async () => {
+    resetMocks()
+    h.singleResult = { data: null, error: { code: 'P0001', message: 'group_archived:مجموعة السبت' } }
+    await expect(
+      upsertEnrollment('t1', { student_id: 's1', group_id: 'g1' }),
+    ).rejects.toThrow(t('students.enrollGroupArchived', { name: 'مجموعة السبت' }))
   })
 
   it('اسم أطول من الحد (name too long) تُترجم لرسالة الطول لا «إلزامي» (MR-D107)', async () => {
