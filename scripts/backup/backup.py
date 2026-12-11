@@ -37,6 +37,28 @@ STAMP = time.strftime("%Y-%m-%dT%H%M", time.gmtime())
 DIR = os.path.join(OUT, STAMP)
 
 
+# جداول بتحمل أسرار (مفاتيح/توكنات). مستبعدة من النسخة اللي بتتبعت
+# بالإيميل: النسخة الاحتياطية بتحتاج داتا العمل، مش مفاتيح حية.
+SECRET_TABLES = {
+    "teacher_ai_keys",
+    "device_push_tokens",
+    "guardian_access_tokens",
+    "online_exam_tokens",
+    "student_access_tokens",
+}
+
+# لو أي جدول تاني فيه شكل سر، التشغيل بيفشل ومش بيطلع أرشيف.
+SECRET_PATTERNS = [
+    "eyJ",              # JWT
+    "sk-",              # OpenAI-style keys
+    "AIza",             # Google API keys
+    "BEGIN OPENSSH PRIVATE KEY",
+    "BEGIN RSA PRIVATE KEY",
+    "sbp_",             # Supabase PAT
+    "sb_secret_",
+]
+
+
 def token() -> str:
     with open(TOKEN_FILE) as f:
         return f.read().strip()
@@ -73,6 +95,11 @@ def main():
     with open(os.path.join(DIR, "tables.txt"), "w") as f:
         f.write("\n".join(tables) + "\n")
     print(f"tables {len(tables)}")
+
+    excluded = [t for t in tables if t in SECRET_TABLES]
+    tables = [t for t in tables if t not in SECRET_TABLES]
+    if excluded:
+        print("excluded (secrets): " + ", ".join(excluded))
 
     BATCH = 6
     for i in range(0, len(tables), BATCH):
@@ -142,7 +169,17 @@ def main():
             "bytes": len(blob),
             "sha256": hashlib.sha256(blob).hexdigest(),
         })
+    # فحص أسرار قبل أي تغليف: أي شكل مفتاح في الداتا = توقف فوري
+    for e in entries:
+        blob = open(os.path.join(DIR, "data", e["table"] + ".json"), "rb").read().decode("utf-8", "ignore")
+        for pat in SECRET_PATTERNS:
+            if pat in blob:
+                raise SystemExit(
+                    f"SECRET FOUND in table {e['table']} (pattern {pat!r}) — "
+                    "النسخة مش هتتغلف ومش هتتبعت. ضيف الجدول لـSECRET_TABLES أو امسح السر من القاعدة.")
+
     manifest = {
+        "excluded_secret_tables": excluded,
         "project": REF,
         "taken_at": STAMP,
         "repo_commit": head,
