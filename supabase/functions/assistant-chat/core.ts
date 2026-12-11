@@ -2438,6 +2438,52 @@ export function setHomeworkGuidanceText(): string {
   return 'تعليم الواجب بيتم من نتيجة ملخص الواجب نفسه: اطلب ملخص واجب المجموعة الأول وعلّم من نتيجته — أو بالصيغة المنمّطة set-homework:<sessionId>:<studentId>:<1|0>، وبيظهر لك بطاقة تأكيد قبل أي تنفيذ.'
 }
 
+
+/**
+ * استخراج اسم شخص محتمل من سؤال قراءة (عيب 2026-12-11): «متأخرات محمد
+ * احمد» كان يسقط على استعلام المركز كله. الكلمات الوظيفية وأسماء
+ * النوايا تُطرح، والباقي يُعتبر مرشّح اسم — الحارس بعدها يقرر: تطابق
+ * مؤكد → نتيجة الطالب، لا تطابق → سؤال «تقصد مين؟» بلا أي استعلام.
+ */
+const NAME_STOPWORDS = new Set([
+  'متأخرات', 'متاخرات', 'متاخر', 'متأخر', 'عليه', 'عليها', 'عليهم', 'على',
+  'غياب', 'غاب', 'غيابات', 'كتير', 'كتيرر', 'تحصيل', 'حصّلت', 'حصت', 'حصلت',
+  'الشهر', 'شهر', 'النهارده', 'النهاردة', 'اليوم', 'امبارح', 'الاسبوع',
+  'كام', 'قد', 'ايه', 'مين', 'اللي', 'الذي', 'من', 'في', 'عن', 'على',
+  'الطالب', 'الطالبة', 'طالب', 'طلاب', 'الطلاب', 'المجموعة', 'مجموعة',
+  'ملخص', 'اعرض', 'اعرضلي', 'عرض', 'قولي', 'قول', 'عايز', 'اريد', 'أريد',
+  'بكام', 'فلوس', 'فلوسه', 'دفع', 'دفعات', 'المركز', 'دلوقتي', 'لو', 'سمحت',
+  'ده', 'دي', 'هو', 'هي', 'فيه', 'فيهه', 'بس', 'كل', 'ولا', 'او', 'أو',
+])
+
+export function extractNameCandidate(norm: string): string | null {
+  const tokens = norm
+    .split(/\s+/)
+    .map((t) => t.replace(/[^\u0600-\u06FF0-9a-zA-Z]/g, ''))
+    .filter(Boolean)
+  const rest = tokens.filter((t) => !NAME_STOPWORDS.has(t) && !/^\d+$/.test(t))
+  if (rest.length === 0 || rest.length > 4) return null
+  const joined = rest.join(' ')
+  if (joined.replace(/\s/g, '').length < 3) return null
+  return joined
+}
+
+/** أقرب الأسماء المرشّحة لاسم لم يطابق — تشابه رموز بسيط */
+function nearestNames(candidate: string, names: string[], limit = 3): string[] {
+  const candTokens = similarityTokens(candidate)
+  const scored = names.map((name) => {
+    const tokens = similarityTokens(name)
+    const shared = candTokens.filter((t) => tokens.includes(t)).length
+    const prefix = tokens.some((t) => t.startsWith(candTokens[0] ?? '\u0000')) ? 1 : 0
+    return { name, score: shared * 2 + prefix }
+  })
+  return scored
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((s) => s.name)
+}
+
 /** خطوة قراءة المتأخرات — بناء واحد لكل مسارات التوجيه */
 function unpaidReadStep(): PlannedStep {
   return { type: 'read', tool: 'unpaid_students', args: {} }
@@ -4806,6 +4852,43 @@ export class DeterministicPlanner implements AssistantPlanner {
     }
   }
 
+
+  /**
+   * حارس الأسماء في أسئلة القراءة (عيب 2026-12-11): سؤال فيه اسم شخص
+   * إما يخصّ الطالب المطابق، أو يوقّف ويسأل «تقصد مين؟» — ولا يسقط
+   * أبداً على استعلام المركز كله (١٢١٣٠ ج ظهرت لحد مش طالبها).
+   */
+  private async planNameScopedRead(
+    tool: 'unpaid_students' | 'absence_summary',
+    norm: string,
+  ): Promise<PlannedStep | null> {
+    if (!this.deps.loadStudents || !this.activeTeacherId) return null
+    const candidate = extractNameCandidate(norm)
+    if (!candidate) return null
+    let students: StudentRow[] = []
+    try {
+      students = await this.deps.loadStudents(this.activeTeacherId)
+    } catch {
+      return null
+    }
+    if (students.length === 0) return null
+    const normalized = (v: string) => normalizeArabicText(v).replace(/\s+/g, ' ').trim()
+    const cand = normalized(candidate)
+    const exact = students.filter((s) => {
+      const name = normalized(s.name)
+      return name === cand || name.includes(cand) || cand.includes(name)
+    })
+    if (exact.length === 1) {
+      return { type: 'read', tool, args: { student_name: exact[0].name } }
+    }
+    const pool = exact.length > 1 ? exact.map((s) => s.name) : nearestNames(candidate, students.map((s) => s.name))
+    const lines = pool.slice(0, 3).map((n) => `• ${n}`)
+    const body = pool.length
+      ? [`مفيش طالب اسمه «${candidate}» بشكل مؤكد.`, 'تقصد مين؟', ...lines, 'اكتب الاسم زي ما هو مسجّل عندك.']
+      : [`مفيش طالب اسمه «${candidate}» في المركز.`, 'اكتب الاسم زي ما هو مسجّل عندك، أو اطلب «مين عليه متأخرات؟» لقايمة المركز.']
+    return { type: 'answer', text: body.join('\n') }
+  }
+
   /** إرسال نية واحدة لمعالجها — جدول الإرسال الوحيد لكل مسارات التوجيه */
   private async dispatchIntent(
     intent: SimilarityIntent,
@@ -4826,10 +4909,19 @@ export class DeterministicPlanner implements AssistantPlanner {
         return this.planGenerateSessions(norm, loadGroupsOnce, nowMs)
       case 'add_student':
         return this.planAddStudent(norm, rawOriginal ?? raw, loadGroupsOnce)
-      case 'unpaid_students':
-        return unpaidReadStep()
-      case 'absence_summary':
-        return absenceReadStep(norm, nowMs)
+      case 'unpaid_students': {
+        const scoped = await this.planNameScopedRead('unpaid_students', norm)
+        return scoped ?? unpaidReadStep()
+      }
+      case 'absence_summary': {
+        const base = absenceReadStep(norm, nowMs)
+        const scoped = await this.planNameScopedRead('absence_summary', norm)
+        if (!scoped) return base
+        if (scoped.type === 'read' && base.type === 'read') {
+          return { ...scoped, args: { ...base.args, ...scoped.args } }
+        }
+        return scoped
+      }
       case 'collection_summary':
         return collectionReadStep(norm, nowMs)
       case 'homework_summary':
@@ -6458,6 +6550,18 @@ export function evaluateAlertRules(
     })
 }
 
+/** تضييق الطلاب على اسم واحد عند وجوده في وسائط القراءة */
+function scopeStudentsToName(students: StudentRow[], args: Record<string, unknown>): StudentRow[] {
+  const raw = typeof args.student_name === 'string' ? args.student_name.trim() : ''
+  if (!raw) return students
+  const target = normalizeArabicText(raw).replace(/\s+/g, ' ').trim()
+  const filtered = students.filter((s) => {
+    const name = normalizeArabicText(s.name).replace(/\s+/g, ' ').trim()
+    return name === target || name.includes(target) || target.includes(name)
+  })
+  return filtered.length > 0 ? filtered : students
+}
+
 async function runReadTool(
   tool: string,
   args: Record<string, unknown>,
@@ -6465,10 +6569,12 @@ async function runReadTool(
   deps: AssistantDeps,
 ): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> {
   if (tool === 'unpaid_students') {
-    const [balances, students] = await Promise.all([
+    const [balances, allStudents] = await Promise.all([
       deps.fetchBalances(teacherId),
       deps.fetchStudents(teacherId),
     ])
+    // سؤال باسم طالب: النتيجة تخصّه هو — لا قايمة المركز (عيب 2026-12-11)
+    const students = scopeStudentsToName(allStudents, args)
     const currentMonth = new Date(deps.now()).toISOString().slice(0, 7) + '-01'
     return { ok: true, data: computeUnpaid(balances, students, currentMonth) }
   }
@@ -6477,10 +6583,11 @@ async function runReadTool(
     const from = typeof args.from === 'string' && isIsoDate(args.from) ? args.from : null
     const to = typeof args.to === 'string' && isIsoDate(args.to) ? args.to : null
     const range = from && to && from <= to ? { from, to } : null
-    const [attendance, students] = await Promise.all([
+    const [attendance, allStudents] = await Promise.all([
       deps.fetchAttendance(teacherId),
       deps.fetchStudents(teacherId),
     ])
+    const students = scopeStudentsToName(allStudents, args)
     return {
       ok: true,
       data: { ...computeAbsence(attendance, students, min, range ?? undefined), ...(range ? { range } : {}) },
