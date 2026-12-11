@@ -302,6 +302,7 @@ registerRouteLoaders({
   '/notifications': () => import('./features/notifications/NotificationsPage'),
   '/settings': () => import('./features/settings/SettingsPage'),
   '/settings/profile': () => import('./features/settings/pages/ProfilePage'),
+  '/profile': () => import('./features/settings/pages/ProfilePage'),
   '/settings/app': () => import('./features/settings/pages/AppSettingsPage'),
   '/settings/brand': () => import('./features/settings/pages/BrandPage'),
   '/settings/centres': () => import('./features/settings/pages/CentresPage'),
@@ -742,13 +743,19 @@ export default function App() {
                 path="settings/account"
                 element={<Navigate to="/settings" replace />}
               />
+              {/* (طلب المالك 2026-12-11 3:25) صفحة البروفايل مستقلة على
+                  /profile — مش تحت /settings. المسار القديم يتحوّل. */}
               <Route
-                path="settings/profile"
+                path="profile"
                 element={
                   <LazyRoute>
                     <SettingsProfilePage />
                   </LazyRoute>
                 }
+              />
+              <Route
+                path="settings/profile"
+                element={<Navigate to="/profile" replace />}
               />
               <Route
                 path="settings/app"

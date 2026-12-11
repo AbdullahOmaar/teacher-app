@@ -22,6 +22,7 @@ import { Sheet } from '../../components/ui/Sheet'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useToast } from '../../components/ui/toast'
 import { t } from '../../i18n'
+import { lockBodyScroll } from '../../lib/scrollLock'
 import type {
   ProfileLessonKind,
   TeacherProfileContentRow,
@@ -131,13 +132,7 @@ export function LessonsManager({
 
   // قفل تمرير الصفحة اللي تحتها والصفحة مفتوحة — مايفضلش فيه محتوى
   // بيتحرك ورا الصفحة وانت بتقلّب.
-  useEffect(() => {
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prev
-    }
-  }, [])
+  useEffect(() => lockBodyScroll(), [])
 
   const lessons = (lessonsQ.data ?? []).filter((l) => l.course_id === parent.id)
   // (طلب المالك 2026-12-11) المشغّل بيفتح على أول درس فيديو وإلا أول درس،
@@ -363,6 +358,24 @@ export function LessonsManager({
             <ContentMedia url={playerLesson.external_url} title={playerLesson.title} />
           </div>
         ) : null
+      ) : null}
+
+      {/* (طلب المالك 2026-12-11 3:25) اسم الدرس/الفيديو تحت المشغّل
+          مباشرة — مش فوقه ولا جوّه القايمة بس. */}
+      {playerLesson ? (
+        <div className="shrink-0 border-b border-border bg-card px-4 py-2.5">
+          <p className="m-0 text-[15px] font-semibold leading-snug">
+            {playerLesson.title}
+          </p>
+          <p className="m-0 mt-1 flex flex-wrap items-center gap-1.5 text-muted text-[12px]">
+            <span className="rounded-full bg-soft px-2 py-0.5 font-bold">
+              {LESSON_KIND_LABELS[playerLesson.lesson_kind]}
+            </span>
+            {playerLesson.duration_label ? (
+              <span dir="auto">{playerLesson.duration_label}</span>
+            ) : null}
+          </p>
+        </div>
       ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">

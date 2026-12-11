@@ -52,6 +52,7 @@ const TITLES: Record<string, string> = {
   student: t('shell.title.student'),
   invoices: t('common.invoices'),
   invoice: t('shell.title.invoice'),
+  profile: t('shell.title.profile'),
   more: t('shell.title.more'),
   schedule: t('shell.title.schedule'),
   groups: t('shell.title.groups'),
@@ -106,6 +107,7 @@ function resolveRoute(pathname: string): { screen: string; tab: TabKey } {
   if (pathname.startsWith('/settings')) return { screen: 'settings', tab: 'more' }
   if (pathname.startsWith('/portal')) return { screen: 'portal', tab: 'more' }
   if (pathname.startsWith('/at-risk')) return { screen: 'atrisk', tab: 'home' }
+  if (pathname === '/profile') return { screen: 'profile', tab: 'more' }
   if (pathname.startsWith('/more')) return { screen: 'more', tab: 'more' }
   return { screen: 'home', tab: 'home' }
 }
@@ -259,8 +261,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 {isDark ? <Sun size={24} /> : <Moon size={24} />}
               </button>
               <button
-                onClick={() => navigate('/settings/profile')}
-                onPointerDown={() => prefetchRoute('/settings/profile')}
+                onClick={() => navigate('/profile')}
+                onPointerDown={() => prefetchRoute('/profile')}
                 className="w-12 h-12 shrink-0 flex items-center justify-center cursor-pointer bg-transparent border-0"
                 aria-label={t('shell.profile')}
               >
