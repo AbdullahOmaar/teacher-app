@@ -287,7 +287,14 @@ export function startUpdateWatcher(
     void refreshServiceWorker()
   }, intervalMs)
   const onVisibility = () => {
-    if (document.visibilityState === 'visible') void refreshServiceWorker()
+    if (document.visibilityState !== 'visible') return
+    // تحديث العامل ثم حارس النسخة: عميل فضل مفتوحاً عبر نشر لا يكفيه
+    // تحديث العامل — الحارس هو ما يعيد التحميل مرة واحدة على البناء
+    // الجديد (وإلا بقي يخدم قشرة قديمة حتى أول تنقّل يدوي)
+    // مستقلّان عن بعض: حارس النسخة لا يجوز أن يتوقف على نجاح تحديث
+    // العامل (فشل أو تعليق navigator.serviceWorker.ready كان يمنعه)
+    void refreshServiceWorker().catch(() => {})
+    void runVersionGuard()
   }
   document.addEventListener('visibilitychange', onVisibility)
   return () => {
