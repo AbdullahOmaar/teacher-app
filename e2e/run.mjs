@@ -320,12 +320,18 @@ async function cleanupTestStudents(page, baseName) {
   return mine.length;
 }
 
-/** طابع التشغيل المدمج في اسم طالب الاختبار (zz-e2e-<stamp>-...) */
+/**
+ * (OS-9969) شكل اسم الـfixture اللي الهارنس بيملكه — وبس:
+ *   zz-e2e-<طابع base36>-<حاجة>
+ * أي اسم تاني (حتى لو بيبدأ بـzz-e2e-) مش بتاعنا: بيتساب وما بيتمسحش.
+ * الكنس بالبادئة كان بيمسح `zz-e2e-demo` مثلاً — مش من الهارنس.
+ */
+const FIXTURE_RE = /^zz-e2e-([0-9a-z]{6,12})-[a-z0-9-]+$/;
 function runStampOf(name) {
-  const m = /^zz-e2e-([0-9a-z]{6,10})-/.exec(name || '');
+  const m = FIXTURE_RE.exec(name || '');
   if (!m) return null;
   const t = parseInt(m[1], 36);
-  return Number.isFinite(t) ? t : null;
+  return Number.isFinite(t) && t > 0 ? t : null;
 }
 
 /**
@@ -336,12 +342,19 @@ function runStampOf(name) {
 async function sweepStaleTestStudents(page) {
   const cutoff = Date.now() - STALE_MS;
   const isStale = (name) => {
-    if (!(name || '').startsWith('zz-e2e-') && name !== 'zz-probe-flow') return false;
     const t = runStampOf(name);
-    return t === null ? name.startsWith('zz-e2e-') || name === 'zz-probe-flow' : t < cutoff;
+    return t !== null && t < cutoff;
   };
   const rows = await listStudentRows(page).catch(() => []);
-  const stale = rows.filter((r) => isStale(r.name));
+  // كل اللي شبه اسم الهارنس — والباقي بيتبلّغ صريح إنه اتساب
+  const ours = rows.filter((r) => (r.name || '').startsWith('zz-e2e-'));
+  const skipped = ours.filter((r) => runStampOf(r.name) === null);
+  if (skipped.length) {
+    console.log(
+      `اتساب (اسمه مش من شكل الهارنس zz-e2e-<طابع>-<حاجة>، مش بنمسحه): ${skipped.map((r) => r.name).join(' | ')}`,
+    );
+  }
+  const stale = ours.filter((r) => isStale(r.name));
   let deleted = 0;
   for (const r of stale) {
     if (await deleteStudentAtHref(page, r.href).catch(() => false)) deleted += 1;
@@ -1081,7 +1094,6 @@ async function main() {
       const rows = await listStudentRows(page);
       await cleanupTestStudents(page, PORTAL_TEST_NAME);
       await cleanupTestStudents(page, LOGIN_TEST_NAME);
-      await cleanupTestStudents(page, 'zz-probe-flow');
       const after = await listStudentRows(page);
       shared.portalTest = shared.loginTest = null;
       return;
@@ -1107,23 +1119,42 @@ async function main() {
     // التنضيف بيمشي دايماً — حتى لو السيناريو سقط قبل ما يسجّل طالبه
     // (اسم التشغيل معروف مقدماً، فمش محتاجين shared.*)
     if (browser) {
+      // (OS-9969) «مش عارف» ≠ «نضيف»: أي فشل في فتح الصفحة أو في قراءة
+      // القائمة = cleanupFailed (كود خروج 2) — مش «صفر أثر».
       const p = await browser.newPage().catch(() => null);
-      if (p) {
-        await p.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
-        await demoLogin(p).catch(() => {});
-        await cleanupTestStudents(p, PORTAL_TEST_NAME).catch(() => {});
-        await cleanupTestStudents(p, LOGIN_TEST_NAME).catch(() => {});
-        // تحقق فعلي: صفوف التشغيل ده اختفت من القائمة
-        const left = (await listStudentRows(p).catch(() => [])).filter(
-          (r) => r.name.startsWith(PORTAL_TEST_NAME) || r.name.startsWith(LOGIN_TEST_NAME),
-        );
-        if (left.length) {
-          cleanupFailed = true;
-          console.error(`✗ التنضيف فشل — لسه على الديمو: ${left.map((r) => r.name).join(' | ')}`);
-        } else {
-          console.log('تنضيف (بعد التشغيل): صفر أثر من التشغيل ده');
+      if (!p) {
+        cleanupFailed = true;
+        console.error('✗ تعذّر التحقق من التنضيف — ما قدرناش نفتح صفحة (مش «صفر أثر»)');
+      } else {
+        try {
+          await p.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
+          await demoLogin(p).catch(() => {});
+          await cleanupTestStudents(p, PORTAL_TEST_NAME).catch(() => {});
+          await cleanupTestStudents(p, LOGIN_TEST_NAME).catch(() => {});
+          // تحقق فعلي: صفوف التشغيل ده اختفت من القائمة
+          let left = null;
+          try {
+            const rows = await listStudentRows(p);
+            left = rows.filter(
+              (r) => r.name.startsWith(PORTAL_TEST_NAME) || r.name.startsWith(LOGIN_TEST_NAME),
+            );
+          } catch (e) {
+            cleanupFailed = true;
+            console.error(
+              `✗ تعذّر التحقق من التنضيف — قراءة قائمة الطلاب فشلت (${e.message}) — الأثر ممكن يكون موجود`,
+            );
+          }
+          if (left) {
+            if (left.length) {
+              cleanupFailed = true;
+              console.error(`✗ التنضيف فشل — لسه على الديمو: ${left.map((r) => r.name).join(' | ')}`);
+            } else {
+              console.log('تنضيف (بعد التشغيل): صفر أثر من التشغيل ده');
+            }
+          }
+        } finally {
+          await p.close().catch(() => {});
         }
-        await p.close().catch(() => {});
       }
     }
     if (browser) await browser.close().catch(() => {});
