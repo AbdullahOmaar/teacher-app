@@ -126,8 +126,9 @@ export function LoginPage() {
     busyRef.current = false
     setBusy(false)
   }
-  // بريد ينتظر تأكيد الكود (3A-904): بعد تسجيل بلا جلسة أو من مسار
+  // بريد ينتظر تأكيد التسجيل: بعد تسجيل بلا جلسة أو من مسار
   // «بريد غير مؤكد» عند الدخول — عندها تعرض البطاقة شاشة إدخال الكود
+  // (والقالب الحي اليوم رابط، فنفس الشاشة بتقول للمستخدم يفتح الرابط)
   const [pendingConfirmEmail, setPendingConfirmEmail] = useState<string | null>(null)
   // إظهار زر «إدخال كود التأكيد» بعد خطأ «بريد غير مؤكد» عند الدخول
   const [showCodeCta, setShowCodeCta] = useState(false)
@@ -280,7 +281,7 @@ export function LoginPage() {
     try {
       await requestPasswordReset(email)
       // الرد محايد دائماً: لا نؤكد ولا ننفي تسجيل البريد — والانتقال
-      // لشاشة الاستعادة بالبريد مكتوباً يحدث في الحالتين (3A-904:
+      // لشاشة الاستعادة بالبريد مكتوباً يحدث في الحالتين (الرابط أو
       // الكود يُدخَل هناك، فتنشئ جلسة الاستعادة ويظهر نموذج كلمة
       // المرور في نفس الصفحة)
       navigate('/reset-password', { state: { email: email.trim() } })
