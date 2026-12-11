@@ -50,6 +50,145 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
+/* ------------------------- بيانات الاختبار (OS-9969) -------------------------
+ * كل سيناريو بيملك طالبه: بيتعمل قبل السيناريو وبيتشال بعد التشغيل، والحذف
+ * بيتم من نفس الواجهة البرمجية اللي التطبيق بيستخدمها (PostgREST بجلسة
+ * المالك التجريبي) — مش بمفتاح service-role، فبيشتغل في CI وبيحترم نفس RLS.
+ *
+ * ليه: سيناريو البوابتين كان بيشتغل على طلاب الديمو الثابتين، وكل طالب عنده
+ * كلمة سر بيقفل مسار التوليد، فالتشغيل بيستهلك بياناته ويورّث فشله للتشغيل
+ * اللي بعده. وأي فشل كان بيسيب أثر — والتشغيل اللي بعده بيقع لسبب مختلف.
+ */
+const TEST_PREFIX = 'zz-e2e-';
+const RUN_ID = Math.random().toString(36).slice(2, 6);
+const TEST_STUDENTS = {
+  portals: { name: `${TEST_PREFIX}portals-${RUN_ID}`, guardian: `${TEST_PREFIX}guardian-portals-${RUN_ID}` },
+  login: { name: `${TEST_PREFIX}login-${RUN_ID}`, guardian: `${TEST_PREFIX}guardian-login-${RUN_ID}` },
+};
+const TESTDATA = { url: null, anon: null, token: null, teacherId: null };
+
+/** قيمة من البيئة (CI) أو من .env.local/.env (تشغيل محلي) */
+function envValue(name) {
+  if (process.env[name]) return process.env[name];
+  for (const file of ['.env.local', '.env']) {
+    const p = path.join(ROOT, file);
+    if (!fs.existsSync(p)) continue;
+    for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
+      const m = line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/);
+      if (m && m[1] === name) return m[2].replace(/^["']|["']$/g, '');
+    }
+  }
+  return null;
+}
+
+function randomMobile() {
+  let n = '010';
+  for (let i = 0; i < 8; i++) n += Math.floor(Math.random() * 10);
+  return n;
+}
+
+/** طلب واحد على PostgREST بجلسة المالك التجريبي */
+async function sb(pathAndQuery, { method = 'GET', body, prefer } = {}) {
+  const res = await fetch(`${TESTDATA.url}/rest/v1/${pathAndQuery}`, {
+    method,
+    headers: {
+      apikey: TESTDATA.anon,
+      Authorization: `Bearer ${TESTDATA.token}`,
+      'Content-Type': 'application/json',
+      ...(prefer ? { Prefer: prefer } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error(`${method} ${pathAndQuery} → ${res.status} ${txt.slice(0, 200)}`);
+  return txt ? JSON.parse(txt) : null;
+}
+
+/** يفتح جلسة الديمو في صفحة منفصلة ويقرأ توكنها (صفحة السيناريوهات تفضل نظيفة) */
+async function initTestData(page) {
+  TESTDATA.url = envValue('VITE_SUPABASE_URL');
+  TESTDATA.anon = envValue('VITE_SUPABASE_ANON_KEY');
+  assert(
+    TESTDATA.url && TESTDATA.anon,
+    'VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY مش موجودين في البيئة ولا في .env.local — مش هقدر أدير بيانات الاختبار',
+  );
+  await demoLogin(page);
+  TESTDATA.token = await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) {
+      if (!k.startsWith('sb-') || !k.includes('auth-token')) continue;
+      try {
+        const v = JSON.parse(localStorage.getItem(k));
+        return v?.access_token || v?.currentSession?.access_token || null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+  assert(TESTDATA.token, 'مفيش جلسة Supabase في localStorage بعد الدخول التجريبي');
+  const teachers = await sb('teachers?select=id&limit=1');
+  assert(teachers && teachers.length, 'جلسة الديمو بلا مدرّس — مش هقدر أنشئ بيانات اختبار');
+  TESTDATA.teacherId = teachers[0].id;
+}
+
+/** طالب اختبار جديد بعنوانه وولي أمره — بمعرّف فريد لكل تشغيل */
+async function createTestStudent(kind) {
+  const spec = TEST_STUDENTS[kind];
+  const rows = await sb('students', {
+    method: 'POST',
+    prefer: 'return=representation',
+    body: {
+      teacher_id: TESTDATA.teacherId,
+      name: spec.name,
+      guardian_name: spec.guardian,
+      guardian_phone: randomMobile(),
+    },
+  });
+  assert(rows && rows[0] && rows[0].id, `فشل إنشاء طالب الاختبار ${spec.name}`);
+  return rows[0];
+}
+
+/**
+ * مسح كل بيانات الاختبار (طلاب + أولياء أمور، وحسابات البوابة بتتشال معاهم
+ * بـ cascade) ثم التحقق بالقراءة إن مفيش حاجة فاضلة. بيتنادى قبل التشغيل
+ * (بقايا تشغيل سابق) وبعده (أثر التشغيل الحالي).
+ */
+async function sweepTestData(label) {
+  const like = encodeURIComponent(`${TEST_PREFIX}*`);
+  const out = { students: 0, guardians: 0, remainingStudents: [], remainingGuardians: [] };
+  const students = (await sb(`students?name=like.${like}&select=id,name`)) ?? [];
+  for (const s of students) {
+    try {
+      await sb(`students?id=eq.${s.id}`, { method: 'DELETE' });
+      out.students += 1;
+    } catch (e) {
+      console.error(`  ! فشل حذف طالب ${s.name}: ${e.message}`);
+    }
+  }
+  const guardians = (await sb(`guardians?display_name=like.${like}&select=id,display_name`)) ?? [];
+  for (const g of guardians) {
+    try {
+      await sb(`guardians?id=eq.${g.id}`, { method: 'DELETE' });
+      out.guardians += 1;
+    } catch (e) {
+      console.error(`  ! فشل حذف ولي أمر ${g.display_name}: ${e.message}`);
+    }
+  }
+  out.remainingStudents = (await sb(`students?name=like.${like}&select=id,name`)) ?? [];
+  out.remainingGuardians = (await sb(`guardians?display_name=like.${like}&select=id,display_name`)) ?? [];
+  console.log(
+    `تنضيف (${label}): اتحذف ${out.students} طالب و${out.guardians} ولي أمر · فاضل ` +
+      `${out.remainingStudents.length} طالب و${out.remainingGuardians.length} ولي أمر`,
+  );
+  return out;
+}
+
+/** فشل مُحقَن عمدًا — لإثبات إن التشغيل الساقط ما بيسيبش أثر (اختبار التنضيف نفسه) */
+function injectFailure(testId) {
+  if (process.env.E2E_INJECT_FAIL === testId)
+    throw new Error(`فشل مُحقَن عمدًا (E2E_INJECT_FAIL=${testId}) — إثبات إن التنضيف بيمسح أثر التشغيل الساقط`);
+}
+
 /* ---------------------------------- ريلاي الطلبات ---------------------------------- */
 
 async function enableRelay(page, stats) {
@@ -370,62 +509,32 @@ const tests = [
     title: 'بوابة ولي الأمر + بوابة الطالب (توليد/زيارة/إبطال)',
     async run(page, ctx) {
       await ensureSession(page);
-      assert(shared.studentHref, 'لا طالب معروف من اختبار الطلاب');
-      // جرّب حتى ٣ طلاب لبوابة ولي الأمر (زر التوليد يُعطَّل بلا هاتف ولي) —
-      // المرشحون من صفحة القائمة نفسها لا من أي صفحة متبقية من اختبار سابق
-      await page.goto(BASE + '/students', { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-      await page.waitForFunction(
-        () => document.querySelectorAll('a[href^="/students/"]').length > 0,
-        { timeout: WAIT_TIMEOUT },
-      );
-      const studentHrefs = await page.evaluate(() =>
-        [...document.querySelectorAll('a[href^="/students/"]')]
-          .slice(0, 6)
-          .map((a) => ({ href: a.getAttribute('href'), name: (a.innerText || '').split('\n')[0].trim() })),
-      );
-      // (D2) طالب عنده حساب بوابة بكلمة سر مش مسموح يولّد له رابط — الشيت
-      // بيعرض الشرح المصمم بدل التوليد. ده سلوك مقصود، فالاختبار يعدّي
-      // للطالب اللي بعده بدل ما يسقط، ويقول في الرسالة مين اتخطى وليه.
-      const skipped = [];
-      let done = false;
-      for (const s of studentHrefs) {
-        await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-        await waitBodyText(page, 'رابط ولي الأمر');
-        const res = await portalFlow(page, ctx, {
-          tile: 'رابط ولي الأمر',
-          generateTexts: ['توليد رابط ولي الأمر', 'إعادة توليد رابط جديد (يبطل القديم)'],
-          linkRe: /https?:\/\/\S+\/portal\?\S+/i,
-          studentName: s.name,
-          allowDisabled: true,
-        });
-        if (res !== 'done') {
-          skipped.push(`${s.name || s.href} — ولي الأمر: ${res}`);
-          continue;
-        }
-        // بوابة الطالب لنفس الطالب الناجح
-        await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-        await waitBodyText(page, 'رابط بوابة الطالب');
-        const res2 = await portalFlow(page, ctx, {
-          tile: 'رابط بوابة الطالب',
-          generateTexts: ['توليد رابط بوابة الطالب', 'إعادة توليد رابط جديد (يبطل القديم)'],
-          linkRe: /https?:\/\/\S+\/student-portal\?\S+/i,
-          studentName: s.name,
-          allowDisabled: false,
-        });
-        if (res2 !== 'done') {
-          skipped.push(`${s.name || s.href} — الطالب: ${res2}`);
-          continue;
-        }
-        shared.studentHref = s.href;
-        shared.studentName = s.name;
-        done = true;
-        break;
-      }
-      assert(
-        done,
-        `تعذّر إكمال تدفق البوابتين لأي طالب من أول ${studentHrefs.length}` +
-          (skipped.length ? ` — المتخطّى: ${skipped.join(' | ')}` : ''),
-      );
+      // (OS-9969) طالب السيناريو ملكه هو: بيتعمل هنا، وبيتشال في تنضيف
+      // التشغيل — مش طالب من بيانات الديمو الثابتة.
+      const student = await createTestStudent('portals');
+      injectFailure('06-portals');
+      await page.goto(BASE + `/students/${student.id}`, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+      await waitBodyText(page, 'رابط ولي الأمر');
+
+      const parentRes = await portalFlow(page, ctx, {
+        tile: 'رابط ولي الأمر',
+        generateTexts: ['توليد رابط ولي الأمر', 'توليد رابط جديد إضافي'],
+        linkRe: /https?:\/\/\S+\/portal\?\S+/i,
+        studentName: student.name,
+        allowDisabled: false,
+      });
+      assert(parentRes === 'done', `بوابة ولي الأمر ما كملتش (${parentRes})`);
+
+      await page.goto(BASE + `/students/${student.id}`, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+      await waitBodyText(page, 'رابط بوابة الطالب');
+      const studentRes = await portalFlow(page, ctx, {
+        tile: 'رابط بوابة الطالب',
+        generateTexts: ['توليد رابط بوابة الطالب', 'توليد رابط جديد إضافي'],
+        linkRe: /https?:\/\/\S+\/student-portal\?\S+/i,
+        studentName: student.name,
+        allowDisabled: false,
+      });
+      assert(studentRes === 'done', `بوابة الطالب ما كملتش (${studentRes})`);
     },
   },
   {
@@ -433,32 +542,43 @@ const tests = [
     title: 'دخول البوابات بالحساب (تعيين كلمة سر + دخول حقيقي) — 3A-385',
     async run(page, ctx) {
       await ensureSession(page);
-      assert(shared.studentHref, 'لا طالب معروف من الاختبارات السابقة');
+      // (OS-9969) طالبه هو — مستقل تماماً عن 06 وعن بيانات الديمو.
+      const student = await createTestStudent('login');
+      injectFailure('07-portal-login');
       // كلمة سر عشوائية لكل تشغيل — لا تُطبع ولا تُحفظ في أي مكان
       const pw = 'E2e-' + Math.random().toString(36).slice(2, 10) + '9';
-      await page.goto(BASE + shared.studentHref, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+      await page.goto(BASE + `/students/${student.id}`, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+      await waitBodyText(page, 'رابط ولي الأمر');
 
-      const guardianUsername = await setPortalAccountPassword(page, 'رابط ولي الأمر', pw);
-      const studentUsername = await setPortalAccountPassword(page, 'رابط بوابة الطالب', pw);
+      // (OS-9969) اللي بيفتح حقل «كلمة السر» هو وجود ولي أمر مربوط بالطالب
+      // — مش الترتيب النصي في الشيت. على طالب جديد كتلة الحساب بتقول «ولّد
+      // رابط البوابة الأول»، وأول ما رابط ولي الأمر يتولّد (وهو اللي بيربط
+      // الولي) نفس الشيت المفتوح بيرسم الحقل. مقاس بالنقر على طالب اختبار
+      // نضيف: ظهر خلال ~٢ ثانية من التوليد، وبلا إعادة فتح للشيت.
+      await openPortalSheet(page, 'رابط ولي الأمر');
+      if (!(await passwordFieldReady(page))) {
+        await clickByText(page, 'توليد رابط ولي الأمر');
+        await waitPasswordField(page, 'شيت ولي الأمر بعد توليد الرابط');
+      }
+      const guardianUsername = await fillPortalPassword(page, pw, 'ولي الأمر');
 
+      // بوابة الطالب: الحقل موجود من أول فتح (الهدف هو الطالب نفسه)
+      await openPortalSheet(page, 'رابط بوابة الطالب');
+      const studentUsername = await fillPortalPassword(page, pw, 'بوابة الطالب');
+
+      // الدخول الحقيقي بالحسابين في سياق مجهول (بلا جلسة مدرّس)
       const anon = await ctx.browser.createBrowserContext();
       try {
         const p2 = await anon.newPage();
         await p2.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
         if (RELAY) await enableRelay(p2, ctx.relayStats);
         const w2 = watchPage(p2);
-        await portalLoginVisit(p2, '/portal', guardianUsername, pw, shared.studentName);
-        await portalLoginVisit(p2, '/student-portal', studentUsername, pw, shared.studentName);
+        await portalLoginVisit(p2, '/portal', guardianUsername, pw, student.name);
+        await portalLoginVisit(p2, '/student-portal', studentUsername, pw, student.name);
         assert(w2.pageErrors.length === 0, `أخطاء صفحة أثناء دخول البوابات: ${w2.pageErrors[0]}`);
       } finally {
         await anon.close().catch(() => {});
       }
-
-      // التنظيف: إيقاف الحسابين من الشيتين (يبقيان موقوفين بكلمة السر
-      // العشوائية المجهولة بعد التشغيل)
-      await page.goto(BASE + shared.studentHref, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-      await disablePortalAccount(page, 'رابط ولي الأمر');
-      await disablePortalAccount(page, 'رابط بوابة الطالب');
     },
   },
   {
@@ -625,26 +745,91 @@ async function portalFlow(page, ctx, { tile, generateTexts, linkRe, studentName,
   return 'done';
 }
 
-/**
- * تعيين كلمة سر حساب بوابة من شيته (3A-385): يفتح الشيت، يكتب كلمة
- * السر في حقل «كلمة السر» داخل كتلة «حساب الدخول»، يحفظ، ويقرأ اسم
- * الدخول المشتق خادمياً كما يُعرض في صندوق «كلمة السر جاهزة».
- */
-async function setPortalAccountPassword(page, tile, pw) {
+/** زيارة بوابة بلا أي اعتماد ثم الدخول بالحساب والتحقق من فتح العرض */
+async function portalLoginVisit(p2, path, username, pw, studentName) {
+  await p2.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
+  await p2
+    .waitForFunction(() => document.body && document.body.innerText.includes('الدخول بحسابك'), {
+      timeout: WAIT_TIMEOUT,
+    })
+    .catch(async () => {
+      throw new Error(
+        `صفحة ${path} ما عرضتش نموذج «الدخول بحسابك» — نص الصفحة: ${JSON.stringify((await bodyText(p2)).slice(0, 300))}`,
+      );
+    });
+  await p2.type('input[autocomplete="username"]', username);
+  await p2.type('input[autocomplete="current-password"]', pw);
+  await clickByText(p2, 'دخول');
+  await p2
+    .waitForFunction(
+      (name) =>
+        document.body &&
+        document.body.innerText.includes(name) &&
+        document.body.innerText.includes('حسابك'),
+      { timeout: WAIT_TIMEOUT },
+      studentName || '',
+    )
+    .catch(async () => {
+      throw new Error(
+        `الدخول بالحساب في ${path} ما فتحش العرض — نص الصفحة: ${JSON.stringify((await bodyText(p2)).slice(0, 400))}`,
+      );
+    });
+}
+
+/** فتح شيت البوابة من ملف الطالب (يقفل أي شيت مفتوح قبله) */
+async function openPortalSheet(page, tile) {
+  const open = await page.evaluate(() => Boolean(document.querySelector('[role="dialog"]'))).catch(() => false);
+  if (open) {
+    await page.keyboard.press('Escape');
+    await sleep(600);
+  }
   await clickByText(page, tile);
   await waitBodyText(page, 'حساب الدخول');
-  // انتظار تركيب حقل كلمة السر فعلياً (كتلة الحساب تظهر بعد تحميل
-  // بيانات الربط/الحسابات — العنوان وحده يظهر قبلها)
-  await page.waitForFunction(
-    () => {
-      const labels = [...document.querySelectorAll('[role="dialog"] label')];
-      const lab = labels.find((l) => (l.textContent || '').includes('كلمة السر'));
-      return Boolean(lab && lab.querySelector('input'));
-    },
-    { timeout: WAIT_TIMEOUT },
-  );
-  // تركيز الحقل ثم الكتابة بلوحة المفاتيح — نقر Puppeteer المباشر
-  // على عقدة قد تُستبدل بإعادة رسم الشيت يفشل بـ «not clickable».
+}
+
+/** حقل «كلمة السر» جوه كتلة «حساب الدخول» — موجود ومتصل فعلاً */
+function passwordFieldReady(page) {
+  return page.evaluate(() => {
+    const labels = [...document.querySelectorAll('[role="dialog"] label')];
+    const lab = labels.find((l) => (l.textContent || '').includes('كلمة السر'));
+    return Boolean(lab && lab.querySelector('input'));
+  });
+}
+
+/**
+ * انتظار حقل «كلمة السر» في الشيت المفتوح. الرسالة عند الفشل بتحمل نص
+ * الشيت — علشان لو الحقل ما ظهرش يبان السبب (شرح «ولّد رابط البوابة
+ * الأول» أو شيت لسه بيحمّل) بدل رسالة عامة.
+ */
+async function waitPasswordField(page, where, timeout = WAIT_TIMEOUT) {
+  try {
+    await page.waitForFunction(
+      () => {
+        const labels = [...document.querySelectorAll('[role="dialog"] label')];
+        const lab = labels.find((l) => (l.textContent || '').includes('كلمة السر'));
+        return Boolean(lab && lab.querySelector('input'));
+      },
+      { timeout },
+    );
+  } catch {
+    const txt = await page
+      .evaluate(() => {
+        const d = document.querySelector('[role="dialog"]');
+        return d ? (d.innerText || '').slice(0, 400) : '(مفيش شيت مفتوح)';
+      })
+      .catch(() => '(تعذّر قراءة الشيت)');
+    throw new Error(`حقل «كلمة السر» ما ظهرش في ${where} — نص الشيت: ${JSON.stringify(txt)}`);
+  }
+}
+
+/**
+ * تعيين كلمة سر حساب بوابة في الشيت المفتوح (3A-385): يكتب كلمة السر في
+ * حقلها، يحفظ، ويقرأ اسم الدخول المشتق خادمياً من صندوق «كلمة السر جاهزة».
+ */
+async function fillPortalPassword(page, pw, who) {
+  await waitPasswordField(page, `شيت ${who}`);
+  // تركيز الحقل ثم الكتابة بلوحة المفاتيح — نقر Puppeteer المباشر على عقدة
+  // قد تُستبدل بإعادة رسم الشيت يفشل بـ «not clickable».
   const focused = await page.evaluate(() => {
     const labels = [...document.querySelectorAll('[role="dialog"] label')];
     const lab = labels.find((l) => (l.textContent || '').includes('كلمة السر'));
@@ -654,65 +839,39 @@ async function setPortalAccountPassword(page, tile, pw) {
     inp.focus();
     return true;
   });
-  assert(focused, `حقل كلمة السر غير موجود في شيت: ${tile}`);
+  assert(focused, `حقل كلمة السر مش موجود في شيت ${who}`);
   await page.keyboard.type(pw);
-  await clickByText(page, 'تعيين كلمة السر').catch(() =>
-    clickByText(page, 'إعادة تعيين كلمة السر'),
-  );
+  await clickByText(page, 'تعيين كلمة السر').catch(() => clickByText(page, 'إعادة تعيين كلمة السر'));
   await waitBodyText(page, 'كلمة السر جاهزة');
+  // اسم الدخول من عنصر العرض نفسه (span dir="ltr") — قراءة textContent الخام
+  // بتربط الكود بالنص اللي بعده (زرار واتساب) فترجع «E5DND2A4ابعت» بدل الكود
   const username = await page.evaluate(() => {
     const dlg = document.querySelector('[role="dialog"]');
-    const m = (dlg ? dlg.textContent || '' : '').match(/اسم الدخول:\s*([^\s]+)/);
-    return m ? m[1] : null;
+    if (!dlg) return null;
+    // لازم نبدأ بالنص «اسم الدخول» نفسه: شرح الكتلة فيه «باسم الدخول
+    // وكلمة السر» — وده كان بيرجّع سطر الشرح (بلا span) بدل سطر الاسم
+    const line = [...dlg.querySelectorAll('p')].find(
+      (el) => (el.textContent || '').trim().startsWith('اسم الدخول') && el.querySelector('span[dir="ltr"]'),
+    );
+    const span = line ? line.querySelector('span[dir="ltr"]') : null;
+    const v = (span ? span.textContent || '' : '').trim();
+    return v || null;
   });
-  assert(username, `اسم الدخول لم يظهر بعد الحفظ في شيت: ${tile}`);
+  if (!username && process.env.E2E_DEBUG) {
+    const dbg = await page.evaluate(() => {
+      const dlg = document.querySelector('[role="dialog"]');
+      return {
+        dialogs: document.querySelectorAll('[role="dialog"]').length,
+        ps: dlg ? [...dlg.querySelectorAll('p')].map((el) => (el.textContent || '').slice(0, 60)) : null,
+        tail: dlg ? (dlg.innerText || '').slice(-300) : null,
+      };
+    });
+    console.log('DEBUG username', JSON.stringify(dbg));
+  }
+  assert(username, `اسم الدخول ما ظهرش بعد الحفظ في شيت ${who}`);
   await page.keyboard.press('Escape');
   await sleep(600);
   return username;
-}
-
-/** زيارة بوابة بلا أي اعتماد ثم الدخول بالحساب والتحقق من فتح العرض */
-async function portalLoginVisit(p2, path, username, pw, studentName) {
-  await p2.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-  await p2.waitForFunction(
-    () => document.body && document.body.innerText.includes('الدخول بحسابك'),
-    { timeout: WAIT_TIMEOUT },
-  );
-  await p2.type('input[autocomplete="username"]', username);
-  await p2.type('input[autocomplete="current-password"]', pw);
-  await clickByText(p2, 'دخول');
-  await p2.waitForFunction(
-    (name) =>
-      document.body &&
-      document.body.innerText.includes(name) &&
-      document.body.innerText.includes('حسابك'),
-    { timeout: WAIT_TIMEOUT },
-    studentName || '',
-  );
-}
-
-/** إيقاف حساب بوابة من شيته (تنظيف تدفق 07) */
-async function disablePortalAccount(page, tile) {
-  await clickByText(page, tile);
-  await waitBodyText(page, 'حساب الدخول');
-  const clicked = await page.evaluate(() => {
-    const btns = [...document.querySelectorAll('[role="dialog"] button')];
-    const btn = btns.find((b) => b.innerText.includes('إيقاف الحساب'));
-    if (!btn) return false;
-    btn.scrollIntoView({ block: 'center' });
-    btn.click();
-    return true;
-  });
-  if (clicked) {
-    await page
-      .waitForFunction(
-        () => document.body.innerText.includes('الحساب موقوف'),
-        { timeout: 20_000 },
-      )
-      .catch(() => {});
-  }
-  await page.keyboard.press('Escape');
-  await sleep(600);
 }
 
 /* ---------------------------------- التشغيل ---------------------------------- */
@@ -748,11 +907,25 @@ async function main() {
   const relayStats = { aborted: 0 };
   let browser;
   const results = [];
+  let cleanupFailed = false;
   try {
     browser = await puppeteer.launch({
       headless: 'new',
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
+    // جلسة بيانات الاختبار في سياق متصفح منفصل: localStorage مشترك بين
+    // صفحات نفس السياق، فلو دخلنا الديمو في سياق السيناريوهات هنسيبها
+    // مسجّلة الدخول وتبدأ من '/' بدل /login
+    const dataCtx = await browser.createBrowserContext();
+    const dataPage = await dataCtx.newPage();
+    try {
+      await initTestData(dataPage);
+    } finally {
+      await dataCtx.close().catch(() => {});
+    }
+    // قبل أي سيناريو: بقايا تشغيل سابق (تغطية الحالة اللي العملية اتقتلت فيها)
+    await sweepTestData('قبل التشغيل');
+
     const page = await browser.newPage();
     await page.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
     const watcher = watchPage(page);
@@ -777,18 +950,33 @@ async function main() {
         await page.screenshot({ path: shot, fullPage: false }).catch(() => {});
         results.push({ id: t.id, title: t.title, ok: false, ms: Date.now() - started, error: e.message });
         console.log(`✗ ${t.id} — ${t.title}: ${e.message} [لقطة: e2e/artifacts/${t.id}.png]`);
+        if (process.env.E2E_DEBUG) console.log('STACK', e.stack, 'URL', page.url());
       }
     }
   } finally {
     if (browser) await browser.close().catch(() => {});
     preview.kill('SIGTERM');
+    // التنضيف بعد التشغيل بلا متصفح — بيكمل حتى لو المتصفح وقع أو اتقتل
+    try {
+      const after = await sweepTestData('بعد التشغيل');
+      const left = [...after.remainingStudents, ...after.remainingGuardians];
+      if (left.length) {
+        cleanupFailed = true;
+        console.error(`✗ التنضيف فشل — بيانات اختبار لسه على الديمو: ${JSON.stringify(left)}`);
+      }
+    } catch (e) {
+      cleanupFailed = true;
+      console.error(`✗ التنضيف فشل: ${e.message}`);
+    }
   }
   const failed = results.filter((r) => !r.ok);
   console.log(
     `\nالنتيجة: ${results.length - failed.length}/${results.length} ناجح` +
-      (relayStats.aborted ? ` — طلبات ريلاي مُجهضة بعد إعادة المحاولة: ${relayStats.aborted} (تحذير)` : ''),
+      (relayStats.aborted ? ` — طلبات ريلاي مُجهضة بعد إعادة المحاولة: ${relayStats.aborted} (تحذير)` : '') +
+      (cleanupFailed ? ' — وبيانات اختبار لسه على الديمو' : ''),
   );
   if (failed.length) process.exit(1);
+  if (cleanupFailed) process.exit(2);
 }
 
 main().catch((e) => {
