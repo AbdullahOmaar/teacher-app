@@ -136,6 +136,8 @@ async function type(text: string) {
 }
 
 beforeEach(() => {
+  // محادثة محفوظة من اختبار سابق ما تتسرّبش للاختبار اللي بعده
+  window.localStorage.clear()
   window.HTMLElement.prototype.scrollIntoView = () => undefined
   api.fetchAssistantStatus.mockReset()
   api.fetchAssistantStatus.mockResolvedValue(READY_STATUS)
