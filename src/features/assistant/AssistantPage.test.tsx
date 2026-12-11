@@ -331,7 +331,9 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     expect(bar?.className).toContain('rounded-full')
     expect(bar?.className).toContain('shadow-raised')
     expect(bar?.className).not.toContain('border-border')
-    expect(bar?.className).toContain('focus-within:ring-2')
+    // تنقيح المالك 2026-12-04: «بلا حدّ خالص» — التركيز يلوّن الشريط
+    // بخلفية ناعمة بدل الحلقة
+    expect(bar?.className).toContain('focus-within:bg-soft/70')
 
     // حالة التعطيل ظاهرة والخانة فاضية — وبتزول مع أول كتابة
     expect(send).toBeDisabled()
@@ -368,13 +370,14 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     expect(api.sendAssistantMessage).not.toHaveBeenCalled()
   })
 
-  it('the add-student suggestion card prefills the composer instead of sending', async () => {
+  it('the add-student suggestion card starts the guided flow (asks for the name) instead of prefilling a template', async () => {
     renderPage()
     const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
 
     fireEvent.click(screen.getByRole('button', { name: /إضافة طالب/ }))
 
-    expect((input as HTMLInputElement).value).toBe('أضف طالب ')
+    expect(await screen.findByText('اكتب اسم الطالب')).toBeInTheDocument()
+    expect((input as HTMLInputElement).value).toBe('')
     expect(api.sendAssistantMessage).not.toHaveBeenCalled()
   })
 })
@@ -437,10 +440,11 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
     expect(screen.getByText(/كاش:/)).toBeInTheDocument()
     expect(screen.getByText(/إنستاباي:/)).toBeInTheDocument()
 
-    // الفقاعة سطح خفيف بحدّ — لا ظل بطاقة ولا حشوتها
+    // الفقاعة سطح بظل ناعم بلا حدّ (طلب المالك: الفقاعات بلا بوردر)
     const bubble = title.closest('.rounded-2xl')
     expect(bubble).not.toBeNull()
-    expect(bubble?.className).not.toContain('shadow-card')
+    expect(bubble?.className).toContain('shadow-card')
+    expect(bubble?.className).not.toContain('border-border')
     expect(bubble?.className).not.toContain('p-4')
   })
 
@@ -516,7 +520,7 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
     renderPage()
     const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
 
-    fireEvent.change(input, { target: { value: 'أضف طالب جديد' } })
+    fireEvent.change(input, { target: { value: 'أضف طالب كريم سامي في مجموعة السبت' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
     // الاقتراح معلّق: فقاعة مميزة كاملة بأزرار التأكيد
@@ -550,7 +554,7 @@ describe('AssistantPage — clean chat redesign (2026-11-30)', () => {
     renderPage()
     const input = await screen.findByPlaceholderText('اكتب طلبك هنا…')
 
-    fireEvent.change(input, { target: { value: 'أضف طالب جديد' } })
+    fireEvent.change(input, { target: { value: 'أضف طالب كريم سامي في مجموعة السبت' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(await screen.findByText('إضافة طالب جديد للسنتر')).toBeInTheDocument()
 

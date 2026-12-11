@@ -102,6 +102,8 @@ export const students = {
   formNamePlaceholder: "Student name",
   formNameRequired: "Student name is required",
   formNameTooLong: "The name is too long — maximum 200 characters",
+  formNameNoDigits: "A student name can't be only numbers or symbols — use letters",
+  formNameNoSymbols: "A student name can't contain symbols — letters, numbers and spaces only",
   formPhoneDuplicate: "This phone number is already used by another student: {name}. Are you sure you want to add a new student with the same number?",
   formPhoneDuplicateConfirm: "Yes, save anyway",
   formPhoneDuplicateBack: "No, let me check the number",

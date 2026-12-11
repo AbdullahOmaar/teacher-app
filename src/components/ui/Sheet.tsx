@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { X } from 'lucide-react'
+import { t } from '../../i18n'
 
 interface SheetProps {
   open: boolean
@@ -31,6 +33,31 @@ export function Sheet({ open, title, onClose, children, footer }: SheetProps) {
   const [dragY, setDragY] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
   const dragStart = useRef<number | null>(null)
+  // (طلب المالك 2026-12-11 2:55) زرار الرجوع في الموبايل لازم يقفل
+  // الطبقة المفتوحة الأول مش يخرج من الصفحة: بنضيف حالة هيستوري واحدة
+  // عند الفتح، وpopstate بيقفلها. الإغلاق بأي طريقة تانية (X/برّه/Esc/
+  // سحب) بيشيل الحالة اللي ضفناها فالمخزون يفضل متوازن.
+  // onClose في ref: الدالة بتتغير كل رندر في الآباء، ولو كانت في
+  // الاعتماديات كان كل رندر بيدفع حالة هيستوري زيادة.
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+
+  useEffect(() => {
+    if (!open) return
+    let closedByPop = false
+    const state = { __sheet: true }
+    window.history.pushState(state, '')
+    const onPop = () => {
+      closedByPop = true
+      closeRef.current()
+    }
+    window.addEventListener('popstate', onPop)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      const current = window.history.state as { __sheet?: boolean } | null
+      if (!closedByPop && current && current.__sheet) window.history.back()
+    }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -77,7 +104,7 @@ export function Sheet({ open, title, onClose, children, footer }: SheetProps) {
       role="presentation"
     >
       <div
-        className="sheet-panel-in bg-elevated w-full max-w-[640px] max-h-[90vh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] p-4 shadow-raised"
+        className="sheet-panel-in relative bg-elevated w-full max-w-[640px] max-h-[80vh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] p-4 shadow-raised"
         style={{
           transform: dragY ? `translateY(${dragY}px)` : undefined,
           transition: isDragging ? 'none' : 'transform 200ms ease-out',
@@ -97,7 +124,17 @@ export function Sheet({ open, title, onClose, children, footer }: SheetProps) {
         >
           <div className="w-11 h-1.5 rounded-full bg-border mx-auto" />
         </div>
-        {title && <h3 className="type-section mb-3 break-words">{title}</h3>}
+        {/* (طلب المالك 2026-12-11) قفلة واضحة: X ظاهرة دائماً في رأس
+            الطبقة — مع «برّه» و«Esc» والسحب والرجوع في الموبايل */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('common.close')}
+          className="absolute top-2 end-2 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-soft text-text hover:opacity-90"
+        >
+          <X size={20} />
+        </button>
+        {title && <h3 className="type-section mb-3 pe-12 break-words">{title}</h3>}
         {children}
         {footer && (
           <div className="sticky bottom-0 bg-elevated border-t border-border -mx-4 px-4 pt-3 pb-1 mt-2">

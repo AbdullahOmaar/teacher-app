@@ -163,7 +163,7 @@ export function AssistantQuickActions({
       key: 'add-student',
       icon: UserPlus,
       label: t('assistant.quickAddStudent'),
-      run: () => onPrefill(t('assistant.quickAddStudentPrefix')),
+      run: () => onSend(t('assistant.addFlowTrigger')),
     },
   ]
 

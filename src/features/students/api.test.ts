@@ -11,6 +11,7 @@ import {
   normalizeStudentInput,
   normalizeStudentPhones,
   updateStudent,
+  validateStudentName,
   validateStudentPhones,
   type BulkImportRow,
 } from './api'
@@ -710,5 +711,28 @@ describe('createStudentWithEnrollments — توكن التكرار (MR-D116)', (
     const row = await createStudentWithEnrollments('t1', input, enrolments, null, 'form-retry')
     expect(row.id).toBe('s1')
     expect(creates()).toHaveLength(2)
+  })
+})
+
+describe('validateStudentName — أرقام ورموز بس مرفوضة (طلب المالك 2026-12-11)', () => {
+  it('يقبل الأسماء الحقيقية عربي وإنجليزي وأسماء فيها أرقام كجزء', () => {
+    expect(validateStudentName('محمد أحمد')).toBeNull()
+    expect(validateStudentName('عبد الرحمن')).toBeNull()
+    expect(validateStudentName('Muhammad Ali')).toBeNull()
+    expect(validateStudentName("أ. محمد-سامي")).toBeNull()
+    expect(validateStudentName('طالب 1')).toBeNull()
+  })
+  it('يرفض الاسم اللي كله أرقام (العيب الأصلي)', () => {
+    expect(validateStudentName('1234567890')).not.toBeNull()
+    expect(validateStudentName('١٢٣٤')).not.toBeNull()
+    expect(validateStudentName('123 456')).not.toBeNull()
+  })
+  it('يرفض الرموز', () => {
+    expect(validateStudentName('@#$%')).not.toBeNull()
+    expect(validateStudentName('محمد!!!')).not.toBeNull()
+    expect(validateStudentName('<b>محمد</b>')).not.toBeNull()
+  })
+  it('الفاضي مش مسؤوليته (له رسالة الإلزام)', () => {
+    expect(validateStudentName('   ')).toBeNull()
   })
 })

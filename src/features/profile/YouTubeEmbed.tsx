@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ExternalLink, ListVideo, Play } from 'lucide-react'
+import { ExternalLink, ListVideo, Maximize2, Minimize2, Play } from 'lucide-react'
 import { t } from '../../i18n'
 import { parseYouTubeUrl, youTubeEmbedUrl, youTubeThumbnailUrl } from './youtube'
 
@@ -38,9 +38,19 @@ import { parseYouTubeUrl, youTubeEmbedUrl, youTubeThumbnailUrl } from './youtube
  * متواضع، فخمس ثوانٍ هامش بأكثر من الضعف — وفي أسوأ حال (اتصال
  * بطيء جدًا) التبديل الخاطئ بيروح لبديل محترم لا لطريق مسدود. */
 const PLAYER_READY_TIMEOUT_MS = 5000
-export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
+export function YouTubeEmbed({
+  url,
+  title,
+  flush = false,
+}: {
+  url: string
+  title: string
+  /** بلا حواف مدوّرة: للعرض من الحرف للحرف جوّه شيت (طلب المالك 2026-12-11) */
+  flush?: boolean
+}) {
   const [active, setActive] = useState(false)
   const [blocked, setBlocked] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [thumbFailed, setThumbFailed] = useState(false)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const playerId = useId().replace(/[^A-Za-z0-9_-]/g, '')
@@ -52,6 +62,25 @@ export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
           typeof window !== 'undefined' ? window.location.origin : undefined,
       })
     : ''
+  const radius = flush ? 'rounded-none' : 'rounded-xl'
+
+  // (طلب المالك 2026-12-11 — «الفيديو صغير جدا») زر شاشة كاملة:
+  // نفس الـiframe يتحوّل لطبقة تغطي الشاشة بتبديل كلاس فقط، فالتشغيل
+  // بيكمل من نفس اللحظة (إعادة تركيب الـiframe كانت هترجّع الفيديو
+  // من الأول). Esc يقفل، وتمرير الصفحة بيتقفل أثناء العرض.
+  useEffect(() => {
+    if (!expanded) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [expanded])
 
   // قناة المشغّل أثناء نشاطه + مؤقّت الجاهزية: رسالة من أصل يوتيوب
   // حصراً وبمعرّف المشغّل ده — ‏onError ⇒ التضمين محجوب/فاشل فوراً،
@@ -118,9 +147,21 @@ export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
   if (active && !blocked) {
     return (
       <div
-        className="relative w-full overflow-hidden rounded-xl bg-black"
-        style={{ aspectRatio: '16 / 9' }}
+        className={
+          expanded
+            ? 'fixed inset-0 z-[80] flex items-center justify-center bg-black'
+            : `relative w-full overflow-hidden ${radius} bg-black`
+        }
+        style={expanded ? undefined : { aspectRatio: '16 / 9' }}
       >
+        <div
+          className={expanded ? 'relative w-full' : 'absolute inset-0'}
+          style={
+            expanded
+              ? { aspectRatio: '16 / 9', maxWidth: 'calc(100dvh * 16 / 9)' }
+              : undefined
+          }
+        >
         <iframe
           ref={frameRef}
           id={playerId}
@@ -143,6 +184,21 @@ export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
         />
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-label={
+            expanded ? t('profile.ytExitFullscreen') : t('profile.ytFullscreen')
+          }
+          aria-pressed={expanded}
+          className="absolute top-2 start-2 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-full border-0 bg-black/65 px-3 py-2 text-white shadow"
+        >
+          {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          <span className="text-[12.5px] font-semibold">
+            {expanded ? t('profile.ytExitFullscreen') : t('profile.ytFullscreen')}
+          </span>
+        </button>
       </div>
     )
   }
@@ -151,7 +207,7 @@ export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
     // البديل المحترم: الغلاف نفسه + زر مشاهدة صريح على يوتيوب
     return (
       <div
-        className="relative block w-full overflow-hidden rounded-xl bg-black"
+        className={`relative block w-full overflow-hidden ${radius} bg-black`}
         style={{ aspectRatio: '16 / 9' }}
       >
         {cover}
@@ -175,7 +231,7 @@ export function YouTubeEmbed({ url, title }: { url: string; title: string }) {
       type="button"
       onClick={() => setActive(true)}
       aria-label={t('profile.ytPlay', { title })}
-      className="relative block w-full cursor-pointer overflow-hidden rounded-xl border-0 bg-black p-0"
+      className={`relative block w-full cursor-pointer overflow-hidden ${radius} border-0 bg-black p-0`}
       style={{ aspectRatio: '16 / 9' }}
     >
       {cover}

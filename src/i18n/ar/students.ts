@@ -110,6 +110,8 @@ export const students = {
   formNamePlaceholder: 'اسم الطالب',
   formNameRequired: 'اسم الطالب إلزامي',
   formNameTooLong: 'الاسم طويل قوي — الحد الأقصى 200 حرف',
+  formNameNoDigits: 'اسم الطالب ماينفعش أرقام أو رموز بس — اكتب الاسم بالحروف',
+  formNameNoSymbols: 'اسم الطالب ماينفعش فيه رموز غريبة — حروف وأرقام ومسافات بس',
   // (MR-D124) تحذير الرقم المكرر قبل الحفظ — مش منع
   formPhoneDuplicate: 'الرقم ده مسجل بالفعل لطالب تاني: {name}. متأكد إنك عايز تسجل طالب جديد بنفس الرقم؟',
   formPhoneDuplicateConfirm: 'متأكد، احفظ',
