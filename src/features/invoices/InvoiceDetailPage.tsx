@@ -2,7 +2,7 @@ import { invalidatePrefixes } from '../../lib/invalidate'
 import { displayErrorMessage } from '../../lib/supabaseErrors'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
@@ -39,7 +39,10 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
 
   const [payOpen, setPayOpen] = useState(false)
-  const [adjustOpen, setAdjustOpen] = useState(false)
+  // وصول من تنبيه الحضور (OS-2017): ?adjust=1 يفتح شيت التسوية على طول
+  // بدل ما المدرس يدور على زر «+ تسوية حضور» جوه صفحة الفاتورة
+  const [searchParams] = useSearchParams()
+  const [adjustOpen, setAdjustOpen] = useState(searchParams.get('adjust') === '1')
   // خصم/تسوية يدوية على فاتورة صادرة (MR-D128)
   const [discountOpen, setDiscountOpen] = useState(false)
   const [voidInvOpen, setVoidInvOpen] = useState(false)
