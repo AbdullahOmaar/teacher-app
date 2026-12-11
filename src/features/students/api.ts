@@ -455,6 +455,15 @@ export async function importStudentsBulk(
   rows: BulkImportRow[],
 ): Promise<BulkImportRowResult[]> {
   if (rows.length === 0) return []
+  // حد الخطة يُفحص بالعدد المطلوب كله قبل أي كتابة (عيب QA 2026-12-11):
+  // التريجر الخادمي يفحص صفاً صفاً، والدفعة تُنفَّذ في استدعاء واحد
+  // فتقرأ كلها نفس العدّ القديم — فدخل ١٠ طلاب على حد ٥٠ والحساب ٤١
+  // وبقي ٥١. الفحص هنا يمنع التجاوز برسالة عربية واضحة قبل الإرسال.
+  const limitCheck = await checkUsageLimit(teacherId, 'max_students')
+  if (limitCheck && limitCheck.limit !== null && limitCheck.used + rows.length > limitCheck.limit) {
+    const remaining = Math.max(0, limitCheck.limit - limitCheck.used)
+    throw new Error(t('settings.usageLimitStudentsBatch', { remaining, adding: rows.length }))
+  }
   const out: BulkImportRowResult[] = []
   const failedChunk = (chunk: BulkImportRow[], message: string): void => {
     for (const r of chunk) {

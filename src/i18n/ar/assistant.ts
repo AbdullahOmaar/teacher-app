@@ -8,7 +8,7 @@ export const assistant = {
     'جرّب: «مين عليه متأخرات؟» أو «مين غاب كتير؟» أو «حصّلت كام من أول الشهر؟» — أو اطلب إضافة طالب أو تعليم واجب أو توليد حصص شهر.',
   inputPlaceholder: 'اكتب طلبك هنا…',
   send: 'إرسال',
-  sending: 'جارٍ الشغل…',
+  sending: 'بجمع البيانات…',
   stop: 'إيقاف',
   stoppedMsg: 'اتوقف — مفيش حاجة اتنفذت.',
   youLabel: 'أنت',
@@ -114,6 +114,8 @@ export const assistant = {
   cancel: 'إلغاء',
   executedMsg: 'اتنفذ بنجاح.',
   executedCreated: 'اتنفذ — اتعمل {count} حصة جديدة.',
+  executedCreatedNone:
+    'معملتش حاجة: مفيش ولا حصة جديدة اتولّدت — يا إما الحصص موجودة بالفعل، يا إما الشهر عدّى، يا إما المجموعة ملهاش مواعيد أسبوعية مضبوطة.',
   cancelledMsg: 'اتلغى الاقتراح — مفيش حاجة اتنفذت.',
   failedMsg: 'التنفيذ ما كملش — الاقتراح اتقفل، اطلب من جديد.',
   proposalExpires: 'الاقتراح صالح لحد {time}',
@@ -138,6 +140,9 @@ export const assistant = {
   copyResult: 'نسخ النتيجة',
   shareResult: 'مشاركة النتيجة',
   copiedMsg: 'اتنسخت',
+  copyFailed: 'المتصفح منع النسخ — اختار النص وانسخه بإيدك.',
+  expandResult: 'اعرض الكل',
+  collapseResult: 'اقفل العرض',
   barHomeworkRate: 'نسبة تسليم الواجب',
 
   // --- أخطاء المحادثة ---

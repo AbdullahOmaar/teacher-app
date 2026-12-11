@@ -65,6 +65,7 @@ import {
   type TeacherMemoryRow,
   type ProviderKeyConfig,
   type StoredKeyRow,
+  type StudentRow,
 } from './core.ts'
 
 // مفتاح المشروع القابل للنشر — تحقنه المنصة JSON بأسمائه في
@@ -171,6 +172,19 @@ function makeDeps(req: Request): AssistantDeps {
       }
       return { role: 'assistant', permissions } satisfies CallerContext
     },
+    // حساب غير مفعّل يتوقف من أول رسالة (عيب QA 2026-12-11). القراءة
+    // بعميل المستدعي: صاحب الحساب يقرأ صفه؛ أي فشل قراءة = مفعّل
+    // (متسامح — الحارس الإداري في مكانه).
+    isTeacherActivated: async (teacherId) => {
+      const { data, error } = await db()
+        .from('teachers')
+        .select('account_activated')
+        .eq('id', teacherId)
+        .maybeSingle()
+      if (error || !data) return true
+      const value = (data as { account_activated?: boolean | null }).account_activated
+      return value !== false
+    },
     fetchBalances: async (teacherId) => {
       const { data, error } = await db()
         .from('invoice_balances')
@@ -190,21 +204,39 @@ function makeDeps(req: Request): AssistantDeps {
     fetchStudents: async (teacherId) => {
       const { data, error } = await db()
         .from('students')
-        .select('id, name')
+        .select('id, name, phone')
         .eq('teacher_id', teacherId)
       if (error) throw new Error(`students fetch failed: ${error.message}`)
-      return (data ?? []).map((r) => ({ id: String(r.id), name: String(r.name) }))
+      return (data ?? []).map((r) => ({
+        id: String(r.id),
+        name: String(r.name),
+        phone: r.phone === null || r.phone === undefined ? null : String(r.phone),
+      }))
     },
     fetchAttendance: async (teacherId) => {
+      // تاريخ الحصة يُسحب مع الصف (embed على مفتاح أجنبي قائم) حتى تقدر
+      // قراءة الغياب تفلتر بفترة («الأسبوع ده») — بلا عمود جديد ولا
+      // دالة قاعدة بيانات. غياب العلاقة (نشر أقدم للمخطط) يرجع null
+      // للتاريخ ويبقى السلوك القديم (إجمالي كل الأوقات) بلا كسر.
       const { data, error } = await db()
         .from('attendance')
-        .select('student_id, status')
+        .select('student_id, status, sessions(session_date)')
         .eq('teacher_id', teacherId)
       if (error) throw new Error(`attendance fetch failed: ${error.message}`)
-      return (data ?? []).map((r) => ({
-        student_id: String(r.student_id),
-        status: r.status === null ? null : String(r.status),
-      }))
+      const rows = (data ?? []) as unknown as {
+        student_id: string
+        status: string | null
+        sessions: { session_date: string } | { session_date: string }[] | null
+      }[]
+      return rows.map((r) => {
+        const rel = Array.isArray(r.sessions) ? r.sessions[0] : r.sessions
+        return {
+          student_id: String(r.student_id),
+          status: r.status === null ? null : String(r.status),
+          session_date:
+            rel && typeof rel.session_date === 'string' ? rel.session_date : null,
+        }
+      })
     },
     fetchPayments: async (teacherId, from, to) => {
       const { data, error } = await db()
@@ -232,6 +264,21 @@ function makeDeps(req: Request): AssistantDeps {
     },
     insertStudent: async (teacherId: string, payload: AddStudentPayload) => {
       const client = db()
+      // حد الطلاب قبل الكتابة (عيب QA 2026-12-11): المساعد كان بيضيف
+      // بلا فحص الباقة، والدفعة الواحدة كانت تقرأ العدّ القديم فتتجاوز
+      // الحد. الفحص هنا بالعدد المطلوب قبل أي صف.
+      const { data: usage } = await client.rpc('check_usage_limit', {
+        p_teacher_id: teacherId,
+        p_key: 'max_students',
+      })
+      if (usage && typeof usage === 'object') {
+        const u = usage as { limit?: number | null; used?: number | null }
+        const limit = typeof u.limit === 'number' ? u.limit : null
+        const used = typeof u.used === 'number' ? u.used : 0
+        if (limit !== null && used >= limit) {
+          throw new Error('وصلت للحد الأقصى للطلاب في باقتك — مش هينفع تضيف طالب جديد دلوقتي.')
+        }
+      }
       const { data, error } = await client
         .from('students')
         .insert({
@@ -651,8 +698,7 @@ const PROVIDER_IDS: ProviderId[] = ['openai', 'anthropic', 'gemini', 'openai_com
  */
 function makeLoadGroups(
   req: Request,
-): (teacherId: string) => Promise<{ id: string; name: string }[]> {
-  return async (teacherId) => {
+): (teacherId: string) => Promise<{ id: string; name: string }[]> {  return async (teacherId) => {
     const { data, error } = await callerClient(req)
       .from('groups')
       .select('id, name')
@@ -660,6 +706,27 @@ function makeLoadGroups(
       .is('archived_at', null)
     if (error) throw new Error(`groups fetch failed: ${error.message}`)
     return (data ?? []).map((r) => ({ id: String(r.id), name: String(r.name) }))
+  }
+}
+
+/**
+ * طلاب السنتر (اسم + موبايل) لكشف التكرار قبل اقتراح إضافة طالب
+ * (طلب المالك 2026-12-11) — نفس نمط makeLoadGroups وبعميل المستدعي
+ * فالـ RLS تحكم ما يُقرأ. فشلها يُرفع للمخطط فيتعامل بلا كشف تكرار
+ * (والحارس النهائي في التنفيذ).
+ */
+function makeLoadStudents(req: Request): (teacherId: string) => Promise<StudentRow[]> {
+  return async (teacherId) => {
+    const { data, error } = await callerClient(req)
+      .from('students')
+      .select('id, name, phone')
+      .eq('teacher_id', teacherId)
+    if (error) throw new Error(`students fetch failed: ${error.message}`)
+    return (data ?? []).map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      phone: r.phone === null || r.phone === undefined ? null : String(r.phone),
+    }))
   }
 }
 
@@ -811,6 +878,7 @@ Deno.serve((req: Request) => {
             primary: makeProviderPlanner(req),
             fallback: new DeterministicPlanner({
               loadGroups: makeLoadGroups(req),
+              loadStudents: makeLoadStudents(req),
               loadTeacherMemory: makeLoadTeacherMemory(req),
               ...makeIntentCorrectionDeps(req),
             }),

@@ -121,6 +121,8 @@ type ChatMessage =
       tool: string
       result: Record<string, unknown>
       answerText: string | null
+      /** النص الكامل بلا سقف الأسطر (عيب QA 2026-12-11) — null = مختصر فقط */
+      fullAnswerText?: string | null
       /** خيارات متابعة سريعة تحت أحدث نتيجة قراءة (جولة التطوير
        * الثانية — اقتراحات واعية بالبيانات من الدالة) */
       options?: AssistantReplyOption[]
@@ -180,11 +182,14 @@ function ReadResult({
   tool,
   result,
   answerText,
+  fullAnswerText,
 }: {
   tool: string
   result: Record<string, unknown>
   answerText?: string | null
+  fullAnswerText?: string | null
 }) {
+  const [expanded, setExpanded] = useState(false)
   if (tool === 'assistant_answer') {
     return <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{str(result.text)}</p>
   }
@@ -192,7 +197,26 @@ function ReadResult({
   // واحداً بدل التفكيك الهيكلي؛ غيابه (نشر أقدم للدالة) يبقي العرض
   // الهيكلي بالأسفل كما هو — نفس تسامح الحقول الإضافية (needs_key).
   if (answerText) {
-    return <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{answerText}</p>
+    // النتيجة الأطول من خمسة صفوف: زر «اعرض الكل» يكشف باقي الصفوف
+    // (عيب QA 2026-12-11 — أربعة طلاب كانوا مختفين بلا طريق لرؤيتهم).
+    const hasMore = Boolean(fullAnswerText && fullAnswerText !== answerText)
+    return (
+      <div>
+        <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">
+          {expanded && fullAnswerText ? fullAnswerText : answerText}
+        </p>
+        {hasMore && (
+          <button
+            type="button"
+            data-testid="read-expand"
+            className="mt-2 inline-flex items-center rounded-full bg-soft px-2.5 min-h-[30px] text-[12.5px] text-muted cursor-pointer"
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? t('assistant.collapseResult') : t('assistant.expandResult')}
+          </button>
+        )}
+      </div>
+    )
   }
   if (tool === 'unpaid_students') {
     const lines = recs(result.students)
@@ -419,7 +443,10 @@ function ResultBars({
 function readShareText(
   result: Record<string, unknown>,
   answerText: string | null,
+  fullAnswerText?: string | null,
 ): string {
+  // النسخ ينسخ النتيجة كلها لا المعروض (عيب QA 2026-12-11)
+  if (fullAnswerText) return fullAnswerText
   if (answerText) return answerText
   return Object.entries(result)
     .map(([k, v]) => ({ label: k, value: genericValueText(v) }))
@@ -436,6 +463,7 @@ function readShareText(
  */
 function ReadActions({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   if (!text) return null
   const copy = async () => {
     try {
@@ -443,7 +471,10 @@ function ReadActions({ text }: { text: string }) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      // الحافظة غير متاحة في هذا السياق (أذونات/متصفح قديم) — بلا أثر
+      // فشل الحافظة كان صامتاً فبدا الزر كأنه لم يعمل (عيب QA
+      // 2026-12-11): نعلن الفشل بسطر قصير تحت الأزرار.
+      setCopyFailed(true)
+      window.setTimeout(() => setCopyFailed(false), 4000)
     }
   }
   const share = async () => {
@@ -472,6 +503,11 @@ function ReadActions({ text }: { text: string }) {
         <Share2 size={14} />
         {t('assistant.shareResult')}
       </button>
+      {copyFailed && (
+        <p className="mt-0 mb-0 text-[12px] text-muted" data-testid="copy-failed">
+          {t('assistant.copyFailed')}
+        </p>
+      )}
     </div>
   )
 }
@@ -936,6 +972,7 @@ export function AssistantPage() {
             tool: reply.tool,
             result: reply.result,
             answerText: reply.answerText,
+            fullAnswerText: reply.fullAnswerText,
             options: reply.options,
           })
         }
@@ -955,11 +992,15 @@ export function AssistantPage() {
         })
       }
     } catch (err) {
+      // لا نص تقني على الشاشة أبداً (عيب QA 2026-12-11): رسالة الخطأ
+      // تُعرض فقط إن كانت AssistantError (رسائلها عربية مصنّفة)؛ أي
+      // استثناء آخر (TypeError من طبقة النداء وغيرها) يرجع لرسالة
+      // الخدمة المصممة.
       push({
         id: nextId(),
         role: 'assistant',
         kind: 'error',
-        text: err instanceof Error ? err.message : t('assistant.errService'),
+        text: err instanceof AssistantError ? err.message : t('assistant.errService'),
       })
     } finally {
       setBusy(false)
@@ -1017,11 +1058,18 @@ export function AssistantPage() {
         await invalidatePrefixes(qc, [...INVALIDATION_SETS.attendance])
       } else if (msg.tool === 'generate_sessions') {
         await invalidatePrefixes(qc, [...INVALIDATION_SETS.schedule])
+        // نتيجة صفر ليست نجاحاً (عيب QA 2026-12-11): التوليد كان يقول
+        // «اتنفذ» بينما لم تُنشأ ولا حصة — الشهر عدّى أو المجموعة بلا
+        // مواعيد. الرسالة تصرّح بذلك بدل «تم».
+        const createdCount = num(result.created)
         push({
           id: nextId(),
           role: 'assistant',
           kind: 'text',
-          text: t('assistant.executedCreated', { count: num(result.created) }),
+          text:
+            createdCount > 0
+              ? t('assistant.executedCreated', { count: createdCount })
+              : t('assistant.executedCreatedNone'),
         })
       } else if (msg.tool === 'batch_actions') {
         // الحزمة قد تلمس أي مجال — إبطال شامل لمجموعات الكاش الأربع
@@ -1264,9 +1312,16 @@ export function AssistantPage() {
               <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
                 <div className="min-w-0">
                   <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
-                    <ReadResult tool={m.tool} result={m.result} answerText={m.answerText} />
+                    <ReadResult
+                      tool={m.tool}
+                      result={m.result}
+                      answerText={m.answerText}
+                      fullAnswerText={m.fullAnswerText}
+                    />
                     <ResultBars tool={m.tool} result={m.result} />
-                    <ReadActions text={readShareText(m.result, m.answerText)} />
+                    <ReadActions
+                      text={readShareText(m.result, m.answerText, m.fullAnswerText)}
+                    />
                   </div>
                   {showOptions && m.options && (
                     <ReplyOptions
