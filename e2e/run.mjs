@@ -596,8 +596,9 @@ const tests = [
       await ensureSession(page);
       // طالب مخصّص للاختبار — مش من بركة الديمو (OS-9969)
       const s = await ensureTestStudent(page, PORTAL_TEST_NAME);
-      injectFailure('06-portals');
+      // التسجيل قبل الفشل المُحقَن: لو رمى هنا لازم finally يعرف ينضّف
       shared.portalTest = s;
+      injectFailure('06-portals');
       await page.goto(BASE + s.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
       await waitBodyText(page, 'رابط ولي الأمر');
       const res = await portalFlow(page, ctx, {
@@ -631,8 +632,8 @@ const tests = [
       // (OS-9969) طالب خاص بـ07 — مش أثر سايبه 06: 06 بينتهي بإبطال الرابط،
       // فلو 07 اشتغل على نفس الطالب بياخد حالة اتغيّرت مش حالة ابتدائية.
       const s = await ensureTestStudent(page, LOGIN_TEST_NAME);
-      injectFailure('07-portal-login');
       shared.loginTest = s;
+      injectFailure('07-portal-login');
       shared.studentHref = s.href;
       shared.studentName = s.name;
       assert(shared.studentHref, 'لا طالب معروف للاختبار');
@@ -1095,7 +1096,9 @@ async function main() {
     }
   } finally {
     // (OS-9969) تنضيف طالب الاختبار دايماً — حتى لو الاختبار سقط
-    if (browser && (shared.portalTest || shared.loginTest)) {
+    // التنضيف بيمشي دايماً — حتى لو السيناريو سقط قبل ما يسجّل طالبه
+    // (اسم التشغيل معروف مقدماً، فمش محتاجين shared.*)
+    if (browser) {
       const p = await browser.newPage().catch(() => null);
       if (p) {
         await p.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
