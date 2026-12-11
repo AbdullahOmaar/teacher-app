@@ -136,3 +136,60 @@ describe('PortalLinkSheet — قائمة الروابط مطوية عند 20 (D5
     expect(screen.queryByRole('button', { name: /عرض المزيد/ })).toBeNull()
   })
 })
+
+// ===========================================================================
+// OS-2015: الرابط الطازج يفضل على الجهاز (إعادة عرض/نسخ بلا توليد جديد)،
+// ومسار واضح لما الطالب مالوش رقم بدل طريق مسدود.
+// ===========================================================================
+describe('PortalLinkSheet — الرابط الطازج على الجهاز (OS-2015)', () => {
+  afterEach(() => {
+    cleanup()
+    window.sessionStorage.clear()
+  })
+
+  beforeEach(() => {
+    roleState.role = 'owner'
+    sheetState.tokens = []
+    sheetState.guardianId = null
+    sheetState.accounts = []
+    window.sessionStorage.clear()
+  })
+
+  it('رابط محفوظ من نفس التاب يظهر تاني بالنسخ والإرسال — بلا توليد جديد', () => {
+    window.sessionStorage.setItem(
+      'portal:freshLink:s-1',
+      JSON.stringify({ link: 'https://mister-demo.pages.dev/portal#t=abc', days: 30, at: Date.now() }),
+    )
+    render(<PortalLinkSheet teacherId="t-1" student={student} onClose={() => {}} />)
+    expect(screen.getByText('https://mister-demo.pages.dev/portal#t=abc')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /نسخ الرابط/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /نسخ الرسالة/ })).toBeTruthy()
+    // زر التوليد موجود لكن الشيت مش مضطر يعيد التوليد
+    expect(screen.getByRole('button', { name: /توليد رابط ولي الأمر/ })).toBeTruthy()
+  })
+
+  it('زر «امسح الرابط من الجهاز» يشيل الرابط من الشاشة ومن التخزين', () => {
+    window.sessionStorage.setItem(
+      'portal:freshLink:s-1',
+      JSON.stringify({ link: 'https://mister-demo.pages.dev/portal#t=abc', days: 30, at: Date.now() }),
+    )
+    render(<PortalLinkSheet teacherId="t-1" student={student} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /امسح الرابط من الجهاز/ }))
+    expect(screen.queryByText('https://mister-demo.pages.dev/portal#t=abc')).toBeNull()
+    expect(window.sessionStorage.getItem('portal:freshLink:s-1')).toBeNull()
+  })
+
+  it('مالوش رقم: تحذير + مسار لفتح ملف الطالب، وزر التوليد مقفول', () => {
+    const onOpenStudent = vi.fn()
+    const noPhone = { ...student, guardian_phone: null, phone: null } as unknown as StudentRow
+    render(
+      <PortalLinkSheet teacherId="t-1" student={noPhone} onClose={() => {}} onOpenStudent={onOpenStudent} />,
+    )
+    expect(screen.getByText(/الطالب مالوش رقم موبايل/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /افتح ملف الطالب وضيف رقم/ }))
+    expect(onOpenStudent.mock.calls[0][0]).toBe('s-1')
+    expect(
+      (screen.getByRole('button', { name: /توليد رابط ولي الأمر/ }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+  })
+})
