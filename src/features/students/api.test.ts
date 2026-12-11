@@ -188,7 +188,7 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
     resetMocks()
     h.singleResult = { data: null, error: { code: 'P0001', message: 'group_full:2' } }
     await expect(
-      upsertEnrollment('t1', { student_id: 's1', group_id: 'g1' }),
+      upsertEnrollment('t1', { student_id: 's1', group_id: 'g1', price_override: null, prepaid_sessions: null }),
     ).rejects.toThrow(t('students.enrollGroupFull', { capacity: 2 }))
   })
 
@@ -196,7 +196,7 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
     resetMocks()
     h.singleResult = { data: null, error: { code: 'P0001', message: 'group_archived:مجموعة السبت' } }
     await expect(
-      upsertEnrollment('t1', { student_id: 's1', group_id: 'g1' }),
+      upsertEnrollment('t1', { student_id: 's1', group_id: 'g1', price_override: null, prepaid_sessions: null }),
     ).rejects.toThrow(t('students.enrollGroupArchived', { name: 'مجموعة السبت' }))
   })
 
