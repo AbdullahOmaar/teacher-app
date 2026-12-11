@@ -84,6 +84,24 @@ export type InvoiceStatusFilter = 'all' | 'due' | 'partial' | 'paid' | 'voided'
  * طولها هو شرط ظهور زر تصفية الشهر: أكثر من شهر = الزر يظهر، شهر واحد
  * أو أقل = لا زر (الصفحة كما هي).
  */
+/**
+ * شهر من رابط الصفحة (OS-2017): تنبيه الحضور بيفتح «فواتير الشهر» على شهر
+ * الحصة. الفلتر بيقارن بـperiod_month اللي هو أول يوم في الشهر 'YYYY-MM-DD'،
+ * فالرابط ممكن يجي 'YYYY-MM' أو 'YYYY-MM-DD' — والاتنين بيتطبّعوا لأول يوم.
+ * أي قيمة تانية (أو تاريخ مش أول الشهر) بترجع null والصفحة تتصرف كأن
+ * مفيش اختيار (الافتراضي: الشهر الحالي لو موجود في البيانات).
+ */
+export function resolveMonthParam(value: string | null): string | null {
+  if (!value) return null
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(value.trim())
+  if (!m) return null
+  const [, year, month, day] = m
+  const mm = Number(month)
+  if (mm < 1 || mm > 12) return null
+  if (day != null && Number(day) !== 1) return null
+  return `${year}-${month}-01`
+}
+
 export function invoiceMonthOptions(invoices: InvoiceListItem[]): string[] {
   return [...new Set(invoices.map((i) => i.period_month))].sort((a, b) =>
     a < b ? 1 : a > b ? -1 : 0,
