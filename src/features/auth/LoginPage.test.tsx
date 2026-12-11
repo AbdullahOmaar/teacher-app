@@ -116,6 +116,13 @@ function resubmit(busyButton: HTMLElement) {
   if (form) fireEvent.submit(form)
 }
 
+// شاشة الدخول بعد قرار المالك ١١ ديسمبر: شريط واحد فوق الفورم (طريقة
+// الدخول: إيميل/تليفون)، والانتقال للتسجيل بقى لينك صغير تحت زر الدخول —
+// مفيش تاب «حساب جديد» تاني. الاختبارات بتفتح التسجيل من اللينك ده.
+function openSignup(): void {
+  fireEvent.click(screen.getByRole('button', { name: 'اعمل حساب جديد' }))
+}
+
 describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)', () => {
   afterEach(() => {
     cleanup()
@@ -183,7 +190,7 @@ describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)',
     const d = deferred<{ hasSession: boolean; userId: string | null }>()
     api.signUpWithEmail.mockReturnValue(d.promise)
     renderLogin()
-    fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
+    openSignup()
     fireEvent.change(screen.getByLabelText('اسم المدرس'), {
       target: { value: 'مستر أحمد' },
     })
@@ -216,7 +223,7 @@ describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)',
     const d = deferred<{ userId: string | null }>()
     api.confirmSignUpWithCode.mockReturnValue(d.promise)
     renderLogin()
-    fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
+    openSignup()
     fireEvent.change(screen.getByLabelText('اسم المدرس'), {
       target: { value: 'مستر أحمد' },
     })
@@ -348,7 +355,7 @@ describe('LoginPage — الدخول بجوجل (3A-931)', () => {
 
   it('الزر ظاهر في وضع التسجيل أيضاً — نفس الزر للوضعين', async () => {
     renderLogin()
-    fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
+    openSignup()
     await flush()
     fireEvent.click(screen.getByRole('button', { name: /الدخول بجوجل/ }))
     await flush()
@@ -432,8 +439,30 @@ describe('LoginPage — مفيش خانة اسم مستخدم في التسجي�
 
   it('التسجيل: خانة اسم المستخدم وسطر «بيتولّد تلقائياً» مش ظاهرين', () => {
     renderLogin()
-    fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
+    openSignup()
     expect(screen.queryByLabelText('اسم المستخدم (بالإنجليزية)')).toBeNull()
     expect(screen.queryByText(/بيتولّد تلقائياً بعد تفعيل حسابك/)).toBeNull()
+  })
+})
+
+// قرار المالك ١١ ديسمبر: شريط واحد فوق الفورم بدل شريطين مكررين. الاختبار
+// ده بيقفل السلوك الجديد نفسه — لو حد رجّع التاب التاني، يقع فورًا.
+describe('LoginPage — شريط واحد فوق الفورم (قرار ١١ ديسمبر)', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('مفيش تاب «حساب جديد»، وشريط واحد بس على الشاشة', () => {
+    renderLogin()
+    expect(screen.queryByRole('tab', { name: 'حساب جديد' })).toBeNull()
+    expect(screen.getAllByRole('tablist')).toHaveLength(1)
+  })
+
+  it('لينك «اعمل حساب جديد» بيفتح التسجيل وبيظهر خانة اسم المدرس', () => {
+    renderLogin()
+    expect(screen.queryByLabelText('اسم المدرس')).toBeNull()
+    openSignup()
+    expect(screen.getByLabelText('اسم المدرس')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'إنشاء الحساب' })).toBeTruthy()
   })
 })
