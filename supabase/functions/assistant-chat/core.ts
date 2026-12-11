@@ -5356,8 +5356,13 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       )
     }
     const rest = answerRestLine(detail.length)
+    // علم التقريبي (إصلاح ١١ ديسمبر): لو مفيش مطابقة بالحرف، العنوان بيقول
+    // «نتائج قريبة» صراحةً — ممنوع تقديم اسم مش مطابق كأنه هو.
+    const nearOnly = answerStr(d.match_quality) === 'near'
     return [
-      `نتائج البحث عن «${answerStr(d.query)}»`,
+      nearOnly
+        ? `نتائج قريبة لـ«${answerStr(d.query)}» — مفيش اسم مطابق بالحرف`
+        : `نتائج البحث عن «${answerStr(d.query)}»`,
       ...detail.slice(0, READ_ANSWER_MAX_LINES),
       ...(rest ? [rest] : []),
     ].join('\n')

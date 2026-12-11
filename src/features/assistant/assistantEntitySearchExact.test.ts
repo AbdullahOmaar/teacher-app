@@ -50,3 +50,22 @@ describe('entityNameMatchTier — دقيق أولاً', () => {
     expect(entityNameMatchTier('محمد ريم', 'محمد ريم حسن')).toBe('exact')
   })
 })
+
+describe('عنوان الإجابة — «نتائج قريبة»', () => {
+  it('near لازم يظهر في العنوان صراحةً', async () => {
+    const { buildReadAnswerText } = await import(
+      '../../../supabase/functions/assistant-chat/core'
+    )
+    const data = {
+      query: 'محمدد',
+      students: [{ id: 's1', name: 'يوسف أحمد عزيز' }],
+      groups: [],
+      sessions: [],
+      match_quality: 'near',
+      note: 'نتائج قريبة',
+    }
+    const out = buildReadAnswerText('entity_search', data) ?? ''
+    expect(out).toContain('نتائج قريبة')
+    expect(out).toContain('مفيش اسم مطابق بالحرف')
+  })
+})
