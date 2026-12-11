@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
-import { t } from '../../i18n'
+import { legal as arLegal } from '../../i18n/ar/legal'
+import { legal as enLegal } from '../../i18n/en/legal'
 import { getLocale } from '../../i18n/locale'
 
 /**
@@ -43,93 +44,96 @@ function Bullets({ items }: { items: React.ReactNode[] }) {
 
 function PrivacyBody() {
   const ar = getLocale() !== 'en'
+  const S = ar ? arLegal.privacy : enLegal.privacy
   return (
     <div dir={ar ? undefined : 'ltr'} className={ar ? undefined : 'text-left'}>
-      <Section title={t('legal.privacy.s1t')}>
-        <p className="m-0">{t('legal.privacy.s1p')}</p>
+      <Section title={S.s1t}>
+        <p className="m-0">{S.s1p}</p>
         <Bullets
           items={[
-            t('legal.privacy.s1b1'),
-            t('legal.privacy.s1b2'),
-            t('legal.privacy.s1b3'),
-            t('legal.privacy.s1b4'),
+            S.s1b1,
+            S.s1b2,
+            S.s1b3,
+            S.s1b4,
           ]}
         />
-        <p className="m-0">{t('legal.privacy.s1p2')}</p>
+        <p className="m-0">{S.s1p2}</p>
       </Section>
-      <Section title={t('legal.privacy.s2t')}>
+      <Section title={S.s2t}>
         <Bullets
           items={[
-            t('legal.privacy.s2b1'),
-            t('legal.privacy.s2b2'),
-            t('legal.privacy.s2b3'),
-            t('legal.privacy.s2b4'),
-            t('legal.privacy.s2b5'),
+            S.s2b1,
+            S.s2b2,
+            S.s2b3,
+            S.s2b4,
+            S.s2b5,
           ]}
         />
-        <p className="m-0">{t('legal.privacy.s2p')}</p>
+        <p className="m-0">{S.s2p}</p>
       </Section>
-      <Section title={t('legal.privacy.s3t')}>
+      <Section title={S.s3t}>
         <Bullets
           items={[
-            t('legal.privacy.s3b1'),
-            t('legal.privacy.s3b2'),
-            t('legal.privacy.s3b3'),
-            t('legal.privacy.s3b4'),
+            S.s3b1,
+            S.s3b2,
+            S.s3b3,
+            S.s3b4,
           ]}
         />
-        <p className="m-0">{t('legal.privacy.s3p')}</p>
+        <p className="m-0">{S.s3p}</p>
       </Section>
-      <Section title={t('legal.privacy.s4t')}>
+      <Section title={S.s4t}>
         <Bullets
           items={[
-            t('legal.privacy.s4b1'),
-            t('legal.privacy.s4b2'),
-            t('legal.privacy.s4b3'),
+            S.s4b1,
+            S.s4b2,
+            S.s4b3,
           ]}
         />
       </Section>
-      <Section title={t('legal.privacy.s5t')}>
+      <Section title={S.s5t}>
         <Bullets
           items={[
-            t('legal.privacy.s5b1'),
-            t('legal.privacy.s5b2'),
-            t('legal.privacy.s5b3'),
+            S.s5b1,
+            S.s5b2,
+            S.s5b3,
             <>
-              {t('legal.privacy.s5b4')} <span dir="ltr">{CONTACT}</span>.
+              {S.s5b4} <span dir="ltr">{CONTACT}</span>.
             </>,
           ]}
         />
       </Section>
-      <Section title={t('legal.privacy.s6t')}>
-        <p className="m-0">{t('legal.privacy.s6p')}</p>
+      <Section title={S.s6t}>
+        <p className="m-0">{S.s6p}</p>
       </Section>
-      <Section title={t('legal.privacy.s7t')}>
-        <p className="m-0">{t('legal.privacy.s7p')}</p>
+      <Section title={S.s7t}>
+        <p className="m-0">{S.s7p}</p>
       </Section>
-      <Section title={t('legal.privacy.s8t')}>
-        <p className="m-0">{t('legal.privacy.s8p')}</p>
+      <Section title={S.s8t}>
+        <p className="m-0">{S.s8p}</p>
       </Section>
       <p className="text-muted text-[13px] m-0">
-        {t('legal.privacy.contactLabel')} <span dir="ltr">{CONTACT}</span>{' '}
-        {t('legal.privacy.updated')}
+        {S.contactLabel} <span dir="ltr">{CONTACT}</span>{' '}
+        {S.updated}
       </p>
     </div>
   )
 }
 
 export function PrivacyPage() {
+  const ar = getLocale() !== 'en'
+  const S = ar ? arLegal.privacy : enLegal.privacy
   return (
     <div className="min-h-screen bg-bg text-text">
       <div className="mx-auto w-full max-w-[760px] px-4 py-10">
-        <h1 className="type-screen m-0 mb-1">{t('legal.privacy.title')}</h1>
-        <p className="text-muted text-[13.5px] mt-1 mb-5">{t('legal.privacy.subtitle')}</p>
+        <h1 className="type-screen m-0 mb-1">{S.title}</h1>
+        <p className="text-muted text-[13.5px] mt-1 mb-5">{S.subtitle}</p>
         <Card>
           <PrivacyBody />
         </Card>
         <p className="text-center mt-5 mb-0">
           <Link to="/login" className="text-primary font-bold text-[14px]">
-            {t('legal.privacy.back')}
+            {S.back}
           </Link>
         </p>
       </div>
