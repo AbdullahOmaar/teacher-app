@@ -42,6 +42,7 @@ export function StudentRow({
   clearLeftPending,
   onChangeValue,
   onToggleLeft,
+  onRetryFailed,
 }: {
   student: RosterStudent
   first: boolean
@@ -56,6 +57,8 @@ export function StudentRow({
   clearLeftPending: boolean
   onChangeValue: (studentId: string, patch: Partial<AttendanceValue>) => void
   onToggleLeft: (studentId: string) => void
+  /** إعادة محاولة حفظ الصف الفاشل (OS-2016) — يظهر الزر مع «فشل الحفظ» */
+  onRetryFailed?: () => void
 }) {
   // تأكيد بخطوتين قبل مسح الانصراف (3A-911): المسح يمحو سجلاً
   // محفوظاً بضغطة واحدة على زر أيقونة 36px ملاصق للنجمة (خطر لمس
@@ -116,6 +119,16 @@ export function StudentRow({
                 <span className="inline-flex items-center gap-1 text-bad-text font-semibold">
                   <TriangleAlert size={14} />
                   {t('attendance.rowFailed')}
+                  {onRetryFailed && (
+                    <button
+                      type="button"
+                      onClick={onRetryFailed}
+                      className="ms-1 bg-transparent border-0 cursor-pointer text-primary font-bold text-[12.5px] p-0 underline whitespace-nowrap"
+                      aria-label={t('attendance.rowRetryAria', { name: st.name })}
+                    >
+                      {t('attendance.rowRetry')}
+                    </button>
+                  )}
                 </span>
               )}
             </div>
