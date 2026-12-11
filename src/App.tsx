@@ -18,7 +18,6 @@ import { LoadingState } from './components/ui/states'
 import { HomePage } from './features/home/HomePage'
 import { LoginPage } from './features/auth/LoginPage'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
-import { PrivacyPage } from './features/legal/PrivacyPage'
 import { RequireAuth } from './features/auth/RequireAuth'
 import { RequirePlatformAdmin } from './features/platform-admin/RequirePlatformAdmin'
 import { NotFoundGate } from './features/notfound/NotFoundGate'
@@ -51,6 +50,11 @@ const FeedbackPage = lazy(() =>
 )
 const SupportPage = lazy(() =>
   import('./features/support/SupportPage').then((m) => ({ default: m.SupportPage })),
+)
+const PrivacyPage = lazy(() =>
+  import('./features/legal/PrivacyPage').then((m) => ({
+    default: m.PrivacyPage,
+  })),
 )
 const AnnouncementsPage = lazy(() =>
   import('./features/support/AnnouncementsPage').then((m) => ({
@@ -382,7 +386,14 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route
+              path="/privacy"
+              element={
+                <LazyRoute>
+                  <PrivacyPage />
+                </LazyRoute>
+              }
+            />
             {/* بوابة ولي الأمر: صفحة عامة بلا جلسة مدرس — الاعتماد هو
                 الرابط الموقّع في الاستعلام (?student=&t=) عبر RPC فقط */}
             <Route
