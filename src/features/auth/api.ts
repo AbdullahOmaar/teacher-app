@@ -3,7 +3,12 @@ import { markStaleClient } from '../../lib/staleClient'
 import { handleCandidates, isAvailableReason, normalizeHandleInput } from '../../lib/handle'
 import { isSafeImageUrl } from '../../lib/imageUrl'
 import type { HandleAvailabilityReason } from '../../lib/handle'
-import { toLatinDigits, validateEgyptianMobile } from '../../lib/phone'
+import {
+  derivePhoneEmail,
+  stripDerivedPhoneEmail,
+  toLatinDigits,
+  validateEgyptianMobile,
+} from '../../lib/phone'
 import { t } from '../../i18n'
 import type { Tables, TeacherMemberRow, TeacherRow, TeacherSettingsRow } from '../../types/database'
 import { logActivity } from '../activity/api'
@@ -1855,3 +1860,49 @@ export async function reactivateTeamMember(teacherId: string, memberId: string):
     },
   })
 }
+
+// ---------------------------------------------------------------------------
+// الدخول والتسجيل برقم الهاتف + كلمة مرور (قرار المالك 2026-12-11)
+// ---------------------------------------------------------------------------
+// الرقم يُطبَّع إلى E.164 في الواجهة، ويُشتق منه هنا بريد داخلي
+// (lib/phone.derivePhoneEmail) يُستعمل مع مسارات Supabase العادية —
+// فلا مزوّد SMS ولا تكلفة. البريد المشتق لا يغادر هذه الطبقة: أي
+// رسالة خطأ تُنقّى منه قبل أن تصل للمستخدم (stripDerivedPhoneEmail).
+export async function signInWithPhonePassword(
+  phoneE164: string,
+  password: string,
+): Promise<void> {
+  const email = derivePhoneEmail(phoneE164)
+  if (!email) throw new Error(t('auth.errInvalidPhone'))
+  const { error } = await db().auth.signInWithPassword({ email, password })
+  if (error) throw new Error(stripDerivedPhoneEmail(translateAuthError(error.message)))
+}
+
+export interface PhoneSignUpResult {
+  hasSession: boolean
+  userId: string | null
+}
+
+export async function signUpWithPhonePassword(
+  phoneE164: string,
+  password: string,
+  displayName: string,
+): Promise<PhoneSignUpResult> {
+  const email = derivePhoneEmail(phoneE164)
+  if (!email) throw new Error(t('auth.errInvalidPhone'))
+  const { data, error } = await db().auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        display_name: displayName.trim(),
+        phone: phoneE164,
+      },
+    },
+  })
+  if (error) throw new Error(stripDerivedPhoneEmail(translateAuthError(error.message)))
+  if (data.user && (data.user.identities?.length ?? 0) === 0) {
+    throw new Error(t('auth.errPhoneAlreadyRegistered'))
+  }
+  return { hasSession: Boolean(data.session), userId: data.user?.id ?? null }
+        }
