@@ -18,6 +18,7 @@ import { LoadingState } from './components/ui/states'
 import { HomePage } from './features/home/HomePage'
 import { LoginPage } from './features/auth/LoginPage'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
+import { PrivacyPage } from './features/legal/PrivacyPage'
 import { RequireAuth } from './features/auth/RequireAuth'
 import { RequirePlatformAdmin } from './features/platform-admin/RequirePlatformAdmin'
 import { NotFoundGate } from './features/notfound/NotFoundGate'
@@ -381,6 +382,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             {/* بوابة ولي الأمر: صفحة عامة بلا جلسة مدرس — الاعتماد هو
                 الرابط الموقّع في الاستعلام (?student=&t=) عبر RPC فقط */}
             <Route
