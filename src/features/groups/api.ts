@@ -132,18 +132,25 @@ async function assertGroupNameAvailable(
 ): Promise<void> {
   const target = cleanText(name).replace(/\s+/g, ' ').trim()
   if (!target) return
-  let query = db()
-    .from('groups')
-    .select('id, name')
-    .eq('teacher_id', teacherId)
-    .is('archived_at', null)
-  if (excludeGroupId) query = query.neq('id', excludeGroupId)
-  const { data, error } = await query
-  if (error) return
-  const clash = (data ?? []).find(
-    (row) => cleanText(String(row.name)).replace(/\s+/g, ' ').trim() === target,
-  )
-  if (clash) throw new Error(t('groups.duplicateNameError', { name: target }))
+  // الاستعلام دفاعي: لو القراءة فشلت لأي سبب (صلاحية/شكل استجابة) نكمل
+  // بالحفظ — الحارس هنا إرشاد للمستخدم، وقاعدة البيانات تبقى المرجع.
+  try {
+    const { data, error } = await db()
+      .from('groups')
+      .select('id, name, archived_at')
+      .eq('teacher_id', teacherId)
+    if (error) return
+    const clash = (data ?? []).find(
+      (row) =>
+        row.id !== excludeGroupId &&
+        !row.archived_at &&
+        cleanText(String(row.name)).replace(/\s+/g, ' ').trim() === target,
+    )
+    if (clash) throw new Error(t('groups.duplicateNameError', { name: target }))
+  } catch (err) {
+    if (err instanceof Error && err.message === t('groups.duplicateNameError', { name: target })) throw err
+    return
+  }
 }
 
 export async function createGroup(teacherId: string, input: GroupInput): Promise<GroupRow> {

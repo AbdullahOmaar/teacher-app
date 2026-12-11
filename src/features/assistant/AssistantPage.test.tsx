@@ -269,12 +269,12 @@ describe('AssistantPage — chat UX (3A-949)', () => {
     fireEvent.click(screen.getByRole('button', { name: /المتأخرات/ }))
 
     // أثناء الانتظار: لودنج دُفّي نفسه (MascotLoader — عنصر img باسم
-    // الماسكوت) + نص «جارٍ الشغل…» في فقاعة الحالة — لا مؤشر عام
+    // الماسكوت) + نص «بجمع البيانات…» في فقاعة الحالة — لا مؤشر عام
     expect(
       await screen.findByRole('img', { name: 'دُفّي — ماسكوت تطبيق المدرس' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'جارٍ الشغل…' })).toBeInTheDocument()
-    expect(screen.getByText('جارٍ الشغل…')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'بجمع البيانات…' })).toBeInTheDocument()
+    expect(screen.getByText('بجمع البيانات…')).toBeInTheDocument()
 
     resolveSend({
       kind: 'answered',
