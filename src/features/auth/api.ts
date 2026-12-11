@@ -148,9 +148,9 @@ export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult>
     email: input.email.trim(),
     password: input.password,
     options: {
-      // رابط التأكيد يرجع لصفحة الدخول في نفس الأصل (ضمن uri_allow_list) —
-      // منذ 3A-904 قالب التأكيد كود فقط فلا رابط يُرسل أصلاً، ويبقى
-      // المعامل لهبوط أي إيميلات أقدم من قلب القوالب
+      // رابط التأكيد يرجع لصفحة الدخول في نفس الأصل (ضمن uri_allow_list).
+      // القالب الحي اليوم رابط فقط، فالمعامل ده هو المسار الفعلي؛ ولو
+      // القالب بقى فيه كود ({{ .Token }}) يفضل شغّال زي ما هو
       emailRedirectTo: `${window.location.origin}/login`,
       data: {
         display_name: input.displayName.trim(),
@@ -194,10 +194,12 @@ export async function resendConfirmation(email: string): Promise<void> {
 
 /**
  * طلب استعادة كلمة المرور (SEC-5 جزئي — لم يكن موجوداً أصلاً):
- * يرسل كود استعادة بالبريد (قالب كود فقط منذ 3A-904) يُدخَل في
- * صفحة /reset-password فتنشئ جلسة الاستعادة بالتحقق منه؛ معامل
- * redirectTo يبقى لهبوط روابط الإيميلات الأقدم من قلب القوالب.
- * الرد محايد دائماً من الخادم (لا يكشف تسجيل البريد).
+ * يرسل إيميل استعادة. القالب الحي على المشروع رابط فقط (إنجليزي،
+ * بلا كود) لأن تعديل القوالب مقفول لحد تركيب SMTP خارجي؛ فالمستخدم
+ * يفتح الرابط أو يلصقه في /reset-password فتنشئ جلسة الاستعادة.
+ * ولو القالب بقى فيه {{ .Token }}، نفس النداء يوصّل كوداً يُتحقق منه
+ * بـ verifyOtp (confirmRecoveryWithCode). redirectTo يوجه الرابط
+ * للصفحة نفسها. الرد محايد دائماً من الخادم (لا يكشف تسجيل البريد).
  */
 export async function requestPasswordReset(email: string): Promise<void> {
   const { error } = await db().auth.resetPasswordForEmail(email.trim(), {
@@ -207,11 +209,12 @@ export async function requestPasswordReset(email: string): Promise<void> {
 }
 
 /**
- * تأكيد بريد التسجيل بكود OTP (3A-904 — قالب التأكيد صار كوداً فقط
- * بلا أي رابط): verifyOtp بنوع signup يفعّل الحساب ويصدر الجلسة
- * فوراً، فيكمل المتصل عقد ما بعد التسجيل (ادعاء دعوات/إنشاء ملف)
- * كما في مسار الجلسة الفورية تماماً. هبوط روابط إيميلات سابقة للقلب
- * يبقى شغالاً بالتوازي (جلسة من مقطع الرابط) حتى تنتهي طبيعياً.
+ * تأكيد بريد التسجيل بكود OTP (3A-904): verifyOtp بنوع signup يفعّل
+ * الحساب ويصدر الجلسة فوراً، فيكمل المتصل عقد ما بعد التسجيل (ادعاء
+ * دعوات/إنشاء ملف) كما في مسار الجلسة الفورية تماماً. الكود ده مسار
+ * تاني جانب الرابط: القالب الحي اليوم رابط بس، فالمستخدم بيدخل من
+ * الرابط (هبوط /login بجلسة)، والكود يشتغل أول ما القالب يبقى فيه
+ * {{ .Token }}.
  */
 export async function confirmSignUpWithCode(
   email: string,
@@ -1912,4 +1915,4 @@ export async function signUpWithPhonePassword(
     throw new Error(t('auth.errPhoneAlreadyRegistered'))
   }
   return { hasSession: Boolean(data.session), userId: data.user?.id ?? null }
-        }
+    }
