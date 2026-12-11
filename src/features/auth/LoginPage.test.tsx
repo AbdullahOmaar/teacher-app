@@ -437,3 +437,40 @@ describe('LoginPage — مفيش خانة اسم مستخدم في التسجي�
     expect(screen.queryByText(/بيتولّد تلقائياً بعد تفعيل حسابك/)).toBeNull()
   })
 })
+
+describe('LoginPage — CAPTCHA على الدخول والاستعادة (F5)', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllEnvs()
+  })
+  beforeEach(() => {
+    api.signInWithEmail.mockReset()
+    api.requestPasswordReset.mockReset()
+    api.googleProviderEnabled.mockResolvedValue(true)
+  })
+
+  it('بمفتاح موقع وبلا توكن: الدخول مرفوض محلياً ولا نداء شبكة', async () => {
+    vi.stubEnv('VITE_CAPTCHA_SITE_KEY', 'site-key-test')
+    const { container } = renderLogin()
+    fillEmailPassword()
+    const form = container.querySelector('form')
+    expect(form).toBeTruthy()
+    if (form) fireEvent.submit(form)
+    expect(await screen.findByText('كمّل تحدي «أنا لست روبوت» الأول وبعدين جرّب تاني.'))
+    expect(api.signInWithEmail).not.toHaveBeenCalled()
+  })
+
+  it('بمفتاح موقع وبلا توكن: استعادة كلمة المرور مرفوضة محلياً ولا نداء شبكة', async () => {
+    vi.stubEnv('VITE_CAPTCHA_SITE_KEY', 'site-key-test')
+    const { container } = renderLogin()
+    fireEvent.click(screen.getByRole('button', { name: /نسيت كلمة المرور/ }))
+    fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
+      target: { value: 'teacher@example.com' },
+    })
+    const form = container.querySelector('form')
+    expect(form).toBeTruthy()
+    if (form) fireEvent.submit(form)
+    expect(await screen.findByText('كمّل تحدي «أنا لست روبوت» الأول وبعدين جرّب تاني.'))
+    expect(api.requestPasswordReset).not.toHaveBeenCalled()
+  })
+})
