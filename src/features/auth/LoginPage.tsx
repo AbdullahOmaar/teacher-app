@@ -222,6 +222,15 @@ export function LoginPage() {
     setPendingConfirmEmail(null)
   }
 
+  // شريط واحد بس فوق الفورم: طريقة الدخول (إيميل/تليفون). لو طريقة
+  // التليفون مقفولة مفيش شريط طريقة أصلاً، والشريط الوحيد يبقى
+  // تسجيل الدخول/حساب جديد زي ما هو. وجود شريط الطريقة معناه إن
+  // «تسجيل الدخول/حساب جديد» يتحول للينك صغير تحت زر الدخول، مش
+  // شريط تاني بنفس الوزن فوق شريط.
+  const showMethodBar =
+    (WHATSAPP_OTP_ENABLED || PHONE_SIGNIN_ENABLED || PHONE_PASSWORD_ENABLED) &&
+    !pendingConfirmEmail
+
   /**
    * عقد ما بعد قيام الجلسة من تسجيل جديد (جلسة فورية أو تأكيد بالكود
    * 3A-904 — المساران متطابقان هنا): دعوة بريد معلّقة؟ (migration
@@ -504,7 +513,7 @@ export function LoginPage() {
           </p>
         </div>
 
-        {(WHATSAPP_OTP_ENABLED || PHONE_SIGNIN_ENABLED || PHONE_PASSWORD_ENABLED) && !pendingConfirmEmail && (
+        {showMethodBar && (
           <div className="flex bg-soft rounded-xl p-1 mb-4 rise-in" style={{ animationDelay: '50ms' }} role="tablist" aria-label={t('auth.methodLabel')}>
             <button
               type="button"
@@ -531,7 +540,7 @@ export function LoginPage() {
           </div>
         )}
 
-        {method === 'email' && !pendingConfirmEmail && (
+        {!showMethodBar && !pendingConfirmEmail && (
         <div className="flex bg-soft rounded-xl p-1 mb-4 rise-in" style={{ animationDelay: '50ms' }} role="tablist" aria-label={t('auth.authTabsLabel')}>
           <button
             type="button"
@@ -622,6 +631,18 @@ export function LoginPage() {
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
                 {busy ? t('auth.signingIn') : t('auth.signInSubmit')}
               </Button>
+              {showMethodBar && (
+                <p className="text-muted text-[13px] mt-3 mb-0 text-center">
+                  {t('auth.noAccountPrompt')}{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className="bg-transparent border-0 p-0 cursor-pointer text-primary font-bold text-[13px]"
+                  >
+                    {t('auth.createAccountLink')}
+                  </button>
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}
@@ -731,6 +752,18 @@ export function LoginPage() {
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <UserPlus size={18} />}
                 {busy ? t('auth.creatingAccount') : t('auth.createAccount')}
               </Button>
+              {showMethodBar && (
+                <p className="text-muted text-[13px] mt-3 mb-0 text-center">
+                  {t('auth.haveAccountPrompt')}{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signin')}
+                    className="bg-transparent border-0 p-0 cursor-pointer text-primary font-bold text-[13px]"
+                  >
+                    {t('auth.signInLink')}
+                  </button>
+                </p>
+              )}
               <p className="text-muted text-[12px] mt-3 mb-0 text-center">
                 {t('auth.signUpNote')}
               </p>
