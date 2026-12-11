@@ -23,6 +23,7 @@ export function RosterCard({
   clearLeftPending,
   onChangeValue,
   onToggleLeft,
+  onRetryFailed,
 }: {
   students: RosterStudent[]
   valueOf: (studentId: string) => AttendanceValue
@@ -37,6 +38,8 @@ export function RosterCard({
   clearLeftPending: boolean
   onChangeValue: (studentId: string, patch: Partial<AttendanceValue>) => void
   onToggleLeft: (studentId: string) => void
+  /** إعادة محاولة حفظ صف فاشل (OS-2016) — يُمرَّر لمفتاح عنصر الطالب */
+  onRetryFailed?: (queueKey: string) => void
 }) {
   return (
     <Card className="rise-in p-0 overflow-hidden" style={{ animationDelay: '90ms' }}>
@@ -61,6 +64,11 @@ export function RosterCard({
             clearLeftPending={clearLeftPending}
             onChangeValue={onChangeValue}
             onToggleLeft={onToggleLeft}
+            onRetryFailed={
+              onRetryFailed && queueMap.get(st.id)
+                ? () => onRetryFailed(queueMap.get(st.id)!.key)
+                : undefined
+            }
           />
         )
       })}
