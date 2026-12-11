@@ -154,6 +154,18 @@ export function LessonsManager({
       .filter(Boolean).length
     return words ? Math.max(1, Math.round(words / 200)) : 0
   })()
+  // (طلب المالك 2026-12-11) «التالي»: لما الفيديو يخلص بننقل للدرس اللي
+  // بعده في نفس الصفحة، والمشغّل بيبدأ لوحده. الدرس اللي اتخطّى له
+  // بنحفظ معرّفه عشان المشغّل الجديد يعرف يبدأ تلقائيًا.
+  const [autoNextId, setAutoNextId] = useState<string | null>(null)
+  const goToNextLesson = () => {
+    if (!playerLesson) return
+    const i = lessons.findIndex((l) => l.id === playerLesson.id)
+    const next = i >= 0 ? lessons[i + 1] : undefined
+    if (!next) return
+    setAutoNextId(next.id)
+    setPreview(next)
+  }
   const menuIndex = menuLesson
     ? lessons.findIndex((l) => l.id === menuLesson.id)
     : -1
@@ -309,6 +321,8 @@ export function LessonsManager({
               url={playerLesson.external_url}
               title={playerLesson.title}
               flush
+              autoStart={autoNextId === playerLesson.id}
+              onEnded={goToNextLesson}
             />
           </div>
         ) : playerLesson.lesson_kind === 'article' ? (
