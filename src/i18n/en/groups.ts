@@ -26,6 +26,7 @@ export const groups = {
   wlAddError: "Something went wrong while adding",
   archivedInfo: "An archived group: it generates no new sessions, and its previously scheduled sessions do not appear in the schedule, attendance or home — and all its historical data is preserved and viewable.",
   detailDuration: "({minutes} minutes)",
+  activationBlockedCreate: "You can't create a group until the administration activates your account.",
   detailCapacity: "Capacity: {done}/{capacity} active students",
   viewInStudents: "Student list",
   addStudentBtn: "Add student",
