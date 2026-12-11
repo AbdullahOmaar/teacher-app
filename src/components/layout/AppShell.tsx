@@ -139,7 +139,14 @@ export function AppShell({ children }: { children?: ReactNode }) {
   // 1200px واحدة (كانت الطلاب/الفواتير فقط عند 1180px بنمط
   // List-Detail §5، فوُحّد الرقم حتى لا تقفز الحاوية بين الشاشات)،
   // وتحت نقطة الكسر يبقى سقف 640px كما هو حرفياً
-  const containerCls = 'max-w-[640px] lg:max-w-[1200px]'
+  //
+  // OS-2021: الاتساع بقى يبدأ من 768px بدل 1024. نافذة المتصفح نص
+  // الشاشة على لابتوب 1491 ≈ 740px كانت بتقف عند 640px وتسيب فراغ
+  // كبير على الجانبين. الشريط الجانبي بيفضل عند lg (1024) لأنه بياخد
+  // 264px، ولو ظهر عند 768 كان المحتوى هينزل لـ~476px — أضيق من
+  // 640 الحالية. فبين 768 و1023: نفس قشرة الموبايل (تبويبات تحت)
+  // بس بعرض المحتوى الكامل.
+  const containerCls = 'max-w-[640px] md:max-w-[1200px]'
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
   // حالات الفيتشرز المحسومة (0100): نفس استعلام الاستحقاقات القائم —
