@@ -146,3 +146,43 @@ describe('StudentRow — لا «قيد الانتظار» بعد التسجيل 
     expect(screen.queryByText('قيد الانتظار')).toBeNull()
   })
 })
+
+// ===========================================================================
+// OS-2016: صف فشل حفظه — زر إعادة محاولة من الصف نفسه بدل نص ساكت
+// ===========================================================================
+describe('StudentRow — إعادة محاولة الحفظ الفاشل (OS-2016)', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('الصف الفاشل يعرض زر «إعادة المحاولة» وينادي المعالج', () => {
+    const retry = vi.fn()
+    render(
+      <MemoryRouter>
+        <StudentRow
+          student={student}
+          first
+          value={presentValue}
+          queueItem={{ ...queuedItem, attempts: 3, lastError: 'boom', failed: true }}
+          leftAt={undefined}
+          flash={false}
+          cancelled={false}
+          online
+          absenceWa={null}
+          markLeftPending={false}
+          clearLeftPending={false}
+          onChangeValue={() => undefined}
+          onToggleLeft={() => undefined}
+          onRetryFailed={retry}
+        />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /إعادة محاولة حفظ حضور/ }))
+    expect(retry.mock.calls.length).toBe(1)
+  })
+
+  it('صف غير فاشل لا يعرض زر إعادة المحاولة', () => {
+    renderRowWithQueue({ ...queuedItem, failed: false })
+    expect(screen.queryByRole('button', { name: /إعادة محاولة حفظ حضور/ })).toBeNull()
+  })
+})
