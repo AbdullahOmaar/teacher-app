@@ -17,6 +17,7 @@ import type { PaymentRow } from '../../types/database'
 import { useGroup } from '../groups/hooks'
 import { SG } from '../students/hooks'
 import { PAYMENT_METHOD_LABELS, overpaidOf, payStateOf, periodLabel } from './api'
+import { dueDateLabel, invoiceDueDate } from './apiHelpers'
 import { INV, useInvoice, useInvoiceLines, useInvoicePayments, useVoidPayment } from './hooks'
 import { AdjustSheet, DiscountSheet, PaySheet, ReceiptSheet, VoidInvoiceSheet } from './sheets'
 import { t } from '../../i18n'
@@ -126,6 +127,10 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               <span>{invoice.group_name}</span>
               <span aria-hidden="true">·</span>
               <span className="whitespace-nowrap">{periodLabel(invoice.period_month)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="whitespace-nowrap">
+                {t('invoices.detailDue', { date: dueDateLabel(invoiceDueDate(invoice)) })}
+              </span>
               {invoice.student_code ? (
                 <>
                   <span aria-hidden="true">·</span>
