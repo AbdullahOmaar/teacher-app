@@ -138,22 +138,34 @@ export function effectiveGuardianFromStudent(student: Pick<StudentRow, 'name' | 
   }
 }
 
+/**
+ * نص رسالة إرسال رابط البوابة (OS-2015) — مفصول عن بناء لينك واتساب
+ * علشان يتنسخ ويتلصق في أي قناة لما الطالب/ولي الأمر مالهمش رقم مسجّل.
+ */
+export function portalLinkMessage(
+  student: Pick<StudentRow, 'name' | 'guardian_name' | 'guardian_phone' | 'phone'>,
+  link: string,
+  days: number,
+): string {
+  const { name: guardianName } = effectiveGuardianFromStudent(student)
+  return t('portal.apiPortalLinkWa', {
+    guardian: guardianName,
+    name: student.name,
+    link,
+    days,
+  })
+}
+
 /** رسالة واتساب إرسال رابط البوابة — بنفس أسلوب رسائل §5.6 (لا نص حرفي لها في المرجع) */
 export function portalLinkWaUrl(
   student: Pick<StudentRow, 'name' | 'guardian_name' | 'guardian_phone' | 'phone'>,
   link: string,
   days: number,
 ): string | null {
-  const { name: guardianName, phone } = effectiveGuardianFromStudent(student)
+  const { phone } = effectiveGuardianFromStudent(student)
   const base = waLink(phone)
   if (!base) return null
-  const msg = t('portal.apiPortalLinkWa', {
-    guardian: guardianName,
-    name: student.name,
-    link,
-    days,
-  })
-  return `${base}?text=${encodeURIComponent(msg)}`
+  return `${base}?text=${encodeURIComponent(portalLinkMessage(student, link, days))}`
 }
 
 // ---------------------------------------------------------------------------
