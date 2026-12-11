@@ -31,9 +31,10 @@ import { postLoginTarget } from './postLoginTarget'
 import type { HandleCheckState } from './HandleField'
 import { useGoogleProviderGate } from './hooks'
 import { t } from '../../i18n'
-import { PHONE_SIGNIN_ENABLED, WHATSAPP_OTP_ENABLED } from '../../lib/phone'
+import { PHONE_PASSWORD_ENABLED, PHONE_SIGNIN_ENABLED, WHATSAPP_OTP_ENABLED } from '../../lib/phone'
 import { PhoneAuth } from './PhoneAuth'
 import { PhoneSmsAuth } from './PhoneSmsAuth'
+import { PhonePasswordAuth } from './PhonePasswordAuth'
 import {
   captchaConfig,
   removeCaptcha,
@@ -492,7 +493,9 @@ export function LoginPage() {
             {method === 'phone'
               ? PHONE_SIGNIN_ENABLED
                 ? t('auth.phoneSmsSubtitle')
-                : t('auth.phoneSubtitle')
+                : PHONE_PASSWORD_ENABLED
+                  ? t('auth.phonePasswordSubtitle')
+                  : t('auth.phoneSubtitle')
               : mode === 'signin'
                 ? t('auth.signInSubtitle')
                 : mode === 'signup'
@@ -501,7 +504,7 @@ export function LoginPage() {
           </p>
         </div>
 
-        {(WHATSAPP_OTP_ENABLED || PHONE_SIGNIN_ENABLED) && !pendingConfirmEmail && (
+        {(WHATSAPP_OTP_ENABLED || PHONE_SIGNIN_ENABLED || PHONE_PASSWORD_ENABLED) && !pendingConfirmEmail && (
           <div className="flex bg-soft rounded-xl p-1 mb-4 rise-in" style={{ animationDelay: '50ms' }} role="tablist" aria-label={t('auth.methodLabel')}>
             <button
               type="button"
@@ -586,8 +589,10 @@ export function LoginPage() {
             // (مزوّد SMS × Send SMS Hook) فلا تعايش حيّاً بينهما.
             PHONE_SIGNIN_ENABLED ? (
               <PhoneSmsAuth />
-            ) : (
+            ) : WHATSAPP_OTP_ENABLED ? (
               <PhoneAuth />
+            ) : (
+              <PhonePasswordAuth />
             )
           ) : mode === 'signin' ? (
             <form noValidate onSubmit={handleSignIn}>
