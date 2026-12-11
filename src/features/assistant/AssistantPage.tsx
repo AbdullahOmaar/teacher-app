@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { chatStorageKey, clearAllChats, clearChat, loadChat, saveChat } from './chatPersistence'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -849,6 +850,31 @@ export function AssistantPage() {
   })
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  // استرجاع المحادثة بعد الـreload (عيب 2026-12-11) — مفتاح لكل مدرّس
+  const chatKey = teacherId ? chatStorageKey(teacherId) : null
+  const chatRestoredRef = useRef(false)
+  useEffect(() => {
+    if (!chatKey || chatRestoredRef.current) return
+    chatRestoredRef.current = true
+    const stored = loadChat<ChatMessage>(chatKey)
+    if (stored.length > 0) {
+      setMessages(stored)
+      idRef.current = stored[stored.length - 1].id
+      pinnedOnceRef.current = true
+    }
+  }, [chatKey])
+  useEffect(() => {
+    if (!chatKey || !chatRestoredRef.current) return
+    saveChat(chatKey, messages)
+  }, [chatKey, messages])
+  // الخروج من الحساب بيمسح محادثات المساعد من الجهاز (خصوصية)
+  useEffect(() => {
+    if (teacher.status === 'signed-out') clearAllChats()
+  }, [teacher.status])
+  const startNewChat = () => {
+    setMessages([])
+    if (chatKey) clearChat(chatKey)
+  }
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
@@ -1242,6 +1268,18 @@ export function AssistantPage() {
       <div className="flex flex-col gap-2 min-w-0">
         {/* حالة الفراغ (بيت المساعد): تحية قصيرة + الاقتراحات — وبتختفي
             نهائياً مع أول رسالة؛ المحادثة بعدها رسائل بس */}
+        {messages.length > 0 && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={startNewChat}
+              disabled={busy}
+              className="rounded-full border border-line bg-surface px-3 py-1 text-[12.5px] text-muted hover:text-ink disabled:opacity-50"
+            >
+              {t('assistant.newChat')}
+            </button>
+          </div>
+        )}
         {messages.length === 0 && chatReady && (
           <>
             <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.emptyState')}</p>

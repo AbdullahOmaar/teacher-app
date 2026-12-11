@@ -77,6 +77,8 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  // محادثة محفوظة من اختبار سابق ما تتسرّبش للاختبار اللي بعده
+  window.localStorage.clear()
   window.HTMLElement.prototype.scrollIntoView = () => undefined
   api.fetchAssistantStatus.mockReset()
   api.fetchAssistantPermissions.mockReset()

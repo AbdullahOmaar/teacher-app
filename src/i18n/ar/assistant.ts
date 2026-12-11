@@ -142,6 +142,7 @@ export const assistant = {
   copiedMsg: 'اتنسخت',
   copyFailed: 'المتصفح منع النسخ — اختار النص وانسخه بإيدك.',
   expandResult: 'اعرض الكل',
+  newChat: 'محادثة جديدة',
   collapseResult: 'اقفل العرض',
   barHomeworkRate: 'نسبة تسليم الواجب',
 

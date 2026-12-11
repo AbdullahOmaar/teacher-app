@@ -129,6 +129,7 @@ export const assistant = {
   copiedMsg: "Copied",
   copyFailed: "The browser blocked copying — select the text and copy it manually.",
   expandResult: "Show all",
+  newChat: "New chat",
   collapseResult: "Collapse",
   barHomeworkRate: "Homework submission rate",
   errSession: "Your session has ended — sign in again so the assistant can work.",
