@@ -1409,17 +1409,22 @@ export async function fetchTeacherSettings(teacherId: string): Promise<TeacherSe
 // وcan_view_money مقفلة (المالية محجوبة عن المساعد في RLS أصلاً).
 // ---------------------------------------------------------------------------
 
+// OS-18 (قرار المالك 2026-12-11): إدارة الطلاب والتسجيلات للمالك وحده.
+// المساعد لا يحصل على can_manage_students افتراضياً ولا يمكن منحه إياها
+// (مفتاحها مسحوب من PERMISSION_LABELS، والفرض الحقيقي في قاعدة البيانات
+// عبر member_has_permission + مهاجرة 0142).
 export const ASSISTANT_DEFAULT_PERMISSIONS: Record<string, boolean> = {
   can_take_attendance: true,
-  can_manage_students: true,
+  can_manage_students: false,
   can_manage_groups: true,
   can_manage_grades: true,
   can_view_money: false,
 }
 
+// OS-18: can_manage_students مسحوبة من هنا عن قصد — الواجهة تبني مفاتيح
+// الصلاحيات من هذا الكائن، فغياب المفتاح = لا زر يمنحها لأي مساعد.
 export const PERMISSION_LABELS: Record<string, string> = {
   can_take_attendance: t('auth.authPermAttendance'),
-  can_manage_students: t('auth.authPermStudents'),
   can_manage_groups: t('auth.authPermGroups'),
   can_manage_grades: t('auth.authPermGrades'),
   can_view_money: t('auth.authPermMoney'),
@@ -1471,7 +1476,9 @@ export function resolveActivePermissions(
   const p = member.permissions ?? {}
   return {
     can_take_attendance: p.can_take_attendance === true,
-    can_manage_students: p.can_manage_students === true,
+    // OS-18: مفروضة false للمساعد مهما كان المخزَّن في الصف — مرآة
+    // member_has_permission في قاعدة البيانات (مهاجرة 0142).
+    can_manage_students: false,
     can_manage_groups: p.can_manage_groups === true,
     can_manage_grades: p.can_manage_grades === true,
     can_view_money: p.can_view_money === true,
