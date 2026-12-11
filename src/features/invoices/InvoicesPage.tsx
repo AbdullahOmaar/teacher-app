@@ -39,6 +39,7 @@ import {
   payStateOf,
   periodLabel,
   resolveInvoiceMonthFilter,
+  resolveMonthParam,
   runBulkPayments,
   selectionTotals,
   type BulkPaySummary,
@@ -229,7 +230,11 @@ export function InvoicesPage() {
     filterChoice ?? (params.get('filter') === 'due' ? 'due' : 'all')
   // فلتر الشهر (ملاحظة المالك 2026-11-28): null = لم يختر المستخدم بعد،
   // فتُحسم القيمة الفعّالة من البيانات (الشهر الحالي إن وُجد، وإلا الكل)
-  const [monthChoice, setMonthChoice] = useState<string | null>(null)
+  // وصول من تنبيه الحضور (OS-2017): ?month=YYYY-MM يفتح الفواتير على شهر
+  // الحصة نفسه بدل الشهر الحالي — نفس فلتر الشهر، بس بالقيمة الجاية من الرابط
+  const [monthChoice, setMonthChoice] = useState<string | null>(() =>
+    resolveMonthParam(params.get('month')),
+  )
   // Sheet «تصفية حسب الشهر» — النمط الموحّد لشاشات القوائم (كفلتر مجموعات
   // الطلاب): زر تصفية الشريط يفتحها، والاختيار غير الافتراضي يُشار إليه
   // بشارة على الزر وبرقاقة إزالة في صف الرقائق
