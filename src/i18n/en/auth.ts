@@ -181,4 +181,16 @@ export const auth = {
   errWaRecoveryInvalid: "The code is incorrect or expired — check it or request a new code.",
   errWaRecoverySendFailed: "Could not send the recovery code now — try again in a bit, or recover by email.",
   errWaRecoveryFailed: "Could not complete the recovery now — try again in a bit.",
-}
+  // Phone number + password sign-in without SMS (owner decision 2026-12-11)
+  phonePasswordSubtitle: "Sign in or create an account with your mobile number and a password — no SMS needed.",
+  phonePasswordSignInCta: "Sign in",
+  phonePasswordSignUpCta: "Create account",
+  phonePasswordBusy: "One moment…",
+  phonePasswordSigningIn: "Signed in — setting up your account…",
+  phonePasswordCreated: "Your account is created — finish your details after signing in.",
+  phonePasswordRecoveryNote: "Forgot your password? Contact the admin — resetting a phone account is admin-only.",
+  errPhonePasswordShort: "Password must be at least 8 characters.",
+  errPhonePasswordFailed: "Could not complete the request — check the number and password and try again.",
+  errPhonePasswordWrong: "The number or password is incorrect.",
+  errPhoneAlreadyRegistered: "This number already has an account — sign in with your password instead.",
+} as const
