@@ -559,7 +559,19 @@ const tests = [
             (emptyText) => {
               const chips = document.querySelectorAll('.chip-row-fade button').length;
               const body = document.body ? document.body.innerText : '';
-              return chips > 0 || body.includes('لا توجد حصص في اليوم ده') || body.includes(emptyText);
+              // (OS-9969) يوم فيه **حصة واحدة** مش بيرسم رقاقات (الرقاقات
+              // بتظهر لما الحصص > ١) — فشرط «رقاقات أو نص فراغ» كان مستحيل
+              // يتحقق، والانتظار بيخلص ٩٠ ثانية على يوم سليم تمامًا. الحالة
+              // الثالثة: القائمة نفسها مرسومة (أزرار حاضر) = جلسة واحدة مفتوحة.
+              const rosterDrawn = [...document.querySelectorAll('button')].some(
+                (b) => b.innerText.trim() === 'حاضر',
+              );
+              return (
+                chips > 0 ||
+                rosterDrawn ||
+                body.includes('لا توجد حصص في اليوم ده') ||
+                body.includes(emptyText)
+              );
             },
             { timeout: ATTENDANCE_WAIT_TIMEOUT },
             EMPTY_GROUP_TEXT,
@@ -568,6 +580,18 @@ const tests = [
           /* جرّب اليوم التالي */
         }
         const chipCount = await page.evaluate(() => document.querySelectorAll('.chip-row-fade button').length);
+        // (OS-9969) حصة واحدة = مفيش رقاقات، والجلسة مفتوحة أصلًا في القائمة.
+        if (chipCount === 0) {
+          const single = await page.evaluate(() => ({
+            roster: [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === 'حاضر').length,
+            progress: /\d+\s*\/\s*\d+/.test(document.body.innerText),
+          }));
+          if (single.roster > 0) {
+            assert(single.progress, 'جلسة واحدة بلا عدّاد تقدّم — الحالة غير مفهومة');
+            found = true;
+            break;
+          }
+        }
         for (let c = 0; c < chipCount && !found; c++) {
           await page.evaluate((i) => {
             const b = document.querySelectorAll('.chip-row-fade button')[i];
