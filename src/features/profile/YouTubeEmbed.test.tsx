@@ -68,6 +68,43 @@ describe('YouTubeEmbed — التضمين وبديل الحجب', () => {
   })
 })
 
+describe('YouTubeEmbed — نهاية الفيديو (طلب المالك 2026-12-11)', () => {
+  it('onStateChange/info=0 بينادي onEnded مرة واحدة', () => {
+    const onEnded = vi.fn()
+    const { container } = render(
+      <YouTubeEmbed url={VIDEO_URL} title="درس" onEnded={onEnded} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'تشغيل: درس' }))
+    const frame = container.querySelector('iframe')
+    emitPlayerMessage(
+      JSON.stringify({ event: 'onStateChange', info: 0, id: frame?.id }),
+    )
+    expect(onEnded).toHaveBeenCalledTimes(1)
+  })
+
+  it('حالة تشغيل عادية (info=1) مش نهاية — onEnded مايتنادىش', () => {
+    const onEnded = vi.fn()
+    const { container } = render(
+      <YouTubeEmbed url={VIDEO_URL} title="درس" onEnded={onEnded} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'تشغيل: درس' }))
+    const frame = container.querySelector('iframe')
+    emitPlayerMessage(
+      JSON.stringify({ event: 'onStateChange', info: 1, id: frame?.id }),
+    )
+    expect(onEnded).not.toHaveBeenCalled()
+  })
+
+  it('autoStart بيفتح المشغّل من غير ضغطة (الانتقال التلقائي)', () => {
+    const { container } = render(
+      <YouTubeEmbed url={VIDEO_URL} title="درس" autoStart />,
+    )
+    const frame = container.querySelector('iframe')
+    expect(frame).not.toBeNull()
+    expect(frame?.getAttribute('src')).toContain('autoplay=1')
+  })
+})
+
 describe('YouTubeEmbed — مؤقّت الجاهزية (حجب صامت بلا أي حدث)', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())

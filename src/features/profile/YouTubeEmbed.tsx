@@ -42,13 +42,23 @@ export function YouTubeEmbed({
   url,
   title,
   flush = false,
+  onEnded,
+  autoStart = false,
 }: {
   url: string
   title: string
   /** بلا حواف مدوّرة: للعرض من الحرف للحرف جوّه شيت (طلب المالك 2026-12-11) */
   flush?: boolean
+  /** (طلب المالك 2026-12-11) الفيديو خلص — البلاي ليست بتنقل للدرس اللي بعده */
+  onEnded?: () => void
+  /** يبدأ المشغّل فورًا من غير ضغطة (الانتقال التلقائي للدرس التالي) */
+  autoStart?: boolean
 }) {
-  const [active, setActive] = useState(false)
+  const [active, setActive] = useState(autoStart)
+  // onEnded في ref: الآباء بيعملوا دالة جديدة كل رندر، ولو كانت في
+  // الاعتماديات كان المستمع بيتفكّ ويتعاد كل رندر.
+  const onEndedRef = useRef(onEnded)
+  onEndedRef.current = onEnded
   const [blocked, setBlocked] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [thumbFailed, setThumbFailed] = useState(false)
@@ -110,6 +120,11 @@ export function YouTubeEmbed({
       if (typeof msg.event !== 'string') return
       if (msg.event === 'onError') {
         setBlocked(true)
+        return
+      }
+      // (طلب المالك 2026-12-11) نهاية الفيديو: onStateChange/info = 0
+      if (msg.event === 'onStateChange' && (msg as { info?: unknown }).info === 0) {
+        onEndedRef.current?.()
         return
       }
       alive = true
