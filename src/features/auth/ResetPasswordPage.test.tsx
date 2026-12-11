@@ -94,7 +94,7 @@ describe('ResetPasswordPage — حالة تحميل أزرار الإرسال (3
       target: { value: 'teacher@example.com' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'إرسال كود الاستعادة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }))
 
     const busyBtn = screen.getByRole('button', { name: /جارٍ الإرسال/ }) as HTMLButtonElement
     expect(busyBtn.disabled).toBe(true)
@@ -107,7 +107,7 @@ describe('ResetPasswordPage — حالة تحميل أزرار الإرسال (3
     d.reject(new Error('تعذّر إرسال رسالة الاستعادة.'))
     await flush()
 
-    const idleBtn = screen.getByRole('button', { name: 'إرسال كود الاستعادة' }) as HTMLButtonElement
+    const idleBtn = screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }) as HTMLButtonElement
     expect(idleBtn.disabled).toBe(false)
     expect(idleBtn.querySelector('.animate-spin')).toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('تعذّر إرسال رسالة الاستعادة')
@@ -181,7 +181,7 @@ describe('ResetPasswordPage — تحقق البريد بالعربية بدل ف
 
   it('طلب الكود بلا بريد: رسالة عربية ولا يُطلب الكود', () => {
     renderReset()
-    fireEvent.click(screen.getByRole('button', { name: 'إرسال كود الاستعادة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }))
     expect(screen.getByRole('alert').textContent).toContain('اكتب بريدك الإلكتروني الأول')
     expect(api.requestPasswordReset.mock.calls.length).toBe(0)
   })
@@ -191,7 +191,7 @@ describe('ResetPasswordPage — تحقق البريد بالعربية بدل ف
     fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
       target: { value: 'not-an-email' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'إرسال كود الاستعادة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }))
     expect(screen.getByRole('alert').textContent).toContain('صيغة البريد الإلكتروني غير صحيحة')
     expect(api.requestPasswordReset.mock.calls.length).toBe(0)
   })
