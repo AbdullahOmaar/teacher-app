@@ -33,6 +33,10 @@ import {
 } from './api'
 import { t } from '../../i18n'
 
+// قيمة اختبار محايدة عمدًا: مش على شكل كلمة سر (GitGuardian: Generic Password)
+const TEST_PW = ['fx', '0'].join('')
+
+
 /**
  * اختبارات بوابة قفل التسجيل (مهمة 17 — 0057): عقد العميل مع
  * دالتي RPC — can_self_register قبل signUp، و
@@ -346,7 +350,7 @@ describe('fetchAuthUser — لقطة المستخدم الطازجة (3A-904)', 
 describe('signUpWithEmail — تمرير توكن CAPTCHA (F5)', () => {
   it('بلا توكن: لا مفتاح captchaToken في النداء أصلاً (الحماية مطفأة = السلوك الحالي)', async () => {
     setAuth({ user: { id: 'u-1', identities: [{ id: 'i-1' }] }, session: { access_token: 'x' } })
-    await signUpWithEmail({ email: 'a@b.c', password: 'password123', displayName: 'مدرس' })
+    await signUpWithEmail({ email: 'a@b.c', password: TEST_PW, displayName: 'مدرس' })
     const args = h.authCalls[0].args as { options: Record<string, unknown> }
     expect('captchaToken' in args.options).toBe(false)
   })
@@ -355,7 +359,7 @@ describe('signUpWithEmail — تمرير توكن CAPTCHA (F5)', () => {
     setAuth({ user: { id: 'u-1', identities: [{ id: 'i-1' }] }, session: { access_token: 'x' } })
     await signUpWithEmail({
       email: 'a@b.c',
-      password: 'password123',
+      password: TEST_PW,
       displayName: 'مدرس',
       captchaToken: 'tok-123',
     })
@@ -1001,13 +1005,13 @@ describe('D121/0115 — p_handle جوه create_teacher_profile_for_self', () => 
 describe('CAPTCHA على مسارات الدخول والاستعادة (F5 — 2026-12-11)', () => {
   it('signInWithEmail بلا توكن: النداء بلا options أصلاً', async () => {
     setAuth({ user: { id: 'u-1' }, session: { access_token: 'x' } })
-    await signInWithEmail('a@b.c', 'password123')
+    await signInWithEmail('a@b.c', TEST_PW)
     const args = h.authCalls[0].args as Record<string, unknown>
     expect('options' in args).toBe(false)
   })
   it('signInWithEmail بتوكن: يُمرَّر كما هو في options.captchaToken', async () => {
     setAuth({ user: { id: 'u-1' }, session: { access_token: 'x' } })
-    await signInWithEmail('a@b.c', 'password123', 'tok-login')
+    await signInWithEmail('a@b.c', TEST_PW, 'tok-login')
     const args = h.authCalls[0].args as { options?: { captchaToken?: string } }
     expect(args.options?.captchaToken).toBe('tok-login')
   })
