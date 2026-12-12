@@ -60,6 +60,54 @@ jobs:
               p.write_text(s, encoding='utf-8')
               print('en patched')
 
+          ar_reset_old = 'الرابط ده غير صالح أو انتهت صلاحيته — اطلب رابط استعادة جديد من صفحة تسجيل الدخول.'
+          ar_reset_new = 'الرابط ده غير صالح أو انتهت صلاحيته — اطلب رابط استعادة جديد من هنا وكمّل بالرابط.'
+          p = pathlib.Path('mobile/lib/l10n/app_ar.arb')
+          s = p.read_text(encoding='utf-8')
+          if ar_reset_new not in s:
+              if ar_reset_old not in s:
+                  sys.exit('ar reset text missing')
+              p.write_text(s.replace(ar_reset_old, ar_reset_new, 1), encoding='utf-8')
+              print('ar reset patched')
+
+          en_reset_old = 'This link is invalid or has expired — request a new recovery link from the sign-in page.'
+          en_reset_new = 'This link is invalid or expired — request a new recovery link from here and continue with the link.'
+          p = pathlib.Path('mobile/lib/l10n/app_en.arb')
+          s = p.read_text(encoding='utf-8')
+          if en_reset_new not in s:
+              if en_reset_old not in s:
+                  sys.exit('en reset text missing')
+              p.write_text(s.replace(en_reset_old, en_reset_new, 1), encoding='utf-8')
+              print('en reset patched')
+
+          # 404: توصيل NotFoundView في الراوتر
+          p = pathlib.Path('mobile/lib/core/router/app_router.dart')
+          s = p.read_text(encoding='utf-8')
+          changed = False
+          if 'notfound/ui/not_found_view.dart' not in s:
+              anchor_imp = "import 'package:mister/features/notifications/ui/notifications_view.dart';"
+              if anchor_imp not in s:
+                  sys.exit('router import anchor missing')
+              s = s.replace(anchor_imp, "import 'package:mister/features/notfound/ui/not_found_view.dart';\n" + anchor_imp, 1)
+              changed = True
+          if 'errorBuilder' not in s:
+              anchor_redirect = "      redirect: (context, state) => guard.redirect(state.uri.toString()),"
+              if anchor_redirect not in s:
+                  sys.exit('router redirect anchor missing')
+              s = s.replace(anchor_redirect, anchor_redirect + "\n      // أي مسار مجهول يرسم صفحة 404 المصممة (مرآة NotFoundPage في الويب).\n      errorBuilder: (context, state) => const NotFoundView(),", 1)
+              changed = True
+          if changed:
+              p.write_text(s, encoding='utf-8')
+              print('router patched')
+
+          # التستين: النص الجديد
+          for tp in ('mobile/test/parity390_reset_test.dart', 'mobile/test/parity_reset_404_test.dart'):
+              p = pathlib.Path(tp)
+              s = p.read_text(encoding='utf-8')
+              if 'اطلب كود استعادة جديد من هنا' in s:
+                  p.write_text(s.replace('اطلب كود استعادة جديد من هنا', 'اطلب رابط استعادة جديد من هنا'), encoding='utf-8')
+                  print('patched', tp)
+
           p = pathlib.Path('mobile/test/ui_phase1_test.dart')
           s = p.read_text(encoding='utf-8')
           old = ("    expect(find.text('الرئيسية'), findsWidgets);\n"
