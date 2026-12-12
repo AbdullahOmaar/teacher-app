@@ -178,47 +178,66 @@ class _CashboxSection extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: l10n.money_cashbox_prev_day,
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: () => vm.selectDate(addDaysStr(state.date, -1)),
-                  ),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: date,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime.parse(state.today),
-                          helpText: l10n.money_cashbox_day_aria,
-                        );
-                        if (picked != null) {
-                          await vm.selectDate(dateStrOf(picked));
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Text(
-                          '${formatFullDate(l10n, date)}'
-                          '${isToday ? l10n.money_cashbox_today_suffix : ''}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
+              // اختيار اليوم — مرآة CashboxSection في الويب: حقل تاريخ
+              // بعرض كامل أولاً، ثم زرا التنقل نصفين تحته. الصف الواحد
+              // القديم (سهمان حول النص) كان يخالف المرجع.
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: date,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime.parse(state.today),
+                    helpText: l10n.money_cashbox_day_aria,
+                  );
+                  if (picked != null) {
+                    await vm.selectDate(dateStrOf(picked));
+                  }
+                },
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    suffixIcon: Icon(Icons.calendar_today_outlined, size: 20),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
                     ),
                   ),
-                  IconButton(
-                    tooltip: l10n.money_cashbox_next_day,
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: isToday
-                        ? null
-                        : () => vm.selectDate(addDaysStr(state.date, 1)),
+                  child: Text(
+                    '${date.day}/${date.month}/${date.year}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: l10n.money_cashbox_prev_day,
+                      variant: AppButtonVariant.ghost,
+                      onPressed: () => vm.selectDate(addDaysStr(state.date, -1)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: AppButton(
+                      label: l10n.money_cashbox_next_day,
+                      variant: AppButtonVariant.ghost,
+                      onPressed: isToday
+                          ? null
+                          : () => vm.selectDate(addDaysStr(state.date, 1)),
+                    ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${formatFullDate(l10n, date)}'
+                '${isToday ? l10n.money_cashbox_today_suffix : ''}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
               ),
               const SizedBox(height: 12),
               Row(
