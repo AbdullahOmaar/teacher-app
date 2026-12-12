@@ -4,6 +4,9 @@ name: TWA APK
 # local Gradle builds are not possible on the project workstation
 # (documented lesson — the Gradle daemon needs loopback TCP, which is
 # blocked there), so this workflow is the only build path.
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -61,3 +64,22 @@ jobs:
           name: mister-twa-apk
           path: twa/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      # نسخة واحدة بتتوزّع: ننشر الـAPK على فرع apk عشان يبقى فيه لينك ثابت
+      # بيفتح من الموبايل على طول (raw على ريبو عام) بدل artifact محتاج تسجيل دخول.
+      - name: Publish APK to apk branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=$(ls twa/app/build/outputs/apk/release/*.apk | head -n 1)
+          mkdir -p "$RUNNER_TEMP/pub"
+          cp "$APK" "$RUNNER_TEMP/pub/mister.apk"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/pub/BUILD.txt"
+          cd "$RUNNER_TEMP/pub"
+          git init -q
+          git config user.name "mister-ci"
+          git config user.email "ci@3a-automation.local"
+          git add mister.apk BUILD.txt
+          git commit -qm "apk ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/apk
