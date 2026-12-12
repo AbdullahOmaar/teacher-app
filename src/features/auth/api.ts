@@ -1956,6 +1956,9 @@ export async function signInWithPhonePassword(
           : 600
       throw new PhoneRateLimitError(Math.ceil(secs))
     }
+    if (payload?.error === 'invalid_credentials') {
+      throw new Error(t('auth.errPhonePasswordWrong'))
+    }
     throw new Error(t('auth.errPhonePasswordFailed'))
   }
   const session = data as { access_token?: string; refresh_token?: string } | null
