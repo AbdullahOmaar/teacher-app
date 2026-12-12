@@ -101,7 +101,10 @@ function renderLogin() {
 }
 
 function fillEmailPassword() {
-  fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
+  // شاشة الدخول بقى فيها خانة واحدة؛ شاشة التسجيل لسه خانة بريد.
+  const field =
+    screen.queryByLabelText('الإيميل أو رقم الموبايل') ?? screen.getByLabelText('البريد الإلكتروني')
+  fireEvent.change(field, {
     target: { value: 'teacher@example.com' },
   })
   fireEvent.change(screen.getByLabelText('كلمة المرور'), {
@@ -305,14 +308,14 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
       target: { value: 'password123' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'دخول' }))
-    expect(screen.getByRole('alert').textContent).toContain('اكتب بريدك الإلكتروني الأول')
+    expect(screen.getByRole('alert').textContent).toContain('اكتب الإيميل أو رقم الموبايل الأول')
     expect(api.signInWithEmail.mock.calls.length).toBe(0)
   })
 
   it('دخول ببريد فاسد الصيغة: رسالة الصيغة ولا يُستدعى الدخول', () => {
     renderLogin()
-    fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
-      target: { value: 'not-an-email' },
+    fireEvent.change(screen.getByLabelText('الإيميل أو رقم الموبايل'), {
+      target: { value: 'not-an-email@' },
     })
     fireEvent.change(screen.getByLabelText('كلمة المرور'), {
       target: { value: 'password123' },
@@ -324,7 +327,7 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
 
   it('دخول بلا كلمة مرور: رسالة عربية ولا يُستدعى الدخول', () => {
     renderLogin()
-    fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
+    fireEvent.change(screen.getByLabelText('الإيميل أو رقم الموبايل'), {
       target: { value: 'teacher@example.com' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'دخول' }))
@@ -464,10 +467,12 @@ describe('LoginPage — شريط واحد فوق الفورم (قرار ١١ د�
   // بيتحقق من رقم المدرس المسجّل صاحب الإيميل عبر دالة phone-login.
   // 12 Dec 2026 (مساءً): التاب مقفول افتراضياً، وبيظهر بس في بيئة
   // اتحدد فيها VITE_PHONE_PASSWORD_ENABLED=true (الديمو).
-  it('تاب «برقم الهاتف» مش ظاهر افتراضياً، والتسجيل تاب', () => {
+  // 2026-12-12 (قرار بودي): شيل التابات — خانة واحدة للدخول، والتسجيل لينك.
+  it('مفيش تابات خالص، وفيه خانة واحدة ولينك «اعمل حساب جديد»', () => {
     renderLogin()
-    expect(screen.queryByRole('tab', { name: 'برقم الهاتف' })).toBeNull()
-    expect(screen.getByRole('tab', { name: 'حساب جديد' })).toBeTruthy()
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+    expect(screen.getByLabelText('الإيميل أو رقم الموبايل')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'اعمل حساب جديد' })).toBeTruthy()
   })
 
   it('الانتقال للتسجيل بيفتحه وبيظهر خانة اسم المدرس', () => {
