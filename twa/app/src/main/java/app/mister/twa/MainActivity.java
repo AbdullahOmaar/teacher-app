@@ -16,6 +16,6 @@ public class MainActivity extends LauncherActivity {
 
     @Override
     protected Uri getLaunchingUrl() {
-        return Uri.parse("https://mister-demo.pages.dev/");
+        return Uri.parse("https://mister-app.pages.dev/");
     }
 }
