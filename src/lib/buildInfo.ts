@@ -52,3 +52,5 @@ export function showVersionStamp(host?: string): boolean {
     host ?? (typeof window !== 'undefined' ? window.location.hostname : '')
   return !PRODUCTION_HOSTS.includes(h)
 }
+
+// build marker for the SW auto-update proof (2026-12-12)
