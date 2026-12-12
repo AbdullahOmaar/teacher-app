@@ -190,7 +190,7 @@ export const auth = {
   errWaRecoverySendFailed: "Could not send the recovery code now — try again in a bit, or recover by email.",
   errWaRecoveryFailed: "Could not complete the recovery now — try again in a bit.",
   // Phone number + password sign-in without SMS (owner decision 2026-12-11)
-  phonePasswordSubtitle: "Sign in or create an account with your mobile number and a password — no SMS needed.",
+  phonePasswordSubtitle: "Sign in with your mobile number and password — no SMS needed. New accounts are created from the email tab.",
   phonePasswordSignInCta: "Sign in",
   phonePasswordSignUpCta: "Create account",
   phonePasswordBusy: "One moment…",

@@ -548,6 +548,10 @@ export function LoginPage() {
             >
               {t('auth.methodEmail')}
             </button>
+            {/* 2026-12-12: تاب الرقم يظهر في الدخول فقط — في شاشة
+                «حساب جديد» لا يوجد تاب رقم أصلاً، فمفيش طريق لتسجيل
+                حساب من غير إيميل. */}
+            {mode === 'signin' && (
             <button
               type="button"
               role="tab"
@@ -559,6 +563,7 @@ export function LoginPage() {
             >
               {t('auth.methodPhone')}
             </button>
+            )}
           </div>
         )}
 
