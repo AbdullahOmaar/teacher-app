@@ -49,6 +49,7 @@ export const notifications = {
     emptyTitle: "No alerts right now",
     emptyHint: "Everything's fine: attendance is recorded, and there are no arrears, packages running out, or low grades needing follow-up.",
     summaryTitle: "You have {count} alerts",
+    summaryQuiet: "No urgent alerts",
     definitions: "Quick definitions: \"Payment arrears\" here = any unpaid balance across all months · \"Arrears\" on the Invoices screen = previous months only · \"At risk of leaving\" on Home = repeated absence or arrears extending ≥ 2 months.",
     ownerOnlyNote: "The arrears and backup sections are financial and are shown to the owner only.",
     overdueActionsTitle: "Arrears actions",

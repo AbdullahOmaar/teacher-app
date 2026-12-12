@@ -138,22 +138,34 @@ export function effectiveGuardianFromStudent(student: Pick<StudentRow, 'name' | 
   }
 }
 
+/**
+ * نص رسالة إرسال رابط البوابة (OS-2015) — مفصول عن بناء لينك واتساب
+ * علشان يتنسخ ويتلصق في أي قناة لما الطالب/ولي الأمر مالهمش رقم مسجّل.
+ */
+export function portalLinkMessage(
+  student: Pick<StudentRow, 'name' | 'guardian_name' | 'guardian_phone' | 'phone'>,
+  link: string,
+  days: number,
+): string {
+  const { name: guardianName } = effectiveGuardianFromStudent(student)
+  return t('portal.apiPortalLinkWa', {
+    guardian: guardianName,
+    name: student.name,
+    link,
+    days,
+  })
+}
+
 /** رسالة واتساب إرسال رابط البوابة — بنفس أسلوب رسائل §5.6 (لا نص حرفي لها في المرجع) */
 export function portalLinkWaUrl(
   student: Pick<StudentRow, 'name' | 'guardian_name' | 'guardian_phone' | 'phone'>,
   link: string,
   days: number,
 ): string | null {
-  const { name: guardianName, phone } = effectiveGuardianFromStudent(student)
+  const { phone } = effectiveGuardianFromStudent(student)
   const base = waLink(phone)
   if (!base) return null
-  const msg = t('portal.apiPortalLinkWa', {
-    guardian: guardianName,
-    name: student.name,
-    link,
-    days,
-  })
-  return `${base}?text=${encodeURIComponent(msg)}`
+  return `${base}?text=${encodeURIComponent(portalLinkMessage(student, link, days))}`
 }
 
 // ---------------------------------------------------------------------------
@@ -300,8 +312,9 @@ export async function createPortalLink(
   try {
     const guardian = await ensureGuardianAndLink(teacherId, student)
     // دورة الحياة المشتركة (COD-3): رمز خام ← هاش ← انتهاء بمدة المدرس
-    // (3A-385) ← إبطال السابق ← إدراج — والفروق المحفوظة حرفياً هنا هي
-    // حلّ ولي الأمر + guardian_id وباني رابط بوابة ولي الأمر.
+    // (3A-385) ← إدراج بلا إبطال لأي رابط قائم (قرار المالك ٢٨ نوفمبر ٢٠٢٦:
+    // التوليد إضافي، والإبطال يدوي من المدرس) — والفروق المحفوظة حرفياً هنا
+    // هي حلّ ولي الأمر + guardian_id وباني رابط بوابة ولي الأمر.
     const { link, expiresAt } = await createTokenLink({
       table: 'guardian_access_tokens',
       teacherId,
@@ -460,6 +473,32 @@ export async function fetchPortalOverview(
 }
 
 /** رسالة مهذبة لولي الأمر من خطأ الـ RPC — بلا أي تفاصيل داخلية */
+/**
+ * D147: توكن البوابة الميت (منتهي/ملغي/اتقفل بعد تعيين كلمة سر) لازم يتقرأ
+ * كحالة معروفة توصل صاحبه لباب الدخول — مش «حصلت مشكلة مؤقتة». الخادم
+ * بيرجّع النص بأشكال مختلفة (رسالة الدالة، أو غلاف PostgREST)، فالمطابقة
+ * بتغطي كل الصيغ المعروفة.
+ */
+export function isDeadPortalCredential(error: unknown): boolean {
+  // أخطاء PostgREST كائنات عادية مش Error — لازم نقرأ message منها برضه.
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && typeof (error as { message?: unknown }).message === 'string'
+        ? (error as { message: string }).message
+        : String(error ?? '')
+  const msg = raw.toLowerCase()
+  return (
+    msg.includes('invalid or expired') ||
+    msg.includes('not authorized') ||
+    msg.includes('token not valid') ||
+    msg.includes('no session') ||
+    msg.includes('session expired') ||
+    msg.includes('permission denied') ||
+    msg.includes('jwt expired')
+  )
+}
+
 export function portalErrorInfo(error: unknown): {
   title: string
   hint: string
@@ -467,7 +506,7 @@ export function portalErrorInfo(error: unknown): {
   retryable: boolean
 } {
   const msg = error instanceof Error ? error.message : String(error ?? '')
-  if (msg.includes('invalid or expired')) {
+  if (isDeadPortalCredential(error)) {
     return {
       title: t('portal.apiErrorExpiredTitle'),
       hint: t('portal.apiErrorExpiredHint'),

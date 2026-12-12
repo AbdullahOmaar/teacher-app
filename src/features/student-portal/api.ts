@@ -9,7 +9,8 @@ import type {
   StudentAccessTokenRow,
   StudentRow,
 } from '../../types/database'
-import { generateRawToken, sha256Hex } from '../portal/api'
+import { generateRawToken, sha256Hex, isDeadPortalCredential } from '../portal/api'
+export { isDeadPortalCredential }
 import {
   parseCourseItems,
   type PublicProfileLinkItem,
@@ -174,6 +175,8 @@ interface StudentPortalGroup {
   slots: GroupSlot[]
   room: string | null
   links: string[]
+  /** D143: المجموعة مؤرشفة — تفضل ظاهرة عشان الروابط القديمة ما تنكسرش */
+  archived?: boolean
 }
 
 export interface StudentPortalSession {
@@ -183,6 +186,7 @@ export interface StudentPortalSession {
   kind: string // 'regular' | 'extra' | 'moved'
   group_name: string
   room: string | null
+  group_archived?: boolean
 }
 
 interface StudentPortalHomework {
@@ -243,7 +247,13 @@ export interface StudentPortalContent {
 
 /** عرض بوابة الطالب كما يعيده student_portal_build_overview حرفياً — حقول محدودة بالتصميم */
 export interface StudentPortalOverview {
-  student: { name: string; code: string; grade: string | null }
+  student: {
+    name: string
+    code: string
+    grade: string | null
+    /** D143: عدد المجموعات النشطة — صفر يعني «مش على مجموعة نشطة» */
+    active_group_count?: number
+  }
   brand: StudentPortalBrand
   sections: StudentPortalSections
   attendance_rate: number | null
@@ -328,8 +338,7 @@ export function studentPortalErrorInfo(error: unknown): {
   /** خطأ غير معروف (شبكة/5xx) — الرابط نفسه ممكن يكون سليم، فنعرض إعادة محاولة */
   retryable: boolean
 } {
-  const msg = error instanceof Error ? error.message : String(error ?? '')
-  if (msg.includes('invalid or expired')) {
+  if (isDeadPortalCredential(error)) {
     return {
       title: t('studentPortal.apiErrorExpiredTitle'),
       hint: t('studentPortal.apiErrorExpiredHint'),

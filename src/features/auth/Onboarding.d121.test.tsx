@@ -59,3 +59,22 @@ describe('Onboarding — الاسم المحفوظ مع الإنشاء', () => {
     await waitFor(() => expect(h.setHandle).toHaveBeenCalledWith('t1', 'ahmed'))
   })
 })
+
+// ---------------------------------------------------------------------------
+// OS-42 (قرار المالك 2026-12-11): اسم المستخدم إجباري — الحساب ما يتعملش
+// بلا اسم. الاختبار ده بيسقط قبل الإصلاح (ensureTeacherProfile بيتنادى
+// بـ handle = null) وبينجح بعده.
+// ---------------------------------------------------------------------------
+describe('OS-42 — تسجيل بلا username', () => {
+  it('مفيش نداء إنشاء ملف لو الاسم فاضي', async () => {
+    render(<Onboarding />)
+    const [nameInput, , handleInput] = screen.getAllByRole('textbox')
+    fireEvent.change(nameInput, { target: { value: 'مستر أحمد' } })
+    // المستخدم مسح الاسم المقترح وساب الحقل فاضي
+    fireEvent.change(handleInput, { target: { value: '' } })
+    const form = document.querySelector('form')
+    if (!form) throw new Error('لا نموذج في الشاشة')
+    fireEvent.submit(form)
+    await waitFor(() => expect(h.ensure).not.toHaveBeenCalled())
+  })
+})

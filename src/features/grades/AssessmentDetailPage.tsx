@@ -476,7 +476,13 @@ export function AssessmentDetailPage() {
           <Card className="rise-in p-0 overflow-hidden" style={{ animationDelay: '90ms' }}>
             {roster.map((st, i) => {
               const raw = rawOf(st.id)
-              const { score, valid } = parseRaw(raw)
+              const parsed = parseRaw(raw)
+              // 2026-12-12: الحد الأعلى جزء من الصحة — 25/20 كان يُقبل في
+              // الخانة ويعرض 125% ثم يفشل الحفظ بلا رسالة (تقرير وكيل الفحص).
+              const overMax =
+                parsed.score != null && parsed.score > assessment.max_score
+              const valid = parsed.valid && !overMax
+              const score = parsed.score
               // مسودة مرفوض حفظها تُعرض بقيمة القاعدة ورسالتها (MR-D27)
               const failedMsg = failedSaves.get(st.id)
               const effScore = failedMsg
@@ -503,24 +509,23 @@ export function AssessmentDetailPage() {
                       وإيقاع واحد، فلا عنصر مبعثر ولا التفاف أخرق.
                       كل السلوكيات كما هي حرفياً (تحرير/حفظ الدرجة،
                       الإرسال، التنقّل بـEnter بين الحقول) */}
+                  {/* 2026-12-12 (طلب المالك): كود الطالب أُزيل من صف
+                      الامتحان، ونسبة النجاح انتقلت جنب الاسم — فيبقى
+                      أقصى شمال الصف لزرار الإرسال وحده. */}
                   <div className="flex items-center gap-2">
-                    <Link
-                      to={`/students/${st.id}`}
-                      className="flex-1 min-w-0 truncate font-bold text-[15px] text-text no-underline"
-                    >
-                      {st.name}
-                    </Link>
-                    <span
-                      className="shrink-0 text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5"
-                      dir="ltr"
-                    >
-                      {st.public_code}
-                    </span>
-                    <span
-                      className={`shrink-0 min-w-[56px] min-h-[32px] inline-flex items-center justify-center text-[13.5px] font-extrabold rounded-full px-2 ${TONE_BADGE[tone]}`}
-                    >
-                      {pct == null ? '—' : `${pct}%`}
-                    </span>
+                    <div className="flex-1 min-w-0 flex items-center gap-2">
+                      <Link
+                        to={`/students/${st.id}`}
+                        className="min-w-0 truncate font-bold text-[15px] text-text no-underline"
+                      >
+                        {st.name}
+                      </Link>
+                      <span
+                        className={`shrink-0 min-w-[52px] min-h-[28px] inline-flex items-center justify-center text-[13px] font-extrabold rounded-full px-2 ${TONE_BADGE[tone]}`}
+                      >
+                        {pct == null ? '—' : `${pct}%`}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 mt-2">
                     <div className="w-[92px] shrink-0">
@@ -554,9 +559,11 @@ export function AssessmentDetailPage() {
                         href={wa}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full bg-ok/10 text-ok-text border border-ok/30 font-bold text-[13px] px-3 whitespace-nowrap no-underline"
+                        title={t('grades.detailSendScoreAria')}
+                        aria-label={t('grades.detailSendScoreAria')}
+                        className="shrink-0 inline-flex items-center justify-center gap-1 min-h-[36px] rounded-full bg-ok/10 text-ok-text border border-ok/30 font-bold text-[12.5px] px-2.5 whitespace-nowrap no-underline"
                       >
-                        <MessageCircle size={16} className="shrink-0" />
+                        <MessageCircle size={15} className="shrink-0" />
                         {t('grades.detailSendScore')}
                       </a>
                     ) : effScore != null ? (
@@ -567,6 +574,10 @@ export function AssessmentDetailPage() {
                   </div>
                   {failedMsg ? (
                     <div className="text-bad-text text-[12.5px] font-bold mt-1.5">{failedMsg}</div>
+                  ) : overMax ? (
+                    <div className="text-bad-text text-[12.5px] font-bold mt-1.5">
+                      {t('grades.scoreOverMax', { max: fmtScore(assessment.max_score) })}
+                    </div>
                   ) : !valid ? (
                     /* (MR-D129) درجة سالبة/غير رقمية كانت تفضل في الخانة
                        والعدّاد مايتحركش بلا أي سبب ظاهر — نفس نص حارس الحفظ

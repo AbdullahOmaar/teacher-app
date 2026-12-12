@@ -123,6 +123,12 @@ export async function runVersionGuard(): Promise<void> {
       }
       return
     }
+    // لا نقطع الكتابة: لو مؤشر المستخدم داخل حقل، نرفع الألرت بدل
+    // إعادة التحميل الآن — والفحص القادم يعيد المحاولة.
+    if (isTypingTarget()) {
+      markStaleClient()
+      return
+    }
     // العلامة قبل إعادة التحميل حتماً — وإلا صارت الحلقة ممكنة
     window.sessionStorage.setItem(VERSION_RELOAD_MARK_KEY, pair)
     await purgeShellCaches()
@@ -268,8 +274,9 @@ export async function refreshServiceWorker(): Promise<boolean> {
   }
 }
 
-/** فترة فحص التحديث أثناء الجلسة: ساعة (مطلب المالك 2026-12-01) */
-export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000
+/** فترة فحص التحديث أثناء الجلسة (2026-12-12: خمس دقائق بدل ساعة —
+ * المالك: إصلاح منشور لازم يوصل للمدرس اللي فاتح التطبيق، مش يستنى ساعة) */
+export const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000
 
 /**
  * مراقب التحديث الصامت أثناء الجلسة (يُستدعى من main.tsx في
@@ -284,14 +291,36 @@ export function startUpdateWatcher(
   intervalMs: number = UPDATE_CHECK_INTERVAL_MS,
 ): () => void {
   const timer = setInterval(() => {
-    void refreshServiceWorker()
+    // 2026-12-12: الفحص الدوري يشمل حارس النسخة نفسه، لا تحديث العامل
+    // وحده — وإلا بقي التاب المفتوح على بناء قديم لساعات (شهادة وكيل
+    // الفحص: تاب عمره ٤ ساعات والنطاق يخدم بناء أحدث).
+    void refreshServiceWorker().catch(() => {})
+    void runVersionGuard()
   }, intervalMs)
   const onVisibility = () => {
-    if (document.visibilityState === 'visible') void refreshServiceWorker()
+    if (document.visibilityState !== 'visible') return
+    // تحديث العامل ثم حارس النسخة: عميل فضل مفتوحاً عبر نشر لا يكفيه
+    // تحديث العامل — الحارس هو ما يعيد التحميل مرة واحدة على البناء
+    // الجديد (وإلا بقي يخدم قشرة قديمة حتى أول تنقّل يدوي)
+    // مستقلّان عن بعض: حارس النسخة لا يجوز أن يتوقف على نجاح تحديث
+    // العامل (فشل أو تعليق navigator.serviceWorker.ready كان يمنعه)
+    void refreshServiceWorker().catch(() => {})
+    void runVersionGuard()
   }
   document.addEventListener('visibilitychange', onVisibility)
   return () => {
     clearInterval(timer)
     document.removeEventListener('visibilitychange', onVisibility)
   }
+}
+
+/** هل المؤشر داخل حقل كتابة؟ (نحمي إدخال الدرجة/الاسم من إعادة تحميل تقطعه) */
+export function isTypingTarget(doc?: Document): boolean {
+  const d = doc ?? (typeof document !== 'undefined' ? document : null)
+  if (!d) return false
+  const el = d.activeElement as HTMLElement | null
+  if (!el) return false
+  const tag = el.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return el.isContentEditable === true
 }

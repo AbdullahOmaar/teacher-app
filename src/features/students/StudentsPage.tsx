@@ -5,7 +5,7 @@ import { t } from '../../i18n'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { Card } from '../../components/ui/Card'
-import { Check, UserPlus, Users, X } from 'lucide-react'
+import { Check, Upload, UserPlus, Users, X } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Fab } from '../../components/ui/Fab'
 import { PermissionDeniedCard } from '../../components/ui/PermissionDeniedCard'
@@ -272,6 +272,22 @@ export function StudentsPage() {
         onFilter={(groupsQ.data?.length ?? 0) > 1 ? () => setFilterOpen(true) : undefined}
         activeFilterCount={groupFilter ? 1 : 0}
         resultCount={loading ? undefined : filtered.length}
+        actions={
+          // مدخل الاستيراد (OS-2020): كان مدفون في «المزيد» (٣ لمسات)،
+          // فبقى ظاهر على الموبايل كأيقونة في صف البحث — بلا ارتفاع زائد
+          // (نفس قرار و-8 اللي شال الزرار الكبير من فوق القائمة).
+          canManageStudents ? (
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              aria-label={t('students.importAction')}
+              title={t('students.importAction')}
+              className="shrink-0 inline-flex items-center justify-center min-h-[48px] w-[48px] rounded-full border border-border-interactive bg-card text-text cursor-pointer hover:bg-soft"
+            >
+              <Upload size={19} />
+            </button>
+          ) : undefined
+        }
       />
 
       {/* زر الاستيراد كان هنا أعلى القائمة (يدفعها 64px كل زيارة) —
@@ -315,7 +331,7 @@ export function StudentsPage() {
               </StickyGroupHeader>
             )}
             <Card
-              className="rise-in p-0 overflow-hidden lg:hidden"
+              className="rise-in p-0 overflow-hidden md:hidden"
               style={{ animationDelay: `${Math.min(si, 8) * 35}ms` }}
             >
               {section.items.map((s, i) => {
@@ -348,7 +364,7 @@ export function StudentsPage() {
                 <ListRow
                   first={i === 0}
                   dense
-                  className={`${s.paused ? 'opacity-60' : ''} ${selected ? 'lg:bg-soft' : ''}`}
+                  className={`${s.paused ? 'opacity-60' : ''} ${selected ? 'md:bg-soft' : ''}`}
                   leading={<Avatar name={s.name} />}
                   title={
                     <span className="flex items-center gap-2">
@@ -378,7 +394,7 @@ export function StudentsPage() {
                 الاشتقاقات (رصيد/مجموعات/اختيار) — سطح عرض ثانٍ عند
                 ≥1024px فقط، والقائمة أعلاه سطح الموبايل الوحيد */}
             <Card
-              className="rise-in p-0 overflow-hidden hidden lg:block"
+              className="rise-in p-0 overflow-hidden hidden md:block"
               style={{ animationDelay: `${Math.min(si, 8) * 35}ms` }}
             >
               <StudentsDesktopTable
@@ -391,7 +407,7 @@ export function StudentsPage() {
                     paused: s.paused,
                     grade: s.grade,
                     groupNames: groupNamesByStudent.get(s.id) ?? [],
-                    phone: s.phone ?? s.guardian_phone ?? null,
+                    phone: s.phone ?? null,
                     selected: paneStudentId === s.id,
                     balanceBadge:
                       !isAssistant && balancesQ.data ? (

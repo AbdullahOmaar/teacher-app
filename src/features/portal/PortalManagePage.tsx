@@ -23,6 +23,7 @@ import {
   useUpdatePortalAccessSettings,
 } from './hooks'
 import { SG, useStudents } from '../students/hooks'
+import { useNavigate } from 'react-router-dom'
 import { PortalLinkSheet } from './PortalLinkSheet'
 import { LinkDurationField } from './accessUi'
 
@@ -122,6 +123,7 @@ function PortalAccessSettingsCard({ teacherId }: { teacherId: string }) {
  * الطالب. صفحة البوابة العامة نفسها على /portal بلا جلسة.
  */
 export function PortalManagePage() {
+  const navigate = useNavigate()
   const teacher = useCurrentTeacher()
   const qc = useQueryClient()
   const [selected, setSelected] = useState<StudentRow | null>(null)
@@ -258,6 +260,7 @@ export function PortalManagePage() {
           teacherId={teacher.teacherId}
           student={selected}
           onClose={() => setSelected(null)}
+          onOpenStudent={(studentId) => navigate(`/students/${studentId}`)}
         />
       )}
     </div>

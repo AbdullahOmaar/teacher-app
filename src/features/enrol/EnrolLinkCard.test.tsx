@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../i18n'
 import type { EnrolmentLinkRow } from '../../types/database'
@@ -36,7 +36,9 @@ vi.mock('../../hooks/useCurrentTeacher', () => ({
 vi.mock('./hooks', () => ({
   useEnrolmentLink: () => ({ data: linkState.row, isPending: false, error: null }),
   useGenerateEnrolmentLink: () => ({
-    mutateAsync: vi.fn().mockResolvedValue(''),
+    mutateAsync: vi
+      .fn()
+      .mockResolvedValue(`${window.location.origin}/book?t=new-token-xyz`),
     isPending: false,
   }),
   useSetEnrolmentEnabled: () => ({
@@ -102,6 +104,24 @@ describe('EnrolLinkCard — رابط الحجز ظاهر دايماً (بند ا
     expect(screen.getByText(t('enrol.cardNoLink'))).toBeTruthy()
     expect(
       screen.getByRole('button', { name: new RegExp(t('enrol.cardCreateAction')) }),
+    ).toBeTruthy()
+  })
+
+  it('التجديد من صف قديم ⇒ الرابط الجديد يظهر فوراً مع زر النسخ (D3)', async () => {
+    linkState.row = row(null)
+    render(<EnrolLinkCard />)
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(t('enrol.cardRegenAction')) }),
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(t('enrol.cardRegenConfirm')) }),
+    )
+    const origin = window.location.origin
+    await waitFor(() =>
+      expect(screen.getByText(`${origin}/book?t=new-token-xyz`)).toBeTruthy(),
+    )
+    expect(
+      screen.getByRole('button', { name: new RegExp(t('enrol.cardCopyLink')) }),
     ).toBeTruthy()
   })
 })

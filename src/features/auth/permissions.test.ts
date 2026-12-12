@@ -99,6 +99,21 @@ describe('resolveActivePermissions', () => {
     })
   })
 
+  it('OS-18: assistant never gets can_manage_students, even when stored true', () => {
+    expect(
+      resolveActivePermissions(
+        'assistant',
+        member({ can_manage_students: true, can_take_attendance: true }),
+      ),
+    ).toEqual({
+      can_take_attendance: true,
+      can_manage_students: false,
+      can_manage_groups: false,
+      can_manage_grades: false,
+      can_view_money: false,
+    })
+  })
+
   it('non-boolean values never grant a permission', () => {
     expect(
       resolveActivePermissions(

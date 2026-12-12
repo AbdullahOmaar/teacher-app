@@ -414,6 +414,27 @@ export async function markStudentLeft(
   if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
 }
 
+/**
+ * تسجيل انصراف مجموعة طلاب في طلب واحد (OS-2016 — الانصراف الجماعي):
+ * نفس شرط الانصراف الفردي حرفياً (`left_at is null`) فلا يُعاد ختم وقت
+ * انصراف مسجّل، والتنبيهات تتولد في القاعدة بالـtrigger كما هي.
+ */
+export async function markStudentsLeft(
+  teacherId: string,
+  sessionId: string,
+  studentIds: string[],
+): Promise<void> {
+  if (studentIds.length === 0) return
+  const { error } = await db()
+    .from('attendance')
+    .update({ left_at: new Date().toISOString() })
+    .eq('teacher_id', teacherId)
+    .eq('session_id', sessionId)
+    .in('student_id', studentIds)
+    .is('left_at', null)
+  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+}
+
 /** التراجع عن انصراف مسجل (تنبيه المغادرة المولّد يبقى — انظر 0012) */
 export async function clearStudentLeft(
   teacherId: string,

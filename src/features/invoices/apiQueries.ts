@@ -12,13 +12,48 @@ import { PAY_COLS } from './apiShared'
 // (الإجمالي/المدفوع/المتبقي محسوب في قاعدة البيانات دائماً، لا مخزّن)
 // ---------------------------------------------------------------------------
 
-const INVOICE_COLS = 'id, teacher_id, student_id, group_id, period_month, created_at'
+const INVOICE_COLS_BASE = 'id, teacher_id, student_id, group_id, period_month, created_at'
+// 0142 — العمود due_date. القراءة متسامحة: بيئة من غير المهاجرة بترجع
+// PGRST204 على عمود مش موجود، فبنرجع للأعمدة القديمة بدل ما القايمة تقع
+// (نفس نمط account_activated في features/auth/api.ts).
+const INVOICE_COLS = `${INVOICE_COLS_BASE}, due_date`
+const INVOICE_RELATIONS = 'students(name, public_code), groups(name)'
+
+/** خطأ «العمود مش موجود»: PGRST204 أو رسالة بتسمّي due_date */
+export function isMissingDueDateColumn(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  return error.code === 'PGRST204' || (error.message ?? '').includes('due_date')
+}
+
+type InvoiceSelectError = { code?: string; message?: string } | null
+
+/**
+ * قراءة الفواتير بعمود due_date، والرجوع للأعمدة القديمة لو البيئة من غير
+ * 0142. الرجوع لا يغيّر أي سلوك على قاعدة قديمة — التاريخ بيتحسب من
+ * period_month في الواجهة.
+ */
+export async function selectInvoices<T>(
+  build: (cols: string) => PromiseLike<{ data: unknown; error: InvoiceSelectError }>,
+): Promise<{ data: T | null; error: InvoiceSelectError }> {
+  // select بسياق نصّي متغيّر مش بيستنتج نوع الصف، فالنوع بييجي من نداء الدالة.
+  const run = async (cols: string): Promise<{ data: T | null; error: InvoiceSelectError }> => {
+    const r = await build(cols)
+    return { data: (r.data as T | null) ?? null, error: r.error }
+  }
+  const withDue = await run(`${INVOICE_COLS}, ${INVOICE_RELATIONS}`)
+  if (withDue.error && isMissingDueDateColumn(withDue.error)) {
+    return await run(`${INVOICE_COLS_BASE}, ${INVOICE_RELATIONS}`)
+  }
+  return withDue
+}
 const LINE_COLS = 'id, teacher_id, invoice_id, line_type, description, amount, reason, created_at'
 const BALANCE_COLS =
   'invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid, status, voided_at, void_reason'
 
 export interface InvoiceListItem extends InvoiceBalanceRow {
   created_at: string
+  /** 0142 — تاريخ الاستحقاق. غايب على قاعدة من غير المهاجرة. */
+  due_date?: string | null
   student_name: string
   student_code: string
   group_name: string
@@ -73,6 +108,7 @@ interface InvoiceJoinRow {
   group_id: string
   period_month: string
   created_at: string
+  due_date?: string | null
   students: { name?: string; public_code?: string } | null
   groups: { name?: string } | null
 }
@@ -95,6 +131,7 @@ function toListItem(row: InvoiceJoinRow, balances: Map<string, InvoiceBalanceRow
   return {
     ...b,
     created_at: row.created_at,
+    due_date: typeof row.due_date === 'string' ? row.due_date : null,
     student_name: row.students?.name ?? '—',
     student_code: row.students?.public_code ?? '',
     group_name: row.groups?.name ?? '—',
@@ -103,12 +140,14 @@ function toListItem(row: InvoiceJoinRow, balances: Map<string, InvoiceBalanceRow
 
 /** كل فواتير المدرس — الأحدث أولاً (الفترة ثم تاريخ الإنشاء) */
 export async function fetchInvoices(teacherId: string): Promise<InvoiceListItem[]> {
-  const { data, error } = await db()
-    .from('invoices')
-    .select(`${INVOICE_COLS}, students(name, public_code), groups(name)`)
-    .eq('teacher_id', teacherId)
-    .order('period_month', { ascending: false })
-    .order('created_at', { ascending: false })
+  const { data, error } = await selectInvoices<InvoiceJoinRow[]>((cols) =>
+    db()
+      .from('invoices')
+      .select(cols)
+      .eq('teacher_id', teacherId)
+      .order('period_month', { ascending: false })
+      .order('created_at', { ascending: false }),
+  )
   if (error) throw error
   const balances = await fetchBalancesByInvoice(teacherId)
   return (data ?? []).map((r) => toListItem(r, balances))
@@ -119,12 +158,14 @@ export async function fetchInvoice(
   teacherId: string,
   invoiceId: string,
 ): Promise<InvoiceListItem | null> {
-  const { data, error } = await db()
-    .from('invoices')
-    .select(`${INVOICE_COLS}, students(name, public_code), groups(name)`)
-    .eq('teacher_id', teacherId)
-    .eq('id', invoiceId)
-    .maybeSingle()
+  const { data, error } = await selectInvoices<InvoiceJoinRow>((cols) =>
+    db()
+      .from('invoices')
+      .select(cols)
+      .eq('teacher_id', teacherId)
+      .eq('id', invoiceId)
+      .maybeSingle(),
+  )
   if (error) throw error
   if (!data) return null
   const balances = await fetchBalancesByInvoice(teacherId, { invoiceId })
@@ -136,13 +177,15 @@ export async function fetchStudentInvoices(
   teacherId: string,
   studentId: string,
 ): Promise<InvoiceListItem[]> {
-  const { data, error } = await db()
-    .from('invoices')
-    .select(`${INVOICE_COLS}, students(name, public_code), groups(name)`)
-    .eq('teacher_id', teacherId)
-    .eq('student_id', studentId)
-    .order('period_month', { ascending: false })
-    .order('created_at', { ascending: false })
+  const { data, error } = await selectInvoices<InvoiceJoinRow[]>((cols) =>
+    db()
+      .from('invoices')
+      .select(cols)
+      .eq('teacher_id', teacherId)
+      .eq('student_id', studentId)
+      .order('period_month', { ascending: false })
+      .order('created_at', { ascending: false }),
+  )
   if (error) throw error
   const balances = await fetchBalancesByInvoice(teacherId, { studentId })
   return (data ?? []).map((r) => toListItem(r, balances))

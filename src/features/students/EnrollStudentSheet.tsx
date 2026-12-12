@@ -4,7 +4,7 @@ import { Sheet } from '../../components/ui/Sheet'
 import { Button } from '../../components/ui/Button'
 import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import type { GroupRow, StudentRow } from '../../types/database'
-import { useUpsertEnrollment } from './hooks'
+import { useCreateStudentWithEnrollments, useUpsertEnrollment } from './hooks'
 import { t } from '../../i18n'
 
 interface EnrollStudentSheetProps {
@@ -40,7 +40,13 @@ export function EnrollStudentSheet({
   const [price, setPrice] = useState('')
   const [prepaid, setPrepaid] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // 2026-12-12 (طلب المالك): «إضافة طالب» من صفحة المجموعة كانت تعرض
+  // الطلاب الموجودين فقط — لا طريق لإنشاء طالب جديد من هنا. صار الشيت
+  // ينشئ طالباً ويسجّله في نفس المجموعة بضغطة واحدة.
+  const [newMode, setNewMode] = useState(false)
+  const [newName, setNewName] = useState('')
   const upsert = useUpsertEnrollment(teacherId)
+  const createStudent = useCreateStudentWithEnrollments(teacherId)
 
   const groupOptions = useMemo(
     () =>
@@ -80,6 +86,43 @@ export function EnrollStudentSheet({
     }
   }
 
+  const saveNewStudent = async () => {
+    setError(null)
+    if (!newName.trim()) return setError(t('students.enrollNewNameRequired'))
+    if (!groupId) return setError(t('students.enrollGroupRequired'))
+    const priceNum = price.trim() === '' ? null : Number(price)
+    try {
+      await createStudent.mutateAsync({
+        input: {
+          name: newName.trim(),
+          grade: null,
+          school: null,
+          phone: null,
+          guardian_name: null,
+          guardian_phone: null,
+          level_note: null,
+          paused: false,
+        },
+        enrollments: [
+          {
+            group_id: groupId,
+            price_override: priceNum,
+            prepaid_sessions:
+              selectedGroup?.billing_type === 'per_session_prepaid'
+                ? prepaid.trim() === ''
+                  ? null
+                  : Number(prepaid)
+                : null,
+          },
+        ],
+        requestToken: `enroll-new-${groupId}-${newName.trim()}`,
+      })
+      onClose()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('students.enrollError'))
+    }
+  }
+
   return (
     <Sheet
       open
@@ -87,9 +130,17 @@ export function EnrollStudentSheet({
       onClose={onClose}
       footer={
         <div className="flex gap-2">
-          <Button full onClick={save} disabled={upsert.isPending}>
+          <Button
+            full
+            onClick={newMode ? saveNewStudent : save}
+            disabled={upsert.isPending || createStudent.isPending}
+          >
             <UserPlus size={18} />
-            {upsert.isPending ? t('groups.saving') : t('students.enrollSubmit')}
+            {upsert.isPending || createStudent.isPending
+              ? t('groups.saving')
+              : newMode
+                ? t('students.enrollNewSubmit')
+                : t('students.enrollSubmit')}
           </Button>
           <Button variant="ghost" onClick={onClose}>
             {t('groups.cancel')}
@@ -98,16 +149,37 @@ export function EnrollStudentSheet({
       }
     >
       {!fixedStudentId && (
-        <Field label={t('students.enrollStudentLabel')}>
-          <Select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
-            <option value="">{t('students.enrollStudentPlaceholder')}</option>
-            {studentOptions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {t('students.enrollStudentOption', { name: s.name, code: s.public_code })}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <>
+          <Field label={t('students.enrollStudentLabel')}>
+            {newMode ? (
+              <TextInput
+                autoFocus
+                placeholder={t('students.enrollNewNamePlaceholder')}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+            ) : (
+              <Select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
+                <option value="">{t('students.enrollStudentPlaceholder')}</option>
+                {studentOptions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {t('students.enrollStudentOption', { name: s.name, code: s.public_code })}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <button
+            type="button"
+            onClick={() => {
+              setNewMode((v) => !v)
+              setError(null)
+            }}
+            className="mb-3 bg-transparent border-0 p-0 cursor-pointer text-primary font-bold text-[13.5px]"
+          >
+            {newMode ? t('students.enrollPickExisting') : t('students.enrollNewStudent')}
+          </button>
+        </>
       )}
       {!fixedGroupId && (
         <Field label={t('students.enrollGroupLabel')}>

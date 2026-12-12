@@ -39,3 +39,18 @@ export function buildVersionLine(version: string, buildTimeIso: string): string 
 export function versionStampLine(): string {
   return buildVersionLine(__APP_VERSION__, __BUILD_TIME__)
 }
+
+/**
+ * هل يظهر سطر الإصدار في السبلاش؟ (طلب المالك 2026-12-12): ممنوع
+ * يظهر وقت النشر على البرودكشن. يُبقى على الديمو والمعاينة والمحلي
+ * لأنه مفيد للتشخيص هناك.
+ */
+const PRODUCTION_HOSTS = ['mister-app.pages.dev']
+
+export function showVersionStamp(host?: string): boolean {
+  const h =
+    host ?? (typeof window !== 'undefined' ? window.location.hostname : '')
+  return !PRODUCTION_HOSTS.includes(h)
+}
+
+// build marker for the SW auto-update proof (2026-12-12)

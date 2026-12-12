@@ -1,6 +1,6 @@
 import { formatDateTimeAr } from '../../lib/format'
 import type { TokenRowLike } from './tokenLifecycle'
-import { tokenStatusOf } from './tokenLifecycle'
+import { displayRevokedAt, tokenStatusOf } from './tokenLifecycle'
 
 // ===========================================================================
 // صف رابط توكن مشترك بين شيتَي بوابة ولي الأمر وبوابة الطالب (COD-3 /
@@ -34,6 +34,9 @@ export function TokenRow({
   revoking: boolean
 }) {
   const status = tokenStatusOf(token)
+  // (D4): تاريخ إلغاء مخزَّن قبل تاريخ الإنشاء قيمة فاسدة (ساعة عميل
+  // مجمّدة) — الحالة «ملغي» تبقى، والتاريخ المستحيل لا يُرسم أبداً.
+  const revokedAt = displayRevokedAt(token)
   return (
     <div className="border border-border rounded-xl p-3 mb-2">
       <div className="flex items-center justify-between gap-2">
@@ -57,10 +60,10 @@ export function TokenRow({
         {texts.createdLine}
         <br />
         {texts.lastUsedLine}
-        {token.revoked_at ? (
+        {revokedAt ? (
           <>
             <br />
-            {texts.revokedLine(formatDateTimeAr(token.revoked_at))}
+            {texts.revokedLine(formatDateTimeAr(revokedAt))}
           </>
         ) : null}
       </div>

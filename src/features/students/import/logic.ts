@@ -328,6 +328,12 @@ export function planLimitWarning(
 export function classifyRows(
   rows: ParsedStudentRow[],
   existing: { name: string; public_code: string; phone: string | null }[],
+  /**
+   * صفوف لازم تتعلّم «خطأ» مهما كانت بياناتها (OS-2020): اللصق الحر ممكن
+   * يجيب سطر مش مفهوم (اسم بلا رقم، أو سطر اتقسم غلط) — بيتعلّم ويستبعد
+   * بدل ما يتضاف ناقصاً. الأرقام ١-based زي أرقام صفوف المعاينة.
+   */
+  forceErrorRows?: Set<number>,
 ): ClassifiedRow[] {
   const existingByCode = new Map<string, string>()
   const existingByPhone = new Map<string, string>()
@@ -344,7 +350,15 @@ export function classifyRows(
   const seenPhones = new Map<string, number>()
   const seenNames = new Map<string, number>()
 
-  return rows.map((row) => {
+  return rows.map((row, rowIdx) => {
+    if (forceErrorRows?.has(rowIdx + 1)) {
+      return {
+        row,
+        status: 'error' as RowStatus,
+        reason: t('students.impReasonUnclearLine'),
+        price_override: null,
+      }
+    }
     // — خلية صيغة أولاً: الصيغة ليست قيمة — تُرفض برسالة تسمّي الحقل
     const formula = findFormulaCell(row)
     if (formula) {

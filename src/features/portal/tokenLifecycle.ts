@@ -101,6 +101,34 @@ export function tokenStatusOf(row: TokenRowLike): 'active' | 'expired' | 'revoke
   return 'active'
 }
 
+/** أقصى عدد صفوف روابط تُعرض في الشيت قبل طيّ الباقي خلف «عرض المزيد» (D5) */
+export const TOKEN_ROWS_PREVIEW_COUNT = 20
+
+/**
+ * طوابع العرض الآمنة لسجل الروابط (D4): ‏created_at تُضبط خادمياً أما
+ * ‏expires_at/revoked_at فيُحسبان من ساعة المتصفح (tokenExpiresAt و
+ * ‏revokeTokenRow) — فأي تشغيل بساعة عميل فاسدة/مجمّدة (جولات الفحص
+ * الآلي على الديمو جمّدت ساعة المتصفح عند 2026-11-21 فامتلأت القاعدة
+ * بآلاف الصفوف: revoked_at قبل created_at، وexpires_at ثابتة عند
+ * أساس التجميد + 30 يوماً) يخزّن قيماً مستحيلة. العرض لا يعيد كتابة
+ * البيانات، لكنه لا يرسم قيمة مستحيلة أبداً: الطابع الفاسد يسقط
+ * ويبقى وصف الحالة (ملغي/منتهي) من tokenStatusOf كما هو.
+ */
+/** تاريخ الإلغاء القابل للعرض — null إن غاب أو سبق الإنشاء (قيمة فاسدة) */
+export function displayRevokedAt(row: { created_at: string; revoked_at: string | null }): string | null {
+  if (!row.revoked_at) return null
+  return new Date(row.revoked_at).getTime() >= new Date(row.created_at).getTime()
+    ? row.revoked_at
+    : null
+}
+
+/** تاريخ الانتهاء القابل للعرض — null إن لم يأتِ بعد الإنشاء (قيمة فاسدة) */
+export function displayExpiresAt(row: { created_at: string; expires_at: string }): string | null {
+  return new Date(row.expires_at).getTime() > new Date(row.created_at).getTime()
+    ? row.expires_at
+    : null
+}
+
 /** تحويل قيمة رقمية قادمة من RPC (نص أو رقم) لرقم آمن — 0 عند الفساد */
 export function num(v: unknown): number {
   const n = typeof v === 'string' ? parseFloat(v) : (v as number)
@@ -175,7 +203,13 @@ export interface CreateTokenLinkInput extends CreateTokenLinkDeps {
 
 /**
  * توليد رابط جديد: رمز عشوائي في العميل → هاش SHA-256 فقط يُرسل
- * ويُخزّن. التوليد إضافي فقط: لا يُبطل أي رابط قائم لنفس الطالب —
+ * ويُخزّن.
+ *
+ * قاعدة ثابتة (قرار المالك، ٢٨ نوفمبر ٢٠٢٦): التوليد إضافي. ممنوع أي
+ * إبطال تلقائي لروابط قائمة. الإبطال يدوي من المدرس فقط عبر
+ * revokeTokenRow. أي إبطال تلقائي لازم قرار جديد من المالك، مش اجتهاد وكيل.
+ *
+ * التوليد إضافي فقط: لا يُبطل أي رابط قائم لنفس الطالب —
  * الرابط الذي بيد الطالب/ولي الأمر يفضل صالحاً وقابلاً لإعادة
  * الاستخدام لحد انتهائه أو إلغاء المدرس له صراحة من قائمة الروابط
  * (revokeTokenRow). قبل إصلاح 2026-11-28 كان التوليد يُبطل كل النشط

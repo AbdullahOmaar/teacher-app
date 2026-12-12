@@ -21,7 +21,8 @@ export const groups = {
   archivedInfo:
     'مجموعة مؤرشفة: لا تولّد حصصاً جديدة، وحصصها المجدولة مسبقاً لا تظهر في الجدول ولا في الحضور ولا في الرئيسية — وكل بياناتها التاريخية محفوظة وقابلة للعرض.',
   detailDuration: '({minutes} دقيقة)',
-  detailCapacity: 'السعة: {done}/{capacity} طالب',
+  activationBlockedCreate: 'مش هتقدر تنشئ مجموعة لحد ما الإدارة تفعّل حسابك.',
+  detailCapacity: 'السعة: {done}/{capacity} طالب نشط',
   viewInStudents: 'قائمة الطلاب',
   addStudentBtn: 'إضافة طالب',
   homeworkBtn: 'الواجبات',
@@ -77,6 +78,8 @@ export const groups = {
   archiveLine3:
     'كل بياناتها التاريخية (الحصص والحضور والفواتير والتقييمات) ستبقى سليمة وقابلة للعرض، ويمكنك إلغاء الأرشفة في أي وقت من هذه الصفحة.',
   formNameRequired: 'اسم المجموعة إلزامي',
+  duplicateNameError:
+    'فيه مجموعة بالفعل اسمها «{name}» — اختار اسم مختلف عشان الأسئلة والتقارير تعرف تفرّق بينهم.',
   formDaysRequired: 'اختار يوماً واحداً على الأقل في الجدول',
   formPriceInvalid: 'السعر غير صحيح',
   formPriceRequired: 'السعر مطلوب',
@@ -130,8 +133,8 @@ export const groups = {
   listEmptyArchivedHint: 'المجموعات التي تؤرشفها من صفحة تفاصيلها ستظهر هنا',
   listEmptyActiveHint: 'كل مجموعاتك مؤرشفة حالياً — اعرضها من فلتر «المؤرشفة»',
   listDuration: '({minutes} د)',
-  listCapacityCount: '{count}/{capacity} طالب',
-  listEnrolledCount: '{count} طالب مسجل',
+  listCapacityCount: '{count}/{capacity} طالب نشط',
+  listEnrolledCount: '{count} طالب نشط',
   fabAria: 'إنشاء مجموعة جديدة',
   /** قيمة مخزّنة: تُكتب حرفياً في level_note للطالب عند قبول طلب حجز تجريبي */
   apiTrialNote: 'طلب حصة تجريبية من صفحة الحجز',

@@ -443,7 +443,10 @@ export function ClaimPasswordCard({
 }) {
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(false)
+  // 0141: «الحساب متسجل بكلمة سر بالفعل» حالة مختلفة عن فشل الشبكة —
+  // الخادم بيرفض إعادة الضبط بالرابط، فالرسالة لازم تدل صاحبها على
+  // باب الدخول بدل «حاول تاني» العقيمة.
+  const [error, setError] = useState<'generic' | 'already' | null>(null)
   const [doneUsername, setDoneUsername] = useState<string | null>(null)
   const problem = password ? portalPasswordProblem(password) : null
   const loginUrl = `${window.location.origin}${loginPath}`
@@ -467,16 +470,38 @@ export function ClaimPasswordCard({
     )
   }
 
+  if (error === 'already') {
+    return (
+      <div className="rounded-xl border border-warn/40 bg-warn/10 p-3">
+        <div className="font-bold text-[13.5px] flex items-center gap-1.5">
+          <KeyRound size={18} className="text-warn-text" /> {t('portal.claimAlreadyTitle')}
+        </div>
+        <p className="text-[13.5px] mt-1 mb-0">{t('portal.claimAlreadyBody')}</p>
+        <p className="text-[13.5px] mt-1 mb-0">
+          <a href={loginUrl} className="font-semibold underline">
+            {t('portal.claimGoLogin')}
+          </a>{' '}
+          <span dir="ltr" className="font-semibold">
+            {loginUrl}
+          </span>
+        </p>
+      </div>
+    )
+  }
+
   return (
     <form noValidate
       onSubmit={(e) => {
         e.preventDefault()
         if (pending || problem || !password) return
         setPending(true)
-        setError(false)
+        setError(null)
         claim(password)
           .then((res) => setDoneUsername(res.username))
-          .catch(() => setError(true))
+          .catch((err: unknown) => {
+            const msg = err instanceof Error ? err.message : String(err ?? '')
+            setError(msg.includes('account_already_claimed') ? 'already' : 'generic')
+          })
           .finally(() => setPending(false))
       }}
     >
@@ -502,7 +527,7 @@ export function ClaimPasswordCard({
         />
       </Field>
       {problem && <FormError message={t('portal.accountPasswordProblem')} />}
-      {error && <FormError message={t('portal.claimError')} />}
+      {error === 'generic' && <FormError message={t('portal.claimError')} />}
       <Button full type="submit" disabled={pending || !password || Boolean(problem)}>
         {pending ? t('portal.claimSaving') : t('portal.claimSubmit')}
       </Button>

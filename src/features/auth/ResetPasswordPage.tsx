@@ -16,19 +16,21 @@ import { t } from '../../i18n'
 
 /**
  * صفحة تعيين كلمة مرور جديدة داخل جلسة استعادة (SEC-5 جزئي):
- * الجلسة تصل بإحدى طريقتين — كود استعادة يُدخَل هنا فيتحقق منه
- * ‏verifyOtp (3A-904، المسار الأساسي بعد قلب قالب البريد لكود فقط)،
- * أو مقطع رابط إيميل أقدم من القلب ينشئ العميل منه الجلسة تلقائياً.
- * بوجود الجلسة نعرض نموذج كلمة جديدة، وبعد الحفظ نوجّه للرئيسية.
- * بلا جلسة نعرض طلب الكود نفسه (بريد + إرسال) ثم إدخاله — فالصفحة
- * مكتفية ذاتياً ولا ترمي المستخدم لصفحة الدخول.
+ * الجلسة تصل بإحدى طريقتين — رابط في إيميل الاستعادة (المسار الحقيقي
+ * على المشروع: القالب الافتراضي رابط إنجليزي بلا كود، لأن تعديل القوالب
+ * مقفول لحد تركيب SMTP خارجي) يفتحه المستخدم من الإيميل أو يلصقه هنا
+ * فيُنشئ العميل منه الجلسة، أو كود استعادة لو الإيميل فيه كود (يُتحقق
+ * منه بـ verifyOtp بنوع recovery). بوجود الجلسة نعرض نموذج كلمة جديدة،
+ * وبعد الحفظ نوجّه للرئيسية. بلا جلسة نعرض طلب الإيميل نفسه (بريد +
+ * إرسال) ثم إدخال الرابط أو الكود — فالصفحة مكتفية ذاتياً ولا ترمي
+ * المستخدم لصفحة الدخول.
  */
 export function ResetPasswordPage() {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  // البريد المحمول من «نسيت كلمة المرور» في صفحة الدخول (3A-904):
-  // الكود طُلب هناك أصلاً، فتُفتح شاشة إدخاله مباشرة على هذا البريد
+  // البريد المحمول من «نسيت كلمة المرور» في صفحة الدخول:
+  // الإيميل طُلب هناك أصلاً، فتُفتح شاشة إدخال الرابط/الكود مباشرة على هذا البريد
   const carriedEmail = (location.state as { email?: string } | null)?.email ?? ''
   const [emailInput, setEmailInput] = useState(carriedEmail)
   const [codeRequested, setCodeRequested] = useState(Boolean(carriedEmail))
@@ -86,7 +88,7 @@ export function ResetPasswordPage() {
     if (!beginBusy()) return
     try {
       await requestPasswordReset(emailInput)
-      // رد الخادم محايد: ننتقل لإدخال الكود في الحالتين
+      // رد الخادم محايد: ننتقل لإدخال الرابط/الكود في الحالتين
       setCodeRequested(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.passwordResetFailed'))
@@ -167,36 +169,39 @@ export function ResetPasswordPage() {
           ) : !session ? (
             codeRequested ? (
               <>
-                <CodeEntry
-                  email={emailInput}
-                  hint={t('auth.recoveryCodeSentNotice')}
-                  verifyLabel={t('auth.verifyRecoveryCode')}
-                  onVerify={(token) => confirmRecoveryWithCode(emailInput, token)}
-                  onResend={() => requestPasswordReset(emailInput)}
-                  onBack={() => setCodeRequested(false)}
-                  backLabel={t('auth.changeEmail')}
-                />
-                <div className="mt-4 pt-3 border-t border-black/10">
-                  {linkMsg && (
-                    <p className="bg-bad-soft text-bad-text text-[13.5px] font-semibold rounded-xl px-3 py-2 mb-2 mt-0" role="alert">
-                      {linkMsg}
-                    </p>
-                  )}
+                {/* الرابط أولاً: هو اللي في الإيميل فعلاً اليوم */}
+                <p className="text-muted text-[13.5px] mb-4 mt-0">{t('auth.recoveryLinkSentNotice')}</p>
+                {linkMsg && (
+                  <p className="bg-bad-soft text-bad-text text-[13.5px] font-semibold rounded-xl px-3 py-2 mb-2 mt-0" role="alert">
+                    {linkMsg}
+                  </p>
+                )}
+                <Field label={t('auth.recoveryLinkPasteLabel')}>
                   <TextInput
                     dir="ltr"
                     value={linkInput}
                     onChange={(e) => setLinkInput(e.target.value)}
                     placeholder={t('auth.recoveryLinkPasteHint')}
                   />
-                  <Button
-                    full
-                    type="button"
-                    className="mt-2"
-                    disabled={busy || !linkInput.trim()}
-                    onClick={handlePasteLink}
-                  >
-                    {t('auth.recoveryLinkPasteCta')}
-                  </Button>
+                </Field>
+                <Button
+                  full
+                  type="button"
+                  disabled={busy || !linkInput.trim()}
+                  onClick={handlePasteLink}
+                >
+                  {t('auth.recoveryLinkPasteCta')}
+                </Button>
+                <div className="mt-5 pt-4 border-t border-black/10">
+                  <CodeEntry
+                    email={emailInput}
+                    hint={t('auth.recoveryCodeSentNotice')}
+                    verifyLabel={t('auth.verifyRecoveryCode')}
+                    onVerify={(token) => confirmRecoveryWithCode(emailInput, token)}
+                    onResend={() => requestPasswordReset(emailInput)}
+                    onBack={() => setCodeRequested(false)}
+                    backLabel={t('auth.changeEmail')}
+                  />
                 </div>
               </>
             ) : WHATSAPP_RECOVERY_ENABLED && channel === 'whatsapp' ? (

@@ -29,6 +29,8 @@ export const invoices = {
   /** توست نسخ قائمة المتأخرات (كان متسرباً في common — PAT-9) */
   copiedOverdueList: 'اتنسخت قائمة المتأخرات',
   rowTotal: 'الإجمالي {amount}',
+  rowDue: 'الاستحقاق {date}',
+  detailDue: 'الاستحقاق {date}',
   rowPaidPart: 'مدفوع {amount}',
   ownerOnlyTitle: 'الفواتير والمالية للمالك فقط',
   ownerOnlyBody:
@@ -135,6 +137,7 @@ export const invoices = {
   sheetIssueSafeNote: 'إعادة الإصدار آمنة دائماً ومش هتعمل فواتير مكررة.',
   sheetOk: 'تمام',
   sheetMonthLabel: 'الشهر',
+  sheetMonthInvalid: 'الشهر غير صحيح — لازم يكون بين ١ و١٢',
   sheetDiscountLabel: 'خصم عام اختياري (ج) — يطبق على كل فاتورة ولا يتجاوز قيمتها الأساسية',
   sheetDiscountReasonLabel: 'سبب الخصم (اختياري)',
   sheetDiscountPlaceholder: 'خصم خاص',
@@ -178,6 +181,7 @@ export const invoices = {
   sheetReceiptGroup: 'المجموعة:',
   sheetReceiptMonth: 'الشهر:',
   sheetReceiptThisPayment: 'دفعة هذا الإيصال',
+  sheetReceiptVoided: 'ملغاة — الفاتورة دي اتلغت والدفعة دي اتعكست، مش محصّلة',
   sheetReceiptInvoiceTotal: 'إجمالي الفاتورة',
   sheetReceiptTotalPaid: 'إجمالي المدفوع',
   sheetReceiptThanks: 'شكراً لك',

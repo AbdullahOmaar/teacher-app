@@ -60,6 +60,21 @@ export function CourseSheet({
 
   return (
     <Sheet open={open} title={title} onClose={onClose}>
+      {/* (طلب المالك 2026-12-11 — «الفيديو صغير جدا») المشغّل أول حاجة
+          في الشيت وفوق عنوان الدرس، ومن الحرف للحرف: بيخرج عن حشوة
+          الشيت (-mx-4) بلا حواف مدوّرة، والمشغّل نفسه بنسبة 16/9
+          وبعرض كامل. القائمة وحدها تحت. */}
+      {selected?.kind === 'video' && selected.externalUrl ? (
+        <div className="-mx-4 mb-3">
+          <YouTubeEmbed
+            key={selected.id}
+            url={selected.externalUrl}
+            title={selected.title}
+            flush
+          />
+        </div>
+      ) : null}
+
       <p className="text-muted text-[13px] mt-0 mb-4">
         {t('profile.courseLessonsCount', { count: lessons.length })}
         {total ? <span dir="ltr">{` · ${total}`}</span> : null}
@@ -68,13 +83,6 @@ export function CourseSheet({
       {selected ? (
         <div className="mb-4">
           <div className="type-section mb-2">{selected.title}</div>
-          {selected.kind === 'video' && selected.externalUrl ? (
-            <YouTubeEmbed
-              key={selected.id}
-              url={selected.externalUrl}
-              title={selected.title}
-            />
-          ) : null}
           {selected.kind === 'pdf' && selected.externalUrl ? (
             <ContentMedia url={selected.externalUrl} title={selected.title} />
           ) : null}

@@ -31,6 +31,14 @@ vi.mock('../../components/mascot/useMascotVisible', () => ({
 // الانتظار، ثم يحسمه نجاحاً أو خطأ ليرى تصفير الحالة (3A-914)
 const api = vi.hoisted(() => ({
   signInWithEmail: vi.fn(),
+  signInWithPhonePassword: vi.fn(),
+  PhoneRateLimitError: class PhoneRateLimitError extends Error {
+    retryAfterSeconds: number
+    constructor(secs: number) {
+      super('too_many_attempts')
+      this.retryAfterSeconds = secs
+    }
+  },
   signInWithGoogle: vi.fn(),
   // بوابة إعداد جوجل (إصلاح العيب الحي 2026-11-28): خطاف الواجهة
   // يستهلكها عند كل رسم — الافتراضي «متاح» فتبقى بقية الاختبارات
@@ -101,7 +109,9 @@ function renderLogin() {
 }
 
 function fillEmailPassword() {
-  fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
+  // شاشة الدخول بقى فيها خانة واحدة؛ شاشة التسجيل لسه خانة بريد.
+  const field = screen.getByLabelText('البريد الإلكتروني')
+  fireEvent.change(field, {
     target: { value: 'teacher@example.com' },
   })
   fireEvent.change(screen.getByLabelText('كلمة المرور'), {
@@ -114,6 +124,21 @@ function resubmit(busyButton: HTMLElement) {
   const form = busyButton.closest('form')
   expect(form).toBeTruthy()
   if (form) fireEvent.submit(form)
+}
+
+// شاشة الدخول بعد قرار المالك ١١ ديسمبر: شريط واحد فوق الفورم (طريقة
+// الدخول: إيميل/تليفون)، والانتقال للتسجيل بقى لينك صغير تحت زر الدخول —
+// مفيش تاب «حساب جديد» تاني. الاختبارات بتفتح التسجيل من اللينك ده.
+// 12 Dec 2026: تاب الدخول برقم الهاتف اتقفل على البرودكشن (قرار المالك)،
+// فشريط الطريقة مش موجود والشريط الوحيد هو «تسجيل الدخول/حساب جديد» —
+// أي إن الانتقال للتسجيل بقى تاب مش لينك. الهيلبر بيدعم الحالتين.
+function openSignup(): void {
+  const link = screen.queryByRole('button', { name: 'اعمل حساب جديد' })
+  if (link) {
+    fireEvent.click(link)
+    return
+  }
+  fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
 }
 
 describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)', () => {
@@ -183,7 +208,7 @@ describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)',
     const d = deferred<{ hasSession: boolean; userId: string | null }>()
     api.signUpWithEmail.mockReturnValue(d.promise)
     renderLogin()
-    fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
+    openSignup()
     fireEvent.change(screen.getByLabelText('اسم المدرس'), {
       target: { value: 'مستر أحمد' },
     })
@@ -216,7 +241,7 @@ describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)',
     const d = deferred<{ userId: string | null }>()
     api.confirmSignUpWithCode.mockReturnValue(d.promise)
     renderLogin()
-    fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
+    openSignup()
     fireEvent.change(screen.getByLabelText('اسم المدرس'), {
       target: { value: 'مستر أحمد' },
     })
@@ -257,7 +282,7 @@ describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)',
       target: { value: 'teacher@example.com' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'إرسال كود الاستعادة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }))
 
     const busyBtn = screen.getByRole('button', { name: /جارٍ الإرسال/ }) as HTMLButtonElement
     expect(busyBtn.disabled).toBe(true)
@@ -269,7 +294,7 @@ describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)',
     d.reject(new Error('تعذّر إرسال رسالة الاستعادة.'))
     await flush()
 
-    const idleBtn = screen.getByRole('button', { name: 'إرسال كود الاستعادة' }) as HTMLButtonElement
+    const idleBtn = screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }) as HTMLButtonElement
     expect(idleBtn.disabled).toBe(false)
     expect(screen.getByRole('alert').textContent).toContain('تعذّر إرسال رسالة الاستعادة')
   })
@@ -290,14 +315,14 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
       target: { value: 'password123' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'دخول' }))
-    expect(screen.getByRole('alert').textContent).toContain('اكتب بريدك الإلكتروني الأول')
+    expect(screen.getByRole('alert').textContent).toContain('اكتب الإيميل أو رقم الموبايل الأول')
     expect(api.signInWithEmail.mock.calls.length).toBe(0)
   })
 
   it('دخول ببريد فاسد الصيغة: رسالة الصيغة ولا يُستدعى الدخول', () => {
     renderLogin()
     fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
-      target: { value: 'not-an-email' },
+      target: { value: 'not-an-email@' },
     })
     fireEvent.change(screen.getByLabelText('كلمة المرور'), {
       target: { value: 'password123' },
@@ -305,6 +330,19 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
     fireEvent.click(screen.getByRole('button', { name: 'دخول' }))
     expect(screen.getByRole('alert').textContent).toContain('صيغة البريد الإلكتروني غير صحيحة')
     expect(api.signInWithEmail.mock.calls.length).toBe(0)
+  })
+
+  it('رقم موبايل والعلم مقفول (برودكشن): يروح لفحص البريد ولا يلمس دالة الرقم', () => {
+    renderLogin()
+    fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
+      target: { value: '01000000033' },
+    })
+    fireEvent.change(screen.getByLabelText('كلمة المرور'), {
+      target: { value: 'password123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'دخول' }))
+    expect(screen.getByRole('alert').textContent).toContain('صيغة البريد الإلكتروني غير صحيحة')
+    expect(api.signInWithPhonePassword.mock.calls.length).toBe(0)
   })
 
   it('دخول بلا كلمة مرور: رسالة عربية ولا يُستدعى الدخول', () => {
@@ -320,7 +358,7 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
   it('نسيت كلمة المرور بلا بريد: رسالة عربية ولا يُطلب الكود', () => {
     renderLogin()
     fireEvent.click(screen.getByRole('button', { name: 'نسيت كلمة المرور؟' }))
-    fireEvent.click(screen.getByRole('button', { name: 'إرسال كود الاستعادة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال رابط الاستعادة' }))
     expect(screen.getByRole('alert').textContent).toContain('اكتب بريدك الإلكتروني الأول')
     expect(api.requestPasswordReset.mock.calls.length).toBe(0)
   })
@@ -348,7 +386,7 @@ describe('LoginPage — الدخول بجوجل (3A-931)', () => {
 
   it('الزر ظاهر في وضع التسجيل أيضاً — نفس الزر للوضعين', async () => {
     renderLogin()
-    fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
+    openSignup()
     await flush()
     fireEvent.click(screen.getByRole('button', { name: /الدخول بجوجل/ }))
     await flush()
@@ -422,21 +460,81 @@ describe('LoginPage — الدخول بجوجل (3A-931)', () => {
 })
 
 // ============================================================================
-// اسم المستخدم عند التسجيل (MR-D121 + قرار سند النهائي): الحساب الجديد
-// غير مفعّل، وبوابة 0091 ترفض set_teacher_handle قبل التفعيل — فالحقل
-// مقفول وسطر واحد يوضّح إن الاسم بيتولّد تلقائياً بعد التفعيل، بدل حقل
-// بيقبل كتابة من غير ما تتحفظ.
+// خانة اسم المستخدم اتشالت من فورم التسجيل (قرار بودي: «خلاص متظهرش») —
+// الاسم بيتولّد تلقائياً بعد التفعيل، فمفيش خانة بتقبل كتابة من غير ما تتحفظ.
 // ============================================================================
-describe('LoginPage — حقل اسم المستخدم عند التسجيل (MR-D121)', () => {
+describe('LoginPage — مفيش خانة اسم مستخدم في التسجيل (MR-D121)', () => {
   afterEach(() => {
     cleanup()
   })
 
-  it('التسجيل: الحقل مقفول وسطر «بيتولّد تلقائياً بعد التفعيل» ظاهر', () => {
+  it('التسجيل: خانة اسم المستخدم وسطر «بيتولّد تلقائياً» مش ظاهرين', () => {
     renderLogin()
-    fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
-    const field = screen.getByLabelText('اسم المستخدم (بالإنجليزية)') as HTMLInputElement
-    expect(field.disabled).toBe(true)
-    expect(screen.getByText(/بيتولّد تلقائياً بعد تفعيل حسابك/)).toBeTruthy()
+    openSignup()
+    expect(screen.queryByLabelText('اسم المستخدم (بالإنجليزية)')).toBeNull()
+    expect(screen.queryByText(/بيتولّد تلقائياً بعد تفعيل حسابك/)).toBeNull()
+  })
+})
+
+// قرار المالك ١١ ديسمبر: شريط واحد فوق الفورم بدل شريطين مكررين. الاختبار
+// ده بيقفل السلوك الجديد نفسه — لو حد رجّع التاب التاني، يقع فورًا.
+describe('LoginPage — شريط واحد فوق الفورم (قرار ١١ ديسمبر)', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  // 12 Dec 2026 (مساءً): تاب الرقم رجع مفتوح افتراضياً بعد ما الدخول بقى
+  // بيتحقق من رقم المدرس المسجّل صاحب الإيميل عبر دالة phone-login.
+  // 12 Dec 2026 (مساءً): التاب مقفول افتراضياً، وبيظهر بس في بيئة
+  // اتحدد فيها VITE_PHONE_PASSWORD_ENABLED=true (الديمو).
+  // 2026-12-12 (قرار بودي): شيل التابات — خانة واحدة للدخول، والتسجيل لينك.
+  it('مفيش تابات خالص، وفيه خانة واحدة ولينك «اعمل حساب جديد»', () => {
+    renderLogin()
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+    expect(screen.getByLabelText('البريد الإلكتروني')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'اعمل حساب جديد' })).toBeTruthy()
+  })
+
+  it('الانتقال للتسجيل بيفتحه وبيظهر خانة اسم المدرس', () => {
+    renderLogin()
+    expect(screen.queryByLabelText('اسم المدرس')).toBeNull()
+    openSignup()
+    expect(screen.getByLabelText('اسم المدرس')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'إنشاء الحساب' })).toBeTruthy()
+  })
+})
+
+describe('LoginPage — CAPTCHA على الدخول والاستعادة (F5)', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllEnvs()
+  })
+  beforeEach(() => {
+    api.signInWithEmail.mockReset()
+    api.requestPasswordReset.mockReset()
+    api.googleProviderEnabled.mockResolvedValue(true)
+  })
+  it('بمفتاح موقع وبلا توكن: الدخول مرفوض محلياً ولا نداء شبكة', async () => {
+    vi.stubEnv('VITE_CAPTCHA_SITE_KEY', 'site-key-test')
+    const { container } = renderLogin()
+    fillEmailPassword()
+    const form = container.querySelector('form')
+    expect(form).toBeTruthy()
+    if (form) fireEvent.submit(form)
+    expect(await screen.findByText('كمّل تحدي «أنا لست روبوت» الأول وبعدين جرّب تاني.'))
+    expect(api.signInWithEmail).not.toHaveBeenCalled()
+  })
+  it('بمفتاح موقع وبلا توكن: استعادة كلمة المرور مرفوضة محلياً ولا نداء شبكة', async () => {
+    vi.stubEnv('VITE_CAPTCHA_SITE_KEY', 'site-key-test')
+    const { container } = renderLogin()
+    fireEvent.click(screen.getByRole('button', { name: /نسيت كلمة المرور/ }))
+    fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
+      target: { value: 'teacher@example.com' },
+    })
+    const form = container.querySelector('form')
+    expect(form).toBeTruthy()
+    if (form) fireEvent.submit(form)
+    expect(await screen.findByText('كمّل تحدي «أنا لست روبوت» الأول وبعدين جرّب تاني.'))
+    expect(api.requestPasswordReset).not.toHaveBeenCalled()
   })
 })

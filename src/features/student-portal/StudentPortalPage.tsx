@@ -9,6 +9,7 @@ import {
   Clock,
   GraduationCap,
   Link2,
+  Link2Off,
   NotebookPen,
   Play,
   ReceiptText,
@@ -25,11 +26,13 @@ import { daysLabel, formatMoney, formatTime12, safeExternalUrl } from '../../lib
 import { PublicPageShell } from '../../components/PublicPageShell'
 import { fmtScore, pctOf, ASSESSMENT_TYPE_LABELS } from '../grades/api'
 import { PAYMENT_METHOD_LABELS } from '../invoices/api'
+import { portalInvoiceBadge, portalSummaryState } from './invoiceBadge'
 import { periodLabel } from '../schedule/api'
 import {
   studentPortalAttMeta,
   fetchStudentPushStatus,
   studentPortalErrorInfo,
+  isDeadPortalCredential,
   subscribeStudentPush,
   unsubscribeStudentPush,
   type StudentPortalBrand,
@@ -47,6 +50,7 @@ import {
 import { ClaimPasswordCard, PortalLoginForm, SessionAccountCard } from '../portal/accessUi'
 import { TeacherRatingCard } from '../profile/TeacherRatingCard'
 import { PortalInstallCard } from '../portal/PortalInstallCard'
+import { CopyLinkCard } from './CopyLinkCard'
 import { StudentPortalContentSection } from './StudentPortalContent'
 import { UpcomingSessionsCalendar } from './UpcomingSessionsCalendar'
 import { STUDENT_PORTAL, useStudentPortalOverview } from './hooks'
@@ -235,6 +239,17 @@ export function StudentPortalPage() {
     </Card>
   )
 
+  // «مش عندك كلمة سر؟ اطلب رابط من المدرس» (OS-2019): الرابط الميت/الناقص
+  // كان طريقاً مسدوداً لمن معندوش كلمة سر — الشاشة بتشرح الطريقين مع بعض.
+  const loginBlock = (
+    <>
+      {loginCard}
+      <p className="text-muted text-[13px] text-center mt-2 mb-0">
+        {t('studentPortal.noPasswordHint')}
+      </p>
+    </>
+  )
+
   if (!urlToken && !sessionChecked) {
     return (
       <StudentPortalShell>
@@ -244,7 +259,14 @@ export function StudentPortalPage() {
   }
 
   if (!rawToken) {
-    return <StudentPortalShell>{loginCard}</StudentPortalShell>
+    return (
+      <PortalMessage
+        icon={Link2Off}
+        title={t('studentPortal.pageIncompleteTitle')}
+        hint={t('studentPortal.pageIncompleteHint')}
+        extra={loginBlock}
+      />
+    )
   }
 
   if (overviewQ.isPending) {
@@ -261,9 +283,7 @@ export function StudentPortalPage() {
     // غير صالحة) — أخطاء الشبكة العابرة تبقى رسالة بلا نموذج. رسالة
     // الخطأ تُقرأ من خاصية message مباشرة: أخطاء PostgREST كائنات
     // عادية لا مثيلات Error فـ instanceof لا يكفي.
-    const errMsg =
-      (overviewQ.error as { message?: string } | null)?.message ?? String(overviewQ.error ?? '')
-    const credentialDead = errMsg.includes('invalid or expired')
+    const credentialDead = isDeadPortalCredential(overviewQ.error)
     return (
       <PortalMessage
         icon={Clock}
@@ -275,7 +295,7 @@ export function StudentPortalPage() {
               <Button onClick={() => void overviewQ.refetch()}>{t('common.retry')}</Button>
             </div>
           ) : credentialDead ? (
-            loginCard
+            loginBlock
           ) : undefined
         }
       />
@@ -305,6 +325,12 @@ export function StudentPortalPage() {
         <div className="text-muted text-[13.5px] mt-0.5">
           {t('studentPortal.pageCodeLabel')} <span dir="ltr">{o.student.code}</span>
           {o.student.grade ? ` · ${o.student.grade}` : ''}
+          {/* D143: طالب مش على أي مجموعة نشطة — سطر واضح بدل ما البوابة تسكت */}
+          {o.student.active_group_count === 0 && (
+            <div className="text-[13px] font-semibold text-bad-text mt-1">
+              {t('studentPortal.pageNoActiveGroup')}
+            </div>
+          )}
         </div>
         {(o.sections.homework || o.sections.money) && (
           <div
@@ -329,9 +355,14 @@ export function StudentPortalPage() {
                 <div className="text-muted text-[12px] font-semibold mb-0.5">{t('studentPortal.pageBalanceDueLabel')}</div>
             {o.balance > 0 ? (
               <div className="text-[20px] font-extrabold text-bad-text">{formatMoney(o.balance)}</div>
-            ) : o.invoices.length === 0 ? (
+            ) : portalSummaryState(o) === 'no_invoices' ? (
               <div className="text-[20px] font-extrabold text-muted">
                 {t('studentPortal.pageNoInvoices')}
+              </div>
+            ) : portalSummaryState(o) === 'no_dues' ? (
+              /* D144: كل الفواتير ملغاة/صفرية — «مفيش مستحق»، مش «مسدد» */
+              <div className="text-[20px] font-extrabold text-muted">
+                {t('studentPortal.pageNoDues')}
               </div>
             ) : (
               <div className="text-[20px] font-extrabold text-ok-text flex items-center justify-center gap-1.5">
@@ -345,8 +376,10 @@ export function StudentPortalPage() {
       </Card>
 
       {/* تثبيت التطبيق على الجهاز (ملاحظة المالك 2026-11-28) — فوق
-          مفتاح الإشعارات كمجموعة واحدة «ثبّت وفعّل» */}
+          مفتاح الإشعارات كمجموعة واحدة «ثبّت وفعّل»، ومعاها نسخ الرابط
+          (OS-2019) لأن الرابط هو الاعتماد الوحيد وبيتوه من واتساب */}
       <div className="rise-in" style={{ animationDelay: '40ms' }}>
+        <CopyLinkCard />
         <PortalInstallCard />
       </div>
 
@@ -376,7 +409,15 @@ export function StudentPortalPage() {
           <SectionTitle icon={Users}>{t('studentPortal.pageGroupsTitle')}</SectionTitle>
           {o.groups.map((g) => (
             <Card key={g.name}>
-              <div className="font-bold text-[15px]">{g.name}</div>
+              <div className="font-bold text-[15px] flex items-center gap-2">
+                <span className="min-w-0 truncate">{g.name}</span>
+                {/* D143: المؤرشفة تتعلّم بوضوح ومواعيدها مش معروضة */}
+                {g.archived && (
+                  <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-soft text-muted border-border">
+                    {t('studentPortal.pageGroupArchived')}
+                  </span>
+                )}
+              </div>
               {/* البيانات الوصفية سطراً سطراً (قاعدة كروت البوابة —
                   ملاحظة المالك 2026-11-28): كل موعد في سطر بيومه وميعاده،
                   والقاعة في سطر آخر موعد — مواعيد المجموعة الكاملة (3A-926) */}
@@ -581,13 +622,17 @@ export function StudentPortalPage() {
                 <span className="font-semibold text-[15px] flex-1 min-w-0 truncate">
                   {periodLabel(inv.period_month)} — {inv.group_name}
                 </span>
-                {inv.status === 'voided' ? (
+                {portalInvoiceBadge(inv) === 'voided' ? (
                   <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-soft text-muted border-border">
                     {t('studentPortal.pageInvoiceVoided')}
                   </span>
-                ) : inv.is_paid ? (
+                ) : portalInvoiceBadge(inv) === 'paid' ? (
                   <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-ok/10 text-ok-text border-ok/30">
                     {t('studentPortal.pageInvoicePaid')}
+                  </span>
+                ) : portalInvoiceBadge(inv) === 'nothing_due' ? (
+                  <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-soft text-muted border-border">
+                    {t('studentPortal.pageInvoiceNoAmount')}
                   </span>
                 ) : (
                   <span className="shrink-0 text-[12px] font-bold border rounded-full px-2.5 py-1 bg-bad/10 text-bad-text border-bad/30">
@@ -597,7 +642,7 @@ export function StudentPortalPage() {
               </div>
               {/* الملغاة بلا سطر مال (MR-D106): أرقامها مصفّرة خادمياً
                   فعرض «إجمالي 0 · مدفوع 0» كان يقرأها خالصة */}
-              {inv.status !== 'voided' && (
+              {inv.status !== 'voided' && portalInvoiceBadge(inv) !== 'nothing_due' && (
                 <div className="text-muted text-[12px] mt-0.5">
                   {t('studentPortal.pageInvoiceLine', { total: formatMoney(inv.total), paid: formatMoney(inv.paid) })}
                 </div>

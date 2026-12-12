@@ -183,54 +183,65 @@ export function useCurrentTeacher(): TeacherResolution {
       const db = supabase!
       const uid = user!.id
 
-      // ادعاء دعوات البريد المعلّقة (migration ‏0006) قبل قراءة العضويات:
-      // دعوة ببريد هذا المستخدم تتحول لعضوية فعّالة هنا، فتظهر في حلّ
-      // الهوية نفسه ويدخل المساعد حساب المدرس بلا أي خطوة يدوية.
-      // فشل الادعاء (شبكة/خادم) لا يكسر الحلّ — نكمل بالحالة الحالية.
-      if (!claimAttemptedFor.has(uid)) {
-        claimAttemptedFor.add(uid)
-        try {
-          await claimTeacherInvites()
-        } catch (err) {
-          // تجاهل متعمّد (لا يكسر حلّ الهوية) لكنه يُسجَّل، وتُرفع
-          // علامة المحاولة حتى يُعاد الادعاء عند الحلّ التالي (PAT-2)
-          console.warn('[identity] invite claim failed, will retry on next resolution', err)
-          claimAttemptedFor.delete(uid)
-        }
-      }
+      // (D132 — أداء) قراءات الإقلاع الثلاث كانت متسلسلة: ادعاء الدعوات ←
+      // ملفات المدرس ← العضويات، أي ثلاث جولات شبكة قبل أي داتا صفحة، وكل
+      // جولة تُضاف كاملة لزمن فتح الشاشة. الآن تنطلق الثلاثة معاً. الادعاء
+      // وحده يعتمد عليه شيء: دعوة تصبح عضوية فوراً، فلو ادّعى دعوة فعلية
+      // (claimed > 0) نعيد قراءة العضويات مرة واحدة — مسار نادر لا يكلّف
+      // شيئاً في الفتح العادي. فشل الادعاء لا يكسر الحلّ (نكمل بالحالة).
+      const shouldClaim = !claimAttemptedFor.has(uid)
+      if (shouldClaim) claimAttemptedFor.add(uid)
+      const claimPromise = shouldClaim
+        ? claimTeacherInvites().catch((err) => {
+            claimAttemptedFor.delete(uid)
+            console.warn('[identity] invite claim failed, will retry on next resolution', err)
+            return null
+          })
+        : Promise.resolve(null)
 
-      let { data: ownRows, error: ownErr } = await db
-        .from('teachers')
-        .select(TEACHER_COLS)
-        .eq('owner_user_id', uid)
-        .order('created_at', { ascending: true })
-      if (ownErr) {
-        if (isMissingAccountActivatedColumn(ownErr)) {
-          // 0055 غير مطبقة بعد — نرجع لقائمة الأعمدة القديمة مع
-          // الافتراضي true (نفس افتراضي المهاجرة).
-          const retry = await db
-            .from('teachers')
-            .select(TEACHER_COLS_BASE)
-            .eq('owner_user_id', uid)
-            .order('created_at', { ascending: true })
-          if (retry.error) throw retry.error
-          ownRows = (retry.data ?? []).map(withAccountActivatedDefault)
-          ownErr = null
-        } else {
-          throw ownErr
-        }
+      const ownPromise = (async () => {
+        const first = await db
+          .from('teachers')
+          .select(TEACHER_COLS)
+          .eq('owner_user_id', uid)
+          .order('created_at', { ascending: true })
+        if (!first.error) return first.data ?? []
+        if (!isMissingAccountActivatedColumn(first.error)) throw first.error
+        // 0055 غير مطبقة بعد — نرجع لقائمة الأعمدة القديمة مع
+        // الافتراضي true (نفس افتراضي المهاجرة).
+        const retry = await db
+          .from('teachers')
+          .select(TEACHER_COLS_BASE)
+          .eq('owner_user_id', uid)
+          .order('created_at', { ascending: true })
+        if (retry.error) throw retry.error
+        return (retry.data ?? []).map(withAccountActivatedDefault)
+      })()
+
+      const membersQuery = () =>
+        db
+          .from('teacher_members')
+          .select(MEMBER_COLS)
+          .eq('user_id', uid)
+          .eq('status', 'active')
+          .order('created_at', { ascending: true })
+
+      const [claimRes, ownRows, membersFirst] = await Promise.all([
+        claimPromise,
+        ownPromise,
+        membersQuery(),
+      ])
+      if (membersFirst.error) throw membersFirst.error
+      let memberRows = membersFirst.data
+      if (claimRes && claimRes.claimed > 0) {
+        // الدعوة صارت عضوية الآن، والقراءة المتوازية سبقتها — نعيدها مرة.
+        const again = await membersQuery()
+        if (again.error) throw again.error
+        memberRows = again.data
       }
-      let ownTeachers = ownRows ?? []
+      let ownTeachers = ownRows
       // السنتر الأساسي: الصف التاريخي id = uid إن وُجد، وإلا الأقدم
       const ownTeacher = ownTeachers.find((t) => t.id === uid) ?? ownTeachers[0] ?? null
-
-      const { data: memberRows, error: memErr } = await db
-        .from('teacher_members')
-        .select(MEMBER_COLS)
-        .eq('user_id', uid)
-        .eq('status', 'active')
-        .order('created_at', { ascending: true })
-      if (memErr) throw memErr
       const memberships = (memberRows ?? []).map(toMemberRow)
 
       // اختيار السنتر النشط — القاعدة الخالصة (pickActiveTeacher):

@@ -82,11 +82,22 @@ export interface BalanceRow {
 export interface StudentRow {
   id: string
   name: string
+  /**
+   * موبايل الطالب — اختياري: نشر أقدم للمستدعي/محاكاة بلا عمود الموبايل
+   * يتركه غائباً، فكشف التكرار بالاسم وحده (لا تخمين ولا تعطيل).
+   */
+  phone?: string | null
 }
 
 export interface AttendanceRow {
   student_id: string
   status: string | null
+  /**
+   * تاريخ حصة صف الحضور (YYYY-MM-DD) — اختياري بنفس منطق phone:
+   * غيابه (نشر أقدم/محاكاة) = صف بلا تاريخ، يُستثنى من فلترة الفترة
+   * فقط ولا يُسقط القراءة.
+   */
+  session_date?: string | null
 }
 
 export interface PaymentRow {
@@ -274,6 +285,13 @@ export interface AssistantDeps {
    * غير مضبوط. يُنفَّذ في index.ts من متغيرات البيئة فقط.
    */
   platformKeyStatus?: () => { configured: boolean; provider: string | null; model: string | null }
+  /**
+   * هل حساب السنتر مفعّل (teachers.account_activated — 0055/0090)؟
+   * اختياري بنمط بقية الاعتماديات: غيابه = مفعّل (نشر أقدم/محاكاة).
+   * الحساب غير المفعّل كان ياخد شات كامل ويرفض عند الكتابة فقط
+   * (عيب QA 2026-12-11) — الآن يُرفض من أول رسالة برسالة واضحة.
+   */
+  isTeacherActivated?: (teacherId: string) => Promise<boolean>
   /**
    * فحص حد رسائل الذكاء (0062 ‏check_usage_limit) — اختياري: غيابه أو
    * أي خطأ فيه = بلا حد (يُسمح). الحد قاعدة أعمال لا حدود أمنية،
@@ -793,7 +811,7 @@ export const ASSISTANT_TOOL_SCHEMAS: ToolSchema[] = [
   {
     name: 'entity_search',
     description:
-      'قراءة: بحث موحّد بالاسم عن أي كيان في السنتر — طالب أو مجموعة (وحصة قادمة للمجموعات المطابقة) من سؤال واحد',
+      'قراءة: بحث موحّد بالاسم عن أي كيان في السنتر — طالب أو مجموعة (وحصة قادمة للمجموعات المطابقة) من سؤال واحد. النتائج دقيقة افتراضياً؛ لو رجّع match_quality=near قول للمدرّس صراحةً إن دي «نتائج قريبة» مش مطابقة بالاسم',
     parameters: {
       type: 'object',
       properties: {
@@ -1191,6 +1209,12 @@ export interface AddStudentPayload {
   guardian_name?: string
   guardian_phone?: string
   grade?: string
+  /**
+   * موافقة صريحة على إضافة طالب مكرر (طلب المالك 2026-12-11): لا تُضبط
+   * إلا حين يجيب المدرّس على سؤال التكرار بـ«ضيفه برضه» — وبلاها يرفض
+   * التنفيذ أي إضافة تطابق طالباً موجوداً.
+   */
+  allow_duplicate?: boolean
 }
 
 interface ToolSpec {
@@ -1384,6 +1408,12 @@ export function buildPermissionMatrix(): AssistantPermissionMatrix {
 export interface DeterministicPlannerDeps {
   /** مجموعات السنتر (اسم + معرّف) لحلّ المجموعة بالاسم — فشلها = قائمة فارغة */
   loadGroups: (teacherId: string) => Promise<{ id: string; name: string }[]>
+  /**
+   * طلاب السنتر (اسم + موبايل) لكشف التكرار قبل اقتراح إضافة — غيابها
+   * أو فشلها = بلا كشف تكرار في التخطيط، ويبقى حارس التنفيذ في
+   * executeAction (لا إضافة مكررة صامتة في أي حال).
+   */
+  loadStudents?: (teacherId: string) => Promise<StudentRow[]>
   /** ساعة قابلة للحقن (افتراضياً Date.now) لعبارات «الشهر ده/اللي فات/الجاي» */
   now?: () => number
   /**
@@ -1686,8 +1716,18 @@ function shiftedMonthKey(year: number, month: number, delta: number): string {
  * عبارة الشهر في النص المُطبَّع → 'YYYY-MM' أو null (لا عبارة شهر).
  * الترتيب: صيغة YYYY-MM حرفية، عبارات نسبية (الجاي/اللي فات/ده)،
  * «شهر <رقم>»، ثم اسم شهر عربي (بالسنة الحالية ما لم تُذكر سنة صريحة).
+ *
+ * `preferFuture` (طلب المالك 2026-12-11): في المسارات المستقبلية
+ * (توليد الحصص) الشهر اللي عدّى في السنة الحالية يُفهم على السنة
+ * الجاية — «شهر فبراير» في ديسمبر = فبراير ٢٠٢٧. المسارات القرائية
+ * (تحصيل/حصص) تبقى على السنة الحالية لأن السؤال فيها عن الماضي
+ * الطبيعي، والفرق مقصود لا سهو.
  */
-export function resolveMonthPhrase(norm: string, nowMs: number): string | null {
+export function resolveMonthPhrase(
+  norm: string,
+  nowMs: number,
+  opts?: { preferFuture?: boolean },
+): string | null {
   const literal = norm.match(/(\d{4})-(\d{1,2})/)
   if (literal) {
     const m = Number(literal[2])
@@ -1726,14 +1766,21 @@ export function resolveMonthPhrase(norm: string, nowMs: number): string | null {
     }
   }
   const yearMatch = norm.match(/\b(20\d{2})\b/)
-  const namedYear = yearMatch ? Number(yearMatch[1]) : year
+  const explicitYear = yearMatch ? Number(yearMatch[1]) : null
+  // سنة الشهر المسمّى: الصريحة إن ذُكرت، وإلا الحالية — وفي المسار
+  // المستقبلي وحده تتقدّم سنة إن كان الشهر قد فات في السنة الحالية.
+  const monthYear = (m: number): number => {
+    if (explicitYear !== null) return explicitYear
+    if (opts?.preferFuture && m < month) return year + 1
+    return year
+  }
   const numeric = norm.match(/شهر\s+(\d{1,2})\b/)
   if (numeric) {
     const m = Number(numeric[1])
-    if (m >= 1 && m <= 12) return monthKeyOf(namedYear, m)
+    if (m >= 1 && m <= 12) return monthKeyOf(monthYear(m), m)
   }
   for (const [name, m] of Object.entries(AR_MONTH_NAMES)) {
-    if (norm.includes(name)) return monthKeyOf(namedYear, m)
+    if (norm.includes(name)) return monthKeyOf(monthYear(m), m)
   }
   return null
 }
@@ -2391,6 +2438,76 @@ export function setHomeworkGuidanceText(): string {
   return 'تعليم الواجب بيتم من نتيجة ملخص الواجب نفسه: اطلب ملخص واجب المجموعة الأول وعلّم من نتيجته — أو بالصيغة المنمّطة set-homework:<sessionId>:<studentId>:<1|0>، وبيظهر لك بطاقة تأكيد قبل أي تنفيذ.'
 }
 
+
+/**
+ * استخراج اسم شخص محتمل من سؤال قراءة (عيب 2026-12-11): «متأخرات محمد
+ * احمد» كان يسقط على استعلام المركز كله. الكلمات الوظيفية وأسماء
+ * النوايا تُطرح، والباقي يُعتبر مرشّح اسم — الحارس بعدها يقرر: تطابق
+ * مؤكد → نتيجة الطالب، لا تطابق → سؤال «تقصد مين؟» بلا أي استعلام.
+ */
+const NAME_STOPWORDS = new Set([
+  'متأخرات', 'متاخرات', 'متاخر', 'متأخر', 'عليه', 'عليها', 'عليهم', 'على',
+  'غياب', 'غاب', 'غيابات', 'كتير', 'كتيرر', 'تحصيل', 'حصّلت', 'حصت', 'حصلت',
+  'الشهر', 'شهر', 'النهارده', 'النهاردة', 'اليوم', 'امبارح', 'الاسبوع',
+  'كام', 'قد', 'ايه', 'مين', 'اللي', 'الذي', 'من', 'في', 'عن', 'على',
+  'الطالب', 'الطالبة', 'طالب', 'طلاب', 'الطلاب', 'المجموعة', 'مجموعة',
+  'ملخص', 'اعرض', 'اعرضلي', 'عرض', 'قولي', 'قول', 'عايز', 'اريد', 'أريد',
+  'بكام', 'فلوس', 'فلوسه', 'دفع', 'دفعات', 'المركز', 'دلوقتي', 'لو', 'سمحت',
+  'ده', 'دي', 'هو', 'هي', 'فيه', 'فيهه', 'بس', 'كل', 'ولا', 'او', 'أو',
+])
+
+/**
+ * مفردات المجال نفسها مش أسماء ناس: «الفواتير المستحقة بكام؟» كان الحارس
+ * بيقراها اسم طالب ويرد «مفيش طالب اسمه…». وجود أي كلمة من دول في
+ * المرشّح يعني السؤال مش سؤال اسم، فالحارس ما يشتغلش والنية تروح لمسارها.
+ */
+const NAME_DOMAIN_TOKENS = new Set([
+  'فواتير', 'الفواتير', 'فاتوره', 'الفاتوره', 'فاتورة', 'الفاتورة',
+  'مستحق', 'المستحق', 'مستحقه', 'المستحقه', 'مستحقات', 'المستحقات',
+  'مبلغ', 'المبلغ', 'اجمالي', 'الاجمالي', 'رصيد', 'الرصيد', 'ارصده', 'الارصده',
+  'مدفوع', 'المدفوع', 'مدفوعات', 'المدفوعات', 'دفعه', 'الدفعه',
+  'تحصيلات', 'التحصيلات', 'مديونيه', 'المديونيه', 'ديون', 'الديون',
+  'اقساط', 'الاقساط', 'حضور', 'الحضور', 'غيابات', 'الغيابات',
+  'واجبات', 'الواجبات', 'حصص', 'الحصص', 'درجات', 'الدرجات',
+  'امتحانات', 'الامتحانات', 'تقرير', 'التقرير', 'ملخص', 'الملخص',
+  'احصائيات', 'الاحصائيات', 'بيانات', 'البيانات', 'حساب', 'الحساب',
+  'مركز', 'المركز', 'جدول', 'الجدول', 'مجموعات', 'المجموعات',
+  'مجموعه', 'المجموعه', 'مجموعة', 'المجموعة', 'حصه', 'الحصه', 'واجب', 'الواجب',
+  'بتاع', 'بتاعت', 'بتوع', 'كده', 'كام', 'بكام',
+])
+
+export function extractNameCandidate(norm: string): string | null {
+  const tokens = norm
+    // علامات الترقيم العربية (؟ ، ؛ ٫ ٬ ۔) جوّه نطاق 0600-06FF، فلازم
+    // تتشال قبل التقطيع وإلا «متأخرات؟» ما تطابقش «متأخرات» وتتحوّل اسم
+    .replace(/[\u060C\u061B\u061F\u066B\u066C\u06D4]/g, ' ')
+    .split(/\s+/)
+    .map((t) => t.replace(/[^\u0600-\u06FF0-9a-zA-Z]/g, ''))
+    .filter(Boolean)
+  const rest = tokens.filter((t) => !NAME_STOPWORDS.has(t) && !/^\d+$/.test(t))
+  if (rest.some((t) => NAME_DOMAIN_TOKENS.has(t))) return null
+  if (rest.length === 0 || rest.length > 4) return null
+  const joined = rest.join(' ')
+  if (joined.replace(/\s/g, '').length < 3) return null
+  return joined
+}
+
+/** أقرب الأسماء المرشّحة لاسم لم يطابق — تشابه رموز بسيط */
+function nearestNames(candidate: string, names: string[], limit = 3): string[] {
+  const candTokens = similarityTokens(candidate)
+  const scored = names.map((name) => {
+    const tokens = similarityTokens(name)
+    const shared = candTokens.filter((t) => tokens.includes(t)).length
+    const prefix = tokens.some((t) => t.startsWith(candTokens[0] ?? '\u0000')) ? 1 : 0
+    return { name, score: shared * 2 + prefix }
+  })
+  return scored
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((s) => s.name)
+}
+
 /** خطوة قراءة المتأخرات — بناء واحد لكل مسارات التوجيه */
 function unpaidReadStep(): PlannedStep {
   return { type: 'read', tool: 'unpaid_students', args: {} }
@@ -2437,14 +2554,26 @@ function firstNumberIn(norm: string): number | null {
   return null
 }
 
-/** خطوة قراءة الغياب — الحد من أول عدد في الأمر، وافتراضياً 3 كالنحو الحرفي */
-function absenceReadStep(norm: string): PlannedStep {
+/**
+ * خطوة قراءة الغياب — الحد من أول عدد في الأمر، وافتراضياً 3 كالنحو الحرفي.
+ * «أكتر من 3» نصّاً صريحاً = مقارنة صارمة (> 3) لا «>= 3»: طالب غاب 3
+ * بالظبط مابقاش إجابة سؤال «أكتر من 3» (عيب QA 2026-12-11).
+ * وفترة زمنية في الأمر («الأسبوع ده»/«الشهر ده»/«امبارح») تتحول لنطاق
+ * تواريخ حقيقي في القراءة بدل إجمالي كل الأوقات.
+ */
+function absenceReadStep(norm: string, nowMs: number): PlannedStep {
   const n = firstNumberIn(norm)
-  return {
-    type: 'read',
-    tool: 'absence_summary',
-    args: { min_absences: n !== null && n >= 1 ? n : 3 },
+  const strict = /(اكتر|اكثر|فوق|يتعدي|عدي)\s*(من)?/.test(norm)
+  const threshold = n !== null && n >= 1 ? n : 3
+  const args: Record<string, unknown> = {
+    min_absences: strict && n !== null && n >= 1 ? threshold + 1 : threshold,
   }
+  const range = resolveRelativeDateRange(norm, nowMs)
+  if (range) {
+    args.from = range.from
+    args.to = range.to
+  }
+  return { type: 'read', tool: 'absence_summary', args }
 }
 
 /** خطوة قراءة التحصيل: فترة صريحة، وإلا تاريخ نسبي، وإلا شهر العبارة، وإلا الشهر الحالي */
@@ -2599,6 +2728,45 @@ function isRemainderFollowUp(norm: string): boolean {
  * لأحدث طلب شهري النطاق في المحادثة ولو فصل بينهما سؤال آخر: ذاكرة
  * الجلسة أطول من «آخر رسالة فقط» (الجيل التالي).
  */
+/**
+ * علامات الاستكمال المحضة (عيب QA 2026-12-11): «كمّل»، «ملخص»،
+ * «والتاني؟»، «طب»، «تمام» — رسالة لا تحمل طلباً جديداً بذاتها،
+ * معناها «كمّل على اللي قبله». تُستخدم لاختيار آخر طلب **حقيقي** في
+ * المحادثة بدل آخر رسالة، فلا تنكسر السلسلة بعد أول متابعة.
+ */
+const CONTINUATION_ONLY_MARKERS = new Set([
+  'كمل', 'كمّل', 'ملخص', 'تمام', 'طيب', 'طب', 'ماشي', 'ايوة', 'ايوه', 'اه',
+  'اوك', 'ok', 'وبعدين', 'وبعدها', 'التاني', 'التانيه', 'التانى', 'التالية',
+  'الباقي', 'باقي', 'وكمان', 'وبس', 'يعني',
+])
+
+/** هل الرسالة علامات استكمال فقط (بلا طلب جديد)؟ */
+function isContinuationOnly(norm: string): boolean {
+  const tokens = similarityTokens(norm).filter((t) => t !== 'و' && t !== '؟')
+  if (tokens.length === 0 || tokens.length > 4) return false
+  return tokens.every((t) => {
+    const bare = t.startsWith('و') && t.length > 2 ? t.slice(1) : t
+    if (CONTINUATION_ONLY_MARKERS.has(t) || CONTINUATION_ONLY_MARKERS.has(bare)) return true
+    // أجزاء عبارة الشهر («الشهر اللي فات») ليست طلباً جديداً بذاتها
+    return /^(الشهر|شهر|اللي|اللى|فات|الماضي|السابق|الجاي|القادم|ده|دا|الحالي|كام|امتى|ايه)$/.test(
+      bare,
+    )
+  })
+}
+
+/** آخر طلب مستخدم حقيقي في المحادثة (يتخطى رسائل الاستكمال المحضة) */
+function lastMeaningfulUserTurn(history: ChatHistoryTurn[]): ChatHistoryTurn | null {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const t = history[i]
+    if (t.role !== 'user') continue
+    const norm = normalizeArabicText(transliterateFrancoText(t.text))
+    if (!norm) continue
+    if (isContinuationOnly(norm)) continue
+    return t
+  }
+  return null
+}
+
 function augmentWithHistory(raw: string, history: ChatHistoryTurn[]): string | null {
   const norm = normalizeArabicText(raw)
   // متابعة شهر قد تأتي بكلمة «شهر» عارية بلا أداة («wel shahr elly
@@ -2612,7 +2780,9 @@ function augmentWithHistory(raw: string, history: ChatHistoryTurn[]): string | n
   if (similarityTokens(norm).length > (monthFollowUp ? 4 : 3)) return null
   const userTurns = history.filter((t) => t.role === 'user')
   if (userTurns.length === 0) return null
-  let prevUser = userTurns[userTurns.length - 1]
+  // آخر طلب حقيقي لا آخر رسالة: «كمّل» بعد «والتاني؟» كان يلتصق
+  // بالمتابعة السابقة فيسقط الطلب الأصلي (عيب QA 2026-12-11)
+  let prevUser = lastMeaningfulUserTurn(userTurns) ?? userTurns[userTurns.length - 1]
   if (monthFollowUp) {
     for (let i = userTurns.length - 1; i >= 0; i--) {
       // رسائل المحادثة السابقة قد تكون فرانكو هي الأخرى — نقحرتها
@@ -2971,6 +3141,9 @@ export const INTENT_REGISTRY: IntentSpec[] = [
         // «يومي ماشي ازاي؟» — سؤال ملخص يومي عامي بلا لفظ «ملخص»:
         // عبارته مركّبة مميزة لا تصادف أسئلة الموضوعات المفردة
         cue('يومي ماشي', 0.9),
+        // «ملخص» وحدها / «اعملي ملخص سريع» (عيب QA 2026-12-11): كانت
+        // تسقط لشبكة القدرات أو تُلصق بالطلب السابق
+        cue('ملخص', 0.8),
       ]),
     ],
     boosters: [cue('النهارده'), cue('اليوم')],
@@ -3058,6 +3231,9 @@ export const INTENT_REGISTRY: IntentSpec[] = [
         cue('اللي فاكره', 0.95),
         cue('فاكره عني', 0.95),
         cue('محفوظ عني', 0.9),
+        // نص زر «ذاكرة المساعد عنك» نفسه (عيب QA 2026-12-11): الزر
+        // كان يبعت الجملة فترجع شبكة القدرات فيدور في حلقة
+        cue('ذاكره المساعد', 0.95),
       ]),
     ],
     boosters: [cue('وريني'), cue('ايه')],
@@ -3192,6 +3368,9 @@ function anagramKey(s: string): string {
 
 /** حدّ التشابه الغني للكلمة: أقل منه تُصفَّر المساهمة (ضد الضجيج) */
 const RICH_TOKEN_FLOOR = 0.55
+/** أقل طول لرمز يسمح بالمطابقة الضبابية في أسماء الكيانات — تحته
+ * المطابقة بالحرف فقط (عيب «محمد»/«أحمد»، 2026-12-11) */
+const MIN_FUZZY_TOKEN_LENGTH = 5
 
 /**
  * تشابه كلمتين غني (محرك التصنيف): تطابق = 1، جذر موحّد = 0.95،
@@ -4057,7 +4236,8 @@ export class DeterministicPlanner implements AssistantPlanner {
           ],
         }
       }
-      const base = resolveMonthPhrase(norm, nowMs) ?? currentMonthKey(nowMs)
+      const base =
+        resolveMonthPhrase(norm, nowMs, { preferFuture: true }) ?? currentMonthKey(nowMs)
       const steps = consecutiveMonths(base, span).map((month) => ({
         tool: 'generate_sessions',
         payload: { group_id: res.group.id, month },
@@ -4067,7 +4247,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     // مجموعتان مسمّاتان صراحة في طلب واحد (بلا امتداد): حزمة توليد
     // بخطوة لكل مجموعة لنفس الشهر — الشهر لازم هنا كالمفردة.
     if (res.status === 'many' && res.matches.length === 2 && span === null) {
-      const month = resolveMonthPhrase(norm, nowMs)
+      const month = resolveMonthPhrase(norm, nowMs, { preferFuture: true })
       if (month) {
         const steps = res.matches.map((g) => ({
           tool: 'generate_sessions',
@@ -4079,7 +4259,7 @@ export class DeterministicPlanner implements AssistantPlanner {
     if (res.status !== 'one') {
       return groupClarificationStep(groups, res, (name) => `ولّد حصص ${name} الشهر ده`)
     }
-    const month = resolveMonthPhrase(norm, nowMs)
+    const month = resolveMonthPhrase(norm, nowMs, { preferFuture: true })
     if (!month) {
       return {
         type: 'answer',
@@ -4172,6 +4352,36 @@ export class DeterministicPlanner implements AssistantPlanner {
     // (D140) الاستبدال بيتعرض صريح في البروبوزال («مش لاقي «X» — هحطها
     // في «Y». صح؟») — مش بيتخفي.
     if (res.recoveredFrom) payload.group_recovered_from = res.recoveredFrom
+    // كشف الطالب المكرر قبل أي اقتراح (طلب المالك 2026-12-11): نفس
+    // الموبايل أو نفس الاسم = سؤال صريح بأزرار، ولا اقتراح إلا بعد
+    // «ضيفه برضه» (والحارس نفسه مكرر عند التنفيذ).
+    if (this.deps.loadStudents && this.activeTeacherId) {
+      const allowDuplicate = /ضيفه برضه|ضيفها برضه|اضفه برضه|اكد الاضافه المكرره/.test(norm)
+      if (!allowDuplicate) {
+        let students: StudentRow[] = []
+        try {
+          students = await this.deps.loadStudents(this.activeTeacherId)
+        } catch {
+          students = []
+        }
+        const dup = findDuplicateStudent(students, name, phone)
+        if (dup) {
+          return {
+            type: 'answer',
+            text: `فيه طالب اسمه «${dup.name}» ${dup.samePhone ? 'بنفس الموبايل' : 'بنفس الاسم'} بالفعل في السنتر. تحب أضيفه تاني كصف جديد؟`,
+            options: [
+              {
+                id: 'add_duplicate_yes',
+                label: 'أيوه، ضيفه',
+                message: `ضيفه برضه: ${raw.trim()}`,
+              },
+            ],
+          }
+        }
+      } else {
+        payload.allow_duplicate = true
+      }
+    }
     return { type: 'action', tool: 'add_student', payload }
   }
 
@@ -4669,6 +4879,43 @@ export class DeterministicPlanner implements AssistantPlanner {
     }
   }
 
+
+  /**
+   * حارس الأسماء في أسئلة القراءة (عيب 2026-12-11): سؤال فيه اسم شخص
+   * إما يخصّ الطالب المطابق، أو يوقّف ويسأل «تقصد مين؟» — ولا يسقط
+   * أبداً على استعلام المركز كله (١٢١٣٠ ج ظهرت لحد مش طالبها).
+   */
+  private async planNameScopedRead(
+    tool: 'unpaid_students' | 'absence_summary',
+    norm: string,
+  ): Promise<PlannedStep | null> {
+    if (!this.deps.loadStudents || !this.activeTeacherId) return null
+    const candidate = extractNameCandidate(norm)
+    if (!candidate) return null
+    let students: StudentRow[] = []
+    try {
+      students = await this.deps.loadStudents(this.activeTeacherId)
+    } catch {
+      return null
+    }
+    if (students.length === 0) return null
+    const normalized = (v: string) => normalizeArabicText(v).replace(/\s+/g, ' ').trim()
+    const cand = normalized(candidate)
+    const exact = students.filter((s) => {
+      const name = normalized(s.name)
+      return name === cand || name.includes(cand) || cand.includes(name)
+    })
+    if (exact.length === 1) {
+      return { type: 'read', tool, args: { student_name: exact[0].name } }
+    }
+    const pool = exact.length > 1 ? exact.map((s) => s.name) : nearestNames(candidate, students.map((s) => s.name))
+    const lines = pool.slice(0, 3).map((n) => `• ${n}`)
+    const body = pool.length
+      ? [`مفيش طالب اسمه «${candidate}» بشكل مؤكد.`, 'تقصد مين؟', ...lines, 'اكتب الاسم زي ما هو مسجّل عندك.']
+      : [`مفيش طالب اسمه «${candidate}» في المركز.`, 'اكتب الاسم زي ما هو مسجّل عندك، أو اطلب «مين عليه متأخرات؟» لقايمة المركز.']
+    return { type: 'answer', text: body.join('\n') }
+  }
+
   /** إرسال نية واحدة لمعالجها — جدول الإرسال الوحيد لكل مسارات التوجيه */
   private async dispatchIntent(
     intent: SimilarityIntent,
@@ -4689,10 +4936,19 @@ export class DeterministicPlanner implements AssistantPlanner {
         return this.planGenerateSessions(norm, loadGroupsOnce, nowMs)
       case 'add_student':
         return this.planAddStudent(norm, rawOriginal ?? raw, loadGroupsOnce)
-      case 'unpaid_students':
-        return unpaidReadStep()
-      case 'absence_summary':
-        return absenceReadStep(norm)
+      case 'unpaid_students': {
+        const scoped = await this.planNameScopedRead('unpaid_students', norm)
+        return scoped ?? unpaidReadStep()
+      }
+      case 'absence_summary': {
+        const base = absenceReadStep(norm, nowMs)
+        const scoped = await this.planNameScopedRead('absence_summary', norm)
+        if (!scoped) return base
+        if (scoped.type === 'read' && base.type === 'read') {
+          return { ...scoped, args: { ...base.args, ...scoped.args } }
+        }
+        return scoped
+      }
       case 'collection_summary':
         return collectionReadStep(norm, nowMs)
       case 'homework_summary':
@@ -5001,12 +5257,19 @@ export function computeAbsence(
   attendance: AttendanceRow[],
   students: StudentRow[],
   minAbsences: number,
+  range?: { from: string; to: string },
 ): { students: AbsenceLine[]; total_absences: number; marked_rows: number } {
   const names = new Map(students.map((s) => [s.id, s.name]))
   const counts = new Map<string, number>()
   let marked = 0
   for (const row of attendance) {
     if (row.status === null) continue
+    // فترة الطلب (إن وُجدت): صف بلا تاريخ حصة لا يُحسب داخل فترة
+    // محددة (لا يمكن إثبات أنه فيها)، وصف بتاريخ خارجها يُطرح.
+    if (range) {
+      const date = row.session_date ?? ''
+      if (!date || date < range.from || date > range.to) continue
+    }
     marked += 1
     if (row.status === 'a') {
       counts.set(row.student_id, (counts.get(row.student_id) ?? 0) + 1)
@@ -5195,8 +5458,9 @@ function studentsWordAr(n: number): string {
   return countWordAr(n, 'طالب', 'طالبين', 'طلاب', 'طالب')
 }
 
-/** «N مرة» بصياغاتها (مرتين/مرات) */
+/** «N مرة» بصياغاتها (مرتين/مرات) — المثنى بلا رقم مكرر: «غاب مرتين» لا «غاب 2 مرتين» */
 function timesWordAr(n: number): string {
+  if (n === 2) return 'مرتين'
   return countWordAr(n, 'مرة', 'مرتين', 'مرات', 'مرة')
 }
 
@@ -5206,24 +5470,29 @@ function paymentsWordAr(n: number): string {
 }
 
 /** سطر «…وN كمان» عند تجاوز الأسطر حدّ النص المختصر — أو null */
-function answerRestLine(total: number): string | null {
-  const rest = total - READ_ANSWER_MAX_LINES
+function answerRestLine(total: number, maxLines: number = READ_ANSWER_MAX_LINES): string | null {
+  const rest = total - maxLines
   return rest > 0 ? `…و${rest} كمان` : null
 }
 
-export function buildReadAnswerText(tool: string, data: unknown): string | null {
+export function buildReadAnswerText(
+  tool: string,
+  data: unknown,
+  opts?: { maxLines?: number },
+): string | null {
+  const maxLines = opts?.maxLines ?? READ_ANSWER_MAX_LINES
   const d = answerRecord(data)
   if (!d) return null
   if (tool === 'unpaid_students') {
     const rows = answerRows(d.students)
     if (rows.length === 0) return 'المتأخرات الحالية\nمفيش طلاب عليهم متأخرات.'
-    const lines = rows.slice(0, READ_ANSWER_MAX_LINES).map((r) => {
+    const lines = rows.slice(0, maxLines).map((r) => {
       const base = `• ${answerName(r)}: ${answerMoney(answerNum(r.balance))}`
       return answerNum(r.overdue_balance) > 0
         ? `${base} (منها متأخرة ${answerMoney(answerNum(r.overdue_balance))})`
         : base
     })
-    const rest = answerRestLine(rows.length)
+    const rest = answerRestLine(rows.length, maxLines)
     return [
       'المتأخرات الحالية',
       `الإجمالي: ${answerMoney(answerNum(d.total_balance))} — على ${studentsWordAr(answerNum(d.count))}`,
@@ -5233,13 +5502,25 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
   }
   if (tool === 'absence_summary') {
     const rows = answerRows(d.students)
-    if (rows.length === 0) return 'الغياب المتكرر\nمفيش طالب عدّى حد الغياب.'
+    const range = answerRecord(d.range)
+    const periodLine =
+      range && answerStr(range.from) && answerStr(range.to)
+        ? `الفترة: من ${formatDateAr(answerStr(range.from))} إلى ${formatDateAr(answerStr(range.to))}`
+        : null
+    if (rows.length === 0) {
+      return [
+        'الغياب المتكرر',
+        ...(periodLine ? [periodLine] : []),
+        'مفيش طالب عدّى حد الغياب.',
+      ].join('\n')
+    }
     const lines = rows
-      .slice(0, READ_ANSWER_MAX_LINES)
+      .slice(0, maxLines)
       .map((r) => `• ${answerName(r)}: غاب ${timesWordAr(answerNum(r.absences))}`)
-    const rest = answerRestLine(rows.length)
+    const rest = answerRestLine(rows.length, maxLines)
     return [
       'الغياب المتكرر',
+      ...(periodLine ? [periodLine] : []),
       `إجمالي الغياب: ${timesWordAr(answerNum(d.total_absences))}`,
       ...lines,
       ...(rest ? [rest] : []),
@@ -5265,12 +5546,12 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       ? [...known, ['__other__', otherTotal]]
       : known
     const lines = entries
-      .slice(0, READ_ANSWER_MAX_LINES)
+      .slice(0, maxLines)
       .map(
         ([method, amount]) =>
           `• ${method === '__other__' ? 'أخرى' : READ_METHOD_LABELS[method]}: ${answerMoney(amount)}`,
       )
-    const rest = answerRestLine(entries.length)
+    const rest = answerRestLine(entries.length, maxLines)
     return [
       'التحصيل في الفترة',
       `الإجمالي: ${answerMoney(answerNum(d.total))} من ${paymentsWordAr(answerNum(d.count))}`,
@@ -5282,8 +5563,8 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     const session = answerRecord(d.session)
     if (!session) return 'المجموعة دي لسه ما عندهاش حصص.'
     const pending = answerRows(d.pending_students)
-    const lines = pending.slice(0, READ_ANSWER_MAX_LINES).map((r) => `• ${answerName(r)}`)
-    const rest = answerRestLine(pending.length)
+    const lines = pending.slice(0, maxLines).map((r) => `• ${answerName(r)}`)
+    const rest = answerRestLine(pending.length, maxLines)
     return [
       `واجب آخر حصة (${formatDateAr(answerStr(session.session_date))})`,
       `الحضور: ${answerNum(d.attended)} — سلّم الواجب: ${answerNum(d.submitted)} — لسه ما سلّم: ${answerNum(d.pending)}`,
@@ -5294,9 +5575,9 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
   if (tool === 'sessions_overview') {
     const rows = answerRows(d.sessions)
     const lines = rows
-      .slice(0, READ_ANSWER_MAX_LINES)
+      .slice(0, maxLines)
       .map((r) => `• ${answerStr(r.session_date)} — ${answerStr(r.start_time).slice(0, 5)}`)
-    const rest = answerRestLine(rows.length)
+    const rest = answerRestLine(rows.length, maxLines)
     return [
       `حصص ${formatMonthKeyAr(answerStr(d.month))}`,
       `عدد الحصص: ${answerNum(d.count)}`,
@@ -5309,12 +5590,12 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     const collection = answerRecord(d.collection) ?? {}
     const unpaid = answerRecord(d.unpaid) ?? {}
     const lines = rows
-      .slice(0, READ_ANSWER_MAX_LINES)
+      .slice(0, maxLines)
       .map(
         (r) =>
           `• ${answerStr(r.start_time).slice(0, 5)} — ${answerStr(r.group_name)}`,
       )
-    const rest = answerRestLine(rows.length)
+    const rest = answerRestLine(rows.length, maxLines)
     // تنبيهات مُطلقة وتذكيرات مستحقة (جولة التطوير الثانية): أسطر
     // ختامية في نفس الملخص — غياب القسمين يبقي النص كما كان حرفياً.
     const alertLines = answerRows(d.alerts).map((r) => {
@@ -5325,7 +5606,7 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       return `تنبيه غياب (${timesWordAr(answerNum(r.min_absences))} فأكثر): ${studentsWordAr(answerNum(r.triggered_count))}${names ? ` — ${names}` : ''}`
     })
     const reminderLines = answerRows(d.reminders)
-      .slice(0, READ_ANSWER_MAX_LINES)
+      .slice(0, maxLines)
       .map((r) => `تذكير: ${answerStr(r.note)}`)
     return [
       `ملخص اليوم (${formatDateAr(answerStr(d.date))})`,
@@ -5355,10 +5636,15 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
         `• مجموعة: ${answerStr(g.name)}${sess ? ` — أقرب حصة ${formatDateAr(answerStr(sess.session_date))} ${answerStr(sess.start_time).slice(0, 5)}` : ''}`,
       )
     }
-    const rest = answerRestLine(detail.length)
+    const rest = answerRestLine(detail.length, maxLines)
+    // علم التقريبي (إصلاح ١١ ديسمبر): لو مفيش مطابقة بالحرف، العنوان بيقول
+    // «نتائج قريبة» صراحةً — ممنوع تقديم اسم مش مطابق كأنه هو.
+    const nearOnly = answerStr(d.match_quality) === 'near'
     return [
-      `نتائج البحث عن «${answerStr(d.query)}»`,
-      ...detail.slice(0, READ_ANSWER_MAX_LINES),
+      nearOnly
+        ? `نتائج قريبة لـ«${answerStr(d.query)}» — مفيش اسم مطابق بالحرف`
+        : `نتائج البحث عن «${answerStr(d.query)}»`,
+      ...detail.slice(0, maxLines),
       ...(rest ? [rest] : []),
     ].join('\n')
   }
@@ -5372,7 +5658,7 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     }
     const lines = rules.map((r) => {
       const names = answerRows(r.triggered)
-        .slice(0, READ_ANSWER_MAX_LINES)
+        .slice(0, maxLines)
         .map((s) => `${answerName(s)} (${answerNum(s.absences)})`)
         .join('، ')
       return answerNum(r.triggered_count) > 0
@@ -5390,9 +5676,9 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
       return 'اللي فاكره عنك\nذاكرتي عنك فاضية لسه — جرّب: «افتكر إن حصتي المفضلة يوم السبت» وهتلاقيها هنا من الجلسة الجاية.'
     }
     const lines = items
-      .slice(0, READ_ANSWER_MAX_LINES)
+      .slice(0, maxLines)
       .map((m) => `• ${answerStr(m.mem_key)}: ${answerStr(m.mem_value)}`)
-    const rest = answerRestLine(items.length)
+    const rest = answerRestLine(items.length, maxLines)
     return ['اللي فاكره عنك', ...lines, ...(rest ? [rest] : [])].join('\n')
   }
   if (tool === 'group_report') {
@@ -5401,9 +5687,9 @@ export function buildReadAnswerText(tool: string, data: unknown): string | null 
     const unpaid = answerRecord(d.unpaid) ?? {}
     const rows = answerRows(unpaid.students)
     const lines = rows
-      .slice(0, READ_ANSWER_MAX_LINES)
+      .slice(0, maxLines)
       .map((r) => `• ${answerName(r)}: ${answerMoney(answerNum(r.balance))}`)
-    const rest = answerRestLine(rows.length)
+    const rest = answerRestLine(rows.length, maxLines)
     return [
       `تقرير ${answerStr(d.group_name)} — ${formatMonthKeyAr(answerStr(d.month))}`,
       `الحصص: ${countWordAr(answerNum(d.sessions_count), 'حصة', 'حصتين', 'حصص', 'حصة')} في الشهر`,
@@ -5658,7 +5944,54 @@ function validateAddStudentPayload(
     const v = payload[key]
     if (typeof v === 'string' && v.trim()) out[key] = v.trim()
   }
+  if (payload.allow_duplicate === true) out.allow_duplicate = true
   return out
+}
+
+export interface DuplicateStudentMatch {
+  id: string
+  name: string
+  samePhone: boolean
+}
+
+/** رقم موبايل موحّد للمقارنة: أرقام فقط، بلا 00/20 مصرية، وبصفر بادئ */
+function normalizedPhone(phone: string | null | undefined): string {
+  let digits = (phone ?? '').replace(/\D/g, '')
+  if (!digits) return ''
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  if (digits.startsWith('20') && digits.length > 10) digits = digits.slice(2)
+  if (!digits.startsWith('0')) digits = `0${digits}`
+  return digits
+}
+
+/**
+ * كشف طالب مكرر قبل الإضافة (طلب المالك 2026-12-11): نفس الموبايل
+ * أولاً (أقوى دليل)، وإلا نفس الاسم بعد التطبيع. المطابقة بالاسم وحده
+ * مقصودة: سؤال قبل الإضافة أرحم من صفّين لنفس الطالب — والموافقة
+ * الصريحة («ضيفه برضه») تسمح بالإضافة. بلا موبايل في الطالبين يبقى
+ * الاسم هو الدليل الوحيد المتاح.
+ */
+export function findDuplicateStudent(
+  students: StudentRow[],
+  name: string,
+  phone: string | null,
+): DuplicateStudentMatch | null {
+  const targetPhone = normalizedPhone(phone)
+  if (targetPhone) {
+    for (const s of students) {
+      if (normalizedPhone(s.phone) === targetPhone) {
+        return { id: s.id, name: s.name, samePhone: true }
+      }
+    }
+  }
+  const targetName = normalizeArabicText(name)
+  if (!targetName) return null
+  for (const s of students) {
+    if (normalizeArabicText(s.name) === targetName) {
+      return { id: s.id, name: s.name, samePhone: false }
+    }
+  }
+  return null
 }
 
 const KEY_ACTIONS = new Set(['key_status', 'key_save', 'key_delete'])
@@ -5858,6 +6191,20 @@ async function handleMessage(
   const message = typeof body.message === 'string' ? body.message : ''
   if (!message.trim()) return jsonError(400, 'message is required')
 
+  // حساب غير مفعّل: توقف من أول رسالة برسالة عربية واضحة (عيب QA
+  // 2026-12-11) — بدل ما يبني أرقاماً ويقع عند الكتابة.
+  if (deps.isTeacherActivated) {
+    let activated = true
+    try {
+      activated = await deps.isTeacherActivated(teacherId)
+    } catch {
+      activated = true
+    }
+    if (!activated) {
+      return jsonError(403, 'account not activated yet', 'account_not_activated')
+    }
+  }
+
   // حد رسائل الذكاء للباقة (مهمة 22 + 0062): قبل أي نداء نموذج —
   // فالرسالة المرفوضة لا تستهلك شيئاً. غياب الدالة أو أي خطأ فيها =
   // بلا حد (يُسمح) — الحد قاعدة أعمال لا حدود أمنية (نمط الخطوة 5).
@@ -5947,6 +6294,12 @@ async function handleMessage(
       )
     }
     const baseAnswerText = buildReadAnswerText(step.tool, result.data)
+    // النص الكامل بلا سقف الأسطر الخمسة (عيب QA 2026-12-11): الشات كان
+    // يعرض 5 صفوف و«…وN كمان» بلا طريق لرؤية الباقي أو نسخه. النص
+    // الكامل حقل إضافي — العملاء الأقدم يتجاهلونه بأمان.
+    const fullAnswerText = buildReadAnswerText(step.tool, result.data, {
+      maxLines: Number.POSITIVE_INFINITY,
+    })
     // سطر إظهار الفهم (استرداد كيان مشوّش) يتصدّر الإجابة — يُبنى
     // من قرار المخطط كالنص المختصر: يُرفق بالرد فقط ولا يدخل التدقيق
     const answerText = step.note
@@ -5954,6 +6307,11 @@ async function handleMessage(
         ? `${step.note}\n${baseAnswerText}`
         : step.note
       : baseAnswerText
+    const answerFullText = step.note
+      ? fullAnswerText
+        ? `${step.note}\n${fullAnswerText}`
+        : step.note
+      : fullAnswerText
     const followUps = followUpOptionsFor(step.tool, result.data)
     return json(200, {
       status: 'answered',
@@ -5961,6 +6319,9 @@ async function handleMessage(
       tool: step.tool,
       result: result.data,
       ...(answerText ? { answer_text: answerText } : {}),
+      ...(answerFullText && answerFullText !== answerText
+        ? { answer_full_text: answerFullText }
+        : {}),
       ...(followUps.length > 0 ? { options: followUps } : {}),
     })
   }
@@ -6146,16 +6507,51 @@ function normalizeActionPayload(
  * محتملة بلا تخمين فضفاض).
  */
 export function entityNameMatches(query: string, name: string): boolean {
+  return entityNameMatchTier(query, name) !== 'none'
+}
+
+/**
+ * درجة مطابقة اسم كيان (إصلاح بحث المساعد — ١١ ديسمبر):
+ * - `exact`: **كل** رموز الاستعلام موجودة بالحرف نفسه في الاسم (مقارنة
+ *   رمز-برمز بعد التطبيع). «محمد» تطابق «محمد ريم حسن» بالحرف، و«أحمد»
+ *   **لا** تطابق «محمد» ولو فرق حرف واحد — الحرف الواحد يخرج من الدقيق.
+ * - `near`: كل رمز من الاستعلام يلاقي رمزاً **شبيهاً** في الاسم (نفس
+ *   محرك التشابه الغني المستخدم في تصنيف النوايا) — احتياطي فقط، لا يخلط
+ *   مع الدقيق في نفس القائمة.
+ * - `none`: لا مطابقة.
+ * المقارنة على مستوى الكلمة الواحدة، لا على السلسلة كلها: «أحمد» لا
+ * تصبح «قريبة» من «محمد سامي» بسبب تشابه بقية السلسلة.
+ */
+export function entityNameMatchTier(
+  query: string,
+  name: string,
+): 'exact' | 'near' | 'none' {
   const q = normalizeArabicText(query)
   const n = normalizeArabicText(name)
-  if (!q || !n) return false
-  if (n.includes(q) || q.includes(n)) return true
+  if (!q || !n) return 'none'
   const qTokens = similarityTokens(q)
   const nTokens = similarityTokens(n)
-  if (qTokens.length === 0 || nTokens.length === 0) return false
-  return qTokens.every((qt) =>
-    nTokens.some((nt) => richTokenSimilarity(qt, nt) >= RICH_TOKEN_FLOOR),
-  )
+  if (qTokens.length === 0 || nTokens.length === 0) return 'none'
+  if (qTokens.every((qt) => nTokens.some((nt) => nt === qt))) return 'exact'
+  // (عيب المالك 2026-12-11 — «محمد» كان بيرجّع أحمد ومحمود وحمدي)
+  // التشابه الضبابي على الرموز القصيرة (أقل من ٥ حروف) خطر: فرق حرف
+  // واحد بين اسمين حقيقيين («محمد»/«أحمد»/«محمود»/«حمدي») هو نفس حجم
+  // خطأ الكتابة، فالمطابقة الضبابية بتحوّل البحث لنتائج غلط. القاعدة:
+  // الرمز القصير لازم يطابق بالحرف، والضبابي للرموز ٥ حروف أو أكثر.
+  if (
+    qTokens.every((qt) =>
+      nTokens.some(
+        (nt) =>
+          nt === qt ||
+          (qt.length >= MIN_FUZZY_TOKEN_LENGTH &&
+            nt.length >= MIN_FUZZY_TOKEN_LENGTH &&
+            richTokenSimilarity(qt, nt) >= RICH_TOKEN_FLOOR),
+      ),
+    )
+  ) {
+    return 'near'
+  }
+  return 'none'
 }
 
 /**
@@ -6192,6 +6588,18 @@ export function evaluateAlertRules(
     })
 }
 
+/** تضييق الطلاب على اسم واحد عند وجوده في وسائط القراءة */
+function scopeStudentsToName(students: StudentRow[], args: Record<string, unknown>): StudentRow[] {
+  const raw = typeof args.student_name === 'string' ? args.student_name.trim() : ''
+  if (!raw) return students
+  const target = normalizeArabicText(raw).replace(/\s+/g, ' ').trim()
+  const filtered = students.filter((s) => {
+    const name = normalizeArabicText(s.name).replace(/\s+/g, ' ').trim()
+    return name === target || name.includes(target) || target.includes(name)
+  })
+  return filtered.length > 0 ? filtered : students
+}
+
 async function runReadTool(
   tool: string,
   args: Record<string, unknown>,
@@ -6199,20 +6607,29 @@ async function runReadTool(
   deps: AssistantDeps,
 ): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> {
   if (tool === 'unpaid_students') {
-    const [balances, students] = await Promise.all([
+    const [balances, allStudents] = await Promise.all([
       deps.fetchBalances(teacherId),
       deps.fetchStudents(teacherId),
     ])
+    // سؤال باسم طالب: النتيجة تخصّه هو — لا قايمة المركز (عيب 2026-12-11)
+    const students = scopeStudentsToName(allStudents, args)
     const currentMonth = new Date(deps.now()).toISOString().slice(0, 7) + '-01'
     return { ok: true, data: computeUnpaid(balances, students, currentMonth) }
   }
   if (tool === 'absence_summary') {
     const min = typeof args.min_absences === 'number' ? args.min_absences : 3
-    const [attendance, students] = await Promise.all([
+    const from = typeof args.from === 'string' && isIsoDate(args.from) ? args.from : null
+    const to = typeof args.to === 'string' && isIsoDate(args.to) ? args.to : null
+    const range = from && to && from <= to ? { from, to } : null
+    const [attendance, allStudents] = await Promise.all([
       deps.fetchAttendance(teacherId),
       deps.fetchStudents(teacherId),
     ])
-    return { ok: true, data: computeAbsence(attendance, students, min) }
+    const students = scopeStudentsToName(allStudents, args)
+    return {
+      ok: true,
+      data: { ...computeAbsence(attendance, students, min, range ?? undefined), ...(range ? { range } : {}) },
+    }
   }
   if (tool === 'collection_summary') {
     const from = typeof args.from === 'string' ? args.from : ''
@@ -6226,8 +6643,14 @@ async function runReadTool(
   if (tool === 'homework_summary') {
     const groupId = typeof args.group_id === 'string' ? args.group_id : ''
     if (!groupId) return { ok: false, error: 'homework needs a group_id' }
-    const sessions = await deps.fetchGroupSessions(teacherId, groupId, 1)
-    const latest = sessions[0] ?? null
+    // «آخر حصة» = آخر حصة **فاتت** لا آخر حصة في الجدول (عيب QA
+    // 2026-12-11): حصة مستقبلية حضورها صفر بطبيعتها، ففتحها كان يعرض
+    // 0 من 0. نقرأ دفعة كافية ونختار الأحدث بتاريعها ≤ النهاردة.
+    const sessions = await deps.fetchGroupSessions(teacherId, groupId, 10)
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(
+      new Date(deps.now()),
+    )
+    const latest = sessions.find((s) => s.session_date <= today) ?? null
     const [marks, students] = await Promise.all([
       latest ? deps.fetchHomeworkMarks(teacherId, [latest.id]) : Promise.resolve([]),
       deps.fetchStudents(teacherId),
@@ -6427,12 +6850,32 @@ async function runReadTool(
       }
     }
     const students = await deps.fetchStudents(teacherId)
-    const matchedStudents = students
-      .filter((s) => entityNameMatches(query, s.name))
+    // الدقيق الأول، والتقريبي احتياطي بس (إصلاح ١١ ديسمبر): لو فيه أي
+    // مطابقة دقيقة، القائمة كلها دقيقة — مفيش خلط تقريبي جواها. ولو مفيش
+    // ولا مطابقة دقيقة، بنرجع أقرب النتائج ومعاها علم match_quality='near'
+    // عشان الإجابة تقول «نتائج قريبة» صراحةً بدل ما تقدّمها كأنها مطابقة.
+    const scoreEntities = <T extends { name: string }>(rows: T[]) => {
+      const exact: T[] = []
+      const near: T[] = []
+      for (const row of rows) {
+        const tier = entityNameMatchTier(query, row.name)
+        if (tier === 'exact') exact.push(row)
+        else if (tier === 'near') near.push(row)
+      }
+      return exact.length > 0
+        ? { rows: exact, quality: 'exact' as const }
+        : { rows: near, quality: 'near' as const }
+    }
+    const studentHits = scoreEntities(students)
+    const groupHits = scoreEntities(groups)
+    const matchQuality =
+      studentHits.quality === 'exact' || groupHits.quality === 'exact'
+        ? 'exact'
+        : 'near'
+    const matchedStudents = studentHits.rows
       .slice(0, 5)
       .map((s) => ({ id: s.id, name: s.name }))
-    const matchedGroups = groups
-      .filter((g) => entityNameMatches(query, g.name))
+    const matchedGroups = groupHits.rows
       .slice(0, 5)
     const nowIso = new Date(deps.now()).toISOString()
     const month = nowIso.slice(0, 7)
@@ -6458,7 +6901,15 @@ async function runReadTool(
     }
     return {
       ok: true,
-      data: { query, students: matchedStudents, groups: matchedGroups, sessions },
+      data: {
+        query,
+        students: matchedStudents,
+        groups: matchedGroups,
+        sessions,
+        match_quality: matchQuality,
+        // علم صريح للواجهة/الإجابة: النتائج دي قريبة مش مطابقة
+        note: matchQuality === 'near' ? 'نتائج قريبة' : null,
+      },
     }
   }
   if (tool === 'alert_status') {
@@ -6722,6 +7173,21 @@ async function executeAction(
   if (tool === 'add_student') {
     const valid = validateAddStudentPayload(payload)
     if (!valid) throw new Error('stored payload no longer validates')
+    // حارس التكرار الأخير (طلب المالك 2026-12-11): لا إضافة تطابق
+    // طالباً موجوداً بلا موافقة صريحة — يشمل أي مخطط (حتمي أو مزوّد)
+    // وأي خطوة داخل حزمة. الإضافة المكررة كانت تحدث صامتة.
+    if (!valid.allow_duplicate) {
+      const dup = findDuplicateStudent(
+        await deps.fetchStudents(teacherId),
+        valid.name,
+        valid.phone ?? null,
+      )
+      if (dup) {
+        throw new Error(
+          `فيه طالب بالفعل ${dup.samePhone ? 'بنفس الموبايل' : 'بنفس الاسم'} (${dup.name}) — الإضافة اتوقفت. لو متأكد قول «ضيفه برضه».`,
+        )
+      }
+    }
     return deps.insertStudent(teacherId, valid)
   }
   if (tool === 'set_homework') {

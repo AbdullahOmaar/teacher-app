@@ -10,7 +10,7 @@ import {
   useUpdateStudent,
   useUpsertEnrollment,
 } from './hooks'
-import { findStudentPhoneClash, validateStudentPhones, type AtomicEnrollmentInput, type StudentPhoneClash } from './api'
+import { findStudentPhoneClash, validateStudentName, validateStudentPhones, type AtomicEnrollmentInput, type StudentPhoneClash } from './api'
 import { t } from '../../i18n'
 
 interface StudentFormSheetProps {
@@ -106,6 +106,9 @@ export function StudentFormSheet({
     // بإشارة مستقلة — والفحص هنا قبل أي طلب حتى لا تظهر «إلزامي» لاسم
     // موجود لكنه أطول من الحد.
     if (name.trim().length > 200) return setNameError(t('students.formNameTooLong'))
+    // (طلب المالك 2026-12-11) أرقام/رموز بس في الاسم مرفوضة — كانت بتتحفظ
+    const nameIssue = validateStudentName(name)
+    if (nameIssue) return setNameError(nameIssue)
     const input: StudentInput = {
       name: name.trim(),
       grade: emptyToNull(grade),

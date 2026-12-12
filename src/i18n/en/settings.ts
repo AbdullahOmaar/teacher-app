@@ -524,6 +524,8 @@ export const settings = {
   planUpgradeBody: "A higher plan unlocks bigger limits and more features — locked features in the list above show the plan that unlocks them. Upgrades are activated by platform management: message us from the support page and we will activate the new plan on your account.",
   planUpgradeCta: "Contact support to upgrade",
   usageLimitStudentsReached: "You reached the maximum students in your plan — you cannot add a new student now. To upgrade, contact platform management.",
+  usageLimitStudentsBatch:
+    "This import adds {adding} students but your plan has only {remaining} slots left — remove some rows or upgrade first.",
   usageLimitMessagesReached: "You reached this month’s message limit in your plan — you cannot send a new message now. To upgrade, contact platform management.",
   usageLimitStorageReached: "You reached the storage limit in your plan — you cannot upload new files now. To upgrade, contact platform management.",
   usageBarrierTitle: "You reached the limit",

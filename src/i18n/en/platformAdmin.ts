@@ -7,6 +7,9 @@
 
 export const platformAdmin = {
   pageTitle: "Platform admin dashboard",
+  introSheetTitle: "About the admin console",
+  introSheetClose: "Got it",
+  introDismiss: "Dismiss the explanation",
   intro: "This is the platform management dashboard itself — completely separate from teacher accounts and their screens. What appears here is aggregate numbers for the whole platform, not one centre’s data.",
   overviewTitle: "The platform in numbers",
   teachersTotal: "Total teacher accounts",
@@ -351,6 +354,14 @@ export const platformAdmin = {
   navSections: "Dashboard sections",
   navTeam: "Admin team",
   navExitToApp: "Back to the app",
+  tab: {
+    dashboard: "Dashboard",
+    teachers: "Teachers",
+    plans: "Plans",
+    audit: "Audit",
+    sections: "Sections",
+    team: "Team",
+  },
   kpiActiveSubscriptions: "Active subscriptions",
   kpiMonthlyRevenue: "Monthly revenue",
   momVs: "vs last month",

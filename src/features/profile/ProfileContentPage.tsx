@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ListVideo, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { EllipsisVertical, Eye, EyeOff, ListVideo, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/form'
@@ -40,6 +40,10 @@ const KIND_LABELS: Record<ProfileContentKind, string> = {
 
 const KINDS: ProfileContentKind[] = ['article', 'book', 'course', 'playlist']
 
+/** صف إجراء في قائمة إجراءات الكارت — نفس نمط LessonsManager حرفياً */
+const MENU_ROW_CLASS =
+  'flex w-full items-center gap-3 rounded-xl border-0 bg-transparent px-3 py-3 text-start text-[15px] font-semibold cursor-pointer hover:bg-soft disabled:opacity-50 disabled:cursor-not-allowed'
+
 export function ContentManager({ teacherId }: { teacherId: string }) {
   const toast = useToast()
   const contentQ = useMyContent(teacherId, true)
@@ -58,6 +62,7 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<TeacherProfileContentRow | null>(null)
   const [lessonsFor, setLessonsFor] = useState<TeacherProfileContentRow | null>(null)
+  const [menuFor, setMenuFor] = useState<TeacherProfileContentRow | null>(null)
   const [uploadingPdf, setUploadingPdf] = useState(false)
   const [uploadedName, setUploadedName] = useState<string | null>(null)
   const pdfInputRef = useRef<HTMLInputElement | null>(null)
@@ -184,7 +189,7 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
           <Card key={item.id}>
             <div className="flex items-start justify-between gap-2 mb-1">
               <div className="type-section">{item.title}</div>
-              <span className="flex gap-1.5 shrink-0">
+              <span className="flex items-center gap-1.5 shrink-0">
                 <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
                   {KIND_LABELS[item.kind]}
                 </span>
@@ -193,6 +198,14 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
                     ? t('profile.publishedChip')
                     : t('profile.draftChip')}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setMenuFor(item)}
+                  aria-label={t('profile.contentActions')}
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted hover:bg-soft"
+                >
+                  <EllipsisVertical size={20} />
+                </button>
               </span>
             </div>
             {item.description ? (
@@ -214,30 +227,69 @@ export function ContentManager({ teacherId }: { teacherId: string }) {
                 {item.external_url}
               </a>
             ) : null}
-            <div className="flex flex-wrap gap-2">
-              <Button variant="soft" size="sm" onClick={() => openEdit(item)}>
-                <Pencil size={15} />
-                {t('profile.editAction')}
-              </Button>
-              {item.kind === 'course' || item.kind === 'playlist' ? (
-                <Button variant="soft" size="sm" onClick={() => setLessonsFor(item)}>
-                  <ListVideo size={15} />
-                  {t('profile.lessonsManage')}
-                </Button>
-              ) : null}
-              <Button variant="ghost" size="sm" onClick={() => togglePublish(item)}>
-                {item.is_published
-                  ? t('profile.unpublishAction')
-                  : t('profile.publishAction')}
-              </Button>
-              <Button variant="danger" size="sm" onClick={() => setDeleting(item)}>
-                <Trash2 size={15} />
-                {t('profile.deleteAction')}
-              </Button>
-            </div>
+
           </Card>
         ))
       )}
+
+      <Sheet open={menuFor !== null} title={menuFor?.title} onClose={() => setMenuFor(null)}>
+        {menuFor ? (
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              className={MENU_ROW_CLASS}
+              onClick={() => {
+                const it = menuFor
+                setMenuFor(null)
+                openEdit(it)
+              }}
+            >
+              <Pencil size={18} />
+              {t('profile.editAction')}
+            </button>
+            {menuFor.kind === 'course' || menuFor.kind === 'playlist' ? (
+              <button
+                type="button"
+                className={MENU_ROW_CLASS}
+                onClick={() => {
+                  const it = menuFor
+                  setMenuFor(null)
+                  setLessonsFor(it)
+                }}
+              >
+                <ListVideo size={18} />
+                {t('profile.lessonsManage')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={MENU_ROW_CLASS}
+              onClick={() => {
+                const it = menuFor
+                setMenuFor(null)
+                togglePublish(it)
+              }}
+            >
+              {menuFor.is_published ? <EyeOff size={18} /> : <Eye size={18} />}
+              {menuFor.is_published
+                ? t('profile.unpublishAction')
+                : t('profile.publishAction')}
+            </button>
+            <button
+              type="button"
+              className={`${MENU_ROW_CLASS} text-bad-text`}
+              onClick={() => {
+                const it = menuFor
+                setMenuFor(null)
+                setDeleting(it)
+              }}
+            >
+              <Trash2 size={18} />
+              {t('profile.deleteAction')}
+            </button>
+          </div>
+        ) : null}
+      </Sheet>
 
       <Sheet
         open={creating || editing !== null}

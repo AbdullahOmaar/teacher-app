@@ -11,6 +11,7 @@ import {
   fetchStudentAttendance,
   fetchStudentAttendanceStats,
   markStudentLeft,
+  markStudentsLeft,
 } from './api'
 
 /** كل مفاتيح وحدة الحضور تبدأ بـ 'attendance' */
@@ -115,6 +116,15 @@ export function useMarkStudentLeft(teacherId: string) {
   return useMutation({
     mutationFn: ({ sessionId, studentId }: { sessionId: string; studentId: string }) =>
       markStudentLeft(teacherId, sessionId, studentId),
+    onSuccess: invalidate,
+  })
+}
+
+export function useMarkStudentsLeft(teacherId: string) {
+  const invalidate = useInvalidateAttendance()
+  return useMutation({
+    mutationFn: ({ sessionId, studentIds }: { sessionId: string; studentIds: string[] }) =>
+      markStudentsLeft(teacherId, sessionId, studentIds),
     onSuccess: invalidate,
   })
 }

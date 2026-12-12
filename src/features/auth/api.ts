@@ -3,7 +3,10 @@ import { markStaleClient } from '../../lib/staleClient'
 import { handleCandidates, isAvailableReason, normalizeHandleInput } from '../../lib/handle'
 import { isSafeImageUrl } from '../../lib/imageUrl'
 import type { HandleAvailabilityReason } from '../../lib/handle'
-import { toLatinDigits, validateEgyptianMobile } from '../../lib/phone'
+import {
+  toLatinDigits,
+  validateEgyptianMobile,
+} from '../../lib/phone'
 import { t } from '../../i18n'
 import type { Tables, TeacherMemberRow, TeacherRow, TeacherSettingsRow } from '../../types/database'
 import { logActivity } from '../activity/api'
@@ -143,9 +146,9 @@ export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult>
     email: input.email.trim(),
     password: input.password,
     options: {
-      // رابط التأكيد يرجع لصفحة الدخول في نفس الأصل (ضمن uri_allow_list) —
-      // منذ 3A-904 قالب التأكيد كود فقط فلا رابط يُرسل أصلاً، ويبقى
-      // المعامل لهبوط أي إيميلات أقدم من قلب القوالب
+      // رابط التأكيد يرجع لصفحة الدخول في نفس الأصل (ضمن uri_allow_list).
+      // القالب الحي اليوم رابط فقط، فالمعامل ده هو المسار الفعلي؛ ولو
+      // القالب بقى فيه كود ({{ .Token }}) يفضل شغّال زي ما هو
       emailRedirectTo: `${window.location.origin}/login`,
       data: {
         display_name: input.displayName.trim(),
@@ -165,10 +168,20 @@ export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult>
   return { hasSession: Boolean(data.session), userId: data.user?.id ?? null }
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<void> {
+/**
+ * دخول بالبريد وكلمة المرور. توكن CAPTCHA اختياري (F5 — lib/captcha):
+ * عند تفعيل الحماية في اللوحة يرفض الخادم أي دخول بلا توكن، فيُمرَّر
+ * كما هو عندما يكون موجوداً. غيابه = السلوك الحالي حرفياً.
+ */
+export async function signInWithEmail(
+  email: string,
+  password: string,
+  captchaToken?: string,
+): Promise<void> {
   const { error } = await db().auth.signInWithPassword({
     email: email.trim(),
     password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
   })
   if (error) throw new Error(translateAuthError(error.message))
 }
@@ -189,24 +202,31 @@ export async function resendConfirmation(email: string): Promise<void> {
 
 /**
  * طلب استعادة كلمة المرور (SEC-5 جزئي — لم يكن موجوداً أصلاً):
- * يرسل كود استعادة بالبريد (قالب كود فقط منذ 3A-904) يُدخَل في
- * صفحة /reset-password فتنشئ جلسة الاستعادة بالتحقق منه؛ معامل
- * redirectTo يبقى لهبوط روابط الإيميلات الأقدم من قلب القوالب.
- * الرد محايد دائماً من الخادم (لا يكشف تسجيل البريد).
+ * يرسل إيميل استعادة. القالب الحي على المشروع رابط فقط (إنجليزي،
+ * بلا كود) لأن تعديل القوالب مقفول لحد تركيب SMTP خارجي؛ فالمستخدم
+ * يفتح الرابط أو يلصقه في /reset-password فتنشئ جلسة الاستعادة.
+ * ولو القالب بقى فيه {{ .Token }}، نفس النداء يوصّل كوداً يُتحقق منه
+ * بـ verifyOtp (confirmRecoveryWithCode). redirectTo يوجه الرابط
+ * للصفحة نفسها. الرد محايد دائماً من الخادم (لا يكشف تسجيل البريد).
  */
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(
+  email: string,
+  captchaToken?: string,
+): Promise<void> {
   const { error } = await db().auth.resetPasswordForEmail(email.trim(), {
     redirectTo: `${window.location.origin}/reset-password`,
+    ...(captchaToken ? { captchaToken } : {}),
   })
   if (error) throw new Error(translateAuthError(error.message))
 }
 
 /**
- * تأكيد بريد التسجيل بكود OTP (3A-904 — قالب التأكيد صار كوداً فقط
- * بلا أي رابط): verifyOtp بنوع signup يفعّل الحساب ويصدر الجلسة
- * فوراً، فيكمل المتصل عقد ما بعد التسجيل (ادعاء دعوات/إنشاء ملف)
- * كما في مسار الجلسة الفورية تماماً. هبوط روابط إيميلات سابقة للقلب
- * يبقى شغالاً بالتوازي (جلسة من مقطع الرابط) حتى تنتهي طبيعياً.
+ * تأكيد بريد التسجيل بكود OTP (3A-904): verifyOtp بنوع signup يفعّل
+ * الحساب ويصدر الجلسة فوراً، فيكمل المتصل عقد ما بعد التسجيل (ادعاء
+ * دعوات/إنشاء ملف) كما في مسار الجلسة الفورية تماماً. الكود ده مسار
+ * تاني جانب الرابط: القالب الحي اليوم رابط بس، فالمستخدم بيدخل من
+ * الرابط (هبوط /login بجلسة)، والكود يشتغل أول ما القالب يبقى فيه
+ * {{ .Token }}.
  */
 export async function confirmSignUpWithCode(
   email: string,
@@ -479,10 +499,16 @@ export function signUpNextStep(
  * للدخول فقط لحساب قائم ربط رقمه من إعداداته؛ أي رقم غير مربوط
  * يرفضه GoTrue قبل الـ Hook أصلاً، فلا تُنشأ حسابات هاتف شبحية.
  */
-export async function requestPhoneOtp(phoneE164: string): Promise<void> {
+export async function requestPhoneOtp(
+  phoneE164: string,
+  captchaToken?: string,
+): Promise<void> {
   const { error } = await db().auth.signInWithOtp({
     phone: phoneE164,
-    options: { shouldCreateUser: false },
+    options: {
+      shouldCreateUser: false,
+      ...(captchaToken ? { captchaToken } : {}),
+    },
   })
   if (error) throw new Error(translateAuthError(error.message))
 }
@@ -691,10 +717,17 @@ export function phoneProviderEnabled(): Promise<boolean> {
  * shouldCreateUser=true فينشئ GoTrue حساباً لرقم جديد، ويرجع
  * بجلسة قائمة لرقم مسجّل. الفشل يُرمى PhoneOtpError مصنّفاً.
  */
-export async function requestPhoneSmsOtp(phoneE164: string): Promise<void> {
+export async function requestPhoneSmsOtp(
+  phoneE164: string,
+  captchaToken?: string,
+): Promise<void> {
   const { error } = await db().auth.signInWithOtp({
     phone: phoneE164,
-    options: { shouldCreateUser: true, channel: 'sms' },
+    options: {
+      shouldCreateUser: true,
+      channel: 'sms',
+      ...(captchaToken ? { captchaToken } : {}),
+    },
   })
   if (error) throw new PhoneOtpError(classifyPhoneOtpError(error.message))
 }
@@ -1404,17 +1437,22 @@ export async function fetchTeacherSettings(teacherId: string): Promise<TeacherSe
 // وcan_view_money مقفلة (المالية محجوبة عن المساعد في RLS أصلاً).
 // ---------------------------------------------------------------------------
 
+// OS-18 (قرار المالك 2026-12-11): إدارة الطلاب والتسجيلات للمالك وحده.
+// المساعد لا يحصل على can_manage_students افتراضياً ولا يمكن منحه إياها
+// (مفتاحها مسحوب من PERMISSION_LABELS، والفرض الحقيقي في قاعدة البيانات
+// عبر member_has_permission + مهاجرة 0142).
 export const ASSISTANT_DEFAULT_PERMISSIONS: Record<string, boolean> = {
   can_take_attendance: true,
-  can_manage_students: true,
+  can_manage_students: false,
   can_manage_groups: true,
   can_manage_grades: true,
   can_view_money: false,
 }
 
+// OS-18: can_manage_students مسحوبة من هنا عن قصد — الواجهة تبني مفاتيح
+// الصلاحيات من هذا الكائن، فغياب المفتاح = لا زر يمنحها لأي مساعد.
 export const PERMISSION_LABELS: Record<string, string> = {
   can_take_attendance: t('auth.authPermAttendance'),
-  can_manage_students: t('auth.authPermStudents'),
   can_manage_groups: t('auth.authPermGroups'),
   can_manage_grades: t('auth.authPermGrades'),
   can_view_money: t('auth.authPermMoney'),
@@ -1466,7 +1504,9 @@ export function resolveActivePermissions(
   const p = member.permissions ?? {}
   return {
     can_take_attendance: p.can_take_attendance === true,
-    can_manage_students: p.can_manage_students === true,
+    // OS-18: مفروضة false للمساعد مهما كان المخزَّن في الصف — مرآة
+    // member_has_permission في قاعدة البيانات (مهاجرة 0142).
+    can_manage_students: false,
     can_manage_groups: p.can_manage_groups === true,
     can_manage_grades: p.can_manage_grades === true,
     can_view_money: p.can_view_money === true,
@@ -1855,3 +1895,84 @@ export async function reactivateTeamMember(teacherId: string, memberId: string):
     },
   })
 }
+
+// ---------------------------------------------------------------------------
+// الدخول والتسجيل برقم الهاتف + كلمة مرور (قرار المالك 2026-12-11)
+// ---------------------------------------------------------------------------
+// الرقم يُطبَّع إلى E.164 في الواجهة، والتحقق من الباسورد بيحصل في
+// دالة phone-login: بتجيب إيميل الحساب من رقم المدرس المسجّل، وبتتحقق
+// داخل Supabase Auth — فلا مزوّد SMS ولا تكلفة، ومفيش توكن بيترجّع من
+// غير تحقق صحيح. مفيش إيميل مشتق ولا حاجة لتنقية أي رسالة منه.
+/** خطأ التبريد: بيحمل الثواني الباقية عشان الواجهة تعمل عدّاد تنازلي */
+export class PhoneRateLimitError extends Error {
+  readonly retryAfterSeconds: number
+
+  constructor(retryAfterSeconds: number) {
+    super('too_many_attempts')
+    this.name = 'PhoneRateLimitError'
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+}
+
+type FunctionErrorPayload = { error?: string; retry_after_seconds?: number }
+
+/** يقرأ جسم رد دالة Edge الفاشلة (FunctionsHttpError) بدون رمي */
+async function readFunctionError(error: unknown): Promise<FunctionErrorPayload | null> {
+  const ctx = (error as { context?: Response }).context
+  if (!ctx || typeof ctx.json !== 'function') return null
+  try {
+    const body = (await ctx.json()) as FunctionErrorPayload
+    return body && typeof body === 'object' ? body : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * الدخول برقم الهاتف + كلمة المرور — من دالة phone-login وحدها.
+ *
+ * الدالة بتجيب إيميل الحساب من رقم المدرس المسجّل (ولازم يكون له إيميل
+ * حقيقي) وبعدين تتحقق من الباسورد داخل Supabase Auth وترجّع الجلسة.
+ * مفيش إيميل مشتق ولا أي مسار بيرجّع توكن من غير تحقق صحيح.
+ *
+ * قرار المالك 2026-12-12: التبريد ٥ محاولات / ١٠ دقايق على الرقم،
+ * والرسالة بتقول للمستخدم يستنى كام دقيقة بالظبط من retry_after_seconds.
+ */
+export async function signInWithPhonePassword(
+  phoneE164: string,
+  password: string,
+): Promise<void> {
+  if (!phoneE164) throw new Error(t('auth.errInvalidPhone'))
+  const client = db()
+  const { data, error } = await client.functions.invoke('phone-login', {
+    body: { phone: phoneE164, password },
+  })
+  if (error) {
+    const payload = await readFunctionError(error)
+    if (payload?.error === 'too_many_attempts') {
+      const secs =
+        typeof payload.retry_after_seconds === 'number' && payload.retry_after_seconds > 0
+          ? payload.retry_after_seconds
+          : 600
+      throw new PhoneRateLimitError(Math.ceil(secs))
+    }
+    if (payload?.error === 'invalid_credentials') {
+      throw new Error(t('auth.errPhonePasswordWrong'))
+    }
+    throw new Error(t('auth.errPhonePasswordFailed'))
+  }
+  const session = data as { access_token?: string; refresh_token?: string } | null
+  if (!session?.access_token || !session.refresh_token) {
+    throw new Error(t('auth.errPhonePasswordFailed'))
+  }
+  const { error: setErr } = await client.auth.setSession({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+  })
+  if (setErr) throw new Error(t('auth.errPhonePasswordFailed'))
+}
+
+// 2026-12-12 (طلب المالك 06:00): أُزيل مسار إنشاء حساب برقم فقط.
+// التسجيل بقى من الإيميل حصراً (والإيميل فيه رقم اختياري)، والدخول
+// بالرقم باقٍ كما هو عبر signInWithPhonePassword. أي محاولة إنشاء
+// حساب مشتق من الرقم تُرفض خادمياً أيضاً (migration 0150).

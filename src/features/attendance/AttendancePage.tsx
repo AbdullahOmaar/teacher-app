@@ -1,11 +1,11 @@
 import { invalidatePrefixes } from '../../lib/invalidate'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '../../components/ui/Card'
 import { useToast } from '../../components/ui/toast'
-import { AlertTriangle, Ban, Users, X } from 'lucide-react'
+import { Ban, Users } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { PermissionDeniedCard } from '../../components/ui/PermissionDeniedCard'
 import { ErrorState, LoadingState, NoTeacherProfile, PageLoadingOverlay, SignInRequired, Skeleton } from '../../components/ui/states'
@@ -35,6 +35,7 @@ import {
   useDaySessions,
   useGuardianContacts,
   useMarkStudentLeft,
+  useMarkStudentsLeft,
   useMonthHasInvoices,
   useSessionAttendance,
   useSessionById,
@@ -42,6 +43,7 @@ import {
 } from './hooks'
 import { useBrandIdentity } from '../../hooks/useBrandIdentity'
 import { t } from '../../i18n'
+import { InvoicesNotice, invoicesHrefForSession } from './InvoicesNotice'
 import { QrScannerSheet, type ScanOutcome } from './QrScannerSheet'
 import { findStudentByCode, normalizeScannedCode } from './qr'
 import { enqueueStored, itemsForSession } from './offlineQueue'
@@ -209,6 +211,8 @@ export function AttendancePage() {
   // قيم الحالات، وتنبيه «غادر» يتولد في القاعدة عند ضبطه أول مرة.
   const markLeftMut = useMarkStudentLeft(teacherId ?? '')
   const clearLeftMut = useClearStudentLeft(teacherId ?? '')
+  const markAllLeftMut = useMarkStudentsLeft(teacherId ?? '')
+  const navigate = useNavigate()
   // اسم السنتر من الهوية البيضاء — يدخل نصوص واتساب الوصول/المغادرة
   const { brand } = useBrandIdentity(teacherId)
 
@@ -409,6 +413,23 @@ export function AttendancePage() {
     )
   }
 
+  // الانصراف الجماعي (OS-2016): الحاضرون اللي لسه مالهمش انصراف — طلب واحد
+  // بـ`in(student_id)` وشرط `left_at is null` نفسه، فمفيش ختم مزدوج لوقت
+  // انصراف مسجّل، والتنبيهات تتولد في القاعدة زي الفردي بالظبط.
+  const notLeftIds = roster
+    .filter((st) => isAttended(valueOf(st.id).status) && !leftMap.has(st.id))
+    .map((st) => st.id)
+  const markAllLeft = () => {
+    if (!selected || cancelled || !teacherId || notLeftIds.length === 0) return
+    markAllLeftMut.mutate(
+      { sessionId: selected.id, studentIds: notLeftIds },
+      {
+        onSuccess: () => toast(t('attendance.leftAllMarked', { count: notLeftIds.length })),
+        onError: () => toast(t('attendance.leftAllError')),
+      },
+    )
+  }
+
   // عيب صلاحيات المساعد (رد سند 93 — 0079): الحضور يقرأ الحصص بصلاحية
   // can_take_attendance (RLS)؛ مساعد بلا هذه الصلاحية لا يرى شيئاً
   // بالتصميم — بطاقة صلاحية صريحة (نمط المالية) بدل حالة الفراغ المضللة
@@ -514,20 +535,11 @@ export function AttendancePage() {
           )}
 
           {invoicesQ.data && group?.billing_type === 'per_session_attended' && noticeKey !== dismissedNotice && (
-            <div className="border border-warn/50 bg-warn/10 rounded-xl px-3 py-1.5 mb-3 text-[13.5px] flex items-center gap-2">
-              <AlertTriangle size={16} className="shrink-0 text-warn-text" />
-              <span className="flex-1">
-                {t('attendance.invoicesNotice')}
-              </span>
-              <button
-                type="button"
-                onClick={dismissNotice}
-                aria-label={t('attendance.invoicesNoticeCloseAria')}
-                className="shrink-0 w-9 h-9 -my-1 flex items-center justify-center bg-transparent border-0 cursor-pointer text-warn-text"
-              >
-                <X size={16} />
-              </button>
-            </div>
+            <InvoicesNotice
+              sessionDate={selected.session_date}
+              onDismiss={dismissNotice}
+              onOpenInvoices={() => navigate(invoicesHrefForSession(selected.session_date))}
+            />
           )}
 
           {group && group.links.some((l) => safeExternalUrl(l) !== null) && (
@@ -599,6 +611,7 @@ export function AttendancePage() {
               clearLeftPending={clearLeftMut.isPending}
               onChangeValue={changeValue}
               onToggleLeft={toggleLeft}
+              onRetryFailed={sync.retryItem}
             />
           )}
         </div>
@@ -631,6 +644,9 @@ export function AttendancePage() {
               syncing={sync.syncing}
               onScanOpen={() => setScanOpen(true)}
               onMarkAllPresent={markAllPresent}
+              anyNotLeft={notLeftIds.length > 0}
+              markingAllLeft={markAllLeftMut.isPending}
+              onMarkAllLeft={markAllLeft}
             />
           </div>
         )}

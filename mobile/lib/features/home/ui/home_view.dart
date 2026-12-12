@@ -137,6 +137,12 @@ class _HomeBody extends StatelessWidget {
                 onTap: () => context.push('/grades'),
               ),
               AppListRow(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: l10n.settings_more_quran,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => context.push('/quran'),
+              ),
+              AppListRow(
                 leading: const Icon(Icons.warning_amber_outlined),
                 title: l10n.shell_title_atrisk,
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),

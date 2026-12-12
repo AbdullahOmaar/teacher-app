@@ -188,6 +188,8 @@ export interface OfflineSyncState {
   syncNow: () => void
   /** إعادة محاولة العناصر الفاشلة نهائياً (تصفير عدّاداتها ثم مزامنة) */
   retryFailed: () => void
+  /** إعادة محاولة عنصر فاشل واحد بمفتاحه (OS-2016) */
+  retryItem: (key: string) => void
   /** تجاهل/حذف عنصر من القائمة بيد المستخدم */
   discard: (key: string) => void
 }
@@ -260,6 +262,18 @@ export function useOfflineSync(teacherId: string | undefined): OfflineSyncState 
     syncNow()
   }, [syncNow])
 
+  // إعادة محاولة عنصر فاشل واحد (OS-2016): نفس مسار «إعادة الكل» لكن
+  // لمفتاح واحد — الصف بيقدر يعيد المحاولة لنفسه بلا انتظار الباقي.
+  const retryItem = useCallback(
+    (key: string) => {
+      const tid = teacherRef.current
+      if (!tid) return
+      saveQueue(resetItemFailure(loadQueue(), key))
+      syncNow()
+    },
+    [syncNow],
+  )
+
   const discard = useCallback((key: string) => {
     saveQueue(removeItem(loadQueue(), key))
   }, [])
@@ -273,6 +287,7 @@ export function useOfflineSync(teacherId: string | undefined): OfflineSyncState 
     lastSync,
     syncNow,
     retryFailed,
+    retryItem,
     discard,
   }
 }

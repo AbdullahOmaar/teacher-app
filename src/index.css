@@ -408,9 +408,44 @@ body {
  * (انضباط التوكنز W6 — R-3). يُطبَّق على جذر صفحة المساعد فقط: صفر
  * تغيير مقاسات أو مواضع، والملحّن المثبّت (MR-D74) خارج النطاق تماماً.
  */
+/*
+ * (2026-12-11) خلفية شاشة المساعد — تدرّج هادي فقط، بلا شبكة.
+ * تصحيح المالك 2026-12-11 2:47: «الي أنا مختارها مفيهاش المربعات دي
+ * وخلي اللون اهدى كتير»: شيلنا خطوط الشبكة تماماً (مش خفّيناها).
+ * وتصحيح 2:55: «لا مش اسرع خف اللون شويه ويكون تدريجي لتحت خالص» —
+ * الشفافية 0.2 والتلاشي ممتد على طول الشاشة (100٪) مش مقطوع في
+ * التلت العلوي: لمسة بنفسجي باهتة من فوق بتهدى بالتدريج لحد آخر
+ * الشاشة، والنص هو البطل. الحدّ الحاد اتصلح بإن الطبقة على الشاشة كلها (fixed) مش على
+ * صندوق المحتوى اللي بيطول بطول الرسايل: التدرّج بيتلاشى لوحده قبل
+ * الكومبوزر فمفيش أي قطع، والمحتوى فوقه بشفافية. النطاق: صفحة
+ * المساعد بس — الهيدر والـnav والملحّن بخلفياتهم كما هي.
+ */
 .chat-bg {
-  background-image: radial-gradient(circle, var(--border) 1px, transparent 1.3px);
-  background-size: 22px 22px;
+  position: relative;
+  isolation: isolate;
+}
+
+.chat-bg::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(1200px 100% at 0% 0%, rgba(213, 197, 255, 0.2), transparent 100%),
+    radial-gradient(1200px 100% at 100% 0%, rgba(213, 197, 255, 0.2), transparent 100%);
+  background-repeat: no-repeat;
+}
+
+/* الوضع الليلي: نفس الفكرة بألوان الثيم — إحساس بنفسجي خافت على
+ * خلفية داكنة، لا مساحة فاتحة تطمس الفقاعات. */
+:root[data-theme="dark"] .chat-bg::before {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1200px 100% at 0% 0%, rgba(139, 92, 246, 0.12), transparent 100%),
+    radial-gradient(1200px 100% at 100% 0%, rgba(139, 92, 246, 0.12), transparent 100%);
+  background-repeat: no-repeat;
 }
 
 body {
@@ -433,6 +468,13 @@ body {
 :focus-visible {
   outline: 2px solid var(--primary-d);
   outline-offset: 2px;
+/* حقل شات المساعد (طلب المالك 2026-12-11): بلا أي إطار داخلي — لا بوردر
+   ولا حلقة تركيز على الـinput نفسه. مؤشّر التركيز هو خلفية الحاوية
+   (focus-within) حتى يبقى الحقل متحدداً بوضوح بلا إطار جوه إطار. */
+.assistant-composer-input:focus,
+.assistant-composer-input:focus-visible {
+  outline: none;
+}
 }
 
 /*

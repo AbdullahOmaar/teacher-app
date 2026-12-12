@@ -7,7 +7,7 @@ import {
   translateDbError,
 } from '../features/auth/api'
 import { examErrorInfo, buildExamLink } from '../features/exams/api'
-import { portalErrorInfo, buildPortalLink } from '../features/portal/api'
+import { portalErrorInfo, buildPortalLink, isDeadPortalCredential } from '../features/portal/api'
 import { studentPortalErrorInfo, buildStudentPortalLink } from '../features/student-portal/api'
 import { enrolErrorInfo, buildEnrolLink } from '../features/enrol/api'
 
@@ -318,5 +318,31 @@ describe('link builders — تشفير المحارف المحجوزة (تعمي
       'https://x.app/student-portal?t=a%2Bb%2Fc%3D',
     )
     expect(buildEnrolLink('https://x.app', 'a+b/c=')).toBe('https://x.app/book?t=a%2Bb%2Fc%3D')
+  })
+})
+
+describe('D147 — isDeadPortalCredential: الرابط المقفول يوصل لباب الدخول مش لخطأ عام', () => {
+  it('يعتبر توكن البوابة الميت اعتمادًا ميتًا بكل صيغ الرسالة', () => {
+    for (const m of [
+      'invalid or expired token',
+      'P0001: invalid or expired',
+      'not authorized',
+      'token not valid',
+      'no session',
+      'permission denied for function student_portal_overview_by_token',
+      'JWT expired',
+    ]) {
+      expect(isDeadPortalCredential(new Error(m))).toBe(true)
+    }
+  })
+
+  it('أخطاء الشبكة والشكل غير المعروف تفضل عامة (retryable)', () => {
+    const net = new Error('Failed to fetch')
+    expect(isDeadPortalCredential(net)).toBe(false)
+    expect(portalErrorInfo(net).retryable).toBe(true)
+  })
+
+  it('رسالة postgrest كائن عادي (مش Error) بتتقري برضه', () => {
+    expect(isDeadPortalCredential({ message: 'invalid or expired token' })).toBe(true)
   })
 })

@@ -19,6 +19,7 @@ export {
   INVOICE_MONTH_ALL,
   invoiceMonthOptions,
   resolveInvoiceMonthFilter,
+  resolveMonthParam,
   filterInvoiceList,
   payableInvoices,
   addVisiblePayableToSelection,

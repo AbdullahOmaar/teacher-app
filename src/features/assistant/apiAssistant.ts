@@ -95,6 +95,8 @@ export type AssistantReply =
       result: Record<string, unknown>
       options: AssistantReplyOption[]
       answerText: string | null
+      /** النص الكامل بلا سقف الأسطر (عيب QA 2026-12-11) — null إن لم يُقطع */
+      fullAnswerText: string | null
     }
   | {
       kind: 'proposed'
@@ -145,7 +147,7 @@ function messageFor(status: number, code: string | null): string {
 
 interface FunctionInvokeError {
   message?: string
-  context?: Response
+  context?: Response | null
 }
 
 export type StatusErrorKind = 'disabled' | 'session' | 'network' | 'service'
@@ -173,7 +175,16 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 async function invokeAssistant(
   body: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { data, error } = await db().functions.invoke('assistant-chat', { body })
+  let data: unknown = null
+  let error: unknown = null
+  try {
+    const res = await db().functions.invoke('assistant-chat', { body })
+    data = res.data
+    error = res.error
+  } catch {
+    // فشل قبل وصول الرد (شبكة/قطع الطلب) — صنف الشبكة، لا نص تقني
+    throw new AssistantError(0, null)
+  }
   if (!error) {
     if (!isRecord(data)) throw new AssistantError(0, null)
     return data
@@ -181,16 +192,19 @@ async function invokeAssistant(
   const invokeErr = error as FunctionInvokeError
   let status = 0
   let code: string | null = null
-  if (invokeErr.context) {
-    status = invokeErr.context.status
+  // حارس النوع (عيب QA 2026-12-11): في مسار فشل الشبكة قد يكون
+  // context كائناً بلا Response حقيقي، فكان .text()/.clone() يرمي
+  // TypeError يصل للمستخدم كنص تقني («a.context.text is not a function»).
+  const ctx = invokeErr?.context
+  if (ctx && typeof ctx.clone === 'function') {
+    status = typeof ctx.status === 'number' ? ctx.status : 0
     try {
-      const payload: unknown = await invokeErr.context.clone().json()
+      const payload: unknown = await ctx.clone().json()
       if (isRecord(payload) && isRecord(payload.error)) {
         code = typeof payload.error.code === 'string' ? payload.error.code : null
       }
     } catch {
       // جسم غير JSON — يكفي رمز HTTP للترجمة
-      await invokeErr.context.text().catch(() => '')
     }
   }
   throw new AssistantError(status, code)
@@ -266,6 +280,11 @@ export async function sendAssistantMessage(
       answerText:
         typeof data.answer_text === 'string' && data.answer_text !== ''
           ? data.answer_text
+          : null,
+      // النص الكامل (حقل إضافي): غيابه = النص المختصر هو الكل (نشر أقدم)
+      fullAnswerText:
+        typeof data.answer_full_text === 'string' && data.answer_full_text !== ''
+          ? data.answer_full_text
           : null,
     }
   }

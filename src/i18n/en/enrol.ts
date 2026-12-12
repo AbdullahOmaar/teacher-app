@@ -33,7 +33,7 @@ export const enrol = {
   groupLinkOpenSettings: "Open booking page settings",
   cardCentreLinkNote: "The same link opens your centre’s public intro page (identity, groups and their times) and its button takes the visitor to the booking page:",
   cardCopyCentreLink: "Copy the centre page link",
-  cardRawLinkNote: "Your current link still works as-is and keeps receiving bookings, but it was created before link saving for display became available, so its text is not stored. Regenerate it once and it will stay visible here afterwards — copy and share it any time. Note: regenerating stops the old link immediately.",
+  cardRawLinkNote: "Your current link still works as-is and keeps receiving bookings, but it cannot be shown again: only its fingerprint is stored, for verification, and its text itself was never saved because it was created before link saving for display became available. Regenerate it once: the new link appears here immediately and stays visible afterwards — copy and share it any time. Note: regenerating stops the old link immediately.",
   cardRegenWarning: "Regenerating will stop the currently published link immediately. Are you sure?",
   cardRegenerating: "Regenerating…",
   cardRegenConfirm: "Yes, regenerate the link",

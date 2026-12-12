@@ -84,6 +84,24 @@ export type InvoiceStatusFilter = 'all' | 'due' | 'partial' | 'paid' | 'voided'
  * طولها هو شرط ظهور زر تصفية الشهر: أكثر من شهر = الزر يظهر، شهر واحد
  * أو أقل = لا زر (الصفحة كما هي).
  */
+/**
+ * شهر من رابط الصفحة (OS-2017): تنبيه الحضور بيفتح «فواتير الشهر» على شهر
+ * الحصة. الفلتر بيقارن بـperiod_month اللي هو أول يوم في الشهر 'YYYY-MM-DD'،
+ * فالرابط ممكن يجي 'YYYY-MM' أو 'YYYY-MM-DD' — والاتنين بيتطبّعوا لأول يوم.
+ * أي قيمة تانية (أو تاريخ مش أول الشهر) بترجع null والصفحة تتصرف كأن
+ * مفيش اختيار (الافتراضي: الشهر الحالي لو موجود في البيانات).
+ */
+export function resolveMonthParam(value: string | null): string | null {
+  if (!value) return null
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(value.trim())
+  if (!m) return null
+  const [, year, month, day] = m
+  const mm = Number(month)
+  if (mm < 1 || mm > 12) return null
+  if (day != null && Number(day) !== 1) return null
+  return `${year}-${month}-01`
+}
+
 export function invoiceMonthOptions(invoices: InvoiceListItem[]): string[] {
   return [...new Set(invoices.map((i) => i.period_month))].sort((a, b) =>
     a < b ? 1 : a > b ? -1 : 0,
@@ -368,4 +386,25 @@ export function summarizeStudentInvoices(invoices: InvoiceListItem[]): StudentIn
     dueCount: due.length,
     totalPaid: invoices.reduce((s, i) => s + i.paid, 0),
   }
+}
+
+
+/**
+ * تاريخ استحقاق الفاتورة (OS-116). القاعدة الافتراضية: آخر يوم في شهر
+ * الفاتورة. لو العمود `due_date` (هجرة 0142) موجود وقيمته متسجلة، بنحترمه
+ * (تجاوز صريح)؛ وإلا بنحسبها من `period_month`.
+ * الحساب هنا عن قصد: الواجهة بتشتغل قبل الهجرة وبعدها بنفس النتيجة.
+ */
+export function invoiceDueDate(inv: { period_month: string; due_date?: string | null }): string {
+  if (inv.due_date) return inv.due_date
+  const [y, m] = inv.period_month.split('-').map(Number)
+  // يوم ٠ من الشهر اللي بعده = آخر يوم في الشهر الحالي (صح في فبراير والكبيسة)
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+}
+
+/** '2026-12-31' → '٣١ ديسمبر' — للعرض بجانب الشهر */
+export function dueDateLabel(iso: string): string {
+  return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long' }).format(
+    new Date(`${iso}T00:00:00`),
+  )
 }

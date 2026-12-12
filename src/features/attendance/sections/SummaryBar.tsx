@@ -1,5 +1,5 @@
-import type { Ref } from 'react'
-import { CheckCheck, ScanQrCode } from 'lucide-react'
+import { useState, type Ref } from 'react'
+import { CheckCheck, LogOut, ScanQrCode } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { ATTENDANCE_STATUSES, STATUS_FILL } from '../api'
 import { t } from '../../../i18n'
@@ -22,6 +22,9 @@ export function SummaryBar({
   syncing,
   onScanOpen,
   onMarkAllPresent,
+  anyNotLeft,
+  markingAllLeft,
+  onMarkAllLeft,
 }: {
   barRef: Ref<HTMLDivElement>
   barH: number
@@ -31,7 +34,14 @@ export function SummaryBar({
   syncing: boolean
   onScanOpen: () => void
   onMarkAllPresent: () => void
+  /** فيه حاضر واحد على الأقل لسه منصرفش — يظهر زر الانصراف الجماعي */
+  anyNotLeft: boolean
+  markingAllLeft: boolean
+  onMarkAllLeft: () => void
 }) {
+  // تأكيد بخطوتين (نفس نمط الصف 3A-911): الانصراف الجماعي يولّد تنبيه
+  // «غادر» لكل ولي أمر، ومفيش تراجع جماعي — أول ضغطة تُسلّح والثانية تنفّذ.
+  const [armedAllLeft, setArmedAllLeft] = useState(false)
   return (
     <>
       <div ref={barRef} className="sticky bottom-[calc(84px+env(safe-area-inset-bottom,0px))] lg:static z-10 mt-1">
@@ -96,6 +106,28 @@ export function SummaryBar({
                   {t('attendance.markAllPresent')}
                 </Button>
               )}
+            </div>
+          )}
+          {!cancelled && anyNotLeft && (
+            <div className="mt-2">
+              <Button
+                variant="soft"
+                size="sm"
+                className={`w-full ${armedAllLeft ? 'border border-bad/50' : ''}`}
+                disabled={markingAllLeft}
+                onClick={() => {
+                  if (!armedAllLeft) {
+                    setArmedAllLeft(true)
+                    window.setTimeout(() => setArmedAllLeft(false), 4000)
+                    return
+                  }
+                  setArmedAllLeft(false)
+                  onMarkAllLeft()
+                }}
+              >
+                <LogOut size={16} />
+                {armedAllLeft ? t('attendance.markAllLeftConfirm') : t('attendance.markAllLeft')}
+              </Button>
             </div>
           )}
         </div>
