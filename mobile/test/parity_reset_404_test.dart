@@ -232,7 +232,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(
-        find.textContaining('اطلب رابط استعادة جديد من هنا'),
+        find.textContaining('اطلب كود استعادة جديد من هنا'),
         findsOneWidget,
       );
     });
@@ -253,7 +253,7 @@ void main() {
       );
       await _prepared(tester);
       expect(
-        find.textContaining('اطلب رابط استعادة جديد من هنا'),
+        find.textContaining('اطلب كود استعادة جديد من هنا'),
         findsOneWidget,
       );
       expect(find.text('إرسال كود الاستعادة'), findsOneWidget);
