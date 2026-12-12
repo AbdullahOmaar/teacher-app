@@ -158,17 +158,16 @@ export function validateEgyptianMobile(raw: string): string | null {
 export const PHONE_EMAIL_DOMAIN = 'phone.mister.app'
 
 /**
- * علم إظهار تاب «رقم التليفون» — **مقفول افتراضياً**، ويُفتح بـ'true'
- * فقط (قرار المالك 2026-12-12): التسجيل بالرقم اتشال من البرودكشن،
- * فتاب دخول برقم بيدوّر على إيميل مشتق وبيفشل لأي حساب مسجل بإيميل —
- * يعني بيوعد بحاجة مش شغالة. الكود كله باقي كما هو؛ يُعاد فتحه بضبط
- * VITE_PHONE_PASSWORD_ENABLED=true في بيئة البناء بعد نشر phone-login
- * والتحقق منه.
+ * علم إظهار تاب «رقم التليفون» — **مفتوح افتراضياً**، ويُقفل بـ'false'
+ * (قرار المالك 2026-12-12): الدخول بقى بيدخل من دالة phone-login اللي
+ * بتجيب الحساب من رقم المدرس المسجّل وبتشترط إن الحساب له إيميل حقيقي،
+ * فمفيش إيميل مشتق ولا تاب بيوعد بحاجة مش شغالة. بيئة البرودكشن تقفله
+ * بـVITE_PHONE_PASSWORD_ENABLED=false لحد ما الدالة تتنشر هناك.
  */
 export function phonePasswordEnabledFromEnv(
   env: Record<string, unknown> = import.meta.env as Record<string, unknown>,
 ): boolean {
-  return env.VITE_PHONE_PASSWORD_ENABLED === 'true'
+  return env.VITE_PHONE_PASSWORD_ENABLED !== 'false'
 }
 
 /** الحالة الحيّة لعلم تاب رقم التليفون */

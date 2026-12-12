@@ -4,8 +4,6 @@ import { handleCandidates, isAvailableReason, normalizeHandleInput } from '../..
 import { isSafeImageUrl } from '../../lib/imageUrl'
 import type { HandleAvailabilityReason } from '../../lib/handle'
 import {
-  derivePhoneEmail,
-  stripDerivedPhoneEmail,
   toLatinDigits,
   validateEgyptianMobile,
 } from '../../lib/phone'
@@ -1901,23 +1899,74 @@ export async function reactivateTeamMember(teacherId: string, memberId: string):
 // ---------------------------------------------------------------------------
 // الدخول والتسجيل برقم الهاتف + كلمة مرور (قرار المالك 2026-12-11)
 // ---------------------------------------------------------------------------
-// الرقم يُطبَّع إلى E.164 في الواجهة، ويُشتق منه هنا بريد داخلي
-// (lib/phone.derivePhoneEmail) يُستعمل مع مسارات Supabase العادية —
-// فلا مزوّد SMS ولا تكلفة. البريد المشتق لا يغادر هذه الطبقة: أي
-// رسالة خطأ تُنقّى منه قبل أن تصل للمستخدم (stripDerivedPhoneEmail).
+// الرقم يُطبَّع إلى E.164 في الواجهة، والتحقق من الباسورد بيحصل في
+// دالة phone-login: بتجيب إيميل الحساب من رقم المدرس المسجّل، وبتتحقق
+// داخل Supabase Auth — فلا مزوّد SMS ولا تكلفة، ومفيش توكن بيترجّع من
+// غير تحقق صحيح. مفيش إيميل مشتق ولا حاجة لتنقية أي رسالة منه.
+/** خطأ التبريد: بيحمل الثواني الباقية عشان الواجهة تعمل عدّاد تنازلي */
+export class PhoneRateLimitError extends Error {
+  readonly retryAfterSeconds: number
+
+  constructor(retryAfterSeconds: number) {
+    super('too_many_attempts')
+    this.name = 'PhoneRateLimitError'
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+}
+
+type FunctionErrorPayload = { error?: string; retry_after_seconds?: number }
+
+/** يقرأ جسم رد دالة Edge الفاشلة (FunctionsHttpError) بدون رمي */
+async function readFunctionError(error: unknown): Promise<FunctionErrorPayload | null> {
+  const ctx = (error as { context?: Response }).context
+  if (!ctx || typeof ctx.json !== 'function') return null
+  try {
+    const body = (await ctx.json()) as FunctionErrorPayload
+    return body && typeof body === 'object' ? body : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * الدخول برقم الهاتف + كلمة المرور — من دالة phone-login وحدها.
+ *
+ * الدالة بتجيب إيميل الحساب من رقم المدرس المسجّل (ولازم يكون له إيميل
+ * حقيقي) وبعدين تتحقق من الباسورد داخل Supabase Auth وترجّع الجلسة.
+ * مفيش إيميل مشتق ولا أي مسار بيرجّع توكن من غير تحقق صحيح.
+ *
+ * قرار المالك 2026-12-12: التبريد ٥ محاولات / ١٠ دقايق على الرقم،
+ * والرسالة بتقول للمستخدم يستنى كام دقيقة بالظبط من retry_after_seconds.
+ */
 export async function signInWithPhonePassword(
   phoneE164: string,
   password: string,
-  captchaToken?: string,
 ): Promise<void> {
-  const email = derivePhoneEmail(phoneE164)
-  if (!email) throw new Error(t('auth.errInvalidPhone'))
-  const { error } = await db().auth.signInWithPassword({
-    email,
-    password,
-    ...(captchaToken ? { options: { captchaToken } } : {}),
+  if (!phoneE164) throw new Error(t('auth.errInvalidPhone'))
+  const client = db()
+  const { data, error } = await client.functions.invoke('phone-login', {
+    body: { phone: phoneE164, password },
   })
-  if (error) throw new Error(stripDerivedPhoneEmail(translateAuthError(error.message)))
+  if (error) {
+    const payload = await readFunctionError(error)
+    if (payload?.error === 'too_many_attempts') {
+      const secs =
+        typeof payload.retry_after_seconds === 'number' && payload.retry_after_seconds > 0
+          ? payload.retry_after_seconds
+          : 600
+      throw new PhoneRateLimitError(Math.ceil(secs))
+    }
+    throw new Error(t('auth.errPhonePasswordFailed'))
+  }
+  const session = data as { access_token?: string; refresh_token?: string } | null
+  if (!session?.access_token || !session.refresh_token) {
+    throw new Error(t('auth.errPhonePasswordFailed'))
+  }
+  const { error: setErr } = await client.auth.setSession({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+  })
+  if (setErr) throw new Error(t('auth.errPhonePasswordFailed'))
 }
 
 // 2026-12-12 (طلب المالك 06:00): أُزيل مسار إنشاء حساب برقم فقط.
