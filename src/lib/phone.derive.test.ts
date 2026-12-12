@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   PHONE_EMAIL_DOMAIN,
+  identifierFieldLabels,
   derivePhoneEmail,
   phonePasswordEnabledFromEnv,
   stripDerivedPhoneEmail,
@@ -55,5 +56,18 @@ describe('phonePasswordEnabledFromEnv — العلم مقفول افتراضيا
   it('أي قيمة غير true تبقيه مقفولاً', () => {
     expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'true' })).toBe(true)
     expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'yes' })).toBe(false)
+  })
+})
+
+describe('identifierFieldLabels — ليب خانة الدخول حسب العلم', () => {
+  it('العلم مفتوح (الديمو): الخانة تقول إيميل أو رقم موبايل', () => {
+    const l = identifierFieldLabels(true)
+    expect(l.labelKey).toBe('auth.identifierLabel')
+    expect(l.placeholder).toContain('01xxxxxxxxx')
+  })
+  it('العلم مقفول (البرودكشن): الخانة تقول بريد إلكتروني بس — مفيش وعد برقم', () => {
+    const l = identifierFieldLabels(false)
+    expect(l.labelKey).toBe('auth.emailLabel')
+    expect(l.placeholder).toBe('you@example.com')
   })
 })

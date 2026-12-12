@@ -38,6 +38,7 @@ import {
   PHONE_SIGNIN_ENABLED,
   WHATSAPP_OTP_ENABLED,
   normalizeEgyptianPhone,
+  identifierFieldLabels,
 } from '../../lib/phone'
 import { PhoneAuth } from './PhoneAuth'
 import { PhoneSmsAuth } from './PhoneSmsAuth'
@@ -657,12 +658,12 @@ export function LoginPage() {
               {/* 2026-12-12 (قرار بودي): خانة واحدة للدخول — إيميل أو رقم
                   موبايل — والكشف تلقائي من وجود @. التسجيل مساره منفصل
                   من لينك «اعمل حساب جديد» تحت. */}
-              <Field label={t('auth.identifierLabel')}>
+              <Field label={t(identifierFieldLabels(PHONE_PASSWORD_ENABLED).labelKey)}>
                 <TextInput
                   type="text"
                   dir="ltr"
                   autoComplete="username"
-                  placeholder={t('auth.identifierPlaceholder')}
+                  placeholder={identifierFieldLabels(PHONE_PASSWORD_ENABLED).placeholder}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required

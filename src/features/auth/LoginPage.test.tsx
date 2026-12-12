@@ -110,8 +110,7 @@ function renderLogin() {
 
 function fillEmailPassword() {
   // شاشة الدخول بقى فيها خانة واحدة؛ شاشة التسجيل لسه خانة بريد.
-  const field =
-    screen.queryByLabelText('الإيميل أو رقم الموبايل') ?? screen.getByLabelText('البريد الإلكتروني')
+  const field = screen.getByLabelText('البريد الإلكتروني')
   fireEvent.change(field, {
     target: { value: 'teacher@example.com' },
   })
@@ -322,7 +321,7 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
 
   it('دخول ببريد فاسد الصيغة: رسالة الصيغة ولا يُستدعى الدخول', () => {
     renderLogin()
-    fireEvent.change(screen.getByLabelText('الإيميل أو رقم الموبايل'), {
+    fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
       target: { value: 'not-an-email@' },
     })
     fireEvent.change(screen.getByLabelText('كلمة المرور'), {
@@ -335,7 +334,7 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
 
   it('رقم موبايل والعلم مقفول (برودكشن): يروح لفحص البريد ولا يلمس دالة الرقم', () => {
     renderLogin()
-    fireEvent.change(screen.getByLabelText('الإيميل أو رقم الموبايل'), {
+    fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
       target: { value: '01000000033' },
     })
     fireEvent.change(screen.getByLabelText('كلمة المرور'), {
@@ -348,7 +347,7 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
 
   it('دخول بلا كلمة مرور: رسالة عربية ولا يُستدعى الدخول', () => {
     renderLogin()
-    fireEvent.change(screen.getByLabelText('الإيميل أو رقم الموبايل'), {
+    fireEvent.change(screen.getByLabelText('البريد الإلكتروني'), {
       target: { value: 'teacher@example.com' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'دخول' }))
@@ -492,7 +491,7 @@ describe('LoginPage — شريط واحد فوق الفورم (قرار ١١ د�
   it('مفيش تابات خالص، وفيه خانة واحدة ولينك «اعمل حساب جديد»', () => {
     renderLogin()
     expect(screen.queryAllByRole('tab')).toHaveLength(0)
-    expect(screen.getByLabelText('الإيميل أو رقم الموبايل')).toBeTruthy()
+    expect(screen.getByLabelText('البريد الإلكتروني')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'اعمل حساب جديد' })).toBeTruthy()
   })
 

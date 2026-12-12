@@ -170,6 +170,20 @@ export function phonePasswordEnabledFromEnv(
   return env.VITE_PHONE_PASSWORD_ENABLED === 'true'
 }
 
+/**
+ * ليب وplaceholder خانة الدخول الواحدة حسب العلم: لو مسار الرقم مقفول
+ * (البرودكشن) الخانة تقول «البريد الإلكتروني» — ما نوعدش بخانة رقم مش
+ * شغالة. لو مفتوح (الديمو) تقول «الإيميل أو رقم الموبايل».
+ */
+export function identifierFieldLabels(enabled: boolean): {
+  labelKey: 'auth.identifierLabel' | 'auth.emailLabel'
+  placeholder: string
+} {
+  return enabled
+    ? { labelKey: 'auth.identifierLabel', placeholder: 'you@example.com أو 01xxxxxxxxx' }
+    : { labelKey: 'auth.emailLabel', placeholder: 'you@example.com' }
+}
+
 /** الحالة الحيّة لعلم تاب رقم التليفون */
 export const PHONE_PASSWORD_ENABLED = phonePasswordEnabledFromEnv()
 
