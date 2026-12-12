@@ -21,9 +21,14 @@ const group = {
 const student = { id: 's-1', name: 'طالب جديد', public_code: 'ABC123', paused: false } as unknown as StudentRow
 
 const upsert = vi.hoisted(() => ({ mutateAsync: vi.fn(), isPending: false }))
+// 12 Dec 2026: الشيت بقى بينشئ طالب جديد ويسجّله في نفس الخطوة، فبيستدعي
+// useCreateStudentWithEnrollments كمان. الموك لازم يوفّر كل export بيستخدمه
+// المكوّن، وإلا vitest بيرمي عند التحميل. مفيش أي تغيير في كود التطبيق.
+const createStudent = vi.hoisted(() => ({ mutateAsync: vi.fn(), isPending: false }))
 
 vi.mock('./hooks', () => ({
   useUpsertEnrollment: () => upsert,
+  useCreateStudentWithEnrollments: () => createStudent,
 }))
 
 afterEach(() => {

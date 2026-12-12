@@ -119,8 +119,16 @@ function resubmit(busyButton: HTMLElement) {
 // شاشة الدخول بعد قرار المالك ١١ ديسمبر: شريط واحد فوق الفورم (طريقة
 // الدخول: إيميل/تليفون)، والانتقال للتسجيل بقى لينك صغير تحت زر الدخول —
 // مفيش تاب «حساب جديد» تاني. الاختبارات بتفتح التسجيل من اللينك ده.
+// 12 Dec 2026: تاب الدخول برقم الهاتف اتقفل على البرودكشن (قرار المالك)،
+// فشريط الطريقة مش موجود والشريط الوحيد هو «تسجيل الدخول/حساب جديد» —
+// أي إن الانتقال للتسجيل بقى تاب مش لينك. الهيلبر بيدعم الحالتين.
 function openSignup(): void {
-  fireEvent.click(screen.getByRole('button', { name: 'اعمل حساب جديد' }))
+  const link = screen.queryByRole('button', { name: 'اعمل حساب جديد' })
+  if (link) {
+    fireEvent.click(link)
+    return
+  }
+  fireEvent.click(screen.getByRole('tab', { name: 'حساب جديد' }))
 }
 
 describe('LoginPage — حالة تحميل أزرار الإرسال (3A-914)', () => {
@@ -452,13 +460,16 @@ describe('LoginPage — شريط واحد فوق الفورم (قرار ١١ د�
     cleanup()
   })
 
-  it('مفيش تاب «حساب جديد»، وشريط واحد بس على الشاشة', () => {
+  // 12 Dec 2026: تاب الرقم اتقفل، فبقى فيه شريط واحد بس على الشاشة هو
+  // «تسجيل الدخول/حساب جديد» — ومفيش أي تاب «برقم الهاتف».
+  it('شريط واحد بس على الشاشة، ومفيش تاب «برقم الهاتف»', () => {
     renderLogin()
-    expect(screen.queryByRole('tab', { name: 'حساب جديد' })).toBeNull()
     expect(screen.getAllByRole('tablist')).toHaveLength(1)
+    expect(screen.queryByRole('tab', { name: 'برقم الهاتف' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'حساب جديد' })).toBeTruthy()
   })
 
-  it('لينك «اعمل حساب جديد» بيفتح التسجيل وبيظهر خانة اسم المدرس', () => {
+  it('الانتقال للتسجيل بيفتحه وبيظهر خانة اسم المدرس', () => {
     renderLogin()
     expect(screen.queryByLabelText('اسم المدرس')).toBeNull()
     openSignup()
