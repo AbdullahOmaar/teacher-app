@@ -1,0 +1,101 @@
+name: ci-patch
+
+# أداة مؤقتة (workflow_dispatch) لتطبيق دفعة إصلاح الـCI في كوميت واحد
+# على فرع feat/flutter-parity: نص ARB من الويب + توصيل NotFoundView في
+# الراوتر + تحديث التستين + إعادة توليد الذهبيات المتأثرة.
+# السبب: محرّر GitHub بيرفض ملفات أكبر من ٢٥٦KB وصفحة الرفع بتفشل في
+# الكوميت مع الـARB، فمفيش قناة ويب تحمل التعديل ده.
+# الشرط: مفيش دفع لو analyze أو أي تست فشل.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Apply patches
+        working-directory: ${{ github.workspace }}
+        run: |
+          python3 - <<'PY'
+          import io, sys, pathlib
+
+          def patch(path, pairs, insert_before=None, insert=None):
+              p = pathlib.Path(path)
+              s = p.read_text(encoding='utf-8')
+              changed = False
+              for old, new in pairs:
+                  if new in s:
+                      continue
+                  if old not in s:
+                      sys.exit(f'MISSING in {path}: {old[:60]!r}')
+                  s = s.replace(old, new, 1)
+                  changed = True
+              if insert and insert not in s:
+                  if insert_before not in s:
+                      sys.exit(f'ANCHOR MISSING in {path}')
+                  s = s.replace(insert_before, insert + insert_before, 1)
+                  changed = True
+              if changed:
+                  p.write_text(s, encoding='utf-8')
+                  print('patched', path)
+
+          patch('mobile/lib/l10n/app_ar.arb', [(
+              'اطلب رابط استعادة جديد من صفحة تسجيل الدخول.',
+              'اطلب رابط استعادة جديد من هنا وكمّل بالرابط.',
+          )])
+          patch('mobile/lib/l10n/app_en.arb', [(
+              'request a new recovery link from the sign-in page.',
+              'request a new recovery link from here and continue with the link.',
+          )])
+          patch('mobile/test/parity390_reset_test.dart', [(
+              'اطلب كود استعادة جديد من هنا', 'اطلب رابط استعادة جديد من هنا',
+          )])
+          patch('mobile/test/parity_reset_404_test.dart', [(
+              'اطلب كود استعادة جديد من هنا', 'اطلب رابط استعادة جديد من هنا',
+          )])
+          # إدراج الاستيراد + errorBuilder
+          p = pathlib.Path('mobile/lib/core/router/app_router.dart')
+          s = p.read_text(encoding='utf-8')
+          if 'notfound/ui/not_found_view.dart' not in s:
+              anchor = "import 'package:mister/features/notifications/ui/notifications_view.dart';"
+              if anchor not in s:
+                  sys.exit('router import anchor missing')
+              s = s.replace(anchor, "import 'package:mister/features/notfound/ui/not_found_view.dart';\n" + anchor, 1)
+          if 'errorBuilder' not in s:
+              anchor = "      redirect: (context, state) => guard.redirect(state.uri.toString()),"
+              if anchor not in s:
+                  sys.exit('router redirect anchor missing')
+              s = s.replace(anchor, anchor + "\n      // أي مسار مجهول يرسم صفحة 404 المصممة (مرآة NotFoundPage في الويب).\n      errorBuilder: (context, state) => const NotFoundView(),", 1)
+          p.write_text(s, encoding='utf-8')
+          print('router patched')
+          PY
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: flutter analyze
+      - name: Refresh affected goldens
+        run: flutter test --update-goldens test/parity390_reset_test.dart test/parity_reset_404_test.dart
+      - name: Full test suite
+        run: flutter test
+      - name: Commit and push (single commit)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "CI: نص resetLinkInvalid من الويب + توصيل 404 في الراوتر + تحديث التستات والذهبيات"
+          git push origin HEAD:feat/flutter-parity
