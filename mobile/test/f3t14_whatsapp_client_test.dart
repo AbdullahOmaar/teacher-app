@@ -57,6 +57,28 @@ class RecordingAuthGateway implements AuthGateway {
       _record('confirmPhoneLink:$phoneE164:$code');
 
   @override
+  Future<void> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) async =>
+      _record('verifyRecoveryCode:$email:$code');
+
+  @override
+  Future<void> adoptRecoverySession(String refreshToken) async =>
+      _record('adoptRecoverySession');
+
+  @override
+  Future<void> exchangeRecoveryCode(String code) async =>
+      _record('exchangeRecoveryCode');
+
+  @override
+  Future<void> updatePassword(String newPassword) async =>
+      _record('updatePassword');
+
+  @override
+  bool get hasSession => false;
+
+  @override
   Stream<bool> get authStateChanges => Stream.value(false);
 
   @override

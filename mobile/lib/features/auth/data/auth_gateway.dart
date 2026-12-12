@@ -17,6 +17,30 @@ abstract class AuthGateway {
   Future<void> signOut();
   Future<void> resetPasswordForEmail(String email);
 
+  /// تأكيد كود استعادة كلمة المرور (3A-904): verifyOtp بنوع
+  /// recovery ينشئ جلسة الاستعادة نفسها التي كان ينشئها رابط
+  /// البريد — مرآة `confirmRecoveryWithCode` في الويب.
+  Future<void> verifyRecoveryCode({
+    required String email,
+    required String code,
+  });
+
+  /// تبنّي جلسة implicit من رابط ملصوق (OS-19) — مرآة
+  /// `setSession` في الويب؛ عميل فلاتر يبني الجلسة من توكن
+  /// التحديث وحده (يجدّده خادميًا) فلا يُمرَّر توكن الوصول.
+  Future<void> adoptRecoverySession(String refreshToken);
+
+  /// استبدال كود PKCE من رابط ملصوق بجلسة استعادة (OS-19).
+  Future<void> exchangeRecoveryCode(String code);
+
+  /// تعيين كلمة مرور جديدة داخل جلسة قائمة (استعادة أو عادية) —
+  /// مرآة `updatePassword` في الويب (`updateUser`).
+  Future<void> updatePassword(String newPassword);
+
+  /// هل توجد جلسة الآن؟ لقطة فورية لشاشة الاستعادة (الويب يقرأ
+  /// `session` من useAuth) — التيار وحده لا يعطي الحالة الابتدائية.
+  bool get hasSession;
+
   /// طلب كود دخول بالهاتف — التوصيل عبر Send SMS Hook خادميًا
   /// (دالة `send-whatsapp-otp`)؛ `shouldCreateUser: false` عمدًا:
   /// الدخول لحساب قائم ربط رقمه فقط، فلا تُنشأ حسابات شبحية
@@ -91,6 +115,52 @@ class SupabaseAuthGateway implements AuthGateway {
       throw mapSupabaseError(e);
     }
   }
+
+  @override
+  Future<void> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      await _auth
+          .verifyOTP(email: email, token: code, type: OtpType.recovery)
+          .withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> adoptRecoverySession(String refreshToken) async {
+    try {
+      await _auth.setSession(refreshToken).withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> exchangeRecoveryCode(String code) async {
+    try {
+      await _auth.exchangeCodeForSession(code).withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    try {
+      await _auth
+          .updateUser(UserAttributes(password: newPassword))
+          .withWriteTimeout();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
+  @override
+  bool get hasSession => _auth.currentSession != null;
 
   @override
   Future<void> signInWithPhoneOtp(String phoneE164) async {

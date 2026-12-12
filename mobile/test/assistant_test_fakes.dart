@@ -141,6 +141,25 @@ class FakeAuthGateway implements AuthGateway {
     required String code,
   }) async {}
 
+
+  @override
+  Future<void> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) async {}
+
+  @override
+  Future<void> adoptRecoverySession(String refreshToken) async {}
+
+  @override
+  Future<void> exchangeRecoveryCode(String code) async {}
+
+  @override
+  Future<void> updatePassword(String newPassword) async {}
+
+  @override
+  bool get hasSession => currentUserId != null;
+
   @override
   Stream<bool> get authStateChanges => Stream.value(currentUserId != null);
 }

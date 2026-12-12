@@ -58,6 +58,33 @@ AppError mapSupabaseError(Object error) {
       return const AppError(
           kind: AppErrorKind.auth, arbKey: 'auth_err_otp_send_failed',);
     }
+    // عائلة كلمة المرور عند التعيين (مرآة translateAuthError):
+    // قصيرة، مطابقة للحالية (MR-D84)، ضعيفة/فئات أحرف، وجلسة
+    // استعادة غائبة عند الحفظ تأخذ رسالة الرابط المصممة.
+    if (msg.contains('password should be at least')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_password_too_short',);
+    }
+    if (msg.contains('should be different from the old password')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_auth_api_same_password',);
+    }
+    if (msg.contains('weak password') ||
+        msg.contains('password is too weak') ||
+        msg.contains('password should contain')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_auth_api_weak_password',);
+    }
+    if (msg.contains('auth session missing') ||
+        msg.contains('session not found')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_reset_link_invalid',);
+    }
+    if (msg.contains('invalid email') ||
+        msg.contains('unable to validate email')) {
+      return const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_auth_api_invalid_email',);
+    }
     if (msg.contains('signups not allowed')) {
       return const AppError(
           kind: AppErrorKind.auth, arbKey: 'auth_err_phone_not_linked',);

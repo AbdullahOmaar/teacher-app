@@ -8,6 +8,25 @@ abstract class AuthRepository {
       {required String email, required String password,});
   Future<void> signOut();
   Future<void> requestPasswordResetEmail(String email);
+
+  /// تأكيد كود الاستعادة البريدي ← جلسة استعادة (3A-904) — بعدها
+  /// تعرض شاشة /reset-password نموذج كلمة المرور الجديدة.
+  Future<void> confirmRecoveryWithCode({
+    required String email,
+    required String code,
+  });
+
+  /// تبنّي رابط استعادة ملصوق (OS-19): تحليل نقي ثم جلسة —
+  /// رابط غير صالح/منتهٍ يرمي AppError بمفتاح
+  /// `auth_reset_link_invalid` المصمم، لا خطأ خامًا أبدًا.
+  Future<void> adoptRecoveryLink(String rawLink);
+
+  /// تعيين كلمة مرور جديدة داخل الجلسة القائمة.
+  Future<void> updatePassword(String newPassword);
+
+  /// لقطة وجود جلسة الآن — شاشة الاستعادة تفرّع عليها بعد
+  /// مهلة تجهيزها (مرآة `session` في الويب).
+  bool get isSignedIn;
   Stream<bool> get authStateChanges;
   Future<void> claimPendingInvites();
 
