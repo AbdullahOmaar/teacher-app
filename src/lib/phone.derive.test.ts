@@ -45,14 +45,15 @@ describe('stripDerivedPhoneEmail — لا بريد مشتق يوصل للمست�
   })
 })
 
-describe('phonePasswordEnabledFromEnv — العلم مقفول افتراضياً (قرار 2026-12-12)', () => {
-  it('مفتوح عند غياب المتغيّر', () => {
+describe('phonePasswordEnabledFromEnv — العلم مقفول افتراضياً ويُفتح بـtrue', () => {
+  it('مقفول عند غياب المتغيّر', () => {
     expect(phonePasswordEnabledFromEnv({})).toBe(false)
   })
   it('يُقفل بـfalse حرفياً', () => {
     expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'false' })).toBe(false)
   })
-  it('أي قيمة أخرى تبقيه مفتوحاً', () => {
+  it('أي قيمة غير true تبقيه مقفولاً', () => {
     expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'true' })).toBe(true)
+    expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'yes' })).toBe(false)
   })
 })

@@ -200,5 +200,6 @@ export const auth = {
   errPhonePasswordShort: "Password must be at least 8 characters.",
   errPhonePasswordFailed: "Could not complete the request — check the number and password and try again.",
   errPhonePasswordWrong: "The number or password is incorrect.",
+  errPhonePasswordTooMany: "Too many attempts — try again in {time}.",
   errPhoneAlreadyRegistered: "This number already has an account — sign in with your password instead.",
 } as const

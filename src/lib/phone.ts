@@ -159,11 +159,10 @@ export const PHONE_EMAIL_DOMAIN = 'phone.mister.app'
 
 /**
  * علم إظهار تاب «رقم التليفون» — **مقفول افتراضياً**، ويُفتح بـ'true'
- * فقط (قرار المالك 2026-12-12): التسجيل بالرقم اتشال من البرودكشن،
- * فتاب دخول برقم بيدوّر على إيميل مشتق وبيفشل لأي حساب مسجل بإيميل —
- * يعني بيوعد بحاجة مش شغالة. الكود كله باقي كما هو؛ يُعاد فتحه بضبط
- * VITE_PHONE_PASSWORD_ENABLED=true في بيئة البناء بعد نشر phone-login
- * والتحقق منه.
+ * فقط (قرار المالك 2026-12-12): التاب بيظهر بس في بيئة اتحدد فيها
+ * VITE_PHONE_PASSWORD_ENABLED=true صراحةً (الديمو)، وبيئة البرودكشن
+ * مالهاش المتغير فتفضل مقفولة. الدخول نفسه بيدخل من دالة phone-login
+ * اللي بتجيب الحساب من رقم المدرس المسجّل وبتشترط إيميل حقيقي.
  */
 export function phonePasswordEnabledFromEnv(
   env: Record<string, unknown> = import.meta.env as Record<string, unknown>,

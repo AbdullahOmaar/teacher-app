@@ -229,5 +229,6 @@ export const auth = {
   errPhonePasswordShort: 'كلمة المرور لازم 8 حروف على الأقل.',
   errPhonePasswordFailed: 'تعذّر إتمام الطلب — راجع الرقم وكلمة المرور وحاول تاني.',
   errPhonePasswordWrong: 'الرقم أو كلمة المرور غير صحيحة.',
+  errPhonePasswordTooMany: 'محاولات كتير — استنى {time} وجرّب تاني.',
   errPhoneAlreadyRegistered: 'الرقم ده معمول عليه حساب بالفعل — ادخل بكلمة المرور بدل ما تعمل حساب جديد.',
 } as const
