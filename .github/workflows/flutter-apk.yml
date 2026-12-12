@@ -72,7 +72,9 @@ jobs:
           echo "source: $apk"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git worktree add --detach "$RUNNER_TEMP/apk-wt" origin/apk
+          # الـcheckout بيجيب فرع واحد بس، فلازم نجيب فرع apk الأول.
+          git fetch --no-tags --depth=1 origin apk
+          git worktree add --detach "$RUNNER_TEMP/apk-wt" FETCH_HEAD
           cp "$apk" "$RUNNER_TEMP/apk-wt/mister-flutter-dev.apk"
           cd "$RUNNER_TEMP/apk-wt"
           git add -A
