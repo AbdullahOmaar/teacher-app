@@ -43,7 +43,8 @@ jobs:
                       continue
                   if old not in s:
                       sys.exit(f'MISSING in {path}: {old[:60]!r}')
-                  s = s.replace(old, new, 1)
+                  # استبدال كل التكرارات: النص الواحد بيتكرر في أكتر من تست.
+                  s = s.replace(old, new)
                   changed = True
               if insert and insert not in s:
                   if insert_before not in s:
