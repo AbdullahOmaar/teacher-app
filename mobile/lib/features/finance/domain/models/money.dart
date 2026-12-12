@@ -288,8 +288,13 @@ class PurchaseListItem {
   final String? supplierName;
   final double total;
   final double paid;
+
+  /// الباقي من عمود `remaining` في view ‏purchase_balances (لا يوجد
+  /// عمود `balance` في الـview — طلبه كان يفشل إنتاجيًا).
   final double balance;
   final DateTime createdAt;
+
+  double get remaining => balance;
 }
 
 /// بند مشتراة (سطر في RPC ‏create_purchase).
@@ -325,4 +330,273 @@ class PurchaseInput {
   final String purchaseDate;
   final String? note;
   final List<LedgerLine> lines;
+}
+
+/// مدخلات مورد (إنشاء/تعديل — ledgerApi.createSupplier/updateSupplier).
+class SupplierInput {
+  const SupplierInput({required this.name, this.phone, this.note});
+
+  final String name;
+  final String? phone;
+  final String? note;
+}
+
+/// بند مشتراة/مبيعة محفوظ (purchase_lines / sale_lines).
+class LedgerLineRow {
+  const LedgerLineRow({
+    required this.id,
+    required this.teacherId,
+    required this.parentId,
+    required this.description,
+    required this.quantity,
+    required this.unitPrice,
+    required this.createdAt,
+  });
+
+  factory LedgerLineRow.fromJson(
+    Map<String, dynamic> json, {
+    required String parentKey,
+  }) =>
+      LedgerLineRow(
+        id: json['id'] as String,
+        teacherId: json['teacher_id'] as String,
+        parentId: json[parentKey] as String,
+        description: json['description'] as String,
+        quantity: (json['quantity'] as num).toInt(),
+        unitPrice: (json['unit_price'] as num).toDouble(),
+        createdAt: DateTime.parse(json['created_at'] as String),
+      );
+
+  final String id;
+  final String teacherId;
+
+  /// purchase_id أو sale_id حسب الجدول.
+  final String parentId;
+  final String description;
+  final int quantity;
+  final double unitPrice;
+  final DateTime createdAt;
+}
+
+/// دفعة مورّد محفوظة (purchase_payments — دفتر لا يُعدَّل ولا يُحذف).
+class PurchasePayment {
+  const PurchasePayment({
+    required this.id,
+    required this.teacherId,
+    required this.purchaseId,
+    required this.amount,
+    required this.method,
+    required this.paidOn,
+    this.note,
+    required this.createdAt,
+  });
+
+  factory PurchasePayment.fromJson(Map<String, dynamic> json) =>
+      PurchasePayment(
+        id: json['id'] as String,
+        teacherId: json['teacher_id'] as String,
+        purchaseId: json['purchase_id'] as String,
+        amount: (json['amount'] as num).toDouble(),
+        method: json['method'] as String,
+        paidOn: json['paid_on'] as String,
+        note: json['note'] as String?,
+        createdAt: DateTime.parse(json['created_at'] as String),
+      );
+
+  final String id;
+  final String teacherId;
+  final String purchaseId;
+  final double amount;
+  final String method;
+  final String paidOn;
+  final String? note;
+  final DateTime createdAt;
+}
+
+/// تفاصيل مشتراة: رأس + بنود + دفعات + رصيد من الـview.
+class PurchaseDetail {
+  const PurchaseDetail({
+    required this.purchase,
+    required this.lines,
+    required this.payments,
+  });
+
+  final PurchaseListItem purchase;
+  final List<LedgerLineRow> lines;
+  final List<PurchasePayment> payments;
+}
+
+/// صف قائمة المبيعات: رأس + اسم الطالب + رصيد من sale_balances
+/// (عمود الباقي `remaining` — لا `balance`).
+class SaleListItem {
+  const SaleListItem({
+    required this.id,
+    required this.teacherId,
+    this.studentId,
+    this.buyerName,
+    required this.saleDate,
+    required this.amountPaid,
+    this.note,
+    this.studentName,
+    required this.total,
+    required this.paid,
+    required this.remaining,
+    required this.createdAt,
+  });
+
+  factory SaleListItem.fromJson(Map<String, dynamic> json) => SaleListItem(
+        id: json['id'] as String,
+        teacherId: json['teacher_id'] as String,
+        studentId: json['student_id'] as String?,
+        buyerName: json['buyer_name'] as String?,
+        saleDate: json['sale_date'] as String,
+        amountPaid: (json['amount_paid'] as num?)?.toDouble() ?? 0,
+        note: json['note'] as String?,
+        studentName: json['student_name'] as String?,
+        total: (json['total'] as num?)?.toDouble() ?? 0,
+        paid: (json['paid'] as num?)?.toDouble() ?? 0,
+        remaining: (json['remaining'] as num?)?.toDouble() ?? 0,
+        createdAt: DateTime.parse(json['created_at'] as String),
+      );
+
+  final String id;
+  final String teacherId;
+  final String? studentId;
+  final String? buyerName;
+  final String saleDate;
+  final double amountPaid;
+  final String? note;
+  final String? studentName;
+  final double total;
+  final double paid;
+  final double remaining;
+  final DateTime createdAt;
+}
+
+/// مدخلات عملية بيع — إنشاء ذرّي عبر RPC ‏create_sale فقط.
+class SaleInput {
+  const SaleInput({
+    this.studentId,
+    this.buyerName,
+    required this.saleDate,
+    required this.amountPaid,
+    this.note,
+    required this.lines,
+  });
+
+  final String? studentId;
+  final String? buyerName;
+  final String saleDate;
+  final double amountPaid;
+  final String? note;
+  final List<LedgerLine> lines;
+}
+
+/// مستحقات مورّد واحد من view ‏supplier_payables.
+class SupplierPayable {
+  const SupplierPayable({
+    required this.teacherId,
+    this.supplierId,
+    required this.purchasesCount,
+    required this.total,
+    required this.paid,
+    required this.remaining,
+  });
+
+  factory SupplierPayable.fromJson(Map<String, dynamic> json) =>
+      SupplierPayable(
+        teacherId: json['teacher_id'] as String,
+        supplierId: json['supplier_id'] as String?,
+        purchasesCount: (json['purchases_count'] as num?)?.toInt() ?? 0,
+        total: (json['total'] as num?)?.toDouble() ?? 0,
+        paid: (json['paid'] as num?)?.toDouble() ?? 0,
+        remaining: (json['remaining'] as num?)?.toDouble() ?? 0,
+      );
+
+  final String teacherId;
+  final String? supplierId;
+  final int purchasesCount;
+  final double total;
+  final double paid;
+  final double remaining;
+}
+
+/// صف التقرير الشهري الموحّد من view ‏monthly_centre_finance.
+class MonthlyCentreFinance {
+  const MonthlyCentreFinance({
+    required this.teacherId,
+    required this.month,
+    required this.tuitionCollected,
+    required this.salesTotal,
+    required this.salesCollected,
+    required this.purchasesTotal,
+    required this.purchasesPaid,
+    required this.expenses,
+    required this.netCash,
+  });
+
+  factory MonthlyCentreFinance.fromJson(Map<String, dynamic> json) =>
+      MonthlyCentreFinance(
+        teacherId: json['teacher_id'] as String,
+        month: json['month'] as String,
+        tuitionCollected: (json['tuition_collected'] as num?)?.toDouble() ?? 0,
+        salesTotal: (json['sales_total'] as num?)?.toDouble() ?? 0,
+        salesCollected: (json['sales_collected'] as num?)?.toDouble() ?? 0,
+        purchasesTotal: (json['purchases_total'] as num?)?.toDouble() ?? 0,
+        purchasesPaid: (json['purchases_paid'] as num?)?.toDouble() ?? 0,
+        expenses: (json['expenses'] as num?)?.toDouble() ?? 0,
+        netCash: (json['net_cash'] as num?)?.toDouble() ?? 0,
+      );
+
+  final String teacherId;
+
+  /// الشهر 'YYYY-MM-01'.
+  final String month;
+  final double tuitionCollected;
+  final double salesTotal;
+  final double salesCollected;
+  final double purchasesTotal;
+  final double purchasesPaid;
+  final double expenses;
+  final double netCash;
+}
+
+/// قضايا تدقيق اليوم الأربع — مرآة DailyAuditIssue في dailyAudit.ts.
+enum DailyAuditIssue {
+  dayOpen,
+  cashboxDiff,
+  pendingProofs,
+  failedNotifications,
+}
+
+/// نتيجة تدقيق اليوم الرباعي (قراءة فقط — لا إغلاق ولا اعتماد).
+class DailyAuditData {
+  const DailyAuditData({
+    required this.date,
+    required this.closingExists,
+    required this.cashboxDiffers,
+    required this.pendingProofs,
+    required this.failedNotifications,
+  });
+
+  final String date;
+  final bool closingExists;
+  final bool cashboxDiffers;
+  final int pendingProofs;
+  final int failedNotifications;
+
+  /// القضايا المفتوحة بترتيب عرض ثابت — مرآة summarizeDailyAudit.
+  List<DailyAuditIssue> get issues {
+    final out = <DailyAuditIssue>[];
+    if (!closingExists) {
+      out.add(DailyAuditIssue.dayOpen);
+    } else if (cashboxDiffers) {
+      out.add(DailyAuditIssue.cashboxDiff);
+    }
+    if (pendingProofs > 0) out.add(DailyAuditIssue.pendingProofs);
+    if (failedNotifications > 0) {
+      out.add(DailyAuditIssue.failedNotifications);
+    }
+    return out;
+  }
 }

@@ -1,7 +1,9 @@
 // تنفيذ MoneyRepository — أعمدة الويب حرفيًا
 // (features/money/api.ts / cashboxApi.ts / ledgerApi.ts).
 import 'package:mister/core/data/services.dart';
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/finance/data/money_repository.dart';
+import 'package:mister/features/finance/domain/ledger_calc.dart';
 import 'package:mister/features/finance/domain/models/money.dart';
 
 class MoneyRepositoryImpl implements MoneyRepository {
@@ -21,6 +23,24 @@ class MoneyRepositoryImpl implements MoneyRepository {
       'id, teacher_id, name, phone, note, created_at, updated_at';
   static const String purchaseCols =
       'id, teacher_id, supplier_id, purchase_date, note, created_at, updated_at';
+  // أعمدة الـviews حرفيًا من ledgerApi.ts — الباقي `remaining` لا
+  // `balance` (طلبه كان يرفضه PostgREST إنتاجيًا).
+  static const String purchaseBalanceCols =
+      'purchase_id, teacher_id, supplier_id, purchase_date, total, paid, remaining';
+  static const String saleCols =
+      'id, teacher_id, student_id, buyer_name, sale_date, amount_paid, note, created_at, updated_at';
+  static const String saleBalanceCols =
+      'sale_id, teacher_id, student_id, sale_date, total, paid, remaining';
+  static const String purchaseLineCols =
+      'id, teacher_id, purchase_id, description, quantity, unit_price, created_at';
+  static const String purchasePaymentCols =
+      'id, teacher_id, purchase_id, amount, method, paid_on, note, created_at';
+  static const String saleLineCols =
+      'id, teacher_id, sale_id, description, quantity, unit_price, created_at';
+  static const String supplierPayableCols =
+      'teacher_id, supplier_id, purchases_count, total, paid, remaining';
+  static const String monthlyFinanceCols =
+      'teacher_id, month, tuition_collected, sales_total, sales_collected, purchases_total, purchases_paid, expenses, net_cash';
 
   @override
   Future<List<MonthlyProfit>> monthlyProfit(String teacherId) async {
@@ -113,13 +133,18 @@ class MoneyRepositoryImpl implements MoneyRepository {
       String teacherId, String monthStart,) async {
     final templates = await recurring(teacherId);
     final existing = await monthExpenses(teacherId, monthStart);
-    final appliedCategories = {
-      for (final e in existing) e.category,
+    // مفتاح الازدواج كما الويب حرفيًا (api.ts): فئة + مبلغ + ملحوظة
+    // مقصوصة — قالب ثانٍ بنفس الفئة بمبلغ/ملحوظة مختلفين يُطبَّق.
+    String dedupeKey(String category, double amount, String? note) =>
+        '$category|$amount|${(note ?? '').trim()}';
+    final seen = {
+      for (final e in existing) dedupeKey(e.category, e.amount, e.note),
     };
     var created = 0;
     var skipped = 0;
     for (final t in templates) {
-      if (appliedCategories.contains(t.category)) {
+      final key = dedupeKey(t.category, t.amount, t.note);
+      if (seen.contains(key)) {
         skipped += 1;
         continue;
       }
@@ -132,6 +157,7 @@ class MoneyRepositoryImpl implements MoneyRepository {
           note: t.note,
         ),
       );
+      seen.add(key);
       created += 1;
     }
     return ApplyRecurringResult(created: created, skipped: skipped);
@@ -197,6 +223,19 @@ class MoneyRepositoryImpl implements MoneyRepository {
   @override
   Future<DailyClosing> saveClosing(
       String teacherId, DailyClosingInput input,) async {
+    // حراس المعدود كما upsertDailyClosing في الويب.
+    if (!(input.countedCash >= 0)) {
+      throw const AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'money_counted_cash_negative_error',
+      );
+    }
+    if (!(input.countedElectronic >= 0)) {
+      throw const AppError(
+        kind: AppErrorKind.validation,
+        arbKey: 'money_counted_electronic_negative_error',
+      );
+    }
     final summary = await daySummary(teacherId, input.closingDate);
     await _service.upsertRow('daily_closings', {
       'teacher_id': teacherId,
@@ -214,10 +253,75 @@ class MoneyRepositoryImpl implements MoneyRepository {
   }
 
   @override
+  @override
+  Future<List<DailyClosing>> closings(String teacherId,
+      {int limit = 60,}) async {
+    final rows = await _service.selectDesc('daily_closings',
+        columns: closingCols,
+        filters: {'teacher_id': teacherId},
+        orderColumn: 'closing_date',
+        limit: limit,);
+    return rows.map(DailyClosing.fromJson).toList();
+  }
+
+  @override
+  Future<DailyAuditData> dailyAudit(String teacherId, String date) async {
+    final closingRow = await closing(teacherId, date);
+    final cashboxDiffers =
+        closingRow != null && diffState(diffOf(closingRow).total) != DiffState.match;
+    final pendingProofs = await _service.countExact('payment_proofs',
+        filters: {'teacher_id': teacherId, 'status': 'pending'},);
+    // بداية اليوم المحلي ISO — created_at خادمية بالتوقيت العالمي.
+    final dayStartIso =
+        DateTime.parse('${date}T00:00:00').toUtc().toIso8601String();
+    final failed = await _service.selectRange('push_delivery_log',
+        columns: 'id',
+        filters: {'teacher_id': teacherId, 'status': 'failed'},
+        rangeColumn: 'created_at',
+        from: dayStartIso,
+        to: '9999-12-31T23:59:59Z',);
+    return DailyAuditData(
+      date: date,
+      closingExists: closingRow != null,
+      cashboxDiffers: cashboxDiffers,
+      pendingProofs: pendingProofs,
+      failedNotifications: failed.length,
+    );
+  }
+
+  @override
   Future<List<Supplier>> suppliers(String teacherId) async {
     final rows = await _service.select('suppliers',
         columns: supplierCols, filters: {'teacher_id': teacherId},);
-    return rows.map(Supplier.fromJson).toList();
+    final list = rows.map(Supplier.fromJson).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    return list;
+  }
+
+  @override
+  Future<void> createSupplier(String teacherId, SupplierInput input) async {
+    await _service.insertRow('suppliers', {
+      'teacher_id': teacherId,
+      'name': input.name.trim(),
+      'phone': input.phone,
+      'note': input.note,
+    });
+  }
+
+  @override
+  Future<void> updateSupplier(
+      String teacherId, String id, SupplierInput input,) async {
+    await _service.updateRow('suppliers', {
+      'name': input.name.trim(),
+      'phone': input.phone,
+      'note': input.note,
+    }, filters: {'teacher_id': teacherId, 'id': id},);
+  }
+
+  @override
+  Future<void> deleteSupplier(String teacherId, String id) {
+    return _service.deleteRow('suppliers',
+        filters: {'teacher_id': teacherId, 'id': id},);
   }
 
   @override
@@ -226,8 +330,7 @@ class MoneyRepositoryImpl implements MoneyRepository {
         columns: '$purchaseCols, suppliers(name)',
         filters: {'teacher_id': teacherId},);
     final balances = await _service.select('purchase_balances',
-        columns: 'purchase_id, total, paid, balance',
-        filters: {'teacher_id': teacherId},);
+        columns: purchaseBalanceCols, filters: {'teacher_id': teacherId},);
     final byId = <String, Map<String, dynamic>>{
       for (final b in balances) b['purchase_id'] as String: b,
     };
@@ -239,7 +342,7 @@ class MoneyRepositoryImpl implements MoneyRepository {
             suppliers is Map ? suppliers['name'] as String? : null
         ..['total'] = balance?['total'] ?? 0
         ..['paid'] = balance?['paid'] ?? 0
-        ..['balance'] = balance?['balance'] ?? 0;
+        ..['balance'] = balance?['remaining'] ?? 0;
       return PurchaseListItem.fromJson(merged);
     }).toList();
     items.sort((a, b) {
@@ -281,6 +384,128 @@ class MoneyRepositoryImpl implements MoneyRepository {
   Future<void> deletePurchase(String teacherId, String purchaseId) {
     return _service.deleteRow('purchases',
         filters: {'teacher_id': teacherId, 'id': purchaseId},);
+  }
+
+  @override
+  Future<PurchaseDetail> purchaseDetail(
+      String teacherId, String purchaseId,) async {
+    final items = await purchases(teacherId);
+    final purchase = items.where((p) => p.id == purchaseId).firstOrNull;
+    if (purchase == null) {
+      throw const AppError(
+        kind: AppErrorKind.unknown,
+        arbKey: 'money_ledger_detail_error',
+        display: DisplayStyle.inline,
+      );
+    }
+    final lineRows = await _service.select('purchase_lines',
+        columns: purchaseLineCols, filters: {'purchase_id': purchaseId},);
+    final paymentRows = await _service.selectDesc('purchase_payments',
+        columns: purchasePaymentCols,
+        filters: {'purchase_id': purchaseId},
+        orderColumn: 'paid_on',
+        limit: 1000,);
+    final lines = lineRows
+        .map((r) => LedgerLineRow.fromJson(r, parentKey: 'purchase_id'))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return PurchaseDetail(
+      purchase: purchase,
+      lines: lines,
+      payments: paymentRows.map(PurchasePayment.fromJson).toList(),
+    );
+  }
+
+  @override
+  Future<List<SaleListItem>> sales(String teacherId) async {
+    final rows = await _service.selectUnordered('sales',
+        columns: '$saleCols, students(name)',
+        filters: {'teacher_id': teacherId},);
+    final balances = await _service.select('sale_balances',
+        columns: saleBalanceCols, filters: {'teacher_id': teacherId},);
+    final byId = <String, Map<String, dynamic>>{
+      for (final b in balances) b['sale_id'] as String: b,
+    };
+    final items = rows.map((row) {
+      final students = row['students'];
+      final balance = byId[row['id'] as String];
+      final merged = Map<String, dynamic>.from(row)
+        ..['student_name'] =
+            students is Map ? students['name'] as String? : null
+        ..['total'] = balance?['total'] ?? 0
+        ..['paid'] = balance?['paid'] ?? 0
+        ..['remaining'] = balance?['remaining'] ?? 0;
+      return SaleListItem.fromJson(merged);
+    }).toList();
+    items.sort((a, b) {
+      final byDate = b.saleDate.compareTo(a.saleDate);
+      if (byDate != 0) return byDate;
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return items;
+  }
+
+  @override
+  Future<List<LedgerLineRow>> saleLines(String teacherId, String saleId) async {
+    final rows = await _service.select('sale_lines',
+        columns: saleLineCols, filters: {'sale_id': saleId},);
+    return rows
+        .map((r) => LedgerLineRow.fromJson(r, parentKey: 'sale_id'))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
+  @override
+  Future<void> createSale(String teacherId, SaleInput input) async {
+    await _service.rpc('create_sale', {
+      'p_teacher_id': teacherId,
+      'p_student_id': input.studentId,
+      'p_buyer_name': input.buyerName,
+      'p_sale_date': input.saleDate,
+      'p_amount_paid': input.amountPaid,
+      'p_note': input.note,
+      'p_lines': input.lines
+          .map((l) => {
+                'description': l.description.trim(),
+                'quantity': l.quantity,
+                'unit_price': l.unitPrice,
+              },)
+          .toList(),
+    });
+  }
+
+  @override
+  Future<void> updateSaleCollected(
+      String teacherId, String saleId, double amountPaid,) async {
+    await _service.updateRow('sales', {'amount_paid': amountPaid},
+        filters: {'teacher_id': teacherId, 'id': saleId},);
+  }
+
+  @override
+  Future<void> deleteSale(String teacherId, String saleId) {
+    return _service.deleteRow('sales',
+        filters: {'teacher_id': teacherId, 'id': saleId},);
+  }
+
+  @override
+  Future<List<SupplierPayable>> supplierPayables(String teacherId) async {
+    final rows = await _service.selectDesc('supplier_payables',
+        columns: supplierPayableCols,
+        filters: {'teacher_id': teacherId},
+        orderColumn: 'remaining',
+        limit: 1000,);
+    return rows.map(SupplierPayable.fromJson).toList();
+  }
+
+  @override
+  Future<List<MonthlyCentreFinance>> monthlyCentreFinance(
+      String teacherId,) async {
+    final rows = await _service.selectDesc('monthly_centre_finance',
+        columns: monthlyFinanceCols,
+        filters: {'teacher_id': teacherId},
+        orderColumn: 'month',
+        limit: 1000,);
+    return rows.map(MonthlyCentreFinance.fromJson).toList();
   }
 
   String _monthEnd(String monthStart) {

@@ -18,6 +18,7 @@ import 'package:mister/features/enrol/ui/enrol_view.dart';
 import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/finance/ui/invoice_detail_view.dart';
 import 'package:mister/features/finance/ui/invoices_view.dart';
+import 'package:mister/features/finance/ui/ledger_audit_view.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
 import 'package:mister/features/grades/ui/assessment_detail_view.dart';
 import 'package:mister/features/grades/ui/grades_list_view.dart';
@@ -304,6 +305,13 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
           ),
         ),
       ],
+    ),
+    // دفتر السنتر والخزنة (مطابقة 2026-12-10): ملخص موحّد +
+    // مستحقات + سجل إغلاقات + تدقيق يوم. نقطة ربط: شاشات المال
+    // الأربع في PR #383 تستوعب الأقسام عند الريباز.
+    GoRoute(
+      path: '/money/ledger',
+      builder: (context, state) => const LedgerAuditView(),
     ),
     // F3-T12 — شاشة الباقة (§9-10) + شاشة المراكز (§9-9):
     // خارج القشرة، والدخول من الإعدادات (لا تبويب خامس
