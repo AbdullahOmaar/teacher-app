@@ -554,9 +554,11 @@ export function AssessmentDetailPage() {
                         href={wa}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full bg-ok/10 text-ok-text border border-ok/30 font-bold text-[13px] px-3 whitespace-nowrap no-underline"
+                        title={t('grades.detailSendScoreAria')}
+                        aria-label={t('grades.detailSendScoreAria')}
+                        className="shrink-0 inline-flex items-center justify-center gap-1 min-h-[36px] rounded-full bg-ok/10 text-ok-text border border-ok/30 font-bold text-[12.5px] px-2.5 whitespace-nowrap no-underline"
                       >
-                        <MessageCircle size={16} className="shrink-0" />
+                        <MessageCircle size={15} className="shrink-0" />
                         {t('grades.detailSendScore')}
                       </a>
                     ) : effScore != null ? (
