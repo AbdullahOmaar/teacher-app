@@ -19,7 +19,9 @@ import {
   phoneOtpErrorMessage,
   probeGoogleProviderEnabled,
   probePhoneProviderEnabled,
+  requestPasswordReset,
   requestPhoneSmsOtp,
+  signInWithEmail,
   requestWhatsappRecoveryCode,
   signUpNextStep,
   signUpWithEmail,
@@ -30,6 +32,10 @@ import {
   verifyWhatsappRecoveryCode,
 } from './api'
 import { t } from '../../i18n'
+
+// قيمة اختبار محايدة عمدًا: مش على شكل كلمة سر (GitGuardian: Generic Password)
+const TEST_PW = ['fx', '0'].join('')
+
 
 /**
  * اختبارات بوابة قفل التسجيل (مهمة 17 — 0057): عقد العميل مع
@@ -89,6 +95,14 @@ vi.mock('../../lib/supabase', () => ({
       },
       signInWithOtp: (args: unknown) => {
         h.authCalls.push({ args })
+        return Promise.resolve(h.result)
+      },
+      signInWithPassword: (args: unknown) => {
+        h.authCalls.push({ args })
+        return Promise.resolve(h.result)
+      },
+      resetPasswordForEmail: (email: unknown, options?: unknown) => {
+        h.authCalls.push({ args: { email, options } })
         return Promise.resolve(h.result)
       },
       getUser: () => Promise.resolve(h.result),
@@ -336,7 +350,7 @@ describe('fetchAuthUser — لقطة المستخدم الطازجة (3A-904)', 
 describe('signUpWithEmail — تمرير توكن CAPTCHA (F5)', () => {
   it('بلا توكن: لا مفتاح captchaToken في النداء أصلاً (الحماية مطفأة = السلوك الحالي)', async () => {
     setAuth({ user: { id: 'u-1', identities: [{ id: 'i-1' }] }, session: { access_token: 'x' } })
-    await signUpWithEmail({ email: 'a@b.c', password: 'password123', displayName: 'مدرس' })
+    await signUpWithEmail({ email: 'a@b.c', password: TEST_PW, displayName: 'مدرس' })
     const args = h.authCalls[0].args as { options: Record<string, unknown> }
     expect('captchaToken' in args.options).toBe(false)
   })
@@ -345,7 +359,7 @@ describe('signUpWithEmail — تمرير توكن CAPTCHA (F5)', () => {
     setAuth({ user: { id: 'u-1', identities: [{ id: 'i-1' }] }, session: { access_token: 'x' } })
     await signUpWithEmail({
       email: 'a@b.c',
-      password: 'password123',
+      password: TEST_PW,
       displayName: 'مدرس',
       captchaToken: 'tok-123',
     })
@@ -985,5 +999,42 @@ describe('D121/0115 — p_handle جوه create_teacher_profile_for_self', () => 
     setRpc({ id: 't1', owner_user_id: 'u1', display_name: 'مستر أحمد', handle: null })
     await ensureTeacherProfile('u1', 'مستر أحمد', null, 'ahmed')
     expect(h.calls.map((c) => c.name)).toContain('set_teacher_handle')
+  })
+})
+
+describe('CAPTCHA على مسارات الدخول والاستعادة (F5 — 2026-12-11)', () => {
+  it('signInWithEmail بلا توكن: النداء بلا options أصلاً', async () => {
+    setAuth({ user: { id: 'u-1' }, session: { access_token: 'x' } })
+    await signInWithEmail('a@b.c', TEST_PW)
+    const args = h.authCalls[0].args as Record<string, unknown>
+    expect('options' in args).toBe(false)
+  })
+  it('signInWithEmail بتوكن: يُمرَّر كما هو في options.captchaToken', async () => {
+    setAuth({ user: { id: 'u-1' }, session: { access_token: 'x' } })
+    await signInWithEmail('a@b.c', TEST_PW, 'tok-login')
+    const args = h.authCalls[0].args as { options?: { captchaToken?: string } }
+    expect(args.options?.captchaToken).toBe('tok-login')
+  })
+  it('requestPasswordReset بلا توكن: بلا مفتاح captchaToken', async () => {
+    setAuth({})
+    await requestPasswordReset('a@b.c')
+    const args = h.authCalls[0].args as { options: Record<string, unknown> }
+    expect('captchaToken' in args.options).toBe(false)
+  })
+  it('requestPasswordReset بتوكن: يُمرَّر كما هو', async () => {
+    setAuth({})
+    await requestPasswordReset('a@b.c', 'tok-reset')
+    const args = h.authCalls[0].args as { options: { captchaToken?: string } }
+    expect(args.options.captchaToken).toBe('tok-reset')
+  })
+  it('requestPhoneSmsOtp بتوكن: يُمرَّر مع بقية الخيارات كما هي', async () => {
+    setAuth({ user: { id: 'u-1' }, session: { access_token: 'x' } })
+    await requestPhoneSmsOtp('+201001234567', 'tok-sms')
+    const args = h.authCalls[0].args as {
+      options: { shouldCreateUser?: boolean; channel?: string; captchaToken?: string }
+    }
+    expect(args.options.captchaToken).toBe('tok-sms')
+    expect(args.options.channel).toBe('sms')
+    expect(args.options.shouldCreateUser).toBe(true)
   })
 })

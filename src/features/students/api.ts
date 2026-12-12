@@ -130,6 +130,28 @@ export function validateStudentPhones(
 }
 
 /**
+ * تحقق نقي من اسم الطالب (طلب المالك 2026-12-11): اسم من أرقام أو رموز
+ * بس («1234567890») كان بيتحفظ في الداتابيز.
+ * القاعدة: الاسم لازم يحتوي حرفاً واحداً على الأقل (عربي/لاتيني)،
+ * ويُسمح فيه بالأرقام والمسافات و«-» و«'» و«.» كأجزاء من اسم حقيقي
+ * («طالب 1»، «TEST-D116») — وترفض الرموز الغريبة (@#$%<>…).
+ * يعيد رسالة الخطأ العربية أو null. الاسم الفاضي له رسالة الإلزام.
+ */
+export function validateStudentName(name: string): string | null {
+  const trimmed = name.trim()
+  if (!trimmed) return null
+  // لا حرف واحد في الاسم؟ أرقام/رموز بس → مرفوض
+  if (!/\p{L}/u.test(trimmed)) {
+    return t('students.formNameNoDigits')
+  }
+  // رموز غريبة (خارج الحروف والأرقام والمسافات و«-» «'» «.») → مرفوض
+  if (!/^[\p{L}\p{N}\s'\u2019.\-]+$/u.test(trimmed)) {
+    return t('students.formNameNoSymbols')
+  }
+  return null
+}
+
+/**
  * تطبيع إدخال طالب قبل أي حفظ (دفعة 11): نصوص حرة منظفة (143 — قصّ +
  * دمج مسافات) وموبايلات بصيغة التخزين الموحدة 01xxxxxxxxx (140/177 —
  * أرقام عربية تُحوَّل للاتينية، والصفر المفقود يُستعاد). غير الصالح
@@ -216,6 +238,10 @@ export async function findStudentPhoneClash(
 
 export async function createStudent(teacherId: string, input: StudentInput): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
+  // (طلب المالك 2026-12-11) اسم من أرقام/رموز بس مرفوض على كل مسار
+  // إنشاء — مش في النموذج بس.
+  const nameIssue = validateStudentName(normalized.name)
+  if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
@@ -325,6 +351,10 @@ async function insertStudentWithEnrollments(
   publicCode?: string | null,
 ): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
+  // (طلب المالك 2026-12-11) اسم من أرقام/رموز بس مرفوض على كل مسار
+  // إنشاء — مش في النموذج بس.
+  const nameIssue = validateStudentName(normalized.name)
+  if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
@@ -455,6 +485,15 @@ export async function importStudentsBulk(
   rows: BulkImportRow[],
 ): Promise<BulkImportRowResult[]> {
   if (rows.length === 0) return []
+  // حد الخطة يُفحص بالعدد المطلوب كله قبل أي كتابة (عيب QA 2026-12-11):
+  // التريجر الخادمي يفحص صفاً صفاً، والدفعة تُنفَّذ في استدعاء واحد
+  // فتقرأ كلها نفس العدّ القديم — فدخل ١٠ طلاب على حد ٥٠ والحساب ٤١
+  // وبقي ٥١. الفحص هنا يمنع التجاوز برسالة عربية واضحة قبل الإرسال.
+  const limitCheck = await checkUsageLimit(teacherId, 'max_students')
+  if (limitCheck && limitCheck.limit !== null && limitCheck.used + rows.length > limitCheck.limit) {
+    const remaining = Math.max(0, limitCheck.limit - limitCheck.used)
+    throw new Error(t('settings.usageLimitStudentsBatch', { remaining, adding: rows.length }))
+  }
   const out: BulkImportRowResult[] = []
   const failedChunk = (chunk: BulkImportRow[], message: string): void => {
     for (const r of chunk) {
@@ -545,6 +584,10 @@ async function importStudentsBulkLegacy(
   code: string,
 ): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
+  // (طلب المالك 2026-12-11) اسم من أرقام/رموز بس مرفوض على كل مسار
+  // إنشاء — مش في النموذج بس.
+  const nameIssue = validateStudentName(normalized.name)
+  if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   await assertStudentsLimit(teacherId)
@@ -571,6 +614,10 @@ export async function updateStudent(
   expectedUpdatedAt: string,
 ): Promise<StudentRow> {
   const normalized = normalizeStudentInput(input)
+  // (طلب المالك 2026-12-11) اسم من أرقام/رموز بس مرفوض على كل مسار
+  // إنشاء — مش في النموذج بس.
+  const nameIssue = validateStudentName(normalized.name)
+  if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
   const { data, error } = await db()
@@ -761,7 +808,25 @@ export async function upsertEnrollment(
     )
     .select(ENROLLMENT_COLS)
     .single()
-  if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  if (error) throw mapEnrollmentError(error)
+
+/**
+ * ترجمة أخطاء التسجيل المباشر في جدول enrollments (0147): التريجر بيرفع
+ * نفس إشارة الدوال 'group_full:<السعة>' — لازم تتحوّل لنفس الرسالة
+ * العربية اللي بيشوفها المدرس من باقي المسارات، مش خطأ قاعدة بيانات خام.
+ */
+function mapEnrollmentError(error: unknown): Error {
+  const message =
+    typeof (error as { message?: unknown } | null)?.message === 'string'
+      ? (error as { message: string }).message
+      : ''
+  const full = message.match(/group_full:(\d+)/)
+  if (full) return new Error(t('students.enrollGroupFull', { capacity: Number(full[1]) }))
+  const archived = message.match(/group_archived:(.+)/)
+  if (archived) return new Error(t('students.enrollGroupArchived', { name: archived[1].trim() }))
+  return friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+}
+
   return data
 }
 

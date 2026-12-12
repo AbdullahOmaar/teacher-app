@@ -26,6 +26,7 @@ export const groups = {
   wlAddError: "Something went wrong while adding",
   archivedInfo: "An archived group: it generates no new sessions, and its previously scheduled sessions do not appear in the schedule, attendance or home — and all its historical data is preserved and viewable.",
   detailDuration: "({minutes} minutes)",
+  activationBlockedCreate: "You can't create a group until the administration activates your account.",
   detailCapacity: "Capacity: {done}/{capacity} active students",
   viewInStudents: "Student list",
   addStudentBtn: "Add student",
@@ -76,6 +77,8 @@ export const groups = {
   archiveLine2: "It will stop generating new sessions, will not appear as an option when enrolling a new student, and will appear in the group list only under the “Archived” filter.",
   archiveLine3: "All its historical data (sessions, attendance, invoices, and assessments) will remain intact and viewable, and you can unarchive it at any time from this page.",
   formNameRequired: "Group name is required",
+  duplicateNameError:
+    "A group with the name \"{name}\" already exists — pick a different name so questions and reports can tell them apart.",
   formDaysRequired: "Choose at least one day in the schedule",
   formPriceInvalid: "Price is incorrect",
   formPriceRequired: "Price is required",

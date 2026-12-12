@@ -31,9 +31,10 @@ import { postLoginTarget } from './postLoginTarget'
 import type { HandleCheckState } from './HandleField'
 import { useGoogleProviderGate } from './hooks'
 import { t } from '../../i18n'
-import { PHONE_SIGNIN_ENABLED, WHATSAPP_OTP_ENABLED } from '../../lib/phone'
+import { PHONE_PASSWORD_ENABLED, PHONE_SIGNIN_ENABLED, WHATSAPP_OTP_ENABLED } from '../../lib/phone'
 import { PhoneAuth } from './PhoneAuth'
 import { PhoneSmsAuth } from './PhoneSmsAuth'
+import { PhonePasswordAuth } from './PhonePasswordAuth'
 import {
   captchaConfig,
   removeCaptcha,
@@ -125,8 +126,9 @@ export function LoginPage() {
     busyRef.current = false
     setBusy(false)
   }
-  // بريد ينتظر تأكيد الكود (3A-904): بعد تسجيل بلا جلسة أو من مسار
+  // بريد ينتظر تأكيد التسجيل: بعد تسجيل بلا جلسة أو من مسار
   // «بريد غير مؤكد» عند الدخول — عندها تعرض البطاقة شاشة إدخال الكود
+  // (والقالب الحي اليوم رابط، فنفس الشاشة بتقول للمستخدم يفتح الرابط)
   const [pendingConfirmEmail, setPendingConfirmEmail] = useState<string | null>(null)
   // إظهار زر «إدخال كود التأكيد» بعد خطأ «بريد غير مؤكد» عند الدخول
   const [showCodeCta, setShowCodeCta] = useState(false)
@@ -170,7 +172,9 @@ export function LoginPage() {
   const captchaWidgetRef = useRef<string | null>(null)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   useEffect(() => {
-    if (!captcha.enabled || mode !== 'signup' || method !== 'email') return
+    // F5 (2026-12-11): الودجت على كل مسارات البريد — تسجيل ودخول
+    // واستعادة — لأن تفعيل CAPTCHA في اللوحة يفرضه على الثلاثة.
+    if (!captcha.enabled || method !== 'email') return
     const container = captchaContainerRef.current
     if (!container) return
     let cancelled = false
@@ -221,6 +225,15 @@ export function LoginPage() {
     setPendingConfirmEmail(null)
   }
 
+  // شريط واحد بس فوق الفورم: طريقة الدخول (إيميل/تليفون). لو طريقة
+  // التليفون مقفولة مفيش شريط طريقة أصلاً، والشريط الوحيد يبقى
+  // تسجيل الدخول/حساب جديد زي ما هو. وجود شريط الطريقة معناه إن
+  // «تسجيل الدخول/حساب جديد» يتحول للينك صغير تحت زر الدخول، مش
+  // شريط تاني بنفس الوزن فوق شريط.
+  const showMethodBar =
+    (WHATSAPP_OTP_ENABLED || PHONE_SIGNIN_ENABLED || PHONE_PASSWORD_ENABLED) &&
+    !pendingConfirmEmail
+
   /**
    * عقد ما بعد قيام الجلسة من تسجيل جديد (جلسة فورية أو تأكيد بالكود
    * 3A-904 — المساران متطابقان هنا): دعوة بريد معلّقة؟ (migration
@@ -266,11 +279,16 @@ export function LoginPage() {
       setError(emailError)
       return
     }
+    // F5: استعادة كلمة المرور مسار محمي بكابتشا في اللوحة أيضاً.
+    if (captcha.enabled && !captchaToken) {
+      setError(t('auth.errCaptchaIncomplete'))
+      return
+    }
     if (!beginBusy()) return
     try {
-      await requestPasswordReset(email)
+      await requestPasswordReset(email, captchaToken ?? undefined)
       // الرد محايد دائماً: لا نؤكد ولا ننفي تسجيل البريد — والانتقال
-      // لشاشة الاستعادة بالبريد مكتوباً يحدث في الحالتين (3A-904:
+      // لشاشة الاستعادة بالبريد مكتوباً يحدث في الحالتين (الرابط أو
       // الكود يُدخَل هناك، فتنشئ جلسة الاستعادة ويظهر نموذج كلمة
       // المرور في نفس الصفحة)
       navigate('/reset-password', { state: { email: email.trim() } })
@@ -278,6 +296,10 @@ export function LoginPage() {
       setError(err instanceof Error ? err.message : t('auth.passwordResetFailed'))
     } finally {
       endBusy()
+      if (captcha.enabled) {
+        resetCaptcha(captchaWidgetRef.current)
+        setCaptchaToken(null)
+      }
     }
   }
 
@@ -307,9 +329,14 @@ export function LoginPage() {
       setError(t('auth.passwordRequired'))
       return
     }
+    // F5: عند تفعيل CAPTCHA لا دخول بلا توكن تحدي مكتمل.
+    if (captcha.enabled && !captchaToken) {
+      setError(t('auth.errCaptchaIncomplete'))
+      return
+    }
     if (!beginBusy()) return
     try {
-      await signInWithEmail(email, password)
+      await signInWithEmail(email, password, captchaToken ?? undefined)
       clearLoginThrottle(localStorage, email)
       // تغيّر الجلسة في AuthProvider يعيد التوجيه تلقائياً بالأعلى
     } catch (err) {
@@ -321,6 +348,11 @@ export function LoginPage() {
       if (msg === t('auth.errEmailNotConfirmed')) setShowCodeCta(true)
     } finally {
       endBusy()
+      // توكن CAPTCHA صالح لاستخدام واحد: أي محاولة تستهلكه — تحدٍّ جديد.
+      if (captcha.enabled) {
+        resetCaptcha(captchaWidgetRef.current)
+        setCaptchaToken(null)
+      }
     }
   }
 
@@ -492,7 +524,9 @@ export function LoginPage() {
             {method === 'phone'
               ? PHONE_SIGNIN_ENABLED
                 ? t('auth.phoneSmsSubtitle')
-                : t('auth.phoneSubtitle')
+                : PHONE_PASSWORD_ENABLED
+                  ? t('auth.phonePasswordSubtitle')
+                  : t('auth.phoneSubtitle')
               : mode === 'signin'
                 ? t('auth.signInSubtitle')
                 : mode === 'signup'
@@ -501,7 +535,7 @@ export function LoginPage() {
           </p>
         </div>
 
-        {(WHATSAPP_OTP_ENABLED || PHONE_SIGNIN_ENABLED) && !pendingConfirmEmail && (
+        {showMethodBar && (
           <div className="flex bg-soft rounded-xl p-1 mb-4 rise-in" style={{ animationDelay: '50ms' }} role="tablist" aria-label={t('auth.methodLabel')}>
             <button
               type="button"
@@ -514,6 +548,10 @@ export function LoginPage() {
             >
               {t('auth.methodEmail')}
             </button>
+            {/* 2026-12-12: تاب الرقم يظهر في الدخول فقط — في شاشة
+                «حساب جديد» لا يوجد تاب رقم أصلاً، فمفيش طريق لتسجيل
+                حساب من غير إيميل. */}
+            {mode === 'signin' && (
             <button
               type="button"
               role="tab"
@@ -525,10 +563,11 @@ export function LoginPage() {
             >
               {t('auth.methodPhone')}
             </button>
+            )}
           </div>
         )}
 
-        {method === 'email' && !pendingConfirmEmail && (
+        {!showMethodBar && !pendingConfirmEmail && (
         <div className="flex bg-soft rounded-xl p-1 mb-4 rise-in" style={{ animationDelay: '50ms' }} role="tablist" aria-label={t('auth.authTabsLabel')}>
           <button
             type="button"
@@ -586,8 +625,10 @@ export function LoginPage() {
             // (مزوّد SMS × Send SMS Hook) فلا تعايش حيّاً بينهما.
             PHONE_SIGNIN_ENABLED ? (
               <PhoneSmsAuth />
-            ) : (
+            ) : WHATSAPP_OTP_ENABLED ? (
               <PhoneAuth />
+            ) : (
+              <PhonePasswordAuth />
             )
           ) : mode === 'signin' ? (
             <form noValidate onSubmit={handleSignIn}>
@@ -613,10 +654,25 @@ export function LoginPage() {
                   required
                 />
               </Field>
+              {captcha.enabled && (
+                <div ref={captchaContainerRef} className="flex justify-center mb-3" dir="ltr" />
+              )}
               <Button full type="submit" disabled={busy || !configured} aria-busy={busy}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
                 {busy ? t('auth.signingIn') : t('auth.signInSubmit')}
               </Button>
+              {showMethodBar && (
+                <p className="text-muted text-[13px] mt-3 mb-0 text-center">
+                  {t('auth.noAccountPrompt')}{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className="bg-transparent border-0 p-0 cursor-pointer text-primary font-bold text-[13px]"
+                  >
+                    {t('auth.createAccountLink')}
+                  </button>
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}
@@ -653,6 +709,9 @@ export function LoginPage() {
                   required
                 />
               </Field>
+              {captcha.enabled && (
+                <div ref={captchaContainerRef} className="flex justify-center mb-3" dir="ltr" />
+              )}
               <Button full type="submit" disabled={busy || !configured} aria-busy={busy}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                 {busy ? t('auth.sending') : t('auth.sendResetCode')}
@@ -726,6 +785,18 @@ export function LoginPage() {
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <UserPlus size={18} />}
                 {busy ? t('auth.creatingAccount') : t('auth.createAccount')}
               </Button>
+              {showMethodBar && (
+                <p className="text-muted text-[13px] mt-3 mb-0 text-center">
+                  {t('auth.haveAccountPrompt')}{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signin')}
+                    className="bg-transparent border-0 p-0 cursor-pointer text-primary font-bold text-[13px]"
+                  >
+                    {t('auth.signInLink')}
+                  </button>
+                </p>
+              )}
               <p className="text-muted text-[12px] mt-3 mb-0 text-center">
                 {t('auth.signUpNote')}
               </p>
@@ -790,4 +861,4 @@ export function LoginPage() {
       </div>
     </div>
   )
-}
+              }

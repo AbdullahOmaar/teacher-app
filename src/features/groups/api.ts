@@ -119,7 +119,42 @@ function groupPayload(input: GroupInput) {
   }
 }
 
+/**
+ * حارس اسم المجموعة المكرر (قرار المالك 2026-12-11): نفس الاسم لنفس
+ * المدرّس مرفوض برسالة عربية واضحة — لا فهرس unique على القاعدة
+ * (فيه تكرار قائم، والمقارنة على الاسم المطبّع قد تتعارض مع بيانات
+ * موجودة). التحقق هنا في دالة الكتابة الوحيدة + نفس الرسالة في الواجهة.
+ */
+async function assertGroupNameAvailable(
+  teacherId: string,
+  name: string,
+  excludeGroupId: string | null,
+): Promise<void> {
+  const target = cleanText(name).replace(/\s+/g, ' ').trim()
+  if (!target) return
+  // الاستعلام دفاعي: لو القراءة فشلت لأي سبب (صلاحية/شكل استجابة) نكمل
+  // بالحفظ — الحارس هنا إرشاد للمستخدم، وقاعدة البيانات تبقى المرجع.
+  try {
+    const { data, error } = await db()
+      .from('groups')
+      .select('id, name, archived_at')
+      .eq('teacher_id', teacherId)
+    if (error) return
+    const clash = (data ?? []).find(
+      (row) =>
+        row.id !== excludeGroupId &&
+        !row.archived_at &&
+        cleanText(String(row.name)).replace(/\s+/g, ' ').trim() === target,
+    )
+    if (clash) throw new Error(t('groups.duplicateNameError', { name: target }))
+  } catch (err) {
+    if (err instanceof Error && err.message === t('groups.duplicateNameError', { name: target })) throw err
+    return
+  }
+}
+
 export async function createGroup(teacherId: string, input: GroupInput): Promise<GroupRow> {
+  await assertGroupNameAvailable(teacherId, input.name, null)
   const payload = groupPayload(input)
   const { data, error } = await db()
     .from('groups')
@@ -150,6 +185,7 @@ export async function updateGroup(
   groupId: string,
   input: GroupInput,
 ): Promise<GroupRow> {
+  await assertGroupNameAvailable(teacherId, input.name, groupId)
   const payload = groupPayload(input)
   const { data, error } = await db()
     .from('groups')

@@ -75,7 +75,7 @@ function renderShell() {
         <Routes>
           <Route element={<AppShell />}>
             <Route path="/" element={<p>الصفحة الرئيسية</p>} />
-            <Route path="/settings/profile" element={<p>صفحة البروفايل</p>} />
+            <Route path="/profile" element={<p>صفحة البروفايل</p>} />
             <Route path="/settings" element={<p>صفحة الإعدادات</p>} />
           </Route>
         </Routes>

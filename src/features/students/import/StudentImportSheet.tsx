@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { FileSpreadsheet, FileText, Upload } from 'lucide-react'
+import { ClipboardPaste, FileSpreadsheet, FileText, Upload } from 'lucide-react'
 import { Sheet } from '../../../components/ui/Sheet'
 import { Button } from '../../../components/ui/Button'
 import { Field, FormError, Select } from '../../../components/ui/form'
@@ -23,6 +23,7 @@ import {
   type ParsedFile,
 } from './parseFile'
 import { useImportStudentsFile } from './hooks'
+import { parsePastedText } from './pasteRows'
 import { t } from '../../../i18n'
 
 interface StudentImportSheetProps {
@@ -56,9 +57,31 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
   const [parsing, setParsing] = useState(false)
   const [parseError, setParseError] = useState<string | null>(null)
   const [templateBusy, setTemplateBusy] = useState(false)
+  // لصق قائمة (OS-2020): نص حر ← نفس المعاينة بالحرف
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+  // سطور اللصق المش مفهومة (OS-2020) — بتتعلّم «خطأ» في المعاينة
+  const [pasteUnclear, setPasteUnclear] = useState<number[]>([])
   /** تضمين/استبعاد يدوي لكل صف برقم الصف — الافتراضي من حالته */
   const [includeOverride, setIncludeOverride] = useState<Record<number, boolean>>({})
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // لصق قائمة أسماء وأرقام (OS-2020): بيحوّل النص لصفوف بنفس شكل الملف،
+  // فالمعاينة والتصنيف والحفظ مسار واحد. الصف الناقص بيبان «خطأ» ومش
+  // بيتضاف لوحده.
+  const onPasteSubmit = () => {
+    setParseError(null)
+    try {
+      const result = parsePastedText(pasteText)
+      setPasteUnclear(result.unclearRows)
+      setParsed(result)
+      setMapping(autoMapHeaders(result.headers))
+      setIncludeOverride({})
+      setStep('preview')
+    } catch (e) {
+      setParseError(e instanceof Error ? e.message : t('students.impFileUnreadable'))
+    }
+  }
 
   const importFile = useImportStudentsFile(teacherId)
 
@@ -79,6 +102,7 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
     const base = classifyRows(
       rows,
       students.map((s) => ({ name: s.name, public_code: s.public_code, phone: s.phone })),
+      pasteUnclear.length > 0 ? new Set(pasteUnclear) : undefined,
     )
     // صف مثال القالب لا يُستورد أبداً إن رُفع كما هو
     return base.map((c) =>
@@ -86,7 +110,7 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
         ? { ...c, status: 'error' as const, reason: t('students.importExampleRowReason') }
         : c,
     )
-  }, [parsed, mapping, students])
+  }, [parsed, mapping, students, pasteUnclear])
 
   const counts = useMemo(
     () => ({
@@ -120,6 +144,7 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
     setParseError(null)
     try {
       const result = await parseStudentFile(file)
+      setPasteUnclear([])
       setParsed(result)
       setMapping(autoMapHeaders(result.headers))
       setIncludeOverride({})
@@ -216,6 +241,33 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
             <Upload size={20} />
             {parsing ? t('students.importReadingFile') : t('students.importPickFileBtn')}
           </Button>
+
+          {/* لصق قائمة مرة واحدة (OS-2020) — نفس المعاينة الإلزامية بعدها */}
+          <div className="mt-4">
+            <h4 className="type-section mb-2">{t('students.importPasteTitle')}</h4>
+            <p className="text-muted text-[13.5px] mt-0 mb-2">{t('students.importPasteHint')}</p>
+            {pasteOpen ? (
+              <>
+                <textarea
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  rows={6}
+                  dir="auto"
+                  className="w-full rounded-xl border border-border bg-bg px-3 py-2 text-[14px] leading-[1.9] mb-2"
+                  placeholder={t('students.importPastePlaceholder')}
+                />
+                <Button full onClick={onPasteSubmit} disabled={pasteText.trim().length === 0}>
+                  <ClipboardPaste size={20} />
+                  {t('students.importPastePreview')}
+                </Button>
+              </>
+            ) : (
+              <Button full variant="soft" onClick={() => setPasteOpen(true)}>
+                <ClipboardPaste size={20} />
+                {t('students.importPasteOpen')}
+              </Button>
+            )}
+          </div>
           {parseError && (
             <div className="mt-3">
               <FormError message={parseError} />

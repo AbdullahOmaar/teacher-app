@@ -12,6 +12,7 @@ export const shell = {
     students: 'الطلاب',
     student: 'ملف الطالب',
     invoice: 'الفاتورة',
+    profile: 'الصفحة الشخصية',
     more: 'المزيد',
     schedule: 'الجدول والتقويم',
     groups: 'المجموعات',

@@ -1,11 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowDown,
   ArrowUp,
+  ChevronRight,
   EllipsisVertical,
   Eye,
   EyeOff,
+  FileText,
   Pencil,
+  Play,
   Plus,
   Trash2,
   Upload,
@@ -18,6 +22,7 @@ import { Sheet } from '../../components/ui/Sheet'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useToast } from '../../components/ui/toast'
 import { t } from '../../i18n'
+import { lockBodyScroll } from '../../lib/scrollLock'
 import type {
   ProfileLessonKind,
   TeacherProfileContentRow,
@@ -34,6 +39,7 @@ import { ContentMedia } from './ContentMedia'
 import { ArticleBody } from './CourseSheet'
 import { LESSON_KIND_LABELS } from './lessons'
 import { YouTubeEmbed } from './YouTubeEmbed'
+import { parseYouTubeUrl, youTubeThumbnailUrl } from './youtube'
 import {
   useCreateLesson,
   useDeleteLesson,
@@ -110,10 +116,51 @@ export function LessonsManager({
   const [menuLesson, setMenuLesson] = useState<TeacherProfileLessonRow | null>(null)
   const [preview, setPreview] = useState<TeacherProfileLessonRow | null>(null)
   const [uploadingPdf, setUploadingPdf] = useState(false)
+  // (تصحيح المالك 2026-12-11 2:58) الصفحة تفتح تحت الـapp bar: بنقيس
+  // ارتفاع الهيدر والشريط السفلي الفعليين بدل أرقام ثابتة.
+  const [topOffset, setTopOffset] = useState(49)
+  const [bottomOffset, setBottomOffset] = useState(0)
   const [uploadedName, setUploadedName] = useState<string | null>(null)
   const pdfInputRef = useRef<HTMLInputElement | null>(null)
 
+  useEffect(() => {
+    const header = document.querySelector('header')
+    const nav = document.querySelector('nav.fixed.bottom-0')
+    setTopOffset(header ? Math.round(header.getBoundingClientRect().height) : 49)
+    setBottomOffset(nav ? Math.round(nav.getBoundingClientRect().height) : 0)
+  }, [])
+
+  // قفل تمرير الصفحة اللي تحتها والصفحة مفتوحة — مايفضلش فيه محتوى
+  // بيتحرك ورا الصفحة وانت بتقلّب.
+  useEffect(() => lockBodyScroll(), [])
+
   const lessons = (lessonsQ.data ?? []).filter((l) => l.course_id === parent.id)
+  // (طلب المالك 2026-12-11) المشغّل بيفتح على أول درس فيديو وإلا أول درس،
+  // والضغط على أي صف في القايمة بيبدّله فوق من غير خروج من الصفحة.
+  const playerLesson =
+    preview ?? lessons.find((l) => l.lesson_kind === 'video') ?? lessons[0] ?? null
+  // وقت قراءة تقديري للمقال (~200 كلمة/دقيقة) — بيتحسب من النص نفسه
+  const readingMinutes = (() => {
+    if (!playerLesson || playerLesson.lesson_kind !== 'article') return 0
+    const words = (playerLesson.body ?? '')
+      .replace(/<[^>]*>/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length
+    return words ? Math.max(1, Math.round(words / 200)) : 0
+  })()
+  // (طلب المالك 2026-12-11) «التالي»: لما الفيديو يخلص بننقل للدرس اللي
+  // بعده في نفس الصفحة، والمشغّل بيبدأ لوحده. الدرس اللي اتخطّى له
+  // بنحفظ معرّفه عشان المشغّل الجديد يعرف يبدأ تلقائيًا.
+  const [autoNextId, setAutoNextId] = useState<string | null>(null)
+  const goToNextLesson = () => {
+    if (!playerLesson) return
+    const i = lessons.findIndex((l) => l.id === playerLesson.id)
+    const next = i >= 0 ? lessons[i + 1] : undefined
+    if (!next) return
+    setAutoNextId(next.id)
+    setPreview(next)
+  }
   const menuIndex = menuLesson
     ? lessons.findIndex((l) => l.id === menuLesson.id)
     : -1
@@ -227,12 +274,111 @@ export function LessonsManager({
     })
   }
 
-  return (
-    <Sheet
-      open
-      title={t('profile.lessonsTitle', { title: parent.title })}
-      onClose={onClose}
+  return createPortal(
+    // (طلب المالك 2026-12-11 — «يفتح صفحة فيها البلاي ليست زي يوتيوب»)
+    // صفحة كاملة بدل الشيت السفلي: هيدر رجوع + «درس جديد»، مشغّل ثابت
+    // فوق بعرض الشاشة من الحرف للحرف و16/9، وقايمة دروس بتصغّرات تحته.
+    //
+    // (تصحيح المالك 2026-12-11 2:58) الصفحة تفتح **تحت الـapp bar**
+    // مش فوقه: بتترسم في بوابة على body (زي Sheet) ومقصوصة بين ارتفاع
+    // الهيدر وارتفاع الشريط السفلي المقاسين فعليًا — فيفضل الـapp bar
+    // وشريط التبويبات ظاهرين زي أي صفحة، وخلفيتها معتمة تمامًا
+    // (bg-bg صريح) مع قفل تمرير الصفحة اللي تحتها فمافيش حاجة بتعدّي.
+    <div
+      data-testid="lessons-page"
+      className="fixed inset-x-0 z-30 flex flex-col overflow-hidden bg-bg"
+      style={{ top: topOffset, bottom: bottomOffset }}
     >
+      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-2 py-1.5">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('profile.lessonsBack')}
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-text hover:bg-soft"
+        >
+          <ChevronRight size={24} />
+        </button>
+        <h2 className="type-section m-0 min-w-0 flex-1 truncate">
+          {t('profile.lessonsTitle', { title: parent.title })}
+        </h2>
+        <Button size="sm" onClick={openCreate}>
+          <Plus size={18} />
+          {t('profile.lessonNew')}
+        </Button>
+      </div>
+
+      {playerLesson ? (
+        playerLesson.lesson_kind === 'video' && playerLesson.external_url ? (
+          // المشغّل للفيديو بس (تصحيح المالك 2026-12-11 2:58)
+          <div className="shrink-0 bg-black">
+            <YouTubeEmbed
+              key={playerLesson.id}
+              url={playerLesson.external_url}
+              title={playerLesson.title}
+              flush
+              autoStart={autoNextId === playerLesson.id}
+              onEnded={goToNextLesson}
+            />
+          </div>
+        ) : playerLesson.lesson_kind === 'article' ? (
+          // المقال مساحة قراءة، مش صندوق فيديو: عنوان + وقت قراءة + النص
+          <article className="shrink-0 border-b border-border bg-card">
+            <div className="flex items-center gap-2 px-4 pt-3">
+              <FileText size={18} className="shrink-0 text-primary" />
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[12px] font-bold text-primary">
+                {LESSON_KIND_LABELS.article}
+              </span>
+              {/* وقت القراءة: مدة الدرس اللي كتبها المدرس لو موجودة
+                  (نفس اللي في الصف) وإلا تقدير من عدد الكلمات */}
+              {playerLesson.duration_label ? (
+                <span className="text-muted text-[12px]" dir="auto">
+                  {playerLesson.duration_label}
+                </span>
+              ) : readingMinutes ? (
+                <span className="text-muted text-[12px]">
+                  {t('profile.readingTime', { n: readingMinutes })}
+                </span>
+              ) : null}
+            </div>
+            <h3 className="mt-1 mb-0 px-4 text-[16px] font-semibold">
+              {playerLesson.title}
+            </h3>
+            <div className="max-h-[38vh] overflow-y-auto px-4 pb-4 pt-2">
+              {playerLesson.body ? (
+                <ArticleBody body={playerLesson.body} />
+              ) : (
+                <p className="text-muted type-secondary mb-0">
+                  {t('profile.lessonNoBody')}
+                </p>
+              )}
+            </div>
+          </article>
+        ) : playerLesson.external_url ? (
+          <div className="shrink-0 bg-card p-4">
+            <ContentMedia url={playerLesson.external_url} title={playerLesson.title} />
+          </div>
+        ) : null
+      ) : null}
+
+      {/* (طلب المالك 2026-12-11 3:25) اسم الدرس/الفيديو تحت المشغّل
+          مباشرة — مش فوقه ولا جوّه القايمة بس. */}
+      {playerLesson ? (
+        <div className="shrink-0 border-b border-border bg-card px-4 py-2.5">
+          <p className="m-0 text-[15px] font-semibold leading-snug">
+            {playerLesson.title}
+          </p>
+          <p className="m-0 mt-1 flex flex-wrap items-center gap-1.5 text-muted text-[12px]">
+            <span className="rounded-full bg-soft px-2 py-0.5 font-bold">
+              {LESSON_KIND_LABELS[playerLesson.lesson_kind]}
+            </span>
+            {playerLesson.duration_label ? (
+              <span dir="auto">{playerLesson.duration_label}</span>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
       {lessonsQ.isPending ? (
         <LoadingState />
       ) : lessonsQ.isError ? (
@@ -246,11 +392,6 @@ export function LessonsManager({
         )
       ) : (
         <>
-          <Button onClick={openCreate} className="mb-3">
-            <Plus size={18} />
-            {t('profile.lessonNew')}
-          </Button>
-
           {lessons.length === 0 ? (
             <Card className="text-center py-6">
               <p className="text-muted type-secondary mb-0">
@@ -258,31 +399,74 @@ export function LessonsManager({
               </p>
             </Card>
           ) : (
-            lessons.map((lesson) => (
-              <Card key={lesson.id} className="mb-2">
-                <div className="flex items-start gap-2">
+            lessons.map((lesson) => {
+              const active = playerLesson?.id === lesson.id
+              const isVideo = lesson.lesson_kind === 'video'
+              const yt = lesson.external_url
+                ? parseYouTubeUrl(lesson.external_url)
+                : null
+              const thumb = yt ? youTubeThumbnailUrl(yt) : null
+              return (
+                <div
+                  key={lesson.id}
+                  className={`mb-1.5 flex items-center gap-1 rounded-xl ${
+                    active ? 'bg-primary/10' : ''
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => setPreview(lesson)}
+                    aria-current={active ? 'true' : undefined}
                     aria-label={`${t('profile.lessonPreview')}: ${lesson.title}`}
-                    className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-start"
+                    className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border-0 bg-transparent p-2 text-start ${
+                      active ? 'border-s-4 border-primary' : ''
+                    }`}
                   >
-                    <div className="type-section">{lesson.title}</div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
-                        {LESSON_KIND_LABELS[lesson.lesson_kind]}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14.5px] font-semibold">
+                        {lesson.title}
                       </span>
-                      <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
-                        {lesson.is_published
-                          ? t('profile.publishedChip')
-                          : t('profile.draftChip')}
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
+                          {LESSON_KIND_LABELS[lesson.lesson_kind]}
+                        </span>
+                        <span className="text-[12px] font-bold bg-soft text-muted rounded-full px-2 py-0.5">
+                          {lesson.is_published
+                            ? t('profile.publishedChip')
+                            : t('profile.draftChip')}
+                        </span>
+                        {lesson.duration_label ? (
+                          <span className="text-muted type-secondary" dir="ltr">
+                            {lesson.duration_label}
+                          </span>
+                        ) : null}
                       </span>
-                      {lesson.duration_label ? (
-                        <span className="text-muted type-secondary" dir="ltr">
-                          {lesson.duration_label}
+                    </span>
+                    {/* المصغّرة على الشمال (ترتيب RTL: آخر عنصر) — من يوتيوب
+                        لما اللينك يوتيوب، وإلا أيقونة النوع لا صورة مكسورة */}
+                    <span
+                      className={`relative flex h-[62px] w-[110px] shrink-0 items-center justify-center overflow-hidden rounded-lg ${
+                        isVideo ? 'bg-soft' : 'bg-primary/10'
+                      }`}
+                    >
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : isVideo ? (
+                        <Play size={20} className="text-muted" />
+                      ) : (
+                        <FileText size={22} className="text-primary" />
+                      )}
+                      {active && isVideo ? (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white">
+                          <Play size={18} />
                         </span>
                       ) : null}
-                    </div>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -293,8 +477,8 @@ export function LessonsManager({
                     <EllipsisVertical size={20} />
                   </button>
                 </div>
-              </Card>
-            ))
+              )
+            })
           )}
         </>
       )}
@@ -473,22 +657,6 @@ export function LessonsManager({
         ) : null}
       </Sheet>
 
-      <Sheet
-        open={preview !== null}
-        title={preview?.title}
-        onClose={() => setPreview(null)}
-      >
-        {preview ? (
-          preview.lesson_kind === 'video' && preview.external_url ? (
-            <YouTubeEmbed url={preview.external_url} title={preview.title} />
-          ) : preview.lesson_kind === 'article' && preview.body ? (
-            <ArticleBody body={preview.body} />
-          ) : preview.external_url ? (
-            <ContentMedia url={preview.external_url} title={preview.title} />
-          ) : null
-        ) : null}
-      </Sheet>
-
       <DangerConfirmSheet
         open={deleting !== null}
         title={t('profile.lessonDeleteConfirmTitle')}
@@ -508,6 +676,8 @@ export function LessonsManager({
         }}
         onClose={() => setDeleting(null)}
       />
-    </Sheet>
+      </div>
+    </div>,
+    document.body,
   )
 }

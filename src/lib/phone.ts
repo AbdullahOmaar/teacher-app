@@ -142,3 +142,52 @@ export function normalizeStoredPhone(raw: string | null): string | null {
 export function validateEgyptianMobile(raw: string): string | null {
   return normalizeEgyptianLocal(raw)
 }
+
+// ============================================================================
+// الدخول برقم الهاتف + كلمة مرور بلا SMS (قرار المالك 2026-12-11)
+// ----------------------------------------------------------------------------
+// Supabase لا تسمح بتفعيل مزوّد الهاتف دون مزوّد SMS مدفوع. البديل
+// المجاني المعتمد: يُشتق من الرقم بريد داخلي ثابت
+// (`<أرقام E.164>@phone.mister.app`) ويُستعمل مع signUp /
+// signInWithPassword العاديين، والرقم يُمرَّر إلى نفس RPC إنشاء ملف
+// المدرس. البريد المشتق تفصيل تنفيذي داخلي: لا يُعرض في أي شاشة ولا
+// يُترك في أي رسالة خطأ (انظر stripDerivedPhoneEmail).
+// ============================================================================
+
+/** نطاق البريد الداخلي المشتق من أرقام الهواتف */
+export const PHONE_EMAIL_DOMAIN = 'phone.mister.app'
+
+/**
+ * علم إظهار تاب «رقم التليفون» — **مقفول افتراضياً**، ويُفتح بـ'true'
+ * فقط (قرار المالك 2026-12-12): التسجيل بالرقم اتشال من البرودكشن،
+ * فتاب دخول برقم بيدوّر على إيميل مشتق وبيفشل لأي حساب مسجل بإيميل —
+ * يعني بيوعد بحاجة مش شغالة. الكود كله باقي كما هو؛ يُعاد فتحه بضبط
+ * VITE_PHONE_PASSWORD_ENABLED=true في بيئة البناء بعد نشر phone-login
+ * والتحقق منه.
+ */
+export function phonePasswordEnabledFromEnv(
+  env: Record<string, unknown> = import.meta.env as Record<string, unknown>,
+): boolean {
+  return env.VITE_PHONE_PASSWORD_ENABLED === 'true'
+}
+
+/** الحالة الحيّة لعلم تاب رقم التليفون */
+export const PHONE_PASSWORD_ENABLED = phonePasswordEnabledFromEnv()
+
+const DERIVED_EMAIL_RE = new RegExp(`\\d{6,}@${PHONE_EMAIL_DOMAIN.replace(/\./g, '\\.')}`, 'gi')
+
+/**
+ * البريد الداخلي المشتق من رقم E.164 مصري (+20 + 10 أرقام).
+ * أي رقم آخر يرجع null — لا اشتقاق تخميني.
+ */
+export function derivePhoneEmail(e164: string | null | undefined): string | null {
+  if (!e164) return null
+  const digits = e164.replace(/\D/g, '')
+  if (!digits.startsWith('20') || digits.length !== 12) return null
+  return `${digits}@${PHONE_EMAIL_DOMAIN}`
+}
+
+/** إزالة أي بريد مشتق من نص قبل عرضه للمستخدم */
+export function stripDerivedPhoneEmail(text: string): string {
+  return text.replace(DERIVED_EMAIL_RE, '').replace(/\s{2,}/g, ' ').trim()
+}

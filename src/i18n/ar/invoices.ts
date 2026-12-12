@@ -29,6 +29,8 @@ export const invoices = {
   /** توست نسخ قائمة المتأخرات (كان متسرباً في common — PAT-9) */
   copiedOverdueList: 'اتنسخت قائمة المتأخرات',
   rowTotal: 'الإجمالي {amount}',
+  rowDue: 'الاستحقاق {date}',
+  detailDue: 'الاستحقاق {date}',
   rowPaidPart: 'مدفوع {amount}',
   ownerOnlyTitle: 'الفواتير والمالية للمالك فقط',
   ownerOnlyBody:

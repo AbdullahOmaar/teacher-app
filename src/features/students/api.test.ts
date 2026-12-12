@@ -11,6 +11,8 @@ import {
   normalizeStudentInput,
   normalizeStudentPhones,
   updateStudent,
+  upsertEnrollment,
+  validateStudentName,
   validateStudentPhones,
   type BulkImportRow,
 } from './api'
@@ -177,6 +179,25 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
     await expect(createStudentWithEnrollments('t1', input, enrolments)).rejects.toThrow(
       t('students.enrollGroupFull', { capacity: 30 }),
     )
+  })
+
+  // عيب e2e ١١ ديسمبر: التسجيل المباشر في مجموعة ممتلئة كان بيعدي بلا
+  // رسالة. التريجر 0147 بيرفع group_full على الجدول نفسه، والعميل لازم
+  // يترجمها لنفس الرسالة العربية.
+  it('التسجيل المباشر في مجموعة ممتلئة (0147) يترجم لرسالة السعة', async () => {
+    resetMocks()
+    h.singleResult = { data: null, error: { code: 'P0001', message: 'group_full:2' } }
+    await expect(
+      upsertEnrollment('t1', { student_id: 's1', group_id: 'g1', price_override: null, prepaid_sessions: null }),
+    ).rejects.toThrow(t('students.enrollGroupFull', { capacity: 2 }))
+  })
+
+  it('التسجيل المباشر في مجموعة مؤرشفة يترجم لرسالة الأرشفة', async () => {
+    resetMocks()
+    h.singleResult = { data: null, error: { code: 'P0001', message: 'group_archived:مجموعة السبت' } }
+    await expect(
+      upsertEnrollment('t1', { student_id: 's1', group_id: 'g1', price_override: null, prepaid_sessions: null }),
+    ).rejects.toThrow(t('students.enrollGroupArchived', { name: 'مجموعة السبت' }))
   })
 
   it('اسم أطول من الحد (name too long) تُترجم لرسالة الطول لا «إلزامي» (MR-D107)', async () => {
@@ -710,5 +731,28 @@ describe('createStudentWithEnrollments — توكن التكرار (MR-D116)', (
     const row = await createStudentWithEnrollments('t1', input, enrolments, null, 'form-retry')
     expect(row.id).toBe('s1')
     expect(creates()).toHaveLength(2)
+  })
+})
+
+describe('validateStudentName — أرقام ورموز بس مرفوضة (طلب المالك 2026-12-11)', () => {
+  it('يقبل الأسماء الحقيقية عربي وإنجليزي وأسماء فيها أرقام كجزء', () => {
+    expect(validateStudentName('محمد أحمد')).toBeNull()
+    expect(validateStudentName('عبد الرحمن')).toBeNull()
+    expect(validateStudentName('Muhammad Ali')).toBeNull()
+    expect(validateStudentName("أ. محمد-سامي")).toBeNull()
+    expect(validateStudentName('طالب 1')).toBeNull()
+  })
+  it('يرفض الاسم اللي كله أرقام (العيب الأصلي)', () => {
+    expect(validateStudentName('1234567890')).not.toBeNull()
+    expect(validateStudentName('١٢٣٤')).not.toBeNull()
+    expect(validateStudentName('123 456')).not.toBeNull()
+  })
+  it('يرفض الرموز', () => {
+    expect(validateStudentName('@#$%')).not.toBeNull()
+    expect(validateStudentName('محمد!!!')).not.toBeNull()
+    expect(validateStudentName('<b>محمد</b>')).not.toBeNull()
+  })
+  it('الفاضي مش مسؤوليته (له رسالة الإلزام)', () => {
+    expect(validateStudentName('   ')).toBeNull()
   })
 })

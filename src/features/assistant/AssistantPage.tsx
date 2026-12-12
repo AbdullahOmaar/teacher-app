@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { chatStorageKey, clearAllChats, clearChat, loadChat, saveChat } from './chatPersistence'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -13,6 +14,7 @@ import {
   ChevronDown,
   Clock,
   Copy,
+  ExternalLink,
   ReceiptText,
   Search,
   Send,
@@ -37,6 +39,7 @@ import { t, type I18nKey } from '../../i18n'
 import {
   AssistantError,
   confirmAssistantProposal,
+  fetchAssistantGroups,
   fetchAssistantPermissions,
   fetchAssistantStatus,
   fetchGroupName,
@@ -49,8 +52,16 @@ import {
   type AssistantReplyOption,
   type ChatHistoryTurn,
 } from './apiAssistant'
+import { fetchGroupRoster } from '../groups/api'
+import { createStudentWithEnrollments, updateStudent } from '../students/api'
+import type { StudentRow } from '../../types/database'
 import { fetchAiUsage } from './aiUsage'
 import { AssistantQuickActions } from './AssistantQuickActions'
+import {
+  isAddStudentTrigger,
+  isPlausibleStudentName,
+  normalizePersonName,
+} from './addStudentIntent'
 import { FeatureIntro } from '../newFeatures/FeatureIntro'
 
 // ============================================================================
@@ -113,6 +124,9 @@ type ChatMessage =
       text: string
       /** خيارات سريعة تحت الرد (تصحيح المالك 2026-12-03) — أزرار تفاعلية */
       options?: AssistantReplyOption[]
+      /** معالج اختيار مخصّص (مسار «أضف طالب»): الضغطة تتنفذ في الشاشة
+       * نفسها بدل ما تتبعت كرسالة للدالة */
+      onPick?: (message: string) => void
     }
   | {
       id: number
@@ -121,6 +135,8 @@ type ChatMessage =
       tool: string
       result: Record<string, unknown>
       answerText: string | null
+      /** النص الكامل بلا سقف الأسطر (عيب QA 2026-12-11) — null = مختصر فقط */
+      fullAnswerText?: string | null
       /** خيارات متابعة سريعة تحت أحدث نتيجة قراءة (جولة التطوير
        * الثانية — اقتراحات واعية بالبيانات من الدالة) */
       options?: AssistantReplyOption[]
@@ -152,6 +168,25 @@ function recs(v: unknown): Record<string, unknown>[] {
   return Array.isArray(v) ? v.filter(isRecord) : []
 }
 
+// ============================================================================
+// مسار «أضف طالب» التفاعلي (طلب المالك 2026-12-11 — من لقطة حقيقية: كتب
+// «أضف طالب» ثم «محمد» فردّ المساعد **نفس الرسالة الطويلة بالحرف**، لأن
+// الدالة بلا ذاكرة محادثة). الخطوات التلاتة تُدار هنا في الشاشة: الاسم
+// اللي كتبه المدرّس يُحفظ ويُستخدم، والمجموعات تُعرض أزراراً بنفس حبوب
+// الرد الموجودة، والإنشاء الفعلي يمرّ بنفس دالة التطبيق الذرية
+// (create_student_with_enrollments) — لا كتابة يدوية في القاعدة.
+//
+// القواعد الملزمة: الاسم والمجموعة في جملة واحدة = تنفيذ مباشر على مسار
+// الدالة بلا سؤال تاني؛ الاسم المكرر في نفس المجموعة = سؤال تأكيد قبل
+// الإنشاء (ممنوع تكرار صامت)؛ وممنوع نفس الرد مرتين — رسالة مش اسم في
+// خطوة الاسم تُترك للدالة ولا تُبلع كاسم طالب.
+// ============================================================================
+
+/** خيار رد جاهز (الحقول الخمسة إلزامية في نوع الخيار) */
+function flowOption(id: string, label: string): AssistantReplyOption {
+  return { id, label, message: label, disabled: false, soon: false }
+}
+
 /** قيمة احتياطي القراءة العامة كنص واحد: أرقام/نصوص كما هي، وقوائم
  * بعدّها، وكائنات متداخلة بأسطرها — فلا يظهر JSON خام مهما رجع. */
 function genericValueText(v: unknown): string {
@@ -180,11 +215,14 @@ function ReadResult({
   tool,
   result,
   answerText,
+  fullAnswerText,
 }: {
   tool: string
   result: Record<string, unknown>
   answerText?: string | null
+  fullAnswerText?: string | null
 }) {
+  const [expanded, setExpanded] = useState(false)
   if (tool === 'assistant_answer') {
     return <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{str(result.text)}</p>
   }
@@ -192,7 +230,26 @@ function ReadResult({
   // واحداً بدل التفكيك الهيكلي؛ غيابه (نشر أقدم للدالة) يبقي العرض
   // الهيكلي بالأسفل كما هو — نفس تسامح الحقول الإضافية (needs_key).
   if (answerText) {
-    return <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{answerText}</p>
+    // النتيجة الأطول من خمسة صفوف: زر «اعرض الكل» يكشف باقي الصفوف
+    // (عيب QA 2026-12-11 — أربعة طلاب كانوا مختفين بلا طريق لرؤيتهم).
+    const hasMore = Boolean(fullAnswerText && fullAnswerText !== answerText)
+    return (
+      <div>
+        <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">
+          {expanded && fullAnswerText ? fullAnswerText : answerText}
+        </p>
+        {hasMore && (
+          <button
+            type="button"
+            data-testid="read-expand"
+            className="mt-2 inline-flex items-center rounded-full bg-soft px-2.5 min-h-[30px] text-[12.5px] text-muted cursor-pointer"
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? t('assistant.collapseResult') : t('assistant.expandResult')}
+          </button>
+        )}
+      </div>
+    )
   }
   if (tool === 'unpaid_students') {
     const lines = recs(result.students)
@@ -419,7 +476,10 @@ function ResultBars({
 function readShareText(
   result: Record<string, unknown>,
   answerText: string | null,
+  fullAnswerText?: string | null,
 ): string {
+  // النسخ ينسخ النتيجة كلها لا المعروض (عيب QA 2026-12-11)
+  if (fullAnswerText) return fullAnswerText
   if (answerText) return answerText
   return Object.entries(result)
     .map(([k, v]) => ({ label: k, value: genericValueText(v) }))
@@ -436,6 +496,7 @@ function readShareText(
  */
 function ReadActions({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   if (!text) return null
   const copy = async () => {
     try {
@@ -443,7 +504,10 @@ function ReadActions({ text }: { text: string }) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      // الحافظة غير متاحة في هذا السياق (أذونات/متصفح قديم) — بلا أثر
+      // فشل الحافظة كان صامتاً فبدا الزر كأنه لم يعمل (عيب QA
+      // 2026-12-11): نعلن الفشل بسطر قصير تحت الأزرار.
+      setCopyFailed(true)
+      window.setTimeout(() => setCopyFailed(false), 4000)
     }
   }
   const share = async () => {
@@ -472,6 +536,11 @@ function ReadActions({ text }: { text: string }) {
         <Share2 size={14} />
         {t('assistant.shareResult')}
       </button>
+      {copyFailed && (
+        <p className="mt-0 mb-0 text-[12px] text-muted" data-testid="copy-failed">
+          {t('assistant.copyFailed')}
+        </p>
+      )}
     </div>
   )
 }
@@ -813,9 +882,43 @@ export function AssistantPage() {
   })
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  // استرجاع المحادثة بعد الـreload (عيب 2026-12-11) — مفتاح لكل مدرّس
+  const chatKey = teacherId ? chatStorageKey(teacherId) : null
+  const chatRestoredRef = useRef(false)
+  useEffect(() => {
+    if (!chatKey || chatRestoredRef.current) return
+    chatRestoredRef.current = true
+    const stored = loadChat<ChatMessage>(chatKey)
+    if (stored.length > 0) {
+      setMessages(stored)
+      idRef.current = stored[stored.length - 1].id
+      pinnedOnceRef.current = true
+    }
+  }, [chatKey])
+  useEffect(() => {
+    if (!chatKey || !chatRestoredRef.current) return
+    saveChat(chatKey, messages)
+  }, [chatKey, messages])
+  // الخروج من الحساب بيمسح محادثات المساعد من الجهاز (خصوصية)
+  useEffect(() => {
+    if (teacher.status === 'signed-out') clearAllChats()
+  }, [teacher.status])
+  const startNewChat = () => {
+    setMessages([])
+    if (chatKey) clearChat(chatKey)
+  }
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
+  /** مسار «أضف طالب»: الاسم اللي كتبه المدرّس محفوظ هنا — الشاشة تحمله
+   * بين الخطوات بدل الدالة اللي بلا ذاكرة محادثة (طلب المالك 2026-12-11) */
+  const [addFlow, setAddFlow] = useState<
+    | { step: 'name' }
+    | { step: 'group'; name: string }
+    | { step: 'dup'; name: string; group: { id: string; name: string } }
+    | { step: 'editName'; student: StudentRow; groupName: string | null }
+    | null
+  >(null)
   const [matrixOpen, setMatrixOpen] = useState(false)
   const idRef = useRef(0)
   const stopRequestedRef = useRef(false)
@@ -903,10 +1006,242 @@ export function AssistantPage() {
     return turns.slice(-10)
   }
 
+  /** كارت التأكيد بعد الإنشاء: الاسم والمجموعة والتاريخ، ومعه «تعديل»
+   * و«إضافة طالب تاني» (طلب المالك 2026-12-11) */
+  const pushStudentCard = (title: string, row: StudentRow, groupName: string | null) => {
+    const text = [
+      title,
+      `${t('assistant.fieldName')}: ${row.name}`,
+      `${t('assistant.fieldGroup')}: ${groupName ?? t('assistant.addNoGroupOption')}`,
+      `${t('assistant.addFieldDate')}: ${formatDateTimeAr(row.created_at)}`,
+    ].join('\n')
+    push({
+      id: nextId(),
+      role: 'assistant',
+      kind: 'text',
+      text,
+      options: [
+        flowOption('add-edit', t('assistant.addEditOption')),
+        flowOption('add-another', t('assistant.addAnotherOption')),
+      ],
+      onPick: (message) => {
+        push({ id: nextId(), role: 'user', text: message })
+        if (message === t('assistant.addEditOption')) {
+          setAddFlow({ step: 'editName', student: row, groupName })
+          push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addEditAsk') })
+          return
+        }
+        setAddFlow({ step: 'name' })
+        push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addAskName') })
+      },
+    })
+  }
+
+  /** الخطوة الثالثة: إنشاء فعلي بنفس دالة التطبيق الذرية (0082) */
+  const createStudentStep = async (
+    name: string,
+    group: { id: string; name: string } | null,
+  ) => {
+    setBusy(true)
+    try {
+      const row = await createStudentWithEnrollments(
+        teacherId,
+        {
+          name,
+          grade: null,
+          school: null,
+          phone: null,
+          guardian_name: null,
+          guardian_phone: null,
+          level_note: null,
+          paused: false,
+        },
+        group ? [{ group_id: group.id, price_override: null, prepaid_sessions: null }] : [],
+      )
+      setAddFlow(null)
+      pushStudentCard(t('assistant.addCreatedTitle'), row, group?.name ?? null)
+    } catch (err) {
+      push({
+        id: nextId(),
+        role: 'assistant',
+        kind: 'error',
+        text: err instanceof Error ? err.message : t('assistant.errService'),
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** الخطوة الثانية: الاسم محفوظ ← أزرار المجموعات (أو تصريح صريح لو
+   * مفيش مجموعات)، وضغط المجموعة بيفحص التكرار الأول */
+  const askGroupStep = async (name: string) => {
+    const groups = await fetchAssistantGroups(teacherId).catch(() => [])
+    setAddFlow({ step: 'group', name })
+    if (groups.length === 0) {
+      push({
+        id: nextId(),
+        role: 'assistant',
+        kind: 'text',
+        text: t('assistant.addNoGroups'),
+        options: [
+          flowOption('add-no-group', t('assistant.addNoGroupOption')),
+          flowOption('add-new-group', t('assistant.addCreateGroupOption')),
+        ],
+        onPick: (message) => {
+          push({ id: nextId(), role: 'user', text: message })
+          setAddFlow(null)
+          if (message === t('assistant.addCreateGroupOption')) {
+            push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addGoToGroups') })
+            return
+          }
+          void pickGroupStep(name, null)
+        },
+      })
+      return
+    }
+    push({
+      id: nextId(),
+      role: 'assistant',
+      kind: 'text',
+      text: t('assistant.addAskGroup', { name }),
+      options: [
+        ...groups.map((g) => flowOption(`add-group-${g.id}`, g.name)),
+        flowOption('add-no-group', t('assistant.addNoGroupOption')),
+      ],
+      onPick: (message) => {
+        const group = groups.find((g) => g.name === message) ?? null
+        void pickGroupStep(name, group)
+      },
+    })
+  }
+
+  /** ضغط المجموعة: فحص تكرار الاسم في نفس المجموعة (ممنوع تكرار صامت)
+   * ثم الإنشاء */
+  const pickGroupStep = async (
+    name: string,
+    group: { id: string; name: string } | null,
+  ) => {
+    push({ id: nextId(), role: 'user', text: group ? group.name : t('assistant.addNoGroupOption') })
+    setAddFlow(null)
+    if (group) {
+      setBusy(true)
+      try {
+        const roster = await fetchGroupRoster(teacherId, group.id)
+        const target = normalizePersonName(name)
+        const duplicate = roster.some(
+          (row) => !row.student_paused && normalizePersonName(row.student_name) === target,
+        )
+        if (duplicate) {
+          setAddFlow({ step: 'dup', name, group })
+          push({
+            id: nextId(),
+            role: 'assistant',
+            kind: 'text',
+            text: t('assistant.addDuplicateAsk'),
+            options: [
+              flowOption('add-dup-yes', t('assistant.addDuplicateYes')),
+              flowOption('add-dup-no', t('assistant.addDuplicateNo')),
+            ],
+            onPick: (message) => {
+              push({ id: nextId(), role: 'user', text: message })
+              setAddFlow(null)
+              if (message === t('assistant.addDuplicateYes')) {
+                void createStudentStep(name, group)
+                return
+              }
+              push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addCancelled') })
+            },
+          })
+          return
+        }
+      } catch (err) {
+        push({
+          id: nextId(),
+          role: 'assistant',
+          kind: 'error',
+          text: err instanceof Error ? err.message : t('assistant.errService'),
+        })
+        return
+      } finally {
+        setBusy(false)
+      }
+    }
+    await createStudentStep(name, group)
+  }
+
+  /** «تعديل» بعد الإنشاء: تصحيح الاسم (حقل واحد بكتابة واحدة محروسة
+   * بـ updated_at) — المجموعة تفضل زي ما هي */
+  const renameStudentStep = async (
+    student: StudentRow,
+    groupName: string | null,
+    newName: string,
+  ) => {
+    setBusy(true)
+    try {
+      const row = await updateStudent(
+        teacherId,
+        student.id,
+        {
+          name: newName,
+          grade: student.grade,
+          school: student.school,
+          phone: student.phone,
+          guardian_name: student.guardian_name,
+          guardian_phone: student.guardian_phone,
+          level_note: student.level_note,
+          paused: student.paused,
+        },
+        student.updated_at,
+      )
+      setAddFlow(null)
+      pushStudentCard(t('assistant.addEditedTitle'), row, groupName)
+    } catch (err) {
+      push({
+        id: nextId(),
+        role: 'assistant',
+        kind: 'error',
+        text: err instanceof Error ? err.message : t('assistant.errService'),
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const sendText = async (rawText: string) => {
     const text = rawText.trim()
     if (!text || busy || !chatReady) return
+    // خطوة الاسم المفتوحة تستهلك الرسالة الحالية كاسم — والاسم يُحفظ
+    // ويُستخدم، وممنوع يتقال تاني أو تتكرر نفس الجملة.
+    if (addFlow?.step === 'name' && isPlausibleStudentName(text)) {
+      push({ id: nextId(), role: 'user', text })
+      await askGroupStep(text)
+      return
+    }
+    if (addFlow?.step === 'editName' && isPlausibleStudentName(text)) {
+      push({ id: nextId(), role: 'user', text })
+      await renameStudentStep(addFlow.student, addFlow.groupName, text)
+      return
+    }
+    // كتابة اسم المجموعة بدل ضغط زرها: تُقبل لو طابقت حرفياً
+    if (addFlow?.step === 'group') {
+      const groups = await fetchAssistantGroups(teacherId).catch(() => [])
+      const typed = groups.find(
+        (g) => normalizePersonName(g.name) === normalizePersonName(text),
+      )
+      if (typed) {
+        await pickGroupStep(addFlow.name, typed)
+        return
+      }
+    }
+    // رسالة مش اسم ولا اختيار: المسار يتقفل والدالة ترد زي ما هي
+    if (addFlow) setAddFlow(null)
     push({ id: nextId(), role: 'user', text })
+    // «أضف طالب» وحدها: الخطوة الأولى بلا نداء للدالة
+    if (isAddStudentTrigger(text)) {
+      setAddFlow({ step: 'name' })
+      push({ id: nextId(), role: 'assistant', kind: 'text', text: t('assistant.addAskName') })
+      return
+    }
     setBusy(true)
     stopRequestedRef.current = false
     try {
@@ -936,6 +1271,7 @@ export function AssistantPage() {
             tool: reply.tool,
             result: reply.result,
             answerText: reply.answerText,
+            fullAnswerText: reply.fullAnswerText,
             options: reply.options,
           })
         }
@@ -955,11 +1291,15 @@ export function AssistantPage() {
         })
       }
     } catch (err) {
+      // لا نص تقني على الشاشة أبداً (عيب QA 2026-12-11): رسالة الخطأ
+      // تُعرض فقط إن كانت AssistantError (رسائلها عربية مصنّفة)؛ أي
+      // استثناء آخر (TypeError من طبقة النداء وغيرها) يرجع لرسالة
+      // الخدمة المصممة.
       push({
         id: nextId(),
         role: 'assistant',
         kind: 'error',
-        text: err instanceof Error ? err.message : t('assistant.errService'),
+        text: err instanceof AssistantError ? err.message : t('assistant.errService'),
       })
     } finally {
       setBusy(false)
@@ -1017,11 +1357,18 @@ export function AssistantPage() {
         await invalidatePrefixes(qc, [...INVALIDATION_SETS.attendance])
       } else if (msg.tool === 'generate_sessions') {
         await invalidatePrefixes(qc, [...INVALIDATION_SETS.schedule])
+        // نتيجة صفر ليست نجاحاً (عيب QA 2026-12-11): التوليد كان يقول
+        // «اتنفذ» بينما لم تُنشأ ولا حصة — الشهر عدّى أو المجموعة بلا
+        // مواعيد. الرسالة تصرّح بذلك بدل «تم».
+        const createdCount = num(result.created)
         push({
           id: nextId(),
           role: 'assistant',
           kind: 'text',
-          text: t('assistant.executedCreated', { count: num(result.created) }),
+          text:
+            createdCount > 0
+              ? t('assistant.executedCreated', { count: createdCount })
+              : t('assistant.executedCreatedNone'),
         })
       } else if (msg.tool === 'batch_actions') {
         // الحزمة قد تلمس أي مجال — إبطال شامل لمجموعات الكاش الأربع
@@ -1140,6 +1487,25 @@ export function AssistantPage() {
         </div>
       )}
 
+      {/* لينك بوت مستر على تليجرام (طلب المالك 2026-12-11): عنصر واضح
+          تحت «صلاحيات المساعد» بيفتح البوت — بنفس لغة صفوف الشاشة
+          (بطاقة بظلّ القشرة)، بلا أي تغيير في الهوية أو الألوان. */}
+      <a
+        href="https://t.me/MisterTeacherBot"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-2.5 rounded-2xl bg-card shadow-card px-3 py-2.5 no-underline text-text transition hover:opacity-90 active:scale-[0.99]"
+      >
+        <Send size={18} className="text-primary shrink-0 rtl:-scale-x-100" />
+        <span className="min-w-0">
+          <span className="block font-semibold text-[14.5px]">{t('assistant.botLinkName')}</span>
+          <span className="block text-muted text-[12.5px]">
+            {t('assistant.botLinkHandle')}
+          </span>
+        </span>
+        <ExternalLink size={15} className="ms-auto text-muted shrink-0" />
+      </a>
+
       {statusQ.isLoading && (
         <p className="text-muted text-[13.5px] min-w-0">{t('assistant.loadingStatus')}</p>
       )}
@@ -1194,6 +1560,18 @@ export function AssistantPage() {
       <div className="flex flex-col gap-2 min-w-0">
         {/* حالة الفراغ (بيت المساعد): تحية قصيرة + الاقتراحات — وبتختفي
             نهائياً مع أول رسالة؛ المحادثة بعدها رسائل بس */}
+        {messages.length > 0 && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={startNewChat}
+              disabled={busy}
+              className="rounded-full border border-line bg-surface px-3 py-1 text-[12.5px] text-muted hover:text-ink disabled:opacity-50"
+            >
+              {t('assistant.newChat')}
+            </button>
+          </div>
+        )}
         {messages.length === 0 && chatReady && (
           <>
             <p className="text-muted text-[13.5px] mt-0 mb-0">{t('assistant.emptyState')}</p>
@@ -1226,13 +1604,13 @@ export function AssistantPage() {
             return (
               <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
                 <div className="min-w-0">
-                  <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
+                  <div className="bg-card shadow-card rounded-2xl px-3 py-2 min-w-0">
                     <p className="mt-0 mb-0 text-[14.5px] whitespace-pre-wrap">{m.text}</p>
                   </div>
                   {showOptions && m.options && (
                     <ReplyOptions
                       options={m.options}
-                      onPick={(message) => void sendText(message)}
+                      onPick={m.onPick ?? ((message) => void sendText(message))}
                     />
                   )}
                 </div>
@@ -1263,10 +1641,17 @@ export function AssistantPage() {
             return (
               <div key={m.id} className="self-end max-w-[92%] flex items-start gap-2">
                 <div className="min-w-0">
-                  <div className="bg-card border border-border rounded-2xl px-3 py-2 min-w-0">
-                    <ReadResult tool={m.tool} result={m.result} answerText={m.answerText} />
+                  <div className="bg-card shadow-card rounded-2xl px-3 py-2 min-w-0">
+                    <ReadResult
+                      tool={m.tool}
+                      result={m.result}
+                      answerText={m.answerText}
+                      fullAnswerText={m.fullAnswerText}
+                    />
                     <ResultBars tool={m.tool} result={m.result} />
-                    <ReadActions text={readShareText(m.result, m.answerText)} />
+                    <ReadActions
+                      text={readShareText(m.result, m.answerText, m.fullAnswerText)}
+                    />
                   </div>
                   {showOptions && m.options && (
                     <ReplyOptions
@@ -1299,7 +1684,7 @@ export function AssistantPage() {
           }
           return (
             <div key={m.id} className="self-end w-full max-w-[92%] flex items-start gap-2">
-              <div className="flex-1 min-w-0 bg-card border border-primary/40 rounded-2xl px-3 py-2">
+              <div className="flex-1 min-w-0 bg-primary/5 shadow-card rounded-2xl px-3 py-2">
               <p className="mt-0 mb-2 font-semibold text-[14.5px] flex items-center gap-2">
                 <Sparkles size={16} className="text-primary shrink-0" />
                 {t('assistant.proposalTitle')}
@@ -1382,7 +1767,7 @@ export function AssistantPage() {
                 تنعكس في RTL. تركيز الحقل بيحلّق الشريط بس من غير حدّ.
                 الارتفاع الكلي بقى ~64px وحاجز الحجز فوقه اتظبط عليه،
                 وسلوك الإرسال/الإيقاف حرفي كما هو. */}
-            <div className="bg-card shadow-raised rounded-full p-1.5 transition focus-within:ring-2 focus-within:ring-primary-d/35">
+            <div className="bg-card shadow-raised rounded-full p-1.5 transition focus-within:bg-soft/70">
               <div className="flex items-center gap-2">
                 <div className="grow">
                   <input
@@ -1396,7 +1781,8 @@ export function AssistantPage() {
                     }}
                     placeholder={t('assistant.inputPlaceholder')}
                     aria-label={t('assistant.inputPlaceholder')}
-                    className="w-full bg-transparent border-none rounded-full ps-3 pe-1 min-h-[44px] text-text text-[15px] leading-[1.6] outline-none placeholder:text-muted"
+                    className="w-full bg-transparent border-none rounded-full ps-3 pe-1 min-h-[44px] text-text text-[15px] leading-[1.6] outline-none assistant-composer-input placeholder:text-muted"
+                    style={{ outline: 'none' }}
                   />
                 </div>
                 {busy ? (
