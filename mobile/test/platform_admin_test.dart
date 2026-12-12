@@ -145,13 +145,23 @@ void main() {
       );
     });
 
-    test('whatsapp section is coming-soon until a platform number is registered', () {
+    test(
+        'whatsapp section is coming-soon only while 0119 is missing '
+        '(no registered number is a ready designed state)', () {
       expect(
-        whatsappSectionState(platformNumberRegistered: false),
+        whatsappSectionState(pending: true, failed: false, missing: true),
+        PanelSectionState.loading,
+      );
+      expect(
+        whatsappSectionState(pending: false, failed: false, missing: true),
         PanelSectionState.comingSoon,
       );
       expect(
-        whatsappSectionState(platformNumberRegistered: true),
+        whatsappSectionState(pending: false, failed: true, missing: false),
+        PanelSectionState.error,
+      );
+      expect(
+        whatsappSectionState(pending: false, failed: false, missing: false),
         PanelSectionState.ready,
       );
     });

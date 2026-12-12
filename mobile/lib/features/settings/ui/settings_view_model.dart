@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/auth/data/auth_gateway.dart'
+    show isDemoEmail;
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 
 /// حالة نموذج الإعدادات — قيم الحقول حالة View (controllers)،
@@ -16,6 +18,7 @@ class SettingsFormState {
     this.logoBusy = false,
     this.noticeKey,
     this.noticeError = false,
+    this.deleteEntryVisible = false,
   });
 
   /// الإعدادات المحمّلة من الريبو (أو خطأ تحميل inline).
@@ -39,6 +42,12 @@ class SettingsFormState {
   final String? noticeKey;
   final bool noticeError;
 
+  /// ظهور سلسلة دخول حذف الحساب (منطقة الخطر في «إعدادات
+  /// متقدمة») — مرآة `useDeleteEntryVisible` في الويب: مساحة
+  /// مالك + بريد قائم غير تجريبي. الفشل في الحلّ ⇒ مخفي
+  /// (يفشل مغلقًا — الفعل المدمّر لا يظهر بلا إثبات).
+  final bool deleteEntryVisible;
+
   SettingsFormState copyWith({
     UiState<TeacherSettings>? settings,
     bool? saving,
@@ -49,6 +58,7 @@ class SettingsFormState {
     String? noticeKey,
     bool clearNotice = false,
     bool? noticeError,
+    bool? deleteEntryVisible,
   }) =>
       SettingsFormState(
         settings: settings ?? this.settings,
@@ -58,6 +68,7 @@ class SettingsFormState {
         logoBusy: logoBusy ?? this.logoBusy,
         noticeKey: clearNotice ? null : (noticeKey ?? this.noticeKey),
         noticeError: noticeError ?? this.noticeError,
+        deleteEntryVisible: deleteEntryVisible ?? this.deleteEntryVisible,
       );
 }
 
@@ -78,11 +89,31 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
     try {
       final teacherId = await ref.read(currentTeacherIdProvider.future);
       final settings = await ref.read(settingsRepositoryProvider).get(teacherId);
-      state = state.copyWith(settings: UiState.data(settings));
+      state = state.copyWith(
+        settings: UiState.data(settings),
+        deleteEntryVisible: await _resolveDeleteEntryVisible(),
+      );
     } on AppError catch (e) {
       state = state.copyWith(settings: UiState.error(e));
     } catch (_) {
       state = state.copyWith(settings: UiState.error(AppError.unknown()));
+    }
+  }
+
+  /// شروط ظهور مدخل الحذف — مصدر واحد مرآة الويب
+  /// (`DeleteAccountEntry.tsx`): مساحة العمل الحالية مملوكة
+  /// للمستخدم + بريد جلسة قائم غير تجريبي. أي فشل ⇒ مخفي.
+  Future<bool> _resolveDeleteEntryVisible() async {
+    try {
+      final gateway = ref.read(authGatewayProvider);
+      final uid = gateway.currentUserId;
+      final email = gateway.currentUserEmail;
+      if (uid == null || email == null || isDemoEmail(email)) return false;
+      final workspace =
+          await ref.read(teacherRepositoryProvider).currentWorkspace();
+      return workspace.ownerUserId == uid;
+    } catch (_) {
+      return false;
     }
   }
 

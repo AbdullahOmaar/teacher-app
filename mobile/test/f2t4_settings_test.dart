@@ -15,6 +15,8 @@ import 'package:mister/features/settings/ui/settings_view.dart';
 import 'package:mister/features/settings/ui/settings_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
+import 'assistant_test_fakes.dart';
+
 /// اختبارات F2-T4 — الإعدادات الكاملة وحذف الحساب (عقود v2.2 §8-4).
 ///
 /// الوحدات النقية + الريبو الوهمي + تدفق الحذف عبر الفيوموديل
@@ -388,14 +390,24 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
       // `settings_section_plan` («باقتك الحالية»).
       await scrollTo(tester, find.text('باقتك الحالية'));
       expect(find.text('باقتك الحالية'), findsOneWidget);
-      await scrollTo(tester, find.text('حذف الحساب'));
-      expect(find.text('حذف الحساب'), findsOneWidget);
-
       await scrollTo(tester, find.text('حفظ الإعدادات'));
       await tester.tap(find.text('حفظ الإعدادات'));
       await tester.pump(const Duration(milliseconds: 1500));
       await tester.pump();
       expect(find.text('تم حفظ الإعدادات'), findsOneWidget);
+
+      // «إعدادات متقدمة» ومنطقة الخطر في أسفل الصفحة (مرآة
+      // الويب) — عنوان القسم + منطقة الخطر + مدخل الحذف.
+      await scrollTo(tester, find.text('إعدادات متقدمة'));
+      expect(find.text('إعدادات متقدمة'), findsOneWidget);
+      await scrollTo(tester, find.text('منطقة الخطر'));
+      expect(find.text('منطقة الخطر'), findsOneWidget);
+      await scrollTo(tester, find.text('حذف الحساب').first);
+      expect(find.text('حذف الحساب'), findsWidgets);
+      // «حول التطبيق» آخر قسم — الاسم + سطر ختم الإصدار.
+      await scrollTo(tester, find.text('حول التطبيق'));
+      expect(find.text('حول التطبيق'), findsOneWidget);
+      expect(find.textContaining('الإصدار'), findsOneWidget);
     });
 
     testWidgets('مدخل الباقة يظهر مرة واحدة — بلا تكرار (QA #186 حاجب 1)',
@@ -422,8 +434,8 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
       await tester.pump(const Duration(milliseconds: 1500));
       await tester.pump();
 
-      await scrollTo(tester, find.text('حذف'));
-      await tester.tap(find.text('حذف'));
+      await scrollTo(tester, find.text('منطقة الخطر'));
+      await tester.tap(find.text('حذف الحساب').last);
       await tester.pumpAndSettle();
       expect(find.text('أريد حذف حسابي'), findsOneWidget);
 
@@ -473,6 +485,12 @@ Widget _harness(Widget child) {
       settingsRepositoryProvider.overrideWithValue(FakeSettingsRepository()),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
+      // مدخل الحذف في «إعدادات متقدمة» بشروط الويب: مالك + بريد
+      // غير تجريبي — الوهميان الافتراضيان يحققانها.
+      teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
+      authGatewayProvider.overrideWithValue(
+        FakeAuthGateway(currentUserEmail: FakeDatabase.teacherEmail),
+      ),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,

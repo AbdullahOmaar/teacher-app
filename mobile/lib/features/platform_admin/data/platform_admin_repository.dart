@@ -7,6 +7,7 @@ import 'package:mister/features/platform_admin/domain/models/platform_admin_pane
 import 'package:mister/features/platform_admin/domain/models/platform_admin_support_models.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
+import 'package:mister/features/platform_admin/domain/platform_admin_whatsapp.dart';
 
 /// ريبو أدمن المنصة — عقود §9-4 v3.9 (F3-T6).
 ///
@@ -216,6 +217,23 @@ abstract interface class PlatformAdminRepository {
   /// الحجز = الأصل + /book.
   SystemLinks systemLinks();
 
+  // واتساب المنصة (0119)
+  /// rpc platform_whatsapp_overview — null عند غياب 0119 ⇒ «قريبًا».
+  Future<PlatformWhatsappOverview?> whatsappOverview();
+
+  /// rpc platform_whatsapp_set_number — تسجيل/تبديل/مسح رقم
+  /// المنصة (الإفراغ الكامل = مسح)؛ موثّق في سجل التدقيق خادميًا.
+  Future<void> setPlatformWhatsappNumber({
+    required String? displayNumber,
+    required String? phoneNumberId,
+    required String? wabaId,
+    required bool channelEnabled,
+  });
+
+  /// rpc platform_whatsapp_set_centre — قناة/سقف سنتر؛ موثّق في
+  /// سجل التدقيق خادميًا.
+  Future<void> setWhatsappCentreSettings(WhatsappCentreSettingsInput input);
+
   // Excel (منطق نقي — بلا انتقاؤ ملفات)
   /// لا يرمي أبدًا — كل صف: مضاف/مكرر/غير صالح/فشل — حدود 5MB/1000 صف.
   /// (العقد يكتبها بلا Future؛ الـFuture هنا إجباري لأن الإدراج
@@ -236,10 +254,27 @@ abstract interface class PlatformAdminRepository {
 /// التجريبي لأنه ليس أدمن منصة؛ مرّر `isAdmin: false` لالتقاط
 /// مسار الرفض).
 class FakePlatformAdminRepository implements PlatformAdminRepository {
-  FakePlatformAdminRepository({this.isAdmin = true, this.isNewDevice = false});
+  FakePlatformAdminRepository({
+    this.isAdmin = true,
+    this.isNewDevice = false,
+    this.whatsappMissing = false,
+  });
 
   final bool isAdmin;
   final bool isNewDevice;
+
+  /// غياب 0119 الوهمي — true ⇒ نظرة واتساب null («قريبًا»).
+  final bool whatsappMissing;
+
+  /// نداءات كتابة واتساب الوهمية (للفحص في الاختبارات).
+  final List<
+      ({
+        String? displayNumber,
+        String? phoneNumberId,
+        String? wabaId,
+        bool channelEnabled,
+      })> whatsappNumberWrites = [];
+  final List<WhatsappCentreSettingsInput> whatsappCentreWrites = [];
 
   /// صفوف استُورِدت عبر `runAllowlistImport` الوهمي (للفحص في الاختبارات).
   final List<AllowlistEntry> importedEntries = [];
@@ -643,6 +678,70 @@ class FakePlatformAdminRepository implements PlatformAdminRepository {
         demo: 'https://teacher-app-prod.pages.dev',
         booking: 'https://teacher-app-prod.pages.dev/book',
       );
+
+  @override
+  Future<PlatformWhatsappOverview?> whatsappOverview() async =>
+      whatsappMissing
+          ? null
+          : const PlatformWhatsappOverview(
+              settings: PlatformWhatsappSettings(
+                registered: true,
+                displayNumber: '+20 100 123 4567',
+                phoneNumberId: '1234567890',
+                wabaId: '9876543210',
+                channelEnabled: true,
+                autoSendEnabled: false,
+                updatedAt: '2026-11-29T10:00:00Z',
+              ),
+              centres: [
+                WhatsappCentreRow(
+                  teacherId: 't1',
+                  displayName: 'مدرس تجريبي',
+                  handle: 'demo',
+                  channelEnabled: true,
+                  monthlyCap: 1000,
+                  planMessagesLimit: 500,
+                  messagesUsed: 420,
+                  ownNumberConfigured: true,
+                  ownChannelEnabled: true,
+                ),
+                WhatsappCentreRow(
+                  teacherId: 't2',
+                  displayName: 'مدرس معلّق',
+                  handle: null,
+                  channelEnabled: false,
+                  monthlyCap: null,
+                  planMessagesLimit: null,
+                  messagesUsed: 12,
+                  ownNumberConfigured: false,
+                  ownChannelEnabled: false,
+                ),
+              ],
+            );
+
+  @override
+  Future<void> setPlatformWhatsappNumber({
+    required String? displayNumber,
+    required String? phoneNumberId,
+    required String? wabaId,
+    required bool channelEnabled,
+  }) async {
+    whatsappNumberWrites.add(
+      (
+        displayNumber: displayNumber,
+        phoneNumberId: phoneNumberId,
+        wabaId: wabaId,
+        channelEnabled: channelEnabled,
+      ),
+    );
+  }
+
+  @override
+  Future<void> setWhatsappCentreSettings(
+    WhatsappCentreSettingsInput input,
+  ) async {
+    whatsappCentreWrites.add(input);
+  }
 
   @override
   Future<AllowlistImportSummary> runAllowlistImport(

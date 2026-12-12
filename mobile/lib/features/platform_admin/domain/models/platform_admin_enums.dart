@@ -383,4 +383,8 @@ const List<String> auditActions = [
   'allowlist_added',
   'allowlist_removed',
   'registration_open_changed',
+  'admin_granted',
+  'admin_revoked',
+  'whatsapp_number_changed',
+  'whatsapp_centre_settings_changed',
 ];
