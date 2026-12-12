@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/ui/format.dart';
 import 'package:mister/core/widgets/app_badge.dart';
+import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/plan/domain/models/subscription.dart';
@@ -28,8 +30,9 @@ String formatPlanNumber(int value) {
 }
 
 /// شاشة الباقة — مرآة `SubscriptionCard` + `PlanPage` في الويب
-/// (§9-10 v3.4 — F3-T12). قراءة فقط: بلا زر ترقية ولا دفع
-/// (التغيير من إدارة المنصة).
+/// (§9-10 v3.4 — F3-T12). قراءة فقط: لا دفع داخل التطبيق في v1
+/// (بوابة الدفع دراسة عند المالك — 3A-422)؛ طريق الترقية الوحيد
+/// إدارة المنصة عبر الدعم، كما الويب حرفيًا.
 class PlanView extends ConsumerWidget {
   const PlanView({super.key});
 
@@ -100,8 +103,8 @@ class _PlanBody extends StatelessWidget {
 /// للمقفولة بالباقة) — والموبايل يحذفه دايمًا؛ والنهاردة على
 /// الديمو (0100 مش مطبّقة) `statesAvailable=false` فالعرض مطابق
 /// للسلوك الحي. متابعة مستحقة لما 0100 تنزل (نموذج البيانات شايل
-/// `states`/`unlockPlans`/`statesAvailable` أصلًا). بلا زر ترقية
-/// ولا دفع.
+/// `states`/`unlockPlans`/`statesAvailable` أصلًا). قسم الترقية
+/// مرآة الويب: شرح + زر للدعم، وأعلى باقة (center) بلا قسم.
 class _SubscriptionCard extends StatelessWidget {
   const _SubscriptionCard({required this.data, required this.subscription});
 
@@ -219,6 +222,31 @@ class _SubscriptionCard extends StatelessWidget {
               icon: Icons.warning_amber_outlined,
               text: l10n.settings_plan_usage_reached,
               tone: AppBadgeTone.warn,
+            ),
+          ],
+          // طريق الترقية مرآة الويب حرفيًا: التفعيل عند إدارة
+          // المنصة عبر الدعم (لا دفع داخل التطبيق في v1)؛
+          // أعلى باقة بلا قسم ترقية.
+          if (subscription.planSlug != 'center') ...[
+            const SizedBox(height: 20),
+            const Divider(),
+            const SizedBox(height: 16),
+            Text(
+              l10n.settings_plan_upgrade_title,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.settings_plan_upgrade_body,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                label: l10n.settings_plan_upgrade_cta,
+                onPressed: () => context.push('/support'),
+              ),
             ),
           ],
         ],

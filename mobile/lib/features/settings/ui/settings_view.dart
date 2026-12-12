@@ -17,6 +17,7 @@ import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/feedback/ui/feedback_view_model.dart';
+import 'package:mister/features/push/ui/push_subscription_section.dart';
 import 'package:mister/features/new_features/ui/new_badge_view.dart';
 import 'package:mister/features/platform_admin/ui/platform_admin_view_model.dart';
 import 'package:mister/features/new_features/ui/new_features_view_model.dart';
@@ -427,6 +428,11 @@ class _SettingsContent extends ConsumerWidget {
           reminderMinutes: reminderMinutes,
           onReminderChanged: onReminderChanged,
         ),
+        const SizedBox(height: 20),
+        const Divider(),
+        // اشتراك Push مرآة بطاقة الويب (/settings/push): قسم
+        // الاشتراك فوق الملخص اليومي كما ترتيب البطاقة.
+        const PushSubscriptionSection(),
         const SizedBox(height: 20),
         const Divider(),
         SettingsDigestSection(

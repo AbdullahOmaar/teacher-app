@@ -11,11 +11,16 @@ class PushTokenRepository {
     this._service,
     this._gateway, {
     bool? enabled,
-  }) : _enabled = enabled ?? FeatureFlags.pushNotifications;
+    String? platformOverride,
+  }) : _enabled = enabled ?? FeatureFlags.pushNotifications,
+       _platformOverride = platformOverride;
 
   final SupabaseService _service;
   final PushMessagingGateway _gateway;
   final bool _enabled;
+
+  /// حقن اختباري للمنصة — الافتراضي كشف النظام الحقيقي.
+  final String? _platformOverride;
 
   static const String table = 'device_push_tokens';
 
@@ -24,6 +29,7 @@ class PushTokenRepository {
   Stream<String> get tokenRefreshes => _gateway.tokenRefreshes;
 
   String? get _platform {
+    if (_platformOverride != null) return _platformOverride;
     if (isAndroid) return 'android';
     if (isIOS) return 'ios';
     return null;
