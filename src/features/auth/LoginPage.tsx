@@ -22,6 +22,8 @@ import {
   requestPasswordReset,
   resendConfirmation,
   signInWithEmail,
+  signInWithPhonePassword,
+  PhoneRateLimitError,
   signUpNextStep,
   signUpWithEmail,
   validateEmailField,
@@ -31,7 +33,12 @@ import { postLoginTarget } from './postLoginTarget'
 import type { HandleCheckState } from './HandleField'
 import { useGoogleProviderGate } from './hooks'
 import { t } from '../../i18n'
-import { PHONE_PASSWORD_ENABLED, PHONE_SIGNIN_ENABLED, WHATSAPP_OTP_ENABLED } from '../../lib/phone'
+import {
+  PHONE_PASSWORD_ENABLED,
+  PHONE_SIGNIN_ENABLED,
+  WHATSAPP_OTP_ENABLED,
+  normalizeEgyptianPhone,
+} from '../../lib/phone'
 import { PhoneAuth } from './PhoneAuth'
 import { PhoneSmsAuth } from './PhoneSmsAuth'
 import { PhonePasswordAuth } from './PhonePasswordAuth'
@@ -86,6 +93,25 @@ function GoogleMark() {
  * (Onboarding) بعد أول دخول.
  * مع جلسة قائمة يُعاد التوجيه للرئيسية.
  */
+/** مفتاح جلسة تبريد الدخول بالرقم — نفس المفتاح اللي بيستخدمه مسار الرقم */
+const PHONE_COOLDOWN_KEY = 'mister.phoneLoginCooldownUntil'
+
+/** ٦٠٠ ثانية → «10:00» */
+function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds))
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`
+}
+
+function remainingPhoneCooldown(): number {
+  try {
+    const until = Number(sessionStorage.getItem(PHONE_COOLDOWN_KEY) ?? 0)
+    if (!Number.isFinite(until) || until <= 0) return 0
+    return Math.max(0, Math.ceil((until - Date.now()) / 1000))
+  } catch {
+    return 0
+  }
+}
+
 export function LoginPage() {
   const { session, loading, configured } = useAuth()
   const qc = useQueryClient()
@@ -99,7 +125,7 @@ export function LoginPage() {
   // طريقة الدخول: البريد افتراضياً دائماً؛ الهاتف لا يظهر إلا بعلم
   // WHATSAPP_OTP_ENABLED (P5-3) أو PHONE_SIGNIN_ENABLED (SMS —
   // بند المالك 10) — عند قفل العلمين لا أثر لهذا الحقل مرئياً
-  const [method, setMethod] = useState<Method>('email')
+  const [method] = useState<Method>('email')
   const [displayName, setDisplayName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
@@ -217,23 +243,6 @@ export function LoginPage() {
     setPendingConfirmEmail(null)
   }
 
-  const switchMethod = (next: Method) => {
-    setMethod(next)
-    setError(null)
-    setNotice(null)
-    setShowCodeCta(false)
-    setPendingConfirmEmail(null)
-  }
-
-  // شريط واحد بس فوق الفورم: طريقة الدخول (إيميل/تليفون). لو طريقة
-  // التليفون مقفولة مفيش شريط طريقة أصلاً، والشريط الوحيد يبقى
-  // تسجيل الدخول/حساب جديد زي ما هو. وجود شريط الطريقة معناه إن
-  // «تسجيل الدخول/حساب جديد» يتحول للينك صغير تحت زر الدخول، مش
-  // شريط تاني بنفس الوزن فوق شريط.
-  const showMethodBar =
-    (WHATSAPP_OTP_ENABLED || PHONE_SIGNIN_ENABLED || PHONE_PASSWORD_ENABLED) &&
-    !pendingConfirmEmail
-
   /**
    * عقد ما بعد قيام الجلسة من تسجيل جديد (جلسة فورية أو تأكيد بالكود
    * 3A-904 — المساران متطابقان هنا): دعوة بريد معلّقة؟ (migration
@@ -303,8 +312,63 @@ export function LoginPage() {
     }
   }
 
+  // تبريد مسار الرقم (قرار المالك: ٥ محاولات / ١٠ دقايق على الرقم) —
+  // العدّاد محفوظ في الجلسة عشان يفضل صح لو المستخدم ساب الشاشة ورجع.
+  const [cooldown, setCooldown] = useState<number>(() => remainingPhoneCooldown())
+
+  useEffect(() => {
+    if (cooldown <= 0) {
+      try {
+        sessionStorage.removeItem(PHONE_COOLDOWN_KEY)
+      } catch {
+        // تصفح خاص: العدّاد في الذاكرة كفاية
+      }
+      return
+    }
+    const id = window.setTimeout(() => setCooldown(cooldown - 1), 1000)
+    return () => window.clearTimeout(id)
+  }, [cooldown])
+
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault()
+    // كشف تلقائي: فيه @ → بريد، غير كده → رقم موبايل (بأي صيغة مصرية).
+    if (!email.trim()) {
+      setError(t('auth.errIdentifierRequired'))
+      return
+    }
+    if (!email.includes('@')) {
+      const phoneE164 = normalizeEgyptianPhone(email)
+      if (!phoneE164) {
+        setError(t('auth.errInvalidPhone'))
+        return
+      }
+      if (password.length < 8) {
+        setError(t('auth.errPhonePasswordShort'))
+        return
+      }
+      if (cooldown > 0) return
+      setError(null)
+      setNotice(null)
+      if (!beginBusy()) return
+      try {
+        await signInWithPhonePassword(phoneE164, password)
+      } catch (err) {
+        if (err instanceof PhoneRateLimitError) {
+          const until = Date.now() + err.retryAfterSeconds * 1000
+          try {
+            sessionStorage.setItem(PHONE_COOLDOWN_KEY, String(until))
+          } catch {
+            // تصفح خاص: العدّاد في الذاكرة كفاية
+          }
+          setCooldown(err.retryAfterSeconds)
+        } else {
+          setError(err instanceof Error ? err.message : t('auth.errIdentifierWrong'))
+        }
+      } finally {
+        endBusy()
+      }
+      return
+    }
     // خنق العميل (F2): قفل تصاعدي بعد فشل متكرر لنفس البريد على هذا
     // الجهاز — يُفحص قبل أي نداء شبكة، ورسالته مصممة بعدّاد ثوانٍ.
     const waitSec = throttleWaitSeconds(
@@ -535,70 +599,18 @@ export function LoginPage() {
           </p>
         </div>
 
-        {showMethodBar && (
-          <div className="flex bg-soft rounded-xl p-1 mb-4 rise-in" style={{ animationDelay: '50ms' }} role="tablist" aria-label={t('auth.methodLabel')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={method === 'email'}
-              onClick={() => switchMethod('email')}
-              className={`flex-1 min-h-[48px] rounded-xl border-0 cursor-pointer font-bold text-[15px] ${
-                method === 'email' ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
-              }`}
-            >
-              {t('auth.methodEmail')}
-            </button>
-            {/* 2026-12-12: تاب الرقم يظهر في الدخول فقط — في شاشة
-                «حساب جديد» لا يوجد تاب رقم أصلاً، فمفيش طريق لتسجيل
-                حساب من غير إيميل. */}
-            {mode === 'signin' && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={method === 'phone'}
-              onClick={() => switchMethod('phone')}
-              className={`flex-1 min-h-[48px] rounded-xl border-0 cursor-pointer font-bold text-[15px] ${
-                method === 'phone' ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
-              }`}
-            >
-              {t('auth.methodPhone')}
-            </button>
-            )}
-          </div>
-        )}
 
-        {!showMethodBar && !pendingConfirmEmail && (
-        <div className="flex bg-soft rounded-xl p-1 mb-4 rise-in" style={{ animationDelay: '50ms' }} role="tablist" aria-label={t('auth.authTabsLabel')}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'signin'}
-            onClick={() => switchMode('signin')}
-            className={`flex-1 min-h-[48px] rounded-xl border-0 cursor-pointer font-bold text-[15px] ${
-              mode === 'signin' ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
-            }`}
-          >
-            {t('auth.signInTab')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'signup'}
-            onClick={() => switchMode('signup')}
-            className={`flex-1 min-h-[48px] rounded-xl border-0 cursor-pointer font-bold text-[15px] ${
-              mode === 'signup' ? 'bg-card text-primary shadow-card' : 'bg-transparent text-muted'
-            }`}
-          >
-            {t('auth.signUpTab')}
-          </button>
-        </div>
-        )}
 
         <Card className="rise-in" style={{ animationDelay: '90ms' }}>
           {notice && (
             <p className="bg-soft text-primary text-[13.5px] rounded-xl px-3 py-2 mb-3 mt-0">{notice}</p>
           )}
-          {error && (
+          {cooldown > 0 && (
+            <p className="bg-bad-soft text-bad-text text-[13.5px] font-semibold rounded-xl px-3 py-2 mb-3 mt-0" role="alert">
+              {t('auth.errPhonePasswordTooMany', { time: formatClock(cooldown) })}
+            </p>
+          )}
+          {error && cooldown <= 0 && (
             <p className="bg-bad-soft text-bad-text text-[13.5px] font-semibold rounded-xl px-3 py-2 mb-3 mt-0" role="alert">
               {error}
             </p>
@@ -632,12 +644,15 @@ export function LoginPage() {
             )
           ) : mode === 'signin' ? (
             <form noValidate onSubmit={handleSignIn}>
-              <Field label={t('auth.emailLabel')}>
+              {/* 2026-12-12 (قرار بودي): خانة واحدة للدخول — إيميل أو رقم
+                  موبايل — والكشف تلقائي من وجود @. التسجيل مساره منفصل
+                  من لينك «اعمل حساب جديد» تحت. */}
+              <Field label={t('auth.identifierLabel')}>
                 <TextInput
-                  type="email"
+                  type="text"
                   dir="ltr"
-                  autoComplete="email"
-                  placeholder="you@example.com"
+                  autoComplete="username"
+                  placeholder={t('auth.identifierPlaceholder')}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -657,11 +672,11 @@ export function LoginPage() {
               {captcha.enabled && (
                 <div ref={captchaContainerRef} className="flex justify-center mb-3" dir="ltr" />
               )}
-              <Button full type="submit" disabled={busy || !configured} aria-busy={busy}>
+              <Button full type="submit" disabled={busy || !configured || cooldown > 0} aria-busy={busy}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
                 {busy ? t('auth.signingIn') : t('auth.signInSubmit')}
               </Button>
-              {showMethodBar && (
+              {(
                 <p className="text-muted text-[13px] mt-3 mb-0 text-center">
                   {t('auth.noAccountPrompt')}{' '}
                   <button
@@ -785,7 +800,7 @@ export function LoginPage() {
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <UserPlus size={18} />}
                 {busy ? t('auth.creatingAccount') : t('auth.createAccount')}
               </Button>
-              {showMethodBar && (
+              {(
                 <p className="text-muted text-[13px] mt-3 mb-0 text-center">
                   {t('auth.haveAccountPrompt')}{' '}
                   <button
