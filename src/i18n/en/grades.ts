@@ -36,6 +36,7 @@ export const grades = {
   detailNoStudentsTitle: "There are no active students registered in this assessment's group",
   detailNoStudentsHint: "Register students in the group from their files or from the group page, and they'll appear here to enter their grades.",
   detailSendScore: "Send",
+  scoreOverMax: "The score is higher than the maximum ({max}) — fix it before saving.",
   detailSendScoreAria: "Send the grade to the guardian on WhatsApp",
   detailNoContact: "No guardian number or student mobile registered for sending",
   detailScorePlaceholder: "Out of {max}",
