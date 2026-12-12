@@ -43,6 +43,19 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - run: flutter gen-l10n
+      - name: Disable release lint in CI only (not committed)
+        # بناء release بيفشل على lintVital داخل وحدة إضافة
+        # (firebase_core:lintVitalAnalyzeRelease) — مش كودنا. بنعطّله
+        # في نسخة الـCI من ملف Gradle بس، فالريبو مايتغيرش.
+        run: |
+          cat >> android/build.gradle.kts <<'KTS'
+
+          subprojects {
+              tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+                  enabled = false
+              }
+          }
+          KTS
       - name: Build APK (debug-signed, dev flavor)
         run: >-
           flutter build apk --release --flavor dev -t lib/main_dev.dart
