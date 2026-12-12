@@ -27,6 +27,7 @@ import 'package:mister/features/groups/ui/group_members_view.dart';
 import 'package:mister/features/groups/ui/group_waitlist_view.dart';
 import 'package:mister/features/groups/ui/groups_list_view.dart';
 import 'package:mister/features/home/ui/home_view.dart';
+import 'package:mister/features/notfound/ui/not_found_view.dart';
 import 'package:mister/features/notifications/ui/notifications_view.dart';
 import 'package:mister/features/plan/ui/plan_view.dart';
 import 'package:mister/features/platform_admin/ui/platform_admin_view.dart';
@@ -89,6 +90,8 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
       initialLocation: '/splash',
       refreshListenable: guard,
       redirect: (context, state) => guard.redirect(state.uri.toString()),
+      // أي مسار مجهول يرسم صفحة 404 المصممة (مرآة NotFoundPage في الويب).
+      errorBuilder: (context, state) => const NotFoundView(),
       routes: [
         GoRoute(
           path: '/splash',

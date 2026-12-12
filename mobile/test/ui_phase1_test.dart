@@ -88,7 +88,7 @@ void main() {
     expect(find.text('أحمد محمد علي'), findsNothing);
   });
 
-  testWidgets('التطبيق كاملًا: سبلاش ← قشرة سفلية بأربعة تبويبات بلا «المزيد»',
+  testWidgets('التطبيق كاملًا: سبلاش ← قشرة سفلية بأربعة تبويبات زي الويب',
       (tester) async {
     await tester.pumpWidget(
       ProviderScope(overrides: fakeOverrides(), child: const MisterApp()),
@@ -100,9 +100,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pump();
     expect(find.byType(NavigationBar), findsOneWidget);
+    // الويب (AppShell.tsx): أربعة تبويبات — الرئيسية · الطلاب · الفواتير ·
+    // المزيد. «المجموعات» و«الجدول» وجهتان تحت «المزيد» مش تبويبين.
     expect(find.text('الرئيسية'), findsWidgets);
     expect(find.text('الطلاب'), findsWidgets);
-    expect(find.text('المجموعات'), findsWidgets);
-    expect(find.text('المزيد'), findsNothing);
+    expect(find.text('الفواتير'), findsWidgets);
+    expect(find.text('المزيد'), findsWidgets);
+    expect(find.text('المجموعات'), findsNothing);
   });
 }
