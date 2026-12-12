@@ -45,9 +45,9 @@ describe('stripDerivedPhoneEmail — لا بريد مشتق يوصل للمست�
   })
 })
 
-describe('phonePasswordEnabledFromEnv — العلم مفتوح افتراضياً', () => {
+describe('phonePasswordEnabledFromEnv — العلم مقفول افتراضياً (قرار 2026-12-12)', () => {
   it('مفتوح عند غياب المتغيّر', () => {
-    expect(phonePasswordEnabledFromEnv({})).toBe(true)
+    expect(phonePasswordEnabledFromEnv({})).toBe(false)
   })
   it('يُقفل بـfalse حرفياً', () => {
     expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'false' })).toBe(false)

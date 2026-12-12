@@ -34,6 +34,7 @@ export const grades = {
   detailNoStudentsHint:
     'سجّل طلاباً في المجموعة من ملفاتهم أو من صفحة المجموعة، وهيظهروا هنا لإدخال درجاتهم.',
   detailSendScore: 'إرسال',
+  scoreOverMax: 'الدرجة أكبر من النهاية ({max}) — عدّلها قبل الحفظ.',
   detailSendScoreAria: 'إرسال الدرجة لولي الأمر عبر واتساب',
   detailNoContact: 'لا يوجد رقم ولي أمر أو موبايل طالب مسجل للإرسال',
   detailScorePlaceholder: 'من {max}',

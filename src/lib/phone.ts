@@ -157,11 +157,18 @@ export function validateEgyptianMobile(raw: string): string | null {
 /** نطاق البريد الداخلي المشتق من أرقام الهواتف */
 export const PHONE_EMAIL_DOMAIN = 'phone.mister.app'
 
-/** علم إظهار تاب «رقم التليفون» — مفتوح افتراضياً، ويُقفل بـ'false' */
+/**
+ * علم إظهار تاب «رقم التليفون» — **مقفول افتراضياً**، ويُفتح بـ'true'
+ * فقط (قرار المالك 2026-12-12): التسجيل بالرقم اتشال من البرودكشن،
+ * فتاب دخول برقم بيدوّر على إيميل مشتق وبيفشل لأي حساب مسجل بإيميل —
+ * يعني بيوعد بحاجة مش شغالة. الكود كله باقي كما هو؛ يُعاد فتحه بضبط
+ * VITE_PHONE_PASSWORD_ENABLED=true في بيئة البناء بعد نشر phone-login
+ * والتحقق منه.
+ */
 export function phonePasswordEnabledFromEnv(
   env: Record<string, unknown> = import.meta.env as Record<string, unknown>,
 ): boolean {
-  return env.VITE_PHONE_PASSWORD_ENABLED !== 'false'
+  return env.VITE_PHONE_PASSWORD_ENABLED === 'true'
 }
 
 /** الحالة الحيّة لعلم تاب رقم التليفون */
