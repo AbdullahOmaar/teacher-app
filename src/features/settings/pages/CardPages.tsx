@@ -17,7 +17,6 @@ import {
 import { LoadingState } from '../../../components/ui/states'
 import { OwnerOnlyCard } from '../../../components/OwnerOnlyCard'
 import { useAuth } from '../../../lib/useAuth'
-import { versionStampLine } from '../../../lib/buildInfo'
 import { DEMO_EMAIL } from '../../auth/api'
 import { EnrolLinkCard } from '../../enrol/EnrolLinkCard'
 import { ProfileSettingsCard } from '../../profile/ProfileSettingsCard'
@@ -162,7 +161,6 @@ export function AboutPage() {
     <SettingsSubPage title={t('settings.sectionAbout')} icon={Info}>
       <div className="flex flex-col gap-1">
         <span className="font-bold text-[15px]">{t('shell.appName')}</span>
-        <span className="text-muted text-[13.5px]">{versionStampLine()}</span>
       </div>
     </SettingsSubPage>
   )

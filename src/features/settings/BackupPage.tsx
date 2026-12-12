@@ -25,7 +25,9 @@ function lastExportLabel(iso: string | null | undefined): string {
   if (!iso) return t('settings.backupNoExport')
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return t('settings.backupLastExport', { date: formatDateLabel(iso.slice(0, 10)) })
+  // التاريخ المحلي لا تاريخ UTC
+  const localDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return t('settings.backupLastExport', { date: formatDateLabel(localDate) })
 }
 
 /**

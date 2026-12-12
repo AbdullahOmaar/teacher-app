@@ -10,6 +10,7 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { t } from '../../i18n'
+import { versionStampLine } from '../../lib/buildInfo'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { PlanTierBadge } from '../../components/ui/PlanTierBadge'
@@ -148,6 +149,12 @@ export function AdminSectionsPage() {
 
       <Card className="xl:col-span-2">
         <p className="text-muted type-secondary">{t('platformAdmin.foundationNote')}</p>
+        {/* ختم الإصدار ووقت النشر: داخل /admin فقط (طلب المالك 2026-12-13).
+            المسار محروس بـRequirePlatformAdmin (RPC my_platform_admin من
+            السيرفر) — فالمدرس والمساعد لا يصلان لهذا العنصر أصلاً. */}
+        <p className="text-muted type-badge m-0 mt-2" data-testid="admin-version-stamp">
+          {versionStampLine()}
+        </p>
       </Card>
     </div>
   )
