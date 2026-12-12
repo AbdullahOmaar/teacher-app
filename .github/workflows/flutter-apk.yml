@@ -61,7 +61,7 @@ jobs:
           flutter build apk --release --flavor dev -t lib/main_dev.dart
           --dart-define=SUPABASE_URL=$SUPABASE_URL
           --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-          --dart-define=WEB_ORIGIN=https://mister-demo.pages.dev
+          --dart-define=WEB_ORIGIN=https://teacher-app-prod.pages.dev
       - name: Publish APK to the apk branch
         # لينك تحميل مباشر من غير تسجيل دخول: الملف بيتحط على فرع `apk`
         # (الفرع اللي فيه APK الـTWA) باسم ثابت، فالرابط يفضل شغّال.
