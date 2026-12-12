@@ -135,6 +135,23 @@ export function LoginPage() {
   const [handleCheck] = useState<HandleCheckState>({ kind: 'idle' })
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
+  // تبريد مسار الرقم (قرار المالك: ٥ محاولات / ١٠ دقايق على الرقم) —
+  // العدّاد محفوظ في الجلسة عشان يفضل صح لو المستخدم ساب الشاشة ورجع.
+  const [cooldown, setCooldown] = useState<number>(() => remainingPhoneCooldown())
+
+  useEffect(() => {
+    if (cooldown <= 0) {
+      try {
+        sessionStorage.removeItem(PHONE_COOLDOWN_KEY)
+      } catch {
+        // تصفح خاص: العدّاد في الذاكرة كفاية
+      }
+      return
+    }
+    const id = window.setTimeout(() => setCooldown(cooldown - 1), 1000)
+    return () => window.clearTimeout(id)
+  }, [cooldown])
+
   const [busy, setBusy] = useState(false)
   // حارس إرسال مكرر (3A-914): تعطيل الزر وحده لا يكفي — إرسال ثانٍ
   // متزامن (Enter مزدوج أو إرسال برمجي) قد يسبق إعادة التصيير فيمرّ
@@ -312,23 +329,6 @@ export function LoginPage() {
     }
   }
 
-  // تبريد مسار الرقم (قرار المالك: ٥ محاولات / ١٠ دقايق على الرقم) —
-  // العدّاد محفوظ في الجلسة عشان يفضل صح لو المستخدم ساب الشاشة ورجع.
-  const [cooldown, setCooldown] = useState<number>(() => remainingPhoneCooldown())
-
-  useEffect(() => {
-    if (cooldown <= 0) {
-      try {
-        sessionStorage.removeItem(PHONE_COOLDOWN_KEY)
-      } catch {
-        // تصفح خاص: العدّاد في الذاكرة كفاية
-      }
-      return
-    }
-    const id = window.setTimeout(() => setCooldown(cooldown - 1), 1000)
-    return () => window.clearTimeout(id)
-  }, [cooldown])
-
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault()
     // كشف تلقائي: فيه @ → بريد، غير كده → رقم موبايل (بأي صيغة مصرية).
@@ -362,7 +362,9 @@ export function LoginPage() {
           }
           setCooldown(err.retryAfterSeconds)
         } else {
-          setError(err instanceof Error ? err.message : t('auth.errIdentifierWrong'))
+          const msg = err instanceof Error ? err.message : ''
+          // قرار المالك: رسالة واحدة للاعتماد الغلط، متقولش أنهي واحد
+          setError(msg === t('auth.errPhonePasswordWrong') ? t('auth.errIdentifierWrong') : msg || t('auth.errIdentifierWrong'))
         }
       } finally {
         endBusy()
@@ -405,8 +407,13 @@ export function LoginPage() {
       // تغيّر الجلسة في AuthProvider يعيد التوجيه تلقائياً بالأعلى
     } catch (err) {
       saveLoginFailure(localStorage, email, Date.now())
-      const msg = err instanceof Error ? err.message : t('auth.signInFailed')
-      setError(msg)
+      const raw = err instanceof Error ? err.message : ''
+      const msg = raw || t('auth.signInFailed')
+      setError(
+        msg === t('auth.authApiInvalidCredentials') || msg === t('auth.errPhonePasswordWrong')
+          ? t('auth.errIdentifierWrong')
+          : msg,
+      )
       // بريد غير مؤكد ليس طريقاً مسدوداً (3A-904): زر يفتح شاشة
       // إدخال كود التأكيد لنفس البريد (وفيها إعادة الإرسال بعدّاد)
       if (msg === t('auth.errEmailNotConfirmed')) setShowCodeCta(true)
