@@ -7,6 +7,11 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.MisterTwa">
 
+        <!-- MainActivity MUST be exported: it is the launcher entry of a Trusted
+             Web Activity. Android refuses to install a TWA whose launcher activity
+             is not exported, and the verified app-link filter below binds it to
+             mister-app.pages.dev only. Nothing else is exposed. -->
+        <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -16,7 +21,7 @@
                  MainActivity.getLaunchingUrl() — both name the same origin). -->
             <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                android:value="https://mister-demo.pages.dev/" />
+                android:value="https://mister-app.pages.dev/" />
             <meta-data
                 android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
                 android:resource="@color/colorPrimary" />
@@ -42,7 +47,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="mister-demo.pages.dev" />
+                    android:host="mister-app.pages.dev" />
             </intent-filter>
         </activity>
     </application>
