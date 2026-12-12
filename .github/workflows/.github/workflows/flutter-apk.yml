@@ -1,0 +1,56 @@
+name: flutter-apk
+
+# بناء APK للتجربة على الموبايل — من غير أي سر توقيع ومن غير keystore.
+# `mobile/android/app/build.gradle.kts` بيوقّع release بمفتاح debug لما
+# `key.properties` مش موجود (ونكهة prod محمية بحارس بيفشل صراحةً)، فالمخرج
+# هنا APK موقّع debug يتركب على أي موبايل للتجربة.
+# النكهة `dev` إلزامية: المشروع معرّف عليه flavorDimensions، فبناء بلا نكهة
+# مالوش variant أصلًا. ونفس سبب وجودها في flutter-check.yml.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/flutter-parity]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/flutter-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      SUPABASE_URL: ${{ secrets.DEMO_SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.DEMO_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - name: Build APK (debug-signed, dev flavor)
+        run: >-
+          flutter build apk --release --flavor dev -t lib/main_dev.dart
+          --dart-define=SUPABASE_URL=$SUPABASE_URL
+          --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+          --dart-define=WEB_ORIGIN=https://mister-demo.pages.dev
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mister-dev-release-apk
+          path: mobile/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
