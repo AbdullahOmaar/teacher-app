@@ -71,20 +71,23 @@ export function StudentRow({
   const confirmClear = leftAt !== undefined && armedLeftAt === leftAt
   return (
     <div
-      className={`px-3 py-2 ${first ? '' : 'border-t border-border'} ${
+      className={`px-3 py-2.5 ${first ? '' : 'border-t border-border'} ${
         flash ? 'att-row-flash' : ''
       }`}
     >
-      <div className="min-[480px]:flex min-[480px]:items-center min-[480px]:gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0 min-[480px]:w-[196px] min-[480px]:shrink-0">
+      <div className="min-[480px]:flex min-[480px]:items-center min-[480px]:gap-3">
+        <div className="flex items-center gap-2.5 min-w-0 min-[480px]:flex-1">
           <Avatar name={st.name} />
           <div className="flex-1 min-w-0">
             <Link
               to={`/students/${st.id}`}
-              className="block font-semibold text-[15px] leading-[1.6] text-text no-underline truncate"
+              className="block font-bold text-[17px] leading-[1.45] text-text no-underline truncate"
             >
               {st.name}
             </Link>
+            {/* كود الطالب لا يظهر في صف الحضور (2026-12-12 —
+                ملاحظة المالك «ميظهرش»). يبقى في صفحة الطالب
+                ومكان الدخول للبوابة. */}
             {/* كود الطالب لا يظهر في صفوف الحضور (و-5 —
                 اتساقاً مع قرار الجولة الأولى في قائمة الطلاب؛
                 يبقى في ملف الطالب وكارته). سطر الشارات يُركَّب
@@ -202,7 +205,7 @@ export function StudentRow({
           </button>
           </div>
         </div>
-        <div className="flex gap-1 mt-1.5 min-[480px]:mt-0 min-[480px]:flex-1" role="radiogroup" aria-label={t('attendance.statusAria', { name: st.name })}>
+        <div className="flex gap-1 mt-1.5 min-[480px]:mt-0 min-[480px]:shrink-0" role="radiogroup" aria-label={t('attendance.statusAria', { name: st.name })}>
           {ATTENDANCE_STATUSES.map(({ code, label }) => {
             const active = v.status === code
             return (
@@ -213,7 +216,7 @@ export function StudentRow({
                 aria-checked={active}
                 disabled={cancelled}
                 onClick={() => onChangeValue(st.id, { status: code })}
-                className={`flex-1 min-h-[40px] rounded-[10px] text-[13.5px] font-bold border cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+                className={`flex-1 min-[480px]:flex-none min-h-[44px] min-[480px]:min-h-[36px] min-[480px]:px-2.5 rounded-xl min-[480px]:rounded-[10px] text-[14px] min-[480px]:text-[12.5px] font-bold border cursor-pointer disabled:cursor-not-allowed whitespace-nowrap transition-colors ${
                   active
                     ? STATUS_ACTIVE_CLASS[code]
                     : 'bg-card text-muted border-border hover:bg-soft'
