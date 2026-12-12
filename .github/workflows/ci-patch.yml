@@ -8,6 +8,11 @@ name: ci-patch
 # الشرط: مفيش دفع لو analyze أو أي تست فشل.
 on:
   workflow_dispatch:
+  # التشغيل من الويب مش متاح للوركفلو على فرع مش افتراضي، فالزناد
+  # الحقيقي هو أي تعديل على الملف ده — والكوميت بيبدأ التشغيل.
+  push:
+    paths:
+      - '.github/workflows/ci-patch.yml'
 
 permissions:
   contents: write
