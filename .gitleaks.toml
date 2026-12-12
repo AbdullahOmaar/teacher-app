@@ -1,8 +1,16 @@
 # Gitleaks — كشف الأسرار في الكود والتاريخ (وظيفة security-scan في CI).
-#
-# [extend] useDefault = true صريحة عمداً (فخ القواعد الصفرية — مهمة
-# Phase 2 رقم 3): ملف إعداد بلا هذا السطر يفحص بصفر قاعدة ويمرّ أخضر
-# كاذباً. أي استثناء مستقبلي (allowlist) يُضاف هنا مع سببه وتاريخه،
-# ولا يُسكَّت الماسح أبداً بلا تصريح مكتوب.
+# استثناء ضيق لمعرّفات مفاتيح الترجمة legal_privacy_* فقط داخل ARB.
+# Narrow exception for legal_privacy_* translation-key identifiers in ARB files only.
+# No other localization paths or Gitleaks rules are allowlisted.
 [extend]
 useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Translation-key identifiers only, not credentials / معرّفات ترجمة فقط وليست بيانات اعتماد"
+  condition = "AND"
+  paths = ['''^mobile/lib/l10n/[^/]+\.arb$''']
+  regexTarget = "secret"
+  regexes = ['''^legal_privacy_[a-z0-9]+$''']
