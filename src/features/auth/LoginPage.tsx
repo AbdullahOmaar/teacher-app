@@ -336,7 +336,10 @@ export function LoginPage() {
       setError(t('auth.errIdentifierRequired'))
       return
     }
-    if (!email.includes('@')) {
+    // مسار الرقم بيتفتح بس في بيئة مفعّلة فيها العلم (الديمو) — بيئة
+    // البرودكشن مالهاش المتغير، فتفضل مقفولة زي ما كانت، وأي إدخال بلا
+    // @ بيروح لفحص صيغة البريد العادي.
+    if (!email.includes('@') && PHONE_PASSWORD_ENABLED) {
       const phoneE164 = normalizeEgyptianPhone(email)
       if (!phoneE164) {
         setError(t('auth.errInvalidPhone'))

@@ -31,6 +31,14 @@ vi.mock('../../components/mascot/useMascotVisible', () => ({
 // الانتظار، ثم يحسمه نجاحاً أو خطأ ليرى تصفير الحالة (3A-914)
 const api = vi.hoisted(() => ({
   signInWithEmail: vi.fn(),
+  signInWithPhonePassword: vi.fn(),
+  PhoneRateLimitError: class PhoneRateLimitError extends Error {
+    retryAfterSeconds: number
+    constructor(secs: number) {
+      super('too_many_attempts')
+      this.retryAfterSeconds = secs
+    }
+  },
   signInWithGoogle: vi.fn(),
   // بوابة إعداد جوجل (إصلاح العيب الحي 2026-11-28): خطاف الواجهة
   // يستهلكها عند كل رسم — الافتراضي «متاح» فتبقى بقية الاختبارات
@@ -323,6 +331,19 @@ describe('LoginPage — تحقق البريد بالعربية بدل فقاعا
     fireEvent.click(screen.getByRole('button', { name: 'دخول' }))
     expect(screen.getByRole('alert').textContent).toContain('صيغة البريد الإلكتروني غير صحيحة')
     expect(api.signInWithEmail.mock.calls.length).toBe(0)
+  })
+
+  it('رقم موبايل والعلم مقفول (برودكشن): يروح لفحص البريد ولا يلمس دالة الرقم', () => {
+    renderLogin()
+    fireEvent.change(screen.getByLabelText('الإيميل أو رقم الموبايل'), {
+      target: { value: '01000000033' },
+    })
+    fireEvent.change(screen.getByLabelText('كلمة المرور'), {
+      target: { value: 'password123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'دخول' }))
+    expect(screen.getByRole('alert').textContent).toContain('صيغة البريد الإلكتروني غير صحيحة')
+    expect(api.signInWithPhonePassword.mock.calls.length).toBe(0)
   })
 
   it('دخول بلا كلمة مرور: رسالة عربية ولا يُستدعى الدخول', () => {
