@@ -63,11 +63,11 @@ describe('identifierFieldLabels — ليب خانة الدخول حسب العل
   it('العلم مفتوح (الديمو): الخانة تقول إيميل أو رقم موبايل', () => {
     const l = identifierFieldLabels(true)
     expect(l.labelKey).toBe('auth.identifierLabel')
-    expect(l.placeholder).toContain('01xxxxxxxxx')
+    expect(l.placeholderKey).toBe('auth.identifierPlaceholder')
   })
   it('العلم مقفول (البرودكشن): الخانة تقول بريد إلكتروني بس — مفيش وعد برقم', () => {
     const l = identifierFieldLabels(false)
     expect(l.labelKey).toBe('auth.emailLabel')
-    expect(l.placeholder).toBe('you@example.com')
+    expect(l.placeholderKey).toBeNull()
   })
 })

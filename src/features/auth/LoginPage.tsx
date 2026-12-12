@@ -122,6 +122,7 @@ export function LoginPage() {
   // بارداً على رابط عميق علّمه الحارس — انظر postLoginTarget
   const from = postLoginTarget(location.state)
 
+  const identifierLabels = identifierFieldLabels(PHONE_PASSWORD_ENABLED)
   const [mode, setMode] = useState<Mode>('signin')
   // طريقة الدخول: البريد افتراضياً دائماً؛ الهاتف لا يظهر إلا بعلم
   // WHATSAPP_OTP_ENABLED (P5-3) أو PHONE_SIGNIN_ENABLED (SMS —
@@ -658,12 +659,14 @@ export function LoginPage() {
               {/* 2026-12-12 (قرار بودي): خانة واحدة للدخول — إيميل أو رقم
                   موبايل — والكشف تلقائي من وجود @. التسجيل مساره منفصل
                   من لينك «اعمل حساب جديد» تحت. */}
-              <Field label={t(identifierFieldLabels(PHONE_PASSWORD_ENABLED).labelKey)}>
+              <Field label={t(identifierLabels.labelKey)}>
                 <TextInput
                   type="text"
                   dir="ltr"
                   autoComplete="username"
-                  placeholder={identifierFieldLabels(PHONE_PASSWORD_ENABLED).placeholder}
+                  placeholder={
+                    identifierLabels.placeholderKey ? t(identifierLabels.placeholderKey) : 'you@example.com'
+                  }
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required

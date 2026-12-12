@@ -171,17 +171,19 @@ export function phonePasswordEnabledFromEnv(
 }
 
 /**
- * ليب وplaceholder خانة الدخول الواحدة حسب العلم: لو مسار الرقم مقفول
- * (البرودكشن) الخانة تقول «البريد الإلكتروني» — ما نوعدش بخانة رقم مش
- * شغالة. لو مفتوح (الديمو) تقول «الإيميل أو رقم الموبايل».
+ * مفاتيح ليب وplaceholder خانة الدخول الواحدة حسب العلم: لو مسار الرقم
+ * مقفول (البرودكشن) الخانة تقول «البريد الإلكتروني» — ما نوعدش بخانة
+ * رقم مش شغالة. لو مفتوح (الديمو) تقول «الإيميل أو رقم الموبايل».
+ * النصوص كلها من القاموس (بوابة i18n) — الدالة ترجّع مفاتيح فقط.
  */
 export function identifierFieldLabels(enabled: boolean): {
   labelKey: 'auth.identifierLabel' | 'auth.emailLabel'
-  placeholder: string
+  /** null يعني placeholder لاتيني ثابت (you@example.com) */
+  placeholderKey: 'auth.identifierPlaceholder' | null
 } {
   return enabled
-    ? { labelKey: 'auth.identifierLabel', placeholder: 'you@example.com أو 01xxxxxxxxx' }
-    : { labelKey: 'auth.emailLabel', placeholder: 'you@example.com' }
+    ? { labelKey: 'auth.identifierLabel', placeholderKey: 'auth.identifierPlaceholder' }
+    : { labelKey: 'auth.emailLabel', placeholderKey: null }
 }
 
 /** الحالة الحيّة لعلم تاب رقم التليفون */
