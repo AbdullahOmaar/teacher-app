@@ -38,7 +38,10 @@ class AppButton extends StatelessWidget {
     final style = ButtonStyle(
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
-          return bg.withValues(alpha: 0.5);
+          // الشفافية على لون شفاف تنتج أسود شبه شفاف (0x80000000)،
+          // فيظهر الزر المعطّل «ghost» كمستطيل غامق — الويب يعتم
+          // النص فقط (disabled:opacity-50) على خلفية شفافة.
+          return bg == Colors.transparent ? bg : bg.withValues(alpha: 0.5);
         }
         if (states.contains(WidgetState.pressed) &&
             variant == AppButtonVariant.primary) {
