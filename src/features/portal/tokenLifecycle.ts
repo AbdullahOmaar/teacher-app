@@ -203,19 +203,31 @@ export interface CreateTokenLinkInput extends CreateTokenLinkDeps {
 
 /**
  * توليد رابط جديد: رمز عشوائي في العميل → هاش SHA-256 فقط يُرسل
- * ويُخزّن. التوليد إضافي فقط: لا يُبطل أي رابط قائم لنفس الطالب —
- * الرابط الذي بيد الطالب/ولي الأمر يفضل صالحاً وقابلاً لإعادة
- * الاستخدام لحد انتهائه أو إلغاء المدرس له صراحة من قائمة الروابط
- * (revokeTokenRow). قبل إصلاح 2026-11-28 كان التوليد يُبطل كل النشط
- * قبله، فأي إعادة توليد (حتى من جلسة أخرى) كانت تقتل رابط الطالب
- * فوراً — وهو الباج الذي أبلغ عنه المالك حياً. يعيد الرابط الكامل
- * وتاريخ الانتهاء.
+ * ويُخزّن، **ويُبطل كل روابط نفس الطالب الحية في نفس البوابة**
+ * (revoked_at = now()) قبل الإدراج.
+ *
+ * 2026-12-12 (قرار سند، ثغرة أمنية): قبل كده كان التوليد إضافي، فالرابط
+ * القديم يفضل **يفتح بيانات الطالب ٣٠ يوم** بعد ما المدرس ولّد بديل —
+ * يعني رابط متسرب على واتساب أو جهاز مشترك بيفضل شغال. الرابط الجديد
+ * هو الرابط الوحيد الحيّ بعد التوليد.
+ *
+ * تاريخ لازم يتقال: في 2026-11-28 اتلغى إبطال-عند-التوليد لأن المالك
+ * أبلغ إن إعادة التوليد (حتى من جلسة تانية) كانت بتقتل رابط الطالب
+ * فورًا. القرار الحالي يعيده بقصد، والفرق إن الشيت بيبلّغ المدرس إن
+ * الرابط القديم اتلغى. أي شكوى تانية من المالك عن «اللينك اللي بعتّه
+ * وقف» لازم ترجع للبند ده.
+ *
+ * يعيد الرابط الكامل وتاريخ الانتهاء.
  */
 export async function createTokenLink(input: CreateTokenLinkInput): Promise<{ link: string; expiresAt: string }> {
   const supa = db()
   const rawToken = input.generateRawToken()
   const tokenHash = await input.sha256Hex(rawToken)
   const expiresAt = tokenExpiresAt(input.ttlDays ?? TOKEN_TTL_DAYS)
+
+  // 2026-12-12: الرابط الجديد بيقتل القديم — قبل الإدراج، عشان مفيش لحظة
+  // يكون فيها رابطين حيّين لنفس الطالب في نفس البوابة.
+  await revokeActiveTokensForStudent(input.table, input.teacherId, input.studentId)
 
   const { error: insErr } = await supa.from(input.table).insert({
     teacher_id: input.teacherId,
@@ -255,6 +267,30 @@ export async function fetchTokenRows<Row>(
  * (صف ملغي أصلاً = نجاح بلا تغيير).
  */
 export const REVOKE_TOKEN_TIMEOUT_MS = 8000
+
+/**
+ * إلغاء كل روابط الطالب الحية في بوابة واحدة (revoked_at = now()).
+ * يُستدعى من createTokenLink قبل الإدراج: توليد رابط جديد يُلغي الروابط
+ * النشطة السابقة لنفس الطالب في نفس الجدول (طالب أو ولي أمر) — قرار
+ * سند 2026-12-12 بعد ما اتأكد إن الرابط القديم كان بيفضل شغال ٣٠ يوم.
+ * تحديث واحد على الصفوف الحية بس (revoked_at IS NULL) — الملغى مسبقًا
+ * مايتلمسش، وسجل التدقيق يفضل سليم.
+ */
+export async function revokeActiveTokensForStudent(
+  table: TokenTable,
+  teacherId: string,
+  studentId: string,
+  timeoutMs: number = REVOKE_TOKEN_TIMEOUT_MS,
+): Promise<void> {
+  const { error } = await db()
+    .from(table)
+    .update({ revoked_at: new Date().toISOString() })
+    .abortSignal(AbortSignal.timeout(timeoutMs))
+    .eq('teacher_id', teacherId)
+    .eq('student_id', studentId)
+    .is('revoked_at', null)
+  if (error) throw error
+}
 
 /** إلغاء رابط (revoked_at) — لا حذف: سجل التوكن يبقى للتدقيق */
 export async function revokeTokenRow(

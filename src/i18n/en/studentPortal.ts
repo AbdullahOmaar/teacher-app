@@ -12,6 +12,8 @@ export const studentPortal = {
   linkRevokeConfirm: "Revoke this link? The student won't be able to open their portal with it again.",
   linkRevokeAction: "Revoke Link",
   linkCreatedLine: "Created: {created} · Expires: {expires}",
+  // 2026-12-12: regenerating now revokes the student's live links — say it
+  linkOldRevokedToast: "The old link was revoked — only the new link works now",
   linkLastUsedLine: "Last used: {lastUsed}",
   linkNeverUsed: "Not opened yet",
   linkRevokedLine: "Revoked: {date}",
@@ -23,7 +25,7 @@ export const studentPortal = {
   linkSendWa: "Send via WhatsApp",
   linkLostNote: "If this link is lost we cannot show it again (the database holds only its fingerprint) — just generate a new one, and old links keep working until you revoke them yourself from the student links list below.",
   linkGenerating: "Generating the link…",
-  linkRegenerate: "Generate an additional new link",
+  linkRegenerate: "Generate a new link (replaces the old one)",
   linkGenerate: "Generate Student Portal Link",
   linkGenerateError: "Something went wrong while generating the link",
   linkGenerateOwnerOnly: "Generating a student portal link is for the owner only.",

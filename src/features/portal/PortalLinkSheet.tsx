@@ -205,6 +205,9 @@ export function PortalLinkSheet({ teacherId, student, onClose, onOpenStudent }: 
             setCopied(false)
             createLink.mutate({ student, ttlDays }, {
               onSuccess: (res) => {
+                // 2026-12-12: التوليد بيبطل روابط الطالب الحية — المدرس لازم
+                // يعرف إن اللينك القديم اللي بعته بقى مش شغال.
+                if (hasActive) toast(t('portal.sheetOldRevokedToast'))
                 setFreshLink(res.link)
                 setFreshDays(ttlDays)
                 writeFreshLink(student.id, { link: res.link, days: ttlDays, at: Date.now() })

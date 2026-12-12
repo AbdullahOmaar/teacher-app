@@ -6,6 +6,8 @@ export const studentPortal = {
   linkRevokeConfirm: 'إلغاء الرابط ده؟ الطالب مش هيقدر يفتح بوابته بيه تاني.',
   linkRevokeAction: 'إلغاء الرابط',
   linkCreatedLine: 'اتعمل: {created} · بيخلص: {expires}',
+  // 2026-12-12: التوليد بقى يبطل روابط الطالب الحية — إبلاغ صريح للمدرس
+  linkOldRevokedToast: 'الرابط القديم اتلغى — الرابط الجديد هو الشغّال بس',
   linkLastUsedLine: 'آخر استخدام: {lastUsed}',
   linkNeverUsed: 'لسه ما اتفتحش',
   linkRevokedLine: 'اتلغى: {date}',
@@ -19,7 +21,7 @@ export const studentPortal = {
   linkLostNote:
     'لو ضاع الرابط ده مش هنقدر نعرضه تاني (القاعدة فيها بصمته بس) — ولّد واحد جديد وخلاص، والروابط القديمة بتفضل شغالة لحد ما تلغيها بنفسك من قايمة روابط الطالب تحت.',
   linkGenerating: 'بنولّد الرابط…',
-  linkRegenerate: 'توليد رابط جديد إضافي',
+  linkRegenerate: 'توليد رابط جديد (بيلغي القديم)',
   linkGenerate: 'توليد رابط بوابة الطالب',
   linkGenerateError: 'حصلت مشكلة في توليد الرابط',
   linkGenerateOwnerOnly: 'توليد رابط بوابة الطالب للمالك فقط.',

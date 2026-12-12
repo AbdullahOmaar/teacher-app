@@ -25,7 +25,8 @@ import {
 // البيانات تُغطّى باختبارات التفويض.
 
 // عميل Supabase مُحاكى: يسجّل الإدراجات وأي محاولة تحديث (إبطال) —
-// قلب اختبار إصلاح 2026-11-28 هو إثبات غياب التحديث تماماً.
+// قلب اختبار قرار 2026-12-12 هو إثبات وجود تحديث إبطال **قبل** الإدراج،
+// بفلترة المدرس والطالب والحي فقط.
 const h = vi.hoisted(() => ({
   inserts: [] as { table: string; row: Record<string, unknown> }[],
   updates: [] as { table: string }[],
@@ -318,7 +319,7 @@ describe('normalizeSections (3A-385)', () => {
   })
 })
 
-describe('createTokenLink — التوليد إضافي ولا يُبطل القائم (إصلاح 2026-11-28)', () => {
+describe('createTokenLink — التوليد بيبطل روابط نفس الطالب الحية (قرار 2026-12-12)', () => {
   beforeEach(() => {
     h.inserts = []
     h.updates = []
@@ -333,13 +334,20 @@ describe('createTokenLink — التوليد إضافي ولا يُبطل الق
     buildLink: (raw: string) => `https://example.test/student-portal?t=${raw}`,
   }
 
-  it('يُدرج رابطاً جديداً بالهاش فقط — ولا يُصدر أي تحديث إبطال على الجدول', async () => {
+  it('يُبطل الروابط الحية لنفس الطالب ثم يُدرج الجديد بالهاش فقط', async () => {
     const before = Date.now()
     const res = await createTokenLink({ ...baseInput, table: 'student_access_tokens' })
     const after = Date.now()
 
     expect(res.link).toBe('https://example.test/student-portal?t=raw-token-abc')
-    expect(h.updates).toEqual([])
+    // إبطال واحد على نفس الجدول/المدرس/الطالب قبل الإدراج
+    expect(h.updates).toHaveLength(1)
+    expect(h.updates[0].table).toBe('student_access_tokens')
+    expect((h.updateRow ?? {}).revoked_at).toBeTruthy()
+    // الفلترة: نفس المدرس ونفس الطالب، والحي فقط
+    expect(h.filters).toContainEqual(['teacher_id', 'teacher-1'])
+    expect(h.filters).toContainEqual(['student_id', 'student-1'])
+    expect(h.filters).toContainEqual(['revoked_at', 'is:null'])
     expect(h.inserts).toHaveLength(1)
     expect(h.inserts[0].table).toBe('student_access_tokens')
     expect(h.inserts[0].row.teacher_id).toBe('teacher-1')
@@ -359,7 +367,8 @@ describe('createTokenLink — التوليد إضافي ولا يُبطل الق
       ttlDays: 7,
       extraInsert: { guardian_id: 'guardian-9' },
     })
-    expect(h.updates).toEqual([])
+    expect(h.updates).toHaveLength(1)
+    expect(h.updates[0].table).toBe('guardian_access_tokens')
     expect(h.inserts).toHaveLength(1)
     expect(h.inserts[0].row.guardian_id).toBe('guardian-9')
     const exp = new Date(h.inserts[0].row.expires_at as string).getTime()
@@ -372,7 +381,6 @@ describe('createTokenLink — التوليد إضافي ولا يُبطل الق
     await expect(
       createTokenLink({ ...baseInput, table: 'student_access_tokens' }),
     ).rejects.toThrow('insert failed')
-    expect(h.updates).toEqual([])
   })
 })
 
