@@ -11,6 +11,9 @@ class FakeEnrolRepository implements EnrolRepository {
 
   static final _seed = EnrolmentLink(
     teacherId: 'fake-teacher',
+    // رمز محفوظ (ما بعد 0111) — الرابط ظاهر دائمًا (D3)؛ حالة
+    // ما قبل 0111 تُضبط في الاختبارات بـtokenPlain: null.
+    tokenPlain: 'fake-token',
     enabled: true,
     lastUsedAt: DateTime.utc(2026, 11, 28, 16, 30),
     createdAt: DateTime.utc(2026, 11, 28, 12, 30),
@@ -41,6 +44,7 @@ class FakeEnrolRepository implements EnrolRepository {
     const link = 'https://teacher-app-prod.pages.dev/book?t=fake-token';
     this.link = EnrolmentLink(
       teacherId: teacherId,
+      tokenPlain: 'fake-token',
       enabled: true,
       lastUsedAt: null,
       createdAt: DateTime.utc(2026, 11, 28, 18, 30),
@@ -63,6 +67,7 @@ class FakeEnrolRepository implements EnrolRepository {
     }
     link = EnrolmentLink(
       teacherId: link!.teacherId,
+      tokenPlain: link!.tokenPlain,
       enabled: enabled,
       lastUsedAt: link!.lastUsedAt,
       createdAt: link!.createdAt,
