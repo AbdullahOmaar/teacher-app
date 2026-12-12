@@ -312,8 +312,9 @@ export async function createPortalLink(
   try {
     const guardian = await ensureGuardianAndLink(teacherId, student)
     // دورة الحياة المشتركة (COD-3): رمز خام ← هاش ← انتهاء بمدة المدرس
-    // (3A-385) ← إبطال السابق ← إدراج — والفروق المحفوظة حرفياً هنا هي
-    // حلّ ولي الأمر + guardian_id وباني رابط بوابة ولي الأمر.
+    // (3A-385) ← إدراج بلا إبطال لأي رابط قائم (قرار المالك ٢٨ نوفمبر ٢٠٢٦:
+    // التوليد إضافي، والإبطال يدوي من المدرس) — والفروق المحفوظة حرفياً هنا
+    // هي حلّ ولي الأمر + guardian_id وباني رابط بوابة ولي الأمر.
     const { link, expiresAt } = await createTokenLink({
       table: 'guardian_access_tokens',
       teacherId,
