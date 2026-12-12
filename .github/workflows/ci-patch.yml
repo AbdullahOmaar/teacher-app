@@ -115,7 +115,34 @@ jobs:
               print(f'- `{n}`')
           PY
       - name: Regenerate goldens on the CI renderer
+        continue-on-error: true
         run: flutter test --update-goldens
+      - name: Probe again after regeneration
+        run: |
+          set +e
+          flutter test --reporter json > "$RUNNER_TEMP/tests2.json" 2>"$RUNNER_TEMP/tests2.err"
+          echo "probe2-exit=$?"
+          python3 - "$RUNNER_TEMP/tests2.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          names, failed = {}, []
+          for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+              line = line.strip()
+              if not line.startswith('{'):
+                  continue
+              try:
+                  e = json.loads(line)
+              except Exception:
+                  continue
+              t = e.get('type')
+              if t == 'testStart':
+                  names[e['test']['id']] = e['test'].get('name', '')
+              elif t == 'testDone' and e.get('result') != 'success' and not e.get('hidden'):
+                  failed.append(names.get(e['testID'], f"id{e['testID']}"))
+          print('\n## الفاشلون بعد إعادة توليد الذهبيات')
+          print(f'\nفاشل: {len(failed)}')
+          for n in failed:
+              print(f'- `{n}`')
+          PY
       - name: Verify the whole suite is green
         run: flutter test
       - name: Commit and push (single commit)
