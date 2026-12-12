@@ -14,14 +14,14 @@ class Expense {
   });
 
   factory Expense.fromJson(Map<String, dynamic> json) => Expense(
-        id: json['id'] as String,
-        teacherId: json['teacher_id'] as String,
-        expenseDate: json['expense_date'] as String,
-        category: json['category'] as String,
-        amount: (json['amount'] as num).toDouble(),
-        note: json['note'] as String?,
-        createdAt: DateTime.parse(json['created_at'] as String),
-      );
+    id: json['id'] as String,
+    teacherId: json['teacher_id'] as String,
+    expenseDate: json['expense_date'] as String,
+    category: json['category'] as String,
+    amount: (json['amount'] as num).toDouble(),
+    note: json['note'] as String?,
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
 
   final String id;
   final String teacherId;
@@ -48,12 +48,12 @@ class ExpenseInput {
   final String? note;
 
   Map<String, dynamic> toJson(String teacherId) => {
-        'teacher_id': teacherId,
-        'expense_date': expenseDate,
-        'category': category,
-        'amount': amount,
-        'note': note,
-      };
+    'teacher_id': teacherId,
+    'expense_date': expenseDate,
+    'category': category,
+    'amount': amount,
+    'note': note,
+  };
 }
 
 class RecurringExpense {
@@ -97,15 +97,14 @@ class MonthlyProfit {
     required this.netProfit,
   });
 
-  factory MonthlyProfit.fromJson(Map<String, dynamic> json) =>
-      MonthlyProfit(
-        teacherId: json['teacher_id'] as String,
-        month: json['month'] as String,
-        collected: (json['collected'] as num).toDouble(),
-        expenses: (json['expenses'] as num).toDouble(),
-        centerShareAmount: (json['center_share_amount'] as num).toDouble(),
-        netProfit: (json['net_profit'] as num).toDouble(),
-      );
+  factory MonthlyProfit.fromJson(Map<String, dynamic> json) => MonthlyProfit(
+    teacherId: json['teacher_id'] as String,
+    month: json['month'] as String,
+    collected: (json['collected'] as num).toDouble(),
+    expenses: (json['expenses'] as num).toDouble(),
+    centerShareAmount: (json['center_share_amount'] as num).toDouble(),
+    netProfit: (json['net_profit'] as num).toDouble(),
+  );
 
   final String teacherId;
 
@@ -180,19 +179,19 @@ class DailyClosing {
   });
 
   factory DailyClosing.fromJson(Map<String, dynamic> json) => DailyClosing(
-        id: json['id'] as String,
-        teacherId: json['teacher_id'] as String,
-        closingDate: json['closing_date'] as String,
-        expectedCash: (json['expected_cash'] as num).toDouble(),
-        expectedElectronic: (json['expected_electronic'] as num).toDouble(),
-        expensesTotal: (json['expenses_total'] as num).toDouble(),
-        countedCash: (json['counted_cash'] as num?)?.toDouble(),
-        countedElectronic: (json['counted_electronic'] as num?)?.toDouble(),
-        note: json['note'] as String?,
-        closedBy: json['closed_by'] as String?,
-        createdAt: DateTime.parse(json['created_at'] as String),
-        updatedAt: DateTime.parse(json['updated_at'] as String),
-      );
+    id: json['id'] as String,
+    teacherId: json['teacher_id'] as String,
+    closingDate: json['closing_date'] as String,
+    expectedCash: (json['expected_cash'] as num).toDouble(),
+    expectedElectronic: (json['expected_electronic'] as num).toDouble(),
+    expensesTotal: (json['expenses_total'] as num).toDouble(),
+    countedCash: (json['counted_cash'] as num?)?.toDouble(),
+    countedElectronic: (json['counted_electronic'] as num?)?.toDouble(),
+    note: json['note'] as String?,
+    closedBy: json['closed_by'] as String?,
+    createdAt: DateTime.parse(json['created_at'] as String),
+    updatedAt: DateTime.parse(json['updated_at'] as String),
+  );
 
   final String id;
   final String teacherId;
@@ -231,16 +230,20 @@ class Supplier {
     this.phone,
     this.note,
     required this.createdAt,
+    this.updatedAt,
   });
 
   factory Supplier.fromJson(Map<String, dynamic> json) => Supplier(
-        id: json['id'] as String,
-        teacherId: json['teacher_id'] as String,
-        name: json['name'] as String,
-        phone: json['phone'] as String?,
-        note: json['note'] as String?,
-        createdAt: DateTime.parse(json['created_at'] as String),
-      );
+    id: json['id'] as String,
+    teacherId: json['teacher_id'] as String,
+    name: json['name'] as String,
+    phone: json['phone'] as String?,
+    note: json['note'] as String?,
+    createdAt: DateTime.parse(json['created_at'] as String),
+    updatedAt: json['updated_at'] == null
+        ? null
+        : DateTime.parse(json['updated_at'] as String),
+  );
 
   final String id;
   final String teacherId;
@@ -248,6 +251,7 @@ class Supplier {
   final String? phone;
   final String? note;
   final DateTime createdAt;
+  final DateTime? updatedAt;
 }
 
 /// صف قائمة المشتريات: رأس المشتراة + اسم المورّد + الرصيد من view
@@ -262,7 +266,7 @@ class PurchaseListItem {
     this.supplierName,
     required this.total,
     required this.paid,
-    required this.balance,
+    required this.remaining,
     required this.createdAt,
   });
 
@@ -276,7 +280,7 @@ class PurchaseListItem {
         supplierName: json['supplier_name'] as String?,
         total: (json['total'] as num?)?.toDouble() ?? 0,
         paid: (json['paid'] as num?)?.toDouble() ?? 0,
-        balance: (json['balance'] as num?)?.toDouble() ?? 0,
+        remaining: (json['remaining'] as num?)?.toDouble() ?? 0,
         createdAt: DateTime.parse(json['created_at'] as String),
       );
 
@@ -288,7 +292,7 @@ class PurchaseListItem {
   final String? supplierName;
   final double total;
   final double paid;
-  final double balance;
+  final double remaining;
   final DateTime createdAt;
 }
 
@@ -301,14 +305,14 @@ class LedgerLine {
   });
 
   final String description;
-  final int quantity;
+  final double quantity;
   final double unitPrice;
 
   Map<String, dynamic> toJson() => {
-        'description': description,
-        'quantity': quantity,
-        'unit_price': unitPrice,
-      };
+    'description': description,
+    'quantity': quantity,
+    'unit_price': unitPrice,
+  };
 }
 
 /// مدخلات مشتراة جديدة — الإنشاء الذرّي (رأس + بنود) عبر RPC
@@ -325,4 +329,200 @@ class PurchaseInput {
   final String purchaseDate;
   final String? note;
   final List<LedgerLine> lines;
+}
+
+/// بند عملية شراء/بيع محفوظ (purchase_lines / sale_lines).
+class LedgerLineRow {
+  const LedgerLineRow({
+    required this.id,
+    required this.description,
+    required this.quantity,
+    required this.unitPrice,
+  });
+
+  factory LedgerLineRow.fromJson(Map<String, dynamic> json) => LedgerLineRow(
+    id: json['id'] as String,
+    description: json['description'] as String,
+    quantity: (json['quantity'] as num).toDouble(),
+    unitPrice: (json['unit_price'] as num).toDouble(),
+  );
+
+  final String id;
+  final String description;
+  final double quantity;
+  final double unitPrice;
+}
+
+/// دفعة مورّد في دفتر purchase_payments — تُدخل ولا تُعدَّل/تُحذف.
+class PurchasePayment {
+  const PurchasePayment({
+    required this.id,
+    required this.amount,
+    required this.method,
+    required this.paidOn,
+    this.note,
+  });
+
+  factory PurchasePayment.fromJson(Map<String, dynamic> json) =>
+      PurchasePayment(
+        id: json['id'] as String,
+        amount: (json['amount'] as num).toDouble(),
+        method: json['method'] as String,
+        paidOn: json['paid_on'] as String,
+        note: json['note'] as String?,
+      );
+
+  final String id;
+  final double amount;
+  final String method;
+  final String paidOn;
+  final String? note;
+}
+
+/// تفاصيل عملية شراء: الرأس + البنود + سجل الدفعات + الرصيد من
+/// view ‏purchase_balances (مرآة `fetchPurchaseDetail` في الويب).
+class PurchaseDetail {
+  const PurchaseDetail({
+    required this.purchase,
+    required this.lines,
+    required this.payments,
+    required this.total,
+    required this.paid,
+    required this.remaining,
+  });
+
+  final PurchaseListItem purchase;
+  final List<LedgerLineRow> lines;
+  final List<PurchasePayment> payments;
+  final double total;
+  final double paid;
+  final double remaining;
+}
+
+/// صف قائمة المبيعات: رأس البيع + اسم الطالب + الرصيد من view
+/// ‏sale_balances — الإجماليات لا تُقرأ من الرأس أبدًا.
+class SaleListItem {
+  const SaleListItem({
+    required this.id,
+    required this.teacherId,
+    this.studentId,
+    this.buyerName,
+    required this.saleDate,
+    required this.amountPaid,
+    this.note,
+    this.studentName,
+    required this.total,
+    required this.paid,
+    required this.remaining,
+    required this.createdAt,
+  });
+
+  factory SaleListItem.fromJson(Map<String, dynamic> json) => SaleListItem(
+    id: json['id'] as String,
+    teacherId: json['teacher_id'] as String,
+    studentId: json['student_id'] as String?,
+    buyerName: json['buyer_name'] as String?,
+    saleDate: json['sale_date'] as String,
+    amountPaid: (json['amount_paid'] as num?)?.toDouble() ?? 0,
+    note: json['note'] as String?,
+    studentName: json['student_name'] as String?,
+    total: (json['total'] as num?)?.toDouble() ?? 0,
+    paid: (json['paid'] as num?)?.toDouble() ?? 0,
+    remaining: (json['remaining'] as num?)?.toDouble() ?? 0,
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+
+  final String id;
+  final String teacherId;
+  final String? studentId;
+  final String? buyerName;
+  final String saleDate;
+  final double amountPaid;
+  final String? note;
+  final String? studentName;
+  final double total;
+  final double paid;
+  final double remaining;
+  final DateTime createdAt;
+}
+
+/// مدخلات عملية بيع جديدة — إنشاء ذرّي عبر RPC ‏create_sale فقط؛
+/// المشتري طالب مسجل أو اسم حر.
+class SaleInput {
+  const SaleInput({
+    this.studentId,
+    this.buyerName,
+    required this.saleDate,
+    required this.amountPaid,
+    this.note,
+    required this.lines,
+  });
+
+  final String? studentId;
+  final String? buyerName;
+  final String saleDate;
+  final double amountPaid;
+  final String? note;
+  final List<LedgerLine> lines;
+}
+
+/// مستحقات مورّد من view ‏supplier_payables.
+class SupplierPayable {
+  const SupplierPayable({
+    required this.supplierId,
+    required this.purchasesCount,
+    required this.total,
+    required this.paid,
+    required this.remaining,
+  });
+
+  factory SupplierPayable.fromJson(Map<String, dynamic> json) =>
+      SupplierPayable(
+        supplierId: json['supplier_id'] as String?,
+        purchasesCount: (json['purchases_count'] as num?)?.toInt() ?? 0,
+        total: (json['total'] as num?)?.toDouble() ?? 0,
+        paid: (json['paid'] as num?)?.toDouble() ?? 0,
+        remaining: (json['remaining'] as num?)?.toDouble() ?? 0,
+      );
+
+  final String? supplierId;
+  final int purchasesCount;
+  final double total;
+  final double paid;
+  final double remaining;
+}
+
+/// صف التقرير الشهري الموحّد من view ‏monthly_centre_finance.
+class MonthlyCentreFinance {
+  const MonthlyCentreFinance({
+    required this.month,
+    required this.tuitionCollected,
+    required this.salesTotal,
+    required this.salesCollected,
+    required this.purchasesTotal,
+    required this.purchasesPaid,
+    required this.expenses,
+    required this.netCash,
+  });
+
+  factory MonthlyCentreFinance.fromJson(Map<String, dynamic> json) =>
+      MonthlyCentreFinance(
+        month: json['month'] as String,
+        tuitionCollected: (json['tuition_collected'] as num?)?.toDouble() ?? 0,
+        salesTotal: (json['sales_total'] as num?)?.toDouble() ?? 0,
+        salesCollected: (json['sales_collected'] as num?)?.toDouble() ?? 0,
+        purchasesTotal: (json['purchases_total'] as num?)?.toDouble() ?? 0,
+        purchasesPaid: (json['purchases_paid'] as num?)?.toDouble() ?? 0,
+        expenses: (json['expenses'] as num?)?.toDouble() ?? 0,
+        netCash: (json['net_cash'] as num?)?.toDouble() ?? 0,
+      );
+
+  final String month;
+  final double tuitionCollected;
+  final double salesTotal;
+  final double salesCollected;
+  final double purchasesTotal;
+  final double purchasesPaid;
+  final double expenses;
+  final double netCash;
 }

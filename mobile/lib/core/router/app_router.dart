@@ -18,6 +18,10 @@ import 'package:mister/features/enrol/ui/enrol_view.dart';
 import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/finance/ui/invoice_detail_view.dart';
 import 'package:mister/features/finance/ui/invoices_view.dart';
+import 'package:mister/features/finance/ui/money_day_view.dart';
+import 'package:mister/features/finance/ui/money_index_view.dart';
+import 'package:mister/features/finance/ui/money_ledger_view.dart';
+import 'package:mister/features/finance/ui/money_month_view.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
 import 'package:mister/features/grades/ui/assessment_detail_view.dart';
 import 'package:mister/features/grades/ui/grades_list_view.dart';
@@ -304,6 +308,25 @@ GoRouter createAppRouter(SessionGuard guard) => GoRouter(
           ),
         ),
       ],
+    ),
+    // مطابقة الويب — شاشات المال الأربع خارج القشرة، والدخول من
+    // قسم «المالية» في الرئيسية (لا تبويب خامس ولا صفحة «المزيد»).
+    // بوابة المالك داخل كل شاشة، وRLS هي التفويض الفعلي.
+    GoRoute(
+      path: '/money',
+      builder: (context, state) => const MoneyIndexView(),
+    ),
+    GoRoute(
+      path: '/money/month',
+      builder: (context, state) => const MoneyMonthView(),
+    ),
+    GoRoute(
+      path: '/money/day',
+      builder: (context, state) => const MoneyDayView(),
+    ),
+    GoRoute(
+      path: '/money/ledger',
+      builder: (context, state) => const MoneyLedgerView(),
     ),
     // F3-T12 — شاشة الباقة (§9-10) + شاشة المراكز (§9-9):
     // خارج القشرة، والدخول من الإعدادات (لا تبويب خامس
