@@ -8,12 +8,11 @@ permissions:
   contents: write
 
 on:
+  # البناء بالطلب فقط (workflow_dispatch) من main.
+  # كان فيه trigger على فرع feat/mister-twa-apk، والفرع ده متأخر ٣٥٧ كوميت
+  # وتبعياته القديمة مش بتتحل عند Gradle، فكل دفعة عليه بتطلع تشغيل فاشل
+  # (run 48973939403). البناء والتوزيع بقوا من main بس.
   workflow_dispatch:
-  push:
-    branches: [feat/mister-twa-apk]
-    paths:
-      - 'twa/**'
-      - '.github/workflows/twa-apk.yml'
 
 jobs:
   build-apk:
