@@ -106,7 +106,6 @@ Future<void> _ensureSupabase() async {
 /// إقلاع Supabase: PKCE + جلسة في المخزن الآمن (MASVS) — من dart-define فقط.
 /// بلا إعدادات بيئة (بناء دخاني) يُقلع التطبيق بلا عميل؛ البوابات تتحقق محليًا.
 Future<void> bootstrap(AppFlavor flavor) async {
-  AppConfig.configure(flavor);
   // شبكة أمان الإقلاع (OFF-01/CON-02): ملتقط الأخطاء العام أولًا،
   // وكل الإقلاع داخل zone محروسة — أي خطأ غير معالَج يصل لمنفذ
   // الأخطاء بدل ما يضيع صامتًا أو يقتل التطبيق بلا أثر.
@@ -114,6 +113,19 @@ Future<void> bootstrap(AppFlavor flavor) async {
   await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      // إعداد البيئة داخل الحماية: `AppConfig.configure` كان بيتنادى
+      // قبل المنطقة المحروسة، فأي خطأ في حرس الفلافيور (مثلاً
+      // WEB_ORIGIN غلط لفلافيور dev) كان بيقتل العملية **قبل أول
+      // فريم** — فسبلاش أندرويد الأصلي يفضل على الشاشة للأبد بلا
+      // أي رسالة (اللي حصل فعلًا في APK ١٢ ديسمبر). دلوقتي الخطأ
+      // يطلع شاشة خطأ الإقلاع المصممة بزر إعادة محاولة.
+      try {
+        AppConfig.configure(flavor);
+      } catch (error, stack) {
+        appErrorSink.report(error, stack);
+        runApp(BootstrapErrorApp(onRetry: () => bootstrap(flavor)));
+        return;
+      }
       await _startApp();
     },
     (error, stack) {
