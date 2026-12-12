@@ -1,0 +1,300 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mister/core/data/current_teacher_provider.dart';
+import 'package:mister/core/data/providers.dart';
+import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/auth/data/auth_gateway.dart'
+    show isDemoEmail;
+import 'package:mister/features/settings/domain/models/teacher_settings.dart';
+
+/// حالة نموذج الإعدادات — قيم الحقول حالة View (controllers)،
+/// والفيوموديل يملك: التحميل + أمر الحفظ وحالته (نمط
+/// `StudentFormViewModel`).
+class SettingsFormState {
+  const SettingsFormState({
+    this.settings = const UiState.loading(),
+    this.saving = false,
+    this.saveError,
+    this.saved = false,
+    this.logoBusy = false,
+    this.noticeKey,
+    this.noticeError = false,
+    this.deleteEntryVisible = false,
+  });
+
+  /// الإعدادات المحمّلة من الريبو (أو خطأ تحميل inline).
+  final UiState<TeacherSettings> settings;
+
+  final bool saving;
+
+  /// مفتاح ARB لخطأ الحفظ — الـView تترجمه عبر `localizeAppError`،
+  /// لا نص خام.
+  final String? saveError;
+
+  /// true بعد حفظ ناجح (لتوست التأكيد) — تُصفّر عند بدء حفظ جديد.
+  final bool saved;
+
+  /// رفع/حذف الشعار جارٍ (F3-T15 — أزرار الشعار تُعطَّل).
+  final bool logoBusy;
+
+  /// إشعار عابر لعمليات الشعار/الماسكوت (F3-T15): مفتاح ARB يعرضه
+  /// الـView توست مرة واحدة عند تغيّره — نجاحًا أو خطأً
+  /// (`noticeError`). العمليات فورية (لا تنتظر حفظ النموذج) كالويب.
+  final String? noticeKey;
+  final bool noticeError;
+
+  /// ظهور سلسلة دخول حذف الحساب (منطقة الخطر في «إعدادات
+  /// متقدمة») — مرآة `useDeleteEntryVisible` في الويب: مساحة
+  /// مالك + بريد قائم غير تجريبي. الفشل في الحلّ ⇒ مخفي
+  /// (يفشل مغلقًا — الفعل المدمّر لا يظهر بلا إثبات).
+  final bool deleteEntryVisible;
+
+  SettingsFormState copyWith({
+    UiState<TeacherSettings>? settings,
+    bool? saving,
+    String? saveError,
+    bool clearSaveError = false,
+    bool? saved,
+    bool? logoBusy,
+    String? noticeKey,
+    bool clearNotice = false,
+    bool? noticeError,
+    bool? deleteEntryVisible,
+  }) =>
+      SettingsFormState(
+        settings: settings ?? this.settings,
+        saving: saving ?? this.saving,
+        saveError: clearSaveError ? null : (saveError ?? this.saveError),
+        saved: saved ?? this.saved,
+        logoBusy: logoBusy ?? this.logoBusy,
+        noticeKey: clearNotice ? null : (noticeKey ?? this.noticeKey),
+        noticeError: noticeError ?? this.noticeError,
+        deleteEntryVisible: deleteEntryVisible ?? this.deleteEntryVisible,
+      );
+}
+
+/// فيوموديل الإعدادات الكاملة (F2-T4 — عقود v2.2 §8-4).
+/// الحفظ: تطبيع ثم تحقق بنفس قواعد الويب (`validateTeacherSettingsInput`)
+/// ثم `SettingsRepository.update` ثم إعادة تحميل. و`saveAll` يحفظ
+/// الإعدادات + دخول البوابات (عبر `updatePortalAccess` المنفصلة)
+/// في دورة حفظ واحدة — توست تأكيد واحد.
+class SettingsViewModel extends Notifier<SettingsFormState> {
+  @override
+  SettingsFormState build() {
+    Future.microtask(load);
+    return const SettingsFormState();
+  }
+
+  Future<void> load() async {
+    state = state.copyWith(settings: const UiState.loading());
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final settings = await ref.read(settingsRepositoryProvider).get(teacherId);
+      state = state.copyWith(
+        settings: UiState.data(settings),
+        deleteEntryVisible: await _resolveDeleteEntryVisible(),
+      );
+    } on AppError catch (e) {
+      state = state.copyWith(settings: UiState.error(e));
+    } catch (_) {
+      state = state.copyWith(settings: UiState.error(AppError.unknown()));
+    }
+  }
+
+  /// شروط ظهور مدخل الحذف — مصدر واحد مرآة الويب
+  /// (`DeleteAccountEntry.tsx`): مساحة العمل الحالية مملوكة
+  /// للمستخدم + بريد جلسة قائم غير تجريبي. أي فشل ⇒ مخفي.
+  Future<bool> _resolveDeleteEntryVisible() async {
+    try {
+      final gateway = ref.read(authGatewayProvider);
+      final uid = gateway.currentUserId;
+      final email = gateway.currentUserEmail;
+      if (uid == null || email == null || isDemoEmail(email)) return false;
+      final workspace =
+          await ref.read(teacherRepositoryProvider).currentWorkspace();
+      return workspace.ownerUserId == uid;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> save(TeacherSettingsInput raw) async {
+    state = state.copyWith(
+      saving: true,
+      clearSaveError: true,
+      saved: false,
+    );
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final input = raw.normalized();
+      final errorKey = validateTeacherSettingsInput(input, teacherId);
+      if (errorKey != null) {
+        throw AppError(kind: AppErrorKind.validation, arbKey: errorKey);
+      }
+      await ref.read(settingsRepositoryProvider).update(teacherId, input);
+      final settings = await ref.read(settingsRepositoryProvider).get(teacherId);
+      state = state.copyWith(
+        saving: false,
+        settings: UiState.data(settings),
+        saved: true,
+      );
+    } on AppError catch (e) {
+      state = state.copyWith(saving: false, saveError: e.arbKey);
+    } catch (_) {
+      state = state.copyWith(
+        saving: false,
+        saveError: AppError.unknown().arbKey,
+      );
+    }
+  }
+  /// رفع/استبدال الشعار (F3-T15): اختيار من الجهاز ثم رفع فوري
+  /// عبر الريبو (لا ينتظر حفظ النموذج — سلوك الويب)، ثم إعادة
+  /// تحميل الإعدادات حتى يظهر المسار الجديد. إلغاء الاختيار صامت.
+  Future<void> uploadLogo() async {
+    if (state.logoBusy) return;
+    state = state.copyWith(logoBusy: true, clearNotice: true);
+    try {
+      final picked = await ref.read(logoImagePickerProvider).pick();
+      if (picked == null) {
+        state = state.copyWith(logoBusy: false);
+        return;
+      }
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.uploadBrandLogo(
+        teacherId,
+        bytes: picked.bytes,
+        contentType: picked.contentType ?? '',
+      );
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(
+        logoBusy: false,
+        settings: UiState.data(settings),
+        noticeKey: 'settings_logo_uploaded',
+        noticeError: false,
+      );
+    } on AppError catch (e) {
+      state = state.copyWith(
+        logoBusy: false,
+        noticeKey: e.arbKey,
+        noticeError: true,
+      );
+    } catch (_) {
+      state = state.copyWith(
+        logoBusy: false,
+        noticeKey: AppError.unknown().arbKey,
+        noticeError: true,
+      );
+    }
+  }
+
+  /// حذف الشعار (F3-T15): فوري عبر الريبو ثم إعادة تحميل.
+  Future<void> removeLogo() async {
+    if (state.logoBusy) return;
+    state = state.copyWith(logoBusy: true, clearNotice: true);
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.removeBrandLogo(teacherId);
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(
+        logoBusy: false,
+        settings: UiState.data(settings),
+        noticeKey: 'settings_logo_removed',
+        noticeError: false,
+      );
+    } on AppError catch (e) {
+      state = state.copyWith(
+        logoBusy: false,
+        noticeKey: e.arbKey,
+        noticeError: true,
+      );
+    } catch (_) {
+      state = state.copyWith(
+        logoBusy: false,
+        noticeKey: AppError.unknown().arbKey,
+        noticeError: true,
+      );
+    }
+  }
+
+  /// تبديل ظهور الماسكوت (F3-T15): كتابة جزئية فورية (`show_mascot`
+  /// وحده — مرآة الويب)؛ أي فشل يعرض مفتاح `mascotSaveFailed`
+  /// المصمم كما في الويب حرفيًا. التبديل متفائل في الـView ويُعاد
+  /// تحميل الإعدادات بعده لتصحيح أي انحراف.
+  /// حفظ الملخص اليومي وحده — كتابة فورية مستهدفة (مرآة الويب).
+  Future<void> setDigest({required bool enabled, required String time}) async {
+    state = state.copyWith(clearNotice: true);
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.updateDigest(teacherId, enabled: enabled, time: time);
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(settings: UiState.data(settings));
+    } catch (_) {
+      state = state.copyWith(
+        noticeKey: 'settings_digest_save_failed',
+        noticeError: true,
+      );
+      load();
+    }
+  }
+
+  Future<void> setMascotVisible(bool visible) async {
+    state = state.copyWith(clearNotice: true);
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.updateMascotVisibility(teacherId, visible: visible);
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(settings: UiState.data(settings));
+    } catch (_) {
+      state = state.copyWith(
+        noticeKey: 'settings_mascot_save_failed',
+        noticeError: true,
+      );
+      load();
+    }
+  }
+
+  /// حفظ شامل (v2.2): الإعدادات عبر `update` + دخول البوابات عبر
+  /// `updatePortalAccess` المنفصلة — ثم إعادة تحميل واحدة.
+  Future<void> saveAll(
+    TeacherSettingsInput raw,
+    PortalAccessSettings access,
+  ) async {
+    state = state.copyWith(
+      saving: true,
+      clearSaveError: true,
+      saved: false,
+    );
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final input = raw.normalized();
+      final errorKey = validateTeacherSettingsInput(input, teacherId);
+      if (errorKey != null) {
+        throw AppError(kind: AppErrorKind.validation, arbKey: errorKey);
+      }
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.update(teacherId, input);
+      await repo.updatePortalAccess(teacherId, access);
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(
+        saving: false,
+        settings: UiState.data(settings),
+        saved: true,
+      );
+    } on AppError catch (e) {
+      state = state.copyWith(saving: false, saveError: e.arbKey);
+    } catch (_) {
+      state = state.copyWith(
+        saving: false,
+        saveError: AppError.unknown().arbKey,
+      );
+    }
+  }
+}
+
+final settingsViewModelProvider =
+    NotifierProvider<SettingsViewModel, SettingsFormState>(
+  SettingsViewModel.new,
+);
