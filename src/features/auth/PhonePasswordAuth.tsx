@@ -1,44 +1,29 @@
 import { useState, type FormEvent } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../../components/ui/Button'
 import { Field, TextInput } from '../../components/ui/form'
 import { normalizeEgyptianPhone } from '../../lib/phone'
-import { invalidatePrefixes } from '../../lib/invalidate'
 import { t } from '../../i18n'
-import {
-  claimTeacherInvites,
-  createTeacherProfileViaRpc,
-  signInWithPhonePassword,
-  signUpWithPhonePassword,
-} from './api'
-
-type PhoneMode = 'signin' | 'signup'
+import { signInWithPhonePassword } from './api'
 
 /**
- * الدخول والتسجيل برقم الهاتف + كلمة مرور — بلا SMS وبلا مزوّد
- * (قرار المالك 2026-12-11). الرقم يُطبَّع إلى E.164 في العميل قبل أي
- * طلب، ويُشتق منه بريد داخلي في طبقة الـAPI وحدها؛ البريد المشتق لا
- * يظهر في أي حقل ولا في أي رسالة هنا.
+ * الدخول برقم الهاتف + كلمة مرور — بلا SMS وبلا مزوّد (قرار المالك
+ * 2026-12-11). الرقم يُطبَّع إلى E.164 في العميل قبل أي طلب، ويُشتق
+ * منه بريد داخلي في طبقة الـAPI وحدها؛ البريد المشتق لا يظهر في أي
+ * حقل ولا في أي رسالة هنا.
  *
- * التسجيل يمرّ بنفس عقد الإيميل: ادعاء دعوات معلّقة ثم إنشاء ملف
- * المدرس عبر نفس RPC (بالرقم في p_phone) — فلا مسار حساب ثانٍ.
+ * 2026-12-12 (طلب المالك 06:00): **إنشاء الحساب بالرقم وحده أُزيل**.
+ * التسجيل بقى من تاب البريد حصراً (إيميل مطلوب + رقم اختياري)، وهذا
+ * المكوّن صار **دخولاً فقط** — والحسابات التي سُجّلت بالرقم قبل
+ * التغيير تظل تدخل برقمها وكلمة مرورها كما هي.
+ *
  * الاستعادة بلا SMS مستحيلة عملياً، فالمعروض «كلّم الأدمن» صراحةً.
  */
 export function PhonePasswordAuth() {
-  const qc = useQueryClient()
-  const [mode, setMode] = useState<PhoneMode>('signin')
   const [phoneRaw, setPhoneRaw] = useState('')
   const [password, setPassword] = useState('')
-  const [displayName, setDisplayName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-
-  const switchMode = (next: PhoneMode) => {
-    setMode(next)
-    setError(null)
-    setNotice(null)
-  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -56,26 +41,8 @@ export function PhonePasswordAuth() {
     if (busy) return
     setBusy(true)
     try {
-      if (mode === 'signin') {
-        await signInWithPhonePassword(phoneE164, password)
-        setNotice(t('auth.phonePasswordSigningIn'))
-      } else {
-        const result = await signUpWithPhonePassword(phoneE164, password, displayName)
-        if (result.hasSession) {
-          try {
-            await claimTeacherInvites()
-          } catch {
-            /* الادعاء ليس شرطاً لإنشاء الملف */
-          }
-          try {
-            await createTeacherProfileViaRpc(displayName.trim(), phoneE164)
-          } catch {
-            /* شاشة الإعداد تكمل الإنشاء بعد الدخول */
-          }
-          invalidatePrefixes(qc, ['current-teacher'])
-        }
-        setNotice(t('auth.phonePasswordCreated'))
-      }
+      await signInWithPhonePassword(phoneE164, password)
+      setNotice(t('auth.phonePasswordSigningIn'))
     } catch (err) {
       const raw = err instanceof Error ? err.message : ''
       // «بيانات الدخول غير صحيحة» صيغة بريد؛ في مسار الرقم تظهر بصيغة الرقم
@@ -96,17 +63,6 @@ export function PhonePasswordAuth() {
           {error}
         </p>
       )}
-      {mode === 'signup' && (
-        <Field label={t('auth.teacherNameLabel')}>
-          <TextInput
-            type="text"
-            placeholder={t('auth.teacherNamePlaceholder')}
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            required
-          />
-        </Field>
-      )}
 
       <Field label={t('auth.phoneNumberLabel')}>
         <TextInput
@@ -125,7 +81,7 @@ export function PhonePasswordAuth() {
         <TextInput
           type="password"
           dir="ltr"
-          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+          autoComplete="current-password"
           placeholder={t('auth.passwordPlaceholder')}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -134,27 +90,11 @@ export function PhonePasswordAuth() {
       </Field>
 
       <Button full type="submit" disabled={busy} aria-busy={busy}>
-        {busy
-          ? t('auth.phonePasswordBusy')
-          : mode === 'signin'
-            ? t('auth.phonePasswordSignInCta')
-            : t('auth.phonePasswordSignUpCta')}
+        {busy ? t('auth.phonePasswordBusy') : t('auth.phonePasswordSignInCta')}
       </Button>
 
-      {/* شريط واحد بس في الشاشة: طريقة الدخول (إيميل/تليفون) فوق.
-          التبديل بين «دخول» و«حساب جديد» هنا سطر صغير تحت الزر زي
-          وضع الإيميل، مش شريط تاني بنفس الوزن. */}
-      <p className="text-muted text-[13px] mt-3 mb-0 text-center">
-        {mode === 'signin' ? t('auth.noAccountPrompt') : t('auth.haveAccountPrompt')}{' '}
-        <button
-          type="button"
-          onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
-          className="bg-transparent border-0 p-0 cursor-pointer text-primary font-bold text-[13px]"
-        >
-          {mode === 'signin' ? t('auth.createAccountLink') : t('auth.signInLink')}
-        </button>
-      </p>
-
+      {/* لا رابط «حساب جديد» هنا بقصد: إنشاء حساب برقم وحده أُزيل
+          (2026-12-12). التسجيل من تاب البريد. */}
       <p className="text-muted text-[12px] mt-3 mb-0 text-center">{t('auth.phonePasswordRecoveryNote')}</p>
     </form>
   )

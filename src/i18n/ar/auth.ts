@@ -219,7 +219,7 @@ export const auth = {
   errWaRecoverySendFailed: 'تعذّر إرسال كود الاستعادة دلوقتي — حاول تاني بعد شوية، أو استرد بالإيميل.',
   errWaRecoveryFailed: 'تعذّر إتمام الاسترداد دلوقتي — حاول تاني بعد شوية.',
   // الدخول برقم الهاتف + كلمة مرور بلا SMS (قرار المالك 2026-12-11)
-  phonePasswordSubtitle: 'ادخل أو اعمل حساب جديد برقم موبايلك وكلمة مرور — من غير أي رسالة SMS.',
+  phonePasswordSubtitle: 'ادخل برقم موبايلك وكلمة المرور — من غير أي رسالة SMS. التسجيل الجديد من تاب البريد الإلكتروني.',
   phonePasswordSignInCta: 'دخول',
   phonePasswordSignUpCta: 'إنشاء حساب',
   phonePasswordBusy: 'لحظة…',

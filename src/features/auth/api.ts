@@ -1920,33 +1920,7 @@ export async function signInWithPhonePassword(
   if (error) throw new Error(stripDerivedPhoneEmail(translateAuthError(error.message)))
 }
 
-export interface PhoneSignUpResult {
-  hasSession: boolean
-  userId: string | null
-}
-
-export async function signUpWithPhonePassword(
-  phoneE164: string,
-  password: string,
-  displayName: string,
-  captchaToken?: string,
-): Promise<PhoneSignUpResult> {
-  const email = derivePhoneEmail(phoneE164)
-  if (!email) throw new Error(t('auth.errInvalidPhone'))
-  const { data, error } = await db().auth.signUp({
-    email,
-    password,
-    options: {
-      ...(captchaToken ? { captchaToken } : {}),
-      data: {
-        display_name: displayName.trim(),
-        phone: phoneE164,
-      },
-    },
-  })
-  if (error) throw new Error(stripDerivedPhoneEmail(translateAuthError(error.message)))
-  if (data.user && (data.user.identities?.length ?? 0) === 0) {
-    throw new Error(t('auth.errPhoneAlreadyRegistered'))
-  }
-  return { hasSession: Boolean(data.session), userId: data.user?.id ?? null }
-    }
+// 2026-12-12 (طلب المالك 06:00): أُزيل مسار إنشاء حساب برقم فقط.
+// التسجيل بقى من الإيميل حصراً (والإيميل فيه رقم اختياري)، والدخول
+// بالرقم باقٍ كما هو عبر signInWithPhonePassword. أي محاولة إنشاء
+// حساب مشتق من الرقم تُرفض خادمياً أيضاً (migration 0150).
