@@ -88,9 +88,23 @@ jobs:
       - run: flutter gen-l10n
       - run: flutter analyze
       - name: Refresh affected goldens
-        run: flutter test --update-goldens test/parity390_reset_test.dart test/parity_reset_404_test.dart
+        run: |
+          set -o pipefail
+          flutter test --update-goldens test/parity390_reset_test.dart test/parity_reset_404_test.dart 2>&1 | tee "$RUNNER_TEMP/goldens.log"
       - name: Full test suite
-        run: flutter test
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee "$RUNNER_TEMP/tests.log"
+      - name: Put failure output in the run summary
+        if: failure()
+        run: |
+          {
+            echo '## فشل في خطوة الاختبارات'
+            echo '```'
+            tail -80 "$RUNNER_TEMP/goldens.log" 2>/dev/null || true
+            tail -80 "$RUNNER_TEMP/tests.log" 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Commit and push (single commit)
         working-directory: ${{ github.workspace }}
         run: |
