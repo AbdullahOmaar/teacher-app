@@ -605,6 +605,10 @@ List<PublicProfileLesson> _parsePublicLessons(Object? v) {
   return out;
 }
 
+/// Shared parser for the public profile and the student portal payloads.
+List<PublicProfileLinkItem> parsePublishedCourses(Object? value) =>
+    _parseLinkItems(value, withLessons: true);
+
 List<PublicProfileLinkItem> _parseLinkItems(Object? v, {bool withLessons = false}) {
   if (v is! List) return const [];
   final out = <PublicProfileLinkItem>[];
@@ -727,8 +731,8 @@ PublicProfile? parsePublicProfile(
     posts: posts,
     articles: articles,
     books: _parseLinkItems(root['books']),
-    courses: _parseLinkItems(root['courses'], withLessons: true),
-    playlists: _parseLinkItems(root['playlists'], withLessons: true),
+    courses: parsePublishedCourses(root['courses']),
+    playlists: parsePublishedCourses(root['playlists']),
     ratingsCount: count is num ? count.toInt() : 0,
     ratingsAverage: average is num ? average.toDouble() : null,
     ratings: ratingItems,

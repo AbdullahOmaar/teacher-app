@@ -15,7 +15,8 @@ import 'package:url_launcher/url_launcher.dart';
 /// يوتيوب» يفتح الرابط خارجيًا. لا خطأ خام أبدًا.
 
 Future<void> openExternalUrl(String url) async {
-  final uri = Uri.tryParse(url);
+  if (!isValidExternalUrl(url)) return;
+  final uri = Uri.tryParse(url.trim());
   if (uri == null) return;
   await launchUrl(uri, mode: LaunchMode.externalApplication);
 }
@@ -66,8 +67,10 @@ class ProfileContentMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final url = externalUrl;
-    if (url == null || url.isEmpty) return const SizedBox.shrink();
+    final url = externalUrl?.trim();
+    if (url == null || !isValidExternalUrl(url)) {
+      return const SizedBox.shrink();
+    }
     final ref = parseYouTubeUrl(url);
     if (ref != null) {
       return _YouTubeCard(title: title, url: url, ref: ref);

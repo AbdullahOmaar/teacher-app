@@ -5,6 +5,31 @@ import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/domain/portal_helpers.dart';
 
 void main() {
+  test('Student content shares the published course parser', () {
+    final content = StudentPortalContent.fromJson({
+      'courses': [
+        {
+          'id': 'course-1',
+          'title': 'Course',
+          'external_url': 'https://example.com/course',
+          'lessons': [
+            {'id': 'bad', 'title': 'Incomplete', 'lesson_kind': 'video'},
+            {
+              'id': 'ok',
+              'title': 'Article',
+              'lesson_kind': 'article',
+              'body': 'Text',
+            },
+          ],
+        },
+        {'id': 'bad-course', 'title': 'Incomplete'},
+      ],
+    });
+    expect(content.courses.single.lessons.single.title, 'Article');
+    expect(content.playlists, isEmpty);
+    expect(StudentPortalContent.fromJson(null).isEmpty, isTrue);
+  });
+
   group('portalPasswordProblem', () {
     test('short/long/ok', () {
       expect(portalPasswordProblem('12345'), PortalPasswordProblem.tooShort);
@@ -79,9 +104,7 @@ void main() {
     expect(result[GuardianSectionKey.money], isFalse);
     expect(result[GuardianSectionKey.notes], isTrue);
     expect(
-      normalizeSections(GuardianSectionKey.values, null)
-          .values
-          .every((v) => v),
+      normalizeSections(GuardianSectionKey.values, null).values.every((v) => v),
       isTrue,
     );
   });

@@ -35,18 +35,18 @@ class _MemoryStore implements SecureKeyValueStore {
   Future<void> delete(String key) async => values.remove(key);
 }
 
-List<Override> _portalOverrides() => [
+List<Override> _portalOverrides(FakePortalRepository? portal) => [
       nowProvider.overrideWithValue(() => DateTime(2026, 11, 28, 18, 30)),
       portalAuthServiceProvider.overrideWithValue(FakePortalAuthService()),
-      portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
+      portalRepositoryProvider.overrideWithValue(portal ?? FakePortalRepository()),
       examsRepositoryProvider.overrideWithValue(FakeExamsRepository()),
       portalSessionStoreProvider
           .overrideWithValue(PortalSessionStore(_MemoryStore())),
     ];
 
-Widget _harness(Widget child, {required bool dark}) {
+Widget _harness(Widget child, {required bool dark, FakePortalRepository? portal}) {
   return ProviderScope(
-    overrides: _portalOverrides(),
+    overrides: _portalOverrides(portal),
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
@@ -173,6 +173,57 @@ void main() {
       find.byWidget(screen),
       matchesGoldenFile('goldens/parity390_portal_calendar_light.png'),
     );
+  });
+
+  testWidgets('Published portal lessons open and hidden content stays hidden',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const screen = PortalModeView(
+      role: PortalAccountRole.student,
+      rawToken: 'fake-token',
+    );
+    final fixture = StudentPortalContent.fromJson({
+      'courses': [
+        {
+          'id': 'course',
+          'title': 'كورس تجريبي',
+          'external_url': 'https://example.com/course',
+          'lessons': [
+            {
+              'id': 'lesson',
+              'title': 'درس منشور',
+              'lesson_kind': 'article',
+              'body': 'محتوى الدرس التجريبي',
+            },
+          ],
+        },
+      ],
+    });
+    await tester.pumpWidget(_harness(
+      screen,
+      dark: false,
+      portal: FakePortalRepository(studentContent: fixture),
+    ),);
+    await _settle(tester);
+    final open = find.text('افتح الكورس');
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(find.text('محتوى الدرس التجريبي'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/parity390_portal_content_light.png'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(_harness(
+      screen,
+      dark: false,
+      portal: FakePortalRepository(studentContent: fixture, showStudentContent: false),
+    ),);
+    await _settle(tester);
+    expect(find.text('كورس تجريبي'), findsNothing);
   });
 
   testWidgets('لقطة نظرة الطالب — داكن', (tester) async {

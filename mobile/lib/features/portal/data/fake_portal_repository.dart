@@ -11,6 +11,8 @@ class FakePortalRepository implements PortalRepository {
     List<StudentAccessToken>? studentTokens,
     List<PortalAccount>? accounts,
     this.linkedGuardianId = 'gdn-1',
+    this.studentContent = const StudentPortalContent(),
+    this.showStudentContent = true,
   }) {
     _guardianTokens = List.of(guardianTokens ?? [
       const GuardianAccessToken(
@@ -170,15 +172,19 @@ class FakePortalRepository implements PortalRepository {
     );
   }
 
+  final StudentPortalContent studentContent;
+  final bool showStudentContent;
+
   @override
   Future<StudentPortalOverview> studentOverview(String rawToken) async {
     await _delay();
-    return const StudentPortalOverview(
+    return StudentPortalOverview(
+      content: studentContent,
       studentName: 'طالب تجريبي',
       studentCode: 'T-001',
       studentGrade: 'الصف الثالث',
       activeGroupCount: 1,
-      brand: PortalBrand(
+      brand: const PortalBrand(
         name: 'منصة تجريبية',
         logoUrl: null,
         accent: '#2563eb',
@@ -189,10 +195,11 @@ class FakePortalRepository implements PortalRepository {
         StudentSectionKey.homework: true,
         StudentSectionKey.grades: true,
         StudentSectionKey.money: true,
+        StudentSectionKey.content: showStudentContent,
       },
       attendanceRate: 92,
       balance: 300,
-      groups: [
+      groups: const [
         PortalGroup(
           name: 'مجموعة تجريبية',
           days: [1, 3],
@@ -205,7 +212,7 @@ class FakePortalRepository implements PortalRepository {
           links: [],
         ),
       ],
-      upcomingSessions: [
+      upcomingSessions: const [
         StudentPortalSession(
           date: '2026-11-30',
           startTime: '16:00:00',
@@ -215,7 +222,7 @@ class FakePortalRepository implements PortalRepository {
           room: 'قاعة 1',
         ),
       ],
-      homework: [
+      homework: const [
         StudentPortalHomework(
           date: '2026-11-28',
           groupName: 'مجموعة تجريبية',
@@ -231,7 +238,7 @@ class FakePortalRepository implements PortalRepository {
       ],
       homeworkMarked: 2,
       homeworkSubmitted: 1,
-      grades: [
+      grades: const [
         StudentPortalGrade(
           title: 'اختبار الوحدة الأولى',
           type: 'exam',
@@ -251,7 +258,7 @@ class FakePortalRepository implements PortalRepository {
           source: 'manual',
         ),
       ],
-      examResults: [
+      examResults: const [
         StudentPortalExamResult(
           title: 'اختبار الوحدة الأولى',
           attemptNo: 1,
@@ -262,7 +269,7 @@ class FakePortalRepository implements PortalRepository {
           scorePosted: true,
         ),
       ],
-      invoices: [
+      invoices: const [
         StudentPortalInvoice(
           periodMonth: '2026-11-01',
           groupName: 'مجموعة تجريبية',
@@ -272,7 +279,7 @@ class FakePortalRepository implements PortalRepository {
           isPaid: false,
         ),
       ],
-      recentPayments: [
+      recentPayments: const [
         StudentPortalPayment(
           amount: 200,
           method: PaymentMethod.vodafoneCash,

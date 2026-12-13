@@ -31,6 +31,7 @@ import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/domain/portal_calendar.dart';
 import 'package:mister/features/portal/ui/portal_mode_view_model.dart';
 import 'package:mister/features/portal/ui/teacher_rating_card.dart';
+import 'package:mister/features/profile/ui/published_course_card.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// خطأ مؤقت قابل لإعادة المحاولة (مجهول/شبكة/مهلة) — مرآة
@@ -1910,6 +1911,21 @@ class _StudentOverview extends StatelessWidget {
               ),
             ),
           ],
+        ],
+        if (sections[StudentSectionKey.content] != false) ...[
+          const SizedBox(height: 16),
+          _SectionTitle(title: l10n.student_portal_page_content_title),
+          const SizedBox(height: 8),
+          if (overview.content.isEmpty)
+            AppCard(child: Text(l10n.student_portal_page_content_empty))
+          else
+            for (final item in [
+              ...overview.content.courses,
+              ...overview.content.playlists,
+            ]) ...[
+              PublishedCourseCard(item: item),
+              const SizedBox(height: 8),
+            ],
         ],
       ],
     );

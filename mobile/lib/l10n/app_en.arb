@@ -16312,5 +16312,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "student_portal_page_content_title": "Teacher Content",
+  "student_portal_page_content_empty": "No published courses or playlists from the teacher yet."
 }

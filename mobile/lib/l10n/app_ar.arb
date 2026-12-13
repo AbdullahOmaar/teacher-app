@@ -16357,5 +16357,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "student_portal_page_content_title": "محتوى مدرسي",
+  "student_portal_page_content_empty": "لسه مفيش كورسات أو قوائم منشورة من المدرس."
 }

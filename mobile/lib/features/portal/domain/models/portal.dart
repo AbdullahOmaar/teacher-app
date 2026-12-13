@@ -3,6 +3,8 @@
 // في أي موديل — القاعدة تخزن الهاش فقط، والخام يظهر مرة واحدة.
 import 'package:mister/features/finance/domain/models/payment.dart';
 import 'package:mister/features/finance/domain/models/payment_proof.dart';
+import 'package:mister/features/profile/data/profile_models.dart';
+import 'package:mister/features/profile/data/profile_validators.dart';
 
 /// دور ولي الأمر / الطالب في حسابات البوابة.
 enum PortalAccountRole {
@@ -751,6 +753,22 @@ class StudentPortalPayment {
 }
 
 /// عرض بوابة الطالب كما يعيده student_portal_build_overview حرفيًا.
+class StudentPortalContent {
+  const StudentPortalContent({this.courses = const [], this.playlists = const []});
+
+  factory StudentPortalContent.fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return const StudentPortalContent();
+    return StudentPortalContent(
+      courses: parsePublishedCourses(value['courses']),
+      playlists: parsePublishedCourses(value['playlists']),
+    );
+  }
+
+  final List<PublicProfileLinkItem> courses;
+  final List<PublicProfileLinkItem> playlists;
+  bool get isEmpty => courses.isEmpty && playlists.isEmpty;
+}
+
 class StudentPortalOverview {
   const StudentPortalOverview({
     required this.studentName,
@@ -770,6 +788,7 @@ class StudentPortalOverview {
     required this.invoices,
     required this.recentPayments,
     this.activeGroupCount,
+    this.content = const StudentPortalContent(),
   });
 
   factory StudentPortalOverview.fromJson(Map<String, dynamic> json) {
@@ -814,6 +833,7 @@ class StudentPortalOverview {
           .toList(),
       // D143 (0138): غائب على الدالة القديمة فيقرأ null ولا يظهر السطر.
       activeGroupCount: (student['active_group_count'] as num?)?.toInt(),
+      content: StudentPortalContent.fromJson(json['content']),
     );
   }
 
@@ -823,6 +843,7 @@ class StudentPortalOverview {
 
   /// D143: عدد المجموعات النشطة — صفر يعني «مش على مجموعة نشطة».
   final int? activeGroupCount;
+  final StudentPortalContent content;
   final PortalBrand brand;
   final Map<StudentSectionKey, bool> sections;
   final double? attendanceRate;
