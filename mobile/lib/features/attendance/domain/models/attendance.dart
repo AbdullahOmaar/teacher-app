@@ -165,6 +165,15 @@ class QueuedAttendanceItem {
       '$teacherId:$sessionId:$studentId';
 }
 
+/// جهة اتصال ولي أمر مرتبطة بطالب (guardian_students ← guardians) —
+/// مرآة `GuardianContact` في الويب (features/attendance/api.ts).
+class GuardianContact {
+  const GuardianContact({this.name, this.phone});
+
+  final String? name;
+  final String? phone;
+}
+
 enum SyncStatus { idle, syncing, offline, failed }
 
 class SyncResult {

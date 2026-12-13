@@ -26,4 +26,11 @@ abstract class TeacherRepository {
   /// `useManagedCentre`): النشط إن كان مالكًا، وإلا المملوك
   /// الأساسي؛ null ⇒ بلا سنتر مُدار (`managedCentreId = ''`).
   Future<Teacher?> managedCentre();
+
+  /// عضوية المستخدم الحالي في مساحة العمل النشطة — مرآة دور/صلاحيات
+  /// `useCurrentTeacher` في الويب: null = مالك المساحة (لا عضوية
+  /// مساعد)، وغير ذلك صف العضوية النشطة بدوره وصلاحياته الخمس.
+  /// بوابات الواجهة (حضور المساعد بلا صلاحية مثلًا) تقرأ من هنا —
+  /// والحجب الحقيقي RLS في القاعدة كما في الويب.
+  Future<TeacherMember?> currentMembership();
 }

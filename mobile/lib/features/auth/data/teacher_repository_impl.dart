@@ -164,6 +164,26 @@ class TeacherRepositoryImpl implements TeacherRepository {
   }
 
   @override
+  Future<TeacherMember?> currentMembership() async {
+    final uid = _uid;
+    final data = await _fetchWorkspaces();
+    final active = pickActiveTeacher(
+      owned: data.owned,
+      memberTeachers: data.memberTeachers,
+      memberships: data.memberships,
+      userId: uid,
+      savedTeacherId: await _savedTeacherId(),
+    );
+    if (active == null) throw AppError.noTeacher();
+    // مالك المساحة النشطة لا عضوية له فيها — الدور مالك ضمنيًا.
+    if (active.ownerUserId == uid) return null;
+    for (final m in data.memberships) {
+      if (m.teacherId == active.id) return m;
+    }
+    return null;
+  }
+
+  @override
   Future<List<TeacherMember>> listMembers(String teacherId) async {
     final rows = await _service.select('teacher_members',
         columns: memberCols, filters: {'teacher_id': teacherId},);
