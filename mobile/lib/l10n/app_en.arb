@@ -2117,6 +2117,11 @@
   "student_portal_page_invoices_empty": "No invoices issued in your name yet.",
   "student_portal_page_invoice_line": "Total {total} · Paid {paid}",
   "student_portal_page_invoice_paid": "Fully paid",
+  "student_portal_page_invoice_no_amount": "Nothing due",
+  "student_portal_page_group_archived": "Archived",
+  "student_portal_page_no_active_group": "This student is not on an active group",
+  "student_portal_page_no_dues": "Nothing due",
+  "student_portal_page_invoice_voided": "Voided",
   "student_portal_page_invoice_due": "Remaining {amount}",
   "student_portal_page_recent_payments_title": "My Recent Payments",
   "student_portal_page_payment_receipt_line": "{date} · Receipt",
@@ -10575,6 +10580,21 @@
   },
   "@student_portal_page_invoice_paid": {
     "description": "مصدر الويب: studentPortal.pageInvoicePaid"
+  },
+  "@student_portal_page_invoice_no_amount": {
+    "description": "مصدر الويب: studentPortal.pageInvoiceNoAmount"
+  },
+  "@student_portal_page_group_archived": {
+    "description": "مصدر الويب: studentPortal.pageGroupArchived"
+  },
+  "@student_portal_page_no_active_group": {
+    "description": "مصدر الويب: studentPortal.pageNoActiveGroup"
+  },
+  "@student_portal_page_no_dues": {
+    "description": "مصدر الويب: studentPortal.pageNoDues"
+  },
+  "@student_portal_page_invoice_voided": {
+    "description": "مصدر الويب: studentPortal.pageInvoiceVoided"
   },
   "@student_portal_page_invoice_due": {
     "description": "مصدر الويب: studentPortal.pageInvoiceDue",
