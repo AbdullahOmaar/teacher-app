@@ -20,6 +20,7 @@ class FakeAssistantService implements AssistantService {
     ProviderKeyStatus? keyStatus,
     this.aiUsageFixture,
     List<AssistantGroup>? groups,
+    this.confirmResultFixture,
   })  : statusFixture = status ??
             const AssistantStatus(
               enabled: true,
@@ -66,6 +67,9 @@ class FakeAssistantService implements AssistantService {
   /// مجموعات السنتر الثابتة.
   final List<AssistantGroup> groupsFixture;
 
+  /// نتيجة تأكيد ثابتة (null = الافتراضية إضافة طالب).
+  final ConfirmResult? confirmResultFixture;
+
   /// آخر رسالة أُرسلت (لفحص الاختبارات) + سجلها.
   String? lastMessage;
   List<ChatHistoryTurn> lastHistory = const [];
@@ -100,10 +104,11 @@ class FakeAssistantService implements AssistantService {
     String runId,
     String payloadHash,
   ) async {
-    return const ConfirmResult(
-      tool: 'add_student',
-      result: {'student_id': 'student-fixture'},
-    );
+    return confirmResultFixture ??
+        const ConfirmResult(
+          tool: 'add_student',
+          result: {'student_id': 'student-fixture'},
+        );
   }
 
   @override

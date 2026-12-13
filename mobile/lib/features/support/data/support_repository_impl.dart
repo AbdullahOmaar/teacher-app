@@ -33,6 +33,21 @@ class SupportRepositoryImpl implements SupportRepository {
   }
 
   @override
+  Future<void> markAnnouncementsRead(List<String> announcementIds) async {
+    // كل إعلان معروض يُقرّ باسم حساب المدرس — كسر تجربة القراءة
+    // من أجل عدّاد قراءة مرفوض، فأي خطأ يُبتلع (مرآة الويب).
+    for (final id in announcementIds) {
+      try {
+        await _service.rpc('mark_announcement_read', {
+          'p_announcement_id': id,
+        });
+      } catch (_) {
+        // best-effort — غياب 0118 لا يكسر القائمة.
+      }
+    }
+  }
+
+  @override
   Future<String> submitTicket(SupportTicketInput input) async {
     final row = await _service.rpc('submit_support_ticket', {
       'p_teacher_id': input.teacherId,

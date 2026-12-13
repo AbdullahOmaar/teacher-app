@@ -17,9 +17,16 @@ class AnnouncementsViewModel
 
   Future<void> load() async {
     try {
-      final announcements =
-          await ref.read(supportRepositoryProvider).myAnnouncements();
+      final repository = ref.read(supportRepositoryProvider);
+      final announcements = await repository.myAnnouncements();
       state = UiState.data(announcements);
+      // إقرار القراءة (0118): كل إعلان معروض يُقرّ — best-effort.
+      final shown = announcements ?? const [];
+      if (shown.isNotEmpty) {
+        await repository.markAnnouncementsRead([
+          for (final announcement in shown) announcement.id,
+        ]);
+      }
     } on AppError catch (e) {
       state = UiState.error(e);
     } catch (e) {
@@ -28,7 +35,7 @@ class AnnouncementsViewModel
   }
 }
 
-final announcementsViewModelProvider = NotifierProvider<
-    AnnouncementsViewModel, UiState<List<PlatformAnnouncement>?>>(
+final announcementsViewModelProvider = NotifierProvider<AnnouncementsViewModel,
+    UiState<List<PlatformAnnouncement>?>>(
   AnnouncementsViewModel.new,
 );
