@@ -258,6 +258,13 @@ export const platformAdmin = {
   sectionsTabSupport: "Support",
   sectionsTabSettings: "Settings",
   sectionsTabData: "Export & import",
+  noTeacherProfileBody:
+    "Your account is a platform admin with no teacher profile. If you also need to use the app as a teacher, create your profile here, then activate it from the Teachers section.",
+  noTeacherProfileCta: "Create a teacher profile for my account",
+  createProfileTitle: "Teacher profile for your account",
+  createProfileHint:
+    "The same account-setup fields: name, phone number and username. The profile is created inactive; activate it from the Teachers section in the dashboard.",
+  createProfileBack: "Back to the dashboard",
   ticketsTitle: "Support tickets",
   ticketsEmpty: "No support tickets yet.",
   ticketStatusNew: "New",

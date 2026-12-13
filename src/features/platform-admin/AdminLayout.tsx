@@ -16,6 +16,7 @@ import {
 import { t, type I18nKey } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Sheet } from '../../components/ui/Sheet'
+import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { dismissAdminIntro, isAdminIntroDismissed } from './adminIntro'
 
 /**
@@ -52,6 +53,9 @@ const NAV_ITEMS: {
 const CONTAINER = 'mx-auto max-w-3xl lg:max-w-6xl'
 
 export function AdminLayout() {
+  // هل الحساب الحالي بلا صف مدرس؟ (أدمن منصة جديد مثلًا) — يفتح له
+  // مدخل إنشاء الملف جوه اللوحة، لأن شاشة الإعداد في AppShell لا تصل هنا.
+  const teacher = useCurrentTeacher()
   // كارت «أول زيارة»: يُقرأ مرة عند التركيب، وإغلاقه يثبته على الجهاز
   const [introDismissed, setIntroDismissed] = useState(isAdminIntroDismissed)
   const [infoOpen, setInfoOpen] = useState(false)
@@ -141,6 +145,26 @@ export function AdminLayout() {
             >
               <X size={16} />
             </button>
+          </div>
+        )}
+
+        {/* حساب أدمن بلا صف مدرس (مثلًا إيميل الشركة): منطقة الأدمن خارج
+            AppShell، فشاشة الإعداد العادية لا تُركّب أبدًا هنا — وهذا
+            المدخل يوصلها كصفحة داخل اللوحة. يظهر فقط في الحالة دي. */}
+        {teacher.status === 'no-teacher' && (
+          <div className="mb-4 bg-card border border-border rounded-2xl px-3 py-2.5 shadow-card flex items-start gap-2">
+            <Info size={16} className="shrink-0 text-primary mt-1" />
+            <div className="flex-1 min-w-0">
+              <p className="m-0 text-[13.5px] leading-[1.5] text-muted">
+                {t('platformAdmin.noTeacherProfileBody')}
+              </p>
+              <Link
+                to="/admin/profile"
+                className="inline-flex items-center min-h-[40px] text-[13.5px] font-semibold text-primary no-underline"
+              >
+                {t('platformAdmin.noTeacherProfileCta')}
+              </Link>
+            </div>
           </div>
         )}
 

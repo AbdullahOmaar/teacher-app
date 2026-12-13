@@ -115,7 +115,9 @@ export function TeacherFeedbackSection() {
                   {row.body}
                 </p>
                 <div className="flex gap-2 flex-wrap pt-1">
-                  {row.status !== 'read' && (
+                  {/* «تحديد كمقروءة» للحالة الجديدة بس — الملاحظة المغلقة
+                      تتعامل بإعادة الفتح، لا بتعليمها مقروءة */}
+                  {row.status === 'new' && (
                     <Button
                       size="sm"
                       variant="ghost"

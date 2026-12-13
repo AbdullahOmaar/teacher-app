@@ -283,8 +283,14 @@ export function LoginPage() {
     if (claimed === 0 && displayName.trim()) {
       try {
         await ensureTeacherProfile(userId, displayName, phone || null, handle || null)
-      } catch {
-        // تجاهل: Onboarding سيعيد المحاولة
+      } catch (err) {
+        // المسار مش بيقف هنا (شاشة الإعداد هتعيد المحاولة)، لكن الفشل
+        // كان بيختفي تماماً — فحساب بيوصل لشاشة الإعداد ومحدش يعرف ليه.
+        // تسجيل بلا أي بيانات حساسة (قرار المالك 2026-12-13).
+        console.warn(
+          'teacher profile creation failed after sign-up',
+          err instanceof Error ? err.message : String(err),
+        )
       }
     }
     // إصلاح جذري (تدقيق أول استخدام — M1): تغيّر الجلسة يعيد توجيه
