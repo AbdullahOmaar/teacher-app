@@ -1533,6 +1533,16 @@
   "schedule_cancel_session_btn": "إلغاء الحصة",
   "schedule_refreshing_toast": "بيتم تحديث الحصص من جداول المجموعات…",
   "schedule_refreshed_toast": "اتحدّثت الحصص من جداول المجموعات",
+  "schedule_view_day": "الجدول اليومي",
+  "schedule_prev_day": "اليوم السابق",
+  "schedule_next_day": "اليوم التالي",
+  "schedule_now_label": "الآن",
+  "schedule_day_empty_title": "مفيش حصص في اليوم ده",
+  "schedule_day_empty_hint": "يوم فاضي في جدولك — أضف حصة إضافية لأي مجموعة.",
+  "schedule_time_range": "{from} – {to}",
+  "schedule_duration_badge": "{duration} دقيقة",
+  "schedule_status_scheduled": "مجدولة",
+  "schedule_move_past_date_error": "مينفعش تنقل حصة لتاريخ فات — اختار النهاردة أو بعده",
   "schedule_view_week": "الجدول الأسبوعي",
   "schedule_view_month": "التقويم الشهري",
   "schedule_empty_title": "لا توجد مجموعات بعد — فلا حصص تُولّد",
@@ -8557,6 +8567,49 @@
   },
   "@schedule_refreshed_toast": {
     "description": "مصدر الويب: schedule.refreshedToast"
+  },
+  "@schedule_view_day": {
+    "description": "مصدر الويب: schedule.viewDay"
+  },
+  "@schedule_prev_day": {
+    "description": "مصدر الويب: schedule.prevDay"
+  },
+  "@schedule_next_day": {
+    "description": "مصدر الويب: schedule.nextDay"
+  },
+  "@schedule_now_label": {
+    "description": "مصدر الويب: schedule.nowLabel"
+  },
+  "@schedule_day_empty_title": {
+    "description": "مصدر الويب: schedule.dayEmptyTitle"
+  },
+  "@schedule_day_empty_hint": {
+    "description": "مصدر الويب: schedule.dayEmptyHint"
+  },
+  "@schedule_time_range": {
+    "description": "مصدر الويب: schedule.timeRange",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "@schedule_duration_badge": {
+    "description": "مصدر الويب: schedule.durationBadge",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "@schedule_status_scheduled": {
+    "description": "مصدر الويب: schedule.statusScheduled"
+  },
+  "@schedule_move_past_date_error": {
+    "description": "مصدر الويب: schedule.movePastDateError"
   },
   "@schedule_view_week": {
     "description": "مصدر الويب: schedule.viewWeek"

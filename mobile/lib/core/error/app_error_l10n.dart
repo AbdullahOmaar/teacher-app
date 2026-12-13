@@ -166,6 +166,8 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'enrol_card_create_error' => l10n.enrol_card_create_error,
     'enrol_card_toggle_error' => l10n.enrol_card_toggle_error,
     'enrol_no_origin' => l10n.enrol_no_origin,
+    // نقل حصة لتاريخ فات (MR-D20) — فحص عميل + علامة trigger ‏0083.
+    'schedule_move_past_date_error' => l10n.schedule_move_past_date_error,
     _ => l10n.common_unexpected_error,
   };
 }

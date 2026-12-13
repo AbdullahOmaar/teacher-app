@@ -531,19 +531,7 @@ class FakeDatabase {
       if (!d.isBefore(start) && !d.isAfter(end)) {
         result.add(
           cancelledSessionIds.contains(s.id)
-              ? Session(
-                  id: s.id,
-                  teacherId: s.teacherId,
-                  groupId: s.groupId,
-                  sessionDate: s.sessionDate,
-                  startTime: s.startTime,
-                  durationMinutes: s.durationMinutes,
-                  kind: s.kind,
-                  status: SessionStatus.cancelled,
-                  note: s.note,
-                  createdAt: s.createdAt,
-                  updatedAt: s.updatedAt,
-                )
+              ? s.copyWith(status: SessionStatus.cancelled)
               : s,
         );
       }
