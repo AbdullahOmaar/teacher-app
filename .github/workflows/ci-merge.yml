@@ -79,6 +79,25 @@ jobs:
           done
           git log --oneline -6
 
+      - name: Patch stale rpc fakes (named param added to SupabaseService.rpc)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          import re
+
+          pat = re.compile(r'rpc\(\s*String\s+(\w+),\s*Map<String,\s*dynamic>\s+(\w+)\s*\)')
+          fixed = []
+          for p in pathlib.Path('mobile/test').rglob('*.dart'):
+              s = p.read_text(encoding='utf-8')
+              new = pat.sub(lambda m: 'rpc(String ' + m.group(1) + ', Map<String, dynamic> ' + m.group(2) + ', {dynamic Function(Object)? classifyError})', s)
+              if new != s:
+                  p.write_text(new, encoding='utf-8')
+                  fixed.append(str(p))
+          print('patched:', fixed)
+          PYEOF
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'test: تواقيع rpc في الفيكسات تطابق SupabaseService' || echo 'nothing to patch'
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
