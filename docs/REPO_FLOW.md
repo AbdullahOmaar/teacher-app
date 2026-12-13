@@ -90,3 +90,26 @@ psql "host=<pooler-host> port=5432 user=postgres.<ref> dbname=postgres sslmode=r
 | حساب Cloudflare | 3aautomation.co | Mister |
 | مشروع Supabase | `qkwdyqocazwhojpyifbv` | `cxnbhixbcpjlqjejalhb` |
 | البيانات | تجريبية | حقيقية |
+
+## تحذير منشور: `--commit-dirty` يحوّل النشر لـpreview
+
+اتجرّب فعليًا 2026-12-13: أمر
+
+```bash
+npx wrangler pages deploy dist --project-name=mister-demo --branch=main --commit-dirty=true
+```
+
+طلع **deployment من نوع preview** (branch = اسم فرع الجيت الحالي) مش production،
+والموقع فضل شغال على البيلد القديم من غير أي رسالة خطأ.
+
+**القاعدة:** النشر على `main`/production يتم **بدون** `--commit-dirty`،
+وبعده التأكد من الـAPI مش من رسالة wrangler:
+
+```bash
+curl -s -H "Authorization: Bearer $CF_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/mister-demo/deployments?per_page=1" \
+  | jq -r '.result[0] | "\(.short_id) \(.environment) \(.deployment_trigger.metadata.branch)"'
+```
+
+لازم يطلع `production main`. وكمان اتأكد إن `assets/index-*.js` اللايف هو نفس
+الملف في `dist/index.html`.

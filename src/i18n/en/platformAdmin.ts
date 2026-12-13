@@ -265,6 +265,9 @@ export const platformAdmin = {
   createProfileHint:
     "The same account-setup fields: name, phone number and username. The profile is created inactive; activate it from the Teachers section in the dashboard.",
   createProfileBack: "Back to the dashboard",
+  createProfileAlreadyTitle: "You already have a teacher profile",
+  createProfileAlreadyBody:
+    "This account already has a teacher profile, so there is nothing to do here. Edit your details from account settings, and activation from the Teachers section in the dashboard.",
   ticketsTitle: "Support tickets",
   ticketsEmpty: "No support tickets yet.",
   ticketStatusNew: "New",

@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { t } from '../../i18n'
+import { Card } from '../../components/ui/Card'
+import { LoadingState } from '../../components/ui/states'
+import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { Onboarding } from '../auth/Onboarding'
 
 /**
@@ -14,8 +17,14 @@ import { Onboarding } from '../auth/Onboarding'
  * دخول اجتماعي وبلا أي منطق جديد) معروضة هنا كصفحة داخل اللوحة،
  * وبعد الإنشاء الصف يبقى `account_activated = false` — التفعيل من
  * `ActivateTeacherControl` زي أي حساب جديد.
+ *
+ * الحساب اللي عنده ملف بالفعل **ميشوفش الفورم** — الفورم لغير المحتاج
+ * بلبسة، ووجوده مفتوحًا يدعو لإعادة إرسال لا معنى لها (قرار المالك
+ * 2026-12-13).
  */
 export function AdminTeacherProfilePage() {
+  const teacher = useCurrentTeacher()
+
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <div className="space-y-1">
@@ -25,7 +34,23 @@ export function AdminTeacherProfilePage() {
         </p>
       </div>
 
-      <Onboarding />
+      {teacher.status === 'loading' ? (
+        <LoadingState />
+      ) : teacher.status === 'ready' ? (
+        <Card className="text-center py-6">
+          <div className="mx-auto mb-3 w-14 h-14 rounded-full bg-ok-soft text-ok-text flex items-center justify-center">
+            <CheckCircle2 size={28} />
+          </div>
+          <div className="type-section mb-1">
+            {t('platformAdmin.createProfileAlreadyTitle')}
+          </div>
+          <p className="text-muted type-secondary mb-0">
+            {t('platformAdmin.createProfileAlreadyBody')}
+          </p>
+        </Card>
+      ) : (
+        <Onboarding />
+      )}
 
       <Link
         to="/admin"
