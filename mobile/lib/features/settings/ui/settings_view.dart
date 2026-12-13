@@ -219,15 +219,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       }
     });
 
+    // جوّه قشرة التطبيق (فرع «المزيد») زي الويب: الشريط العلوي
+    // من القشرة نفسها، فمفيش AppBar تاني هنا.
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.shell_title_settings),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: l10n.shell_back,
-          onPressed: () => context.pop(),
-        ),
-      ),
       body: switch (formState.settings) {
         UiLoading<TeacherSettings>() ||
         UiInitial<TeacherSettings>() =>

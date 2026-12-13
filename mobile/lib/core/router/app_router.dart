@@ -174,6 +174,62 @@ GoRouter createAppRouter(
                   path: '/more',
                   builder: (context, state) => const MoreView(),
                 ),
+                GoRoute(
+                  path: '/settings',
+                  builder: (context, state) => const SettingsView(),
+                ),
+                GoRoute(
+                  path: '/settings/assistant-key',
+                  builder: (context, state) => const AssistantKeyView(),
+                ),
+                GoRoute(
+                  path: '/settings/team',
+                  builder: (context, state) => const FeatureGate(
+                    featureKey: 'team_accounts',
+                    standalone: true,
+                    child: TeamView(),
+                  ),
+                ),
+                GoRoute(
+                  path: '/settings/plan',
+                  builder: (context, state) => const PlanView(),
+                ),
+                GoRoute(
+                  path: '/settings/centres',
+                  builder: (context, state) => const FeatureGate(
+                    featureKey: 'multi_centre',
+                    standalone: true,
+                    child: CentresView(),
+                  ),
+                ),
+                GoRoute(
+                  path: '/settings/app',
+                  builder: (context, state) => const SettingsAppView(),
+                ),
+                GoRoute(
+                  path: '/settings/booking-link',
+                  builder: (context, state) => const FeatureGate(
+                    featureKey: 'booking_page',
+                    standalone: true,
+                    child: SettingsBookingLinkView(),
+                  ),
+                ),
+                GoRoute(
+                  path: '/settings/about',
+                  builder: (context, state) => const SettingsAboutView(),
+                ),
+                GoRoute(
+                  path: '/settings/push',
+                  builder: (context, state) => const SettingsPushView(),
+                ),
+                GoRoute(
+                  path: '/settings/advanced',
+                  builder: (context, state) => const AdvancedSettingsView(),
+                ),
+                GoRoute(
+                  path: '/settings/errors',
+                  builder: (context, state) => const ErrorLogView(),
+                ),
                 // «تصدير واستيراد» — مرآة `/export` في الويب: تصل من فهرس
                 // الإعدادات، وتبقى داخل القشرة (تبويب «المزيد»).
                 GoRoute(
@@ -228,10 +284,6 @@ GoRouter createAppRouter(
               sessionId: state.pathParameters['sessionId']!,
             ),
           ),
-        ),
-        GoRoute(
-          path: '/settings',
-          builder: (context, state) => const SettingsView(),
         ),
         GoRoute(
           path: '/privacy',
@@ -323,20 +375,8 @@ GoRouter createAppRouter(
         // F3-T2 — شاشة مفتاح مزوّد المساعد في الإعدادات (عقود v3.1
         // §9-1): خارج القشرة، والدخول إليها من الإعدادات ومن بطاقة
         // «بلا مفتاح» في الشات (لا تبويب خامس).
-        GoRoute(
-          path: '/settings/assistant-key',
-          builder: (context, state) => const AssistantKeyView(),
-        ),
         // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): خارج القشرة،
         // والدخول إليها من الإعدادات (لا تبويب خامس).
-        GoRoute(
-          path: '/settings/team',
-          builder: (context, state) => const FeatureGate(
-            featureKey: 'team_accounts',
-            standalone: true,
-            child: TeamView(),
-          ),
-        ),
         GoRoute(
           path: '/feedback',
           builder: (context, state) => const FeatureGate(
@@ -517,18 +557,6 @@ GoRouter createAppRouter(
         // F3-T12 — شاشة الباقة (§9-10) + شاشة المراكز (§9-9):
         // خارج القشرة، والدخول من الإعدادات (لا تبويب خامس
         // ولا صفحة «المزيد»).
-        GoRoute(
-          path: '/settings/plan',
-          builder: (context, state) => const PlanView(),
-        ),
-        GoRoute(
-          path: '/settings/centres',
-          builder: (context, state) => const FeatureGate(
-            featureKey: 'multi_centre',
-            standalone: true,
-            child: CentresView(),
-          ),
-        ),
         // المالية — مرآة مسارات الويب `/money` و`/money/month`
         // و`/money/day` و`/money/ledger` (أربع شاشات).
         GoRoute(
@@ -564,35 +592,11 @@ GoRouter createAppRouter(
           ),
         ),
         // «إعدادات التطبيق» — مرآة مسار الويب `/settings/app`.
-        GoRoute(
-          path: '/settings/app',
-          builder: (context, state) => const SettingsAppView(),
-        ),
         // «صفحة الحجز العامة» — مرآة مسار الويب `/settings/booking-link`.
-        GoRoute(
-          path: '/settings/booking-link',
-          builder: (context, state) => const FeatureGate(
-            featureKey: 'booking_page',
-            standalone: true,
-            child: SettingsBookingLinkView(),
-          ),
-        ),
         // «إشعارات Push» — مرآة مسار الويب `/settings/push`.
         // «حول التطبيق» — مرآة مسار الويب `/settings/about`.
-        GoRoute(
-          path: '/settings/about',
-          builder: (context, state) => const SettingsAboutView(),
-        ),
-        GoRoute(
-          path: '/settings/push',
-          builder: (context, state) => const SettingsPushView(),
-        ),
         // «إعدادات متقدمة» — مرآة مسار الويب `/settings/advanced`
         // (`AdvancedPage`، مالك فقط): صفحة فرعية خارج القشرة.
-        GoRoute(
-          path: '/settings/advanced',
-          builder: (context, state) => const AdvancedSettingsView(),
-        ),
         // F3-T7 — أدمن المنصة (عقود §9-4 v3.9): خارج القشرة،
         // والدخول من صف في الإعدادات يظهر للأدمن بس (إخفاء عرض —
         // البوابة داخل الشاشة بالترتيب الحرفي، والـRPC هو التفويض).
@@ -617,10 +621,6 @@ GoRouter createAppRouter(
         // القشرة. ⚠️ مدخل التنقّل إليها من الإعدادات مخفي في v1
         // (أمر مالك 2026-11-30 — نمط #182: إخفاء عرض فقط؛ المسار
         // والشاشة والطبقة كاملة).
-        GoRoute(
-          path: '/settings/errors',
-          builder: (context, state) => const ErrorLogView(),
-        ),
       ],
     );
 

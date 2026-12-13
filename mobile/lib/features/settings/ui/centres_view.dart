@@ -41,7 +41,6 @@ class _CentresViewState extends ConsumerState<CentresView> {
     final state = ref.watch(centresViewModelProvider);
     final vm = ref.read(centresViewModelProvider.notifier);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settings_section_centres)),
       body: switch (state.status) {
         UiLoading<CentresData>() || UiInitial<CentresData>() =>
           const LoadingState(),
