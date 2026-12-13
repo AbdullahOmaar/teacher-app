@@ -179,6 +179,38 @@ class SettingsMoneySection extends StatelessWidget {
           controller: templateController,
           maxLines: 3,
         ),
+        const SizedBox(height: 8),
+        // منتقي متغيّرات القالب (مرآة `AppSettingsSection.tsx`): ضغطة
+        // الشريحة بتدرج المفتاح الخام مكان المؤشر — والمحرر بيعرضه شريحة
+        // موسومة بالعربي زي الويب.
+        AppChipRow(
+          children: [
+            for (final variable in waTemplateVariables)
+              AppChip(
+                label: switch (variable) {
+                  '{guardian}' => l10n.settings_wa_var_guardian,
+                  '{name}' => l10n.settings_wa_var_student,
+                  '{period}' => l10n.settings_wa_var_period,
+                  '{paid}' => l10n.settings_wa_var_paid,
+                  '{total}' => l10n.settings_wa_var_total,
+                  _ => l10n.settings_wa_var_balance,
+                },
+                selected: false,
+                onSelected: (_) => insertWaTemplateVariable(
+                  templateController,
+                  variable,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.settings_wa_template_vars_hint,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: context.appColors.muted,
+            height: 1.6,
+          ),
+        ),
         const SizedBox(height: 20),
         PageToolBar(title: l10n.settings_section_account),
         const SizedBox(height: 8),
@@ -881,4 +913,27 @@ class SettingsAboutSection extends StatelessWidget {
       ],
     );
   }
+}
+
+/// مفاتيح متغيّرات قالب الإيصال بترتيب الويب (`RECEIPT_TEMPLATE_KEYS`).
+const waTemplateVariables = <String>[
+  '{guardian}',
+  '{name}',
+  '{period}',
+  '{paid}',
+  '{total}',
+  '{balance}',
+];
+
+/// إدراج مفتاح متغيّر مكان المؤشر في محرر القالب (أو في الآخر لو مفيش مؤشر).
+void insertWaTemplateVariable(TextEditingController controller, String key) {
+  final text = controller.text;
+  final selection = controller.selection;
+  final start = selection.isValid ? selection.start : text.length;
+  final end = selection.isValid ? selection.end : text.length;
+  final next = text.replaceRange(start, end, key);
+  controller.value = TextEditingValue(
+    text: next,
+    selection: TextSelection.collapsed(offset: start + key.length),
+  );
 }
