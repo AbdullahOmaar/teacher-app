@@ -54,6 +54,18 @@ String formatFullDate(AppLocalizations l10n, DateTime date) {
       '${monthName(l10n, date.month)} ${date.year}';
 }
 
+/// تاريخ ووقت من ISO — مرآة `formatDateTimeAr` في الويب (تاريخ
+/// كامل + وقت 12 ساعة، أرقام لاتينية؛ بلا `DateFormat`). ISO فاسد
+/// يسقط لأول 10 حروف كما في الويب حرفيًا.
+String formatDateTime(AppLocalizations l10n, String iso) {
+  final parsed = DateTime.tryParse(iso);
+  if (parsed == null) return iso.length > 10 ? iso.substring(0, 10) : iso;
+  final local = parsed.toLocal();
+  final time =
+      '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}:00';
+  return '${formatFullDate(l10n, local)}، ${formatTimeOfDay(time)}';
+}
+
 /// تسمية فترة شهرية: «نوفمبر 2026» من 'YYYY-MM-DD' — `periodLabel`
 /// في الويب حرفيًا (اسم الشهر + السنة، أرقام لاتينية).
 String periodLabel(AppLocalizations l10n, String periodMonth) {

@@ -9,6 +9,11 @@ abstract class PortalRepository {
   Future<StudentPortalOverview> studentOverview(String rawToken);
 
   // جهة المدرس (داخل جلسة المدرس): إدارة الروابط والحسابات.
+
+  /// ولي الأمر المرتبط بالطالب (`useGuardianIdForStudent` في الويب) —
+  /// null إن لم يُربط بعد. مطابقة حساب كلمة السر في شيت ولي الأمر
+  /// (D2) وقسم حساب الدخول تعتمد عليه.
+  Future<String?> guardianIdForStudent(String teacherId, String studentId);
   Future<List<GuardianAccessToken>> guardianTokens(
     String teacherId, {
     String? studentId,

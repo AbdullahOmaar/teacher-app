@@ -13,6 +13,7 @@ import 'package:mister/core/widgets/app_sheet.dart';
 import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/portal/ui/portal_link_sheets.dart';
 import 'package:mister/features/students/ui/student_detail_view_model.dart';
 import 'package:mister/features/students/ui/student_form_sheet.dart';
 import 'package:mister/features/students/ui/students_list_view_model.dart';
@@ -153,6 +154,30 @@ class _StudentDetailViewState extends ConsumerState<StudentDetailView> {
           ),
         ),
         const SizedBox(height: 16),
+        // مداخل شيتَي روابط البوابة — نفس موضع الويب في ملف الطالب
+        // (detailPortalBtn/detailStudentPortalBtn).
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: l10n.students_detail_portal_btn,
+                icon: Icons.link_outlined,
+                variant: AppButtonVariant.soft,
+                onPressed: () => showGuardianLinkSheet(context, s),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: AppButton(
+                label: l10n.students_detail_student_portal_btn,
+                icon: Icons.school_outlined,
+                variant: AppButtonVariant.soft,
+                onPressed: () => showStudentLinkSheet(context, s),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
