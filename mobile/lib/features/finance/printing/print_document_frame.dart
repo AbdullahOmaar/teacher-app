@@ -20,6 +20,10 @@ abstract final class PrintPaperColors {
   static const Color line = Color(0xFFE5E7EB);
   static const Color ok = Color(0xFF15803D);
   static const Color warn = Color(0xFFB45309);
+
+  /// ‏--bad-text / --bad في الويب (الورقة فاتحة دائمًا) — بانر «ملغاة».
+  static const Color badText = Color(0xFFB91C1C);
+  static const Color badBorder = Color(0x66DC2626);
 }
 
 /// غلاف المستند: خلفية بيضاء + خط الطباعة + ترويسة الهوية.

@@ -1126,6 +1126,7 @@
   "invoices_sheet_receipt_group": "المجموعة:",
   "invoices_sheet_receipt_month": "الشهر:",
   "invoices_sheet_receipt_this_payment": "دفعة هذا الإيصال",
+  "invoices_sheet_receipt_voided": "ملغاة — الفاتورة دي اتلغت والدفعة دي اتعكست، مش محصّلة",
   "invoices_sheet_receipt_invoice_total": "إجمالي الفاتورة",
   "invoices_sheet_receipt_total_paid": "إجمالي المدفوع",
   "invoices_sheet_receipt_thanks": "شكراً لك",
@@ -6975,6 +6976,9 @@
   },
   "@invoices_sheet_receipt_this_payment": {
     "description": "مصدر الويب: invoices.sheetReceiptThisPayment"
+  },
+  "@invoices_sheet_receipt_voided": {
+    "description": "مصدر الويب: invoices.sheetReceiptVoided"
   },
   "@invoices_sheet_receipt_invoice_total": {
     "description": "مصدر الويب: invoices.sheetReceiptInvoiceTotal"
