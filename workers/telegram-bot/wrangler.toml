@@ -1,0 +1,20 @@
+name = "mister-telegram-bot"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# قراءة فقط: الـWorker بيضرب سوبابيز بـGET بس.
+# المفاتيح مش هنا — secrets على الـWorker:
+#   TG_TOKEN, WEBHOOK_SECRET, SUPABASE_SERVICE_KEY
+[vars]
+SUPABASE_URL = "https://cxnbhixbcpjlqjejalhb.supabase.co"
+
+# جلسات المحادثة (اختياري). لو الـbinding مش موجود، الجلسة تعيش في ذاكرة
+# الـisolate وتضيع لو الـisolate دار — المدرس يعيد /start وبس.
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "b1c90c7a78de4eaab03594fc4949b289"
+[observability]
+enabled = true
+
+preview_urls = false
