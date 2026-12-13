@@ -125,6 +125,12 @@ class _HomeBody extends StatelessWidget {
           child: Column(
             children: [
               AppListRow(
+                leading: const Icon(Icons.fact_check_outlined),
+                title: l10n.attendance_title,
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => context.push('/attendance'),
+              ),
+              AppListRow(
                 leading: const Icon(Icons.assignment_turned_in_outlined),
                 title: l10n.shell_title_homework,
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),

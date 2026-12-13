@@ -9,6 +9,7 @@ import 'package:mister/core/router/deep_link.dart';
 import 'package:mister/core/router/link_state_view.dart';
 import 'package:mister/core/router/session_guard.dart';
 import 'package:mister/features/activity/ui/activity_view.dart';
+import 'package:mister/features/attendance/ui/attendance_picker_view.dart';
 import 'package:mister/features/attendance/ui/attendance_session_view.dart';
 import 'package:mister/features/auth/ui/login_view.dart';
 import 'package:mister/features/analytics/ui/analytics_view.dart';
@@ -203,6 +204,13 @@ GoRouter createAppRouter(
             ),
           ],
         ),
+    // منتقي حصة الحضور (مزامنة الويب `/attendance`): تاريخ + حصص
+    // اليوم، واختيار حصة يفتح شاشتها أدناه. المدخل من قسم
+    // «التدريس» في الرئيسية (لا تبويب خامس).
+    GoRoute(
+      path: '/attendance',
+      builder: (context, state) => const AttendancePickerView(),
+    ),
         GoRoute(
           path: '/attendance/:sessionId',
           builder: (context, state) => AttendanceSessionView(
