@@ -102,9 +102,38 @@ abstract class SupabaseService {
     required Object rangeFrom,
   });
 
+  /// قراءة بترتيب متعدد الأعمدة + حد اختياري — لقوائم الويب ذات
+  /// الترتيب المركّب (حصص مجموعة: session_date ثم start_time تنازليًا
+  /// بحد 24؛ تقييمات: assess_date ثم created_at تنازليًا بلا حد).
+  Future<List<Map<String, dynamic>>> selectOrdered(
+    String table, {
+    required String columns,
+    required Map<String, Object> filters,
+    required List<({String column, bool ascending})> order,
+    int? limit,
+  });
+
   /// إدخال أو تحديث عند التعارض (idempotent) — لمزامنة الحضور.
   Future<void> upsertRow(String table, Map<String, dynamic> values,
       {required String onConflict,});
+
+  /// إدخال/تحديث جماعي بنداء واحد — لحفظ الدرجات الجماعي في الويب
+  /// (`upsert(upserts, { onConflict })`): ذرّي كنداء واحد، لا حلقة
+  /// صفوف قد تنجح جزئيًا بصمت.
+  Future<void> upsertRows(
+    String table,
+    List<Map<String, dynamic>> rows, {
+    required String onConflict,
+  });
+
+  /// حذف بفلاتر مساواة + «ضمن قائمة» على عمود — لمسح الدرجات
+  /// الجماعي في الويب (`.in('student_id', deletions)`).
+  Future<void> deleteIn(
+    String table, {
+    required Map<String, Object> filters,
+    required String inColumn,
+    required List<Object> inValues,
+  });
 
   Future<Map<String, dynamic>> insertRow(
       String table, Map<String, dynamic> values,);

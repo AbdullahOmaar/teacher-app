@@ -704,6 +704,8 @@
   "grades_pass_score_invalid": "Pass score must be a number zero or greater",
   "grades_pass_above_max": "Pass score ({pass}) is greater than the max score ({max}) — it must be less than or equal to it",
   "grades_score_above_max": "A score is greater than the max score ({max}) — fix it before saving",
+  "grades_max_score_too_large": "The final grade is too large — it must be 10000 or less",
+  "grades_max_below_recorded_score": "Max score ({max}) is below the highest recorded student score ({top}) — raise the max or correct the scores first",
   "grades_detail_summary_line": "{type} · {group} · {date} · Final {max} · Pass {pass}",
   "grades_detail_auto_save_hint": "Saves when you leave the field",
   "grades_detail_progress": "{progress} grades recorded",
@@ -5069,6 +5071,20 @@
     "description": "مصدر الويب: grades.scoreAboveMax",
     "placeholders": {
       "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@grades_max_score_too_large": {
+    "description": "مصدر الويب: grades.maxScoreTooLarge"
+  },
+  "@grades_max_below_recorded_score": {
+    "description": "مصدر الويب: grades.maxBelowRecordedScore",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "top": {
         "type": "String"
       }
     }

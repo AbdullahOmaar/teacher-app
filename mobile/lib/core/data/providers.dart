@@ -64,7 +64,9 @@ import 'package:mister/features/enrol/data/enrol_share_service.dart';
 import 'package:mister/features/feedback/data/teacher_feedback_repository.dart';
 import 'package:mister/features/feedback/data/teacher_feedback_repository_impl.dart';
 import 'package:mister/features/grades/data/grades_repository.dart';
+import 'package:mister/features/grades/data/grades_repository_impl.dart';
 import 'package:mister/features/homework/data/homework_repository.dart';
+import 'package:mister/features/homework/data/homework_repository_impl.dart';
 import 'package:mister/features/notifications/data/notifications_repository.dart';
 import 'package:mister/features/plan/data/plan_repository.dart';
 import 'package:mister/features/plan/data/plan_repository_impl.dart';
@@ -271,15 +273,17 @@ final pushLifecycleServiceProvider = Provider<PushLifecycleService>((ref) {
   return service;
 });
 
-/// F2-T2 — التدريس الموسّع (عقود v2.0 §8-2): التنفيذات الحقيقية عند
-/// طبقة البيانات لاحقًا؛ تُحقن هنا (override) كما في appDatabaseProvider —
-/// وفي وضع USE_FAKE_DATA تستبدلها main بالتنفيذات الوهمية.
+/// F2-T2 — التدريس الموسّع (عقود v2.0 §8-2): الواجبات والدرجات
+/// بتنفيذين حقيقيين فوق خدمة Supabase الوحيدة (مرآة homework/api.ts
+/// وgrades/api.ts في الويب)؛ وفي وضع USE_FAKE_DATA تستبدلهما main
+/// بالتنفيذين الوهميين. (atRisk/activity أدناه ما زالا بلا تنفيذ
+/// حقيقي — خارج نطاق بند الواجبات/الدرجات.)
 final homeworkRepositoryProvider = Provider<HomeworkRepository>(
-  (ref) => throw UnimplementedError('HomeworkRepository تُحقن في main'),
+  (ref) => HomeworkRepositoryImpl(ref.watch(supabaseServiceProvider)),
 );
 
 final gradesRepositoryProvider = Provider<GradesRepository>(
-  (ref) => throw UnimplementedError('GradesRepository تُحقن في main'),
+  (ref) => GradesRepositoryImpl(ref.watch(supabaseServiceProvider)),
 );
 
 final atRiskRepositoryProvider = Provider<AtRiskRepository>(
