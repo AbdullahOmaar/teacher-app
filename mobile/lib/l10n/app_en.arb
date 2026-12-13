@@ -15775,5 +15775,9 @@
     "description": "مصدر الويب: money.ledgerSavedSupplier"
   },
   "portal_api_error_temporary_title": "Something went wrong",
-  "portal_api_error_temporary_hint": "Your link is valid. Try again shortly."
+  "portal_api_error_temporary_hint": "Your link is valid. Try again shortly.",
+  "notifications_page_summary_quiet": "No urgent alerts",
+  "@notifications_page_summary_quiet": {
+    "description": "مصدر الويب: notifications.page.summaryQuiet — D130: العنوان يعدّ غير الصامت فقط"
+  }
 }

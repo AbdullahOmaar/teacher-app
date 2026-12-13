@@ -19,6 +19,16 @@ class FakeGroupsRepository implements GroupsRepository {
   }
 
   @override
+  Future<Map<String, int>> activeEnrollmentCounts(String teacherId) async {
+    await _delay();
+    return countActiveByGroup(_db.enrollments.map((e) {
+      final student =
+          _db.students.where((s) => s.id == e.studentId).firstOrNull;
+      return (groupId: e.groupId, studentPaused: student?.paused ?? false);
+    }),);
+  }
+
+  @override
   Future<Group?> get(String teacherId, String groupId) async {
     await _delay();
     for (final g in _db.groups) {

@@ -15781,5 +15781,9 @@
   },
   "@portal_api_error_temporary_hint": {
     "description": "مصدر الويب: portal.apiErrorTemporaryHint"
+  },
+  "notifications_page_summary_quiet": "مفيش تنبيهات عاجلة",
+  "@notifications_page_summary_quiet": {
+    "description": "مصدر الويب: notifications.page.summaryQuiet — D130: العنوان يعدّ غير الصامت فقط"
   }
 }

@@ -23,6 +23,22 @@ class GroupsRepositoryImpl implements GroupsRepository {
   }
 
   @override
+  Future<Map<String, int>> activeEnrollmentCounts(String teacherId) async {
+    // أعمدة الويب حرفيًا (fetchActiveEnrollmentCounts): تسجيلات مع
+    // حالة إيقاف الطالب، والعدّ النقي يستثني الموقوفين.
+    final rows = await _service.select('enrollments',
+        columns: 'group_id, students!inner(paused)',
+        filters: {'teacher_id': teacherId},);
+    return countActiveByGroup(rows.map((r) {
+      final student = (r['students'] as Map?)?.cast<String, dynamic>();
+      return (
+        groupId: r['group_id'] as String,
+        studentPaused: student?['paused'] as bool? ?? false,
+      );
+    }),);
+  }
+
+  @override
   Future<Group?> get(String teacherId, String groupId) async {
     final rows = await _service.select('groups',
         columns: groupCols, filters: {'teacher_id': teacherId, 'id': groupId},);
