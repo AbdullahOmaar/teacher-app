@@ -283,6 +283,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     const SizedBox(height: 20),
                     if (_mode == _AuthMode.signIn) ...[
                       AppButton(
+                        // مفتاح ثابت للتستات: نص «دخول» بقى موجود في
+                        // تبويب الدخول كمان فالبحث بالنص ملتبس.
+                        key: const Key('login-submit'),
                         label: state.submitting
                             ? l10n.auth_signing_in
                             : l10n.auth_sign_in_submit,
@@ -321,26 +324,6 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     ],
                   ],
                   const SizedBox(height: 20),
-                  AppButton(
-                    label: state.submitting
-                        ? l10n.auth_signing_in
-                        : l10n.auth_sign_in_submit,
-                    full: true,
-                    loading: state.submitting,
-                    onPressed:
-                        configured && !state.submitting ? _submitSignIn : null,
-                  ),
-                  const SizedBox(height: 8),
-                  AppButton(
-                    label: l10n.auth_forgot_password_link,
-                    variant: AppButtonVariant.ghost,
-                    full: true,
-                    loading: state.resetSending,
-                    onPressed: configured && !state.resetSending
-                        ? _forgotPassword
-                        : null,
-                  ),
-                  const SizedBox(height: 8),
                   // مدخل ولي الأمر/الطالب (مزامنة 2026-12-10): رابط
                   // موقّع أو حساب — الأسطح قائمة، ده طريق الوصول.
                   AppButton(

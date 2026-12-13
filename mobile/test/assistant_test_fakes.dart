@@ -185,6 +185,7 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   bool get hasSession => currentUserId != null;
+  @override
   Future<SignUpGatewayResult> signUpWithPassword({
     required String email,
     required String password,

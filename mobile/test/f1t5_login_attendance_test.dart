@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mister/core/widgets/app_button.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
@@ -129,7 +128,7 @@ void main() {
         '  teacher@mister.app ',
       );
       await tester.enterText(find.byType(TextField).at(1), 'secret123');
-      await tester.tap(find.widgetWithText(AppButton, 'دخول'));
+      await tester.tap(find.byKey(const Key('login-submit')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(auth.lastEmail, 'teacher@mister.app');
@@ -143,7 +142,7 @@ void main() {
       await tester.pump();
       await tester.enterText(find.byType(TextField).at(0), 't@mister.app');
       await tester.enterText(find.byType(TextField).at(1), 'secret123');
-      await tester.tap(find.widgetWithText(AppButton, 'دخول'));
+      await tester.tap(find.byKey(const Key('login-submit')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('ATTENDANCE-MARKER'), findsOneWidget);
@@ -159,7 +158,7 @@ void main() {
       await tester.pump();
       await tester.enterText(find.byType(TextField).at(0), 't@mister.app');
       await tester.enterText(find.byType(TextField).at(1), 'wrong-pass');
-      await tester.tap(find.widgetWithText(AppButton, 'دخول'));
+      await tester.tap(find.byKey(const Key('login-submit')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(
@@ -173,7 +172,7 @@ void main() {
         (tester) async {
       await tester.pumpWidget(loginApp());
       await tester.pump();
-      await tester.tap(find.widgetWithText(AppButton, 'دخول'));
+      await tester.tap(find.byKey(const Key('login-submit')));
       await tester.pump();
       expect(find.text('اكتب بريدك الإلكتروني الأول.'), findsOneWidget);
       expect(find.text('اكتب كلمة المرور.'), findsOneWidget);
@@ -318,7 +317,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       expect(find.text('سجّل دخولك علشان تكمل'), findsOneWidget);
-      expect(find.widgetWithText(AppButton, 'دخول'), findsOneWidget);
+      expect(find.byKey(const Key('login-submit')), findsOneWidget);
     });
   });
 }

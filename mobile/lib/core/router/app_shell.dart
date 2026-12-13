@@ -112,10 +112,14 @@ class AppShell extends ConsumerWidget {
       ),
       // حارس الفيتشر (0100): مفتاح المسار من سجل الفيتشرز، والحالة
       // المحسومة خادمياً تُرسم كما هي — نفس موضع الحارس في قشرة الويب.
-      body: switch (featureKeyForPath(path)) {
-        final key? => FeatureGate(featureKey: key, child: navigationShell),
-        _ => navigationShell,
-      },
+      // بوابة الهوية (مرآة AppShell في الويب): حساب محذوف ← شاشة
+      // الحذف، بلا ملف مدرّس ← إكمال الحساب، غير ذلك المحتوى.
+      body: IdentityGate(
+        child: switch (featureKeyForPath(path)) {
+          final key? => FeatureGate(featureKey: key, child: navigationShell),
+          _ => navigationShell,
+        },
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {
