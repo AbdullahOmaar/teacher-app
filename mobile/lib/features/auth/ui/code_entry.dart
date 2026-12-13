@@ -184,9 +184,12 @@ class _CodeEntryState extends State<CodeEntry> {
               onPressed: widget.busy ? null : widget.onBack,
             ),
             if (_resendIn > 0)
-              Text(
-                l10n.auth_resend_in('$_resendIn'),
-                style: TextStyle(fontSize: 13.5, color: colors.muted),
+              Flexible(
+                child: Text(
+                  l10n.auth_resend_in('$_resendIn'),
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 13.5, color: colors.muted),
+                ),
               )
             else
               AppButton(

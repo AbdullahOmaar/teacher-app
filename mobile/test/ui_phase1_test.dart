@@ -120,10 +120,9 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     // الويب (AppShell.tsx): أربعة تبويبات — الرئيسية · الطلاب · الفواتير ·
     // المزيد. «المجموعات» و«الجدول» وجهتان تحت «المزيد» مش تبويبين.
-    expect(find.text('الرئيسية'), findsWidgets);
-    expect(find.text('الطلاب'), findsWidgets);
-    expect(find.text('الفواتير'), findsWidgets);
-    expect(find.text('المزيد'), findsWidgets);
-    expect(find.text('المجموعات'), findsNothing);
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    final labels =
+        bar.destinations.cast<NavigationDestination>().map((d) => d.label);
+    expect(labels, ['الرئيسية', 'الطلاب', 'الفواتير', 'المزيد']);
   });
 }

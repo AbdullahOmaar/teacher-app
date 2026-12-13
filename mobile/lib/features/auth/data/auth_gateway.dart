@@ -67,6 +67,11 @@ abstract class AuthGateway {
   /// إعادة إرسال كود تأكيد التسجيل لنفس البريد (auth.resend
   /// نوع signup — حد الخادم رسالة كل 60 ثانية).
   Future<void> resendSignUpConfirmation(String email);
+  /// بدء الدخول بجوجل OAuth (3A-931 — مرآة `signInWithGoogle` في
+  /// الويب): يفتح المتصفح الخارجي، والرجوع برابط عميق `mister://`
+  /// يلتقطه تيار الجلسة. لا يُستدعى إلا بعد بوابة إعداد المزود
+  /// (`GoogleProviderGate`) — المزود المطفأ لا يصل هنا أبدًا.
+  Future<void> signInWithGoogle();
 
   /// طلب كود دخول بالهاتف — التوصيل عبر Send SMS Hook خادميًا
   /// (دالة `send-whatsapp-otp`)؛ `shouldCreateUser: false` عمدًا:
@@ -270,6 +275,26 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   bool get hasSession => _auth.currentSession != null;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    try {
+      final launched = await _auth.signInWithOAuth(
+        OAuthProvider.google,
+        // الرجوع برابط عميق للتطبيق نفسه (مخطط mister://) —
+        // intent filter الأندرويد/مخطط iOS في PR الروابط العميقة
+        // (#394 عند QA)؛ لحد دمجه الزر لا يعمل إلا إن فعّل المالك
+        // المزود على المشروع، وبوابة الإعداد تقفله قبل ذلك.
+        redirectTo: 'mister://login',
+      );
+      if (!launched) {
+        throw const AppError(
+            kind: AppErrorKind.auth, arbKey: 'auth_err_google_failed',);
+      }
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
 
   @override
   Future<void> signInWithPhoneOtp(String phoneE164) async {

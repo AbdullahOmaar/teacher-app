@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
@@ -9,6 +10,11 @@ import 'package:mister/features/auth/domain/auth_validation.dart';
 /// StudentForm). [pendingConfirmEmail] غير null = شاشة كود
 /// التأكيد معروضة بدل النموذج (مرآة `pendingConfirmEmail` في
 /// الويب — التبويبات تختفي عندها).
+import 'package:mister/features/auth/data/google_provider_gate.dart';
+import 'package:mister/features/auth/domain/login_throttle.dart';
+
+/// حالة شاشة الدخول — قيم الحقول حالة View (controllers)، والفيوموديل
+/// يملك أوامر الدخول/الاستعادة/جوجل وحالاتها (نمط StudentForm).
 class LoginState {
   const LoginState({
     this.submitting = false,
@@ -17,6 +23,9 @@ class LoginState {
     this.pendingConfirmEmail,
     this.pendingDisplayName = '',
     this.pendingPhone,
+    this.throttledSeconds,
+    this.showCodeCta = false,
+    this.googleBusy = false,
   });
 
   final bool submitting;
@@ -34,6 +43,17 @@ class LoginState {
   final String pendingDisplayName;
   final String? pendingPhone;
 
+  /// ثواني قفل الخنق المتبقية عند آخر محاولة محجوبة (مرآة
+  /// `errLoginThrottled` في الويب) — الـView تعرضها بصيغة الجمع.
+  final int? throttledSeconds;
+
+  /// إظهار زر «إدخال كود التأكيد» بعد خطأ «بريد غير مؤكد» فقط
+  /// (3A-904 — مرآة `showCodeCta` في الويب). الشاشة نفسها في
+  /// PR إنشاء الحساب (#389 عند QA) — هنا نقطة الربط.
+  final bool showCodeCta;
+
+  final bool googleBusy;
+
   LoginState copyWith({
     bool? submitting,
     AppError? error,
@@ -43,6 +63,10 @@ class LoginState {
     bool clearPendingConfirm = false,
     String? pendingDisplayName,
     String? pendingPhone,
+    int? throttledSeconds,
+    bool clearThrottled = false,
+    bool? showCodeCta,
+    bool? googleBusy,
   }) {
     return LoginState(
       submitting: submitting ?? this.submitting,
@@ -53,35 +77,86 @@ class LoginState {
           : (pendingConfirmEmail ?? this.pendingConfirmEmail),
       pendingDisplayName: pendingDisplayName ?? this.pendingDisplayName,
       pendingPhone: pendingPhone ?? this.pendingPhone,
+      throttledSeconds:
+          clearThrottled ? null : (throttledSeconds ?? this.throttledSeconds),
+      showCodeCta: showCodeCta ?? this.showCodeCta,
+      googleBusy: googleBusy ?? this.googleBusy,
     );
   }
 }
 
+/// بوابة الدخول بجوجل للواجهة — «جارٍ الفحص» حتى تحسم، ثم «متاح»
+/// أو «غير متاح» (مرآة `useGoogleProviderGate`). بلا عميل مهيأ لا
+/// فحص أصلًا: «غير متاح» والرسالة المصممة، بلا لمس سلسلة المصادقة.
+final googleGateProvider = FutureProvider<GoogleGateState>((ref) async {
+  if (!ref.watch(supabaseConfiguredProvider)) {
+    return GoogleGateState.unavailable;
+  }
+  return ref.watch(authRepositoryProvider).googleGateState();
+});
+
 /// فيوموديل الدخول وإنشاء الحساب — مرآة `LoginPage` في الويب:
 /// دخول بالبريد وكلمة السر، إنشاء حساب ببوابة دعوة + كود تأكيد
-/// عند تفعيله، واستعادة كلمة السر بالبريد. حلّ @handle لبريد
-/// غير موجود في طبقة المصادقة أصلًا فلا سطح له هنا.
+/// عند تفعيله، واستعادة كلمة السر بالبريد، وبوابة جوجل. حلّ @handle
+/// لبريد غير موجود في طبقة المصادقة أصلًا فلا سطح له هنا.
 class LoginViewModel extends Notifier<LoginState> {
   @override
   LoginState build() => const LoginState();
 
   /// تسجيل الدخول — true عند النجاح (الملاحة على الـView/الحارس).
+  /// خنق العميل (F2 — مرآة الويب): القفل التصاعدي لنفس البريد على
+  /// هذا الجهاز يُفحص قبل أي نداء شبكة، وكل فشل يُسجَّل، والنجاح
+  /// يصفّر العدّاد.
   Future<bool> signIn({
     required String email,
     required String password,
   }) async {
-    state = state.copyWith(submitting: true, clearError: true);
+    final throttle = ref.read(loginThrottleStoreProvider);
+    final nowMs = ref.read(nowProvider)().millisecondsSinceEpoch;
+    final waitSec = loginThrottleWaitSeconds(
+      await throttle.stateFor(email, nowMs),
+      nowMs,
+    );
+    if (waitSec > 0) {
+      state = state.copyWith(
+        clearError: true,
+        throttledSeconds: waitSec,
+        showCodeCta: false,
+      );
+      return false;
+    }
+    state = state.copyWith(
+      submitting: true,
+      clearError: true,
+      clearThrottled: true,
+      showCodeCta: false,
+    );
     try {
       await ref.read(authRepositoryProvider).signInWithEmail(
             email: email.trim(),
             password: password,
           );
+      await throttle.clear(email);
       state = state.copyWith(submitting: false);
       return true;
     } on AppError catch (e) {
-      state = state.copyWith(submitting: false, error: e);
+      await throttle.saveFailure(
+        email,
+        ref.read(nowProvider)().millisecondsSinceEpoch,
+      );
+      state = state.copyWith(
+        submitting: false,
+        error: e,
+        // بريد غير مؤكد ليس طريقاً مسدوداً (3A-904): زر يفتح شاشة
+        // إدخال كود التأكيد لنفس البريد.
+        showCodeCta: e.arbKey == 'auth_email_not_confirmed',
+      );
       return false;
     } catch (_) {
+      await throttle.saveFailure(
+        email,
+        ref.read(nowProvider)().millisecondsSinceEpoch,
+      );
       state = state.copyWith(
         submitting: false,
         error: AppError.unknown(),
@@ -104,20 +179,23 @@ class LoginViewModel extends Notifier<LoginState> {
     AppError? validation;
     if (displayName.trim().isEmpty) {
       validation = const AppError(
-          kind: AppErrorKind.validation, arbKey: 'auth_name_required',);
+        kind: AppErrorKind.validation,
+        arbKey: 'auth_name_required',
+      );
     } else {
       final emailKey = validateEmailFieldKey(email);
       if (emailKey != null) {
-        validation =
-            AppError(kind: AppErrorKind.validation, arbKey: emailKey);
+        validation = AppError(kind: AppErrorKind.validation, arbKey: emailKey);
       } else if (password.length < 8) {
         validation = const AppError(
-            kind: AppErrorKind.validation,
-            arbKey: 'auth_password_too_short',);
+          kind: AppErrorKind.validation,
+          arbKey: 'auth_password_too_short',
+        );
       } else if (password != passwordConfirm) {
         validation = const AppError(
-            kind: AppErrorKind.validation,
-            arbKey: 'auth_password_mismatch',);
+          kind: AppErrorKind.validation,
+          arbKey: 'auth_password_mismatch',
+        );
       }
     }
     if (validation != null) {
@@ -148,7 +226,9 @@ class LoginViewModel extends Notifier<LoginState> {
       state = state.copyWith(
         submitting: false,
         error: const AppError(
-            kind: AppErrorKind.unknown, arbKey: 'auth_sign_up_failed',),
+          kind: AppErrorKind.unknown,
+          arbKey: 'auth_sign_up_failed',
+        ),
       );
       return null;
     }
@@ -169,25 +249,72 @@ class LoginViewModel extends Notifier<LoginState> {
     state = state.copyWith(clearPendingConfirm: true, clearError: true);
   }
 
-  /// تأكيد كود التسجيل — يرمي AppError مصممًا عند الفشل
-  /// (ودجت الكود يعرضه)؛ النجاح يصدر الجلسة فيعيد الحارس
-  /// التوجيه للرئيسية.
-  Future<void> confirmCode(String code) async {
-    final email = state.pendingConfirmEmail;
-    if (email == null) return;
-    await ref.read(authRepositoryProvider).confirmSignUpCode(
+  Future<bool> confirmCode(String code) => _runCodeAction(
+        'auth_err_otp_invalid',
+        (repo, email) => repo.confirmSignUpCode(
           email: email,
           code: code,
           displayName: state.pendingDisplayName,
           phone: state.pendingPhone,
-        );
+        ),
+      );
+
+  Future<bool> resendCode() => _runCodeAction(
+        'auth_resend_failed',
+        (repo, email) => repo.resendSignUpConfirmation(email),
+      );
+
+  Future<bool> _runCodeAction(
+    String fallbackKey,
+    Future<void> Function(AuthRepository repo, String email) action,
+  ) async {
+    final email = state.pendingConfirmEmail;
+    if (email == null || state.submitting) return false;
+    state = state.copyWith(submitting: true, clearError: true);
+    try {
+      await action(ref.read(authRepositoryProvider), email);
+      state = state.copyWith(submitting: false);
+      return true;
+    } on AppError catch (error) {
+      state = state.copyWith(submitting: false, error: error);
+      return false;
+    } catch (_) {
+      state = state.copyWith(
+        submitting: false,
+        error: AppError(kind: AppErrorKind.unknown, arbKey: fallbackKey),
+      );
+      return false;
+    }
   }
 
-  /// إعادة إرسال كود التأكيد — يرمي AppError عند الفشل.
-  Future<void> resendCode() async {
-    final email = state.pendingConfirmEmail;
-    if (email == null) return;
-    await ref.read(authRepositoryProvider).resendSignUpConfirmation(email);
+  /// الدخول بجوجل (3A-931): النجاح يفتح المتصفح الخارجي فلا تُصفّى
+  /// حالة الانتظار فورًا (الصفحة تُترك) — والفشل قبل التحويل يظهر
+  /// برسالة مصممة وتتصفّر الحالة فيبقى المسار قابلًا للمحاولة.
+  Future<void> signInWithGoogle() async {
+    state = state.copyWith(
+      googleBusy: true,
+      clearError: true,
+      clearThrottled: true,
+    );
+    try {
+      await ref.read(authRepositoryProvider).signInWithGoogle();
+    } on AppError catch (e) {
+      state = state.copyWith(googleBusy: false, error: e);
+    } catch (_) {
+      state = state.copyWith(
+        googleBusy: false,
+        error: const AppError(
+          kind: AppErrorKind.auth,
+          arbKey: 'auth_err_google_failed',
+        ),
+      );
+    }
+  }
+
+  /// ضغط زر كود التأكيد: يخفي الزر والخطأ (مرآة الويب) — فتح شاشة
+  /// الكود نفسها نقطة ربط PR إنشاء الحساب (#389).
+  void dismissCodeCta() {
+    state = state.copyWith(showCodeCta: false, clearError: true);
   }
 
   /// إرسال رسالة استعادة كلمة السر — يعيد AppError عند الفشل

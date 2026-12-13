@@ -27,6 +27,10 @@ class FakeBiometrics implements BiometricGateway {
 }
 
 class FakeAuthGateway implements AuthGateway {
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
   Object? errorToThrow;
   bool signedIn = false;
   int resetCalls = 0;

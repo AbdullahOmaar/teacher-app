@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
@@ -43,6 +45,9 @@ Widget _harness(Widget child, List<Override> overrides) {
 }
 
 void main() {
+  // خنق محاولات الدخول يقرأ SharedPreferences — قيمة ابتدائية فاضية.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('حارس الجلسة — قرارات التوجيه النقية', () {
     test('غير معروف: لا توجيه أبدًا', () {
       final guard = SessionGuard();
@@ -80,6 +85,20 @@ void main() {
   group('شاشة الدخول', () {
     late FakeAuthRepository auth;
 
+    setUpAll(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final fonts = FontLoader('IBM Plex Sans Arabic');
+      for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        fonts.addFont(
+          rootBundle.load('assets/fonts/IBMPlexSansArabic-$weight.ttf'),
+        );
+      }
+      await fonts.load();
+      final icons = FontLoader('MaterialIcons')
+        ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+      await icons.load();
+    });
+
     setUp(() => auth = FakeAuthRepository());
 
     Widget loginApp({String initial = '/login'}) {
@@ -93,8 +112,7 @@ void main() {
           ),
           GoRoute(
             path: '/attendance/:id',
-            builder: (_, __) =>
-                const Scaffold(body: Text('ATTENDANCE-MARKER')),
+            builder: (_, __) => const Scaffold(body: Text('ATTENDANCE-MARKER')),
           ),
         ],
       );
@@ -118,6 +136,18 @@ void main() {
         ),
       );
     }
+
+    testWidgets('Login form at 390×844', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(loginApp());
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(LoginView),
+        matchesGoldenFile('goldens/parity390_login_light.png'),
+      );
+    });
 
     testWidgets('نجاح الدخول ينقل للرئيسية ويرسل البريد مقصوصًا',
         (tester) async {
@@ -166,6 +196,62 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('HOME-MARKER'), findsNothing);
+    });
+
+    testWidgets('Fourth failed attempt is blocked locally', (tester) async {
+      auth.signInError = const AppError(
+        kind: AppErrorKind.auth,
+        arbKey: 'auth_invalid_credentials',
+      );
+      await tester.pumpWidget(loginApp());
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        'teacher@example.com',
+      );
+      await tester.enterText(find.byType(TextField).at(1), 'wrong-pass');
+      final submit = find.byKey(const Key('login-submit'));
+      for (var attempt = 0; attempt < 4; attempt++) {
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+      }
+      expect(auth.signInCalls, 3);
+      expect(find.textContaining('محاولات دخول فاشلة كتير'), findsOneWidget);
+    });
+
+    testWidgets('Invalid confirmation code stays on the confirmation screen',
+        (tester) async {
+      auth.signInError = const AppError(
+        kind: AppErrorKind.auth,
+        arbKey: 'auth_email_not_confirmed',
+      );
+      auth.confirmSignUpError = const AppError(
+        kind: AppErrorKind.auth,
+        arbKey: 'auth_err_otp_invalid',
+      );
+      await tester.pumpWidget(loginApp());
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        'teacher@example.com',
+      );
+      await tester.enterText(find.byType(TextField).at(1), 'secret123');
+      await tester.tap(find.byKey(const Key('login-submit')));
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(tester.element(find.byType(LoginView)));
+      final openCode = find.text(l10n.auth_enter_confirmation_code);
+      await tester.ensureVisible(openCode);
+      await tester.tap(openCode);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '123456');
+      final verify = find.text(l10n.auth_verify_code);
+      await tester.ensureVisible(verify);
+      await tester.tap(verify);
+      await tester.pump();
+      expect(find.text(l10n.auth_err_otp_invalid), findsOneWidget);
+      expect(find.text('HOME-MARKER'), findsNothing);
+      expect(auth.signedIn, isFalse);
     });
 
     testWidgets('حقول فارغة: أخطاء حقول عربية بلا أي نداء للريبو',
@@ -301,8 +387,7 @@ void main() {
             sessionGuardProvider.overrideWithValue(guard),
             studentsRepositoryProvider
                 .overrideWithValue(FakeStudentsRepository()),
-            groupsRepositoryProvider
-                .overrideWithValue(FakeGroupsRepository()),
+            groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
             scheduleRepositoryProvider
                 .overrideWithValue(FakeScheduleRepository()),
             currentTeacherIdProvider

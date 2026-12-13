@@ -5,6 +5,7 @@ import 'package:mister/features/attendance/data/attendance_repository.dart';
 import 'package:mister/features/attendance/domain/models/attendance.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
+import 'package:mister/features/auth/data/google_provider_gate.dart';
 
 /// وهميات F1-T5/F1-T7 لاختبارات الدخول والحضور — بنفس واجهات
 /// العقد حرفيًا، وبلا أي خادم (نمط وهميات المشروع).
@@ -12,7 +13,16 @@ import 'package:mister/features/schedule/domain/models/session.dart';
 /// ريبو مصادقة وهمي: نجاح افتراضي، وفشل قابل للضبط، وتيار جلسة
 /// يبثّ عند الدخول/الخروج.
 class FakeAuthRepository implements AuthRepository {
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<GoogleGateState> googleGateState() async =>
+      GoogleGateState.unavailable;
+
+  int signInCalls = 0;
   AppError? signInError;
+  AppError? confirmSignUpError;
   AppError? resetError;
   AppError? recoveryCodeError;
   AppError? adoptLinkError;
@@ -32,6 +42,7 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
+    signInCalls++;
     final error = signInError;
     if (error != null) throw error;
     lastEmail = email;
@@ -116,6 +127,8 @@ class FakeAuthRepository implements AuthRepository {
     String displayName = '',
     String? phone,
   }) async {
+    final error = confirmSignUpError;
+    if (error != null) throw error;
     lastConfirmedCode = code;
     signedIn = true;
     _authChanges.add(true);
@@ -138,8 +151,7 @@ class FakeAuthRepository implements AuthRepository {
       throw AppError.unknown();
 
   @override
-  Future<void> linkPhone(String phoneE164) async =>
-      throw AppError.unknown();
+  Future<void> linkPhone(String phoneE164) async => throw AppError.unknown();
 
   @override
   Future<void> confirmPhoneLink({
@@ -200,7 +212,8 @@ class FakeAttendanceRepository implements AttendanceRepository {
     AttendanceValue value,
   ) async {
     queue.removeWhere(
-      (i) => i.key == QueuedAttendanceItem.keyFor(teacherId, sessionId, studentId),
+      (i) =>
+          i.key == QueuedAttendanceItem.keyFor(teacherId, sessionId, studentId),
     );
     queue.add(
       QueuedAttendanceItem(

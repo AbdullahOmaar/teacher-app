@@ -4,6 +4,7 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
+import 'package:mister/features/auth/data/google_provider_gate.dart';
 import 'package:mister/features/auth/data/whatsapp_recovery_error_mapper.dart';
 import 'package:mister/features/auth/domain/recovery_link.dart';
 import 'package:mister/features/auth/domain/auth_validation.dart';
@@ -21,12 +22,15 @@ class AuthRepositoryImpl implements AuthRepository {
     this._service, {
     bool? whatsappEnabled,
     TeacherRepository? teacherRepository,
+    GoogleProviderGate? googleGate,
   })  : _whatsappEnabled = whatsappEnabled ?? FeatureFlags.whatsappOtp,
-        _teacherRepository = teacherRepository;
+        _teacherRepository = teacherRepository,
+        _googleGate = googleGate ?? GoogleProviderGate();
 
   final AuthGateway _gateway;
   final SupabaseService _service;
   final bool _whatsappEnabled;
+  final GoogleProviderGate _googleGate;
 
   /// لإنشاء ملف المدرّس في عقد ما بعد التسجيل — null في
   /// اختبارات لا تلمس المسار (الإكمال عندها لشاشة Onboarding).
@@ -72,6 +76,23 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   bool get isSignedIn => _gateway.hasSession;
+
+  @override
+  Future<GoogleGateState> googleGateState() async =>
+      await _googleGate.enabled()
+          ? GoogleGateState.enabled
+          : GoogleGateState.unavailable;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    // البوابة تسبق التحويل دائمًا (مرآة الويب): مزود غير مفعّل =
+    // رسالة مصممة، فلا يصل المستخدم لصفحة خطأ خام أبدًا.
+    if (!await _googleGate.enabled()) {
+      throw const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_google_not_enabled',);
+    }
+    await _gateway.signInWithGoogle();
+  }
 
   @override
   Stream<bool> get authStateChanges => _gateway.authStateChanges;

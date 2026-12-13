@@ -16281,5 +16281,11 @@
   "settings_account_deleted_title": "This account is deleted",
   "settings_account_deleted_body": "Your account was deleted on {date} and sign-in is closed for it. Your data will be erased permanently after {purgeDate}. If the deletion was a mistake, contact platform management before that date to recover the account.",
   "settings_account_deleted_sign_out": "Sign out",
-  "common_account_not_activated": "Your account is not activated yet — waiting for management approval"
+  "common_account_not_activated": "Your account is not activated yet — waiting for management approval",
+  "auth_or_divider": "or",
+  "auth_google_cta": "Continue with Google",
+  "auth_google_redirecting": "Redirecting to Google…",
+  "auth_err_google_not_enabled": "Google sign-in is not enabled on the platform yet — sign in with email and password for now.",
+  "auth_err_google_failed": "Could not complete Google sign-in — try again, or sign in with email and password.",
+  "auth_err_login_throttled": "{count, plural, one{Too many failed sign-in attempts — wait {count} second and try again.} two{Too many failed sign-in attempts — wait {count} seconds and try again.} other{Too many failed sign-in attempts — wait {count} seconds and try again.}}"
 }

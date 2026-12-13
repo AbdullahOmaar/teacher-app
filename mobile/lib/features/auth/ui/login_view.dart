@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +11,7 @@ import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/features/auth/domain/recovery_link.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
+import 'package:mister/features/auth/data/google_provider_gate.dart';
 import 'package:mister/features/auth/ui/code_entry.dart';
 import 'package:mister/features/auth/ui/handle_field.dart';
 import 'package:mister/features/auth/ui/login_view_model.dart';
@@ -74,6 +73,10 @@ class _LoginViewState extends ConsumerState<LoginView> {
           _password.text.isEmpty ? l10n.auth_err_password_required : null;
     });
     if (_emailError != null || _passwordError != null) return;
+    if (validateEmailFieldKey(email) != null) {
+      setState(() => _emailError = l10n.auth_auth_api_invalid_email);
+      return;
+    }
     final ok = await ref.read(loginViewModelProvider.notifier).signIn(
           email: email,
           password: _password.text,
@@ -137,6 +140,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
     final colors = context.appColors;
     final state = ref.watch(loginViewModelProvider);
     final configured = ref.watch(supabaseConfiguredProvider);
+    final googleGate =
+        ref.watch(googleGateProvider).valueOrNull ?? GoogleGateState.checking;
     final pendingEmail = state.pendingConfirmEmail;
     final enabled = configured && !state.submitting;
 
@@ -179,20 +184,14 @@ class _LoginViewState extends ConsumerState<LoginView> {
                       errorMessage: state.error == null
                           ? null
                           : localizeAppError(l10n, state.error!),
-                      onVerify: (code) {
-                        unawaited(
-                          ref
-                              .read(loginViewModelProvider.notifier)
-                              .confirmCode(code),
-                        );
-                        if (mounted) _goHome();
-                      },
-                      onResend: () async {
-                        await ref
+                      onVerify: (code) async {
+                        final ok = await ref
                             .read(loginViewModelProvider.notifier)
-                            .resendCode();
-                        return true;
+                            .confirmCode(code);
+                        if (ok && mounted) _goHome();
                       },
+                      onResend:
+                          ref.read(loginViewModelProvider.notifier).resendCode,
                       onBack: () => ref
                           .read(loginViewModelProvider.notifier)
                           .closeCodeEntry(),
@@ -255,6 +254,15 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         controller: _passwordConfirm,
                         obscureText: true,
                         enabled: enabled,
+                      ),
+                    ],
+                    if (_mode == _AuthMode.signIn &&
+                        state.throttledSeconds != null) ...[
+                      const SizedBox(height: 16),
+                      FormError(
+                        message: l10n.auth_err_login_throttled(
+                          state.throttledSeconds!,
+                        ),
                       ),
                     ],
                     if (state.error != null) ...[
@@ -332,6 +340,36 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     full: true,
                     onPressed: () => showPortalEntrySheet(context),
                   ),
+                  // زر جوجل محكوم ببوابة إعداد المزود: معطّل قبل الحسم
+                  // وعند غياب التفعيل، والرسالة المصممة تحت الزر عند
+                  // «غير متاح» — لا خطأ خام أبدًا.
+                  AppButton(
+                    label: state.googleBusy
+                        ? l10n.auth_google_redirecting
+                        : l10n.auth_google_cta,
+                    variant: AppButtonVariant.ghost,
+                    full: true,
+                    loading: state.googleBusy,
+                    onPressed: configured &&
+                            !state.googleBusy &&
+                            !state.submitting &&
+                            googleGate == GoogleGateState.enabled
+                        ? () => ref
+                            .read(loginViewModelProvider.notifier)
+                            .signInWithGoogle()
+                        : null,
+                  ),
+                  if (googleGate == GoogleGateState.unavailable) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.auth_err_google_not_enabled,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: colors.muted),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                   if (!configured) ...[
                     const SizedBox(height: 16),
                     Text(

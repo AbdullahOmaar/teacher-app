@@ -129,6 +129,9 @@ class FakeAuthGateway implements AuthGateway {
   });
 
   @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
   final String? currentUserId;
 
   @override

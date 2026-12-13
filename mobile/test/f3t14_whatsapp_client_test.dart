@@ -11,6 +11,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// بوابة Auth مسجّلة — كل نداء يُسجَّل باسمه ومعامله، وخطأ قابل
 /// للضبط يُرمى كما هو (محاكاة لترجمة البوابة الحقيقية).
 class RecordingAuthGateway implements AuthGateway {
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
   final List<String> calls = [];
   Object? errorToThrow;
 

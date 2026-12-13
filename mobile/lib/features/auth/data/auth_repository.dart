@@ -1,3 +1,5 @@
+import 'package:mister/features/auth/data/google_provider_gate.dart';
+
 /// عقود F1-T1 v1.1 (§3) — واجهة AuthRepository.
 /// التنفيذ في F1-T5 (GoTrue عبر SupabaseService).
 /// واتساب (F3-T14 — عقود v3.10 §9-11-ب): تنفيذ حقيقي خلف
@@ -37,6 +39,14 @@ abstract class AuthRepository {
   /// لقطة وجود جلسة الآن — شاشة الاستعادة تفرّع عليها بعد
   /// مهلة تجهيزها (مرآة `session` في الويب).
   bool get isSignedIn;
+  /// بوابة إعداد الدخول بجوجل (مرآة `useGoogleProviderGate` في
+  /// الويب): «متاح» فقط بإثبات تفعيل المزود من إعداد المشروع الحي،
+  /// وإلا «غير متاح» — الزر معطّل والرسالة المصممة ظاهرة.
+  Future<GoogleGateState> googleGateState();
+
+  /// الدخول بجوجل OAuth — البوابة تسبق التحويل دائمًا: مزود غير
+  /// مفعّل = خطأ مصمم `auth_err_google_not_enabled` بلا أي تحويل.
+  Future<void> signInWithGoogle();
   Stream<bool> get authStateChanges;
 
   /// إنشاء حساب مدرّس بالبريد — مرآة `handleSignUp` في الويب:

@@ -16326,5 +16326,11 @@
   },
   "@settings_account_deleted_body": {"description": "مصدر الويب: settings.accountDeletedBody", "placeholders": {"date": {"type": "String"}, "purgeDate": {"type": "String"}}},
   "settings_account_deleted_sign_out": "تسجيل الخروج",
-  "common_account_not_activated": "حسابك لسه مش مفعّل — في انتظار موافقة الإدارة"
+  "common_account_not_activated": "حسابك لسه مش مفعّل — في انتظار موافقة الإدارة",
+  "auth_or_divider": "أو",
+  "auth_google_cta": "الدخول بجوجل",
+  "auth_google_redirecting": "جارٍ التحويل إلى جوجل…",
+  "auth_err_google_not_enabled": "الدخول بجوجل مش مفعّل على المنصة لسه — ادخل بالإيميل وكلمة المرور دلوقتي.",
+  "auth_err_google_failed": "تعذّر إتمام الدخول بجوجل — حاول تاني، أو ادخل بالإيميل وكلمة المرور.",
+  "auth_err_login_throttled": "{count, plural, zero{محاولات دخول فاشلة كتير — استنى لحظة وجرّب تاني.} one{محاولات دخول فاشلة كتير — استنى ثانية واحدة وجرّب تاني.} two{محاولات دخول فاشلة كتير — استنى ثانيتين وجرّب تاني.} few{محاولات دخول فاشلة كتير — استنى {count} ثواني وجرّب تاني.} many{محاولات دخول فاشلة كتير — استنى {count} ثانية وجرّب تاني.} other{محاولات دخول فاشلة كتير — استنى {count} ثانية وجرّب تاني.}}"
 }
