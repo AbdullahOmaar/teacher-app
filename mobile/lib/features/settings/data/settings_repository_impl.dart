@@ -266,6 +266,16 @@ class SettingsRepositoryImpl implements SettingsRepository {
   }
 
   @override
+  Future<void> updatePrintFont(String teacherId, {required String? font}) async {
+    // upsert جزئي بعمود واحد — نفس ما تفعله بطاقة الويب.
+    await _supabase.upsertRow(
+      'teacher_settings',
+      {'teacher_id': teacherId, 'print_font': font},
+      onConflict: 'teacher_id',
+    );
+  }
+
+  @override
   Future<void> updateDigest(
     String teacherId, {
     required bool enabled,

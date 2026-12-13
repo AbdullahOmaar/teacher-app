@@ -239,6 +239,27 @@ class SettingsViewModel extends Notifier<SettingsFormState> {
     }
   }
 
+  /// حفظ خط الطباعة فور الاختيار — مرآة بطاقة الويب (كتابة جزئية).
+  Future<void> setPrintFont(String? font) async {
+    state = state.copyWith(clearNotice: true);
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(settingsRepositoryProvider);
+      await repo.updatePrintFont(teacherId, font: font);
+      final settings = await repo.get(teacherId);
+      state = state.copyWith(
+        settings: UiState.data(settings),
+        noticeKey: 'settings_settings_saved',
+      );
+    } catch (_) {
+      state = state.copyWith(
+        noticeKey: 'groups_form_save_error',
+        noticeError: true,
+      );
+      load();
+    }
+  }
+
   Future<void> setMascotVisible(bool visible) async {
     state = state.copyWith(clearNotice: true);
     try {

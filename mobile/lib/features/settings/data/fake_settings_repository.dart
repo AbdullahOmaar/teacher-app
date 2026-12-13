@@ -184,6 +184,15 @@ class FakeSettingsRepository implements SettingsRepository {
   }
 
   @override
+  Future<void> updatePrintFont(String teacherId, {required String? font}) async {
+    await _delay();
+    _db.teacherSettings = _db.teacherSettings.copyWith(
+      printFont: font,
+      updatedAt: FakeDatabase.nowFn(),
+    );
+  }
+
+  @override
   Future<void> updateMascotVisibility(
     String teacherId, {
     required bool visible,

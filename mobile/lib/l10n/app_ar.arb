@@ -407,9 +407,6 @@
   "common_crash_reload": "تحديث الصفحة",
   "common_bootstrap_error_body": "تعذّر بدء التطبيق دلوقتي — جرّب إعادة المحاولة. بياناتك على الخادم محفوظة ومفيش حاجة ضاعت.",
   "common_sign_in_first": "سجل الدخول أولاً",
-  "common_not_found_title": "الصفحة دي مش في الدفتر",
-  "common_not_found_hint": "الرابط ده مش موجود أو اتغيّر — ارجع للرئيسية وكمل من هناك.",
-  "common_not_found_home": "الرجوع للرئيسية",
   "common_sign_in_first_body": "البيانات دي خاصة بحسابك ومحمية — لازم تسجل دخول علشان تظهر.",
   "common_sign_in": "تسجيل الدخول",
   "common_no_teacher_title": "لا يوجد ملف مدرس مرتبط بحسابك",
@@ -14935,14 +14932,6 @@
   "@platform_admin_team_empty": {
     "description": "مصدر الويب: platformAdmin.teamEmpty"
   },
-  "platform_admin_audit_action_admin_granted": "منح صفة أدمن",
-  "@platform_admin_audit_action_admin_granted": {
-    "description": "مصدر الويب: platformAdmin.auditActionAdminGranted"
-  },
-  "platform_admin_audit_action_admin_revoked": "سحب صفة أدمن",
-  "@platform_admin_audit_action_admin_revoked": {
-    "description": "مصدر الويب: platformAdmin.auditActionAdminRevoked"
-  },
   "platform_admin_plans_title": "الخطط والفيتشرز",
   "@platform_admin_plans_title": {
     "description": "مصدر الويب: platformAdmin.plansTitle"
@@ -15182,7 +15171,7 @@
   "settings_print_font_tajawal": "تجول — Tajawal",
   "settings_print_font_almarai": "المراعي — Almarai",
   "settings_print_font_amiri": "أميري — Amiri (طابع كلاسيكي يناسب الامتحانات)",
-  "settings_print_font_preview": "معاينة: إيصال دفع — شكراً لك 123",
+  "settings_print_font_preview": "معاينة: ورقة امتحان — بسم الله الرحمن الرحيم، أجب عن الأسئلة الآتية 123",
   "invoices_print_title": "فاتورة {name}",
   "@invoices_print_title": {
     "placeholders": {
@@ -15954,7 +15943,6 @@
       }
     }
   },
-  "@profile_lessons_title": {"placeholders": {"title": {"type": "String"}}},
   "profile_lesson_new": "درس جديد",
   "profile_lesson_edit": "تعديل الدرس",
   "profile_lesson_actions": "إجراءات الدرس",
@@ -15980,7 +15968,6 @@
       }
     }
   },
-  "@profile_course_lessons_count": {"placeholders": {"count": {"type": "int"}}},
   "profile_lesson_delete_confirm_title": "حذف الدرس؟",
   "profile_lesson_delete_confirm_body": "الدرس هيتحذف نهائياً من الكورس ومش هيرجع.",
   "profile_move_up": "نقل لأعلى",
@@ -15996,7 +15983,6 @@
       }
     }
   },
-  "@profile_book_uploaded": {"placeholders": {"name": {"type": "String"}}},
   "profile_err_pdf_invalid": "الملف لازم يكون PDF.",
   "profile_err_pdf_too_large": "الملف كبير أوي (أكتر من 20 ميجا) — اختار ملف أصغر.",
   "profile_err_pdf_upload_failed": "ماقدرناش نرفع الملف — اتأكد من النت وحاول تاني.",
@@ -16022,7 +16008,6 @@
       }
     }
   },
-  "@profile_review_by_guardian": {"placeholders": {"name": {"type": "String"}}},
   "profile_review_by_student": "{name}",
   "@profile_review_by_student": {
     "placeholders": {
@@ -16031,7 +16016,6 @@
       }
     }
   },
-  "@profile_review_by_student": {"placeholders": {"name": {"type": "String"}}},
   "profile_review_by_guardian_anon": "ولي أمر",
   "profile_review_by_student_anon": "طالب",
   "profile_empty_posts": "لا منشورات منشورة بعد — تابع الصفحة قريباً.",
@@ -16054,146 +16038,250 @@
   "profile_avatar_label": "الصورة الشخصية (اختياري — تظهر في الشريط العلوي)",
   "profile_books_title": "الكتب",
   "portal_sheet_created_only_line": "اتعمل: {created}",
-  "@portal_sheet_created_only_line": {"description": "مصدر الويب: portal.sheetCreatedOnlyLine", "placeholders": {"created": {"type": "String"}}},
-  "@portal_sheet_created_only_line": {"description": "مصدر الويب: portal.sheetCreatedOnlyLine", "placeholders": {"created": {"type": "String"}}},
+  "@portal_sheet_created_only_line": {
+    "description": "مصدر الويب: portal.sheetCreatedOnlyLine",
+    "placeholders": {
+      "created": {
+        "type": "String"
+      }
+    }
+  },
   "portal_sheet_show_more_tokens": "عرض المزيد — {count} رابط إضافي",
-  "@portal_sheet_show_more_tokens": {"description": "مصدر الويب: portal.sheetShowMoreTokens", "placeholders": {"count": {"type": "String"}}},
-  "@portal_sheet_show_more_tokens": {"description": "مصدر الويب: portal.sheetShowMoreTokens", "placeholders": {"count": {"type": "String"}}},
+  "@portal_sheet_show_more_tokens": {
+    "description": "مصدر الويب: portal.sheetShowMoreTokens",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "portal_sheet_password_set_title": "ولي الأمر عنده كلمة سر دخول",
-  "@portal_sheet_password_set_title": {"description": "مصدر الويب: portal.sheetPasswordSetTitle"},
-  "@portal_sheet_password_set_title": {"description": "مصدر الويب: portal.sheetPasswordSetTitle"},
+  "@portal_sheet_password_set_title": {
+    "description": "مصدر الويب: portal.sheetPasswordSetTitle"
+  },
   "portal_sheet_password_set_body": "ولي الأمر ده عنده كلمة سر لبوابته — وبمجرد ما كلمة السر تبقى موجودة، روابط البوابة بتتقفل تلقائياً، فأي رابط جديد هيتولّد هيبقى مقفول أصلاً ومش هيفتح. ولي الأمر يدخل من صفحة البوابة باسم الدخول وكلمة السر، وتقدر تدير كلمة السر من قسم «حساب الدخول» اللي تحت في الشيت ده.",
-  "@portal_sheet_password_set_body": {"description": "مصدر الويب: portal.sheetPasswordSetBody"},
-  "@portal_sheet_password_set_body": {"description": "مصدر الويب: portal.sheetPasswordSetBody"},
+  "@portal_sheet_password_set_body": {
+    "description": "مصدر الويب: portal.sheetPasswordSetBody"
+  },
   "portal_sheet_owner_only_note": "توليد رابط بوابة ولي الأمر متاح لمالك السنتر فقط.",
-  "@portal_sheet_owner_only_note": {"description": "مصدر الويب: portal.sheetOwnerOnlyNote"},
-  "@portal_sheet_owner_only_note": {"description": "مصدر الويب: portal.sheetOwnerOnlyNote"},
+  "@portal_sheet_owner_only_note": {
+    "description": "مصدر الويب: portal.sheetOwnerOnlyNote"
+  },
   "portal_duration_label": "مدة صلاحية الرابط",
-  "@portal_duration_label": {"description": "مصدر الويب: portal.durationLabel"},
-  "@portal_duration_label": {"description": "مصدر الويب: portal.durationLabel"},
+  "@portal_duration_label": {
+    "description": "مصدر الويب: portal.durationLabel"
+  },
   "portal_duration_days": "{days} يوم",
-  "@portal_duration_days": {"description": "مصدر الويب: portal.durationDays", "placeholders": {"days": {"type": "String"}}},
-  "@portal_duration_days": {"description": "مصدر الويب: portal.durationDays", "placeholders": {"days": {"type": "String"}}},
+  "@portal_duration_days": {
+    "description": "مصدر الويب: portal.durationDays",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
   "portal_duration_custom_chip": "مدة مخصصة",
-  "@portal_duration_custom_chip": {"description": "مصدر الويب: portal.durationCustomChip"},
-  "@portal_duration_custom_chip": {"description": "مصدر الويب: portal.durationCustomChip"},
+  "@portal_duration_custom_chip": {
+    "description": "مصدر الويب: portal.durationCustomChip"
+  },
   "portal_duration_save_note": "اختيارك هنا بيتحفظ كمدة افتراضية لروابطك الجاية.",
-  "@portal_duration_save_note": {"description": "مصدر الويب: portal.durationSaveNote"},
-  "@portal_duration_save_note": {"description": "مصدر الويب: portal.durationSaveNote"},
+  "@portal_duration_save_note": {
+    "description": "مصدر الويب: portal.durationSaveNote"
+  },
   "portal_account_title": "حساب الدخول",
-  "@portal_account_title": {"description": "مصدر الويب: portal.accountTitle"},
-  "@portal_account_title": {"description": "مصدر الويب: portal.accountTitle"},
+  "@portal_account_title": {
+    "description": "مصدر الويب: portal.accountTitle"
+  },
   "portal_account_intro": "بدل الرابط بس: عيّن كلمة سر فيقدر صاحب الحساب يدخل بيها في أي وقت من صفحة البوابة باسم الدخول وكلمة السر.",
-  "@portal_account_intro": {"description": "مصدر الويب: portal.accountIntro"},
-  "@portal_account_intro": {"description": "مصدر الويب: portal.accountIntro"},
+  "@portal_account_intro": {
+    "description": "مصدر الويب: portal.accountIntro"
+  },
   "portal_account_no_guardian_yet": "ولّد رابط البوابة الأول علشان يتعرف ولي الأمر ويتربط بالطالب، وبعدين عيّن له كلمة سر هنا.",
-  "@portal_account_no_guardian_yet": {"description": "مصدر الويب: portal.accountNoGuardianYet"},
-  "@portal_account_no_guardian_yet": {"description": "مصدر الويب: portal.accountNoGuardianYet"},
+  "@portal_account_no_guardian_yet": {
+    "description": "مصدر الويب: portal.accountNoGuardianYet"
+  },
   "portal_account_active": "الحساب مفعّل",
-  "@portal_account_active": {"description": "مصدر الويب: portal.accountActive"},
-  "@portal_account_active": {"description": "مصدر الويب: portal.accountActive"},
+  "@portal_account_active": {
+    "description": "مصدر الويب: portal.accountActive"
+  },
   "portal_account_disabled": "الحساب موقوف",
-  "@portal_account_disabled": {"description": "مصدر الويب: portal.accountDisabled"},
-  "@portal_account_disabled": {"description": "مصدر الويب: portal.accountDisabled"},
+  "@portal_account_disabled": {
+    "description": "مصدر الويب: portal.accountDisabled"
+  },
   "portal_account_username_label": "اسم الدخول",
-  "@portal_account_username_label": {"description": "مصدر الويب: portal.accountUsernameLabel"},
-  "@portal_account_username_label": {"description": "مصدر الويب: portal.accountUsernameLabel"},
+  "@portal_account_username_label": {
+    "description": "مصدر الويب: portal.accountUsernameLabel"
+  },
   "portal_account_last_login": "آخر دخول: {value}",
-  "@portal_account_last_login": {"description": "مصدر الويب: portal.accountLastLogin", "placeholders": {"value": {"type": "String"}}},
-  "@portal_account_last_login": {"description": "مصدر الويب: portal.accountLastLogin", "placeholders": {"value": {"type": "String"}}},
+  "@portal_account_last_login": {
+    "description": "مصدر الويب: portal.accountLastLogin",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "portal_account_never_logged_in": "لسه ما دخلش بحسابه",
-  "@portal_account_never_logged_in": {"description": "مصدر الويب: portal.accountNeverLoggedIn"},
-  "@portal_account_never_logged_in": {"description": "مصدر الويب: portal.accountNeverLoggedIn"},
+  "@portal_account_never_logged_in": {
+    "description": "مصدر الويب: portal.accountNeverLoggedIn"
+  },
   "portal_account_disable": "إيقاف الحساب",
-  "@portal_account_disable": {"description": "مصدر الويب: portal.accountDisable"},
-  "@portal_account_disable": {"description": "مصدر الويب: portal.accountDisable"},
+  "@portal_account_disable": {
+    "description": "مصدر الويب: portal.accountDisable"
+  },
   "portal_account_enable": "تفعيل الحساب",
-  "@portal_account_enable": {"description": "مصدر الويب: portal.accountEnable"},
-  "@portal_account_enable": {"description": "مصدر الويب: portal.accountEnable"},
+  "@portal_account_enable": {
+    "description": "مصدر الويب: portal.accountEnable"
+  },
   "portal_account_revoke_sessions": "تسجيل الخروج من كل الأجهزة",
-  "@portal_account_revoke_sessions": {"description": "مصدر الويب: portal.accountRevokeSessions"},
-  "@portal_account_revoke_sessions": {"description": "مصدر الويب: portal.accountRevokeSessions"},
+  "@portal_account_revoke_sessions": {
+    "description": "مصدر الويب: portal.accountRevokeSessions"
+  },
   "portal_account_sessions_revoked_toast": "اتسجّل الخروج من كل الأجهزة",
-  "@portal_account_sessions_revoked_toast": {"description": "مصدر الويب: portal.accountSessionsRevokedToast"},
-  "@portal_account_sessions_revoked_toast": {"description": "مصدر الويب: portal.accountSessionsRevokedToast"},
+  "@portal_account_sessions_revoked_toast": {
+    "description": "مصدر الويب: portal.accountSessionsRevokedToast"
+  },
   "portal_account_error_generic": "حصلت مشكلة — حاول تاني",
-  "@portal_account_error_generic": {"description": "مصدر الويب: portal.accountErrorGeneric"},
-  "@portal_account_error_generic": {"description": "مصدر الويب: portal.accountErrorGeneric"},
+  "@portal_account_error_generic": {
+    "description": "مصدر الويب: portal.accountErrorGeneric"
+  },
   "portal_account_password_label": "كلمة السر",
-  "@portal_account_password_label": {"description": "مصدر الويب: portal.accountPasswordLabel"},
-  "@portal_account_password_label": {"description": "مصدر الويب: portal.accountPasswordLabel"},
+  "@portal_account_password_label": {
+    "description": "مصدر الويب: portal.accountPasswordLabel"
+  },
   "portal_account_password_for_hint": "لاسم الدخول {username}",
-  "@portal_account_password_for_hint": {"description": "مصدر الويب: portal.accountPasswordForHint", "placeholders": {"username": {"type": "String"}}},
-  "@portal_account_password_for_hint": {"description": "مصدر الويب: portal.accountPasswordForHint", "placeholders": {"username": {"type": "String"}}},
+  "@portal_account_password_for_hint": {
+    "description": "مصدر الويب: portal.accountPasswordForHint",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "portal_account_saving": "بنحفظ…",
-  "@portal_account_saving": {"description": "مصدر الويب: portal.accountSaving"},
-  "@portal_account_saving": {"description": "مصدر الويب: portal.accountSaving"},
+  "@portal_account_saving": {
+    "description": "مصدر الويب: portal.accountSaving"
+  },
   "portal_account_set_password": "تعيين كلمة السر",
-  "@portal_account_set_password": {"description": "مصدر الويب: portal.accountSetPassword"},
-  "@portal_account_set_password": {"description": "مصدر الويب: portal.accountSetPassword"},
+  "@portal_account_set_password": {
+    "description": "مصدر الويب: portal.accountSetPassword"
+  },
   "portal_account_reset_password": "إعادة تعيين كلمة السر",
-  "@portal_account_reset_password": {"description": "مصدر الويب: portal.accountResetPassword"},
-  "@portal_account_reset_password": {"description": "مصدر الويب: portal.accountResetPassword"},
+  "@portal_account_reset_password": {
+    "description": "مصدر الويب: portal.accountResetPassword"
+  },
   "portal_account_saved_title": "كلمة السر جاهزة",
-  "@portal_account_saved_title": {"description": "مصدر الويب: portal.accountSavedTitle"},
-  "@portal_account_saved_title": {"description": "مصدر الويب: portal.accountSavedTitle"},
+  "@portal_account_saved_title": {
+    "description": "مصدر الويب: portal.accountSavedTitle"
+  },
   "portal_account_saved_note": "ابعت البيانات لصاحبها دلوقتي — كلمة السر اللي كتبتها مش هتظهر تاني هنا.",
-  "@portal_account_saved_note": {"description": "مصدر الويب: portal.accountSavedNote"},
-  "@portal_account_saved_note": {"description": "مصدر الويب: portal.accountSavedNote"},
+  "@portal_account_saved_note": {
+    "description": "مصدر الويب: portal.accountSavedNote"
+  },
   "portal_account_send_whatsapp": "إرسال البيانات واتساب",
-  "@portal_account_send_whatsapp": {"description": "مصدر الويب: portal.accountSendWhatsapp"},
-  "@portal_account_send_whatsapp": {"description": "مصدر الويب: portal.accountSendWhatsapp"},
+  "@portal_account_send_whatsapp": {
+    "description": "مصدر الويب: portal.accountSendWhatsapp"
+  },
   "student_portal_link_created_only_line": "اتعمل: {created}",
-  "@student_portal_link_created_only_line": {"description": "مصدر الويب: studentPortal.linkCreatedOnlyLine", "placeholders": {"created": {"type": "String"}}},
-  "@student_portal_link_created_only_line": {"description": "مصدر الويب: studentPortal.linkCreatedOnlyLine", "placeholders": {"created": {"type": "String"}}},
+  "@student_portal_link_created_only_line": {
+    "description": "مصدر الويب: studentPortal.linkCreatedOnlyLine",
+    "placeholders": {
+      "created": {
+        "type": "String"
+      }
+    }
+  },
   "student_portal_link_show_more_tokens": "عرض المزيد — {count} رابط إضافي",
-  "@student_portal_link_show_more_tokens": {"description": "مصدر الويب: studentPortal.linkShowMoreTokens", "placeholders": {"count": {"type": "String"}}},
-  "@student_portal_link_show_more_tokens": {"description": "مصدر الويب: studentPortal.linkShowMoreTokens", "placeholders": {"count": {"type": "String"}}},
+  "@student_portal_link_show_more_tokens": {
+    "description": "مصدر الويب: studentPortal.linkShowMoreTokens",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "student_portal_link_password_set_title": "الطالب عنده كلمة سر دخول",
-  "@student_portal_link_password_set_title": {"description": "مصدر الويب: studentPortal.linkPasswordSetTitle"},
-  "@student_portal_link_password_set_title": {"description": "مصدر الويب: studentPortal.linkPasswordSetTitle"},
+  "@student_portal_link_password_set_title": {
+    "description": "مصدر الويب: studentPortal.linkPasswordSetTitle"
+  },
   "student_portal_link_password_set_body": "الطالب ده عنده كلمة سر لبوابته — وبمجرد ما كلمة السر تبقى موجودة، روابط البوابة بتتقفل تلقائياً، فأي رابط جديد هيتولّد هيبقى مقفول أصلاً ومش هيفتح. الطالب يدخل من صفحة البوابة باسم الدخول وكلمة السر، وتقدر تدير كلمة السر من قسم «حساب الدخول» اللي تحت في الشيت ده.",
-  "@student_portal_link_password_set_body": {"description": "مصدر الويب: studentPortal.linkPasswordSetBody"},
-  "@student_portal_link_password_set_body": {"description": "مصدر الويب: studentPortal.linkPasswordSetBody"},
+  "@student_portal_link_password_set_body": {
+    "description": "مصدر الويب: studentPortal.linkPasswordSetBody"
+  },
   "student_portal_link_owner_only_note": "توليد رابط بوابة الطالب متاح لمالك السنتر فقط.",
-  "@student_portal_link_owner_only_note": {"description": "مصدر الويب: studentPortal.linkOwnerOnlyNote"},
-  "@student_portal_link_owner_only_note": {"description": "مصدر الويب: studentPortal.linkOwnerOnlyNote"},
+  "@student_portal_link_owner_only_note": {
+    "description": "مصدر الويب: studentPortal.linkOwnerOnlyNote"
+  },
   "portal_api_credentials_wa_guardian": "أهلاً، دي بيانات دخولك لبوابة ولي الأمر لمتابعة أولادك من غير ما تحتاج الرابط كل مرة:\nاسم الدخول: {username}\nكلمة السر: {password}\nافتح البوابة من هنا: {url}\nاحتفظ بالبيانات دي لنفسك وما تشاركهاش مع حد.",
-  "@portal_api_credentials_wa_guardian": {"description": "مصدر الويب: portal.apiCredentialsWaGuardian", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
-  "@portal_api_credentials_wa_guardian": {"description": "مصدر الويب: portal.apiCredentialsWaGuardian", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
+  "@portal_api_credentials_wa_guardian": {
+    "description": "مصدر الويب: portal.apiCredentialsWaGuardian",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "password": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
   "portal_api_credentials_wa_student": "أهلاً، دي بيانات دخولك لبوابة الطالب لمتابعة حصصك وواجباتك ودرجاتك من غير ما تحتاج الرابط كل مرة:\nاسم الدخول: {username} (أو رقم موبايلك المسجل عند المدرس)\nكلمة السر: {password}\nافتح البوابة من هنا: {url}\nاحتفظ بالبيانات دي لنفسك وما تشاركهاش مع حد.",
-  "@portal_api_credentials_wa_student": {"description": "مصدر الويب: portal.apiCredentialsWaStudent", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
-  "@portal_api_credentials_wa_student": {"description": "مصدر الويب: portal.apiCredentialsWaStudent", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
+  "@portal_api_credentials_wa_student": {
+    "description": "مصدر الويب: portal.apiCredentialsWaStudent",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "password": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
   "portal_sheet_no_origin": "رابط البوابة غير متاح في هذا الإصدار — أصل الويب غير مضبوط، فمش هنقدر نبني رابط يفتح برّه التطبيق.",
-  "@portal_sheet_no_origin": {"description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"},
-  "@portal_sheet_no_origin": {"description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"},
+  "@portal_sheet_no_origin": {
+    "description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"
+  },
   "profile_rate_title": "قيّم مدرّسك",
-  "@profile_rate_title": {"description": "مصدر الويب: profile.rateTitle"},
-  "@profile_rate_title": {"description": "مصدر الويب: profile.rateTitle"},
+  "@profile_rate_title": {
+    "description": "مصدر الويب: profile.rateTitle"
+  },
   "profile_rate_hint": "تقييمك بيظهر في الصفحة العامة للمدرّس باسمك — من طلابه الحقيقيين بس.",
-  "@profile_rate_hint": {"description": "مصدر الويب: profile.rateHint"},
-  "@profile_rate_hint": {"description": "مصدر الويب: profile.rateHint"},
+  "@profile_rate_hint": {
+    "description": "مصدر الويب: profile.rateHint"
+  },
   "profile_rate_comment_label": "تعليقك (اختياري)",
-  "@profile_rate_comment_label": {"description": "مصدر الويب: profile.rateCommentLabel"},
-  "@profile_rate_comment_label": {"description": "مصدر الويب: profile.rateCommentLabel"},
+  "@profile_rate_comment_label": {
+    "description": "مصدر الويب: profile.rateCommentLabel"
+  },
   "profile_rate_comment_placeholder": "اكتب رأيك في الشرح والمتابعة…",
-  "@profile_rate_comment_placeholder": {"description": "مصدر الويب: profile.rateCommentPlaceholder"},
-  "@profile_rate_comment_placeholder": {"description": "مصدر الويب: profile.rateCommentPlaceholder"},
+  "@profile_rate_comment_placeholder": {
+    "description": "مصدر الويب: profile.rateCommentPlaceholder"
+  },
   "profile_rate_submit": "إرسال التقييم",
-  "@profile_rate_submit": {"description": "مصدر الويب: profile.rateSubmit"},
-  "@profile_rate_submit": {"description": "مصدر الويب: profile.rateSubmit"},
+  "@profile_rate_submit": {
+    "description": "مصدر الويب: profile.rateSubmit"
+  },
   "profile_rate_update": "تحديث التقييم",
-  "@profile_rate_update": {"description": "مصدر الويب: profile.rateUpdate"},
-  "@profile_rate_update": {"description": "مصدر الويب: profile.rateUpdate"},
+  "@profile_rate_update": {
+    "description": "مصدر الويب: profile.rateUpdate"
+  },
   "profile_rate_thanks": "شكراً — تقييمك اتحفظ.",
-  "@profile_rate_thanks": {"description": "مصدر الويب: profile.rateThanks"},
-  "@profile_rate_thanks": {"description": "مصدر الويب: profile.rateThanks"},
+  "@profile_rate_thanks": {
+    "description": "مصدر الويب: profile.rateThanks"
+  },
   "profile_rate_yours_label": "تقييمك الحالي",
-  "@profile_rate_yours_label": {"description": "مصدر الويب: profile.rateYoursLabel"},
-  "@profile_rate_yours_label": {"description": "مصدر الويب: profile.rateYoursLabel"},
+  "@profile_rate_yours_label": {
+    "description": "مصدر الويب: profile.rateYoursLabel"
+  },
   "profile_rate_err_generic": "حصلت مشكلة في إرسال التقييم — جرّب تاني.",
-  "@profile_rate_err_generic": {"description": "مصدر الويب: profile.rateErrGeneric"},
-  "@profile_rate_err_generic": {"description": "مصدر الويب: profile.rateErrGeneric"},
+  "@profile_rate_err_generic": {
+    "description": "مصدر الويب: profile.rateErrGeneric"
+  },
   "invoices_filter_voided": "ملغاة",
   "invoices_month_filter_title": "تصفية حسب الشهر",
   "invoices_month_filter_all": "كل الشهور",
@@ -16201,44 +16289,106 @@
   "invoices_bulk_cancel_select": "إلغاء التحديد",
   "invoices_bulk_select_all": "تحديد الكل",
   "invoices_bulk_bar_count": "المحدد: {count} فاتورة",
-  "@invoices_bulk_bar_count": {"placeholders": {"count": {"type": "String"}}},
-  "@invoices_bulk_bar_count": {"placeholders": {"count": {"type": "String"}}},
+  "@invoices_bulk_bar_count": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_bar_total": "إجمالي المتبقي {total}",
-  "@invoices_bulk_bar_total": {"placeholders": {"total": {"type": "String"}}},
-  "@invoices_bulk_bar_total": {"placeholders": {"total": {"type": "String"}}},
+  "@invoices_bulk_bar_total": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_pay_action": "تسجيل دفع",
   "invoices_bulk_confirm_title": "تأكيد الدفع الجماعي",
   "invoices_bulk_confirm_line": "هيتسجّل دفع كامل لـ{count} فاتورة بإجمالي {total} — كل فاتورة دفعة مستقلة بإيصالها الخاص.",
-  "@invoices_bulk_confirm_line": {"placeholders": {"count": {"type": "String"}, "total": {"type": "String"}}},
-  "@invoices_bulk_confirm_line": {"placeholders": {"count": {"type": "String"}, "total": {"type": "String"}}},
+  "@invoices_bulk_confirm_line": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_confirm_action": "تأكيد وتسجيل الدفع",
   "invoices_bulk_running": "جارٍ تسجيل الدفعات…",
   "invoices_bulk_summary_title": "نتيجة الدفع الجماعي",
   "invoices_bulk_summary_paid": "اتسجّلت {count} دفعة بإجمالي {total}",
-  "@invoices_bulk_summary_paid": {"placeholders": {"count": {"type": "String"}, "total": {"type": "String"}}},
-  "@invoices_bulk_summary_paid": {"placeholders": {"count": {"type": "String"}, "total": {"type": "String"}}},
+  "@invoices_bulk_summary_paid": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_summary_receipts": "الإيصالات: {list}",
-  "@invoices_bulk_summary_receipts": {"placeholders": {"list": {"type": "String"}}},
-  "@invoices_bulk_summary_receipts": {"placeholders": {"list": {"type": "String"}}},
+  "@invoices_bulk_summary_receipts": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_summary_skipped": "اتخطّت {count} — كانت اتسددت بالكامل قبل التنفيذ",
-  "@invoices_bulk_summary_skipped": {"placeholders": {"count": {"type": "String"}}},
-  "@invoices_bulk_summary_skipped": {"placeholders": {"count": {"type": "String"}}},
+  "@invoices_bulk_summary_skipped": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_summary_failed": "فشلت {count}: {reasons}",
-  "@invoices_bulk_summary_failed": {"placeholders": {"count": {"type": "String"}, "reasons": {"type": "String"}}},
-  "@invoices_bulk_summary_failed": {"placeholders": {"count": {"type": "String"}, "reasons": {"type": "String"}}},
+  "@invoices_bulk_summary_failed": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_copied_overdue_list": "اتنسخت قائمة المتأخرات",
   "invoices_page_prev": "السابق",
   "invoices_page_next": "التالي",
   "invoices_page_of": "صفحة {page} من {pages}",
-  "@invoices_page_of": {"placeholders": {"page": {"type": "String"}, "pages": {"type": "String"}}},
-  "@invoices_page_of": {"placeholders": {"page": {"type": "String"}, "pages": {"type": "String"}}},
+  "@invoices_page_of": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_detail_invoice_voided_badge": "ملغاة",
   "invoices_overpaid_by": "مدفوع زيادة {amount}",
-  "@invoices_overpaid_by": {"placeholders": {"amount": {"type": "String"}}},
-  "@invoices_overpaid_by": {"placeholders": {"amount": {"type": "String"}}},
+  "@invoices_overpaid_by": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_discount_overpay_confirm": "الخصم ده هيخلّي فيه زيادة مدفوعة {amount} على الفاتورة — متأكد؟",
-  "@invoices_discount_overpay_confirm": {"placeholders": {"amount": {"type": "String"}}},
-  "@invoices_discount_overpay_confirm": {"placeholders": {"amount": {"type": "String"}}},
+  "@invoices_discount_overpay_confirm": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_discount_overpay_confirm_action": "متأكد، طبّق الخصم",
   "invoices_detail_void_invoice_btn": "إلغاء الفاتورة",
   "invoices_detail_void_invoice_sheet_title": "إلغاء الفاتورة",
@@ -16251,21 +16401,39 @@
   "invoices_detail_void_invoice_error_toast": "تعذّر إلغاء الفاتورة — حاول تاني",
   "invoices_detail_void_invoice_blocked_payments": "لا يمكن إلغاء فاتورة عليها دفعات — اعكس الدفعات أولاً.",
   "invoices_detail_void_invoice_note": "أُلغيت الفاتورة — السبب: {reason}",
-  "@invoices_detail_void_invoice_note": {"placeholders": {"reason": {"type": "String"}}},
-  "@invoices_detail_void_invoice_note": {"placeholders": {"reason": {"type": "String"}}},
+  "@invoices_detail_void_invoice_note": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_api_void_has_payments": "لا يمكن إلغاء فاتورة عليها دفعات — اعكس الدفعات أولاً",
   "invoices_api_void_already_voided": "الفاتورة ملغاة بالفعل",
   "invoices_api_void_reason_required": "سبب الإلغاء إلزامي",
   "invoices_api_void_invoice_not_found": "الفاتورة غير موجودة",
   "invoices_sheet_issue_none_created_student": "فاتورة {name} لشهر {month} صادرة بالفعل",
-  "@invoices_sheet_issue_none_created_student": {"placeholders": {"name": {"type": "String"}, "month": {"type": "String"}}},
-  "@invoices_sheet_issue_none_created_student": {"placeholders": {"name": {"type": "String"}, "month": {"type": "String"}}},
+  "@invoices_sheet_issue_none_created_student": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_sheet_month_invalid": "الشهر غير صحيح — لازم يكون بين ١ و١٢",
   "invoices_detail_add_discount": "خصم / تسوية",
   "invoices_discount_sheet_title": "خصم على الفاتورة",
   "invoices_discount_sheet_hint": "الخصم بيقلّل إجمالي الفاتورة ويظهر كبند مستقل بسبب مكتوب. إجمالي الفاتورة دلوقتي {total}.",
-  "@invoices_discount_sheet_hint": {"placeholders": {"total": {"type": "String"}}},
-  "@invoices_discount_sheet_hint": {"placeholders": {"total": {"type": "String"}}},
+  "@invoices_discount_sheet_hint": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_discount_amount_label": "قيمة الخصم (ج)",
   "invoices_discount_reason_label": "سبب الخصم (مطلوب)",
   "invoices_discount_reason_placeholder": "مثال: غياب حصتين — اتفاق مع ولي الأمر",
@@ -16274,8 +16442,13 @@
   "invoices_discount_success_toast": "اتضاف الخصم على الفاتورة",
   "invoices_api_error_discount_reason": "اكتب سبب الخصم — البند بيتسجل بسبب إلزامي.",
   "invoices_api_error_discount_too_large": "الخصم أكبر من إجمالي الفاتورة ({total} ج).",
-  "@invoices_api_error_discount_too_large": {"placeholders": {"total": {"type": "String"}}},
-  "@invoices_api_error_discount_too_large": {"placeholders": {"total": {"type": "String"}}},
+  "@invoices_api_error_discount_too_large": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_sheet_receipt_title_word": "إيصال",
   "invoices_api_error_payment_amount_too_small": "أقل مبلغ ممكن للدفعة هو 0.01 جنيه (قرش واحد)",
   "invoices_api_error_payment_date_future": "تاريخ الدفعة مش ممكن يكون في المستقبل — اختار تاريخ النهاردة أو قبله",
@@ -16284,8 +16457,13 @@
   "invoices_api_error_discount_invalid": "قيمة الخصم غير صالحة — اكتب رقمًا فقط",
   "activity_event_invoice_voided": "إلغاء فاتورة",
   "invoices_section_count": "{count} فاتورة",
-  "@invoices_section_count": {"placeholders": {"count": {"type": "String"}}},
-  "@invoices_section_count": {"placeholders": {"count": {"type": "String"}}},
+  "@invoices_section_count": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "auth_registration_invite_only": "التسجيل بالدعوة فقط حالياً — لو معاك دعوة من إدارة المنصة تأكد إن بريدك أو رقم موبايلك هو نفسه المسجّل في الدعوة، أو اسأل الإدارة عن تفعيل حسابك.",
   "auth_handle_label": "اسم المستخدم (بالإنجليزية)",
   "auth_handle_placeholder": "مثال: ahmed.math",
@@ -16303,7 +16481,6 @@
       }
     }
   },
-  "@auth_handle_pending_activation": {"description": "مصدر الويب: auth.handlePendingActivation", "placeholders": {"handle": {"type": "String"}}},
   "auth_handle_invalid": "الاسم لازم يكون حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية، من 3 لـ 30 حرف، ويبدأ وينتهي بحرف أو رقم وبلا نقطتين ورا بعض.",
   "auth_handle_own_released": "ده كان اسمك قبل كده — تقدر ترجع له.",
   "auth_handle_suggestions_label": "اقتراحات جاهزة:",
@@ -16324,7 +16501,6 @@
       }
     }
   },
-  "@settings_account_deleted_body": {"description": "مصدر الويب: settings.accountDeletedBody", "placeholders": {"date": {"type": "String"}, "purgeDate": {"type": "String"}}},
   "settings_account_deleted_sign_out": "تسجيل الخروج",
   "common_account_not_activated": "حسابك لسه مش مفعّل — في انتظار موافقة الإدارة",
   "auth_or_divider": "أو",
@@ -16385,5 +16561,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settings_print_font_card_title": "خط طباعة المستندات",
+  "settings_print_font_saved": "اتحفظ خط الطباعة"
 }

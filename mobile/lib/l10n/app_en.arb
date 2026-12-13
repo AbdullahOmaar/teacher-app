@@ -407,9 +407,6 @@
   "common_crash_reload": "Refresh page",
   "common_bootstrap_error_body": "The app couldn't start right now — please try again. Your data on the server is safe and nothing was lost.",
   "common_sign_in_first": "Sign in first",
-  "common_not_found_title": "This page is not in the book",
-  "common_not_found_hint": "This link does not exist or has changed — go back to home and continue from there.",
-  "common_not_found_home": "Back to home",
   "common_sign_in_first_body": "This data belongs to your account and is protected — you must sign in to view it.",
   "common_sign_in": "Sign in",
   "common_no_teacher_title": "No teacher profile is linked to your account",
@@ -14935,14 +14932,6 @@
   "@platform_admin_team_empty": {
     "description": "مصدر الويب: platformAdmin.teamEmpty"
   },
-  "platform_admin_audit_action_admin_granted": "Admin granted",
-  "@platform_admin_audit_action_admin_granted": {
-    "description": "مصدر الويب: platformAdmin.auditActionAdminGranted"
-  },
-  "platform_admin_audit_action_admin_revoked": "Admin revoked",
-  "@platform_admin_audit_action_admin_revoked": {
-    "description": "مصدر الويب: platformAdmin.auditActionAdminRevoked"
-  },
   "platform_admin_plans_title": "Plans and features",
   "@platform_admin_plans_title": {
     "description": "مصدر الويب: platformAdmin.plansTitle"
@@ -15182,7 +15171,7 @@
   "settings_print_font_tajawal": "Tajawal",
   "settings_print_font_almarai": "Almarai",
   "settings_print_font_amiri": "Amiri (a classic feel suited to exams)",
-  "settings_print_font_preview": "Preview: payment receipt — thank you 123",
+  "settings_print_font_preview": "Preview: exam paper — بسم الله الرحمن الرحيم، أجب عن الأسئلة الآتية 123",
   "invoices_print_title": "Invoice {name}",
   "@invoices_print_title": {
     "placeholders": {
@@ -15948,7 +15937,6 @@
       }
     }
   },
-  "@profile_lessons_title": {"placeholders": {"title": {"type": "String"}}},
   "profile_lesson_new": "New lesson",
   "profile_lesson_edit": "Edit lesson",
   "profile_lesson_actions": "Lesson actions",
@@ -15974,7 +15962,6 @@
       }
     }
   },
-  "@profile_course_lessons_count": {"placeholders": {"count": {"type": "int"}}},
   "profile_lesson_delete_confirm_title": "Delete the lesson?",
   "profile_lesson_delete_confirm_body": "The lesson will be deleted permanently from the course and will not come back.",
   "profile_move_up": "Move up",
@@ -15990,7 +15977,6 @@
       }
     }
   },
-  "@profile_book_uploaded": {"placeholders": {"name": {"type": "String"}}},
   "profile_err_pdf_invalid": "The file must be a PDF.",
   "profile_err_pdf_too_large": "The file is too large (over 20 MB) — choose a smaller file.",
   "profile_err_pdf_upload_failed": "We could not upload the file — check your connection and try again.",
@@ -16016,7 +16002,6 @@
       }
     }
   },
-  "@profile_review_by_guardian": {"placeholders": {"name": {"type": "String"}}},
   "profile_review_by_student": "{name}",
   "@profile_review_by_student": {
     "placeholders": {
@@ -16025,7 +16010,6 @@
       }
     }
   },
-  "@profile_review_by_student": {"placeholders": {"name": {"type": "String"}}},
   "profile_review_by_guardian_anon": "Parent",
   "profile_review_by_student_anon": "Student",
   "profile_empty_posts": "No posts published yet — follow the page soon.",
@@ -16048,119 +16032,214 @@
   "profile_avatar_label": "Profile photo (optional — appears in the top bar)",
   "profile_books_title": "Books",
   "portal_sheet_created_only_line": "Created: {created}",
-  "@portal_sheet_created_only_line": {"description": "مصدر الويب: portal.sheetCreatedOnlyLine", "placeholders": {"created": {"type": "String"}}},
-  "@portal_sheet_created_only_line": {"description": "مصدر الويب: portal.sheetCreatedOnlyLine", "placeholders": {"created": {"type": "String"}}},
+  "@portal_sheet_created_only_line": {
+    "description": "مصدر الويب: portal.sheetCreatedOnlyLine",
+    "placeholders": {
+      "created": {
+        "type": "String"
+      }
+    }
+  },
   "portal_sheet_show_more_tokens": "Show more — {count} more links",
-  "@portal_sheet_show_more_tokens": {"description": "مصدر الويب: portal.sheetShowMoreTokens", "placeholders": {"count": {"type": "String"}}},
-  "@portal_sheet_show_more_tokens": {"description": "مصدر الويب: portal.sheetShowMoreTokens", "placeholders": {"count": {"type": "String"}}},
+  "@portal_sheet_show_more_tokens": {
+    "description": "مصدر الويب: portal.sheetShowMoreTokens",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "portal_sheet_password_set_title": "The guardian already has a login password",
-  "@portal_sheet_password_set_title": {"description": "مصدر الويب: portal.sheetPasswordSetTitle"},
-  "@portal_sheet_password_set_title": {"description": "مصدر الويب: portal.sheetPasswordSetTitle"},
+  "@portal_sheet_password_set_title": {
+    "description": "مصدر الويب: portal.sheetPasswordSetTitle"
+  },
   "portal_sheet_password_set_body": "This guardian already has a portal password — once a password exists, portal links close automatically, so any newly generated link would already be closed and would not open. The guardian signs in from the portal page with their username and password, and you can manage the password from the “Sign-in account” section below in this sheet.",
-  "@portal_sheet_password_set_body": {"description": "مصدر الويب: portal.sheetPasswordSetBody"},
-  "@portal_sheet_password_set_body": {"description": "مصدر الويب: portal.sheetPasswordSetBody"},
+  "@portal_sheet_password_set_body": {
+    "description": "مصدر الويب: portal.sheetPasswordSetBody"
+  },
   "portal_sheet_owner_only_note": "Generating a parent portal link is available to the centre owner only.",
-  "@portal_sheet_owner_only_note": {"description": "مصدر الويب: portal.sheetOwnerOnlyNote"},
-  "@portal_sheet_owner_only_note": {"description": "مصدر الويب: portal.sheetOwnerOnlyNote"},
+  "@portal_sheet_owner_only_note": {
+    "description": "مصدر الويب: portal.sheetOwnerOnlyNote"
+  },
   "portal_duration_label": "Link validity period",
-  "@portal_duration_label": {"description": "مصدر الويب: portal.durationLabel"},
-  "@portal_duration_label": {"description": "مصدر الويب: portal.durationLabel"},
+  "@portal_duration_label": {
+    "description": "مصدر الويب: portal.durationLabel"
+  },
   "portal_duration_days": "{days} days",
-  "@portal_duration_days": {"description": "مصدر الويب: portal.durationDays", "placeholders": {"days": {"type": "String"}}},
-  "@portal_duration_days": {"description": "مصدر الويب: portal.durationDays", "placeholders": {"days": {"type": "String"}}},
+  "@portal_duration_days": {
+    "description": "مصدر الويب: portal.durationDays",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
   "portal_duration_custom_chip": "Custom period",
-  "@portal_duration_custom_chip": {"description": "مصدر الويب: portal.durationCustomChip"},
-  "@portal_duration_custom_chip": {"description": "مصدر الويب: portal.durationCustomChip"},
+  "@portal_duration_custom_chip": {
+    "description": "مصدر الويب: portal.durationCustomChip"
+  },
   "portal_duration_save_note": "Your choice here is saved as the default period for your upcoming links.",
-  "@portal_duration_save_note": {"description": "مصدر الويب: portal.durationSaveNote"},
-  "@portal_duration_save_note": {"description": "مصدر الويب: portal.durationSaveNote"},
+  "@portal_duration_save_note": {
+    "description": "مصدر الويب: portal.durationSaveNote"
+  },
   "portal_account_title": "Sign-in account",
-  "@portal_account_title": {"description": "مصدر الويب: portal.accountTitle"},
-  "@portal_account_title": {"description": "مصدر الويب: portal.accountTitle"},
+  "@portal_account_title": {
+    "description": "مصدر الويب: portal.accountTitle"
+  },
   "portal_account_intro": "Instead of the link only: set a password so the account holder can sign in with it at any time from the portal page with the sign-in name and password.",
-  "@portal_account_intro": {"description": "مصدر الويب: portal.accountIntro"},
-  "@portal_account_intro": {"description": "مصدر الويب: portal.accountIntro"},
+  "@portal_account_intro": {
+    "description": "مصدر الويب: portal.accountIntro"
+  },
   "portal_account_no_guardian_yet": "Generate the portal link first so the parent is recognised and linked to the student, then set a password for them here.",
-  "@portal_account_no_guardian_yet": {"description": "مصدر الويب: portal.accountNoGuardianYet"},
-  "@portal_account_no_guardian_yet": {"description": "مصدر الويب: portal.accountNoGuardianYet"},
+  "@portal_account_no_guardian_yet": {
+    "description": "مصدر الويب: portal.accountNoGuardianYet"
+  },
   "portal_account_active": "Account active",
-  "@portal_account_active": {"description": "مصدر الويب: portal.accountActive"},
-  "@portal_account_active": {"description": "مصدر الويب: portal.accountActive"},
+  "@portal_account_active": {
+    "description": "مصدر الويب: portal.accountActive"
+  },
   "portal_account_disabled": "Account suspended",
-  "@portal_account_disabled": {"description": "مصدر الويب: portal.accountDisabled"},
-  "@portal_account_disabled": {"description": "مصدر الويب: portal.accountDisabled"},
+  "@portal_account_disabled": {
+    "description": "مصدر الويب: portal.accountDisabled"
+  },
   "portal_account_username_label": "Sign-in name",
-  "@portal_account_username_label": {"description": "مصدر الويب: portal.accountUsernameLabel"},
-  "@portal_account_username_label": {"description": "مصدر الويب: portal.accountUsernameLabel"},
+  "@portal_account_username_label": {
+    "description": "مصدر الويب: portal.accountUsernameLabel"
+  },
   "portal_account_last_login": "Last sign-in: {value}",
-  "@portal_account_last_login": {"description": "مصدر الويب: portal.accountLastLogin", "placeholders": {"value": {"type": "String"}}},
-  "@portal_account_last_login": {"description": "مصدر الويب: portal.accountLastLogin", "placeholders": {"value": {"type": "String"}}},
+  "@portal_account_last_login": {
+    "description": "مصدر الويب: portal.accountLastLogin",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "portal_account_never_logged_in": "Has not signed in with their account yet",
-  "@portal_account_never_logged_in": {"description": "مصدر الويب: portal.accountNeverLoggedIn"},
-  "@portal_account_never_logged_in": {"description": "مصدر الويب: portal.accountNeverLoggedIn"},
+  "@portal_account_never_logged_in": {
+    "description": "مصدر الويب: portal.accountNeverLoggedIn"
+  },
   "portal_account_disable": "Suspend account",
-  "@portal_account_disable": {"description": "مصدر الويب: portal.accountDisable"},
-  "@portal_account_disable": {"description": "مصدر الويب: portal.accountDisable"},
+  "@portal_account_disable": {
+    "description": "مصدر الويب: portal.accountDisable"
+  },
   "portal_account_enable": "Activate account",
-  "@portal_account_enable": {"description": "مصدر الويب: portal.accountEnable"},
-  "@portal_account_enable": {"description": "مصدر الويب: portal.accountEnable"},
+  "@portal_account_enable": {
+    "description": "مصدر الويب: portal.accountEnable"
+  },
   "portal_account_revoke_sessions": "Sign out from all devices",
-  "@portal_account_revoke_sessions": {"description": "مصدر الويب: portal.accountRevokeSessions"},
-  "@portal_account_revoke_sessions": {"description": "مصدر الويب: portal.accountRevokeSessions"},
+  "@portal_account_revoke_sessions": {
+    "description": "مصدر الويب: portal.accountRevokeSessions"
+  },
   "portal_account_sessions_revoked_toast": "Signed out from all devices",
-  "@portal_account_sessions_revoked_toast": {"description": "مصدر الويب: portal.accountSessionsRevokedToast"},
-  "@portal_account_sessions_revoked_toast": {"description": "مصدر الويب: portal.accountSessionsRevokedToast"},
+  "@portal_account_sessions_revoked_toast": {
+    "description": "مصدر الويب: portal.accountSessionsRevokedToast"
+  },
   "portal_account_error_generic": "Something went wrong — try again",
-  "@portal_account_error_generic": {"description": "مصدر الويب: portal.accountErrorGeneric"},
-  "@portal_account_error_generic": {"description": "مصدر الويب: portal.accountErrorGeneric"},
+  "@portal_account_error_generic": {
+    "description": "مصدر الويب: portal.accountErrorGeneric"
+  },
   "portal_account_password_label": "Password",
-  "@portal_account_password_label": {"description": "مصدر الويب: portal.accountPasswordLabel"},
-  "@portal_account_password_label": {"description": "مصدر الويب: portal.accountPasswordLabel"},
+  "@portal_account_password_label": {
+    "description": "مصدر الويب: portal.accountPasswordLabel"
+  },
   "portal_account_password_for_hint": "For the sign-in name {username}",
-  "@portal_account_password_for_hint": {"description": "مصدر الويب: portal.accountPasswordForHint", "placeholders": {"username": {"type": "String"}}},
-  "@portal_account_password_for_hint": {"description": "مصدر الويب: portal.accountPasswordForHint", "placeholders": {"username": {"type": "String"}}},
+  "@portal_account_password_for_hint": {
+    "description": "مصدر الويب: portal.accountPasswordForHint",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "portal_account_saving": "Saving…",
-  "@portal_account_saving": {"description": "مصدر الويب: portal.accountSaving"},
-  "@portal_account_saving": {"description": "مصدر الويب: portal.accountSaving"},
+  "@portal_account_saving": {
+    "description": "مصدر الويب: portal.accountSaving"
+  },
   "portal_account_set_password": "Set password",
-  "@portal_account_set_password": {"description": "مصدر الويب: portal.accountSetPassword"},
-  "@portal_account_set_password": {"description": "مصدر الويب: portal.accountSetPassword"},
+  "@portal_account_set_password": {
+    "description": "مصدر الويب: portal.accountSetPassword"
+  },
   "portal_account_reset_password": "Reset password",
-  "@portal_account_reset_password": {"description": "مصدر الويب: portal.accountResetPassword"},
-  "@portal_account_reset_password": {"description": "مصدر الويب: portal.accountResetPassword"},
+  "@portal_account_reset_password": {
+    "description": "مصدر الويب: portal.accountResetPassword"
+  },
   "portal_account_saved_title": "The password is ready",
-  "@portal_account_saved_title": {"description": "مصدر الويب: portal.accountSavedTitle"},
-  "@portal_account_saved_title": {"description": "مصدر الويب: portal.accountSavedTitle"},
+  "@portal_account_saved_title": {
+    "description": "مصدر الويب: portal.accountSavedTitle"
+  },
   "portal_account_saved_note": "Send the details to their owner now — the password you typed will not appear here again.",
-  "@portal_account_saved_note": {"description": "مصدر الويب: portal.accountSavedNote"},
-  "@portal_account_saved_note": {"description": "مصدر الويب: portal.accountSavedNote"},
+  "@portal_account_saved_note": {
+    "description": "مصدر الويب: portal.accountSavedNote"
+  },
   "portal_account_send_whatsapp": "Send the details on WhatsApp",
-  "@portal_account_send_whatsapp": {"description": "مصدر الويب: portal.accountSendWhatsapp"},
-  "@portal_account_send_whatsapp": {"description": "مصدر الويب: portal.accountSendWhatsapp"},
+  "@portal_account_send_whatsapp": {
+    "description": "مصدر الويب: portal.accountSendWhatsapp"
+  },
   "student_portal_link_created_only_line": "Created: {created}",
-  "@student_portal_link_created_only_line": {"description": "مصدر الويب: studentPortal.linkCreatedOnlyLine", "placeholders": {"created": {"type": "String"}}},
-  "@student_portal_link_created_only_line": {"description": "مصدر الويب: studentPortal.linkCreatedOnlyLine", "placeholders": {"created": {"type": "String"}}},
+  "@student_portal_link_created_only_line": {
+    "description": "مصدر الويب: studentPortal.linkCreatedOnlyLine",
+    "placeholders": {
+      "created": {
+        "type": "String"
+      }
+    }
+  },
   "student_portal_link_show_more_tokens": "Show more — {count} more links",
-  "@student_portal_link_show_more_tokens": {"description": "مصدر الويب: studentPortal.linkShowMoreTokens", "placeholders": {"count": {"type": "String"}}},
-  "@student_portal_link_show_more_tokens": {"description": "مصدر الويب: studentPortal.linkShowMoreTokens", "placeholders": {"count": {"type": "String"}}},
+  "@student_portal_link_show_more_tokens": {
+    "description": "مصدر الويب: studentPortal.linkShowMoreTokens",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "student_portal_link_password_set_title": "The student already has a login password",
-  "@student_portal_link_password_set_title": {"description": "مصدر الويب: studentPortal.linkPasswordSetTitle"},
-  "@student_portal_link_password_set_title": {"description": "مصدر الويب: studentPortal.linkPasswordSetTitle"},
+  "@student_portal_link_password_set_title": {
+    "description": "مصدر الويب: studentPortal.linkPasswordSetTitle"
+  },
   "student_portal_link_password_set_body": "This student already has a portal password — once a password exists, portal links close automatically, so any newly generated link would already be closed and would not open. The student signs in from the portal page with their username and password, and you can manage the password from the “Sign-in account” section below in this sheet.",
-  "@student_portal_link_password_set_body": {"description": "مصدر الويب: studentPortal.linkPasswordSetBody"},
-  "@student_portal_link_password_set_body": {"description": "مصدر الويب: studentPortal.linkPasswordSetBody"},
+  "@student_portal_link_password_set_body": {
+    "description": "مصدر الويب: studentPortal.linkPasswordSetBody"
+  },
   "student_portal_link_owner_only_note": "Generating a student portal link is available to the centre owner only.",
-  "@student_portal_link_owner_only_note": {"description": "مصدر الويب: studentPortal.linkOwnerOnlyNote"},
-  "@student_portal_link_owner_only_note": {"description": "مصدر الويب: studentPortal.linkOwnerOnlyNote"},
+  "@student_portal_link_owner_only_note": {
+    "description": "مصدر الويب: studentPortal.linkOwnerOnlyNote"
+  },
   "portal_api_credentials_wa_guardian": "Hello, here are your sign-in details for the parent portal to follow your children without needing the link every time:\nSign-in name: {username}\nPassword: {password}\nOpen the portal from here: {url}\nKeep these details to yourself and do not share them with anyone.",
-  "@portal_api_credentials_wa_guardian": {"description": "مصدر الويب: portal.apiCredentialsWaGuardian", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
-  "@portal_api_credentials_wa_guardian": {"description": "مصدر الويب: portal.apiCredentialsWaGuardian", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
+  "@portal_api_credentials_wa_guardian": {
+    "description": "مصدر الويب: portal.apiCredentialsWaGuardian",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "password": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
   "portal_api_credentials_wa_student": "Hello, here are your sign-in details for the student portal to follow your sessions, homework and grades without needing the link every time:\nSign-in name: {username} (or your mobile number registered with the teacher)\nPassword: {password}\nOpen the portal from here: {url}\nKeep these details to yourself and do not share them with anyone.",
-  "@portal_api_credentials_wa_student": {"description": "مصدر الويب: portal.apiCredentialsWaStudent", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
-  "@portal_api_credentials_wa_student": {"description": "مصدر الويب: portal.apiCredentialsWaStudent", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
+  "@portal_api_credentials_wa_student": {
+    "description": "مصدر الويب: portal.apiCredentialsWaStudent",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "password": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
   "portal_sheet_no_origin": "The portal link is not available in this build — the web origin is not configured, so we cannot build a link that opens outside the app.",
-  "@portal_sheet_no_origin": {"description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"},
-  "@portal_sheet_no_origin": {"description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"},
+  "@portal_sheet_no_origin": {
+    "description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"
+  },
   "profile_rate_title": "Rate your teacher",
   "profile_rate_hint": "Your rating appears on the teacher’s public page with your name — from their real students only.",
   "profile_rate_comment_label": "Your comment (optional)",
@@ -16177,44 +16256,106 @@
   "invoices_bulk_cancel_select": "Cancel selection",
   "invoices_bulk_select_all": "Select all",
   "invoices_bulk_bar_count": "Selected: {count} invoices",
-  "@invoices_bulk_bar_count": {"placeholders": {"count": {"type": "String"}}},
-  "@invoices_bulk_bar_count": {"placeholders": {"count": {"type": "String"}}},
+  "@invoices_bulk_bar_count": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_bar_total": "Total remaining {total}",
-  "@invoices_bulk_bar_total": {"placeholders": {"total": {"type": "String"}}},
-  "@invoices_bulk_bar_total": {"placeholders": {"total": {"type": "String"}}},
+  "@invoices_bulk_bar_total": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_pay_action": "Record payment",
   "invoices_bulk_confirm_title": "Confirm bulk payment",
   "invoices_bulk_confirm_line": "A full payment will be recorded for {count} invoices totalling {total} — each invoice is a separate payment with its own receipt.",
-  "@invoices_bulk_confirm_line": {"placeholders": {"count": {"type": "String"}, "total": {"type": "String"}}},
-  "@invoices_bulk_confirm_line": {"placeholders": {"count": {"type": "String"}, "total": {"type": "String"}}},
+  "@invoices_bulk_confirm_line": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_confirm_action": "Confirm and record payment",
   "invoices_bulk_running": "Recording the payments…",
   "invoices_bulk_summary_title": "Bulk payment result",
   "invoices_bulk_summary_paid": "{count} payments recorded totalling {total}",
-  "@invoices_bulk_summary_paid": {"placeholders": {"count": {"type": "String"}, "total": {"type": "String"}}},
-  "@invoices_bulk_summary_paid": {"placeholders": {"count": {"type": "String"}, "total": {"type": "String"}}},
+  "@invoices_bulk_summary_paid": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_summary_receipts": "Receipts: {list}",
-  "@invoices_bulk_summary_receipts": {"placeholders": {"list": {"type": "String"}}},
-  "@invoices_bulk_summary_receipts": {"placeholders": {"list": {"type": "String"}}},
+  "@invoices_bulk_summary_receipts": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_summary_skipped": "{count} skipped — they were fully paid before execution",
-  "@invoices_bulk_summary_skipped": {"placeholders": {"count": {"type": "String"}}},
-  "@invoices_bulk_summary_skipped": {"placeholders": {"count": {"type": "String"}}},
+  "@invoices_bulk_summary_skipped": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_bulk_summary_failed": "{count} failed: {reasons}",
-  "@invoices_bulk_summary_failed": {"placeholders": {"count": {"type": "String"}, "reasons": {"type": "String"}}},
-  "@invoices_bulk_summary_failed": {"placeholders": {"count": {"type": "String"}, "reasons": {"type": "String"}}},
+  "@invoices_bulk_summary_failed": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_copied_overdue_list": "Overdue list copied",
   "invoices_page_prev": "Previous",
   "invoices_page_next": "Next",
   "invoices_page_of": "Page {page} of {pages}",
-  "@invoices_page_of": {"placeholders": {"page": {"type": "String"}, "pages": {"type": "String"}}},
-  "@invoices_page_of": {"placeholders": {"page": {"type": "String"}, "pages": {"type": "String"}}},
+  "@invoices_page_of": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_detail_invoice_voided_badge": "Cancelled",
   "invoices_overpaid_by": "Overpaid by {amount}",
-  "@invoices_overpaid_by": {"placeholders": {"amount": {"type": "String"}}},
-  "@invoices_overpaid_by": {"placeholders": {"amount": {"type": "String"}}},
+  "@invoices_overpaid_by": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_discount_overpay_confirm": "This discount will leave {amount} overpaid on the invoice — are you sure?",
-  "@invoices_discount_overpay_confirm": {"placeholders": {"amount": {"type": "String"}}},
-  "@invoices_discount_overpay_confirm": {"placeholders": {"amount": {"type": "String"}}},
+  "@invoices_discount_overpay_confirm": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_discount_overpay_confirm_action": "Yes, apply the discount",
   "invoices_detail_void_invoice_btn": "Void invoice",
   "invoices_detail_void_invoice_sheet_title": "Void invoice",
@@ -16227,21 +16368,39 @@
   "invoices_detail_void_invoice_error_toast": "Could not void the invoice — try again",
   "invoices_detail_void_invoice_blocked_payments": "An invoice with payments cannot be voided — reverse the payments first.",
   "invoices_detail_void_invoice_note": "The invoice was voided — reason: {reason}",
-  "@invoices_detail_void_invoice_note": {"placeholders": {"reason": {"type": "String"}}},
-  "@invoices_detail_void_invoice_note": {"placeholders": {"reason": {"type": "String"}}},
+  "@invoices_detail_void_invoice_note": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_api_void_has_payments": "An invoice with payments cannot be voided — reverse the payments first",
   "invoices_api_void_already_voided": "The invoice is already voided",
   "invoices_api_void_reason_required": "The void reason is required",
   "invoices_api_void_invoice_not_found": "Invoice not found",
   "invoices_sheet_issue_none_created_student": "An invoice for {name} for {month} is already issued",
-  "@invoices_sheet_issue_none_created_student": {"placeholders": {"name": {"type": "String"}, "month": {"type": "String"}}},
-  "@invoices_sheet_issue_none_created_student": {"placeholders": {"name": {"type": "String"}, "month": {"type": "String"}}},
+  "@invoices_sheet_issue_none_created_student": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_sheet_month_invalid": "Invalid month — pick a month between 1 and 12",
   "invoices_detail_add_discount": "Discount / adjustment",
   "invoices_discount_sheet_title": "Discount on the invoice",
   "invoices_discount_sheet_hint": "The discount lowers the invoice total and appears as its own line with a written reason. The invoice total is currently {total}.",
-  "@invoices_discount_sheet_hint": {"placeholders": {"total": {"type": "String"}}},
-  "@invoices_discount_sheet_hint": {"placeholders": {"total": {"type": "String"}}},
+  "@invoices_discount_sheet_hint": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_discount_amount_label": "Discount amount (EGP)",
   "invoices_discount_reason_label": "Reason for the discount (required)",
   "invoices_discount_reason_placeholder": "e.g. missed two sessions — agreed with the guardian",
@@ -16250,8 +16409,13 @@
   "invoices_discount_success_toast": "The discount was added to the invoice",
   "invoices_api_error_discount_reason": "Write the reason for the discount — the line is recorded with a required reason.",
   "invoices_api_error_discount_too_large": "The discount is larger than the invoice total ({total} EGP).",
-  "@invoices_api_error_discount_too_large": {"placeholders": {"total": {"type": "String"}}},
-  "@invoices_api_error_discount_too_large": {"placeholders": {"total": {"type": "String"}}},
+  "@invoices_api_error_discount_too_large": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "invoices_sheet_receipt_title_word": "Receipt",
   "invoices_api_error_payment_amount_too_small": "The minimum payment amount is 0.01 EGP (one piaster)",
   "invoices_api_error_payment_date_future": "The payment date cannot be in the future — choose today’s date or earlier",
@@ -16260,8 +16424,13 @@
   "invoices_api_error_discount_invalid": "Invalid discount value — enter a number only",
   "activity_event_invoice_voided": "Invoice voided",
   "invoices_section_count": "{count} invoices",
-  "@invoices_section_count": {"placeholders": {"count": {"type": "String"}}},
-  "@invoices_section_count": {"placeholders": {"count": {"type": "String"}}},
+  "@invoices_section_count": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "auth_registration_invite_only": "Registration is invite-only currently — if you have an invitation from platform management, make sure your email or mobile number is the same one registered in the invitation, or ask management to activate your account.",
   "auth_handle_label": "Username (in English)",
   "auth_handle_placeholder": "Example: ahmed.math",
@@ -16340,5 +16509,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settings_print_font_card_title": "Document print font",
+  "settings_print_font_saved": "The print font was saved"
 }

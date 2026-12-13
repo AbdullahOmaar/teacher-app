@@ -51,6 +51,11 @@ abstract class SettingsRepository {
   /// `mascot_accessory` موقوف بلا واجهة (v3.10) — لا يُكتب هنا.
   Future<void> updateMascotVisibility(String teacherId, {required bool visible});
 
+  /// كتابة خط طباعة المستندات وحده — مرآة `updatePrintFontSettings`
+  /// في الويب (`PrintFontCard`): upsert جزئي بعمود `print_font` فقط،
+  /// والقيمة null = الافتراضي (plex).
+  Future<void> updatePrintFont(String teacherId, {required String? font});
+
   /// كتابة الملخص اليومي وحده — مرآة `updateDigest` في الويب
   /// (`PushNotificationsCard`): upsert جزئي بعمودَي
   /// `push_daily_digest_enabled` و`push_daily_digest_time` فقط.

@@ -741,41 +741,84 @@ class SettingsPrintFontSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
     final selected = value ?? 'plex';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageToolBar(title: l10n.settings_section_print_font),
-        const SizedBox(height: 8),
-        Text(
-          l10n.settings_print_font_card_intro,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
-        AppChipRow(
+        Row(
           children: [
-            for (final key in printFontKeys)
-              AppChip(
-                label: _label(l10n, key),
-                selected: selected == key,
-                onSelected: (_) => onChanged(key == 'plex' ? null : key),
-              ),
+            Icon(Icons.print_outlined, size: 20, color: colors.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: PageToolBar(title: l10n.settings_section_print_font),
+            ),
           ],
         ),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: context.appColors.soft,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            l10n.settings_print_font_preview,
-            style: TextStyle(
-              fontFamily: printFontFamily(selected),
-              fontFamilyFallback: const ['IBM Plex Sans Arabic'],
-            ),
+        const SizedBox(height: 8),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.print_outlined, size: 20, color: colors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.settings_print_font_card_title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.settings_print_font_card_intro,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: colors.muted),
+              ),
+              const SizedBox(height: 12),
+              AppSelectField<String>(
+                label: l10n.settings_print_font_card_title,
+                value: selected,
+                items: [
+                  for (final key in printFontKeys)
+                    DropdownMenuItem(
+                      value: key,
+                      child: Text(_label(l10n, key)),
+                    ),
+                ],
+                onChanged: (key) {
+                  if (key == null || key == selected) return;
+                  onChanged(key == 'plex' ? null : key);
+                },
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.soft,
+                  border: Border.all(color: colors.border),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  l10n.settings_print_font_preview,
+                  style: TextStyle(
+                    fontFamily: printFontFamily(selected),
+                    fontFamilyFallback: const ['IBM Plex Sans Arabic'],
+                    fontSize: 15,
+                    height: 1.9,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
