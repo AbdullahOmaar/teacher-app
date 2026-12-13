@@ -20,4 +20,23 @@ abstract class AttendanceRepository {
 
   /// left_at (0012).
   Future<void> markLeft(String teacherId, String sessionId, String studentId);
+
+  /// التراجع عن انصراف مسجل (تنبيه المغادرة المولّد يبقى — 0012).
+  Future<void> clearLeft(String teacherId, String sessionId, String studentId);
+
+  /// جهات اتصال أولياء الأمور المرتبطة (guardian_students) لطلاب
+  /// القائمة — مرآة `fetchGuardianContacts` في الويب: أول ارتباط
+  /// لكل طالب يكسب، والغياب يسقط لحقول الطالب في الواجهة.
+  Future<Map<String, GuardianContact>> guardianContacts(
+    String teacherId,
+    List<String> studentIds,
+  );
+
+  /// هل صدرت فواتير شهر هذه الحصة لمجموعتها؟ (تنبيه المرجع §3.2 —
+  /// مرآة `fetchMonthHasInvoices` في الويب).
+  Future<bool> monthHasInvoices(
+    String teacherId,
+    String groupId,
+    DateTime sessionDate,
+  );
 }

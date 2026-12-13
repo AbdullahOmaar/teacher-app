@@ -68,6 +68,12 @@ class FakeTeacherRepository implements TeacherRepository {
   @override
   Future<Teacher?> managedCentre() async => workspace;
 
+  /// عضوية قابلة للضبط في الاختبارات — null = مالك (الافتراضي).
+  TeacherMember? membership;
+
+  @override
+  Future<TeacherMember?> currentMembership() async => membership;
+
   @override
   Future<List<Teacher>> listWorkspaces() async => [
         workspace,

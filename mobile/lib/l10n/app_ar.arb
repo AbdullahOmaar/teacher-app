@@ -186,6 +186,9 @@
   "attendance_no_guardian_phone": "لا يوجد رقم ولي أمر أو موبايل طالب مسجل لإبلاغ الغياب.",
   "attendance_left_at": "انصرف {time}",
   "attendance_undo": "تراجع",
+  "attendance_undo_confirm": "متأكد؟ اضغط تاني للتراجع",
+  "attendance_no_permission_title": "لا صلاحية لتسجيل الحضور",
+  "attendance_no_permission_body": "حساب المساعد الحالي لا يملك صلاحية الحضور — الحصص والطلاب محجوبون في قاعدة البيانات نفسها (RLS) وليس في الواجهة فقط. اطلب من مالك السنتر تفعيل صلاحية الحضور.",
   "attendance_mark_left": "تسجيل انصراف",
   "attendance_left_needs_online": "تسجيل الانصراف بيحتاج اتصال بالنت",
   "attendance_homework_section_title": "تسليم الواجب",
@@ -3145,6 +3148,15 @@
   },
   "@attendance_undo": {
     "description": "مصدر الويب: attendance.undo"
+  },
+  "@attendance_undo_confirm": {
+    "description": "مصدر الويب: attendance.undoConfirm"
+  },
+  "@attendance_no_permission_title": {
+    "description": "مصدر الويب: attendance.noPermissionTitle"
+  },
+  "@attendance_no_permission_body": {
+    "description": "مصدر الويب: attendance.noPermissionBody"
   },
   "@attendance_mark_left": {
     "description": "مصدر الويب: attendance.markLeft"

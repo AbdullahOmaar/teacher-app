@@ -164,5 +164,64 @@ class FakeAttendanceRepository implements AttendanceRepository {
     String studentId,
   ) async {
     leftMarked.add(studentId);
+    rosterRows = [
+      for (final r in rosterRows)
+        if (r.studentId == studentId)
+          AttendanceRecord(
+            teacherId: r.teacherId,
+            sessionId: r.sessionId,
+            studentId: r.studentId,
+            value: r.value,
+            leftAt: DateTime(2026, 11, 28, 19),
+            createdAt: r.createdAt,
+            updatedAt: r.updatedAt,
+          )
+        else
+          r,
+    ];
   }
+
+  final List<String> leftCleared = [];
+
+  @override
+  Future<void> clearLeft(
+    String teacherId,
+    String sessionId,
+    String studentId,
+  ) async {
+    leftCleared.add(studentId);
+    rosterRows = [
+      for (final r in rosterRows)
+        if (r.studentId == studentId)
+          AttendanceRecord(
+            teacherId: r.teacherId,
+            sessionId: r.sessionId,
+            studentId: r.studentId,
+            value: r.value,
+            createdAt: r.createdAt,
+            updatedAt: r.updatedAt,
+          )
+        else
+          r,
+    ];
+  }
+
+  /// جهات اتصال قابلة للضبط — فارغة افتراضيًا (سقوط لحقول الطالب).
+  Map<String, GuardianContact> contacts = {};
+  bool hasInvoices = false;
+
+  @override
+  Future<Map<String, GuardianContact>> guardianContacts(
+    String teacherId,
+    List<String> studentIds,
+  ) async =>
+      Map.of(contacts);
+
+  @override
+  Future<bool> monthHasInvoices(
+    String teacherId,
+    String groupId,
+    DateTime sessionDate,
+  ) async =>
+      hasInvoices;
 }

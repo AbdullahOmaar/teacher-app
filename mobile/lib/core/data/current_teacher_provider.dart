@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/auth/domain/models/teacher.dart';
 
 /// نافذة سماح الحساب الجديد — مرآة `useCurrentTeacher.ts`
 /// (`NEW_ACCOUNT_GRACE_MS = 45_000`): إنشاء ملف المدرّس عند
@@ -53,4 +54,11 @@ final currentTeacherIdProvider = FutureProvider<String>((ref) async {
       );
     }
   }
+});
+
+/// عضوية المستخدم الحالي في مساحة العمل النشطة (null = مالك) —
+/// مرآة دور/صلاحيات `useCurrentTeacher` في الويب. بوابات الواجهة
+/// المعتمدة على الدور (حضور المساعد بلا صلاحية) تقرأ من هنا.
+final currentMembershipProvider = FutureProvider<TeacherMember?>((ref) {
+  return ref.watch(teacherRepositoryProvider).currentMembership();
 });

@@ -2,9 +2,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/attendance/domain/celebration.dart';
 import 'package:mister/features/attendance/domain/models/attendance.dart';
+import 'package:mister/features/attendance/domain/qr_attendance.dart';
+import 'package:mister/features/auth/domain/models/teacher.dart';
+import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 import 'package:mister/features/students/domain/models/student.dart';
+
+/// نتيجة معالجة كود ممسوح/مكتوب — مرآة `ScanOutcome` في الويب.
+sealed class ScanOutcome {
+  const ScanOutcome();
+}
+
+class ScanMarked extends ScanOutcome {
+  const ScanMarked(this.studentName);
+  final String studentName;
+}
+
+class ScanAlready extends ScanOutcome {
+  const ScanAlready(this.studentName);
+  final String studentName;
+}
+
+class ScanUnknown extends ScanOutcome {
+  const ScanUnknown(this.code);
+  final String code;
+}
+
+class ScanCancelled extends ScanOutcome {
+  const ScanCancelled();
+}
 
 /// صف طالب في قائمة تحضير حصة: الطالب + قيمته الحالية (المحفوظة
 /// أو المعلّقة في الطابور — الأحدث يكسب بعقد LWW) + الانصراف.
@@ -50,6 +78,15 @@ class AttendanceSessionData {
     required this.groupName,
     required this.rows,
     required this.pendingCount,
+    this.groupLinks = const [],
+    this.billingType,
+    this.contacts = const {},
+    this.monthHasInvoices = false,
+    this.brandName,
+    this.showMascot = true,
+    this.flashStudentId,
+    this.celebrationVisible = false,
+    this.invoicesNoticeDismissed = false,
   });
 
   final Session session;
@@ -59,19 +96,72 @@ class AttendanceSessionData {
   /// عدد تغييرات هذه الحصة المعلّقة في الطابور (بلا الفاشلة نهائيًا).
   final int pendingCount;
 
+  /// روابط ملازم المجموعة (groups.links) — تُصفّى آمنة في العرض.
+  final List<String> groupLinks;
+
+  /// نوع فوترة المجموعة — تنبيه الفواتير لفوترة الحضور فقط (الويب).
+  final BillingType? billingType;
+
+  /// جهات اتصال أولياء الأمور المرتبطة بمعرّف الطالب.
+  final Map<String, GuardianContact> contacts;
+
+  /// صدرت فواتير شهر الحصة لمجموعتها (تنبيه §3.2).
+  final bool monthHasInvoices;
+
+  /// اسم السنتر من الهوية البيضاء — يدخل نصوص واتساب وصل/غادر.
+  final String? brandName;
+
+  /// مفتاح «إظهار دُفّي» — يحكم شريط الاحتفال كله (الويب).
+  final bool showMascot;
+
+  /// آخر طالب سُجّل بالمسح — صفّه يومض في القائمة (الويب: flashId).
+  final String? flashStudentId;
+
+  /// شريط احتفال الاكتمال ظاهر الآن (آلة celebration النقية).
+  final bool celebrationVisible;
+
+  /// تنبيه الفواتير أُغلق لهذه المجموعة+الشهر في جلسة الشاشة
+  /// (الويب: sessionStorage بمفتاح المجموعة+الشهر).
+  final bool invoicesNoticeDismissed;
+
   bool get isCancelled => session.status == SessionStatus.cancelled;
 
   int get unmarkedCount => rows.where((r) => r.value.status == null).length;
 
+  int get doneCount => rows.length - unmarkedCount;
+
+  bool get isComplete => rows.isNotEmpty && unmarkedCount == 0;
+
+  int countOf(AttendanceStatus status) =>
+      rows.where((r) => r.value.status == status).length;
+
+  bool get anyNotPresent =>
+      rows.any((r) => r.value.status != AttendanceStatus.present);
+
   AttendanceSessionData copyWith({
     List<AttendanceStudentRow>? rows,
     int? pendingCount,
+    String? flashStudentId,
+    bool clearFlash = false,
+    bool? celebrationVisible,
+    bool? invoicesNoticeDismissed,
   }) {
     return AttendanceSessionData(
       session: session,
       groupName: groupName,
       rows: rows ?? this.rows,
       pendingCount: pendingCount ?? this.pendingCount,
+      groupLinks: groupLinks,
+      billingType: billingType,
+      contacts: contacts,
+      monthHasInvoices: monthHasInvoices,
+      brandName: brandName,
+      showMascot: showMascot,
+      flashStudentId:
+          clearFlash ? null : (flashStudentId ?? this.flashStudentId),
+      celebrationVisible: celebrationVisible ?? this.celebrationVisible,
+      invoicesNoticeDismissed:
+          invoicesNoticeDismissed ?? this.invoicesNoticeDismissed,
     );
   }
 }
@@ -92,9 +182,28 @@ class AttendanceSessionViewModel
 
   String get _sessionId => arg;
 
+  /// آلة احتفال الاكتمال (انتقال فقط + مرة لكل حصة — الويب).
+  CelebrationTracker _celebration = CelebrationTracker.initial;
+
   Future<void> load() async {
     state = const UiState.loading();
     try {
+      // بوابة صلاحية المساعد (0079 — مرآة الويب): مساعد بلا صلاحية
+      // حضور لا يرى شيئًا بالتصميم (RLS) — بطاقة صلاحية صريحة بدل
+      // حالة فراغ مضللة. فشل قراءة العضوية لا يفتح البوابة صامتًا:
+      // ينتشر كخطأ مصمم بإعادة محاولة.
+      final membership = await ref.read(currentMembershipProvider.future);
+      if (membership != null &&
+          membership.role == MemberRole.assistant &&
+          !membership.permissions.canTakeAttendance) {
+        state = const UiState.error(
+          AppError(
+            kind: AppErrorKind.unknown,
+            arbKey: 'attendance_no_permission',
+          ),
+        );
+        return;
+      }
       final teacherId = await ref.read(currentTeacherIdProvider.future);
       final scheduleRepo = ref.read(scheduleRepositoryProvider);
       final session = await scheduleRepo.sessionById(teacherId, _sessionId);
@@ -122,13 +231,14 @@ class AttendanceSessionViewModel
     Session session,
   ) async {
     final groups = await ref.read(groupsRepositoryProvider).list(teacherId);
-    var groupName = '';
+    Group? group;
     for (final g in groups) {
       if (g.id == session.groupId) {
-        groupName = g.name;
+        group = g;
         break;
       }
     }
+    final groupName = group?.name ?? '';
     final studentsRepo = ref.read(studentsRepositoryProvider);
     final enrollments = await studentsRepo.listEnrollments(teacherId);
     final enrolledIds = enrollments
@@ -163,12 +273,61 @@ class AttendanceSessionViewModel
           failed: queuedByStudent[student.id]?.failed ?? false,
         ),
     ];
-    return AttendanceSessionData(
+    // أدوات الحصة الجانبية (جهات اتصال/فواتير الشهر/هوية) استعلامات
+    // مستقلة في الويب — فشل أيٍّ منها لا يحجب القائمة: تسقط لقيم
+    // آمنة (بلا جهات مرتبطة/بلا تنبيه/بلا اسم سنتر) كما تسقط
+    // استعلاماتها في الويب دون كسر الصفحة.
+    var contacts = const <String, GuardianContact>{};
+    var monthHasInvoices = false;
+    String? brandName;
+    var showMascot = true;
+    try {
+      contacts = await attendanceRepo.guardianContacts(
+        teacherId,
+        [for (final s in students) s.id],
+      );
+    } catch (_) {
+      // سقوط لحقول الطالب في حلّ ولي الأمر.
+    }
+    try {
+      monthHasInvoices = await attendanceRepo.monthHasInvoices(
+        teacherId,
+        session.groupId,
+        session.sessionDate,
+      );
+    } catch (_) {
+      // بلا تنبيه فواتير عند تعذر القراءة.
+    }
+    try {
+      final settings =
+          await ref.read(settingsRepositoryProvider).get(teacherId);
+      final brand = settings.brandName?.trim();
+      brandName = (brand == null || brand.isEmpty) ? null : brand;
+      showMascot = settings.showMascot;
+    } catch (_) {
+      // هوية افتراضية: بلا اسم سنتر ودُفّي ظاهر.
+    }
+    final data = AttendanceSessionData(
       session: session,
       groupName: groupName,
       rows: rows,
       pendingCount:
           queuedByStudent.values.where((i) => !i.failed).length,
+      groupLinks: group?.links ?? const [],
+      billingType: group?.billingType,
+      contacts: contacts,
+      monthHasInvoices: monthHasInvoices,
+      brandName: brandName,
+      showMascot: showMascot,
+    );
+    // ملاحظة الاكتمال الأولى عند الفتح تُسجَّل ولا تُطلق الاحتفال
+    // (حصة تُفتح مكتملة أصلًا لا تحتفل — قاعدة الويب).
+    _celebration = _celebration.observe(
+      session.id,
+      session.status == SessionStatus.cancelled ? null : data.isComplete,
+    );
+    return data.copyWith(
+      celebrationVisible: _celebration.visibleSessionId == session.id,
     );
   }
 
@@ -199,14 +358,40 @@ class AttendanceSessionViewModel
   ) {
     final data = _data;
     if (data == null) return;
+    final next = data.copyWith(
+      rows: [
+        for (final row in data.rows)
+          if (row.student.id == studentId) transform(row) else row,
+      ],
+    );
+    // ملاحظة اكتمال بعد كل تعليم — الانتقال وحده يُطلق الاحتفال.
+    _celebration = _celebration.observe(
+      next.session.id,
+      next.isCancelled ? null : next.isComplete,
+    );
     state = UiState.data(
-      data.copyWith(
-        rows: [
-          for (final row in data.rows)
-            if (row.student.id == studentId) transform(row) else row,
-        ],
+      next.copyWith(
+        celebrationVisible:
+            _celebration.visibleSessionId == next.session.id,
       ),
     );
+  }
+
+  /// إخفاء شريط الاحتفال — الحصة تبقى محتفَلًا بها فلا يعود.
+  void dismissCelebration() {
+    _celebration = _celebration.dismiss();
+    final data = _data;
+    if (data != null) {
+      state = UiState.data(data.copyWith(celebrationVisible: false));
+    }
+  }
+
+  /// إغلاق تنبيه فواتير الشهر لجلسة الشاشة (مفتاح مجموعة+شهر).
+  void dismissInvoicesNotice() {
+    final data = _data;
+    if (data != null) {
+      state = UiState.data(data.copyWith(invoicesNoticeDismissed: true));
+    }
   }
 
   /// حفظ قيمة طالب — تفاؤلي: تُعرَض فورًا، وتُحفَظ أونلاين أو تُعلَّق
@@ -337,6 +522,63 @@ class AttendanceSessionViewModel
     } catch (_) {
       return AppError.unknown();
     }
+  }
+
+  /// تبديل الانصراف (مرآة toggleLeft في الويب): ضبط أول مرة أو
+  /// تراجع عنه — التأكيد بخطوتين في العرض قبل التراجع (3A-911).
+  /// يعيد (خطأ، هل كان تراجعًا) لرسالة التوست الصحيحة.
+  Future<(AppError?, bool)> toggleLeft(String studentId) async {
+    final data = _data;
+    final row = data == null ? null : _rowOf(data, studentId);
+    if (data == null || row == null) return (AppError.unknown(), false);
+    final isLeft = row.leftAt != null;
+    try {
+      final teacherId = await ref.read(currentTeacherIdProvider.future);
+      final repo = ref.read(attendanceRepositoryProvider);
+      if (isLeft) {
+        await repo.clearLeft(teacherId, data.session.id, studentId);
+      } else {
+        await repo.markLeft(teacherId, data.session.id, studentId);
+      }
+      await load();
+      return (null, isLeft);
+    } on AppError catch (e) {
+      return (e, isLeft);
+    } catch (_) {
+      return (AppError.unknown(), isLeft);
+    }
+  }
+
+  /// معالجة كود ممسوح/مكتوب (مرآة handleScan في الويب): المطابقة
+  /// ضد قائمة الحصة الحالية فقط، والتسجيل بنفس مسار الحفظ الحالي
+  /// حرفيًا. كود غير معروف/طالب خارج الحصة: لا تسجيل.
+  Future<ScanOutcome> handleScan(String raw) async {
+    final data = _data;
+    if (data == null) {
+      return ScanUnknown(QrAttendance.normalizeScannedCode(raw) ?? raw.trim());
+    }
+    final student = QrAttendance.findStudentByCode(
+      [for (final r in data.rows) r.student],
+      raw,
+    );
+    if (student == null) {
+      return ScanUnknown(QrAttendance.normalizeScannedCode(raw) ?? raw.trim());
+    }
+    if (data.isCancelled) return const ScanCancelled();
+    final row = _rowOf(data, student.id);
+    if (row?.value.status == AttendanceStatus.present) {
+      return ScanAlready(student.name);
+    }
+    await _save(
+      student.id,
+      (row?.value ?? AttendanceValue.empty)
+          .copyWith(status: AttendanceStatus.present),
+    );
+    final current = _data;
+    if (current != null) {
+      state = UiState.data(current.copyWith(flashStudentId: student.id));
+    }
+    return ScanMarked(student.name);
   }
 
   /// مزامنة الطابور يدويًا (زر الشارة) ثم إعادة التحميل.

@@ -186,6 +186,9 @@
   "attendance_no_guardian_phone": "No guardian number or student mobile is recorded to notify about the absence.",
   "attendance_left_at": "Left at {time}",
   "attendance_undo": "Undo",
+  "attendance_undo_confirm": "Are you sure? Press again to undo",
+  "attendance_no_permission_title": "No permission to record attendance",
+  "attendance_no_permission_body": "The current assistant account does not hold the attendance permission — sessions and students are blocked in the database itself (RLS), not just in the interface. Ask the centre owner to enable the attendance permission.",
   "attendance_mark_left": "Record departure",
   "attendance_left_needs_online": "Recording departure requires an internet connection",
   "attendance_homework_section_title": "Homework submission",
@@ -3145,6 +3148,15 @@
   },
   "@attendance_undo": {
     "description": "مصدر الويب: attendance.undo"
+  },
+  "@attendance_undo_confirm": {
+    "description": "مصدر الويب: attendance.undoConfirm"
+  },
+  "@attendance_no_permission_title": {
+    "description": "مصدر الويب: attendance.noPermissionTitle"
+  },
+  "@attendance_no_permission_body": {
+    "description": "مصدر الويب: attendance.noPermissionBody"
   },
   "@attendance_mark_left": {
     "description": "مصدر الويب: attendance.markLeft"
