@@ -19,6 +19,7 @@ const String settingsCols =
     'portal_guardian_show_money, portal_guardian_show_groups, '
     'portal_student_show_schedule, portal_student_show_homework, '
     'portal_student_show_grades, portal_student_show_money, '
+    'portal_student_show_content, '
     'last_export_at, created_at, updated_at, print_font';
 
 class SettingsRepositoryImpl implements SettingsRepository {
@@ -98,6 +99,8 @@ class SettingsRepositoryImpl implements SettingsRepository {
             access.student[StudentSection.grades] ?? true,
         'portal_student_show_money':
             access.student[StudentSection.money] ?? true,
+        'portal_student_show_content':
+            access.student[StudentSection.content] ?? true,
       },
       filters: {'teacher_id': teacherId},
     );

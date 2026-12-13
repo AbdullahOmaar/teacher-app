@@ -294,6 +294,7 @@ class SettingsPortalAccessSection extends StatelessWidget {
         StudentSection.homework => l10n.portal_access_sec_student_homework,
         StudentSection.grades => l10n.portal_access_sec_student_grades,
         StudentSection.money => l10n.portal_access_sec_student_money,
+        StudentSection.content => l10n.portal_access_sec_student_content,
       };
 
   @override

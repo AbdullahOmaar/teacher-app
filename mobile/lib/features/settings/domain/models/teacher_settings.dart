@@ -46,6 +46,7 @@ class TeacherSettings {
     required this.portalStudentShowHomework,
     required this.portalStudentShowGrades,
     required this.portalStudentShowMoney,
+    required this.portalStudentShowContent,
     required this.lastExportAt,
     required this.printFont,
     required this.createdAt,
@@ -97,6 +98,8 @@ class TeacherSettings {
             json['portal_student_show_grades'] as bool? ?? true,
         portalStudentShowMoney:
             json['portal_student_show_money'] as bool? ?? true,
+        portalStudentShowContent:
+            json['portal_student_show_content'] as bool? ?? true,
         lastExportAt: json['last_export_at'] == null
             ? null
             : DateTime.parse(json['last_export_at'] as String),
@@ -130,6 +133,7 @@ class TeacherSettings {
   final bool portalStudentShowHomework;
   final bool portalStudentShowGrades;
   final bool portalStudentShowMoney;
+  final bool portalStudentShowContent;
   final DateTime? lastExportAt;
 
   /// مفتاح خط الطباعة (`PRINT_FONT_KEYS`) أو null = الافتراضي.
@@ -161,6 +165,7 @@ class TeacherSettings {
     bool? portalStudentShowHomework,
     bool? portalStudentShowGrades,
     bool? portalStudentShowMoney,
+    bool? portalStudentShowContent,
     DateTime? lastExportAt,
     bool clearLastExportAt = false,
     String? printFont,
@@ -204,6 +209,8 @@ class TeacherSettings {
             portalStudentShowGrades ?? this.portalStudentShowGrades,
         portalStudentShowMoney:
             portalStudentShowMoney ?? this.portalStudentShowMoney,
+        portalStudentShowContent:
+            portalStudentShowContent ?? this.portalStudentShowContent,
         lastExportAt: clearLastExportAt
             ? null
             : (lastExportAt ?? this.lastExportAt),
@@ -391,7 +398,7 @@ enum GuardianSection { attendance, scores, notes, money, groups }
 
 /// أقسام بوابة الطالب — `STUDENT_SECTION_KEYS` في
 /// `portal/tokenLifecycle.ts`.
-enum StudentSection { schedule, homework, grades, money }
+enum StudentSection { schedule, homework, grades, money, content }
 
 /// مدد رابط مقترحة — `TTL_PRESET_DAYS` في `portal/tokenLifecycle.ts`.
 const List<int> ttlPresetDays = [7, 30, 90, 180, 365];
@@ -431,6 +438,7 @@ class PortalAccessSettings {
           StudentSection.homework: settings.portalStudentShowHomework,
           StudentSection.grades: settings.portalStudentShowGrades,
           StudentSection.money: settings.portalStudentShowMoney,
+          StudentSection.content: settings.portalStudentShowContent,
         },
       );
 

@@ -1373,6 +1373,9 @@
   "portal_access_sec_student_homework": "الواجبات ونسبة الحضور",
   "portal_access_sec_student_grades": "الدرجات ونتائج الامتحانات",
   "portal_access_sec_student_money": "الموقف المالي والفواتير والدفعات",
+  "portal_access_sec_student_content": "قسم المحتوى (كورسات وقوائم تشغيل)",
+  "portal_access_saved_toast": "اتحفظت إعدادات البوابات",
+  "portal_access_save_error_toast": "ماقدرناش نحفظ الإعدادات — حاول تاني",
   "portal_sheet_status_active": "نشط",
   "portal_sheet_status_expired": "منتهي",
   "portal_sheet_status_revoked": "ملغي",
@@ -1401,9 +1404,10 @@
   "portal_sheet_no_tokens": "مفيش روابط معمولة للطالب ده لسه.",
   "portal_sheet_revoke_error_toast": "حصلت مشكلة في إلغاء الرابط — حاول تاني",
   "portal_manage_loading": "بنحمّل حالة الروابط…",
-  "portal_manage_intro_pre": "كل طالب له رابط بوابة خاص بيه بيتبعت لولي أمره على واتساب، صالح",
-  "portal_manage_intro_days": "30 يوم",
-  "portal_manage_intro_post": "وبيعرض الحضور والدرجات والموقف المالي بس (قراءة فقط). إعادة توليد الرابط بتلغي القديم فوراً.",
+  "portal_manage_intro_short": "لكل طالب رابط بوابة خاص بيه بيتبعت لولي أمره على واتساب، وبيعرض الحضور والدرجات والموقف المالي بس (قراءة فقط).",
+  "portal_manage_search_placeholder": "ابحث بالاسم أو الكود أو موبايل ولي الأمر…",
+  "portal_manage_no_match_title": "مفيش طالب مطابق لبحثك",
+  "portal_manage_no_match_hint": "جرّب اسماً أو كوداً أو رقماً مختلفاً",
   "portal_manage_empty_title": "مفيش طلاب نشطين",
   "portal_manage_empty_hint": "ضيف طلاب الأول وبعدين ولّد روابط البوابة من هنا أو من ملف الطالب",
   "portal_manage_code_label": "الكود:",
@@ -8058,6 +8062,15 @@
   "@portal_access_sec_student_money": {
     "description": "مصدر الويب: portal.secStudentMoney"
   },
+  "@portal_access_sec_student_content": {
+    "description": "مصدر الويب: portal.secStudentContent"
+  },
+  "@portal_access_saved_toast": {
+    "description": "مصدر الويب: portal.accessSavedToast"
+  },
+  "@portal_access_save_error_toast": {
+    "description": "مصدر الويب: portal.accessSaveErrorToast"
+  },
   "@portal_sheet_status_active": {
     "description": "مصدر الويب: portal.sheetStatusActive"
   },
@@ -8170,14 +8183,17 @@
   "@portal_manage_loading": {
     "description": "مصدر الويب: portal.manageLoading"
   },
-  "@portal_manage_intro_pre": {
-    "description": "مصدر الويب: portal.manageIntroPre"
+  "@portal_manage_intro_short": {
+    "description": "مصدر الويب: portal.manageIntroShort"
   },
-  "@portal_manage_intro_days": {
-    "description": "مصدر الويب: portal.manageIntroDays"
+  "@portal_manage_search_placeholder": {
+    "description": "مصدر الويب: portal.manageSearchPlaceholder"
   },
-  "@portal_manage_intro_post": {
-    "description": "مصدر الويب: portal.manageIntroPost"
+  "@portal_manage_no_match_title": {
+    "description": "مصدر الويب: portal.manageNoMatchTitle"
+  },
+  "@portal_manage_no_match_hint": {
+    "description": "مصدر الويب: portal.manageNoMatchHint"
   },
   "@portal_manage_empty_title": {
     "description": "مصدر الويب: portal.manageEmptyTitle"
