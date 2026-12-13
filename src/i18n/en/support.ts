@@ -48,6 +48,10 @@ export const support = {
   authorAdmin: "Platform management",
   composerOpenPlaceholder: "Write a new ticket…",
   composerExpand: "Complete the ticket",
-  messagesCount: "{count} messages",
+  messagesCount: {
+    zero: "No messages",
+    one: "{count} message",
+    other: "{count} messages",
+  },
   lastReplyLabel: "Last reply",
 }
