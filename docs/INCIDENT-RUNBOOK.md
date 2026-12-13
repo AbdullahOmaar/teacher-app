@@ -102,3 +102,17 @@
 - عند الاشتباه: فوراً كما أعلاه.
 - دورياً: مراجعة الأسرار الداخلية (PUSH_INTERNAL_SECRET، سرّ الـ Hook،
   VAPID) مع المراجعة الربع سنوية للمعيار والأذونات (متابعة R9).
+
+## قاعدة النشر على production (إلزامية — 2026-12-13)
+
+**أي نشر لـ`mister-app` (production) لازم يتبنى بـenv الإنتاج صريح.**
+الريبو فيه `.env` بيشاور على **داتابيز الديمو** (`qkwdyqocazwhojpyifbv`)،
+وبيلد محلي من غير env صريح بيطلع نسخة production بتتكلم مع داتابيز الديمو.
+حصلت فعلًا 2026-12-13 (~٢:٢٧ دقيقة) واترجعت.
+
+**قبل أي نشر production، تحقق من الباندل نفسه:**
+1. `VITE_SUPABASE_URL` في الباندل المبني = `https://cxnbhixbcpjlqjejalhb.supabase.co` (production)، **مش** `qkwdyqocazwhojpyifbv` (ديمو).
+2. بعد النشر: تأكد إن `assets/index-*.js` اللي بيخدمه الموقع = نفس اللي في `dist/`.
+3. الرجوع الفوري: `POST /accounts/<acc>/pages/projects/mister-app/deployments/<prev_id>/rollback`.
+
+**ممنوع:** البناء لـproduction من `.env` الريبو. **ممنوع:** نشر production بلا موافقة المالك.
