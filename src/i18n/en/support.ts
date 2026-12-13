@@ -46,6 +46,8 @@ export const support = {
   replyRequired: "Write the reply first.",
   authorYou: "You",
   authorAdmin: "Platform management",
+  composerOpenPlaceholder: "Write a new ticket…",
+  composerExpand: "Complete the ticket",
   messagesCount: "{count} messages",
   lastReplyLabel: "Last reply",
 }

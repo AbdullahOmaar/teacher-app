@@ -8,6 +8,7 @@ export const feedback = {
   kindProblem: 'مشكلة',
   kindPraise: 'إشادة',
   kindOther: 'أخرى',
+  composerOpenPlaceholder: 'اكتب اقتراحك…',
   bodyLabel: 'نص الملاحظة',
   bodyPlaceholder: 'اكتب ملاحظتك هنا…',
   send: 'إرسال الملاحظة',

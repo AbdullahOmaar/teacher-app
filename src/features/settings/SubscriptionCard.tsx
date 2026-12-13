@@ -18,6 +18,7 @@ import {
   type UsageKey,
 } from '../platform-admin/usage'
 import { t } from '../../i18n'
+import { planDisplayLabel } from '../../lib/planDisplay'
 
 /**
  * بطاقة «باقتك الحالية» في صفحة الباقة (مهمة 19 — 0058؛ إعادة صياغة
@@ -166,7 +167,10 @@ export function SubscriptionCard() {
           «باقتك الحالية» نفسه في ترويسة الصفحة فلا يتكرر هنا */}
       <div className="flex items-center gap-2 flex-wrap">
         <Crown size={22} className="text-primary shrink-0" />
-        <span className="font-bold text-[17px]">{sub.planName}</span>
+        {/* اسم الباقة من planDisplayLabel وحده — اسم الكتالوج «تجريبي»
+            في trial كان بيخالف لوحة الأدمن («احترافي»)، وحالة التجربة
+            بتظهر في الشيب المجاور أصلاً */}
+        <span className="font-bold text-[17px]">{planDisplayLabel(sub.planSlug)}</span>
         <span className="text-[12px] font-semibold text-primary-d bg-soft rounded-full px-2 py-0.5">
           {statusLabel}
         </span>

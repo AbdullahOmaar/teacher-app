@@ -16,8 +16,12 @@ describe('planTier — ربط الباقة بالمستوى', () => {
     expect(planTierFor('pro')).toBe('pro')
   })
 
-  it('أي باقة أخرى (free/basic/trial/pilot/مجهولة) ← مجاني', () => {
-    for (const slug of ['free', 'basic', 'trial', 'pilot', 'whatever']) {
+  it('trial = الاحترافي (MR-D116) ← شارة برو لا مجاني', () => {
+    expect(planTierFor('trial')).toBe('pro')
+  })
+
+  it('أي باقة أخرى (free/basic/pilot/مجهولة) ← مجاني', () => {
+    for (const slug of ['free', 'basic', 'pilot', 'whatever']) {
       expect(planTierFor(slug), slug).toBe('free')
     }
   })

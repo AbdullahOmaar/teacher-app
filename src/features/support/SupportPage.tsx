@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { LifeBuoy, MessageSquarePlus, MessageSquareText } from 'lucide-react'
+import { LifeBuoy, MessageSquarePlus, MessageSquareText, Send } from 'lucide-react'
 import { t } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -16,7 +16,8 @@ import {
 import { useToast } from '../../components/ui/toast'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { invalidatePrefixes } from '../../lib/invalidate'
-import { formatDateLabel } from '../schedule/api'
+import { readComposerOpen, writeComposerOpen } from '../../lib/composerState'
+import { formatDateTimeLabel } from '../schedule/api'
 import { ticketStatusLabel, type TicketStatus } from './api'
 import {
   SUPPORT,
@@ -35,10 +36,22 @@ const STATUS_BADGE: Record<TicketStatus, string> = {
   closed: 'bg-ok-soft text-ok-text',
 }
 
+/** مفتاح حالة مربّع التذكرة (sessionStorage) */
+const COMPOSER_KEY = 'support-ticket'
+
 /**
  * الدعم الفني لطرف المدرس (مهمة 23 — 0065): فتح تذكرة + قائمة
  * تذاكر الحساب + خيط الردود مع إدارة المنصة. حتى تطبيق 0065 تعرض
  * «قريباً» مصممة (لا خطأ خام — قاعدة مالك 2026-11-26).
+ */
+/**
+ * الدعم الفني لطرف المدرس (مهمة 23 — 0065): فتح تذكرة + قائمة
+ * تذاكر الحساب + خيط الردود مع إدارة المنصة. حتى تطبيق 0065 تعرض
+ * «قريباً» مصممة (لا خطأ خام — قاعدة مالك 2026-11-26).
+ *
+ * مربّع التذكرة مقفول افتراضياً (شكوى المالك 2026-12-13: «واخد الشاشة
+ * كلها») — صفّ سطر واحد يتفتح بلمسة أو بالكتابة، ويتقفل تلقائياً لو
+ * اتفضّى وفقد التركيز، فترجع المساحة لقائمة الرسائل. الحالة للجلسة.
  */
 export function SupportPage() {
   const teacher = useCurrentTeacher()
@@ -51,6 +64,28 @@ export function SupportPage() {
   const [openTicketId, setOpenTicketId] = useState<string | null>(null)
   const [reply, setReply] = useState('')
   const [replyError, setReplyError] = useState<string | null>(null)
+  const [composerOpen, setComposerOpen] = useState(() =>
+    readComposerOpen(COMPOSER_KEY),
+  )
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const setComposer = (open: boolean) => {
+    setComposerOpen(open)
+    writeComposerOpen(COMPOSER_KEY, open)
+  }
+
+  /** فتح المربّع — focusBody: بعد ضغط الإرسال في الحالة المقفولة */
+  const openComposer = (focusBody = false) => {
+    setComposer(true)
+    if (focusBody) {
+      requestAnimationFrame(() => bodyRef.current?.focus())
+    }
+  }
+
+  /** يتقفل تلقائياً لو خرج التركيز من المربّع وهو فاضي */
+  const collapseIfEmpty = () => {
+    if (subject.trim() === '' && body.trim() === '') setComposer(false)
+  }
 
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
@@ -81,6 +116,7 @@ export function SupportPage() {
         onSuccess: () => {
           setSubject('')
           setBody('')
+          setComposer(false)
           toast(t('support.ticketSentToast'))
         },
         onError: () => toast(t('support.ticketSendError')),
@@ -126,33 +162,66 @@ export function SupportPage() {
           </Card>
         ) : (
           <>
-            <Card className="rise-in mb-4" style={{ animationDelay: '35ms' }}>
-              <h2 className="text-[15px] font-bold mt-0 mb-3 flex items-center gap-2">
-                <LifeBuoy size={19} className="text-primary" />
-                {t('support.newTicketTitle')}
-              </h2>
-              <Field label={t('support.subjectLabel')} error={subjectError}>
-                <TextInput
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder={t('support.subjectPlaceholder')}
-                  maxLength={200}
-                />
-              </Field>
-              <Field label={t('support.bodyLabel')} error={bodyError}>
-                <TextArea
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder={t('support.bodyPlaceholder')}
-                  maxLength={4000}
-                  rows={4}
-                />
-              </Field>
-              <div className="flex">
-                <Button onClick={onSend} disabled={submit.isPending}>
-                  {t('support.sendTicket')}
-                </Button>
-              </div>
+            <Card
+              className="rise-in mb-4"
+              style={{ animationDelay: '35ms' }}
+              onBlur={collapseIfEmpty}
+            >
+              {composerOpen ? (
+                <>
+                  <h2 className="text-[15px] font-bold mt-0 mb-3 flex items-center gap-2">
+                    <LifeBuoy size={19} className="text-primary" />
+                    {t('support.newTicketTitle')}
+                  </h2>
+                  <Field label={t('support.subjectLabel')} error={subjectError}>
+                    <TextInput
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      onFocus={() => openComposer()}
+                      placeholder={t('support.subjectPlaceholder')}
+                      maxLength={200}
+                    />
+                  </Field>
+                  <Field label={t('support.bodyLabel')} error={bodyError}>
+                    <TextArea
+                      ref={bodyRef}
+                      value={body}
+                      onChange={(e) => setBody(e.target.value)}
+                      placeholder={t('support.bodyPlaceholder')}
+                      maxLength={4000}
+                      rows={4}
+                    />
+                  </Field>
+                  <div className="flex">
+                    <Button onClick={onSend} disabled={submit.isPending}>
+                      {t('support.sendTicket')}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                /* الحالة المقفولة: صفّ واحد بحجم سطر — لا يأخذ الشاشة */
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <TextInput
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      onFocus={() => openComposer()}
+                      placeholder={t('support.composerOpenPlaceholder')}
+                      aria-label={t('support.subjectLabel')}
+                      maxLength={200}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => openComposer(true)}
+                    disabled={submit.isPending}
+                    aria-label={t('support.sendTicket')}
+                    title={t('support.sendTicket')}
+                  >
+                    <Send size={18} />
+                  </Button>
+                </div>
+              )}
             </Card>
 
             <h2 className="text-[15px] font-bold mb-3">
@@ -203,7 +272,7 @@ export function SupportPage() {
                       <div className="text-muted text-[12.5px]">
                         {t('support.messagesCount', { count: row.messageCount })}
                         {row.lastMessageAt
-                          ? ` — ${t('support.lastReplyLabel')}: ${formatDateLabel(row.lastMessageAt)}`
+                          ? ` — ${t('support.lastReplyLabel')}: ${formatDateTimeLabel(row.lastMessageAt)}`
                           : ''}
                       </div>
                     </button>
@@ -238,7 +307,7 @@ export function SupportPage() {
                                       ? t('support.authorAdmin')
                                       : t('support.authorYou')}{' '}
                                     <span className="text-muted font-normal">
-                                      — {formatDateLabel(m.createdAt)}
+                                      — {formatDateTimeLabel(m.createdAt)}
                                     </span>
                                   </div>
                                   <div className="whitespace-pre-wrap">{m.body}</div>

@@ -13,6 +13,7 @@ export const feedback = {
   kindProblem: "Problem",
   kindPraise: "Praise",
   kindOther: "Other",
+  composerOpenPlaceholder: "Write your suggestion…",
   bodyLabel: "Feedback text",
   bodyPlaceholder: "Write your feedback here…",
   send: "Send feedback",

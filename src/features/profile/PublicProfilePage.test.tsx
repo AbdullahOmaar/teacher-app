@@ -200,7 +200,7 @@ describe('PublicProfilePage — الصفحة العامة الموحّدة', () 
     expect(screen.getByText('@mr_test')).toBeInTheDocument()
     expect(screen.getByText('4.5 من 2 مراجعة')).toBeInTheDocument()
     // لا شارة باقة للزائر (لا مصدر عاماً لها)
-    expect(screen.queryByText('برو')).not.toBeInTheDocument()
+    expect(screen.queryByText('احترافي')).not.toBeInTheDocument()
     // الحجز في صف الأفعال + الشريط السفلي الثابت
     expect(screen.getAllByText('احجز مكانك')).toHaveLength(2)
     // لا أفعال مالك: لا تعديل ولا كاميرات
@@ -295,12 +295,12 @@ describe('PublicProfilePage — الصفحة العامة الموحّدة', () 
     h.profilePatch = { planSlug: 'pro' }
     const first = renderPublic()
     expect(await screen.findByRole('heading', { level: 1, name: 'مدرس تجريبي' })).toBeInTheDocument()
-    expect(screen.queryByText('برو')).not.toBeInTheDocument()
+    expect(screen.queryByText('احترافي')).not.toBeInTheDocument()
     first.unmount()
 
     h.owner = true
     renderPublic()
-    expect(await screen.findAllByText('برو')).not.toHaveLength(0)
+    expect(await screen.findAllByText('احترافي')).not.toHaveLength(0)
   })
 
   it('المالك نفسه: التعديل في المكان بدل الحجز (كاميرات + زر تعديل، ولا حجز)', async () => {

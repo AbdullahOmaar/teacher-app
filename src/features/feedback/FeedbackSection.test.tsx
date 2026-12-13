@@ -69,8 +69,15 @@ function renderSection(isOwner: boolean) {
   )
 }
 
+/** المربّع بيبدأ مقفولاً (شكوى المالك 2026-12-13) — التركيز عليه يفتحه */
+function openComposer() {
+  fireEvent.focus(screen.getByPlaceholderText('اكتب اقتراحك…'))
+}
+
 afterEach(() => {
   cleanup()
+  // حالة فتح المربّع محفوظة للجلسة — تُمسح بين الاختبارات
+  sessionStorage.clear()
   submitCalls.calls = []
   statusCalls.calls = []
   toastFn.mockClear()
@@ -92,6 +99,7 @@ describe('FeedbackSection — قناة الملاحظات المشتركة (3A-9
   it('owner sees the compose card + their feedback list with statuses', () => {
     listState.data = [ROW]
     renderSection(true)
+    openComposer()
 
     expect(screen.getByText('اكتب ملاحظة جديدة')).toBeInTheDocument()
     expect(screen.getByText('ملاحظات الحساب')).toBeInTheDocument()
@@ -103,16 +111,21 @@ describe('FeedbackSection — قناة الملاحظات المشتركة (3A-9
 
   it('sending calls submit with kind + body and clears the field', () => {
     renderSection(true)
+    openComposer()
     fireEvent.change(screen.getByPlaceholderText('اكتب ملاحظتك هنا…'), {
       target: { value: 'ملاحظة تجريبية' },
     })
     fireEvent.click(screen.getByText('إرسال الملاحظة'))
     expect(submitCalls.calls).toEqual([{ kind: 'suggestion', body: 'ملاحظة تجريبية' }])
+    // بعد الإرسال المربّع بيتقفل ويرجع لصفّ واحد (شكوى المالك 2026-12-13)
+    expect(screen.queryByText('اكتب ملاحظة جديدة')).not.toBeInTheDocument()
+    openComposer()
     expect(screen.getByPlaceholderText('اكتب ملاحظتك هنا…')).toHaveValue('')
   })
 
   it('sending an empty body shows the required error and does not submit', () => {
     renderSection(true)
+    openComposer()
     fireEvent.click(screen.getByText('إرسال الملاحظة'))
     expect(submitCalls.calls).toHaveLength(0)
     expect(screen.getByText('اكتب نص الملاحظة الأول.')).toBeInTheDocument()
@@ -121,6 +134,7 @@ describe('FeedbackSection — قناة الملاحظات المشتركة (3A-9
   it('assistant sees the compose card only — no list, with the owner-only note', () => {
     listState.data = [ROW]
     renderSection(false)
+    openComposer()
 
     expect(screen.getByText('اكتب ملاحظة جديدة')).toBeInTheDocument()
     expect(screen.queryByText('ملاحظات الحساب')).not.toBeInTheDocument()

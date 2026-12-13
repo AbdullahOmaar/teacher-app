@@ -15,6 +15,7 @@ import {
   type PageFeatureKey,
 } from './plans'
 import type { ActivationChoice } from './dashboard'
+import { effectivePlanSlug, planDisplayLabel } from '../../lib/planDisplay'
 
 /**
  * أسماء عرض مفاتيح الباقات/الخصائص/الحدود في لوحة الأدمن — مفاتيح
@@ -22,19 +23,15 @@ import type { ActivationChoice } from './dashboard'
  */
 
 /**
- * الباقة الفعلية المعروضة لمساحة عمل (MR-D116 — ملاحظة مالك
- * 2026-12-04): التجريبي عندنا هو الاحترافي (Pro) مجانًا 30 يومًا،
- * فمساحة على باقة trial اسم باقتها الحقيقي «احترافي» — وكلمة
- * «تجريبي» تظهر شارةَ فترةٍ لا اسمَ باقة. أسماء الكتالوج نفسها
- * (قائمة الباقات وعدّاداتها) تبقى بـplanLabel كما هي.
+ * الباقة الفعلية المعروضة لمساحة عمل — من lib/planDisplay (مصدر
+ * الحقيقة الواحد مع الصفحة الشخصية وبطاقة الباقة). أسماء الكتالوج
+ * نفسها (قائمة الباقات وعدّاداتها) تبقى بـplanLabel كما هي.
  */
-export function effectivePlanSlug(slug: string | null): string | null {
-  return slug === 'trial' ? 'pro' : slug
-}
+export { effectivePlanSlug }
 
-/** اسم باقة مساحة عمل كما يراه الأدمن في قوائم المدرسين ولوحاتهم. */
+/** اسم باقة مساحة عمل كما يراه الأدمن — نفس نص كل الشاشات الأخرى. */
 export function workspacePlanLabel(slug: string | null): string {
-  return planLabel(effectivePlanSlug(slug))
+  return planDisplayLabel(slug)
 }
 
 export function planLabel(slug: string | null): string {

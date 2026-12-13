@@ -1,7 +1,7 @@
 import { t } from '../../i18n'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
-import { DAY_NAMES } from '../../lib/format'
+import { DAY_NAMES, formatTime12 } from '../../lib/format'
 import type { ExtraSessionInput, GroupRow, HolidayRow, SessionRow } from '../../types/database'
 import { groupSlotsOf } from '../groups/slots'
 import {
@@ -37,8 +37,37 @@ export function periodLabel(periodMonth: string): string {
   return `${MONTH_NAMES[(m ?? 1) - 1] ?? ''} ${y ?? ''}`.trim()
 }
 
+/**
+ * يقبل 'YYYY-MM-DD' أو طابعاً زمنياً ISO كاملاً ويرجّع 'YYYY-MM-DD'
+ * بتوقيت القاهرة. السبب: parseDate كان يلصق 'T00:00:00' بأي مدخل، فأي
+ * طابع زمني كامل ('2026-12-13T10:20:33+00:00') يطلع 'Invalid Date' ثم
+ * «undefined NaN undefined NaN» على الشاشة — ده اللي كان بيحصل في تذاكر
+ * الدعم وإعلانات المنصة، لأن created_at/last_message_at أعمدة timestamptz
+ * بترجع طابعاً زمنياً لا تاريخاً.
+ */
+export function toDateOnly(value: string): string {
+  const s = (value ?? '').trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  const d = new Date(s)
+  if (Number.isNaN(d.getTime())) return s
+  return cairoDateStr(s)
+}
+
 export function parseDate(dateStr: string): Date {
-  return new Date(`${dateStr}T00:00:00`)
+  return new Date(`${toDateOnly(dateStr)}T00:00:00`)
+}
+
+/** ساعة بتوقيت القاهرة 'HH:MM' — للطوابع الزمنية اللحظية فقط */
+function cairoClockStr(value: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Cairo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(value))
+  const hour = parts.find((p) => p.type === 'hour')?.value ?? '00'
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00'
+  return `${hour}:${minute}`
 }
 
 /** بداية أسبوع التاريخ (الأحد) */
@@ -85,13 +114,31 @@ export function datesBetween(from: string, to: string): string[] {
 /** تسمية عربية كاملة: «السبت 15 نوفمبر 2026» */
 export function formatDateLabel(dateStr: string): string {
   const d = parseDate(dateStr)
+  // نص غير صالح يُعرض كما هو بدل «undefined NaN» (حراسة أخيرة للعرض)
+  if (Number.isNaN(d.getTime())) return dateStr
   return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`
 }
 
 /** تسمية مختصرة: «15 نوفمبر» */
 export function formatDayMonth(dateStr: string): string {
   const d = parseDate(dateStr)
+  if (Number.isNaN(d.getTime())) return dateStr
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`
+}
+
+/**
+ * تاريخ + وقت بتوقيت القاهرة: «الأحد 13 ديسمبر 2026 · 12:20 م» — للطوابع
+ * الزمنية اللحظية (رسائل الدعم، الإعلانات). المدخل اليومي 'YYYY-MM-DD'
+ * يرجّع التاريخ وحده بلا وقت.
+ */
+export function formatDateTimeLabel(value: string): string {
+  const s = (value ?? '').trim()
+  if (s === '') return ''
+  const d = new Date(s)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(d.getTime())) {
+    return formatDateLabel(s)
+  }
+  return `${formatDateLabel(s)} · ${formatTime12(cairoClockStr(s))}`
 }
 
 // ---------------------------------------------------------------------------

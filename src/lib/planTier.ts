@@ -1,4 +1,5 @@
 import goldBadge from '../assets/mascot/doffy-gold-badge.webp'
+import { effectivePlanSlug } from './planDisplay'
 import proBadge from '../assets/mascot/doffy-pro-badge.webp'
 
 // ===========================================================================
@@ -29,7 +30,9 @@ export const PLAN_TIER_BY_SLUG: Readonly<Record<string, PlanTier>> = {
  */
 export function planTierFor(planSlug: string | null | undefined): PlanTier | null {
   if (!planSlug) return null
-  return PLAN_TIER_BY_SLUG[planSlug] ?? 'free'
+  // الباقة الفعلية (trial = احترافي — MR-D116): مساحة تجريبية كانت
+  // تطلع «مجاني» بلا شارة هنا بينما لوحة الأدمن تقول «احترافي».
+  return PLAN_TIER_BY_SLUG[effectivePlanSlug(planSlug) ?? ''] ?? 'free'
 }
 
 /** مصدر الشارة المصغّرة للمستوى — المجاني بلا شارة (null). */
