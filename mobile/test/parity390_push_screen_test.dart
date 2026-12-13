@@ -14,6 +14,11 @@ import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/features/settings/ui/settings_push_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
+/// مرساة «الآن» الثابتة: «آخر ملخص اتبعت» في البذرة = أمس، فاللقطة
+/// الملتقطة 2026-12-12 تحتاج ساعة مثبّتة على نفس اليوم وإلا انزاح
+/// التاريخ يومًا كل يوم (نفس سابقة F2-T2).
+final DateTime _pinnedNow = DateTime(2026, 12, 12, 18, 30);
+
 /// قياس شاشة «إشعارات Push» على ٣٩٠×٨٤٤ — مرآة `/settings/push`
 /// في الويب: عنوان الصفحة + بطاقة الاشتراك + «الملخص اليومي».
 class _FakeGateway implements PushMessagingGateway {
@@ -84,6 +89,7 @@ Widget _harness() {
 
 void main() {
   setUpAll(() async {
+    FakeDatabase.nowFn = () => _pinnedNow;
     TestWidgetsFlutterBinding.ensureInitialized();
     final loader = FontLoader('IBM Plex Sans Arabic');
     for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
