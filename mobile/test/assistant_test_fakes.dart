@@ -124,6 +124,9 @@ class FakeAuthGateway implements AuthGateway {
   Future<void> resetPasswordForEmail(String email) async {}
 
   @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
   Future<void> signInWithPhoneOtp(String phoneE164) async {}
 
   @override

@@ -18,6 +18,7 @@ import 'package:mister/features/push/data/push_token_repository.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
 import 'package:mister/features/auth/data/auth_repository_impl.dart';
+import 'package:mister/features/auth/data/login_throttle_store.dart';
 import 'package:mister/features/attendance/data/attendance_repository.dart';
 import 'package:mister/features/attendance/data/attendance_repository_impl.dart';
 import 'package:mister/features/auth/data/teacher_repository.dart';
@@ -177,6 +178,12 @@ final authRepositoryProvider = Provider<AuthRepository>(
     ref.watch(authGatewayProvider),
     ref.watch(supabaseServiceProvider),
   ),
+);
+
+/// خنق محاولات الدخول على الجهاز (مرآة loginThrottle في الويب):
+/// عدّادات فشل لكل بريد في SharedPreferences — ليست جلسة ولا سرًّا.
+final loginThrottleStoreProvider = Provider<LoginThrottleStore>(
+  (ref) => LoginThrottleStore(SharedPreferences.getInstance()),
 );
 
 /// هل عميل Supabase مهيأ في هذا البناء (قيم dart-define موجودة)؟

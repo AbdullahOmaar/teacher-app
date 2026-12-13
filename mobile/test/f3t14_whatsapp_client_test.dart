@@ -35,6 +35,9 @@ class RecordingAuthGateway implements AuthGateway {
       _record('resetPasswordForEmail');
 
   @override
+  Future<void> signInWithGoogle() async => _record('signInWithGoogle');
+
+  @override
   Future<void> signInWithPhoneOtp(String phoneE164) async =>
       _record('signInWithPhoneOtp:$phoneE164');
 

@@ -17,6 +17,7 @@ import 'package:mister/features/schedule/data/fake_schedule_repository.dart';
 import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
 import 'package:mister/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'f1t5_login_attendance_fakes.dart';
 
@@ -80,7 +81,10 @@ void main() {
   group('شاشة الدخول', () {
     late FakeAuthRepository auth;
 
-    setUp(() => auth = FakeAuthRepository());
+    setUp(() {
+      auth = FakeAuthRepository();
+      SharedPreferences.setMockInitialValues({});
+    });
 
     Widget loginApp({String initial = '/login'}) {
       final router = GoRouter(
@@ -175,7 +179,7 @@ void main() {
       await tester.tap(find.text('دخول'));
       await tester.pump();
       expect(find.text('اكتب بريدك الإلكتروني الأول.'), findsOneWidget);
-      expect(find.text('اكتب كلمة المرور.'), findsOneWidget);
+      expect(find.text('اكتب كلمة المرور الأول.'), findsOneWidget);
       expect(auth.lastEmail, isNull);
     });
 

@@ -3,6 +3,7 @@ import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart';
 import 'package:mister/features/auth/data/auth_repository.dart';
+import 'package:mister/features/auth/data/google_provider_gate.dart';
 import 'package:mister/features/auth/data/whatsapp_recovery_error_mapper.dart';
 
 /// تنفيذ AuthRepository — عقود §3.
@@ -12,12 +13,18 @@ import 'package:mister/features/auth/data/whatsapp_recovery_error_mapper.dart';
 /// (نمط PushTokenRepository): مطفأ = خطأ مصمم ولا أي استدعاء — حتى
 /// بوابة تفعيل المالك (إنتاج الويب + الرقم الرسمي).
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._gateway, this._service, {bool? whatsappEnabled})
-      : _whatsappEnabled = whatsappEnabled ?? FeatureFlags.whatsappOtp;
+  AuthRepositoryImpl(
+    this._gateway,
+    this._service, {
+    bool? whatsappEnabled,
+    GoogleProviderGate? googleGate,
+  })  : _whatsappEnabled = whatsappEnabled ?? FeatureFlags.whatsappOtp,
+        _googleGate = googleGate ?? GoogleProviderGate();
 
   final AuthGateway _gateway;
   final SupabaseService _service;
   final bool _whatsappEnabled;
+  final GoogleProviderGate _googleGate;
 
   static const String _recoveryFunction = 'send-whatsapp-recovery';
 
@@ -32,6 +39,23 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> requestPasswordResetEmail(String email) => _gateway.resetPasswordForEmail(email);
+
+  @override
+  Future<GoogleGateState> googleGateState() async =>
+      await _googleGate.enabled()
+          ? GoogleGateState.enabled
+          : GoogleGateState.unavailable;
+
+  @override
+  Future<void> signInWithGoogle() async {
+    // البوابة تسبق التحويل دائمًا (مرآة الويب): مزود غير مفعّل =
+    // رسالة مصممة، فلا يصل المستخدم لصفحة خطأ خام أبدًا.
+    if (!await _googleGate.enabled()) {
+      throw const AppError(
+          kind: AppErrorKind.auth, arbKey: 'auth_err_google_not_enabled',);
+    }
+    await _gateway.signInWithGoogle();
+  }
 
   @override
   Stream<bool> get authStateChanges => _gateway.authStateChanges;
