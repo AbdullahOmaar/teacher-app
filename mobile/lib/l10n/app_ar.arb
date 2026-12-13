@@ -1000,6 +1000,7 @@
   "homework_past_overflow": "بنعرض أحدث {limit} حصة فاتت — حصص أقدم من كده افتحها من شاشة الحضور أو الجدول.",
   "homework_no_past_sessions": "لسه مفيش حصص فاتت للمجموعة دي — أول حصة لسه قادمة، وهتلاقيها في «الحصص القادمة» تحت.",
   "homework_future_title": "الحصص القادمة",
+  "homework_future_lock_note": "الحصة دي لسه ما جاتش — تعليم «سلّم» بيفتح يوم الحصة.",
   "homework_future_overflow": "بنعرض أقرب {limit} حصة قادمة — اللي بعدها هيتولّد ويظهر مع دخول شهوره في نافذة الجدول.",
   "homework_session_meta": "{date} · الساعة {time} · {minutes} دقيقة",
   "homework_saving": "بنحفظ…",
@@ -1015,7 +1016,7 @@
   "homework_submitted_section": "سلّم الواجب ({count})",
   "homework_pending_section": "لم يسلّم بعد ({count})",
   "homework_others_section": "خارج المتابعة ({count})",
-  "homework_others_hint": "الواجب بيُتابَع للحاضرين أساساً — دول مش محسوبين في عدّادات الحصة. علامة تسليمهم (لو اتبدّلت) محفوظة في حضورهم، ولو اتسجّل حضورهم هيتحسبوا في القائمتين تلقائياً.",
+  "homework_others_hint": "الواجب بيُتابَع للحاضرين أساساً — دول مش محسوبين في عدّادات الحصة.",
   "homework_absent_badge": "غائب",
   "homework_no_attendance_status": "بلا حالة حضور",
   "invoices_filter_all": "الكل",
@@ -6435,6 +6436,9 @@
   },
   "@homework_future_title": {
     "description": "مصدر الويب: homework.futureTitle"
+  },
+  "@homework_future_lock_note": {
+    "description": "مصدر الويب: homework.futureLockNote"
   },
   "@homework_future_overflow": {
     "description": "مصدر الويب: homework.futureOverflow",

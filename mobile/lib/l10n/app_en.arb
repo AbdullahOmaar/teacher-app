@@ -1000,6 +1000,7 @@
   "homework_past_overflow": "Showing the latest {limit} past sessions — for older sessions, open them from the Attendance or Schedule screen.",
   "homework_no_past_sessions": "No past sessions for this group yet — the first session is still upcoming, and you'll find it under “Upcoming sessions” below.",
   "homework_future_title": "Upcoming sessions",
+  "homework_future_lock_note": "This session hasn't happened yet — marking opens on the session day.",
   "homework_future_overflow": "Showing the nearest {limit} upcoming sessions — later ones will be generated and appear as their months enter the schedule window.",
   "homework_session_meta": "{date} · {time} · {minutes} min",
   "homework_saving": "Saving…",
@@ -1015,7 +1016,7 @@
   "homework_submitted_section": "Submitted homework ({count})",
   "homework_pending_section": "Not submitted yet ({count})",
   "homework_others_section": "Outside tracking ({count})",
-  "homework_others_hint": "Homework is mainly tracked for attendees — these aren't counted in the session's counters. Their submission mark (if toggled) is saved in their attendance, and if their attendance is recorded they'll be counted in both lists automatically.",
+  "homework_others_hint": "Homework is mainly tracked for attendees — these aren't counted in the session's counters.",
   "homework_absent_badge": "Absent",
   "homework_no_attendance_status": "No attendance status",
   "invoices_filter_all": "All",
@@ -6435,6 +6436,9 @@
   },
   "@homework_future_title": {
     "description": "مصدر الويب: homework.futureTitle"
+  },
+  "@homework_future_lock_note": {
+    "description": "مصدر الويب: homework.futureLockNote"
   },
   "@homework_future_overflow": {
     "description": "مصدر الويب: homework.futureOverflow",
