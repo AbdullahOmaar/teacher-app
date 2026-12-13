@@ -1,6 +1,7 @@
 import 'package:mister/features/activity/domain/models/activity.dart';
 import 'package:mister/features/atrisk/domain/models/at_risk.dart';
 import 'package:mister/features/grades/domain/models/assessment.dart';
+import 'package:mister/features/grades/domain/models/question.dart';
 import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
@@ -35,7 +36,7 @@ class FakeDatabase {
   // F2-T2 — التدريس الموسّع.
   final List<Assessment> assessments = [];
   final List<Score> scores = [];
-  final Map<String, int> assessmentQuestions = {};
+  final Map<String, List<AssessmentQuestion>> assessmentQuestions = {};
   final List<AtRiskStudent> atRiskStudents = [];
   final List<ActivityLogItem> activityLog = [];
 
@@ -305,7 +306,61 @@ class FakeDatabase {
         updatedAt: created.add(const Duration(days: 35)),
       ),
     ]);
-    assessmentQuestions.addAll({'a1': 5, 'a3': 8});
+    // بنك أسئلة a1: مجموعها 18 ≠ النهائية 20 — بانر عدم التطابق
+    // وزر المزامنة يظهران في التفاصيل كما الويب (§5.7).
+    AssessmentQuestion seedQuestion(
+      String assessmentId,
+      int position,
+      QuestionType type,
+      String text,
+      double points, {
+      List<String>? options,
+      String? correctAnswer,
+    }) =>
+        AssessmentQuestion(
+          id: 'q-$assessmentId-$position',
+          teacherId: teacherId,
+          assessmentId: assessmentId,
+          position: position,
+          type: type,
+          text: text,
+          options: options,
+          correctAnswer: correctAnswer,
+          points: points,
+          createdAt: created.add(Duration(days: 30, minutes: position)),
+        );
+    assessmentQuestions.addAll({
+      'a1': [
+        seedQuestion('a1', 0, QuestionType.mcq, 'ما قيمة س إذا كان ٢س + ٤ = ١٠؟', 4,
+            options: ['٢', '٣', '٤', '٥'],
+            correctAnswer: '٣',
+        ),
+        seedQuestion('a1', 1, QuestionType.mcq, 'حاصل ضرب (س + ٢)(س − ٢) يساوي؟', 4,
+            options: ['س² − ٤', 'س² + ٤', 'س² − ٢', '٢س − ٤'],
+            correctAnswer: 'س² − ٤',
+        ),
+        seedQuestion('a1', 2, QuestionType.essay, 'حل المعادلة س² − ٥س + ٦ = ٠ بالتحليل.', 5,
+            correctAnswer: 'س = ٢ أو س = ٣',
+        ),
+        seedQuestion('a1', 3, QuestionType.mcq, 'ميل المستقيم ص = ٣س − ١ هو؟', 2,
+            options: ['٣', '−١', '١', '−٣'],
+            correctAnswer: '٣',
+        ),
+        seedQuestion('a1', 4, QuestionType.essay, 'ارسم بيان الدالة ص = س² وحدد رأس القطع.', 3),
+      ],
+      'a3': [
+        for (var i = 0; i < 8; i++)
+          seedQuestion(
+            'a3',
+            i,
+            i.isEven ? QuestionType.mcq : QuestionType.essay,
+            'سؤال هندسة فراغية رقم ${i + 1}',
+            i < 6 ? 4 : 3,
+            options: i.isEven ? ['أ', 'ب', 'ج', 'د'] : null,
+            correctAnswer: i.isEven ? 'أ' : null,
+          ),
+      ],
+    });
     void seedScore(
       String assessmentId,
       String studentId,
