@@ -197,7 +197,16 @@ class EmptyState extends StatelessWidget {
 /// حالة خطأ تحميل — أيقونة في دائرة `--bad-soft` + عنوان + رسالة مهذبة
 /// (مترجمة بمفتاح ARB فقط) + زر إعادة محاولة دائم (نمط الويب `ErrorState`).
 class ErrorState extends StatelessWidget {
-  const ErrorState({required this.message, required this.onRetry, super.key});
+  const ErrorState({
+    required this.message,
+    required this.onRetry,
+    this.title,
+    super.key,
+  });
+
+  /// عنوان اختياري مترجم مسبقًا (D147: «حصلت مشكلة مؤقتة» للخطأ
+  /// المؤقت في البوابة) — الافتراضي عنوان الخطأ العام.
+  final String? title;
 
   /// رسالة مهذبة مترجمة مسبقًا من مفتاح ARB — لا نص خام أبدًا.
   final String message;
@@ -222,7 +231,7 @@ class ErrorState extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            l10n.common_error_title,
+            title ?? l10n.common_error_title,
             style: theme.textTheme.titleMedium,
             textAlign: TextAlign.center,
           ),

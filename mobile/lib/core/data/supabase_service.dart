@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mister/core/config/app_flavor.dart';
 import 'package:mister/core/data/network_policy.dart';
 import 'package:mister/core/data/services.dart';
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/supabase_error_mapper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -326,15 +327,17 @@ class SupabaseServiceImpl implements SupabaseService {
   @override
   Future<Map<String, dynamic>?> rpc(
     String name,
-    Map<String, dynamic> params,
-  ) async {
+    Map<String, dynamic> params, {
+    AppError? Function(Object error)? classifyError,
+  }) async {
     try {
       final result =
           await client.rpc<dynamic>(name, params: params).withReadTimeout();
       if (result is Map<String, dynamic>) return result;
       return null;
     } catch (e) {
-      throw mapSupabaseError(e);
+      // مصنّف الفيتشر أولًا (D147) — null يعني الترجمة المركزية.
+      throw classifyError?.call(e) ?? mapSupabaseError(e);
     }
   }
 
@@ -342,15 +345,16 @@ class SupabaseServiceImpl implements SupabaseService {
   @override
   Future<List<Map<String, dynamic>>> rpcList(
     String name,
-    Map<String, dynamic> params,
-  ) async {
+    Map<String, dynamic> params, {
+    AppError? Function(Object error)? classifyError,
+  }) async {
     try {
       final result =
           await client.rpc<dynamic>(name, params: params).withReadTimeout();
       if (result is List) return result.cast<Map<String, dynamic>>();
       return const [];
     } catch (e) {
-      throw mapSupabaseError(e);
+      throw classifyError?.call(e) ?? mapSupabaseError(e);
     }
   }
 
