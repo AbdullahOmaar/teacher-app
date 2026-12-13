@@ -53,6 +53,7 @@ import 'package:mister/features/finance/ui/money_day_view.dart';
 import 'package:mister/features/finance/ui/money_index_view.dart';
 import 'package:mister/features/finance/ui/money_ledger_view.dart';
 import 'package:mister/features/finance/ui/money_month_view.dart';
+import 'package:mister/features/settings/ui/settings_about_view.dart';
 import 'package:mister/features/settings/ui/settings_app_view.dart';
 import 'package:mister/features/settings/ui/settings_booking_link_view.dart';
 import 'package:mister/features/settings/ui/settings_push_view.dart';
@@ -577,6 +578,11 @@ GoRouter createAppRouter(
           ),
         ),
         // «إشعارات Push» — مرآة مسار الويب `/settings/push`.
+        // «حول التطبيق» — مرآة مسار الويب `/settings/about`.
+        GoRoute(
+          path: '/settings/about',
+          builder: (context, state) => const SettingsAboutView(),
+        ),
         GoRoute(
           path: '/settings/push',
           builder: (context, state) => const SettingsPushView(),

@@ -4,7 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mister/core/theme/app_theme.dart';
-import 'package:mister/features/settings/ui/settings_sections.dart';
+import 'package:mister/features/settings/ui/settings_about_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// قياس «حول التطبيق» على ٣٩٠×٨٤٤ — مرآة `AboutPage` في الويب
@@ -23,14 +23,8 @@ Widget _harness() {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: AppTheme.light(),
-      home: const Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
-            child: SettingsAboutSection(),
-          ),
-        ),
-      ),
+      // الشاشة الحقيقية لمسار `/settings/about` (مش القسم لوحده).
+      home: const SettingsAboutView(),
     ),
   );
 }

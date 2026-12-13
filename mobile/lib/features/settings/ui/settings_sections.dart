@@ -889,7 +889,14 @@ class SettingsAboutSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PageToolBar(title: l10n.settings_section_about),
+        // الويب يعرض أيقونة المعلومات جنب عنوان الصفحة الفرعية.
+        Row(
+          children: [
+            Icon(Icons.info_outline, size: 20, color: colors.primary),
+            const SizedBox(width: 6),
+            Expanded(child: PageToolBar(title: l10n.settings_section_about)),
+          ],
+        ),
         const SizedBox(height: 8),
         // الويب يلفّ السطرين في كارت `SettingsSubPage` — نفس الشكل.
         AppCard(
