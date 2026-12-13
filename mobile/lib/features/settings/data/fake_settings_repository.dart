@@ -90,6 +90,8 @@ class FakeSettingsRepository implements SettingsRepository {
           access.student[StudentSection.homework] ?? true,
       portalStudentShowGrades: access.student[StudentSection.grades] ?? true,
       portalStudentShowMoney: access.student[StudentSection.money] ?? true,
+      portalStudentShowContent:
+          access.student[StudentSection.content] ?? true,
       updatedAt: FakeDatabase.nowFn(),
     );
   }

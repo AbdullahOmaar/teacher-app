@@ -163,7 +163,7 @@ class PortalAccount {
 enum GuardianSectionKey { attendance, scores, notes, money, groups }
 
 /// مفاتيح أقسام بوابة الطالب القابلة للإخفاء.
-enum StudentSectionKey { schedule, homework, grades, money }
+enum StudentSectionKey { schedule, homework, grades, money, content }
 
 /// مدة الرابط الافتراضية.
 const int tokenTtlDays = 30;
@@ -206,6 +206,7 @@ class PortalAccessSettings {
         StudentSectionKey.homework: flag('portal_student_show_homework'),
         StudentSectionKey.grades: flag('portal_student_show_grades'),
         StudentSectionKey.money: flag('portal_student_show_money'),
+        StudentSectionKey.content: flag('portal_student_show_content'),
       },
     );
   }
@@ -222,6 +223,7 @@ class PortalAccessSettings {
         'portal_student_show_homework': student[StudentSectionKey.homework],
         'portal_student_show_grades': student[StudentSectionKey.grades],
         'portal_student_show_money': student[StudentSectionKey.money],
+        'portal_student_show_content': student[StudentSectionKey.content],
       };
 
   final int ttlDays;
