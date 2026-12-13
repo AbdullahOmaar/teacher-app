@@ -172,6 +172,61 @@ class SupabaseServiceImpl implements SupabaseService {
     }
   }
 
+  /// قراءة مرشّحة مركّبة — كل الفلاتر على الباني قبل الترتيب
+  /// والحد/النطاق، كما يبني الويب استعلامه حرفيًا.
+  @override
+  Future<List<Map<String, dynamic>>> selectFiltered(
+    String table, {
+    required String columns,
+    Map<String, Object> filters = const {},
+    Map<String, Object> gteFilters = const {},
+    Map<String, Object> lteFilters = const {},
+    Map<String, Object> ltFilters = const {},
+    List<String> notNullColumns = const [],
+    List<String> orIlikeColumns = const [],
+    String? orIlikeTerm,
+    List<({String column, bool ascending})> orderBy = const [],
+    int? limit,
+    int? rangeFrom,
+    int? rangeTo,
+  }) async {
+    try {
+      var query = client.from(table).select(columns);
+      for (final entry in filters.entries) {
+        query = query.eq(entry.key, entry.value);
+      }
+      for (final entry in gteFilters.entries) {
+        query = query.gte(entry.key, entry.value);
+      }
+      for (final entry in lteFilters.entries) {
+        query = query.lte(entry.key, entry.value);
+      }
+      for (final entry in ltFilters.entries) {
+        query = query.lt(entry.key, entry.value);
+      }
+      for (final column in notNullColumns) {
+        query = query.not(column, 'is', null);
+      }
+      if (orIlikeTerm != null && orIlikeColumns.isNotEmpty) {
+        query = query.or(
+          orIlikeColumns.map((c) => '$c.ilike.%$orIlikeTerm%').join(','),
+        );
+      }
+      PostgrestTransformBuilder<List<Map<String, dynamic>>> result = query;
+      for (final order in orderBy) {
+        result = result.order(order.column, ascending: order.ascending);
+      }
+      if (limit != null) result = result.limit(limit);
+      if (rangeFrom != null && rangeTo != null) {
+        result = result.range(rangeFrom, rangeTo);
+      }
+      final rows = await result.withReadTimeout();
+      return rows.cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw mapSupabaseError(e);
+    }
+  }
+
   /// عدّ دقيق بلا صفوف — `count()` طلب HEAD (مرآة `count: 'exact',
   /// head: true` في الويب)؛ RLS تطبَّق كما في القراءة.
   @override
