@@ -12,7 +12,8 @@ import 'package:mister/l10n/app_localizations.dart';
 
 /// عدد الإثباتات المعلّقة للمالك الحالي — null عند «لا بطاقة»
 /// (غير مالك/خطأ/لا معلّقات بعد التحميل).
-final _pendingProofsCountProvider = FutureProvider.autoDispose<int?>((ref) async {
+final _pendingProofsCountProvider =
+    FutureProvider.autoDispose<int?>((ref) async {
   try {
     final teacherId = await ref.watch(currentTeacherIdProvider.future);
     final workspace =

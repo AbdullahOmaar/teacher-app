@@ -8,6 +8,7 @@ import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_theme.dart';
+import 'package:mister/features/atrisk/data/fake_at_risk_repository.dart';
 import 'package:mister/features/gallery/ui/gallery_view.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/groups/ui/group_members_view.dart';
@@ -21,7 +22,11 @@ import 'package:mister/features/students/data/fake_students_repository.dart';
 import 'package:mister/features/students/ui/student_detail_view.dart';
 import 'package:mister/features/students/ui/student_form_sheet.dart';
 import 'package:mister/features/students/ui/students_list_view.dart';
+import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'assistant_test_fakes.dart';
 
 /// لقطات الشاشات الثمانية + المعرض من الودجت الحقيقية على بيانات Fake —
 /// ‏375px (نطاق بوابة 375px) × فاتح/داكن، عربي RTL.
@@ -31,6 +36,12 @@ List<Override> _fakeOverrides() => [
       groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
       scheduleRepositoryProvider.overrideWithValue(FakeScheduleRepository()),
       homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
+      atRiskRepositoryProvider.overrideWithValue(FakeAtRiskRepository()),
+      // الرئيسية تقرأ الدور/الاسم/ظهور دُفّي بأفضل جهد — وهميات
+      // حتى لا تلمس الشبكة في اللقطة.
+      teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
+      authGatewayProvider.overrideWithValue(FakeAuthGateway()),
+      settingsRepositoryProvider.overrideWithValue(FakeSettingsRepository()),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
     ];
@@ -77,7 +88,11 @@ Future<void> _shot(
   await tester.pumpWidget(
     _harness(screen, dark: dark, extraOverrides: extraOverrides),
   );
-  await tester.pump(Duration(milliseconds: settleMs));
+  // ضخ على دفعات: سلاسل async متعاقبة (رئيسية: دور/إعدادات/
+  // حمولة/معرّضون) تحتاج دورات ضخ لا قفزة زمنية واحدة.
+  for (var elapsed = 0; elapsed < settleMs; elapsed += 250) {
+    await tester.pump(const Duration(milliseconds: 250));
+  }
   await tester.pump();
   await expectLater(
     capture ?? find.byWidget(screen),
@@ -94,6 +109,8 @@ void main() {
 
   setUpAll(() async {
     FakeDatabase.nowFn = () => pinnedNow;
+    // مفاتيح إخفاء الترحيب/البدء المحلية في الرئيسية.
+    SharedPreferences.setMockInitialValues({});
     // بيئة الاختبار لا تحمّل خطوط pubspec تلقائيًا — حمّل IBM Plex
     // Sans Arabic صراحة حتى تُرسَم الحروف العربية لا مربعات بديلة.
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -120,8 +137,10 @@ void main() {
         'home_$suffix',
         const HomeView(),
         dark: dark,
-        settleMs: 1200,
+        settleMs: 2000,
         capture: find.byType(HomeView),
+        // ترحيب دُفّي وهيرو الحصة القادمة من ساعة مثبّتة.
+        extraOverrides: [nowProvider.overrideWithValue(() => pinnedNow)],
       );
     });
 

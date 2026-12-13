@@ -165,7 +165,8 @@ final homeRepositoryProvider = Provider<HomeRepository>(
   (ref) => HomeRepositoryImpl(
     ref.watch(supabaseServiceProvider),
     ref.watch(scheduleRepositoryProvider),
-    ref.watch(studentsRepositoryProvider),
+    ref.watch(groupsRepositoryProvider),
+    ref.watch(assistantServiceProvider),
   ),
 );
 
