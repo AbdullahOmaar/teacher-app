@@ -75,7 +75,10 @@ class _StubSchedule implements ScheduleRepository {
   bool failGenerate = false;
 
   @override
-  Future<void> generateTeacherSessions(String teacherId) async {
+  Future<void> generateTeacherSessions(
+    String teacherId, {
+    List<String>? months,
+  }) async {
     calls.add('generate');
     if (failGenerate) throw AppError.network();
   }

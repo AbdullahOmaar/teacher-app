@@ -414,13 +414,21 @@ class SupabaseServiceImpl implements SupabaseService {
   }
 
   @override
-  Future<T?> rpcScalar<T>(String name, Map<String, dynamic> params) async {
+  Future<T?> rpcScalar<T>(
+    String name,
+    Map<String, dynamic> params, {
+    AppError? Function(String? message)? classifyError,
+  }) async {
     try {
       final result =
           await client.rpc<dynamic>(name, params: params).withReadTimeout();
       if (result is T) return result;
       return null;
     } catch (e) {
+      final classified = classifyError?.call(
+        e is PostgrestException ? e.message : null,
+      );
+      if (classified != null) throw classified;
       throw mapSupabaseError(e);
     }
   }
