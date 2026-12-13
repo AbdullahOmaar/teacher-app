@@ -11,8 +11,7 @@ import {
   Users,
   UsersRound,
   X,
-  type LucideIcon,
-} from 'lucide-react'
+  type LucideIcon, DatabaseBackup } from 'lucide-react'
 import { t, type I18nKey } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Sheet } from '../../components/ui/Sheet'
@@ -46,6 +45,7 @@ const NAV_ITEMS: {
   { to: '/admin/audit', end: false, icon: FileText, labelKey: 'platformAdmin.tab.audit' },
   { to: '/admin/sections', end: false, icon: Folder, labelKey: 'platformAdmin.tab.sections' },
   { to: '/admin/team', end: false, icon: UsersRound, labelKey: 'platformAdmin.tab.team' },
+  { to: '/admin/backups', end: false, icon: DatabaseBackup, labelKey: 'platformAdmin.tab.backups' },
 ]
 
 /** حاوية العرض الموحدة: 640px على الموبايل و1200px على الديسكتوب (نفس قشرة التطبيق) */
