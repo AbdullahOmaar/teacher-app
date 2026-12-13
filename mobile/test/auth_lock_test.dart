@@ -95,12 +95,12 @@ class RpcOnlyService implements SupabaseService {
 
 void main() {
   group('AuthRepository', () {
-    test('successful sign-in claims pending invites exactly once', () async {
+    test('successful sign-in does not claim invites (D132-أ: claim lives in identity resolution)', () async {
       final gateway = FakeAuthGateway();
       final service = RpcOnlyService();
       final repo = AuthRepositoryImpl(gateway, service);
       await repo.signInWithEmail(email: 'a@b.c', password: 'secret');
-      expect(service.rpcNames, ['claim_teacher_invites']);
+      expect(service.rpcNames, isEmpty);
     });
 
     test('failed sign-in propagates AppError and never claims invites', () async {

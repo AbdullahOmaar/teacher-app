@@ -157,10 +157,10 @@ void main() {
       expect(gateway.calls, ['signInWithPhoneOtp:$phone']);
     });
 
-    test('تأكيد الكود يفوّض ثم يدّعي الدعوات المعلّقة مرة واحدة', () async {
+    test('تأكيد الكود يفوّض فقط — الادّعاء في حلّ الهوية (D132-أ)', () async {
       await repo.verifyPhoneOtp(phoneE164: phone, code: '123456');
       expect(gateway.calls, ['verifyPhoneOtp:$phone:123456']);
-      expect(service.rpcNames, ['claim_teacher_invites']);
+      expect(service.rpcNames, isEmpty);
     });
 
     test('فشل التأكيد يمرّ كما هو وبلا ادّعاء دعوات', () async {

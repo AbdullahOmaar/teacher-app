@@ -6,8 +6,9 @@ import 'package:mister/features/auth/data/auth_repository.dart';
 import 'package:mister/features/auth/data/whatsapp_recovery_error_mapper.dart';
 
 /// تنفيذ AuthRepository — عقود §3.
-/// بعد كل دخول ناجح: ادّعاء الدعوات المعلّقة (claim_teacher_invites 0006)
-/// ثم اختيار مساحة العمل عند طبقة العرض عبر TeacherRepository.
+/// الدخول لا يدّعي الدعوات ولا ينتظرها (D132-أ): الادّعاء في حلّ
+/// الهوية (`TeacherRepositoryImpl`) بالتوازي مع قراءاته، واختيار
+/// مساحة العمل عند طبقة العرض عبر TeacherRepository.
 /// أسطح واتساب (F3-T14 — §9-11-ب) محكومة بعلم FeatureFlags.whatsappOtp
 /// (نمط PushTokenRepository): مطفأ = خطأ مصمم ولا أي استدعاء — حتى
 /// بوابة تفعيل المالك (إنتاج الويب + الرقم الرسمي).
@@ -22,10 +23,8 @@ class AuthRepositoryImpl implements AuthRepository {
   static const String _recoveryFunction = 'send-whatsapp-recovery';
 
   @override
-  Future<void> signInWithEmail({required String email, required String password}) async {
-    await _gateway.signInWithPassword(email: email, password: password);
-    await claimPendingInvites();
-  }
+  Future<void> signInWithEmail({required String email, required String password}) =>
+      _gateway.signInWithPassword(email: email, password: password);
 
   @override
   Future<void> signOut() => _gateway.signOut();
@@ -35,11 +34,6 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Stream<bool> get authStateChanges => _gateway.authStateChanges;
-
-  @override
-  Future<void> claimPendingInvites() async {
-    await _service.rpc('claim_teacher_invites', const {});
-  }
 
   /// بوابة العلم لسطحَي الدخول/الربط: مطفأ = حالة «غير مفعّل»
   /// المصممة — الواجهة تخفي السطح أصلًا، وهذا حارس طبقة البيانات.
@@ -62,7 +56,6 @@ class AuthRepositoryImpl implements AuthRepository {
   }) async {
     _ensureWhatsappEnabled();
     await _gateway.verifyPhoneOtp(phoneE164: phoneE164, code: code);
-    await claimPendingInvites();
   }
 
   @override
