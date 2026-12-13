@@ -61,8 +61,7 @@ class _StartupFakeService implements SupabaseService {
   String? get currentUserId => 'user-1';
 
   @override
-  Future<Map<String, dynamic>?> rpc(
-      String name, Map<String, dynamic> params,) async {
+  Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params, {dynamic Function(Object)? classifyError}) async {
     started.add('claim');
     claimCalls++;
     await _wait();

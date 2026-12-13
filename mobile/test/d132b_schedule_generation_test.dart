@@ -61,8 +61,7 @@ class _FakeService extends Fake implements SupabaseService {
   int failuresBeforeSuccess = 0;
 
   @override
-  Future<Map<String, dynamic>?> rpc(
-      String name, Map<String, dynamic> params,) async {
+  Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params, {dynamic Function(Object)? classifyError}) async {
     rpcCalls.add((name: name, params: params));
     if (failuresBeforeSuccess > 0) {
       failuresBeforeSuccess--;

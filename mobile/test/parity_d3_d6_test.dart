@@ -86,10 +86,7 @@ class _StubService implements SupabaseService {
   }
 
   @override
-  Future<Map<String, dynamic>?> rpc(
-    String name,
-    Map<String, dynamic> params,
-  ) async {
+  Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params, {dynamic Function(Object)? classifyError}) async {
     rpcCalls.add((name: name, params: params));
     if (name == 'check_usage_limit') return {'allowed': true};
     if (name == 'create_student_with_enrollments') {

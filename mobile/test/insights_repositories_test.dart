@@ -136,10 +136,7 @@ class _FakeService implements SupabaseService {
       selectFiltered(table, columns: columns, filters: filters);
 
   @override
-  Future<Map<String, dynamic>?> rpc(
-    String name,
-    Map<String, dynamic> params,
-  ) async {
+  Future<Map<String, dynamic>?> rpc(String name, Map<String, dynamic> params, {dynamic Function(Object)? classifyError}) async {
     _maybeThrow();
     rpcCalls.add((name: name, params: params));
     return rpcResults[name];
