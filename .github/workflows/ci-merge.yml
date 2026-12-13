@@ -85,7 +85,7 @@ jobs:
           import pathlib
           import re
 
-          pat = re.compile(r'rpc\(\s*String\s+(\w+),\s*Map<String,\s*dynamic>\s+(\w+)\s*\)')
+          pat = re.compile(r'rpc\(\s*String\s+(\w+)\s*,\s*Map<\s*String\s*,\s*dynamic\s*>\s+(\w+)\s*,?\s*\)', re.S)
           fixed = []
           for p in pathlib.Path('mobile/test').rglob('*.dart'):
               s = p.read_text(encoding='utf-8')
