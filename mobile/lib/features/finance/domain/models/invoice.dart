@@ -51,6 +51,7 @@ class InvoiceBalance {
     required this.paid,
     required this.balance,
     required this.isPaid,
+    this.status = 'issued',
   });
 
   factory InvoiceBalance.fromJson(Map<String, dynamic> json) =>
@@ -64,6 +65,9 @@ class InvoiceBalance {
         paid: (json['paid'] as num).toDouble(),
         balance: (json['balance'] as num).toDouble(),
         isPaid: json['is_paid'] as bool,
+        // status يأتي من الـview (0086)؛ صفوف قديمة/مخزَّنة بلا العمود
+        // تُعامل كصادرة — لا فاتورة ملغاة صامتة أبدًا (مرآة الويب D145).
+        status: json['status'] as String? ?? 'issued',
       );
 
   final String invoiceId;
@@ -75,6 +79,9 @@ class InvoiceBalance {
   final double paid;
   final double balance;
   final bool isPaid;
+
+  /// حالة الفاتورة من view ‏invoice_balances ('issued' / 'voided').
+  final String status;
 }
 
 /// صف قائمة الفواتير: الرصيد + اسم الطالب وكوده واسم المجموعة.
@@ -89,6 +96,7 @@ class InvoiceListItem extends InvoiceBalance {
     required super.paid,
     required super.balance,
     required super.isPaid,
+    super.status,
     required this.createdAt,
     required this.studentName,
     required this.studentCode,
@@ -106,6 +114,7 @@ class InvoiceListItem extends InvoiceBalance {
         paid: (json['paid'] as num).toDouble(),
         balance: (json['balance'] as num).toDouble(),
         isPaid: json['is_paid'] as bool,
+        status: json['status'] as String? ?? 'issued',
         createdAt: DateTime.parse(json['created_at'] as String),
         studentName: json['student_name'] as String,
         studentCode: json['student_code'] as String,

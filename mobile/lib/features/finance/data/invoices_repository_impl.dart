@@ -19,7 +19,7 @@ class InvoicesRepositoryImpl implements InvoicesRepository {
   static const String lineCols =
       'id, teacher_id, invoice_id, line_type, description, amount, reason, created_at';
   static const String balanceCols =
-      'invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid';
+      'invoice_id, teacher_id, student_id, group_id, period_month, total, paid, balance, is_paid, status';
   static const String payCols =
       'id, teacher_id, invoice_id, amount, method, paid_on, receipt_no, reverses_payment_id, voided, created_at';
 
@@ -404,6 +404,7 @@ class InvoicesRepositoryImpl implements InvoicesRepository {
       paid: balance?.paid ?? 0,
       balance: balance?.balance ?? 0,
       isPaid: balance?.isPaid ?? false,
+      status: balance?.status ?? 'issued',
       createdAt: DateTime.parse(row['created_at'] as String),
       studentName: studentName,
       studentCode: studentCode,
