@@ -1,324 +1,320 @@
 #!/usr/bin/env python3
-# ============================================================================
-# نسخة «مستر» البرودكشن اليومية — مشغّل GitHub Actions
-#
-# نفس تسلسل دالة `backup-run` المنشورة (مسار pg_cron) بالحرف:
-#   تصدير (scripts/backup/backup.py) → مانيفست + sha256 → فحص أسرار hits=0
-#   → أرشيف .tar.gz → رفع على درايف الحسابين → تسجيل في backup_runs
-#   → إشعار الشركة عبر Gmail API.
-#
-# الفروق الوحيدة عن دالة pg_cron (وهي مقصودة وموثقة في الوركفلو):
-#   • اسم الملف فيه `-github-` بدل `-pg_cron-` (والمصدر في السجل `github`).
-#   • الإشعار بيتبعت للشركة بس (MAIL_TO_COMPANY) — إشعار مستر مسؤولية pg_cron.
-#   • التصدير نفسه بيتم بـ scripts/backup/backup.py (بيضيف ملفات المهاجرات
-#     وكوميت الريبو، وده اللي دالة pg_cron مش بتعمله).
-#
-# أي خطوة تفشل = خروج بخطأ غير صفري + صف فشل في backup_runs. مفيش سر
-# بيتطبع في أي log.
-# ============================================================================
-import base64
+"""نسخة «مستر» البرودكشن اليومية — مشغّل GitHub Actions.
+
+يستدعي سكربت التصدير المتحقَّق منه (`scripts/backup/backup.py`) بلا أي تعديل
+عليه، ثم:
+  1) يتحقق من بصمة الأرشيف مقابل ملف `.sha256` الذي كتبه السكربت.
+  2) يرفع `BACKUP.tar.gz` إلى درايف مستر ودرايف الشركة (فولدر «Mister Backups»).
+  3) يسجّل صف في `public.backup_runs` (source='github').
+  4) يبعت **إشعار** على إيميل الشركة — من غير مرفق.
+
+**التصميم (قرار المالك 2026-12-13):** درايف الحسابين هو المخزن الرسمي.
+الإيميل إشعار بس (اسم الملف، الحجم، البصمة، لينك الفولدر) — فمفيش حد
+أقصى للمرفقات، والإيميل مش بيبقى مخزن. مسار Supabase (`backup-run`)
+بيبعت إشعار مستر، والوركفلو ده بيبعت إشعار الشركة.
+
+الإرسال عبر **Gmail API** بصلاحية `gmail.send` بس — مفيش مزوّد خارجي،
+ولا SMTP، ولا App Password، ولا صلاحية قراءة الصندوق.
+
+كل الأسرار تأتي من GitHub Secrets — لا مفتاح في الكود ولا في اللوج:
+  SUPABASE_ACCESS_TOKEN   توكن إدارة Supabase (قراءة + كتابة صف التشغيل)
+  GDRIVE_CLIENT_ID        OAuth client (نوع Desktop) لمشروع جوجل
+  GDRIVE_CLIENT_SECRET
+  GDRIVE_REFRESH_MISTER   refresh token لحساب mister.teachers.app@gmail.com
+  GDRIVE_REFRESH_COMPANY  refresh token لحساب 3aautomation.co@gmail.com
+  MAIL_TO_COMPANY         مستلم إشعار الشركة (بيتبعت بـGmail API بنفس توكن درايف)
+
+أي خطوة تفشل تُفشل التشغيل كله (exit غير صفري) — لا نجاح جزئي صامت.
+"""
+from __future__ import annotations
+
+import glob
 import hashlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
-import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import urllib.error
-import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
 
-REF = "cxnbhixbcpjlqjejalhb"
-PROJECT = "mister-production"
+SCOPES = [
+    "https://www.googleapis.com/auth/drive.file",
+    "https://www.googleapis.com/auth/gmail.send",
+]
 FOLDER_NAME = "Mister Backups"
-SQL_API = f"https://api.supabase.com/v1/projects/{REF}/database/query"
-TOKEN_URL = "https://oauth2.googleapis.com/token"
+PROJECT = "mister-production"
+REF = "cxnbhixbcpjlqjejalhb"
+API = f"https://api.supabase.com/v1/projects/{REF}/database/query"
 
 
-def env(key: str) -> str:
-    value = os.environ.get(key, "").strip()
+def local_stamp() -> str:
+    """طابع التوقيت المحلي (Africa/Cairo) — للاسم والإشعار بس.
+
+    مجلد التصدير نفسه بيفضل UTC (backup.py)، والاسم اللي بيوصل بودي لازم
+    يبقى بتوقيته. فحص الـ26 ساعة بيقرا من `backup_runs.finished_at` مش من
+    الاسم، فالتغيير ده مابيمسّهوش.
+    """
+    return datetime.now(ZoneInfo("Africa/Cairo")).strftime("%Y-%m-%dT%H%M")
+
+
+def env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
     if not value:
-        raise RuntimeError(f"missing env {key}")
+        raise SystemExit(f"missing secret: {name}")
     return value
 
 
-def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def stamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def sql_lit(value):
-    if value is None:
-        return "null"
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, (int, float)):
-        return str(value)
-    return "'" + str(value).replace("'", "''") + "'"
-
-
-def query(sql: str):
-    body = json.dumps({"query": sql}).encode()
+def sql(query: str):
+    """نفس مسار التصدير: Management API — بلا باسورد قاعدة في أي مكان."""
     req = urllib.request.Request(
-        SQL_API,
-        data=body,
+        API,
+        data=json.dumps({"query": query}).encode(),
         headers={
-            "Authorization": f"Bearer {env('SUPABASE_ACCESS_TOKEN')}",
+            "Authorization": "Bearer " + env("SUPABASE_ACCESS_TOKEN"),
             "Content-Type": "application/json",
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=180) as res:
-        raw = res.read().decode() or "[]"
-    return json.loads(raw)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode())
 
 
-def record(**fields):
-    """إدراج/تحديث صف في backup_runs. الإدراج بيرجع id الصف."""
-    if "id" in fields:
-        row_id = fields.pop("id")
-        sets = ", ".join(f"{k} = {sql_lit(v)}" for k, v in fields.items())
-        query(f"update public.backup_runs set {sets} where id = {sql_lit(row_id)}")
-        return row_id
-    cols = ", ".join(fields.keys())
-    vals = ", ".join(sql_lit(v) for v in fields.values())
-    rows = query(
-        f"insert into public.backup_runs ({cols}) values ({vals}) returning id"
-    )
-    return rows[0]["id"]
+def q(value: str) -> str:
+    """اقتباس نصي لـSQL — كل قيمة هنا من عندنا (بصمة/آي دي/خطأ)، مش من مستخدم."""
+    return "'" + value.replace("'", "''") + "'"
 
 
-def post_json(url: str, payload: dict, headers: dict | None = None):
-    data = urllib.parse.urlencode(payload).encode() if url == TOKEN_URL else json.dumps(payload).encode()
-    req = urllib.request.Request(
-        url,
-        data=data,
-        headers={"Content-Type": "application/x-www-form-urlencoded" if url == TOKEN_URL else "application/json", **(headers or {})},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=120) as res:
-        return json.loads(res.read().decode())
+def record(**fields) -> None:
+    """صف في backup_runs. لو المهاجرة 0154 لسه مش مطبقة: تحذير صريح وبس.
 
-
-def access_token(refresh_token: str) -> str:
-    payload = {
-        "client_id": env("GDRIVE_CLIENT_ID"),
-        "client_secret": env("GDRIVE_CLIENT_SECRET"),
-        "refresh_token": refresh_token,
-        "grant_type": "refresh_token",
-    }
-    out = post_json(TOKEN_URL, payload)
-    token = out.get("access_token")
-    if not token:
-        raise RuntimeError(f"google token exchange failed: {json.dumps(out)[:200]}")
-    return token
-
-
-def ensure_folder(token: str) -> str:
-    q = urllib.parse.quote(
-        f"mimeType='application/vnd.google-apps.folder' and name='{FOLDER_NAME}' and trashed=false"
-    )
-    url = (
-        "https://www.googleapis.com/drive/v3/files"
-        f"?q={q}&fields=files(id,name)&spaces=drive&pageSize=10"
-    )
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=60) as res:
-        listing = json.loads(res.read().decode())
-    files = listing.get("files") or []
-    if files:
-        return files[0]["id"]
-    created = post_json(
-        "https://www.googleapis.com/drive/v3/files?fields=id",
-        {"name": FOLDER_NAME, "mimeType": "application/vnd.google-apps.folder"},
-        {"Authorization": f"Bearer {token}"},
-    )
-    folder_id = created.get("id")
-    if not folder_id:
-        raise RuntimeError("drive folder create failed")
-    return folder_id
-
-
-def upload(token: str, folder_id: str, name: str, payload: bytes) -> str:
-    boundary = "----mister-backup-" + base64.urlsafe_b64encode(os.urandom(12)).decode()
-    meta = json.dumps({"name": name, "parents": [folder_id]}).encode()
-    body = b"".join(
-        [
-            f"--{boundary}\r\n".encode(),
-            b"Content-Type: application/json; charset=UTF-8\r\n\r\n",
-            meta,
-            b"\r\n",
-            f"--{boundary}\r\n".encode(),
-            b"Content-Type: application/gzip\r\n\r\n",
-            payload,
-            b"\r\n",
-            f"--{boundary}--\r\n".encode(),
-        ]
-    )
-    req = urllib.request.Request(
-        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
-        data=body,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": f"multipart/related; boundary={boundary}",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=600) as res:
-        out = json.loads(res.read().decode())
-    file_id = out.get("id")
-    if not file_id:
-        raise RuntimeError("drive upload returned no id")
-    return file_id
-
-
-def gmail_send(token: str, sender: str, to: str, subject: str, html: str) -> str:
-    encoded_subject = base64.urlsafe_b64encode(subject.encode()).decode()
-    message = "\r\n".join(
-        [
-            f"From: {sender}",
-            f"To: {to}",
-            f"Subject: =?UTF-8?B?{encoded_subject}?=",
-            "MIME-Version: 1.0",
-            'Content-Type: text/html; charset="UTF-8"',
-            "",
-            html,
-        ]
-    )
-    raw = base64.urlsafe_b64encode(message.encode()).decode()
-    out = post_json(
-        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-        {"raw": raw},
-        {"Authorization": f"Bearer {token}"},
-    )
-    return out.get("id", "")
-
-
-def sha256_file(path: str) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def run_export(workdir: str) -> str:
-    """يشغّل backup.py (بلا أي تعديل عليه) ويرجع مسار الأرشيف."""
-    token_path = os.path.join(workdir, ".backup_token")
-    with open(token_path, "w", encoding="utf-8") as handle:
-        handle.write(env("SUPABASE_ACCESS_TOKEN"))
-    os.chmod(token_path, 0o600)
-    outdir = os.path.join(workdir, "backup-out")
-    repo = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
-    script = os.path.join(repo, "scripts", "backup", "backup.py")
-    if not os.path.exists(script):
-        raise RuntimeError(f"export script not found: {script}")
+    (مش بنفشل النسخة عشان سجل مش موجود — النسخة على درايف هي الأصل. لكن
+    السطر بيتطبع كل مرة عشان محدش يفتكر السجل شغال وهو لأ.)
+    """
+    cols = ", ".join(fields)
+    # كل القيم جاهزة كـSQL literal من q() أو أرقام/now() — مش من أي مدخل خارجي.
+    vals = ", ".join(fields.values())
     try:
+        sql(f"insert into public.backup_runs ({cols}) values ({vals})")
+        print("backup_runs: row written")
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode()[:300]
+        if "42P01" in body or "does not exist" in body:
+            print("backup_runs: SKIPPED — migration 0154 not applied yet", file=sys.stderr)
+        else:
+            print(f"backup_runs: FAILED to record — {exc.code}: {body}", file=sys.stderr)
+
+
+def run_export() -> str:
+    """يشغّل سكربت التصدير ويرجّع مسار BACKUP.tar.gz."""
+    token = env("SUPABASE_ACCESS_TOKEN")
+    outdir = "backup-out"
+    fd, tokpath = tempfile.mkstemp(prefix="sb-", suffix=".token")
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(token)
+        os.chmod(tokpath, 0o600)
         subprocess.run(
-            [sys.executable, script, token_path, repo, outdir],
+            [sys.executable, "scripts/backup/backup.py", tokpath, ".", outdir],
             check=True,
         )
     finally:
-        try:
-            os.remove(token_path)
-        except OSError:
-            pass
-    candidates = []
-    for root, _dirs, files in os.walk(outdir):
-        if "BACKUP.tar.gz" in files:
-            candidates.append(os.path.join(root, "BACKUP.tar.gz"))
-    if not candidates:
-        raise RuntimeError("export produced no BACKUP.tar.gz")
-    return max(candidates, key=os.path.getmtime)
+        if os.path.exists(tokpath):
+            os.unlink(tokpath)
+
+    stamps = sorted(p for p in glob.glob(os.path.join(outdir, "*")) if os.path.isdir(p))
+    if not stamps:
+        raise SystemExit("export produced no stamp directory")
+    tgz = os.path.join(stamps[-1], "BACKUP.tar.gz")
+    if not os.path.exists(tgz):
+        raise SystemExit(f"missing archive: {tgz}")
+
+    sha_file = tgz + ".sha256"
+    if not os.path.exists(sha_file):
+        # لا نجاح بلا تحقق: أرشيف بلا بصمة = نسخة غير مؤكدة، وتفشل النسخة.
+        raise SystemExit(f"missing sha256 sidecar: {sha_file}")
+    expected = open(sha_file, encoding="utf8").read().split()[0].strip()
+    actual = hashlib.sha256(open(tgz, "rb").read()).hexdigest()
+    if expected != actual:
+        raise SystemExit(f"sha256 mismatch: expected {expected}, got {actual}")
+    print(f"sha256 ok: {actual}")
+
+    # المانيفست هو عقد النسخة: عدّادات مطابقة + فحص أسرار بلا إصابات.
+    manifest_path = os.path.join(os.path.dirname(tgz), "manifest.json")
+    if not os.path.exists(manifest_path):
+        raise SystemExit(f"missing manifest: {manifest_path}")
+    manifest = json.load(open(manifest_path, encoding="utf8"))
+    if not manifest.get("db_counts_match"):
+        raise SystemExit(f"manifest: db_counts_match is false — {manifest.get('count_mismatches')}")
+    scan = manifest.get("secret_scan") or {}
+    # السكربت يكتب hit_count (عدد) وhits (قاموس/قائمة الإصابات). نقرأ الاثنين.
+    hit_count = scan.get("hit_count")
+    if hit_count is None:
+        hits = scan.get("hits")
+        hit_count = len(hits) if isinstance(hits, (dict, list)) else hits
+    if int(hit_count or 0) != 0:
+        raise SystemExit(f"manifest: secret scan found {hit_count} hit(s) (expected 0)")
+    tables = manifest.get("table_count")
+    rows = manifest.get("total_rows")
+    if not tables or int(tables) < 90:
+        raise SystemExit(f"manifest: table_count = {tables!r} (expected >= 90)")
+    print(f"manifest ok: tables={tables} rows={rows} secret_hits=0")
+    return tgz
 
 
-def main() -> int:
-    started = now_iso()
-    row_id = record(source="github", started_at=started, status="running")
+def creds_for(refresh_token: str):
+    from google.oauth2.credentials import Credentials
+
+    return Credentials(
+        token=None,
+        refresh_token=refresh_token,
+        client_id=env("GDRIVE_CLIENT_ID"),
+        client_secret=env("GDRIVE_CLIENT_SECRET"),
+        token_uri="https://oauth2.googleapis.com/token",
+        scopes=SCOPES,
+    )
+
+
+def drive_service(creds):
+    from googleapiclient.discovery import build
+
+    return build("drive", "v3", credentials=creds, cache_discovery=False)
+
+
+def ensure_folder(service) -> str:
+    q = (
+        "mimeType='application/vnd.google-apps.folder' "
+        f"and name='{FOLDER_NAME}' and trashed=false"
+    )
+    found = service.files().list(q=q, spaces="drive", fields="files(id,name)").execute()
+    files = found.get("files", [])
+    if files:
+        return files[0]["id"]
+    created = (
+        service.files()
+        .create(body={"name": FOLDER_NAME, "mimeType": "application/vnd.google-apps.folder"},
+                fields="id")
+        .execute()
+    )
+    return created["id"]
+
+
+def upload(service, folder_id: str, local_path: str, name: str) -> str:
+    from googleapiclient.http import MediaFileUpload
+
+    media = MediaFileUpload(local_path, mimetype="application/gzip", resumable=False)
+    created = (
+        service.files()
+        .create(body={"name": name, "parents": [folder_id]}, media_body=media, fields="id,size,name")
+        .execute()
+    )
+    print(f"drive upload ok: {created.get('name')} id={created.get('id')} size={created.get('size')}")
+    return created["id"]
+
+
+def notice_html(tgz: str, manifest: dict, digest: str, folder_id: str, file_id: str) -> str:
+    folder_url = f"https://drive.google.com/drive/folders/{folder_id}"
+    file_url = f"https://drive.google.com/file/d/{file_id}/view"
+    return (
+        '<div dir="rtl"><p>نسخة مستر البرودكشن اتعملت وترفعت على درايف (المصدر: GitHub Actions).</p><ul>'
+        f"<li>الملف: {os.path.basename(tgz)}</li>"
+        f"<li>الحجم: {os.path.getsize(tgz)} بايت</li>"
+        f"<li>الجداول: {manifest.get('table_count')} · الصفوف: {manifest.get('total_rows')}</li>"
+        f"<li>بصمة sha256: {digest}</li>"
+        "<li>فحص الأسرار: hits=0</li>"
+        f'<li>الفولدر: <a href="{folder_url}">Mister Backups</a></li>'
+        f'<li>الملف: <a href="{file_url}">{os.path.basename(tgz)}</a></li>'
+        "</ul><p>النسخة دي ملف متحقق من اكتماله؛ الاسترجاع الفعلي لسه غير متجرب.</p></div>"
+    )
+
+
+def gmail_send(creds, sender: str, recipient: str, subject: str, html: str) -> None:
+    """إشعار عبر Gmail API بصلاحية gmail.send بس — مفيش قراءة صندوق.
+
+    مفيش مزوّد خارجي ولا App Password: نفس توكن الحساب اللي بيرفع على درايف.
+    """
+    from email.mime.text import MIMEText
+    from google.auth.transport.requests import Request
+
+    creds.refresh(Request())
+    msg = MIMEText(html, "html", "utf-8")
+    msg["To"] = recipient
+    msg["From"] = sender
+    msg["Subject"] = subject
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+    req = urllib.request.Request(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        data=json.dumps({"raw": raw}).encode(),
+        headers={"Authorization": "Bearer " + creds.token, "Content-Type": "application/json"},
+        method="POST",
+    )
     try:
-        with tempfile.TemporaryDirectory() as workdir:
-            archive_path = run_export(workdir)
-            digest = sha256_file(archive_path)
-            sha_path = archive_path + ".sha256"
-            if not os.path.exists(sha_path):
-                raise RuntimeError("export wrote no BACKUP.tar.gz.sha256")
-            with open(sha_path, encoding="utf-8") as handle:
-                expected = handle.read().strip().split()[0]
-            if expected != digest:
-                raise RuntimeError("archive sha256 mismatch with export manifest")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            sent = json.loads(r.read().decode())
+    except urllib.error.HTTPError as exc:
+        raise SystemExit(f"gmail send {exc.code}: {exc.read().decode()[:200]}")
+    print(f"notice ok: {recipient} id={sent.get('id')}")
 
-            with open(archive_path, "rb") as handle:
-                archive = handle.read()
-            name = f"{PROJECT}-github-{stamp()}.tar.gz"
 
-            mister_token = access_token(env("GDRIVE_REFRESH_MISTER"))
-            mister_folder = ensure_folder(mister_token)
-            mister_id = upload(mister_token, mister_folder, name, archive)
+def main() -> None:
+    tgz = run_export()
+    stamp = local_stamp()
+    # اسم الملف بيفرّق بين المصدرين: <project>-<source>-<STAMP>.tar.gz
+    name = f"{PROJECT}-github-{stamp}.tar.gz"
+    digest = hashlib.sha256(open(tgz, "rb").read()).hexdigest()
+    size = os.path.getsize(tgz)
 
-            company_token = access_token(env("GDRIVE_REFRESH_COMPANY"))
-            company_folder = ensure_folder(company_token)
-            company_id = upload(company_token, company_folder, name, archive)
+    mister_creds = creds_for(env("GDRIVE_REFRESH_MISTER"))
+    mister = drive_service(mister_creds)
+    mister_folder = ensure_folder(mister)
+    mister_id = upload(mister, mister_folder, tgz, name)
 
-            mail_company = False
-            mail_note = ""
-            try:
-                html = (
-                    '<div dir="rtl"><p>نسخة مستر البرودكشن اتعملت وترفعت على درايف (المصدر: github).</p>'
-                    f"<ul><li>الملف: {name}</li>"
-                    f"<li>الحجم: {len(archive)} بايت</li>"
-                    f"<li>sha256: {digest}</li>"
-                    f'<li><a href="https://drive.google.com/file/d/{mister_id}/view">ملف حساب مستر</a></li>'
-                    f'<li><a href="https://drive.google.com/file/d/{company_id}/view">ملف حساب الشركة</a></li></ul></div>'
-                )
-                gmail_send(
-                    mister_token,
-                    env("MAIL_TO_COMPANY"),
-                    env("MAIL_TO_COMPANY"),
-                    f"نسخة مستر — {started[:10]} (github)",
-                    html,
-                )
-                mail_company = True
-            except Exception as exc:  # الإشعار مش شرط لنجاح النسخة
-                mail_note = str(exc)[:200]
-                print(f"company notice failed: {mail_note}", file=sys.stderr)
+    company_creds = creds_for(env("GDRIVE_REFRESH_COMPANY"))
+    company = drive_service(company_creds)
+    company_folder = ensure_folder(company)
+    company_id = upload(company, company_folder, tgz, name)
 
-            record(
-                id=row_id,
-                status="success",
-                finished_at=now_iso(),
-                archive_sha256=digest,
-                archive_bytes=len(archive),
-                drive_mister_id=mister_id,
-                drive_company_id=company_id,
-                mail_company_ok=mail_company,
-            )
-            print(
-                json.dumps(
-                    {
-                        "status": "success",
-                        "file": name,
-                        "bytes": len(archive),
-                        "sha256": digest,
-                        "drive": {"mister": mister_id, "company": company_id},
-                        "mail_company": mail_company,
-                    },
-                    ensure_ascii=False,
-                )
-            )
-            return 0
-    except Exception as exc:
-        message = f"{type(exc).__name__}: {str(exc)[:400]}"
-        print(f"backup failed: {message}", file=sys.stderr)
-        try:
-            record(id=row_id, status="failed", finished_at=now_iso(), error=message)
-        except Exception as record_exc:
-            print(f"could not record failure: {record_exc}", file=sys.stderr)
-        return 1
+    manifest = json.load(open(os.path.join(os.path.dirname(tgz), "manifest.json"), encoding="utf8"))
+    # إشعار الشركة بس — إشعار مستر مسؤولية مسار Supabase (backup-run)
+    gmail_send(
+        company_creds,
+        env("MAIL_TO_COMPANY"),
+        env("MAIL_TO_COMPANY"),
+        f"نسخة مستر — {stamp} (GitHub)",
+        notice_html(tgz, manifest, digest, company_folder, company_id),
+    )
+
+    record(
+        source=q("github"),
+        finished_at="now()",
+        status=q("success"),
+        archive_sha256=q(digest),
+        archive_bytes=str(size),
+        drive_mister_id=q(mister_id),
+        drive_company_id=q(company_id),
+        mail_company_ok="true",
+        mail_mister_ok="false",
+    )
+    print("done")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 — أي فشل = تشغيل فاشل، بلا تفاصيل أسرار
+        msg = f"{type(exc).__name__}: {str(exc)[:300]}"
+        print(f"FAILED: {msg}", file=sys.stderr)
+        try:
+            record(
+                source=q("github"),
+                finished_at="now()",
+                status=q("failed"),
+                error=q(msg),
+            )
+        except Exception:  # noqa: BLE001 — السجل مايغطّيش الفشل الأصلي
+            print("backup_runs: could not record the failure", file=sys.stderr)
+        sys.exit(1)
