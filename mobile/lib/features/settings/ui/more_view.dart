@@ -60,6 +60,11 @@ class MoreView extends ConsumerWidget {
  path: '/assistant',
  ),
  _MoreRowData(
+ icon: Icons.account_balance_outlined,
+ label: l10n.settings_more_money,
+ path: '/money',
+ ),
+ _MoreRowData(
  icon: Icons.bar_chart_outlined,
  label: l10n.settings_more_analytics,
  path: '/analytics',
@@ -71,11 +76,6 @@ class MoreView extends ConsumerWidget {
  icon: Icons.account_box_outlined,
  label: l10n.settings_more_portal,
  path: '/settings',
- ),
- _MoreRowData(
- icon: Icons.account_balance_outlined,
- label: l10n.settings_more_money,
- path: '/money',
  ),
  _MoreRowData(
  icon: Icons.campaign_outlined,
