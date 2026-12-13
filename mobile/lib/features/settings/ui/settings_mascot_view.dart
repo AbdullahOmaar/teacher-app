@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mister/core/error/app_error.dart';
+import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/settings/domain/models/teacher_settings.dart';
+import 'package:mister/features/settings/ui/settings_sections.dart';
+import 'package:mister/features/settings/ui/settings_view_model.dart';
+import 'package:mister/l10n/app_localizations.dart';
+
+/// شاشة «الماسكوت دُفّي» — مرآة مسار الويب `/settings/mascot`
+/// (`MascotSettingsCard`): مفتاح الإظهار بحفظ فوري + معرض الأوضاع.
+class SettingsMascotView extends ConsumerStatefulWidget {
+  const SettingsMascotView({super.key});
+
+  @override
+  ConsumerState<SettingsMascotView> createState() => _SettingsMascotViewState();
+}
+
+class _SettingsMascotViewState extends ConsumerState<SettingsMascotView> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) ref.read(settingsViewModelProvider.notifier).load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final state = ref.watch(settingsViewModelProvider);
+    final settingsState = state.settings;
+
+    final Widget body;
+    if (settingsState is UiData<TeacherSettings>) {
+      body = SettingsMascotSection(
+        showMascot: settingsState.value.showMascot,
+        onChanged: (visible) =>
+            ref.read(settingsViewModelProvider.notifier).setMascotVisible(visible),
+      );
+    } else if (settingsState is UiError<TeacherSettings>) {
+      body = ErrorState(
+        message: l10n.settings_digest_load_failed,
+        onRetry: ref.read(settingsViewModelProvider.notifier).load,
+      );
+    } else {
+      body = const LoadingState();
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
+          child: body,
+        ),
+      ),
+    );
+  }
+}

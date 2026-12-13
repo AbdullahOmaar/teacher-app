@@ -56,6 +56,7 @@ import 'package:mister/features/finance/ui/money_month_view.dart';
 import 'package:mister/features/settings/ui/settings_about_view.dart';
 import 'package:mister/features/settings/ui/settings_app_view.dart';
 import 'package:mister/features/settings/ui/settings_booking_link_view.dart';
+import 'package:mister/features/settings/ui/settings_mascot_view.dart';
 import 'package:mister/features/settings/ui/settings_print_font_view.dart';
 import 'package:mister/features/settings/ui/settings_push_view.dart';
 import 'package:mister/features/settings/ui/advanced_settings_view.dart';
@@ -214,6 +215,10 @@ GoRouter createAppRouter(
                     standalone: true,
                     child: SettingsBookingLinkView(),
                   ),
+                ),
+                GoRoute(
+                  path: '/settings/mascot',
+                  builder: (context, state) => const SettingsMascotView(),
                 ),
                 GoRoute(
                   path: '/settings/print-font',

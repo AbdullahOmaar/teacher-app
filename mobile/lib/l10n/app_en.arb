@@ -16511,5 +16511,6 @@
     }
   },
   "settings_print_font_card_title": "Document print font",
-  "settings_print_font_saved": "The print font was saved"
+  "settings_print_font_saved": "The print font was saved",
+  "settings_section_mascot": "The Duffy mascot"
 }

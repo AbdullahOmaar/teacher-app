@@ -537,6 +537,17 @@ class SettingsMascotSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // ترويسة الصفحة الفرعية زي الويب: أيقونة + «الماسكوت دُفّي».
+        Row(
+          children: [
+            Icon(Icons.pets_outlined, size: 20, color: context.appColors.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: PageToolBar(title: l10n.settings_section_mascot),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -561,13 +572,44 @@ class SettingsMascotSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        SettingsSwitchRow(
-          title: l10n.settings_mascot_toggle,
-          subtitle: showMascot
-              ? l10n.settings_mascot_on
-              : l10n.settings_mascot_off,
-          value: showMascot,
-          onChanged: onChanged,
+        // الويب يستخدم مربّع اختيار 24px مع سطرَي العنوان والحالة.
+        InkWell(
+          onTap: () => onChanged(!showMascot),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.settings_mascot_toggle,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        showMascot
+                            ? l10n.settings_mascot_on
+                            : l10n.settings_mascot_off,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: context.appColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                Checkbox(
+                  value: showMascot,
+                  onChanged: (value) => onChanged(value ?? !showMascot),
+                ),
+              ],
+            ),
+          ),
         ),
         if (showMascot) ...[
           const Divider(height: 24),

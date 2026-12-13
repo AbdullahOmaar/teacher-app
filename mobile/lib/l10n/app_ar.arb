@@ -16563,5 +16563,6 @@
     }
   },
   "settings_print_font_card_title": "خط طباعة المستندات",
-  "settings_print_font_saved": "اتحفظ خط الطباعة"
+  "settings_print_font_saved": "اتحفظ خط الطباعة",
+  "settings_section_mascot": "الماسكوت دُفّي"
 }

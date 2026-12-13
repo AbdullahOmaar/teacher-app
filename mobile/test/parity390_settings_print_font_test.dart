@@ -10,6 +10,8 @@ import 'package:mister/core/router/app_router.dart';
 import 'package:mister/core/router/session_guard.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/settings/data/fake_settings_repository.dart';
+import 'package:mister/core/widgets/mascot_image.dart';
+import 'package:mister/features/settings/ui/settings_mascot_view.dart';
 import 'package:mister/features/settings/ui/settings_print_font_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -53,6 +55,34 @@ void main() {
     final iconsLoader = FontLoader('MaterialIcons');
     iconsLoader.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await iconsLoader.load();
+  });
+
+  testWidgets('الماسكوت دُفّي على ٣٩٠×٨٤٤ جوّه الشل', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(_app(tester, '/settings/mascot'));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(SettingsMascotView), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    // صور دُفّي أصول webp — لازم تُفكّ داخل runAsync قبل اللقطة،
+    // وإلا الخلايا تطلع فاضية في بيئة الاختبار.
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(SettingsMascotView));
+      await precacheImage(const AssetImage('assets/mascot/welcome.webp'), context);
+      for (final pose in MascotPose.values) {
+        await precacheImage(AssetImage('assets/mascot/${pose.name}.webp'), context);
+      }
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/parity390_settings_mascot_dark.png'),
+    );
   });
 
   testWidgets('خط طباعة المستندات على ٣٩٠×٨٤٤ جوّه الشل', (tester) async {
