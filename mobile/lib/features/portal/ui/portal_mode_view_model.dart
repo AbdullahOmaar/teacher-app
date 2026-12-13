@@ -259,9 +259,23 @@ class PortalModeViewModel
 
   /// دخول بحساب (اسم دخول + كلمة سر) — يحفظ الجلسة ويتابع للمنتقي/النظرة.
   /// الخطأ يُرمى AppError ليعرضه النموذج (نمط group_form_sheet).
-  Future<void> login(String username, String password) async {
-    final auth = ref.read(portalAuthServiceProvider);
-    final result = await auth.login(username, password);
+  Future<List<PortalLoginChoice>> login(String username, String password) async {
+    final outcome = await ref.read(portalAuthServiceProvider).login(username, password);
+    switch (outcome) {
+      case PortalLoginChoices(:final choices):
+        return choices;
+      case PortalLoginSession(:final result):
+        await _completeLogin(result);
+        return const [];
+    }
+  }
+
+  Future<void> chooseCentre(String username, String password, String accountId) async {
+    final result = await ref.read(portalAuthServiceProvider).chooseCentre(username, password, accountId);
+    await _completeLogin(result);
+  }
+
+  Future<void> _completeLogin(PortalLoginResult result) async {
     if (result.sessionToken == null) throw AppError.unknown();
     _sessionToken = result.sessionToken;
     await ref

@@ -16359,5 +16359,18 @@
     }
   },
   "student_portal_page_content_title": "محتوى مدرسي",
-  "student_portal_page_content_empty": "لسه مفيش كورسات أو قوائم منشورة من المدرس."
+  "student_portal_page_content_empty": "لسه مفيش كورسات أو قوائم منشورة من المدرس.",
+  "portal_login_choose_centre_title": "أنت مسجل في أكتر من سنتر",
+  "portal_login_choose_centre_hint": "بيانات دخولك دي مطابقة لحسابات في أكتر من سنتر — اختار السنتر اللي عايز تدخل بوابته.",
+  "portal_login_choose_student_name": "الطالب: {name}",
+  "portal_login_choose_back": "رجوع وتعديل بيانات الدخول",
+  "portal_login_multiple_error": "في أكتر من حساب بنفس بيانات الدخول دي — افتح البوابة بالرابط اللي المدرس بعتهولك، أو كلّمه يظبط لك الدخول.",
+  "portal_login_generic_error": "ماقدرناش ندخّلك دلوقتي — اتأكد من النت وحاول تاني.",
+  "@portal_login_choose_student_name": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

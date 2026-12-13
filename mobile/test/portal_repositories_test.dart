@@ -27,7 +27,8 @@ void main() {
           {'id': 'st-1', 'name': 'طالب', 'code': 'T-001'},
         ],
       };
-      final result = await auth.login('g-1', 'secret12');
+      final outcome = await auth.login('g-1', 'secret12');
+      final result = (outcome as PortalLoginSession).result;
       expect(result.sessionToken, 'tok-1');
       expect(result.role, PortalAccountRole.guardian);
       expect(result.students.single.code, 'T-001');
@@ -48,6 +49,29 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('Multi-centre sign-in selects the requested account on the server', () async {
+      final service = FakeSupabaseService();
+      final auth = PortalAuthServiceImpl(service);
+      service.rpcResults['portal_login'] = {
+        'needs_choice': true,
+        'choices': [
+          {'account_id': 'a1', 'teacher_id': 't1', 'teacher_name': 'First', 'role': 'guardian',},
+          {'account_id': 'a2', 'teacher_id': 't2', 'teacher_name': 'Second', 'role': 'guardian',},
+          {'account_id': 'invalid'},
+        ],
+      };
+      final start = await auth.login('guardian', 'fixture-only');
+      expect((start as PortalLoginChoices).choices.map((c) => c.accountId), ['a1', 'a2'],);
+      service.rpcResults['portal_login_choose'] = {
+        'session_token': 'test-session', 'role': 'guardian',
+        'username': 'guardian', 'teacher_id': 't2',
+      };
+      final result = await auth.chooseCentre('guardian', 'fixture-only', 'a2');
+      expect(result.teacherId, 't2');
+      expect(service.rpcCalls.last.name, 'portal_login_choose');
+      expect(service.rpcCalls.last.params['p_account_id'], 'a2');
     });
 
     test('claimGuardian: session vs legacy; {error} → claim error',

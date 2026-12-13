@@ -10,7 +10,8 @@ import 'package:mister/features/portal/domain/models/portal.dart';
 /// واجهة مصادقة البوابات (الخدمة عديمة الحالة — لا تعرف الموديلات
 /// إلا كقيم مرجَعة؛ التخزين عبر PortalSessionStore).
 abstract class PortalAuthService {
-  Future<PortalLoginResult> login(String username, String password);
+  Future<PortalLoginOutcome> login(String username, String password);
+  Future<PortalLoginResult> chooseCentre(String username, String password, String accountId);
   Future<PortalSessionInfo> sessionStudents(String sessionToken);
   Future<void> logout(String sessionToken);
   Future<ClaimOutcome> claimGuardian({
@@ -58,17 +59,54 @@ class PortalAuthServiceImpl implements PortalAuthService {
   final SupabaseService _supabase;
 
   @override
-  Future<PortalLoginResult> login(String username, String password) async {
+  Future<PortalLoginOutcome> login(String username, String password) async {
     final data = await _supabase.rpc('portal_login', {
       'p_username': username,
       'p_password': password,
     });
-    final error = data?['error'] as String?;
-    if (error != null) {
-      throw mapPortalAuthError(error, 'portal_login_error');
+    if (data?['error'] is String) throw _loginError(data!['error'] as String);
+    if (data?['needs_choice'] == true) {
+      final raw = data?['choices'];
+      final choices = raw is List
+          ? raw.map(PortalLoginChoice.tryParse).whereType<PortalLoginChoice>().toList()
+          : const <PortalLoginChoice>[];
+      if (choices.map((choice) => choice.accountId).toSet().length < 2) {
+        throw _loginError('multiple accounts match');
+      }
+      return PortalLoginChoices(List.unmodifiable(choices));
     }
-    if (data == null) throw AppError.unknown();
-    return PortalLoginResult.fromJson(data);
+    return PortalLoginSession(_requireSession(data));
+  }
+
+  @override
+  Future<PortalLoginResult> chooseCentre(String username, String password, String accountId) async {
+    final data = await _supabase.rpc('portal_login_choose', {
+      'p_username': username,
+      'p_password': password,
+      'p_account_id': accountId,
+    });
+    return _requireSession(data);
+  }
+
+  AppError _loginError(String message) => mapPortalAuthError(
+        message,
+        message.contains('multiple accounts match')
+            ? 'portal_login_multiple_error'
+            : message.contains('invalid credentials')
+                ? 'portal_login_error'
+                : 'portal_login_generic_error',
+      );
+
+  PortalLoginResult _requireSession(Map<String, dynamic>? data) {
+    if (data?['error'] is String) throw _loginError(data!['error'] as String);
+    if (data?['needs_choice'] == true) throw _loginError('multiple accounts match');
+    final token = data?['session_token'];
+    if (token is! String || token.isEmpty) throw _loginError('');
+    try {
+      return PortalLoginResult.fromJson(data!);
+    } on TypeError {
+      throw _loginError('');
+    }
   }
 
   @override

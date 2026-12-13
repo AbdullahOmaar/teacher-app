@@ -16314,5 +16314,18 @@
     }
   },
   "student_portal_page_content_title": "Teacher Content",
-  "student_portal_page_content_empty": "No published courses or playlists from the teacher yet."
+  "student_portal_page_content_empty": "No published courses or playlists from the teacher yet.",
+  "portal_login_choose_centre_title": "You are registered in more than one centre",
+  "portal_login_choose_centre_hint": "These sign-in details match accounts in more than one centre — choose the centre whose portal you want to enter.",
+  "portal_login_choose_student_name": "Student: {name}",
+  "portal_login_choose_back": "Back and edit sign-in details",
+  "portal_login_multiple_error": "There is more than one account with these sign-in details — open the portal with the link the teacher sent you, or ask them to fix your sign-in.",
+  "portal_login_generic_error": "We could not sign you in now — check your connection and try again.",
+  "@portal_login_choose_student_name": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

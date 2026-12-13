@@ -76,6 +76,44 @@ class PortalLoginResult {
   final List<PortalSessionStudent> students;
 }
 
+/// Display-only account choice returned after the server checks the credentials.
+class PortalLoginChoice {
+  const PortalLoginChoice({required this.accountId, required this.teacherName, this.studentName});
+
+  static PortalLoginChoice? tryParse(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final account = raw['account_id'];
+    final teacher = raw['teacher_id'];
+    final name = raw['teacher_name'];
+    final student = raw['student_name'];
+    final role = raw['role'];
+    if (account is! String || account.isEmpty || teacher is! String ||
+        teacher.isEmpty || name is! String || (student != null && student is! String) ||
+        (role != 'student' && role != 'guardian')) {
+      return null;
+    }
+    return PortalLoginChoice(accountId: account, teacherName: name, studentName: student as String?);
+  }
+
+  final String accountId;
+  final String teacherName;
+  final String? studentName;
+}
+
+sealed class PortalLoginOutcome {
+  const PortalLoginOutcome();
+}
+
+class PortalLoginSession extends PortalLoginOutcome {
+  const PortalLoginSession(this.result);
+  final PortalLoginResult result;
+}
+
+class PortalLoginChoices extends PortalLoginOutcome {
+  const PortalLoginChoices(this.choices);
+  final List<PortalLoginChoice> choices;
+}
+
 /// معلومات جلسة قائمة — نفس حقول الدخول بلا توكن الجلسة.
 typedef PortalSessionInfo = PortalLoginResult;
 

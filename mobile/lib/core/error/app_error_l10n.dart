@@ -54,6 +54,8 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'portal_account_password_problem' =>
         l10n.portal_account_password_problem,
     'portal_login_error' => l10n.portal_login_error,
+    'portal_login_multiple_error' => l10n.portal_login_multiple_error,
+    'portal_login_generic_error' => l10n.portal_login_generic_error,
     'portal_claim_error' => l10n.portal_claim_error,
     'portal_change_password_error' => l10n.portal_change_password_error,
     'portal_link_invalid_error' => l10n.portal_link_invalid_error,

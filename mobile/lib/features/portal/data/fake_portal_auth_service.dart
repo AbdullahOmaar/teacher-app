@@ -4,6 +4,10 @@ import 'package:mister/features/portal/data/portal_auth_service.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 
 class FakePortalAuthService implements PortalAuthService {
+  FakePortalAuthService({this.choices = const []});
+
+  final List<PortalLoginChoice> choices;
+  String? chosenAccountId;
   String? lastUsername;
   String? lastPassword;
   bool loggedOut = false;
@@ -12,10 +16,24 @@ class FakePortalAuthService implements PortalAuthService {
       Future<void>.delayed(const Duration(milliseconds: 250));
 
   @override
-  Future<PortalLoginResult> login(String username, String password) async {
+  Future<PortalLoginOutcome> login(String username, String password) async {
     await _delay();
     lastUsername = username;
     lastPassword = password;
+    if (choices.isNotEmpty) return PortalLoginChoices(choices);
+    return PortalLoginSession(_sampleSession());
+  }
+
+  @override
+  Future<PortalLoginResult> chooseCentre(String username, String password, String accountId) async {
+    await _delay();
+    lastUsername = username;
+    lastPassword = password;
+    chosenAccountId = accountId;
+    return _sampleSession();
+  }
+
+  PortalLoginResult _sampleSession() {
     return const PortalLoginResult(
       sessionToken: 'fake-portal-session-token',
       role: PortalAccountRole.guardian,

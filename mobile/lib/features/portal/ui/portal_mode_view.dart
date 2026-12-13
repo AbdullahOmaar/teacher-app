@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
@@ -140,6 +141,8 @@ class _LoginCardState extends ConsumerState<_LoginCard> {
   final _password = TextEditingController();
   String? _error;
   bool _busy = false;
+  List<PortalLoginChoice> _choices = const [];
+  String? _choosingId;
 
   @override
   void dispose() {
@@ -155,10 +158,11 @@ class _LoginCardState extends ConsumerState<_LoginCard> {
       _error = null;
     });
     try {
-      await ref.read(widget.provider.notifier).login(
+      final choices = await ref.read(widget.provider.notifier).login(
             _username.text.trim(),
             _password.text,
           );
+      if (mounted) setState(() => _choices = choices);
     } on AppError catch (e) {
       if (mounted) {
         setState(
@@ -170,9 +174,72 @@ class _LoginCardState extends ConsumerState<_LoginCard> {
     }
   }
 
+  Future<void> _chooseCentre(PortalLoginChoice choice) async {
+    if (_choosingId != null) return;
+    setState(() => _choosingId = choice.accountId);
+    try {
+      await ref.read(widget.provider.notifier).chooseCentre(
+        _username.text.trim(), _password.text, choice.accountId,
+      );
+    } on AppError catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _choices = const [];
+        _error = localizeAppError(AppLocalizations.of(context), error);
+      });
+    } finally {
+      if (mounted) setState(() => _choosingId = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (_choices.isNotEmpty) {
+      return AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.portal_login_choose_centre_title,
+                style: Theme.of(context).textTheme.titleMedium,),
+            const SizedBox(height: 4),
+            Text(l10n.portal_login_choose_centre_hint),
+            const SizedBox(height: 12),
+            for (final choice in _choices)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: context.appColors.border),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    key: ValueKey(choice.accountId),
+                    title: Text(choice.teacherName),
+                    subtitle: choice.studentName == null || choice.studentName!.isEmpty
+                        ? null
+                        : Text(l10n.portal_login_choose_student_name(choice.studentName!)),
+                    trailing: _choosingId == choice.accountId
+                        ? Text(l10n.portal_login_logging_in)
+                        : const Icon(LucideIcons.chevron_left, size: 18),
+                    enabled: _choosingId == null,
+                    onTap: () => _chooseCentre(choice),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            AppButton(
+              variant: AppButtonVariant.ghost,
+              label: l10n.portal_login_choose_back,
+              onPressed: _choosingId == null
+                  ? () => setState(() => _choices = const []) : null,
+            ),
+          ],
+        ),
+      );
+    }
     final guardian = widget.data.role == PortalAccountRole.guardian;
     return AppCard(
       child: Column(

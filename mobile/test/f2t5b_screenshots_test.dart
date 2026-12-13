@@ -35,18 +35,18 @@ class _MemoryStore implements SecureKeyValueStore {
   Future<void> delete(String key) async => values.remove(key);
 }
 
-List<Override> _portalOverrides(FakePortalRepository? portal) => [
+List<Override> _portalOverrides(FakePortalRepository? portal, FakePortalAuthService? auth) => [
       nowProvider.overrideWithValue(() => DateTime(2026, 11, 28, 18, 30)),
-      portalAuthServiceProvider.overrideWithValue(FakePortalAuthService()),
+      portalAuthServiceProvider.overrideWithValue(auth ?? FakePortalAuthService()),
       portalRepositoryProvider.overrideWithValue(portal ?? FakePortalRepository()),
       examsRepositoryProvider.overrideWithValue(FakeExamsRepository()),
       portalSessionStoreProvider
           .overrideWithValue(PortalSessionStore(_MemoryStore())),
     ];
 
-Widget _harness(Widget child, {required bool dark, FakePortalRepository? portal}) {
+Widget _harness(Widget child, {required bool dark, FakePortalRepository? portal, FakePortalAuthService? auth}) {
   return ProviderScope(
-    overrides: _portalOverrides(portal),
+    overrides: _portalOverrides(portal, auth),
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
@@ -108,6 +108,40 @@ void main() {
     final iconsLoader = FontLoader('MaterialIcons');
     iconsLoader.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await iconsLoader.load();
+    final lucide = FontLoader('packages/flutter_lucide/lucide')
+      ..addFont(rootBundle.load('packages/flutter_lucide/lib/fonts/lucide.ttf'));
+    await lucide.load();
+  });
+
+  testWidgets('Portal login asks for a centre and continues only after choice',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final auth = FakePortalAuthService(choices: const [
+      PortalLoginChoice(accountId: 'one', teacherName: 'سنتر النور'),
+      PortalLoginChoice(accountId: 'two', teacherName: 'سنتر الأمل', studentName: 'طالب تجريبي'),
+    ],);
+    await tester.pumpWidget(_harness(
+      const PortalModeView(role: PortalAccountRole.guardian), dark: false, auth: auth,
+    ),);
+    await _settle(tester);
+    final l10n = AppLocalizations.of(tester.element(find.byType(PortalModeView)));
+    await tester.enterText(find.byType(TextField).at(0), 'guardian-demo');
+    await tester.enterText(find.byType(TextField).at(1), 'fixture-only');
+    await tester.pump();
+    final login = find.text(l10n.portal_login_submit);
+    await tester.ensureVisible(login);
+    await tester.tap(login);
+    await _settle(tester);
+    expect(find.text(l10n.portal_login_choose_centre_title), findsOneWidget);
+    expect(auth.chosenAccountId, isNull);
+    await expectLater(find.byType(MaterialApp),
+      matchesGoldenFile('goldens/parity390_portal_centre_light.png'),);
+    await tester.tap(find.byKey(const ValueKey('two')));
+    await _settle(tester);
+    expect(auth.chosenAccountId, 'two');
+    expect(find.text(l10n.portal_login_choose_centre_title), findsNothing);
   });
 
   testWidgets('لقطة نظرة ولي الأمر — فاتح', (tester) async {
