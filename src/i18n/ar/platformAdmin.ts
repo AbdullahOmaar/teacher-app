@@ -286,6 +286,14 @@ export const platformAdmin = {
   announcementPublishedAt: 'نُشر',
   announcementReads: 'قُرئت من {reads} من {total} حساب',
 
+  // تابات صفحة الأقسام (طلب المالك 2026-12-13)
+  sectionsTabsLabel: 'أقسام اللوحة',
+  sectionsTabOverview: 'نظرة عامة',
+  sectionsTabAnnouncements: 'الإعلانات',
+  sectionsTabSupport: 'الدعم',
+  sectionsTabSettings: 'الإعدادات',
+  sectionsTabData: 'التصدير والاستيراد',
+
   // تذاكر الدعم (0065 — القائمة والرد وتغيير الحالة من اللوحة)
   ticketsTitle: 'تذاكر الدعم',
   ticketsEmpty: 'لا توجد تذاكر دعم لسه.',
@@ -305,6 +313,25 @@ export const platformAdmin = {
   ticketAuthorAdmin: 'إدارة المنصة',
   ticketAuthorTeacher: 'المدرس',
   ticketNoMessages: 'لا توجد رسائل في التذكرة دي لسه.',
+
+  // ملاحظات المدرسين في اللوحة (0156) — كانت بتتحفظ ومحدش بيقراها
+  feedbackTitle: 'ملاحظات المدرسين',
+  feedbackEmpty: 'لا توجد ملاحظات من المدرسين لسه.',
+  feedbackFilterAll: 'كل الحالات',
+  feedbackFilterLabel: 'الحالة',
+  feedbackUnreadLine: 'جديد: {count}',
+  feedbackKindSuggestion: 'اقتراح',
+  feedbackKindProblem: 'مشكلة',
+  feedbackKindPraise: 'إشادة',
+  feedbackKindOther: 'أخرى',
+  feedbackStatusNew: 'جديدة',
+  feedbackStatusRead: 'مقروءة',
+  feedbackStatusClosed: 'مغلقة',
+  feedbackTeacherLabel: 'المدرس',
+  feedbackUnknownTeacher: 'حساب محذوف',
+  feedbackMarkRead: 'تحديد كمقروءة',
+  feedbackMarkClosed: 'إغلاق',
+  feedbackReopen: 'إعادة فتح',
 
   // إعدادات واتساب المنصة — حالة «قريباً» المصممة (لا رقم منصة بعد)
   // حالة النظام (3A-933): روابط رسمية + نسخة البناء + فحوص حية +

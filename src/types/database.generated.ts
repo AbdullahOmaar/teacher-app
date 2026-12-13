@@ -4274,6 +4274,22 @@ export type Database = {
           }
           Returns: Json
         }
+      // مكتوبة يدوياً — مرآة مهاجرة 0156 (ملاحظات المدرسين في اللوحة)
+      platform_teacher_feedback: {
+          Args: {
+            p_status?: string | null
+            p_kind?: string | null
+          }
+          Returns: Json
+        }
+      // مكتوبة يدوياً — مرآة مهاجرة 0156 (ملاحظات المدرسين في اللوحة)
+      platform_set_teacher_feedback_status: {
+          Args: {
+            p_id: string
+            p_status: string
+          }
+          Returns: Json
+        }
       platform_workspaces: {
           Args: Record<PropertyKey, never>
           Returns: Json

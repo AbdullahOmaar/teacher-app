@@ -26,6 +26,7 @@ import { ErrorState, LoadingState } from '../../components/ui/states'
 import {
   useAddAllowlistEntry,
   useAdminDevices,
+  useAdminFeedback,
   useAdminReplyToTicket,
   useAdminTickets,
   useAdminTicketThread,
@@ -89,6 +90,7 @@ import {
 } from './panel'
 import type { TicketStatus } from '../support/api'
 import { PanelSection } from './PanelSection'
+import { TeacherFeedbackSection } from './TeacherFeedbackSection'
 import { SystemStatusSection } from './SystemStatusSection'
 import {
   buildTemplateEntitlements,
@@ -132,26 +134,131 @@ import {
  * كل قسم ينتقل إلى صفحته مع دفعته دون إعادة تصميم الهيكل.
  */
 export function AdminSectionsPage() {
-  return (
-    <div className="space-y-6 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start xl:space-y-0">
-      <div className="xl:col-span-2 min-w-0"><NewDeviceBanner /></div>
-      <div className="xl:col-span-2 min-w-0"><OverviewSection /></div>
-      <div className="min-w-0"><SystemStatusSection /></div>
-      <div className="xl:col-span-2 min-w-0"><IndicatorsSection /></div>
-      <div className="min-w-0"><TemplatesSection /></div>
-      <div className="min-w-0"><AllowlistSection /></div>
-      <div className="min-w-0"><DevicesSection /></div>
-      <div className="min-w-0"><AnnouncementsSection /></div>
-      <div className="xl:col-span-2 min-w-0"><TicketsSection /></div>
-      <div className="min-w-0"><ExcelSection /></div>
-      <div className="min-w-0"><WhatsappSection /></div>
+  const [tab, setTab] = useState<SectionsTab>('overview')
+  // عدّاد ملاحظات المدرسين الجديدة على تاب «الدعم» — نفس استعلام
+  // القسم بالضبط (نفس queryKey) فالطلب واحد ومشترك، ولو 0156 لسه مش
+  // مطبّقة ترجع null فالعدّاد يختفي ولا يظهر رقم مخترع.
+  const feedbackQ = useAdminFeedback(null, true)
+  const newFeedback = (feedbackQ.data ?? []).filter(
+    (row) => row.status === 'new',
+  ).length
 
-      <Card className="xl:col-span-2">
+  const tabs: { key: SectionsTab; label: string; badge?: number }[] = [
+    { key: 'overview', label: t('platformAdmin.sectionsTabOverview') },
+    { key: 'announcements', label: t('platformAdmin.sectionsTabAnnouncements') },
+    { key: 'support', label: t('platformAdmin.sectionsTabSupport'), badge: newFeedback },
+    { key: 'settings', label: t('platformAdmin.sectionsTabSettings') },
+    { key: 'data', label: t('platformAdmin.sectionsTabData') },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <NewDeviceBanner />
+
+      {/* تابات صفحة الأقسام (طلب المالك 2026-12-13): الصفحة كانت عموداً
+          واحداً طويلاً، والتابات تقسّمها بلا فقدان أي قسم — كل الأقسام
+          السابقة موجودة داخل تابها زي ما هي. */}
+      <div
+        role="tablist"
+        aria-label={t('platformAdmin.sectionsTabsLabel')}
+        className="flex flex-wrap gap-1 bg-soft rounded-2xl p-1"
+      >
+        {tabs.map((item) => {
+          const selected = tab === item.key
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setTab(item.key)}
+              className={`flex-1 min-w-[104px] rounded-xl min-h-[44px] px-3 text-[13.5px] font-bold border-0 cursor-pointer flex items-center justify-center gap-1.5 ${
+                selected
+                  ? 'bg-card text-primary shadow-card'
+                  : 'bg-transparent text-muted'
+              }`}
+            >
+              <span className="truncate">{item.label}</span>
+              {item.badge !== undefined && item.badge > 0 && (
+                <span
+                  className="text-[11.5px] font-bold bg-warn-soft text-text rounded-full min-w-[20px] px-1.5 py-0.5"
+                  data-testid="admin-support-tab-badge"
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      {tab === 'overview' && (
+        <div className="space-y-6 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start xl:space-y-0">
+          <div className="xl:col-span-2 min-w-0">
+            <OverviewSection />
+          </div>
+          <div className="min-w-0">
+            <SystemStatusSection />
+          </div>
+          <div className="xl:col-span-2 min-w-0">
+            <IndicatorsSection />
+          </div>
+        </div>
+      )}
+
+      {tab === 'announcements' && (
+        <div className="space-y-6">
+          <AnnouncementsSection />
+        </div>
+      )}
+
+      {tab === 'support' && (
+        <div className="space-y-6 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start xl:space-y-0">
+          <div className="xl:col-span-2 min-w-0">
+            <TicketsSection />
+          </div>
+          <div className="xl:col-span-2 min-w-0">
+            <TeacherFeedbackSection />
+          </div>
+        </div>
+      )}
+
+      {tab === 'settings' && (
+        <div className="space-y-6 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start xl:space-y-0">
+          <div className="min-w-0">
+            <TemplatesSection />
+          </div>
+          <div className="min-w-0">
+            <AllowlistSection />
+          </div>
+          <div className="min-w-0">
+            <DevicesSection />
+          </div>
+          <div className="min-w-0">
+            <WhatsappSection />
+          </div>
+        </div>
+      )}
+
+      {tab === 'data' && (
+        <div className="space-y-6">
+          <ExcelSection />
+        </div>
+      )}
+
+      <Card>
         <p className="text-muted type-secondary">{t('platformAdmin.foundationNote')}</p>
       </Card>
     </div>
   )
 }
+
+type SectionsTab =
+  | 'overview'
+  | 'announcements'
+  | 'support'
+  | 'settings'
+  | 'data'
 
 // ---------------------------------------------------------------------------
 // النظرة العامة الأولية (0055) — كما هي من الخطوة 1
