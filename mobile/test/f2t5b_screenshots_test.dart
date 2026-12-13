@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/features/auth/data/app_lock_service.dart';
 import 'package:mister/core/theme/app_theme.dart';
@@ -35,6 +36,7 @@ class _MemoryStore implements SecureKeyValueStore {
 }
 
 List<Override> _portalOverrides() => [
+      nowProvider.overrideWithValue(() => DateTime(2026, 11, 28, 18, 30)),
       portalAuthServiceProvider.overrideWithValue(FakePortalAuthService()),
       portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
       examsRepositoryProvider.overrideWithValue(FakeExamsRepository()),
@@ -146,6 +148,30 @@ void main() {
       ),
       dark: false,
       height: 1600,
+    );
+  });
+
+  testWidgets('Student calendar selects a day without sessions at 390×844',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const screen = PortalModeView(
+      role: PortalAccountRole.student,
+      rawToken: 'fake-token',
+    );
+    await tester.pumpWidget(_harness(screen, dark: false));
+    await _settle(tester);
+    final date = find.byKey(const ValueKey('portal-calendar-2026-11-29'));
+    await tester.ensureVisible(date);
+    await tester.tap(date);
+    await _settle(tester);
+    expect(find.text('مفيش حصص في اليوم ده'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 400));
+    await _settle(tester);
+    await expectLater(
+      find.byWidget(screen),
+      matchesGoldenFile('goldens/parity390_portal_calendar_light.png'),
     );
   });
 

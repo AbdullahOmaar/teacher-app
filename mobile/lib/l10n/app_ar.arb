@@ -16334,5 +16334,28 @@
   "auth_err_google_failed": "تعذّر إتمام الدخول بجوجل — حاول تاني، أو ادخل بالإيميل وكلمة المرور.",
   "auth_err_login_throttled": "{count, plural, zero{محاولات دخول فاشلة كتير — استنى لحظة وجرّب تاني.} one{محاولات دخول فاشلة كتير — استنى ثانية واحدة وجرّب تاني.} two{محاولات دخول فاشلة كتير — استنى ثانيتين وجرّب تاني.} few{محاولات دخول فاشلة كتير — استنى {count} ثواني وجرّب تاني.} many{محاولات دخول فاشلة كتير — استنى {count} ثانية وجرّب تاني.} other{محاولات دخول فاشلة كتير — استنى {count} ثانية وجرّب تاني.}}",
   "feat_planFeatures_cardFeaturesTitle": "مزايا باقتك",
-  "feat_planFeatures_cardFeaturesIntro": "الشغالة عندك دلوقتي، والمقفولة بشارة الباقة اللي بتفتحها."
+  "feat_planFeatures_cardFeaturesIntro": "الشغالة عندك دلوقتي، والمقفولة بشارة الباقة اللي بتفتحها.",
+  "student_portal_page_session_time_line": "الساعة {time} · {duration} دقيقة",
+  "student_portal_page_session_extra_badge": "حصة إضافية",
+  "student_portal_page_session_moved_badge": "حصة منقولة",
+  "student_portal_cal_no_sessions_day": "مفيش حصص في اليوم ده",
+  "student_portal_cal_prev_month": "الشهر السابق",
+  "student_portal_cal_next_month": "الشهر التالي",
+  "student_portal_cal_weekday_sun": "أحد",
+  "student_portal_cal_weekday_mon": "اثنين",
+  "student_portal_cal_weekday_tue": "ثلاثاء",
+  "student_portal_cal_weekday_wed": "أربعاء",
+  "student_portal_cal_weekday_thu": "خميس",
+  "student_portal_cal_weekday_fri": "جمعة",
+  "student_portal_cal_weekday_sat": "سبت",
+  "@student_portal_page_session_time_line": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

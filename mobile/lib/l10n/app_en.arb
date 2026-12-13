@@ -16289,5 +16289,28 @@
   "auth_err_google_failed": "Could not complete Google sign-in — try again, or sign in with email and password.",
   "auth_err_login_throttled": "{count, plural, one{Too many failed sign-in attempts — wait {count} second and try again.} two{Too many failed sign-in attempts — wait {count} seconds and try again.} other{Too many failed sign-in attempts — wait {count} seconds and try again.}}",
   "feat_planFeatures_cardFeaturesTitle": "Your plan’s features",
-  "feat_planFeatures_cardFeaturesIntro": "What is working for you now, and what is locked with the plan badge that opens it."
+  "feat_planFeatures_cardFeaturesIntro": "What is working for you now, and what is locked with the plan badge that opens it.",
+  "student_portal_page_session_time_line": "{time} · {duration} min",
+  "student_portal_page_session_extra_badge": "Extra session",
+  "student_portal_page_session_moved_badge": "Moved session",
+  "student_portal_cal_no_sessions_day": "No sessions on this day",
+  "student_portal_cal_prev_month": "Previous month",
+  "student_portal_cal_next_month": "Next month",
+  "student_portal_cal_weekday_sun": "Sun",
+  "student_portal_cal_weekday_mon": "Mon",
+  "student_portal_cal_weekday_tue": "Tue",
+  "student_portal_cal_weekday_wed": "Wed",
+  "student_portal_cal_weekday_thu": "Thu",
+  "student_portal_cal_weekday_fri": "Fri",
+  "student_portal_cal_weekday_sat": "Sat",
+  "@student_portal_page_session_time_line": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

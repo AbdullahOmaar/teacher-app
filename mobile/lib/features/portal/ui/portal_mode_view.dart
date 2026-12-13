@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
@@ -27,6 +28,7 @@ import 'package:mister/features/finance/domain/models/payment.dart';
 import 'package:mister/features/finance/domain/models/payment_proof.dart';
 import 'package:mister/features/portal/data/proof_image_picker.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
+import 'package:mister/features/portal/domain/portal_calendar.dart';
 import 'package:mister/features/portal/ui/portal_mode_view_model.dart';
 import 'package:mister/features/portal/ui/teacher_rating_card.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -1640,43 +1642,7 @@ class _StudentOverview extends StatelessWidget {
               ),
             )
           else
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (var i = 0; i < overview.upcomingSessions.length; i++)
-                    _CardRow(
-                      last: i == overview.upcomingSessions.length - 1,
-                      // سطران بدل صف واحد: سطر الجلسة طويل على 375px
-                      // (التاريخ + الساعة + المدة) فيفيض لو حطيناه جنب الاسم.
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            overview.upcomingSessions[i].groupName,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.student_portal_page_session_line(
-                              overview.upcomingSessions[i].date,
-                              overview.upcomingSessions[i].durationMinutes
-                                  .toString(),
-                              _clockTime(
-                                overview.upcomingSessions[i].startTime,
-                              ),
-                            ),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            _UpcomingSessionsCalendar(sessions: overview.upcomingSessions),
           if (overview.groups.isNotEmpty) ...[
             const SizedBox(height: 16),
             _SectionTitle(
@@ -1951,6 +1917,279 @@ class _StudentOverview extends StatelessWidget {
 }
 
 /// صف واجب طالب: اسم المجموعة + شارة الحضور + التاريخ + شارة الواجب.
+/// تقويم «حصصي القادمة» الشهري (UpcomingSessionsCalendar في الويب):
+/// شبكة 42 خلية تبدأ الأحد، نقاط للحصص، تنقّل محصور بين شهر اليوم
+/// وشهر آخر حصة، وحصص اليوم المختار تحت الشبكة.
+class _UpcomingSessionsCalendar extends ConsumerStatefulWidget {
+  const _UpcomingSessionsCalendar({required this.sessions});
+
+  final List<StudentPortalSession> sessions;
+
+  @override
+  ConsumerState<_UpcomingSessionsCalendar> createState() =>
+      _UpcomingSessionsCalendarState();
+}
+
+class _UpcomingSessionsCalendarState
+    extends ConsumerState<_UpcomingSessionsCalendar> {
+  String? _selected;
+  String? _cursor;
+
+  String _todayKey() {
+    final now = ref.read(nowProvider)();
+    String pad2(int n) => n.toString().padLeft(2, '0');
+    return '${now.year}-${pad2(now.month)}-${pad2(now.day)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final today = _todayKey();
+    final byDate = groupSessionsByDate(widget.sessions);
+    final sortedDates = byDate.keys.toList()..sort();
+    final firstDate = sortedDates.isEmpty ? today : sortedDates.first;
+    final lastDate = sortedDates.isEmpty ? today : sortedDates.last;
+    final minMonth = monthKeyOf(today);
+    final maxMonth = monthKeyOf(lastDate);
+    final selected = _selected ?? firstDate;
+    final cursor = _cursor ?? monthKeyOf(firstDate);
+    final dates = monthGridDates(cursor);
+    final cursorParts = cursor.split('-');
+    final daySessions = byDate[selected] ?? const <StudentPortalSession>[];
+    final weekdays = [
+      l10n.student_portal_cal_weekday_sun,
+      l10n.student_portal_cal_weekday_mon,
+      l10n.student_portal_cal_weekday_tue,
+      l10n.student_portal_cal_weekday_wed,
+      l10n.student_portal_cal_weekday_thu,
+      l10n.student_portal_cal_weekday_fri,
+      l10n.student_portal_cal_weekday_sat,
+    ];
+
+    void goMonth(int n) {
+      final next = shiftMonthKey(cursor, n);
+      if (next.compareTo(minMonth) < 0 || next.compareTo(maxMonth) > 0) {
+        return;
+      }
+      setState(() => _cursor = next);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: l10n.student_portal_cal_prev_month,
+                    onPressed: cursor.compareTo(minMonth) <= 0
+                        ? null
+                        : () => goMonth(-1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${monthName(l10n, int.parse(cursorParts[1]))} ${cursorParts[0]}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.student_portal_cal_next_month,
+                    onPressed: cursor.compareTo(maxMonth) >= 0
+                        ? null
+                        : () => goMonth(1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  for (final day in weekdays)
+                    Expanded(
+                      child: Text(
+                        day,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: colors.muted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              for (var week = 0; week < 6; week++)
+                Row(
+                  children: [
+                    for (var dow = 0; dow < 7; dow++)
+                      Expanded(
+                        child: _CalendarDayCell(
+                          date: dates[week * 7 + dow],
+                          inMonth: monthKeyOf(dates[week * 7 + dow]) == cursor,
+                          isToday: dates[week * 7 + dow] == today,
+                          isSelected: dates[week * 7 + dow] == selected,
+                          sessionCount:
+                              byDate[dates[week * 7 + dow]]?.length ?? 0,
+                          onTap: () => setState(
+                            () => _selected = dates[week * 7 + dow],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          formatFullDate(l10n, DateTime.parse(selected)),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+        if (daySessions.isEmpty)
+          AppCard(child: Text(l10n.student_portal_cal_no_sessions_day))
+        else
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < daySessions.length; i++)
+                  _CardRow(
+                    last: i == daySessions.length - 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                daySessions[i].groupName,
+                                style: Theme.of(context).textTheme.titleSmall,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (daySessions[i].kind == 'extra')
+                              AppBadge(
+                                label: l10n
+                                    .student_portal_page_session_extra_badge,
+                              )
+                            else if (daySessions[i].kind == 'moved')
+                              AppBadge(
+                                label: l10n
+                                    .student_portal_page_session_moved_badge,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.student_portal_page_session_time_line(
+                                daySessions[i].durationMinutes.toString(),
+                                _clockTime(daySessions[i].startTime),
+                              ) +
+                              (daySessions[i].room != null
+                                  ? ' · ${daySessions[i].room}'
+                                  : ''),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// خلية يوم في شبكة التقويم: رقم اليوم + نقاط الحصص (حتى 3).
+class _CalendarDayCell extends StatelessWidget {
+  const _CalendarDayCell({
+    required this.date,
+    required this.inMonth,
+    required this.isToday,
+    required this.isSelected,
+    required this.sessionCount,
+    required this.onTap,
+  });
+
+  final String date;
+  final bool inMonth;
+  final bool isToday;
+  final bool isSelected;
+  final int sessionCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final dayNumber = int.parse(date.substring(8, 10));
+    return InkWell(
+      key: ValueKey('portal-calendar-$date'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.only(top: 6, bottom: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? colors.soft : null,
+          border: Border.all(
+            color: isSelected
+                ? colors.primary
+                : isToday
+                    ? colors.primary.withValues(alpha: 0.5)
+                    : Colors.transparent,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Text(
+              '$dayNumber',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: isToday
+                        ? colors.primary
+                        : inMonth
+                            ? null
+                            : colors.muted,
+                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                  ),
+            ),
+            if (sessionCount > 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < sessionCount && i < 3; i++)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsetsDirectional.only(end: 2),
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
 class _StudentHomeworkRow extends StatelessWidget {
   const _StudentHomeworkRow({required this.homework});
 
