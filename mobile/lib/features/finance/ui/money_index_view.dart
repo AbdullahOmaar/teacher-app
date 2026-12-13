@@ -9,6 +9,7 @@ import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/features/finance/ui/money_index_view_model.dart';
 import 'package:mister/features/finance/ui/money_shared.dart';
 import 'package:mister/l10n/app_localizations.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 
 /// فهرس المال `/money` — مرآة MoneyPage في الويب: مجموعتا
 /// «الشهر» و«اليوم والسنتر» بصفوف تنقّل، وبوابة مالك فقط.
@@ -36,13 +37,13 @@ class MoneyIndexView extends ConsumerWidget {
             padding: EdgeInsets.zero,
             child: AppListRow(
               leading: const _MoneyIconChip(
-                icon: Icons.account_balance_outlined,
+                icon: LucideIcons.wallet,
               ),
               title: l10n.money_index_month,
               subtitle: state.currentMonth.isEmpty
                   ? null
                   : periodLabel(l10n, state.currentMonth),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              trailing: const Icon(LucideIcons.chevron_left, size: 16),
               onTap: () => context.push('/money/month'),
             ),
           ),
@@ -55,17 +56,17 @@ class MoneyIndexView extends ConsumerWidget {
               children: [
                 AppListRow(
                   leading: const _MoneyIconChip(
-                    icon: Icons.lock_clock_outlined,
+                    icon: LucideIcons.clipboard_check,
                   ),
                   title: l10n.money_index_day,
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  trailing: const Icon(LucideIcons.chevron_left, size: 16),
                   onTap: () => context.push('/money/day'),
                 ),
                 const Divider(height: 1),
                 AppListRow(
-                  leading: const _MoneyIconChip(icon: Icons.menu_book_outlined),
+                  leading: const _MoneyIconChip(icon: LucideIcons.book_open),
                   title: l10n.money_index_ledger,
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  trailing: const Icon(LucideIcons.chevron_left, size: 16),
                   onTap: () => context.push('/money/ledger'),
                 ),
               ],

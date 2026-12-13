@@ -59,6 +59,7 @@ dependencies:
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
   excel: ^4.0.6
+  flutter_lucide: ^1.91.0
 
 dev_dependencies:
   flutter_test:

@@ -483,6 +483,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_lucide:
+    dependency: "direct main"
+    description:
+      name: flutter_lucide
+      sha256: edefca5392f37ee0520441cb623abec210f90cc16bab6495069efd450cc7946f
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.91.0"
   flutter_native_splash:
     dependency: "direct dev"
     description:

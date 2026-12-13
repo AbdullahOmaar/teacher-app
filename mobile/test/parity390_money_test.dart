@@ -84,6 +84,10 @@ void main() {
       );
     }
     await loader.load();
+    // أيقونات lucide (شريحة مجموعة أيقونات الويب) — خط من الحزمة.
+    final lucideLoader = FontLoader('packages/flutter_lucide/lucide')
+      ..addFont(rootBundle.load('packages/flutter_lucide/lib/fonts/lucide.ttf'));
+    await lucideLoader.load();
     final iconsLoader = FontLoader('MaterialIcons');
     iconsLoader.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await iconsLoader.load();
