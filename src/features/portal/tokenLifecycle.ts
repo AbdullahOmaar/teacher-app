@@ -241,15 +241,40 @@ export async function createTokenLink(input: CreateTokenLinkInput): Promise<{ li
   return { link: input.buildLink(rawToken), expiresAt }
 }
 
+/**
+ * سقف قراءة روابط المدرس في صفحة إدارة البوابة: الصفحة كانت تعلّق على
+ * الـskeleton أكتر من ٤٠ ثانية لأنها كانت بتجيب **كل** صفوف التوكنات
+ * للمدرس بلا حد (آلاف الصفوف من الروابط الملغاة والمنتهية) — والصفحة
+ * أصلاً مش بتستخدم غير الروابط النشطة.
+ */
+export const TEACHER_TOKENS_MAX_ROWS = 1000
+/** مهلة قراءة روابط المدرس — بعدها خطأ ظاهر بدل تعليق أبدي على الـskeleton */
+export const TEACHER_TOKENS_TIMEOUT_MS = 15000
+
+export interface FetchTokenRowsOptions {
+  /** الروابط النشطة فقط (غير ملغاة وغير منتهية) — استعلام أصغر بكثير */
+  activeOnly?: boolean
+  /** سقف عدد الصفوف */
+  limit?: number
+  /** مهلة القراءة — انتهاؤها خطأ بدل انتظار مفتوح */
+  timeoutMs?: number
+}
+
 /** جلب صفوف توكنات (طالب واحد عند تمرير studentId، وإلا كل روابط المدرس) — بلا عمود الهاش */
 export async function fetchTokenRows<Row>(
   table: TokenTable,
   cols: string,
   teacherId: string,
   studentId?: string,
+  options: FetchTokenRowsOptions = {},
 ): Promise<Row[]> {
   let query = db().from(table).select(cols).eq('teacher_id', teacherId)
   if (studentId !== undefined) query = query.eq('student_id', studentId)
+  if (options.activeOnly) {
+    query = query.is('revoked_at', null).gt('expires_at', new Date().toISOString())
+  }
+  if (options.limit !== undefined) query = query.limit(options.limit)
+  if (options.timeoutMs !== undefined) query = query.abortSignal(AbortSignal.timeout(options.timeoutMs))
   const { data, error } = await query.order('created_at', { ascending: false })
   if (error) throw error
   return (data ?? []) as unknown as Row[]
