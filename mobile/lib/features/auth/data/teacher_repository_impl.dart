@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/auth/data/app_lock_service.dart';
@@ -16,6 +17,16 @@ import 'package:mister/features/auth/domain/workspace_selection.dart';
 /// نافذة السماح 45ث للحساب الجديد (useCurrentTeacher) تخص طبقة
 /// العرض — الريبو يقرأ مرة واحدة ويرد فورًا؛ والفيوموديل يعيد
 /// المحاولة داخل النافذة (F3-T12).
+///
+/// ادّعاء الدعوات (D132-أ — مرآة `useCurrentTeacher.ts` بعد إصلاح
+/// الويب `6dd0727`): الادّعاء يعيش هنا في حلّ الهوية لا في الدخول،
+/// فيمرّ به الدخول الصريح والجلسة المستعادة معًا، وينطلق بالتوازي
+/// مع قراءتي المملوكة والعضويات بدل حبس الدخول/الإقلاع عليه
+/// تسلسليًا. مرة واحدة لكل uid في عمر الريبو؛ فشله غير قاتل
+/// (نكمل بالحالة الحالية وتُرفع علامة المحاولة فيُعاد عند الحلّ
+/// التالي)؛ وإن ادّعى دعوة فعلية (`claimed > 0`) تُعاد قراءة
+/// العضويات مرة واحدة لأن القراءة المتوازية سبقت تحوّل الدعوة
+/// لعضوية.
 class TeacherRepositoryImpl implements TeacherRepository {
   TeacherRepositoryImpl(this._service, {SecureKeyValueStore? store})
       : _store = store;
@@ -28,6 +39,11 @@ class TeacherRepositoryImpl implements TeacherRepository {
 
   String? _currentTeacherId;
   final _workspaceChangedController = StreamController<String>.broadcast();
+
+  /// uidات جرت محاولة ادّعاء دعواتها في عمر هذا الريبو — نظير
+  /// `claimAttemptedFor` في الويب (الريبو مفرد عبر
+  /// `teacherRepositoryProvider` فيعيش بعمر الجلسة).
+  final Set<String> _claimAttemptedFor = {};
 
   @override
   Stream<String> get workspaceChanged => _workspaceChangedController.stream;
@@ -69,10 +85,33 @@ class TeacherRepositoryImpl implements TeacherRepository {
     return uid;
   }
 
+  /// ادّعاء دعوات البريد المعلّقة (0006 — تطابق بريد JWT وحده،
+  /// آمن التكرار) — يعيد عدد المُدّعى. لا يرمي أبدًا: فشل الادّعاء
+  /// (شبكة/خادم) لا يكسر حلّ الهوية، وتُرفع علامة المحاولة حتى
+  /// يُعاد الادّعاء عند الحلّ التالي (مرآة الويب حرفيًا).
+  Future<int> _claimPendingInvites(String uid) async {
+    try {
+      final result = await _service.rpc('claim_teacher_invites', const {});
+      final claimed = result?['claimed'];
+      return claimed is num ? claimed.toInt() : 0;
+    } catch (e) {
+      _claimAttemptedFor.remove(uid);
+      if (kDebugMode) {
+        debugPrint(
+            '[identity] invite claim failed, will retry on next resolution: $e',);
+      }
+      return 0;
+    }
+  }
+
   /// الاستعلامات الثلاثة للقوائم: المملوكة (`owner_user_id = uid`
   /// مرتبة `created_at` تصاعديًا) + العضويات النشطة
   /// (`user_id = uid` و`status = 'active'` مرتبة `created_at`
   /// تصاعديًا) + صفوف المدرّسين للعضويات (غير المملوكة).
+  ///
+  /// (D132-أ) الادّعاء والمملوكة والعضويات تنطلق معًا — ثلاث جولات
+  /// شبكة متوازية لا متسلسلة؛ وصفوف مدرّسي العضويات وحدها تنتظر
+  /// لأنها معتمدة على نتيجتي المملوكة والعضويات.
   Future<
       ({
         List<Teacher> owned,
@@ -80,12 +119,23 @@ class TeacherRepositoryImpl implements TeacherRepository {
         List<Teacher> memberTeachers,
       })> _fetchWorkspaces() async {
     final uid = _uid;
-    final ownedRows = await _withHandleColumns(
+    final shouldClaim = !_claimAttemptedFor.contains(uid);
+    if (shouldClaim) _claimAttemptedFor.add(uid);
+    final claimFuture =
+        shouldClaim ? _claimPendingInvites(uid) : Future<int>.value(0);
+    final ownedFuture = _withHandleColumns(
       (columns) => _service.select('teachers',
           columns: columns, filters: {'owner_user_id': uid},),
     );
-    final membershipRows = await _service.select('teacher_members',
-        columns: memberCols, filters: {'user_id': uid, 'status': 'active'},);
+    Future<List<Map<String, dynamic>>> membersQuery() => _service.select(
+        'teacher_members',
+        columns: memberCols,
+        filters: {'user_id': uid, 'status': 'active'},);
+    final (claimed, ownedRows, firstMembershipRows) =
+        await (claimFuture, ownedFuture, membersQuery()).wait;
+    // الدعوة صارت عضوية الآن، والقراءة المتوازية سبقتها — نعيدها مرة.
+    final membershipRows =
+        claimed > 0 ? await membersQuery() : firstMembershipRows;
     final memberships = membershipRows.map(TeacherMember.fromJson).toList();
     final owned = ownedRows.map(Teacher.fromJson).toList();
     final memberTeacherIds = memberships

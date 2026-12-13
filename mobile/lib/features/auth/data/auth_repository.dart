@@ -3,6 +3,10 @@
 /// واتساب (F3-T14 — عقود v3.10 §9-11-ب): تنفيذ حقيقي خلف
 /// `FeatureFlags.whatsappOtp` — مطفأ = خطأ مصمم بلا أي نداء،
 /// والتفعيل بوابة مالك (إنتاج الويب + الرقم الرسمي).
+/// ادّعاء الدعوات المعلّقة ليس هنا (D132-أ): يعيش في حلّ الهوية
+/// (`TeacherRepositoryImpl`) بالتوازي مع قراءاته — مرآة
+/// `useCurrentTeacher` في الويب — فلا يحبس الدخول ولا يفوت
+/// الجلسة المستعادة.
 abstract class AuthRepository {
   Future<void> signInWithEmail(
       {required String email, required String password,});
@@ -28,14 +32,13 @@ abstract class AuthRepository {
   /// مهلة تجهيزها (مرآة `session` في الويب).
   bool get isSignedIn;
   Stream<bool> get authStateChanges;
-  Future<void> claimPendingInvites();
 
   /// طلب كود دخول بالهاتف عبر واتساب — لحساب قائم ربط رقمه فقط
   /// (العميل لا يستدعي دالة OTP أبدًا؛ التوصيل Hook خلف GoTrue).
   Future<void> signInWithPhoneOtp(String phoneE164);
 
-  /// تأكيد كود الدخول بالهاتف ← جلسة (+ ادّعاء الدعوات المعلّقة
-  /// كما في دخول البريد).
+  /// تأكيد كود الدخول بالهاتف ← جلسة (ادّعاء الدعوات في حلّ
+  /// الهوية التالي — D132-أ).
   Future<void> verifyPhoneOtp({
     required String phoneE164,
     required String code,
