@@ -69,9 +69,12 @@ function renderSection(isOwner: boolean) {
   )
 }
 
-/** المربّع بيبدأ مقفولاً (شكوى المالك 2026-12-13) — التركيز عليه يفتحه */
+/**
+ * القسم بيبدأ مقفولاً ككارت إجراء (ملاحظة المالك 2026-12-13: «القسمين
+ * يكونوا شكل حلو مش فيلد») — الضغط على الكارت يفتح الفورم.
+ */
 function openComposer() {
-  fireEvent.focus(screen.getByPlaceholderText('اكتب اقتراحك…'))
+  fireEvent.click(screen.getByRole('button', { name: 'اكتب ملاحظة جديدة' }))
 }
 
 afterEach(() => {
@@ -117,8 +120,9 @@ describe('FeedbackSection — قناة الملاحظات المشتركة (3A-9
     })
     fireEvent.click(screen.getByText('إرسال الملاحظة'))
     expect(submitCalls.calls).toEqual([{ kind: 'suggestion', body: 'ملاحظة تجريبية' }])
-    // بعد الإرسال المربّع بيتقفل ويرجع لصفّ واحد (شكوى المالك 2026-12-13)
-    expect(screen.queryByText('اكتب ملاحظة جديدة')).not.toBeInTheDocument()
+    // بعد الإرسال الفورم بيتقفل ويرجع كارت الإجراء (ملاحظة المالك 2026-12-13)
+    expect(screen.queryByPlaceholderText('اكتب ملاحظتك هنا…')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'اكتب ملاحظة جديدة' })).toBeInTheDocument()
     openComposer()
     expect(screen.getByPlaceholderText('اكتب ملاحظتك هنا…')).toHaveValue('')
   })

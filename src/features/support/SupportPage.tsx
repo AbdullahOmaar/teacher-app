@@ -1,6 +1,14 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { LifeBuoy, MessageSquarePlus, MessageSquareText, Send } from 'lucide-react'
+import {
+  ChevronLeft,
+  LifeBuoy,
+  MessageSquarePlus,
+  MessageSquareText,
+  Plus,
+  Send,
+  X,
+} from 'lucide-react'
 import { t } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -64,19 +72,15 @@ export function SupportPage() {
   const [composerOpen, setComposerOpen] = useState(() =>
     readComposerOpen(COMPOSER_KEY),
   )
-  const bodyRef = useRef<HTMLTextAreaElement | null>(null)
 
   const setComposer = (open: boolean) => {
     setComposerOpen(open)
     writeComposerOpen(COMPOSER_KEY, open)
   }
 
-  /** فتح المربّع — focusBody: بعد ضغط الإرسال في الحالة المقفولة */
-  const openComposer = (focusBody = false) => {
+  /** فتح الفورم — الكارت المقفول هو نقطة الفتح الوحيدة */
+  const openComposer = () => {
     setComposer(true)
-    if (focusBody) {
-      requestAnimationFrame(() => bodyRef.current?.focus())
-    }
   }
 
   /** يتقفل تلقائياً لو خرج التركيز من المربّع وهو فاضي */
@@ -133,67 +137,70 @@ export function SupportPage() {
           </Card>
         ) : (
           <>
-            <Card
-              className="rise-in mb-4"
-              style={{ animationDelay: '35ms' }}
-              onBlur={collapseIfEmpty}
-            >
-              {composerOpen ? (
-                <>
-                  <h2 className="text-[15px] font-bold mt-0 mb-3 flex items-center gap-2">
-                    <LifeBuoy size={19} className="text-primary" />
+            {composerOpen ? (
+              /* الحالة المفتوحة: فورم واضح بعنوان وحدود وزر إغلاق */
+              <Card
+                className="rise-in mb-4 border-primary/40"
+                style={{ animationDelay: '35ms' }}
+                onBlur={collapseIfEmpty}
+              >
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="h-8 w-8 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                    <Plus size={18} />
+                  </span>
+                  <h2 className="text-[15px] font-bold m-0 flex-1">
                     {t('support.newTicketTitle')}
                   </h2>
-                  <Field label={t('support.subjectLabel')} error={subjectError}>
-                    <TextInput
-                      value={subject}
-                      onChange={(e) => setSubject(e.target.value)}
-                      onFocus={() => openComposer()}
-                      placeholder={t('support.subjectPlaceholder')}
-                      maxLength={200}
-                    />
-                  </Field>
-                  <Field label={t('support.bodyLabel')} error={bodyError}>
-                    <TextArea
-                      ref={bodyRef}
-                      value={body}
-                      onChange={(e) => setBody(e.target.value)}
-                      placeholder={t('support.bodyPlaceholder')}
-                      maxLength={4000}
-                      rows={4}
-                    />
-                  </Field>
-                  <div className="flex">
-                    <Button onClick={onSend} disabled={submit.isPending}>
-                      {t('support.sendTicket')}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                /* الحالة المقفولة: صفّ واحد بحجم سطر — لا يأخذ الشاشة */
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 min-w-0">
-                    <TextInput
-                      value={subject}
-                      onChange={(e) => setSubject(e.target.value)}
-                      onFocus={() => openComposer()}
-                      placeholder={t('support.composerOpenPlaceholder')}
-                      aria-label={t('support.subjectLabel')}
-                      maxLength={200}
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={() => openComposer(true)}
-                    disabled={submit.isPending}
-                    aria-label={t('support.sendTicket')}
-                    title={t('support.sendTicket')}
+                  <button
+                    type="button"
+                    onClick={() => setComposer(false)}
+                    aria-label={t('common.close')}
+                    title={t('common.close')}
+                    className="h-8 w-8 shrink-0 rounded-full bg-soft text-muted border-0 cursor-pointer flex items-center justify-center"
                   >
-                    <Send size={18} />
+                    <X size={17} />
+                  </button>
+                </div>
+                <Field label={t('support.subjectLabel')} error={subjectError}>
+                  <TextInput
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder={t('support.subjectPlaceholder')}
+                    maxLength={200}
+                  />
+                </Field>
+                <Field label={t('support.bodyLabel')} error={bodyError}>
+                  <TextArea
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    placeholder={t('support.bodyPlaceholder')}
+                    maxLength={4000}
+                    rows={4}
+                  />
+                </Field>
+                <div className="flex">
+                  <Button onClick={onSend} disabled={submit.isPending}>
+                    {t('support.sendTicket')}
                   </Button>
                 </div>
-              )}
-            </Card>
+              </Card>
+            ) : (
+              /* الحالة المقفولة: إجراء (action) لا حقل كتابة — كارت بزر (+)
+                 بلا أيقونة إرسال، حتى لا يتشابه مع حقل الرد */
+              <button
+                type="button"
+                onClick={() => openComposer()}
+                className="rise-in mb-4 w-full flex items-center gap-3 rounded-2xl border border-dashed border-border-interactive bg-soft px-4 py-3 text-start text-text cursor-pointer hover:border-primary transition-colors"
+              >
+                <span className="h-10 w-10 shrink-0 rounded-full bg-primary text-on-primary flex items-center justify-center">
+                  <Plus size={20} />
+                </span>
+                <span className="flex-1 min-w-0 font-bold text-[14.5px]">
+                  {t('support.newTicketTitle')}
+                </span>
+                <ChevronLeft size={18} className="text-muted shrink-0" />
+              </button>
+            )}
 
             <h2 className="text-[15px] font-bold mb-3">
               {t('support.ticketsTitle')}
@@ -293,24 +300,31 @@ function TicketThread({ ticketId }: { ticketId: string }) {
           {t('support.ticketsEmpty')}
         </p>
       ) : (
-        thread.messages.map((m) => (
-          <div
-            key={m.id}
-            className={`rounded-xl px-3 py-2 text-[14px] leading-[1.8] ${
-              m.authorKind === 'admin' ? 'bg-soft' : 'bg-ok-soft'
-            }`}
-          >
-            <div className="text-[12.5px] font-bold mb-1">
-              {m.authorKind === 'admin'
-                ? t('support.authorAdmin')
-                : t('support.authorYou')}{' '}
-              <span className="text-muted font-normal">
-                — {formatDateTimeLabel(m.createdAt)}
-              </span>
+        thread.messages.map((m) => {
+          const mine = m.authorKind !== 'admin'
+          return (
+            /* فقاعات شات: ردودك على جهة، ردود إدارة المنصة على الجهة التانية */
+            <div
+              key={m.id}
+              className={`flex ${mine ? 'justify-end' : 'justify-start'}`}
+            >
+              <div
+                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-[1.8] ${
+                  mine ? 'bg-ok-soft' : 'bg-soft'
+                }`}
+              >
+                <div className="text-[11.5px] font-bold mb-1 text-muted">
+                  {mine ? t('support.authorYou') : t('support.authorAdmin')}
+                  {' · '}
+                  <span className="font-normal">
+                    {formatDateTimeLabel(m.createdAt)}
+                  </span>
+                </div>
+                <div className="whitespace-pre-wrap">{m.body}</div>
+              </div>
             </div>
-            <div className="whitespace-pre-wrap">{m.body}</div>
-          </div>
-        ))
+          )
+        })
       )}
       {thread.status === 'closed' ? (
         <p className="text-muted type-secondary mb-0">
