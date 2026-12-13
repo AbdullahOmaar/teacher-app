@@ -66,6 +66,7 @@ import {
   overrideKeyLabel,
   planLabel,
 } from './labels'
+import { planDisplayLabel } from '../../lib/planDisplay'
 import {
   isOverrideActive,
   PLAN_SLUGS,
@@ -247,7 +248,12 @@ function PlanBlock({ workspace }: { workspace: PlatformWorkspace }) {
           >
             {PLAN_SLUGS.map((slug) => (
               <option key={slug} value={slug}>
-                {planLabel(slug)}
+                {/* «تجريبي» مش باقة مستقلة — هو الاحترافي مجاناً (MR-D116)،
+                    فنكتبه كده عشان المنتقي ما يخالفش قائمة المساحات
+                    (شكوى المالك 2026-12-13) */}
+                {slug === 'trial'
+                  ? `${planLabel(slug)} (${planDisplayLabel(slug)})`
+                  : planLabel(slug)}
               </option>
             ))}
           </Select>
