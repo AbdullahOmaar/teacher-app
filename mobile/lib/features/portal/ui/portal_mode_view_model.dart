@@ -389,8 +389,8 @@ class PortalModeViewModel
     state = UiState.data(data.value.copyWith(notifications: notifs));
   }
 
-  /// إرسال إثبات دفع — الصورة بايتات جاهزة (الاختيار من ملف خارج النطاق
-  /// هنا: بلا image_picker — انظر F2-T5B-SCREENS-DETAIL.md).
+  /// إرسال إثبات دفع — الصورة بايتات جاهزة من ProofImagePicker في
+  /// الـView (مرآة نموذج الويب)؛ بعد النجاح تُعاد قراءة السجل.
   Future<void> submitProof({
     required double amount,
     required PaymentMethod method,

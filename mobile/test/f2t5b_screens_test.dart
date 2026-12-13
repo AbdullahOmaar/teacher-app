@@ -196,8 +196,9 @@ void main() {
     expect(find.text('ملاحظات المدرس'), findsOneWidget);
     expect(find.text('سجل الحضور الأخير'), findsOneWidget);
     expect(find.text('عيّن كلمة سر لدخولك الجاي'), findsOneWidget);
-    // ملف الإثبات «قريباً» (بألف مقصورة — نص الويب حرفيًا) — بلا image_picker.
-    expect(find.text('قريباً'), findsOneWidget);
+    // اختيار لقطة الإثبات حي (مزامنة الويب) — صف الاختيار بلا «قريبًا».
+    expect(find.text('اختار صورة التحويل'), findsOneWidget);
+    expect(find.text('قريباً'), findsNothing);
   });
 
   testWidgets('الدخول بحساب ولي أمر يفتح النظرة مباشرة (طالب واحد)',
