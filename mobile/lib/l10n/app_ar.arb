@@ -16372,5 +16372,18 @@
         "type": "String"
       }
     }
+  },
+  "exams_page_account_title": "أو ادخل بحساب الطالب بتاعك",
+  "exams_page_account_hint": "لو المدرس عملّك حساب طالب، ادخل باسم الدخول وكلمة السر بدل الكود — البدء والنتيجة بيتموا بنفس الطريقة وبيتسجلوا في ملفك.",
+  "exams_page_account_continue": "ابدأ الامتحان كـ {name}",
+  "exams_page_account_switch": "تبديل الحساب",
+  "exam_error_account_session": "سجّل دخولك بحسابك من تاني وكمّل — أو ادخل بكود الامتحان زي ما هو.",
+  "exam_error_student_account": "الامتحان ده للطالب نفسه — ادخل ببيانات حساب الطالب مش ولي الأمر، أو كمّل بكود الامتحان.",
+  "@exams_page_account_continue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

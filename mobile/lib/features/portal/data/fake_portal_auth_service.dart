@@ -4,9 +4,10 @@ import 'package:mister/features/portal/data/portal_auth_service.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 
 class FakePortalAuthService implements PortalAuthService {
-  FakePortalAuthService({this.choices = const []});
+  FakePortalAuthService({this.choices = const [], this.role = PortalAccountRole.guardian});
 
   final List<PortalLoginChoice> choices;
+  final PortalAccountRole role;
   String? chosenAccountId;
   String? lastUsername;
   String? lastPassword;
@@ -34,13 +35,13 @@ class FakePortalAuthService implements PortalAuthService {
   }
 
   PortalLoginResult _sampleSession() {
-    return const PortalLoginResult(
+    return PortalLoginResult(
       sessionToken: 'fake-portal-session-token',
-      role: PortalAccountRole.guardian,
+      role: role,
       username: 'guardian-demo',
       teacherId: 't-1',
       studentId: 'st-1',
-      students: [
+      students: const [
         PortalSessionStudent(id: 'st-1', name: 'طالب تجريبي', code: 'T-001'),
       ],
     );
@@ -49,13 +50,13 @@ class FakePortalAuthService implements PortalAuthService {
   @override
   Future<PortalSessionInfo> sessionStudents(String sessionToken) async {
     await _delay();
-    return const PortalLoginResult(
+    return PortalLoginResult(
       sessionToken: null,
-      role: PortalAccountRole.guardian,
+      role: role,
       username: 'guardian-demo',
       teacherId: 't-1',
       studentId: 'st-1',
-      students: [
+      students: const [
         PortalSessionStudent(id: 'st-1', name: 'طالب تجريبي', code: 'T-001'),
       ],
     );

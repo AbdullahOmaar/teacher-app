@@ -86,6 +86,12 @@ AppError mapPortalNotificationsError(String? message) {
 /// أخطاء عمل الامتحانات (examErrorInfo في الويب — مطابقة بالنص).
 AppError mapExamError(String? message) {
   final msg = (message ?? '').toLowerCase();
+  if (msg.contains('portal session invalid')) {
+    return _auth('exam_error_account_session');
+  }
+  if (msg.contains('student account required')) {
+    return _auth('exam_error_student_account');
+  }
   if (_isInvalidLink(msg)) {
     return _auth('exam_error_invalid');
   }

@@ -19,6 +19,8 @@ import 'package:mister/core/widgets/field_error.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/portal/domain/models/exam.dart';
 import 'package:mister/features/portal/ui/exam_view_model.dart';
+import 'package:mister/features/portal/domain/models/portal.dart';
+import 'package:mister/features/portal/ui/portal_login_card.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// شاشة أداء الامتحان — التوكن الخام من المسار `/exam/:token`.
@@ -38,7 +40,17 @@ class ExamView extends ConsumerWidget {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: l10n.shell_back,
-          onPressed: () => context.pop(),
+          onPressed: () {
+            final data = state;
+            if (data is UiData<ExamData> && (data.value.viaAccount ||
+                (data.value.step == ExamStep.intro && data.value.accountStudentName != null))) {
+              context.go('/student-portal');
+            } else if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/student-portal');
+            }
+          },
         ),
       ),
       body: switch (state) {
@@ -86,6 +98,8 @@ class _ExamIntroState extends ConsumerState<_ExamIntro> {
   final _code = TextEditingController();
   String? _error;
   bool _busy = false;
+  String? _accountError;
+  bool _accountBusy = false;
 
   @override
   void dispose() {
@@ -112,11 +126,30 @@ class _ExamIntroState extends ConsumerState<_ExamIntro> {
     }
   }
 
+  Future<void> _startAccount() async {
+    if (_busy || _accountBusy) return;
+    setState(() {
+      _accountBusy = true;
+      _accountError = null;
+    });
+    try {
+      await ref.read(widget.provider.notifier).startWithAccount();
+    } on AppError catch (error) {
+      if (mounted) {
+        setState(() => _accountError = localizeAppError(AppLocalizations.of(context), error));
+      }
+    } finally {
+      if (mounted) setState(() => _accountBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final info = widget.data.info;
+    final vm = ref.read(widget.provider.notifier);
+    final accountName = widget.data.accountStudentName;
     // الامتحان غير منشور / خارج نافذته — رسائل مصممة بلا بدء.
     if (info.status != OnlineExamStatus.published) {
       return EmptyState(
@@ -152,8 +185,11 @@ class _ExamIntroState extends ConsumerState<_ExamIntro> {
         top: 16,
         bottom: 32,
       ),
-      child: AppCard(
-        child: Column(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppCard(
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
@@ -219,10 +255,48 @@ class _ExamIntroState extends ConsumerState<_ExamIntro> {
               label:
                   _busy ? l10n.exams_page_starting : l10n.exams_page_start_exam,
               onPressed:
-                  _busy || _code.text.trim().isEmpty ? null : _start,
+                  _busy || _accountBusy || _code.text.trim().isEmpty ? null : _start,
             ),
-          ],
-        ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.exams_page_account_title,
+                    style: Theme.of(context).textTheme.titleMedium,),
+                const SizedBox(height: 4),
+                Text(l10n.exams_page_account_hint),
+                const SizedBox(height: 12),
+                if (accountName == null)
+                  PortalLoginCard(
+                    role: PortalAccountRole.student,
+                    embedded: true,
+                    login: vm.loginForExam,
+                    chooseCentre: vm.chooseCentreForExam,
+                  )
+                else ...[
+                  AppButton(
+                    label: _accountBusy ? l10n.exams_page_starting
+                        : l10n.exams_page_account_continue(accountName),
+                    onPressed: _accountBusy || _busy ? null : _startAccount,
+                  ),
+                  AppButton(
+                    label: l10n.exams_page_account_switch,
+                    variant: AppButtonVariant.ghost,
+                    onPressed: _accountBusy || _busy ? null : () async {
+                      setState(() => _accountError = null);
+                      await vm.switchAccount();
+                    },
+                  ),
+                ],
+                if (_accountError != null) FieldError(message: _accountError!),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

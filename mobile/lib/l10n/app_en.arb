@@ -16327,5 +16327,18 @@
         "type": "String"
       }
     }
+  },
+  "exams_page_account_title": "Or sign in with your student account",
+  "exams_page_account_hint": "If your teacher made you a student account, sign in with your username and password instead of the code — starting and results work exactly the same and are recorded in your file.",
+  "exams_page_account_continue": "Start the exam as {name}",
+  "exams_page_account_switch": "Switch account",
+  "exam_error_account_session": "Sign in with your account again to continue — or use the exam code as usual.",
+  "exam_error_student_account": "This exam is taken with the student's own account — sign in with the student's credentials, or continue with the exam code.",
+  "@exams_page_account_continue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

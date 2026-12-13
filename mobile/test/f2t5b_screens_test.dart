@@ -33,8 +33,8 @@ class _MemoryStore implements SecureKeyValueStore {
   Future<void> delete(String key) async => values.remove(key);
 }
 
-List<Override> _portalOverrides({_MemoryStore? store, ExamsRepository? exams}) => [
-      portalAuthServiceProvider.overrideWithValue(FakePortalAuthService()),
+List<Override> _portalOverrides({_MemoryStore? store, ExamsRepository? exams, FakePortalAuthService? auth}) => [
+      portalAuthServiceProvider.overrideWithValue(auth ?? FakePortalAuthService()),
       portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
       examsRepositoryProvider.overrideWithValue(exams ?? FakeExamsRepository()),
       portalSessionStoreProvider.overrideWithValue(
@@ -157,6 +157,10 @@ class _ExpiredDeadlineExamsRepository implements ExamsRepository {
       presentation: result.presentation,
     );
   }
+
+  @override
+  Future<ExamStartResult> startAttemptWithAccount(String rawToken, String sessionToken) =>
+      _inner.startAttemptWithAccount(rawToken, sessionToken);
 
   @override
   Future<ExamSubmitResult> submitAttempt(
@@ -312,6 +316,50 @@ void main() {
       find.widgetWithText(FilledButton, 'ابدأ الامتحان'),
     );
     expect(button.onPressed, isNull);
+  });
+
+  testWidgets('Exam starts through a saved student session', (tester) async {
+    _phoneSize(tester);
+    final store = _MemoryStore();
+    await PortalSessionStore(store).save(PortalAccountRole.student, 'test-student-session',);
+    final auth = FakePortalAuthService(role: PortalAccountRole.student);
+    await tester.pumpWidget(_harness(
+      const ExamView(rawToken: 'fake-exam-token'),
+      overrides: _portalOverrides(store: store, auth: auth),
+    ),);
+    await _settle(tester);
+    final l10n = AppLocalizations.of(tester.element(find.byType(ExamView)));
+    final start = find.text(l10n.exams_page_account_continue('طالب تجريبي'));
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await _settle(tester);
+    expect(find.textContaining('ما ناتج ٢ + ٢؟'), findsOneWidget);
+  });
+
+  testWidgets('Guardian sign-in is rejected for exam entry without saving a student session',
+      (tester) async {
+    _phoneSize(tester);
+    final store = _MemoryStore();
+    final auth = FakePortalAuthService();
+    await tester.pumpWidget(_harness(
+      const ExamView(rawToken: 'fake-exam-token'),
+      overrides: _portalOverrides(store: store, auth: auth),
+    ),);
+    await _settle(tester);
+    final l10n = AppLocalizations.of(tester.element(find.byType(ExamView)));
+    await tester.ensureVisible(find.byType(TextField).at(1));
+    await tester.enterText(find.byType(TextField).at(1), 'guardian-demo');
+    await tester.ensureVisible(find.byType(TextField).at(2));
+    await tester.enterText(find.byType(TextField).at(2), 'fixture-only');
+    await tester.pump();
+    final submit = find.text(l10n.portal_login_submit);
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await _settle(tester);
+    expect(find.text(l10n.exam_error_student_account), findsOneWidget);
+    expect(store.values, isEmpty);
+    expect(auth.loggedOut, isTrue);
+    expect(find.text(l10n.exams_page_start_exam), findsOneWidget);
   });
 
   testWidgets('تدفق الامتحان كاملاً: بدء ← إجابتان ← تسليم ← نتيجة',

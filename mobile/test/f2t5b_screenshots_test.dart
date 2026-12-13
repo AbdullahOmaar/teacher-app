@@ -282,6 +282,17 @@ void main() {
     );
   });
 
+  testWidgets('Exam entry options at 390×844', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const view = ExamView(rawToken: 'fake-exam-token');
+    await tester.pumpWidget(_harness(view, dark: false));
+    await _settle(tester);
+    await expectLater(find.byWidget(view),
+        matchesGoldenFile('goldens/parity390_exam_account_light.png'),);
+  });
+
   testWidgets('لقطة مقدمة الامتحان — فاتح', (tester) async {
     await _shot(
       tester,

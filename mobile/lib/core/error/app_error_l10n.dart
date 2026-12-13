@@ -73,6 +73,8 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'portal_proof_error_upload_failed' =>
       l10n.portal_proof_error_upload_failed,
     'portal_proof_error_generic' => l10n.portal_proof_error_generic,
+    'exam_error_account_session' => l10n.exam_error_account_session,
+    'exam_error_student_account' => l10n.exam_error_student_account,
     'exam_error_invalid' => l10n.exam_error_invalid,
     'exam_error_not_published' => l10n.exam_error_not_published,
     'exam_error_not_started' => l10n.exam_error_not_started,

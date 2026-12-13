@@ -253,6 +253,10 @@ class FakeExamsRepository implements ExamsRepository {
   }
 
   @override
+  Future<ExamStartResult> startAttemptWithAccount(String rawToken, String sessionToken) =>
+      startAttempt(rawToken, 'T-001');
+
+  @override
   Future<ExamSubmitResult> submitAttempt(
     String rawToken,
     String attemptId,
