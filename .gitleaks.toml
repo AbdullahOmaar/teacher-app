@@ -14,3 +14,20 @@ id = "generic-api-key"
   paths = ['''^mobile/lib/l10n/[^/]+\.arb$''']
   regexTarget = "secret"
   regexes = ['''^legal_privacy_[a-z0-9]+$''']
+
+  [[rules.allowlists]]
+  # wrangler local cache/state: Cloudflare request metadata written by the tool,
+  # not credentials. Path-scoped only — any other file is still scanned.
+  description = "wrangler local cache/state only (tool metadata, not credentials)"
+  condition = "AND"
+  paths = ['''^workers/telegram-bot/\.wrangler/.*$''']
+
+  [[rules.allowlists]]
+  # docs/REPO_FLOW.md line documenting the PUBLIC publishable anon key.
+  # Matched by the assignment line only (regexTarget=line), NOT by the key value,
+  # so a real secret on the same file or the same key elsewhere is still reported.
+  description = "public VITE_SUPABASE_ANON_KEY assignment line in docs/REPO_FLOW.md only"
+  condition = "AND"
+  paths = ['''^docs/REPO_FLOW\.md$''']
+  regexTarget = "line"
+  regexes = ['''VITE_SUPABASE_ANON_KEY=''']

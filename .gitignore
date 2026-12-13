@@ -50,3 +50,6 @@ reports/mutation/
 
 # Supabase CLI local state
 supabase/.temp/
+
+# wrangler local cache/state — never commit (Cloudflare account metadata, KV/Miniflare state)
+workers/telegram-bot/.wrangler/
