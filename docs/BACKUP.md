@@ -92,17 +92,18 @@
 جدول `public.backup_runs` ودالة `public.backup_health()` والـpolicy
 `backup_runs_admin_read` والمنح كانوا موجودين على **production بس**، ومكانوش
 مكتوبين في الريبو. دلوقتي مثبتين في
-`supabase/migrations/0154_backup_runs_schema_idempotent.sql` بشكل **آمن يتنفّذ
+`supabase/migrations/0156_backup_runs_schema.sql` بشكل **آمن يتنفّذ
 أكتر من مرة**: `create table if not exists` · `add column if not exists` ·
 `create index if not exists` · `drop policy if exists` قبل `create policy` ·
 `grant` متكرر بأمان · والدالة بتتعمل **بس لو مش موجودة** فمش بتستبدل نسخة
 production.
 
 **الملف ده لسه متنفّذش على production ولا على الديمو.** اللي اتعمل: كتابته في
-الريبو + دمج على `main` (`d774f5f4`). تشغيل أي migrations على production
+الريبو + دمجه على `main`. تشغيل أي migrations على production
 بموافقة المالك بس.
 
 **ترقيم الـmigrations:** فيه رقم مكرر قديم من قبل الشغل ده — `0152` مستخدم في
-`0152_phone_login_cooldown.sql` و`0152_usage_counter_guard.sql`. **متغيّرش
+`0152_phone_login_cooldown.sql` و`0152_usage_counter_guard.sql`. وكمان
+`0154` و`0155` مستخدمين في النسخة المستقرة (`mister-teachers-app/teacher-app`). **متغيّرش
 أسماء migrations متطبّقة** عشان سجل التطبيق ميتلخبطش. أي migration جديد ياخد
-رقم **أعلى من 0154**.
+رقم **أعلى من 0156**.
