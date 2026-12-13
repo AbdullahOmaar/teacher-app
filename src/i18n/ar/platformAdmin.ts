@@ -286,6 +286,27 @@ export const platformAdmin = {
   announcementPublishedAt: 'نُشر',
   announcementReads: 'قُرئت من {reads} من {total} حساب',
 
+  // تابات صفحة الأقسام (طلب المالك 2026-12-13)
+  sectionsTabsLabel: 'أقسام اللوحة',
+  sectionsTabOverview: 'نظرة عامة',
+  sectionsTabAnnouncements: 'الإعلانات',
+  sectionsTabSupport: 'الدعم',
+  sectionsTabSettings: 'الإعدادات',
+  sectionsTabData: 'التصدير والاستيراد',
+
+  // ملف مدرس لحساب الأدمن (قرار المالك 2026-12-13): منطقة الأدمن خارج
+  // AppShell، فشاشة إعداد الحساب لا تصل إليها — الصفحة دي بتفتحها.
+  noTeacherProfileBody:
+    'حسابك أدمن منصة ومالوش ملف مدرس. لو محتاج تستخدم التطبيق كمدرس كمان، أنشئ ملفك من هنا — وبعدها فعّله من قسم المدرسين.',
+  noTeacherProfileCta: 'إنشاء ملف مدرس لحسابي',
+  createProfileTitle: 'ملف مدرس لحسابك',
+  createProfileHint:
+    'نفس بيانات إعداد الحساب — الاسم ورقم التليفون واسم المستخدم. الملف بيتعمل غير مفعّل، وتفعّله من قسم المدرسين في اللوحة.',
+  createProfileBack: 'رجوع للوحة',
+  createProfileAlreadyTitle: 'عندك ملف مدرس بالفعل',
+  createProfileAlreadyBody:
+    'الحساب ده عنده ملف مدرس، فمفيش حاجة تتعمل هنا. تعديل بياناتك من إعدادات الحساب، والتفعيل من قسم المدرسين في اللوحة.',
+
   // تذاكر الدعم (0065 — القائمة والرد وتغيير الحالة من اللوحة)
   ticketsTitle: 'تذاكر الدعم',
   ticketsEmpty: 'لا توجد تذاكر دعم لسه.',
@@ -305,6 +326,25 @@ export const platformAdmin = {
   ticketAuthorAdmin: 'إدارة المنصة',
   ticketAuthorTeacher: 'المدرس',
   ticketNoMessages: 'لا توجد رسائل في التذكرة دي لسه.',
+
+  // ملاحظات المدرسين في اللوحة (0156) — كانت بتتحفظ ومحدش بيقراها
+  feedbackTitle: 'ملاحظات المدرسين',
+  feedbackEmpty: 'لا توجد ملاحظات من المدرسين لسه.',
+  feedbackFilterAll: 'كل الحالات',
+  feedbackFilterLabel: 'الحالة',
+  feedbackUnreadLine: 'جديد: {count}',
+  feedbackKindSuggestion: 'اقتراح',
+  feedbackKindProblem: 'مشكلة',
+  feedbackKindPraise: 'إشادة',
+  feedbackKindOther: 'أخرى',
+  feedbackStatusNew: 'جديدة',
+  feedbackStatusRead: 'مقروءة',
+  feedbackStatusClosed: 'مغلقة',
+  feedbackTeacherLabel: 'المدرس',
+  feedbackUnknownTeacher: 'حساب محذوف',
+  feedbackMarkRead: 'تحديد كمقروءة',
+  feedbackMarkClosed: 'إغلاق',
+  feedbackReopen: 'إعادة فتح',
 
   // إعدادات واتساب المنصة — حالة «قريباً» المصممة (لا رقم منصة بعد)
   // حالة النظام (3A-933): روابط رسمية + نسخة البناء + فحوص حية +

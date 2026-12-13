@@ -96,6 +96,11 @@ const AdminSectionsPage = lazy(() =>
     default: m.AdminSectionsPage,
   })),
 )
+const AdminTeacherProfilePage = lazy(() =>
+  import('./features/platform-admin/AdminTeacherProfilePage').then((m) => ({
+    default: m.AdminTeacherProfilePage,
+  })),
+)
 const AdminTeamPage = lazy(() =>
   import('./features/platform-admin/pages/TeamPage').then((m) => ({
     default: m.TeamPage,
@@ -526,6 +531,16 @@ export default function App() {
                   element={
                     <LazyRoute>
                       <AdminSectionsPage />
+                    </LazyRoute>
+                  }
+                />
+                {/* ملف مدرس لحساب الأدمن — نفس حقول إعداد الحساب، بلا أي
+                    أزرار دخول اجتماعي (قرار المالك 2026-12-13) */}
+                <Route
+                  path="profile"
+                  element={
+                    <LazyRoute>
+                      <AdminTeacherProfilePage />
                     </LazyRoute>
                   }
                 />
