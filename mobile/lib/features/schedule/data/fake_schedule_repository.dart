@@ -1,4 +1,5 @@
 import 'package:mister/core/data/fake_database.dart';
+import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/schedule/data/schedule_repository.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 
@@ -50,10 +51,23 @@ class FakeScheduleRepository implements ScheduleRepository {
   }
 
   @override
-  Future<void> generateTeacherSessions(String teacherId) async {
+  Future<void> generateTeacherSessions(String teacherId,
+      {List<String>? months,}) async {
     await _delay();
     // التوليد الحقيقي RPC خادمي (0022) — الوهمي لا يفعل شيئًا:
     // الحصص مشتقة من قواعد المجموعات أصلًا في FakeDatabase.
+  }
+
+  @override
+  Future<void> ensureSessionsGenerated(
+      String teacherId, List<Group> groups, List<String> monthStarts,) async {
+    await _delay();
+    // كالتوليد: الحصص مشتقة من القواعد أصلًا — الضمان لا يفعل شيئًا.
+  }
+
+  @override
+  void resetGenerationCache() {
+    // لا ذاكرة جلسة في الوهمي — لا شيء يُمسح.
   }
 
   @override
