@@ -19,7 +19,8 @@ class FakeSupportRepository implements SupportRepository {
               PlatformAnnouncement(
                 id: 'ann-1',
                 title: 'تحديث المنصة 2.0',
-                body: 'أضفنا المساعد الذكي وإعلانات المنصة والدعم الفني من جوه التطبيق.',
+                body:
+                    'أضفنا المساعد الذكي وإعلانات المنصة والدعم الفني من جوه التطبيق.',
                 kind: AnnouncementKind.update,
                 scheduledAt: null,
                 publishedAt: '2026-11-20T10:00:00Z',
@@ -74,7 +75,8 @@ class FakeSupportRepository implements SupportRepository {
                 TicketMessage(
                   id: 'm-2',
                   authorKind: TicketAuthorKind.admin,
-                  body: 'جرّب تحديث الصفحة وإعادة تسجيل الحضور، وأخبرنا بالنتيجة.',
+                  body:
+                      'جرّب تحديث الصفحة وإعادة تسجيل الحضور، وأخبرنا بالنتيجة.',
                   createdAt: '2026-11-26T14:30:00Z',
                 ),
               ],
@@ -91,6 +93,9 @@ class FakeSupportRepository implements SupportRepository {
   late final List<SupportTicket> _tickets = List.of(ticketsFixture);
   late SupportTicketThread _thread = threadFixture;
 
+  /// معرّفات الإعلانات المُقرّ بقراءتها (لفحص الاختبارات).
+  final List<String> readAnnouncementIds = [];
+
   List<SupportTicket> get liveTickets => List.unmodifiable(_tickets);
   SupportTicketThread get liveThread => _thread;
 
@@ -99,6 +104,11 @@ class FakeSupportRepository implements SupportRepository {
     if (comingSoon) return null;
     if (empty) return const [];
     return List.unmodifiable(announcementsFixture);
+  }
+
+  @override
+  Future<void> markAnnouncementsRead(List<String> announcementIds) async {
+    readAnnouncementIds.addAll(announcementIds);
   }
 
   @override
