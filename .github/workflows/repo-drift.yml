@@ -1,0 +1,118 @@
+# فحص انحراف نسخ «مستر» — بلاغ فقط.
+#
+# القاعدة الحاكمة (المالك، 2026-12-13): «مستر والشركة: مفيش شغل عليهم غير
+# بمعرفتي.» الوركفلو ده **مبيدفعش** على أي ريبو ومبيعدّلش حاجة. بيفتح/بيحدّث
+# Issue واحدة على ريبو التطوير وبس.
+#
+# محتاج سر اختياري: SYNC_READ_TOKEN — توكن قراءة على ريبو mister-teachers-app.
+# من غير السر، الفحص بيقول إن نسخة مستر «مش متاحة» ومش بيدّعي إنها متطابقة.
+name: repo-drift
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: repo-drift
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout التطوير
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: جلب نسخة مستر (لو فيه توكن قراءة)
+        id: mister
+        env:
+          TOKEN: ${{ secrets.SYNC_READ_TOKEN }}
+        run: |
+          set -e
+          if [ -z "${TOKEN:-}" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "مفيش SYNC_READ_TOKEN — نسخة مستر مش هتتفحص."
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/mister-teachers-app/teacher-app.git" /tmp/mister
+          echo "available=true" >> "$GITHUB_OUTPUT"
+
+      - name: مقارنة النسخ
+        id: cmp
+        run: |
+          set -e
+          DEV_SHA="$(git -C "$GITHUB_WORKSPACE" rev-parse --short=8 HEAD)"
+          {
+            echo "## فحص انحراف النسخ"
+            echo ""
+            echo "- التطوير: \`$DEV_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ steps.mister.outputs.available }}" != "true" ]; then
+            echo "- مستر: **مش متاح للفحص** (مفيش SYNC_READ_TOKEN)" >> "$GITHUB_STEP_SUMMARY"
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+            echo "reason=no-token" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          MISTER_SHA="$(git -C /tmp/mister rev-parse --short=8 HEAD)"
+          git -C "$GITHUB_WORKSPACE" ls-tree -r --name-only HEAD | sort > /tmp/dev.txt
+          git -C /tmp/mister ls-tree -r --name-only HEAD | sort > /tmp/mister.txt
+          ONLY_DEV="$(comm -23 /tmp/dev.txt /tmp/mister.txt | wc -l)"
+          ONLY_MISTER="$(comm -13 /tmp/dev.txt /tmp/mister.txt | wc -l)"
+          SAME=no
+          if [ "$DEV_SHA" = "$MISTER_SHA" ] && [ "$ONLY_DEV" -eq 0 ] && [ "$ONLY_MISTER" -eq 0 ]; then SAME=yes; fi
+
+          echo "- مستر: \`$MISTER_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- في التطوير ومش في مستر: **$ONLY_DEV** ملف" >> "$GITHUB_STEP_SUMMARY"
+          echo "- في مستر ومش في التطوير: **$ONLY_MISTER** ملف" >> "$GITHUB_STEP_SUMMARY"
+          echo "- الحالة: $([ "$SAME" = yes ] && echo 'متطابقة' || echo 'فيها انحراف')" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$SAME" = yes ]; then
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "dev_sha=$DEV_SHA"
+              echo "mister_sha=$MISTER_SHA"
+              echo "only_dev=$ONLY_DEV"
+              echo "only_mister=$ONLY_MISTER"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: بلاغ (Issue) — مفيش دفع ولا تعديل على أي ريبو
+        if: steps.cmp.outputs.drift == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEV_SHA: ${{ steps.cmp.outputs.dev_sha }}
+          MISTER_SHA: ${{ steps.cmp.outputs.mister_sha }}
+          ONLY_DEV: ${{ steps.cmp.outputs.only_dev }}
+          ONLY_MISTER: ${{ steps.cmp.outputs.only_mister }}
+        run: |
+          set -e
+          TITLE="انحراف بين نسخ مستر"
+          BODY="فحص تلقائي — **مفيش دفع اتعمل** (القاعدة: مستر والشركة مفيش شغل عليهم غير بمعرفة المالك).
+
+          | النسخة | SHA |
+          | --- | --- |
+          | التطوير | \`$DEV_SHA\` |
+          | مستر | \`$MISTER_SHA\` |
+
+          - في التطوير ومش في مستر: **$ONLY_DEV** ملف
+          - في مستر ومش في التطوير: **$ONLY_MISTER** ملف
+
+          للمراجعة: \`scripts/sync-repos.sh --check\` محليًا. المزامنة بتحصل بموافقة المالك بس."
+
+          EXISTING="$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number' || true)"
+          if [ -n "${EXISTING:-}" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi
