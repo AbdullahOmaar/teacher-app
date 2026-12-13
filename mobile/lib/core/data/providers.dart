@@ -35,6 +35,7 @@ import 'package:mister/features/groups/data/groups_repository.dart';
 import 'package:mister/features/groups/data/groups_repository_impl.dart';
 import 'package:mister/features/home/data/home_repository.dart';
 import 'package:mister/features/home/data/home_repository_impl.dart';
+import 'package:mister/features/portal/data/exam_answers_store.dart';
 import 'package:mister/features/portal/data/exams_repository.dart';
 import 'package:mister/features/portal/data/exams_repository_impl.dart';
 import 'package:mister/features/portal/data/portal_auth_service.dart';
@@ -163,6 +164,11 @@ final portalRepositoryProvider = Provider<PortalRepository>(
 
 final examsRepositoryProvider = Provider<ExamsRepository>(
   (ref) => ExamsRepositoryImpl(ref.watch(supabaseServiceProvider)),
+);
+
+/// مسودة إجابات المحاولة على الجهاز (مفتاح لكل محاولة، زي الويب).
+final examAnswersStoreProvider = Provider<ExamAnswersStore>(
+  (ref) => ExamAnswersStore(ref.watch(secureStorageServiceProvider)),
 );
 
 final homeRepositoryProvider = Provider<HomeRepository>(

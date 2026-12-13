@@ -1,9 +1,12 @@
 // فيوموديل أداء الامتحان — عقود v2.1 §8-5 (مرآة ExamPage.tsx في الويب).
 // التصحيح كله خادمي؛ العميل يعرض فقط ويجمع الإجابات. المؤقّت التنازلي
 // عرضٌ في الـView من deadline_at؛ التسليم التلقائي عند الصفر مرة واحدة.
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/portal/data/exam_answers_store.dart';
 import 'package:mister/features/portal/domain/models/exam.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/domain/portal_helpers.dart';
@@ -60,6 +63,15 @@ class ExamData {
 /// فيوموديل أداء الامتحان (family بالتوكن الخام من المسار).
 class ExamViewModel extends FamilyNotifier<UiState<ExamData>, String> {
   String? _accountSession;
+
+  /// مسودة الإجابات على الجهاز — غياب المخزن لا يمنع البدء أو الإجابة.
+  ExamAnswersStore? _answersStore() {
+    try {
+      return ref.read(examAnswersStoreProvider);
+    } catch (_) {
+      return null;
+    }
+  }
   bool _starting = false;
 
   @override
@@ -182,7 +194,16 @@ class ExamViewModel extends FamilyNotifier<UiState<ExamData>, String> {
       final result = await startAttempt();
       final latest = state;
       if (latest is UiData<ExamData> && latest.value.step == ExamStep.intro) {
-        state = UiState.data(latest.value.copyWith(step: ExamStep.answering, startResult: result, viaAccount: viaAccount));
+        final saved =
+            await _answersStore()?.read(result.attemptId) ?? const {};
+        state = UiState.data(
+          latest.value.copyWith(
+            step: ExamStep.answering,
+            startResult: result,
+            answers: saved,
+            viaAccount: viaAccount,
+          ),
+        );
       }
     } finally {
       _starting = false;
@@ -196,6 +217,11 @@ class ExamViewModel extends FamilyNotifier<UiState<ExamData>, String> {
     final answers = Map<String, String>.of(data.value.answers);
     answers[questionId] = chosen;
     state = UiState.data(data.value.copyWith(answers: answers));
+    final attemptId = data.value.startResult?.attemptId;
+    final store = _answersStore();
+    if (attemptId != null && store != null) {
+      unawaited(store.write(attemptId, answers));
+    }
   }
 
   /// تسليم المحاولة — النتيجة والتصحيح من الخادم فقط.
@@ -212,6 +238,7 @@ class ExamViewModel extends FamilyNotifier<UiState<ExamData>, String> {
     state = UiState.data(
       data.value.copyWith(step: ExamStep.result, submitResult: result),
     );
+    await _answersStore()?.clear(start.attemptId);
   }
 
   /// محاولة تانية (إن بقيت) — إعادة تحميل المقدمة من جديد.

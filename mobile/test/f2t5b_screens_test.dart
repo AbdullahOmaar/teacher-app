@@ -16,6 +16,7 @@ import 'package:mister/features/portal/data/fake_portal_repository.dart';
 import 'package:mister/features/portal/data/portal_auth_service.dart';
 import 'package:mister/features/portal/domain/models/exam.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
+import 'package:mister/features/portal/data/exam_answers_store.dart';
 import 'package:mister/features/portal/ui/exam_view.dart';
 import 'package:mister/features/portal/ui/portal_mode_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -33,8 +34,17 @@ class _MemoryStore implements SecureKeyValueStore {
   Future<void> delete(String key) async => values.remove(key);
 }
 
-List<Override> _portalOverrides({_MemoryStore? store, ExamsRepository? exams, FakePortalAuthService? auth}) => [
-      portalAuthServiceProvider.overrideWithValue(auth ?? FakePortalAuthService()),
+List<Override> _portalOverrides({
+  _MemoryStore? store,
+  ExamsRepository? exams,
+  FakePortalAuthService? auth,
+}) =>
+    [
+      portalAuthServiceProvider
+          .overrideWithValue(auth ?? FakePortalAuthService()),
+      examAnswersStoreProvider.overrideWithValue(
+        ExamAnswersStore(store ?? _MemoryStore()),
+      ),
       portalRepositoryProvider.overrideWithValue(FakePortalRepository()),
       examsRepositoryProvider.overrideWithValue(exams ?? FakeExamsRepository()),
       portalSessionStoreProvider.overrideWithValue(
@@ -145,9 +155,8 @@ class _ExpiredDeadlineExamsRepository implements ExamsRepository {
       resumed: result.resumed,
       attemptNo: result.attemptNo,
       startedAt: result.startedAt,
-      deadlineAt: DateTime.now()
-          .subtract(const Duration(seconds: 1))
-          .toIso8601String(),
+      deadlineAt:
+          DateTime.now().subtract(const Duration(seconds: 1)).toIso8601String(),
       durationMinutes: result.durationMinutes,
       maxAttempts: result.maxAttempts,
       attemptsUsed: result.attemptsUsed,
@@ -159,7 +168,10 @@ class _ExpiredDeadlineExamsRepository implements ExamsRepository {
   }
 
   @override
-  Future<ExamStartResult> startAttemptWithAccount(String rawToken, String sessionToken) =>
+  Future<ExamStartResult> startAttemptWithAccount(
+    String rawToken,
+    String sessionToken,
+  ) =>
       _inner.startAttemptWithAccount(rawToken, sessionToken);
 
   @override
@@ -321,12 +333,17 @@ void main() {
   testWidgets('Exam starts through a saved student session', (tester) async {
     _phoneSize(tester);
     final store = _MemoryStore();
-    await PortalSessionStore(store).save(PortalAccountRole.student, 'test-student-session',);
+    await PortalSessionStore(store).save(
+      PortalAccountRole.student,
+      'test-student-session',
+    );
     final auth = FakePortalAuthService(role: PortalAccountRole.student);
-    await tester.pumpWidget(_harness(
-      const ExamView(rawToken: 'fake-exam-token'),
-      overrides: _portalOverrides(store: store, auth: auth),
-    ),);
+    await tester.pumpWidget(
+      _harness(
+        const ExamView(rawToken: 'fake-exam-token'),
+        overrides: _portalOverrides(store: store, auth: auth),
+      ),
+    );
     await _settle(tester);
     final l10n = AppLocalizations.of(tester.element(find.byType(ExamView)));
     final start = find.text(l10n.exams_page_account_continue('طالب تجريبي'));
@@ -336,15 +353,18 @@ void main() {
     expect(find.textContaining('ما ناتج ٢ + ٢؟'), findsOneWidget);
   });
 
-  testWidgets('Guardian sign-in is rejected for exam entry without saving a student session',
+  testWidgets(
+      'Guardian sign-in is rejected for exam entry without saving a student session',
       (tester) async {
     _phoneSize(tester);
     final store = _MemoryStore();
     final auth = FakePortalAuthService();
-    await tester.pumpWidget(_harness(
-      const ExamView(rawToken: 'fake-exam-token'),
-      overrides: _portalOverrides(store: store, auth: auth),
-    ),);
+    await tester.pumpWidget(
+      _harness(
+        const ExamView(rawToken: 'fake-exam-token'),
+        overrides: _portalOverrides(store: store, auth: auth),
+      ),
+    );
     await _settle(tester);
     final l10n = AppLocalizations.of(tester.element(find.byType(ExamView)));
     await tester.ensureVisible(find.byType(TextField).at(1));
@@ -360,6 +380,33 @@ void main() {
     expect(store.values, isEmpty);
     expect(auth.loggedOut, isTrue);
     expect(find.text(l10n.exams_page_start_exam), findsOneWidget);
+  });
+
+  testWidgets('Saved answers come back when an attempt resumes',
+      (tester) async {
+    _phoneSize(tester);
+    final store = _MemoryStore();
+    await ExamAnswersStore(store).write('att-fake-new', const {'q-2': '٩'});
+    await tester.pumpWidget(
+      _harness(
+        const ExamView(rawToken: 'fake-exam-token'),
+        overrides: _portalOverrides(store: store),
+      ),
+    );
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'T-001');
+    await tester.pump();
+    await tester.tap(find.text('ابدأ الامتحان'));
+    await _settle(tester);
+    expect(find.text('٩'), findsWidgets);
+    await tester.tap(find.text('تسليم الامتحان'));
+    await tester.pump();
+    await tester.tap(find.text('تسليم الامتحان').last);
+    await _settle(tester);
+    expect(
+      store.values.containsKey(ExamAnswersStore.keyFor('att-fake-new')),
+      isFalse,
+    );
   });
 
   testWidgets('تدفق الامتحان كاملاً: بدء ← إجابتان ← تسليم ← نتيجة',
@@ -392,7 +439,8 @@ void main() {
     expect(find.text('50%'), findsOneWidget);
   });
 
-  testWidgets('التسليم التلقائي عند الصفر: موعد منقضٍ يسلّم بلا ضغطة ومرة واحدة',
+  testWidgets(
+      'التسليم التلقائي عند الصفر: موعد منقضٍ يسلّم بلا ضغطة ومرة واحدة',
       (tester) async {
     _phoneSize(tester);
     final exams = _ExpiredDeadlineExamsRepository(FakeExamsRepository());

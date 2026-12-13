@@ -13,6 +13,7 @@ import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/features/auth/data/app_lock_service.dart';
 import 'package:mister/core/theme/app_theme.dart';
+import 'package:mister/features/portal/data/exam_answers_store.dart';
 import 'package:mister/features/portal/data/fake_exams_repository.dart';
 import 'package:mister/features/portal/data/fake_portal_auth_service.dart';
 import 'package:mister/features/portal/data/fake_portal_repository.dart';
@@ -40,6 +41,9 @@ List<Override> _portalOverrides(FakePortalRepository? portal, FakePortalAuthServ
       portalAuthServiceProvider.overrideWithValue(auth ?? FakePortalAuthService()),
       portalRepositoryProvider.overrideWithValue(portal ?? FakePortalRepository()),
       examsRepositoryProvider.overrideWithValue(FakeExamsRepository()),
+      examAnswersStoreProvider.overrideWithValue(
+        ExamAnswersStore(_MemoryStore()),
+      ),
       portalSessionStoreProvider
           .overrideWithValue(PortalSessionStore(_MemoryStore())),
     ];
