@@ -7,6 +7,7 @@ import 'package:mister/features/platform_admin/domain/models/platform_admin_pane
 import 'package:mister/features/platform_admin/domain/models/platform_admin_support_models.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
+import 'package:mister/features/platform_admin/domain/platform_admin_team.dart';
 
 /// ريبو أدمن المنصة — عقود §9-4 v3.9 (F3-T6).
 ///
@@ -216,6 +217,26 @@ abstract interface class PlatformAdminRepository {
   /// الحجز = الأصل + /book.
   SystemLinks systemLinks();
 
+  // فريق أدمن المنصة (0120)
+  /// rpc platform_admin_team — null عند غياب 0120 ⇒ «قريبًا».
+  /// القائمة من الدالة وحدها (الجدول بلا سياسة عميل).
+  Future<List<PlatformAdminMember>?> adminTeam();
+
+  /// rpc platform_admin_grant — منح لحساب مصادقة قائم بالبريد أو
+  /// المعرّف، موثّق خادميًا (`admin_granted`) — يرجع معرّف الممنوح.
+  /// أخطاء «لا حساب»/«أدمن أصلًا» تخرج AppError بمفتاحي
+  /// `platform_admin_team_grant_not_found`/`_already` (تصنيف الرسالة
+  /// مرآة الويب)؛ وغيرها خطأ مصمم عام.
+  Future<String> grantPlatformAdmin({
+    required String emailOrUserId,
+    required String note,
+  });
+
+  /// rpc platform_admin_revoke — موثّق خادميًا (`admin_revoked`)،
+  /// وحارس الأدمن الأخير يرفض قبل أي حذف — خطؤه AppError بمفتاح
+  /// `platform_admin_team_revoke_last_error`.
+  Future<String> revokePlatformAdmin(String userId);
+
   // Excel (منطق نقي — بلا انتقاؤ ملفات)
   /// لا يرمي أبدًا — كل صف: مضاف/مكرر/غير صالح/فشل — حدود 5MB/1000 صف.
   /// (العقد يكتبها بلا Future؛ الـFuture هنا إجباري لأن الإدراج
@@ -236,10 +257,52 @@ abstract interface class PlatformAdminRepository {
 /// التجريبي لأنه ليس أدمن منصة؛ مرّر `isAdmin: false` لالتقاط
 /// مسار الرفض).
 class FakePlatformAdminRepository implements PlatformAdminRepository {
-  FakePlatformAdminRepository({this.isAdmin = true, this.isNewDevice = false});
+  FakePlatformAdminRepository({
+    this.isAdmin = true,
+    this.isNewDevice = false,
+    List<PlatformAdminMember>? teamMembers,
+    this.teamMissing = false,
+    this.grantError,
+    this.revokeError,
+  }) : _teamMembers = teamMembers == null
+            ? null
+            : List<PlatformAdminMember>.of(teamMembers);
 
   final bool isAdmin;
   final bool isNewDevice;
+
+  /// فريق الأدمن الوهمي — [teamMissing] = غياب 0120 («قريبًا»)؛
+  /// وبلا قائمة ممرّرة = بذرة عضوين (أنت + أدمن ثانٍ) حتى تُختبَر
+  /// الشاشة. خطآ المنح/السحب القابلان للحقن لمسارات الرفض المصممة.
+  final bool teamMissing;
+  final AppError? grantError;
+  final AppError? revokeError;
+  List<PlatformAdminMember>? _teamMembers;
+  bool _teamSeeded = false;
+
+  List<PlatformAdminMember>? get _team {
+    if (teamMissing) return null;
+    if (!_teamSeeded) {
+      _teamSeeded = true;
+      _teamMembers ??= [
+        const PlatformAdminMember(
+          userId: 'admin-self',
+          email: 'demo@teacher-app.com',
+          createdAt: '2026-11-01T00:00:00Z',
+          isSelf: true,
+        ),
+        const PlatformAdminMember(
+          userId: 'admin-2',
+          email: 'admin@example.com',
+          grantedBy: 'admin-self',
+          grantedByEmail: 'demo@teacher-app.com',
+          note: 'مساعد إدارة',
+          createdAt: '2026-11-20T00:00:00Z',
+        ),
+      ];
+    }
+    return _teamMembers;
+  }
 
   /// صفوف استُورِدت عبر `runAllowlistImport` الوهمي (للفحص في الاختبارات).
   final List<AllowlistEntry> importedEntries = [];
@@ -643,6 +706,59 @@ class FakePlatformAdminRepository implements PlatformAdminRepository {
         demo: 'https://teacher-app-prod.pages.dev',
         booking: 'https://teacher-app-prod.pages.dev/book',
       );
+
+  @override
+  Future<List<PlatformAdminMember>?> adminTeam() async {
+    final team = _team;
+    return team == null ? null : List<PlatformAdminMember>.of(team);
+  }
+
+  @override
+  Future<String> grantPlatformAdmin({
+    required String emailOrUserId,
+    required String note,
+  }) async {
+    if (grantError != null) throw grantError!;
+    final team = _team;
+    if (team == null) throw _missingMigration;
+    final input = emailOrUserId.trim();
+    final duplicate = team.any(
+      (m) => m.email == input || m.userId == input,
+    );
+    if (duplicate) {
+      throw const AppError(
+        kind: AppErrorKind.conflict,
+        arbKey: 'platform_admin_team_grant_already',
+      );
+    }
+    final id = 'admin-${team.length + 1}';
+    team.add(
+      PlatformAdminMember(
+        userId: id,
+        email: input.contains('@') ? input : 'admin-${team.length + 1}@example.com',
+        grantedBy: 'admin-self',
+        grantedByEmail: 'demo@teacher-app.com',
+        note: note.trim().isEmpty ? null : note.trim(),
+        createdAt: '2026-11-28T00:00:00Z',
+      ),
+    );
+    return id;
+  }
+
+  @override
+  Future<String> revokePlatformAdmin(String userId) async {
+    if (revokeError != null) throw revokeError!;
+    final team = _team;
+    if (team == null) throw _missingMigration;
+    if (team.length <= 1) {
+      throw const AppError(
+        kind: AppErrorKind.conflict,
+        arbKey: 'platform_admin_team_revoke_last_error',
+      );
+    }
+    team.removeWhere((m) => m.userId == userId);
+    return userId;
+  }
 
   @override
   Future<AllowlistImportSummary> runAllowlistImport(

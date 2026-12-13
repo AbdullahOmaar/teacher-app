@@ -1,3 +1,4 @@
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/attendance/domain/models/attendance.dart';
 import 'package:mister/features/schedule/domain/models/session.dart';
 
@@ -127,7 +128,15 @@ abstract class SupabaseService {
 
   /// RPC يعيد قيمة قياسية واحدة (مثل next_receipt_no — نص الإيصال) —
   /// rpc العادي يعيد صفًا فقط فيعيد null للقيم القياسية.
-  Future<T?> rpcScalar<T>(String name, Map<String, dynamic> params);
+  /// [classifyError] اختياري: الفيتشر تصنّف رسالة خطأ الخادم الخام
+  /// قبل أن تفقدها الترجمة المركزية (التي تقرأ الكود فقط) — إرجاع
+  /// AppError يعني رميه كما هو، وnull يعني الترجمة المركزية القائمة.
+  /// النص الخام لا يعبر للريبو ولا للواجهة أبدًا.
+  Future<T?> rpcScalar<T>(
+    String name,
+    Map<String, dynamic> params, {
+    AppError? Function(String? message)? classifyError,
+  });
 
   /// رابط موقّع قصير لملف في bucket خاص (مثل صور إثباتات الدفع).
   Future<String> createSignedUrl(

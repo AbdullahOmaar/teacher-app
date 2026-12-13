@@ -14389,6 +14389,86 @@
   "@platform_admin_nav_plans": {
     "description": "مصدر الويب: platformAdmin.navPlans"
   },
+  "platform_admin_nav_team": "فريق الأدمن",
+  "@platform_admin_nav_team": {
+    "description": "مصدر الويب: platformAdmin.navTeam"
+  },
+  "platform_admin_team_intro": "منح وسحب صفة أدمن المنصة من هنا — كل فعل موثّق في سجل التدقيق. المنح لحسابات مصادقة قائمة فقط، وبذرة الأدمن الأول تبقى يدوية عند الإعداد.",
+  "@platform_admin_team_intro": {
+    "description": "مصدر الويب: platformAdmin.teamIntro"
+  },
+  "platform_admin_team_you_badge": "أنت",
+  "@platform_admin_team_you_badge": {
+    "description": "مصدر الويب: platformAdmin.teamYouBadge"
+  },
+  "platform_admin_team_granted_by": "منحه",
+  "@platform_admin_team_granted_by": {
+    "description": "مصدر الويب: platformAdmin.teamGrantedBy"
+  },
+  "platform_admin_team_granted_by_seed": "بذرة يدوية عند الإعداد",
+  "@platform_admin_team_granted_by_seed": {
+    "description": "مصدر الويب: platformAdmin.teamGrantedBySeed"
+  },
+  "platform_admin_team_granted_at": "تاريخ المنح",
+  "@platform_admin_team_granted_at": {
+    "description": "مصدر الويب: platformAdmin.teamGrantedAt"
+  },
+  "platform_admin_team_note_label": "ملاحظة المنح",
+  "@platform_admin_team_note_label": {
+    "description": "مصدر الويب: platformAdmin.teamNoteLabel"
+  },
+  "platform_admin_team_revoke": "سحب الصفة",
+  "@platform_admin_team_revoke": {
+    "description": "مصدر الويب: platformAdmin.teamRevoke"
+  },
+  "platform_admin_team_last_admin_hint": "الأدمن الأخير لا يمكن سحبه — المنصة لا تُترك بلا أدمن أبداً.",
+  "@platform_admin_team_last_admin_hint": {
+    "description": "مصدر الويب: platformAdmin.teamLastAdminHint"
+  },
+  "platform_admin_team_grant_title": "منح صفة أدمن",
+  "@platform_admin_team_grant_title": {
+    "description": "مصدر الويب: platformAdmin.teamGrantTitle"
+  },
+  "platform_admin_team_grant_email_label": "بريد الحساب (أو معرّفه)",
+  "@platform_admin_team_grant_email_label": {
+    "description": "مصدر الويب: platformAdmin.teamGrantEmailLabel"
+  },
+  "platform_admin_team_grant_note_label": "ملاحظة (اختيارية)",
+  "@platform_admin_team_grant_note_label": {
+    "description": "مصدر الويب: platformAdmin.teamGrantNoteLabel"
+  },
+  "platform_admin_team_grant_submit": "منح الصفة",
+  "@platform_admin_team_grant_submit": {
+    "description": "مصدر الويب: platformAdmin.teamGrantSubmit"
+  },
+  "platform_admin_team_grant_done": "تم المنح — العضو الجديد ظاهر في القائمة.",
+  "@platform_admin_team_grant_done": {
+    "description": "مصدر الويب: platformAdmin.teamGrantDone"
+  },
+  "platform_admin_team_grant_not_found": "لا حساب مصادقة بهذا البريد/المعرّف — المنح لحسابات قائمة فقط.",
+  "@platform_admin_team_grant_not_found": {
+    "description": "مصدر الويب: platformAdmin.teamGrantNotFound"
+  },
+  "platform_admin_team_grant_already": "الحساب ده أدمن منصة أصلاً.",
+  "@platform_admin_team_grant_already": {
+    "description": "مصدر الويب: platformAdmin.teamGrantAlready"
+  },
+  "platform_admin_team_revoke_last_error": "لا يمكن سحب الأدمن الأخير.",
+  "@platform_admin_team_revoke_last_error": {
+    "description": "مصدر الويب: platformAdmin.teamRevokeLastError"
+  },
+  "platform_admin_team_empty": "لا أعضاء في الفريق لسه.",
+  "@platform_admin_team_empty": {
+    "description": "مصدر الويب: platformAdmin.teamEmpty"
+  },
+  "platform_admin_audit_action_admin_granted": "منح صفة أدمن",
+  "@platform_admin_audit_action_admin_granted": {
+    "description": "مصدر الويب: platformAdmin.auditActionAdminGranted"
+  },
+  "platform_admin_audit_action_admin_revoked": "سحب صفة أدمن",
+  "@platform_admin_audit_action_admin_revoked": {
+    "description": "مصدر الويب: platformAdmin.auditActionAdminRevoked"
+  },
   "platform_admin_plans_title": "الخطط والفيتشرز",
   "@platform_admin_plans_title": {
     "description": "مصدر الويب: platformAdmin.plansTitle"

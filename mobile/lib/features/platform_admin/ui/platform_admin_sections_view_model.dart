@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/providers.dart';
+import 'package:mister/core/error/app_error.dart';
 import 'package:mister/features/plan/domain/models/plan_limits.dart';
 import 'package:mister/features/platform_admin/data/admin_excel_file_service.dart';
 import 'package:mister/features/platform_admin/data/platform_admin_repository.dart';
@@ -14,6 +15,7 @@ import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
 import 'package:mister/features/platform_admin/domain/platform_admin_plans.dart';
 import 'package:mister/features/platform_admin/domain/platform_admin_states.dart';
+import 'package:mister/features/platform_admin/domain/platform_admin_team.dart';
 import 'package:mister/features/platform_admin/ui/platform_admin_view_model.dart';
 import 'package:mister/features/support/domain/models/support.dart'
     as support;
@@ -30,6 +32,7 @@ class PlatformAdminSectionsState {
     this.allowlist = const SectionState(),
     this.registration = const SectionState(),
     this.announcements = const SectionState(),
+    this.team = const SectionState(),
     this.ticketFilter,
     this.tickets = const SectionState(),
     this.openTicketId,
@@ -54,6 +57,7 @@ class PlatformAdminSectionsState {
   /// قيمة التسجيل العام — null جاهز = الجدول/المفتاح غائب.
   final SectionState<bool> registration;
   final SectionState<List<PlatformAnnouncement>> announcements;
+  final SectionState<List<PlatformAdminMember>> team;
 
   /// مرشّح التذاكر — null = كل الحالات.
   final TicketStatus? ticketFilter;
@@ -84,6 +88,7 @@ class PlatformAdminSectionsState {
     SectionState<List<AllowlistEntry>>? allowlist,
     SectionState<bool>? registration,
     SectionState<List<PlatformAnnouncement>>? announcements,
+    SectionState<List<PlatformAdminMember>>? team,
     TicketStatus? ticketFilter,
     bool clearTicketFilter = false,
     SectionState<List<AdminTicketRow>>? tickets,
@@ -113,6 +118,7 @@ class PlatformAdminSectionsState {
         allowlist: allowlist ?? this.allowlist,
         registration: registration ?? this.registration,
         announcements: announcements ?? this.announcements,
+        team: team ?? this.team,
         ticketFilter:
             clearTicketFilter ? null : (ticketFilter ?? this.ticketFilter),
         tickets: tickets ?? this.tickets,
@@ -167,6 +173,7 @@ class PlatformAdminSectionsViewModel
       _loadAllowlist(),
       _loadRegistration(),
       _loadAnnouncements(),
+      _loadTeam(),
       _loadTickets(),
       _loadAudit(),
     ]);
@@ -482,6 +489,69 @@ class PlatformAdminSectionsViewModel
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  // ——— فريق أدمن المنصة (0120) ———
+
+  Future<void> _loadTeam() async {
+    state = state.copyWith(team: const SectionState());
+    try {
+      final value = await _repo.adminTeam();
+      if (_disposed) return;
+      state = state.copyWith(
+        team: SectionState(
+          section: _sectionOf(value),
+          value: value,
+        ),
+      );
+    } catch (_) {
+      if (_disposed) return;
+      state = state.copyWith(
+        team: const SectionState(section: PanelSectionState.error),
+      );
+    }
+  }
+
+  /// منح صفة أدمن — null = نجاح (وبعده إبطال موحّد فتظهر القائمة
+  /// محدّثة)؛ غيره نوع الخطأ المصمم لرسالة النموذج (مرآة الويب).
+  Future<GrantAdminErrorKind?> grantAdmin({
+    required String emailOrUserId,
+    required String note,
+  }) async {
+    try {
+      await _repo.grantPlatformAdmin(
+        emailOrUserId: emailOrUserId,
+        note: note,
+      );
+      _invalidateAll();
+      return null;
+    } on AppError catch (error) {
+      return switch (error.arbKey) {
+        'platform_admin_team_grant_already' =>
+          GrantAdminErrorKind.alreadyAdmin,
+        'platform_admin_team_grant_not_found' =>
+          GrantAdminErrorKind.notFound,
+        _ => GrantAdminErrorKind.generic,
+      };
+    } catch (_) {
+      return GrantAdminErrorKind.generic;
+    }
+  }
+
+  /// سحب صفة أدمن — null = نجاح؛ حارس الأخير الخادمي له نوعه
+  /// الخاص لرسالته المصممة تحت الصف (مرآة الويب).
+  Future<RevokeAdminErrorKind?> revokeAdmin(String userId) async {
+    try {
+      await _repo.revokePlatformAdmin(userId);
+      _invalidateAll();
+      return null;
+    } on AppError catch (error) {
+      return error.arbKey == 'platform_admin_team_revoke_last_error'
+          ? RevokeAdminErrorKind.lastAdmin
+          : RevokeAdminErrorKind.generic;
+    } catch (_) {
+      return RevokeAdminErrorKind.generic;
     }
   }
 

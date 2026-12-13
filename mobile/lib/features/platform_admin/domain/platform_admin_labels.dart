@@ -252,6 +252,10 @@ String auditActionLabel(AppLocalizations l10n, String action) {
       return l10n.platform_admin_audit_action_allowlist_removed;
     case 'registration_open_changed':
       return l10n.platform_admin_audit_action_registration_open_changed;
+    case 'admin_granted':
+      return l10n.platform_admin_audit_action_admin_granted;
+    case 'admin_revoked':
+      return l10n.platform_admin_audit_action_admin_revoked;
     default:
       return action;
   }

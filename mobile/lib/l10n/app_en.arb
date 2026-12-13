@@ -14389,6 +14389,86 @@
   "@platform_admin_nav_plans": {
     "description": "مصدر الويب: platformAdmin.navPlans"
   },
+  "platform_admin_nav_team": "Admin team",
+  "@platform_admin_nav_team": {
+    "description": "مصدر الويب: platformAdmin.navTeam"
+  },
+  "platform_admin_team_intro": "Grant and revoke platform-admin access here — every action is written to the audit log. Granting works for existing auth accounts only, and the first-admin seed stays manual at setup.",
+  "@platform_admin_team_intro": {
+    "description": "مصدر الويب: platformAdmin.teamIntro"
+  },
+  "platform_admin_team_you_badge": "You",
+  "@platform_admin_team_you_badge": {
+    "description": "مصدر الويب: platformAdmin.teamYouBadge"
+  },
+  "platform_admin_team_granted_by": "Granted by",
+  "@platform_admin_team_granted_by": {
+    "description": "مصدر الويب: platformAdmin.teamGrantedBy"
+  },
+  "platform_admin_team_granted_by_seed": "Manual seed at setup",
+  "@platform_admin_team_granted_by_seed": {
+    "description": "مصدر الويب: platformAdmin.teamGrantedBySeed"
+  },
+  "platform_admin_team_granted_at": "Granted on",
+  "@platform_admin_team_granted_at": {
+    "description": "مصدر الويب: platformAdmin.teamGrantedAt"
+  },
+  "platform_admin_team_note_label": "Grant note",
+  "@platform_admin_team_note_label": {
+    "description": "مصدر الويب: platformAdmin.teamNoteLabel"
+  },
+  "platform_admin_team_revoke": "Revoke access",
+  "@platform_admin_team_revoke": {
+    "description": "مصدر الويب: platformAdmin.teamRevoke"
+  },
+  "platform_admin_team_last_admin_hint": "The last admin cannot be revoked — the platform is never left without an admin.",
+  "@platform_admin_team_last_admin_hint": {
+    "description": "مصدر الويب: platformAdmin.teamLastAdminHint"
+  },
+  "platform_admin_team_grant_title": "Grant admin access",
+  "@platform_admin_team_grant_title": {
+    "description": "مصدر الويب: platformAdmin.teamGrantTitle"
+  },
+  "platform_admin_team_grant_email_label": "Account email (or ID)",
+  "@platform_admin_team_grant_email_label": {
+    "description": "مصدر الويب: platformAdmin.teamGrantEmailLabel"
+  },
+  "platform_admin_team_grant_note_label": "Note (optional)",
+  "@platform_admin_team_grant_note_label": {
+    "description": "مصدر الويب: platformAdmin.teamGrantNoteLabel"
+  },
+  "platform_admin_team_grant_submit": "Grant access",
+  "@platform_admin_team_grant_submit": {
+    "description": "مصدر الويب: platformAdmin.teamGrantSubmit"
+  },
+  "platform_admin_team_grant_done": "Granted — the new member is in the list.",
+  "@platform_admin_team_grant_done": {
+    "description": "مصدر الويب: platformAdmin.teamGrantDone"
+  },
+  "platform_admin_team_grant_not_found": "No auth account with this email/ID — granting works for existing accounts only.",
+  "@platform_admin_team_grant_not_found": {
+    "description": "مصدر الويب: platformAdmin.teamGrantNotFound"
+  },
+  "platform_admin_team_grant_already": "This account is already a platform admin.",
+  "@platform_admin_team_grant_already": {
+    "description": "مصدر الويب: platformAdmin.teamGrantAlready"
+  },
+  "platform_admin_team_revoke_last_error": "The last platform admin cannot be revoked.",
+  "@platform_admin_team_revoke_last_error": {
+    "description": "مصدر الويب: platformAdmin.teamRevokeLastError"
+  },
+  "platform_admin_team_empty": "No team members yet.",
+  "@platform_admin_team_empty": {
+    "description": "مصدر الويب: platformAdmin.teamEmpty"
+  },
+  "platform_admin_audit_action_admin_granted": "Admin granted",
+  "@platform_admin_audit_action_admin_granted": {
+    "description": "مصدر الويب: platformAdmin.auditActionAdminGranted"
+  },
+  "platform_admin_audit_action_admin_revoked": "Admin revoked",
+  "@platform_admin_audit_action_admin_revoked": {
+    "description": "مصدر الويب: platformAdmin.auditActionAdminRevoked"
+  },
   "platform_admin_plans_title": "Plans and features",
   "@platform_admin_plans_title": {
     "description": "مصدر الويب: platformAdmin.plansTitle"

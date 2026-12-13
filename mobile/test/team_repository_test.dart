@@ -50,7 +50,11 @@ class _RecordingActivityWriter implements ActivityWriter {
 
 class _CheckFailingService extends FakeSupabaseService {
   @override
-  Future<T?> rpcScalar<T>(String name, Map<String, dynamic> params) async {
+  Future<T?> rpcScalar<T>(
+    String name,
+    Map<String, dynamic> params, {
+    AppError? Function(String? message)? classifyError,
+  }) async {
     throw AppError.network();
   }
 }

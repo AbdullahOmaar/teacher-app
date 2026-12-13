@@ -15,6 +15,7 @@ import 'package:mister/features/platform_admin/domain/platform_admin_dashboard.d
 import 'package:mister/features/platform_admin/domain/platform_admin_excel.dart'
     as excel;
 import 'package:mister/features/platform_admin/domain/platform_admin_system_status.dart';
+import 'package:mister/features/platform_admin/domain/platform_admin_team.dart';
 
 /// مهلة بوابة الأدمن (web `api.ts`: `ADMIN_GATE_TIMEOUT_MS = 8000`) —
 /// أي تجاوز ⇒ denied (البوابة تفشل مغلقة).
@@ -565,6 +566,56 @@ class PlatformAdminRepositoryImpl implements PlatformAdminRepository {
   Future<void> deleteAnnouncement(String id) async {
     await _service.rpc('platform_announcement_delete', {'p_id': id});
   }
+
+  @override
+  Future<List<PlatformAdminMember>?> adminTeam() async {
+    final rows = await _rpcListOrNull(
+      () => _service.rpcList('platform_admin_team', const {}),
+    );
+    if (rows == null) return null;
+    return parsePlatformAdminTeam(rows);
+  }
+
+  @override
+  Future<String> grantPlatformAdmin({
+    required String emailOrUserId,
+    required String note,
+  }) async =>
+      _rpcId(
+        () => _service.rpcScalar<String>(
+          'platform_admin_grant',
+          <String, dynamic>{
+            'p_email_or_user_id': emailOrUserId.trim(),
+            'p_note': note.trim().isEmpty ? null : note.trim(),
+          },
+          classifyError: (message) => switch (classifyGrantError(message)) {
+            GrantAdminErrorKind.alreadyAdmin => const AppError(
+                kind: AppErrorKind.conflict,
+                arbKey: 'platform_admin_team_grant_already',
+              ),
+            GrantAdminErrorKind.notFound => const AppError(
+                kind: AppErrorKind.validation,
+                arbKey: 'platform_admin_team_grant_not_found',
+              ),
+            GrantAdminErrorKind.generic => null,
+          },
+        ),
+      );
+
+  @override
+  Future<String> revokePlatformAdmin(String userId) async => _rpcId(
+        () => _service.rpcScalar<String>(
+          'platform_admin_revoke',
+          <String, dynamic>{'p_user_id': userId},
+          classifyError: (message) => switch (classifyRevokeError(message)) {
+            RevokeAdminErrorKind.lastAdmin => const AppError(
+                kind: AppErrorKind.conflict,
+                arbKey: 'platform_admin_team_revoke_last_error',
+              ),
+            RevokeAdminErrorKind.generic => null,
+          },
+        ),
+      );
 
   @override
   Future<List<AdminTicketRow>?> adminTickets(TicketStatus? status) async {
