@@ -248,6 +248,27 @@ export function SupportPage() {
 }
 
 /**
+ * ديل الفقاعة (bubble tail) زي واتس — طلب المالك 2026-12-13:
+ * «كيرف في طرف الشات زي رسائل واتس». نتوء صغير منحنى في ركن الفقاعة،
+ * بلون الفقاعة نفسه، وبيظهر على أول رسالة في المجموعة بس.
+ */
+function BubbleTail({ side, tone }: { side: 'left' | 'right'; tone: 'ok' | 'soft' }) {
+  const fill = tone === 'ok' ? 'text-ok-soft' : 'text-soft'
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 7 12"
+      preserveAspectRatio="none"
+      className={`absolute top-0 h-3 w-[7px] ${fill} ${
+        side === 'right' ? '-right-[6px]' : '-left-[6px] -scale-x-100'
+      }`}
+    >
+      <path fill="currentColor" d="M0 0h7c0 4.2-2.6 7.6-7 9.4V0z" />
+    </svg>
+  )
+}
+
+/**
  * بطاقة تذكرة واحدة: العنوان والحالة، وتحتها الخيط ظاهر دايمًا.
  * طلب المالك 2026-12-13: «الرسائل سيبها موجودة على شكل رسائل وردود» —
  * فلا طيّ ولا إخفاء للخيط، وآخر الخيط حقل رد بشكل كومنت.
@@ -300,8 +321,12 @@ function TicketThread({ ticketId }: { ticketId: string }) {
           {t('support.ticketsEmpty')}
         </p>
       ) : (
-        thread.messages.map((m) => {
+        thread.messages.map((m, i) => {
           const mine = m.authorKind !== 'admin'
+          const prev = i > 0 ? thread.messages[i - 1] : null
+          /* ديل الفقاعة على أول رسالة في المجموعة بس — زي واتس */
+          const firstOfGroup =
+            prev === null || (prev.authorKind !== 'admin') !== mine
           return (
             /* فقاعات شات: ردودك على جهة، ردود إدارة المنصة على الجهة التانية */
             <div
@@ -309,10 +334,13 @@ function TicketThread({ ticketId }: { ticketId: string }) {
               className={`flex ${mine ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-[1.8] ${
+                className={`relative max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-[1.8] ${
                   mine ? 'bg-ok-soft' : 'bg-soft'
-                }`}
+                } ${firstOfGroup ? (mine ? 'rounded-tr-sm' : 'rounded-tl-sm') : ''}`}
               >
+                {firstOfGroup ? (
+                  <BubbleTail side={mine ? 'right' : 'left'} tone={mine ? 'ok' : 'soft'} />
+                ) : null}
                 <div className="text-[11.5px] font-bold mb-1 text-muted">
                   {mine ? t('support.authorYou') : t('support.authorAdmin')}
                   {' · '}
