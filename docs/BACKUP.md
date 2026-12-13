@@ -86,3 +86,23 @@
 3. الرجوع الفوري: `POST /accounts/<acc>/pages/projects/mister-app/deployments/<prev_id>/rollback`.
 
 **ممنوع:** البناء لـproduction من `.env` الريبو. **ممنوع:** نشر production بلا موافقة المالك.
+
+## سكيما النسخ الاحتياطي في الريبو + ترقيم الـmigrations (2026-12-13)
+
+جدول `public.backup_runs` ودالة `public.backup_health()` والـpolicy
+`backup_runs_admin_read` والمنح كانوا موجودين على **production بس**، ومكانوش
+مكتوبين في الريبو. دلوقتي مثبتين في
+`supabase/migrations/0154_backup_runs_schema_idempotent.sql` بشكل **آمن يتنفّذ
+أكتر من مرة**: `create table if not exists` · `add column if not exists` ·
+`create index if not exists` · `drop policy if exists` قبل `create policy` ·
+`grant` متكرر بأمان · والدالة بتتعمل **بس لو مش موجودة** فمش بتستبدل نسخة
+production.
+
+**الملف ده لسه متنفّذش على production ولا على الديمو.** اللي اتعمل: كتابته في
+الريبو + دمج على `main` (`d774f5f4`). تشغيل أي migrations على production
+بموافقة المالك بس.
+
+**ترقيم الـmigrations:** فيه رقم مكرر قديم من قبل الشغل ده — `0152` مستخدم في
+`0152_phone_login_cooldown.sql` و`0152_usage_counter_guard.sql`. **متغيّرش
+أسماء migrations متطبّقة** عشان سجل التطبيق ميتلخبطش. أي migration جديد ياخد
+رقم **أعلى من 0154**.
