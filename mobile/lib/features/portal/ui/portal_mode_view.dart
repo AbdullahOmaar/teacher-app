@@ -25,6 +25,13 @@ import 'package:mister/features/portal/domain/models/portal.dart';
 import 'package:mister/features/portal/ui/portal_mode_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
+/// خطأ مؤقت قابل لإعادة المحاولة (مجهول/شبكة/مهلة) — مرآة
+/// retryable في portalErrorInfo بالويب.
+bool _isTemporary(AppError error) =>
+    error.kind == AppErrorKind.unknown ||
+    error.kind == AppErrorKind.network ||
+    error.kind == AppErrorKind.timeout;
+
 /// شاشة وضع البوابة — الدور + معرّف الطالب + التوكن الخام من المسار.
 class PortalModeView extends ConsumerWidget {
   const PortalModeView({
@@ -63,7 +70,14 @@ class PortalModeView extends ConsumerWidget {
         UiInitial<PortalModeData>() =>
           const LoadingState(),
         UiError<PortalModeData>(:final error) => ErrorState(
-            message: localizeAppError(l10n, error),
+            // D147: الخطأ المجهول (شبكة/مؤقت) عنوانه «حصلت مشكلة
+            // مؤقتة» والرابط سليم — إعادة محاولة، لا ادعاء موت الرابط.
+            title: _isTemporary(error)
+                ? l10n.portal_api_error_temporary_title
+                : null,
+            message: _isTemporary(error)
+                ? l10n.portal_api_error_temporary_hint
+                : localizeAppError(l10n, error),
             onRetry: () => ref.read(provider.notifier).load(),
           ),
         UiData<PortalModeData>(:final value) =>
@@ -93,7 +107,7 @@ class _PortalModeBody extends ConsumerWidget {
           child: _LoginCard(data: data, provider: provider),
         ),
       PortalModeStep.picker => _StudentPicker(data: data, provider: provider),
-      PortalModeStep.message => _PortalMessage(data: data),
+      PortalModeStep.message => _PortalMessage(data: data, provider: provider),
       PortalModeStep.overview =>
         _OverviewScroll(data: data, provider: provider),
     };
@@ -251,20 +265,54 @@ class _StudentPicker extends ConsumerWidget {
   }
 }
 
-/// رسالة مصممة بلا بيانات: رابط ناقص / حساب بلا طلاب (مرآة PortalMessage).
+/// رسالة مصممة بلا بيانات: رابط ناقص / حساب بلا طلاب / رابط ميت
+/// (مرآة PortalMessage في الويب).
 class _PortalMessage extends StatelessWidget {
-  const _PortalMessage({required this.data});
+  const _PortalMessage({required this.data, required this.provider});
 
   final PortalModeData data;
+  final NotifierFamilyProvider<PortalModeViewModel, UiState<PortalModeData>,
+      PortalModeArgs> provider;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final guardian = data.role == PortalAccountRole.guardian;
     return switch (data.message) {
       PortalModeMessage.incompleteLink => EmptyState(
           icon: Icons.link_off,
           title: l10n.portal_page_incomplete_link_title,
           hint: l10n.portal_page_incomplete_link_hint,
+        ),
+      // D147: الرابط الميت يوصل لباب الدخول — عنوان «الرابط منتهي
+      // أو ملغي» + تلميح الإغلاق بعد تعيين كلمة سر + بطاقة الدخول.
+      // مرآة الويب: ولي الأمر بلا جلسة فقط يرى البطاقة؛ الطالب
+      // يراها دائمًا عند موت الاعتماد.
+      PortalModeMessage.deadLink => SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.only(
+            start: 16,
+            end: 16,
+            top: 16,
+            bottom: 32,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EmptyState(
+                icon: Icons.schedule,
+                title: guardian
+                    ? l10n.portal_api_error_expired_title
+                    : l10n.student_portal_api_error_expired_title,
+                hint: guardian
+                    ? l10n.portal_api_error_expired_hint
+                    : l10n.student_portal_api_error_expired_hint,
+              ),
+              if (!guardian || !data.hasSession) ...[
+                const SizedBox(height: 16),
+                _LoginCard(data: data, provider: provider),
+              ],
+            ],
+          ),
         ),
       PortalModeMessage.noStudents || null => EmptyState(
           icon: Icons.link_off,

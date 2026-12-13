@@ -1,3 +1,4 @@
+import 'package:mister/core/error/app_error.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mister/core/data/services.dart';
 import 'package:mister/features/error_log/data/client_error_reporter.dart';
@@ -16,8 +17,9 @@ class StubErrorService implements SupabaseService {
   @override
   Future<Map<String, dynamic>?> rpc(
     String name,
-    Map<String, dynamic> params,
-  ) async {
+    Map<String, dynamic> params, {
+    AppError? Function(Object error)? classifyError,
+  }) async {
     rpcCalls.add((name: name, params: params));
     final e = errorToThrow;
     if (e != null) throw e;
