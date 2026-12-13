@@ -93,4 +93,35 @@ describe('InstallButton — سلوك ذكي', () => {
       expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
     })
   })
+
+  // ملاحظة المالك 2026-12-13: الزرار العائم كان يغطي زر الإرسال ومربّع الكتابة
+  it('لا يظهر في شاشات الشات والفورم', () => {
+    for (const path of ['/support', '/feedback', '/assistant']) {
+      const view = render(
+        <MemoryRouter initialEntries={[path]}>
+          <InstallButton />
+        </MemoryRouter>,
+      )
+      expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
+      view.unmount()
+    }
+  })
+
+  it('يختفي أثناء الكتابة في حقل نصي ويعود بعد الخروج منه', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <InstallButton />
+        <input aria-label="عنوان" />
+        <button type="button" aria-label="زر عادي" />
+      </MemoryRouter>,
+    )
+    const input = screen.getByLabelText('عنوان')
+    fireEvent.focusIn(input)
+    expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
+    // التركيز على زر ليس كتابة — لا يخفي
+    fireEvent.focusOut(input)
+    expect(screen.getByRole('button', { name: 'تثبيت التطبيق' })).toBeTruthy()
+    fireEvent.focusIn(screen.getByLabelText('زر عادي'))
+    expect(screen.getByRole('button', { name: 'تثبيت التطبيق' })).toBeTruthy()
+  })
 })

@@ -297,9 +297,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
           سبب الكتابة المقفولة وخطوة الدعم بدل توست عابر واحد */}
       <ActivationNotice containerCls={containerCls} />
 
-      {/* المحتوى — حاوية 640px وحشوة سفلية تترك مكاناً للشريط السفلي (64px + safe-area)؛
+      {/* المحتوى — حاوية 640px وحشوة سفلية تترك مكاناً للشريط السفلي (64px + safe-area)
+          وللزر العائم «تثبيت التطبيق» (٤٨ + هامش) حتى لا يغطّي آخر زرار أساسي؛
           على الديسكتوب (3A-930) الحاوية 1200px ولا شريط سفلي فحشوة عادية */}
-      <main className={`mx-auto ${containerCls} px-4 pt-[14px] pb-[calc(88px+env(safe-area-inset-bottom,0px))] lg:pb-10`}>
+      <main className={`mx-auto ${containerCls} px-4 pt-[14px] pb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:pb-10`}>
         {/* انتقال تنقّل خفيف (3A-312 — بند ٤): غلاف بمفتاح المسار يعيد
             تشغيل route-in (عتامة فقط — انظر index.css لسبب غياب
             الـ transform) عند كل تنقّل؛ ليس حاوية السكرول ولا يلمس
