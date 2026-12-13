@@ -37,8 +37,12 @@ class FakePlanRepository implements PlanRepository {
     this.subscription,
     this.usage,
     this.overridesApplied = const [],
+    this.featureStates,
+    this.unlockPlans = const {},
   });
 
+  final Map<String, String>? featureStates;
+  final Map<String, String> unlockPlans;
   final bool personalPage;
   final String? planSlug;
 
@@ -54,8 +58,7 @@ class FakePlanRepository implements PlanRepository {
   final List<String> overridesApplied;
 
   @override
-  Future<Subscription?> mySubscription(String teacherId) async =>
-      subscription;
+  Future<Subscription?> mySubscription(String teacherId) async => subscription;
 
   @override
   Future<EffectiveEntitlements?> myEntitlements(String teacherId) async {
@@ -74,9 +77,9 @@ class FakePlanRepository implements PlanRepository {
       verification: const {},
       confirmation: const {},
       overridesApplied: overridesApplied,
-      states: const {},
-      unlockPlans: const {},
-      statesAvailable: false,
+      states: featureStates ?? const {},
+      unlockPlans: unlockPlans,
+      statesAvailable: featureStates != null,
     );
   }
 

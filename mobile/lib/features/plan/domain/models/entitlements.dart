@@ -1,3 +1,5 @@
+import 'package:mister/features/entitlements/domain/feature_registry.dart';
+import 'package:mister/features/entitlements/domain/feature_states.dart';
 import 'package:mister/features/plan/domain/models/plan_limits.dart';
 
 /// مفاتيح القدرة العشرة — عقود §9-10 (0059/0063).
@@ -46,9 +48,8 @@ class EffectiveEntitlements {
   /// البطاقة/الشارة بأدب).
   static EffectiveEntitlements? tryParse(Object? json) {
     if (json is! Map) return null;
-    final map = json is Map<String, dynamic>
-        ? json
-        : json.cast<String, dynamic>();
+    final map =
+        json is Map<String, dynamic> ? json : json.cast<String, dynamic>();
     final teacherId = map['teacher_id'];
     final limitsJson = map['limits'];
     if (teacherId is! String) return null;
@@ -56,6 +57,7 @@ class EffectiveEntitlements {
     final limitsMap = limitsJson is Map<String, dynamic>
         ? limitsJson
         : limitsJson.cast<String, dynamic>();
+    final featureStates = parseFeatureStates(map);
     return EffectiveEntitlements(
       teacherId: teacherId,
       planSlug: map['plan_slug'] as String?,
@@ -67,10 +69,18 @@ class EffectiveEntitlements {
       verification: _asMap(map['verification']),
       confirmation: _asMap(map['confirmation']),
       overridesApplied: _parseStrings(map['overrides_applied']),
-      states: _parseStringMap(map['states']),
-      unlockPlans: _parseStringMap(map['unlock_plans']),
-      statesAvailable:
-          map['states'] is Map || map['unlock_plans'] is Map,
+      states: {
+        if (featureStates.statesAvailable)
+          for (final entry in featureStates.states.entries)
+            if ((map['states'] as Map).containsKey(entry.key))
+              entry.key: switch (entry.value) {
+                FeatureState.planLocked => 'plan_locked',
+                FeatureState.hidden => 'hidden',
+                FeatureState.working => 'working',
+              },
+      },
+      unlockPlans: featureStates.unlockPlans,
+      statesAvailable: featureStates.statesAvailable,
     );
   }
 
@@ -132,29 +142,16 @@ Map<String, bool> _parseFeatures(Object? value) {
 /// خريطة خام — غير خريطة ⇒ فارغة (لا رمي).
 Map<String, dynamic> _asMap(Object? value) {
   if (value is! Map) return const {};
-  return value is Map<String, dynamic>
-      ? value
-      : value.cast<String, dynamic>();
+  return value is Map<String, dynamic> ? value : value.cast<String, dynamic>();
 }
 
 /// قائمة سلاسل — غير قائمة ⇒ فارغة؛ غير السلاسل تُتجاهل.
 List<String> _parseStrings(Object? value) {
   if (value is! List) return const [];
-  return [for (final item in value) if (item is String) item];
-}
-
-/// خريطة سلاسل حرفية — القيم غير النصية تُسقط (الصيغة الكائنية
-/// `{state, plan}` يتسامح معها `parseFeatureStates` في الويب،
-/// لا هذا المحلّل — مرآة `parseEffectiveEntitlements`).
-Map<String, String> _parseStringMap(Object? value) {
-  final out = <String, String>{};
-  if (value is! Map) return out;
-  for (final entry in value.entries) {
-    if (entry.value is String) {
-      out[entry.key.toString()] = entry.value as String;
-    }
-  }
-  return out;
+  return [
+    for (final item in value)
+      if (item is String) item,
+  ];
 }
 
 /// حالة اشتراك معروفة، وإلا `'trial'` (مرآة الويب).

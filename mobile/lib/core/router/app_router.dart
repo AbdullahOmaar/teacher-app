@@ -18,6 +18,7 @@ import 'package:mister/features/assistant/ui/assistant_view.dart';
 import 'package:mister/features/atrisk/ui/atrisk_view.dart';
 import 'package:mister/features/backup/ui/backup_view.dart';
 import 'package:mister/features/enrol/ui/enrol_view.dart';
+import 'package:mister/features/entitlements/ui/feature_gate.dart';
 import 'package:mister/features/feedback/ui/feedback_view.dart';
 import 'package:mister/features/finance/ui/invoice_detail_view.dart';
 import 'package:mister/features/finance/ui/invoices_view.dart';
@@ -206,17 +207,25 @@ GoRouter createAppRouter(
             ),
           ],
         ),
-    // منتقي حصة الحضور (مزامنة الويب `/attendance`): تاريخ + حصص
-    // اليوم، واختيار حصة يفتح شاشتها أدناه. المدخل من قسم
-    // «التدريس» في الرئيسية (لا تبويب خامس).
-    GoRoute(
-      path: '/attendance',
-      builder: (context, state) => const AttendancePickerView(),
-    ),
+        // منتقي حصة الحضور (مزامنة الويب `/attendance`): تاريخ + حصص
+        // اليوم، واختيار حصة يفتح شاشتها أدناه. المدخل من قسم
+        // «التدريس» في الرئيسية (لا تبويب خامس).
+        GoRoute(
+          path: '/attendance',
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'attendance',
+            standalone: true,
+            child: AttendancePickerView(),
+          ),
+        ),
         GoRoute(
           path: '/attendance/:sessionId',
-          builder: (context, state) => AttendanceSessionView(
-            sessionId: state.pathParameters['sessionId']!,
+          builder: (context, state) => FeatureGate(
+            featureKey: 'attendance',
+            standalone: true,
+            child: AttendanceSessionView(
+              sessionId: state.pathParameters['sessionId']!,
+            ),
           ),
         ),
         GoRoute(
@@ -235,16 +244,28 @@ GoRouter createAppRouter(
         // والدخول إليها من قسم «التدريس» في الرئيسية (لا تبويب خامس).
         GoRoute(
           path: '/homework',
-          builder: (context, state) => const HomeworkView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'homework',
+            standalone: true,
+            child: HomeworkView(),
+          ),
         ),
         GoRoute(
           path: '/grades',
-          builder: (context, state) => const GradesListView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'grades',
+            standalone: true,
+            child: GradesListView(),
+          ),
           routes: [
             GoRoute(
               path: ':id',
-              builder: (context, state) => AssessmentDetailView(
-                assessmentId: state.pathParameters['id']!,
+              builder: (context, state) => FeatureGate(
+                featureKey: 'grades',
+                standalone: true,
+                child: AssessmentDetailView(
+                  assessmentId: state.pathParameters['id']!,
+                ),
               ),
             ),
           ],
@@ -258,25 +279,45 @@ GoRouter createAppRouter(
         ),
         GoRoute(
           path: '/at-risk',
-          builder: (context, state) => const AtRiskView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'at_risk',
+            standalone: true,
+            child: AtRiskView(),
+          ),
         ),
         GoRoute(
           path: '/activity',
-          builder: (context, state) => const ActivityView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'activity_log',
+            standalone: true,
+            child: ActivityView(),
+          ),
         ),
         // F2-T3 — المؤشرات والمساعد (عقود v2.0 §8-6): خارج القشرة،
         // والدخول إليها من الإعدادات (لا تبويب خامس).
         GoRoute(
           path: '/analytics',
-          builder: (context, state) => const AnalyticsView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'analytics',
+            standalone: true,
+            child: AnalyticsView(),
+          ),
         ),
         GoRoute(
           path: '/notifications',
-          builder: (context, state) => const NotificationsView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'notifications',
+            standalone: true,
+            child: NotificationsView(),
+          ),
         ),
         GoRoute(
           path: '/assistant',
-          builder: (context, state) => const AssistantView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'ai_assistant',
+            standalone: true,
+            child: AssistantView(),
+          ),
         ),
         // F3-T2 — شاشة مفتاح مزوّد المساعد في الإعدادات (عقود v3.1
         // §9-1): خارج القشرة، والدخول إليها من الإعدادات ومن بطاقة
@@ -289,22 +330,38 @@ GoRouter createAppRouter(
         // والدخول إليها من الإعدادات (لا تبويب خامس).
         GoRoute(
           path: '/settings/team',
-          builder: (context, state) => const TeamView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'team_accounts',
+            standalone: true,
+            child: TeamView(),
+          ),
         ),
         GoRoute(
           path: '/feedback',
-          builder: (context, state) => const FeedbackView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'feedback',
+            standalone: true,
+            child: FeedbackView(),
+          ),
         ),
         // F3-T8 — إعلانات المنصة والدعم (عقود v3.0 §9-5): خارج القشرة،
         // والدخول من الإعدادات (نفس انحراف #142 الموثّق: الويب يدخل
         // من قائمة «المزيد» — والموبايل بلا صفحة «المزيد»).
         GoRoute(
           path: '/announcements',
-          builder: (context, state) => const AnnouncementsView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'announcements',
+            standalone: true,
+            child: AnnouncementsView(),
+          ),
         ),
         GoRoute(
           path: '/support',
-          builder: (context, state) => const SupportView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'support',
+            standalone: true,
+            child: SupportView(),
+          ),
         ),
         // F3-T9 — إدارة رابط التسجيل/الحجز (عقود v3.0 §9-7): خارج
         // القشرة، والدخول إليها من الإعدادات (لا تبويب خامس).
@@ -312,12 +369,16 @@ GoRouter createAppRouter(
           path: '/enrol',
           builder: (context, state) => const EnrolView(),
         ),
-    // إدارة روابط البوابة (مطابقة الويب /portal-links): خارج
-    // القشرة، والدخول إليها من الإعدادات (لا تبويب خامس).
-    GoRoute(
-      path: '/portal-links',
-      builder: (context, state) => const PortalManageView(),
-    ),
+        // إدارة روابط البوابة (مطابقة الويب /portal-links): خارج
+        // القشرة، والدخول إليها من الإعدادات (لا تبويب خامس).
+        GoRoute(
+          path: '/portal-links',
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'portal_links',
+            standalone: true,
+            child: PortalManageView(),
+          ),
+        ),
         // وضع البوابات (F2-T5b — عقود v2.1 §8-6): خارج القشرة (بلا تبويبات).
         // شكل الرابط مرآة الويب: ولي أمر `?student=<uuid>&t=<token>`،
         // طالب `?t=<token>`؛ ومعامل `role` الصريح يغلّب عند وجوده.
@@ -346,88 +407,108 @@ GoRouter createAppRouter(
           builder: (context, state) =>
               ExamView(rawToken: state.pathParameters['token']!),
         ),
-    // أشكال روابط الويب العامة حرفيًا (روابط عميقة — مزامنة
-    // 2026-12-10): الرابط اللي بيتبعت لولي الأمر/الطالب يفتح نفس
-    // السطح داخل التطبيق. الاعتماد هو التوكن الموقّع خادميًا.
-    GoRoute(
-      path: '/portal',
-      builder: (context, state) {
-        final params = state.uri.queryParameters;
-        return PortalModeView(
-          role: PortalAccountRole.guardian,
-          studentId: params['student'],
-          rawToken: params['t'] ?? params['token'],
-        );
-      },
-      routes: [
+        // أشكال روابط الويب العامة حرفيًا (روابط عميقة — مزامنة
+        // 2026-12-10): الرابط اللي بيتبعت لولي الأمر/الطالب يفتح نفس
+        // السطح داخل التطبيق. الاعتماد هو التوكن الموقّع خادميًا.
         GoRoute(
-          path: ':studentId',
+          path: '/portal',
           builder: (context, state) {
             final params = state.uri.queryParameters;
             return PortalModeView(
               role: PortalAccountRole.guardian,
-              studentId: state.pathParameters['studentId'],
+              studentId: params['student'],
+              rawToken: params['t'] ?? params['token'],
+            );
+          },
+          routes: [
+            GoRoute(
+              path: ':studentId',
+              builder: (context, state) {
+                final params = state.uri.queryParameters;
+                return PortalModeView(
+                  role: PortalAccountRole.guardian,
+                  studentId: state.pathParameters['studentId'],
+                  rawToken: params['t'] ?? params['token'],
+                );
+              },
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/student-portal',
+          builder: (context, state) {
+            final params = state.uri.queryParameters;
+            return PortalModeView(
+              role: PortalAccountRole.student,
               rawToken: params['t'] ?? params['token'],
             );
           },
         ),
-      ],
-    ),
-    GoRoute(
-      path: '/student-portal',
-      builder: (context, state) {
-        final params = state.uri.queryParameters;
-        return PortalModeView(
-          role: PortalAccountRole.student,
-          rawToken: params['t'] ?? params['token'],
-        );
-      },
-    ),
-    GoRoute(
-      path: '/exam',
-      builder: (context, state) {
-        final params = state.uri.queryParameters;
-        return ExamView(rawToken: params['t'] ?? params['token'] ?? '');
-      },
-    ),
-    // تعيين كلمة السر من رابط عميق — نقطة ربط #377 (الشاشة
-    // الكاملة هناك)؛ لحد الدمج حالة مصممة بلا خطأ خام.
-    GoRoute(
-      path: '/reset-password',
-      builder: (context, state) => const ResetPasswordLinkView(),
-    ),
+        GoRoute(
+          path: '/exam',
+          builder: (context, state) {
+            final params = state.uri.queryParameters;
+            return ExamView(rawToken: params['t'] ?? params['token'] ?? '');
+          },
+        ),
+        // تعيين كلمة السر من رابط عميق — نقطة ربط #377 (الشاشة
+        // الكاملة هناك)؛ لحد الدمج حالة مصممة بلا خطأ خام.
+        GoRoute(
+          path: '/reset-password',
+          builder: (context, state) => const ResetPasswordLinkView(),
+        ),
         // F2-T6 — النسخ الاحتياطي والتصدير (عقود v2.3): خارج القشرة،
         // والدخول إليها من الإعدادات (لا تبويب خامس ولا صفحة «المزيد»).
         GoRoute(
           path: '/backup',
-          builder: (context, state) => const BackupView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'backup',
+            standalone: true,
+            child: BackupView(),
+          ),
         ),
         // F3-T5 — إدارة الصفحة العامة (عقود v3.3 §9-3): خارج القشرة،
         // والدخول من الإعدادات (بطاقة الويب `ProfileSettingsCard` —
         // نفس انحراف #142 الموثّق: بلا صفحة «المزيد»).
         GoRoute(
           path: '/profile-page',
-          builder: (context, state) => const ProfileManageView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'personal_page',
+            standalone: true,
+            child: ProfileManageView(),
+          ),
         ),
         GoRoute(
           path: '/profile-page/posts',
-          builder: (context, state) => const ProfilePostsView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'personal_page',
+            standalone: true,
+            child: ProfilePostsView(),
+          ),
         ),
         GoRoute(
           path: '/profile-page/content',
-          builder: (context, state) => const ProfileContentView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'personal_page',
+            standalone: true,
+            child: ProfileContentView(),
+          ),
         ),
         GoRoute(
           path: '/profile-page/ratings',
-          builder: (context, state) => const ProfileRatingsView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'personal_page',
+            standalone: true,
+            child: ProfileRatingsView(),
+          ),
         ),
-    // مزامنة 2026-12-10 — الصفحة العامة الأصلية داخل التطبيق
-    // (مرآة `/t/:slug` في الويب) بدل فتح المتصفح.
-    GoRoute(
-      path: '/t/:slug',
-      builder: (context, state) =>
-          PublicProfileView(slug: state.pathParameters['slug'] ?? ''),
-    ),
+        // مزامنة 2026-12-10 — الصفحة العامة الأصلية داخل التطبيق
+        // (مرآة `/t/:slug` في الويب) بدل فتح المتصفح.
+        GoRoute(
+          path: '/t/:slug',
+          builder: (context, state) =>
+              PublicProfileView(slug: state.pathParameters['slug'] ?? ''),
+        ),
         // F3-T15 — الفواتير + تفاصيلها (§9-12): خارج القشرة، والدخول
         // من قسم «المالية» في الرئيسية وبطاقة الإثباتات المعلّقة
         // (لا تبويب خامس ولا صفحة «المزيد»). قسم مراجعة الإثباتات
@@ -441,25 +522,45 @@ GoRouter createAppRouter(
         ),
         GoRoute(
           path: '/settings/centres',
-          builder: (context, state) => const CentresView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'multi_centre',
+            standalone: true,
+            child: CentresView(),
+          ),
         ),
         // المالية — مرآة مسارات الويب `/money` و`/money/month`
         // و`/money/day` و`/money/ledger` (أربع شاشات).
         GoRoute(
           path: '/money',
-          builder: (context, state) => const MoneyIndexView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'money',
+            standalone: true,
+            child: MoneyIndexView(),
+          ),
         ),
         GoRoute(
           path: '/money/month',
-          builder: (context, state) => const MoneyMonthView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'money',
+            standalone: true,
+            child: MoneyMonthView(),
+          ),
         ),
         GoRoute(
           path: '/money/day',
-          builder: (context, state) => const MoneyDayView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'money',
+            standalone: true,
+            child: MoneyDayView(),
+          ),
         ),
         GoRoute(
           path: '/money/ledger',
-          builder: (context, state) => const MoneyLedgerView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'money',
+            standalone: true,
+            child: MoneyLedgerView(),
+          ),
         ),
         // «إعدادات التطبيق» — مرآة مسار الويب `/settings/app`.
         GoRoute(
@@ -469,7 +570,11 @@ GoRouter createAppRouter(
         // «صفحة الحجز العامة» — مرآة مسار الويب `/settings/booking-link`.
         GoRoute(
           path: '/settings/booking-link',
-          builder: (context, state) => const SettingsBookingLinkView(),
+          builder: (context, state) => const FeatureGate(
+            featureKey: 'booking_page',
+            standalone: true,
+            child: SettingsBookingLinkView(),
+          ),
         ),
         // «إشعارات Push» — مرآة مسار الويب `/settings/push`.
         GoRoute(

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
+import 'package:mister/features/plan/domain/models/entitlements.dart';
 import 'package:mister/features/plan/domain/models/plan_limits.dart';
 import 'package:mister/features/plan/domain/models/subscription.dart';
 import 'package:mister/features/plan/domain/models/usage.dart';
@@ -14,6 +15,7 @@ class PlanData {
     this.subscription,
     required this.limits,
     this.usage,
+    this.entitlements,
     required this.anyAtLimit,
     required this.hasOverride,
   });
@@ -31,6 +33,7 @@ class PlanData {
 
   /// null = بلا ملخص (تُعرض الحدود وحدها).
   final UsageSummary? usage;
+  final EffectiveEntitlements? entitlements;
 
   /// أي بند عند حده (من ملخص الاستخدام فقط).
   final bool anyAtLimit;
@@ -84,8 +87,7 @@ class PlanViewModel extends Notifier<UiState<PlanData>> {
       }
       final entitlements =
           await _orNull(() => planRepository.myEntitlements(teacherId));
-      final usage =
-          await _orNull(() => planRepository.usageSummary(teacherId));
+      final usage = await _orNull(() => planRepository.usageSummary(teacherId));
       final limits = entitlements?.limits ?? subscription.limits;
       final anyAtLimit = usage != null &&
           <UsageEntry>[
@@ -101,6 +103,7 @@ class PlanViewModel extends Notifier<UiState<PlanData>> {
           subscription: subscription,
           limits: limits,
           usage: usage,
+          entitlements: entitlements,
           anyAtLimit: anyAtLimit,
           hasOverride: entitlements?.overridesApplied.isNotEmpty ?? false,
         ),

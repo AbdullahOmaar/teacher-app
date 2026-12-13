@@ -9,6 +9,8 @@ import 'package:mister/core/widgets/app_badge.dart';
 import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/entitlements/domain/feature_registry.dart';
+import 'package:mister/features/entitlements/ui/feature_gate.dart';
 import 'package:mister/features/plan/domain/models/subscription.dart';
 import 'package:mister/features/plan/ui/plan_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -44,8 +46,7 @@ class PlanView extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings_section_plan)),
       body: switch (state) {
-        UiLoading<PlanData>() || UiInitial<PlanData>() =>
-          const LoadingState(),
+        UiLoading<PlanData>() || UiInitial<PlanData>() => const LoadingState(),
         UiError<PlanData>(:final error) => error.kind == AppErrorKind.noTeacher
             ? const Center(child: NoTeacherProfile())
             : Center(
@@ -97,14 +98,7 @@ class _PlanBody extends StatelessWidget {
   }
 }
 
-/// بطاقة الاشتراك — مرآة `SubscriptionCard.tsx` حرفيًا، بلا قسم
-/// حالات فيتشرز: الويب يعرض القسم فعلًا (`parsedFeatures
-/// .statesAvailable && (...)` بأيقونتي Check/Lock + `PlanBadge`
-/// للمقفولة بالباقة) — والموبايل يحذفه دايمًا؛ والنهاردة على
-/// الديمو (0100 مش مطبّقة) `statesAvailable=false` فالعرض مطابق
-/// للسلوك الحي. متابعة مستحقة لما 0100 تنزل (نموذج البيانات شايل
-/// `states`/`unlockPlans`/`statesAvailable` أصلًا). قسم الترقية
-/// مرآة الويب: شرح + زر للدعم، وأعلى باقة (center) بلا قسم.
+/// بطاقة الاشتراك، مع المزايا المحسومة من حمولة الاستحقاقات نفسها.
 class _SubscriptionCard extends StatelessWidget {
   const _SubscriptionCard({required this.data, required this.subscription});
 
@@ -116,6 +110,8 @@ class _SubscriptionCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final limits = data.limits;
     final usage = data.usage;
+    final entitlements = data.entitlements;
+    final colors = context.appColors;
     final statusLabel = switch (subscription.status) {
       'active' => l10n.settings_plan_status_active,
       'past_due' => l10n.settings_plan_status_past_due,
@@ -223,6 +219,43 @@ class _SubscriptionCard extends StatelessWidget {
               text: l10n.settings_plan_usage_reached,
               tone: AppBadgeTone.warn,
             ),
+          ],
+          if (entitlements != null && entitlements.statesAvailable) ...[
+            const SizedBox(height: 16),
+            Text(
+              l10n.feat_planFeatures_cardFeaturesTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.feat_planFeatures_cardFeaturesIntro,
+              style: TextStyle(fontSize: 13.5, color: colors.muted),
+            ),
+            const SizedBox(height: 8),
+            for (final feature in featureRegistry)
+              if (entitlements.states[feature.key] != 'hidden')
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        entitlements.states[feature.key] == 'plan_locked'
+                            ? Icons.lock_outline
+                            : Icons.check,
+                        size: 16,
+                        color: entitlements.states[feature.key] == 'plan_locked'
+                            ? colors.warnText
+                            : colors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(featureLabel(l10n, feature.key))),
+                      if (entitlements.states[feature.key] == 'plan_locked')
+                        FeaturePlanBadge(
+                          plan: entitlements.unlockPlans[feature.key],
+                        ),
+                    ],
+                  ),
+                ),
           ],
           // طريق الترقية مرآة الويب حرفيًا: التفعيل عند إدارة
           // المنصة عبر الدعم (لا دفع داخل التطبيق في v1)؛

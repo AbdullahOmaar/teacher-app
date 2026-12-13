@@ -6,6 +6,7 @@ import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/features/entitlements/domain/feature_registry.dart';
 import 'package:mister/features/entitlements/domain/feature_states.dart';
+import 'package:mister/features/notfound/ui/not_found_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// حالات الفيتشرز المحسومة خادمياً — المصدر الوحيد:
@@ -15,9 +16,17 @@ import 'package:mister/l10n/app_localizations.dart';
 /// عند الشك يمنع مدرساً دافعاً من ميزة اشتراها.
 final featureStatesProvider = FutureProvider<ParsedFeatureStates>((ref) async {
   try {
-    final teacherId = await ref.watch(currentTeacherIdProvider.future);
-    final data = await ref
-        .watch(supabaseServiceProvider)
+    final teacherIdFuture = ref.watch(currentTeacherIdProvider.future);
+    final teachers = ref.watch(teacherRepositoryProvider);
+    final auth = ref.watch(authGatewayProvider);
+    final service = ref.watch(supabaseServiceProvider);
+    final teacherId = await teacherIdFuture;
+    final workspace = await teachers.currentWorkspace();
+    if (workspace.id != teacherId ||
+        workspace.ownerUserId != auth.currentUserId) {
+      return parseFeatureStates(null);
+    }
+    final data = await service
         .rpc('effective_entitlements', {'p_teacher_id': teacherId});
     return parseFeatureStates(data);
   } catch (_) {
@@ -29,23 +38,36 @@ final featureStatesProvider = FutureProvider<ParsedFeatureStates>((ref) async {
 /// شغالة ⇒ المحتوى · مقفولة بباقة ⇒ صفحة القفل · مخفية ⇒ «غير موجود» ·
 /// وقبل حلّ الحمولة أو عند الفشل ⇒ المحتوى كما هو.
 class FeatureGate extends ConsumerWidget {
-  const FeatureGate({required this.featureKey, required this.child, super.key});
+  const FeatureGate({
+    required this.featureKey,
+    required this.child,
+    this.standalone = false,
+    super.key,
+  });
 
   final String featureKey;
   final Widget child;
+  final bool standalone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final parsed = ref.watch(featureStatesProvider).valueOrNull;
     if (parsed == null || !parsed.resolved) return child;
-    return switch (parsed.stateOf(featureKey)) {
+    final gatedView = switch (parsed.stateOf(featureKey)) {
       FeatureState.planLocked => FeatureLockView(
           featureKey: featureKey,
           unlockPlan: parsed.unlockPlans[featureKey],
         ),
-      FeatureState.hidden => const HiddenFeatureView(),
-      FeatureState.working => child,
+      FeatureState.hidden => const NotFoundView(),
+      FeatureState.working => null,
     };
+    if (gatedView == null) return child;
+    if (!standalone || gatedView is NotFoundView) return gatedView;
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(featureLabel(l10n, featureKey))),
+      body: SafeArea(child: gatedView),
+    );
   }
 }
 
@@ -152,30 +174,6 @@ class FeaturePlanBadge extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: colors.warnText,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// بديل الصفحة المخفية — الويب يعرض صفحة 404 المصممة داخل القشرة.
-class HiddenFeatureView extends StatelessWidget {
-  const HiddenFeatureView({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.appColors;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.search_off, size: 32, color: colors.muted),
-          const SizedBox(height: 12),
-          Text(
-            l10n.feat_common_notFoundHome,
-            style: TextStyle(fontSize: 14, color: colors.muted),
           ),
         ],
       ),

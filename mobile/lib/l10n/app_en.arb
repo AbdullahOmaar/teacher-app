@@ -16287,5 +16287,7 @@
   "auth_google_redirecting": "Redirecting to Google…",
   "auth_err_google_not_enabled": "Google sign-in is not enabled on the platform yet — sign in with email and password for now.",
   "auth_err_google_failed": "Could not complete Google sign-in — try again, or sign in with email and password.",
-  "auth_err_login_throttled": "{count, plural, one{Too many failed sign-in attempts — wait {count} second and try again.} two{Too many failed sign-in attempts — wait {count} seconds and try again.} other{Too many failed sign-in attempts — wait {count} seconds and try again.}}"
+  "auth_err_login_throttled": "{count, plural, one{Too many failed sign-in attempts — wait {count} second and try again.} two{Too many failed sign-in attempts — wait {count} seconds and try again.} other{Too many failed sign-in attempts — wait {count} seconds and try again.}}",
+  "feat_planFeatures_cardFeaturesTitle": "Your plan’s features",
+  "feat_planFeatures_cardFeaturesIntro": "What is working for you now, and what is locked with the plan badge that opens it."
 }

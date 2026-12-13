@@ -30,7 +30,12 @@ import 'assistant_test_fakes.dart';
 
 /// اشتراك تجريبي حيّ البنية (حدود الديمو 50/500/500/1/100) +
 /// استخدام فيه بند عند حده (الفريق 1/1) لإظهار سطر التنبيه.
-FakePlanRepository _trialPlanRepository() => FakePlanRepository(
+FakePlanRepository _trialPlanRepository({bool withFeatures = false}) =>
+    FakePlanRepository(
+      featureStates: withFeatures
+          ? const {'attendance': 'plan_locked', 'analytics': 'hidden'}
+          : null,
+      unlockPlans: withFeatures ? const {'attendance': 'pro'} : const {},
       subscription: Subscription(
         teacherId: 'fake-teacher',
         planSlug: 'trial',
@@ -204,6 +209,26 @@ void main() {
   });
 
   group('F3-T12 — الباقة', () {
+    testWidgets('Plan features with resolved entitlement states at 390×844',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _harness(
+          const PlanView(),
+          dark: false,
+          plan: _trialPlanRepository(withFeatures: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('مزايا باقتك'), findsOneWidget);
+      await expectLater(
+        find.byType(PlanView),
+        matchesGoldenFile('goldens/parity390_plan_features_light.png'),
+      );
+    });
+
     testWidgets('شاشة الباقة — تجريبي — فاتح', (tester) async {
       await _shot(
         tester,
