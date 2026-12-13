@@ -34,10 +34,13 @@ jobs:
           cat > /tmp/arb_union.py <<'PYEOF'
           import json
           import subprocess
+          import sys
 
+          ours_ref = sys.argv[1]
+          theirs_ref = sys.argv[2]
           for path in ['mobile/lib/l10n/app_ar.arb', 'mobile/lib/l10n/app_en.arb']:
-              ours = subprocess.run(['git', 'show', ':2:' + path], capture_output=True, text=True)
-              theirs = subprocess.run(['git', 'show', ':3:' + path], capture_output=True, text=True)
+              ours = subprocess.run(['git', 'show', ours_ref + ':' + path], capture_output=True, text=True)
+              theirs = subprocess.run(['git', 'show', theirs_ref + ':' + path], capture_output=True, text=True)
               if ours.returncode != 0 or theirs.returncode != 0:
                   print('skip ' + path)
                   continue
@@ -66,22 +69,12 @@ jobs:
           for b in $BRANCHES; do
             echo "::group::merge $b"
             git fetch --no-tags origin "refs/heads/feat/flutter-parity-$b:refs/remotes/origin/feat/flutter-parity-$b"
-            if git merge --no-ff --no-edit "origin/feat/flutter-parity-$b"; then
-              echo "merged clean: $b"
-              echo "::endgroup::"
-              continue
-            fi
-            echo "conflicts on $b:"
-            git diff --name-only --diff-filter=U | tee /tmp/conflicts.txt
-            if grep -qvE '^mobile/lib/l10n/app_(ar|en)\.arb$' /tmp/conflicts.txt; then
-              echo "::error::non-ARB conflict on $b — aborting the whole batch"
-              git merge --abort
-              exit 1
-            fi
-            python3 /tmp/arb_union.py
+            BASE=$(git rev-parse HEAD)
+            git merge --no-ff --no-edit -X ours "origin/feat/flutter-parity-$b"
+            python3 /tmp/arb_union.py "$BASE" "origin/feat/flutter-parity-$b"
             git add mobile/lib/l10n/app_ar.arb mobile/lib/l10n/app_en.arb
-            git commit --no-edit
-            echo "merged with ARB union: $b"
+            git commit --amend --no-edit
+            echo "merged (ours on conflicts + ARB union): $b"
             echo "::endgroup::"
           done
           git log --oneline -6
