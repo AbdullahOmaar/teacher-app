@@ -24,6 +24,34 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- روابط عميقة (مزامنة فلاتر/ويب 2026-12-10): روابط
+                 البوابة/الامتحان/تعيين كلمة السر تفتح سطحها داخل
+                 التطبيق. مخطط التطبيق يعمل دائمًا؛ روابط https
+                 لمضيف الويب الحالي تظهر في منتقي التطبيقات،
+                 والتحقق التلقائي (autoVerify + assetlinks.json)
+                 ينتظر تأكيد دومين الإنتاج (WEB_ORIGIN) من
+                 المدير/المالك — فجوة مسماة في جسم الـPR. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mister" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https"
+                      android:host="teacher-app-prod.pages.dev" />
+                <data android:path="/portal" />
+                <data android:pathPrefix="/portal/" />
+                <data android:path="/student-portal" />
+                <data android:path="/exam" />
+                <data android:path="/reset-password" />
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

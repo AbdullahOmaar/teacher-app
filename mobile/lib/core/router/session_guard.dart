@@ -12,8 +12,9 @@ import 'package:flutter/foundation.dart';
 ///
 /// الأسطح العامة (لا يلمسها الحارس أبدًا): `/splash` و`/login`
 /// و`/reset-password` (جلسة الاستعادة تُبنى داخله — مرآة الويب)
-/// وبوابات التوكن — `/portal-mode` و`/exam/:token` (جلسات بوابة
-/// منفصلة عن GoTrue بعقد F2-T5).
+/// وبوابات التوكن — `/portal-mode` و`/exam/:token`، وأشكال روابط
+/// الويب العامة (`/portal`، `/portal/:studentId`، `/student-portal`،
+/// `/exam`، `/reset-password`) — جلسات بوابة منفصلة عن GoTrue بعقد F2-T5.
 class SessionGuard extends ChangeNotifier {
   bool? _signedIn;
 
@@ -33,6 +34,10 @@ class SessionGuard extends ChangeNotifier {
         path == '/login' ||
         path == '/reset-password' ||
         path == '/portal-mode' ||
+        path == '/portal' ||
+        path.startsWith('/portal/') ||
+        path == '/student-portal' ||
+        path == '/exam' ||
         path.startsWith('/exam/');
   }
 
