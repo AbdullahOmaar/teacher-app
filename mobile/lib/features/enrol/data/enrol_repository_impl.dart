@@ -16,6 +16,10 @@ class EnrolRepositoryImpl implements EnrolRepository {
   final SupabaseService _service;
 
   static const String linkCols =
+      'teacher_id, enabled, last_used_at, created_at, updated_at, token_plain';
+
+  /// أعمدة قبل مهاجرة token_plain (0111) — إعادة قراءة متسامحة.
+  static const String linkColsLegacy =
       'teacher_id, enabled, last_used_at, created_at, updated_at';
 
   AppError _error(AppError e, String fallbackKey) {
@@ -30,11 +34,21 @@ class EnrolRepositoryImpl implements EnrolRepository {
   @override
   Future<EnrolmentLink?> myLink(String teacherId) async {
     try {
-      final rows = await _service.select(
-        'enrolment_links',
-        columns: linkCols,
-        filters: {'teacher_id': teacherId},
-      );
+      List<Map<String, dynamic>> rows;
+      try {
+        rows = await _service.select(
+          'enrolment_links',
+          columns: linkCols,
+          filters: {'teacher_id': teacherId},
+        );
+      } on AppError catch (e) {
+        if (e.postgresCode != 'PGRST204') rethrow;
+        rows = await _service.select(
+          'enrolment_links',
+          columns: linkColsLegacy,
+          filters: {'teacher_id': teacherId},
+        );
+      }
       if (rows.isEmpty) return null;
       return EnrolmentLink.fromJson(rows.first);
     } on AppError catch (e) {
@@ -69,7 +83,8 @@ class EnrolRepositoryImpl implements EnrolRepository {
       throw _error(e, 'enrol_card_create_error');
     }
     final link = buildEnrolLink(origin, rawToken);
-    return GeneratedEnrolmentLink(link: link, centreLink: buildCentreLink(link));
+    return GeneratedEnrolmentLink(
+        link: link, centreLink: buildCentreLink(link),);
   }
 
   @override

@@ -7,6 +7,8 @@ import 'package:mister/core/data/fake_database.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/theme/app_theme.dart';
+import 'package:mister/features/auth/data/fake_auth_gateway.dart';
+import 'package:mister/features/auth/data/fake_teacher_repository.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
 import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/groups/ui/group_members_view_model.dart';
@@ -24,6 +26,8 @@ import 'package:mister/l10n/app_localizations.dart';
 List<Override> _overrides() => [
       studentsRepositoryProvider.overrideWithValue(FakeStudentsRepository()),
       groupsRepositoryProvider.overrideWithValue(FakeGroupsRepository()),
+      teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
+      authGatewayProvider.overrideWithValue(FakeAuthGateway()),
       scheduleRepositoryProvider.overrideWithValue(FakeScheduleRepository()),
       homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
       currentTeacherIdProvider
@@ -133,7 +137,11 @@ void main() {
       expect(addError, isNull);
       final entry =
           FakeDatabase.instance.waitlist.firstWhere((w) => w.name == name);
-      final acceptError = await vm.accept(entry);
+      final acceptError = await vm.accept(
+        entry,
+        trialNote: 'طلب حصة تجريبية من صفحة الحجز',
+        bookingNote: null,
+      );
       expect(acceptError, isNull);
       final db = FakeDatabase.instance;
       final student = db.students.firstWhere((s) => s.name == name);
@@ -143,6 +151,8 @@ void main() {
         ),
         isTrue,
       );
+      // القبول يحذف طلب الانتظار كما الويب (acceptWaitlistEntry).
+      expect(db.waitlist.any((w) => w.id == entry.id), isFalse);
     });
 
     testWidgets('ورقة إضافة منتظر تفتح وتُحفَظ وتظهر في القائمة',

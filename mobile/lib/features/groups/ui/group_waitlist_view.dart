@@ -7,11 +7,12 @@ import 'package:mister/core/widgets/app_badge.dart';
 import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/app_toast.dart';
-import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/groups/domain/models/group.dart';
 import 'package:mister/features/groups/ui/group_waitlist_form_sheet.dart';
+import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/features/groups/ui/group_waitlist_view_model.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// 4-7 قائمة انتظار مجموعة — منتظرون مرتّبون + فعل ترقية لطالب.
@@ -83,7 +84,10 @@ class GroupWaitlistView extends ConsumerWidget {
           padding: EdgeInsets.zero,
           child: Column(
             children: [
-              for (final entry in data.entries) _entryRow(context, ref, entry),
+              for (var i = 0; i < data.entries.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                _entryRow(context, ref, data.entries[i]),
+              ],
             ],
           ),
         ),
@@ -104,41 +108,77 @@ class GroupWaitlistView extends ConsumerWidget {
 
   Widget _entryRow(BuildContext context, WidgetRef ref, GroupWaitlist entry) {
     final l10n = AppLocalizations.of(context);
-    return Column(
-      children: [
-        AppListRow(
-          leading: AppAvatar(name: entry.name),
-          title: entry.name,
-          subtitle: entry.phone,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (entry.source == 'booking_page')
-                AppBadge(
-                  label: l10n.groups_wl_source_booking,
-                  tone: AppBadgeTone.primary,
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppAvatar(name: entry.name),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      entry.name,
+                      style: theme.textTheme.bodyLarge
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    if (entry.source == 'booking_page')
+                      AppBadge(
+                        label: l10n.groups_wl_source_booking,
+                        tone: AppBadgeTone.primary,
+                      ),
+                    if (entry.wantsTrial)
+                      AppBadge(
+                        label: l10n.groups_wl_wants_trial,
+                        tone: AppBadgeTone.warn,
+                      ),
+                  ],
                 ),
-              if (entry.wantsTrial) ...[
-                const SizedBox(width: 6),
-                AppBadge(
-                  label: l10n.groups_wl_wants_trial,
-                  tone: AppBadgeTone.warn,
-                ),
+                if (entry.note != null && entry.note!.isNotEmpty)
+                  Text(
+                    entry.note!,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: colors.muted),
+                  ),
+                if (entry.phone != null && entry.phone!.isNotEmpty)
+                  InkWell(
+                    onTap: () => launchUrl(Uri.parse('tel:${entry.phone}')),
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        entry.phone!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
-          child: AppButton(
-            label: l10n.groups_wl_accept_btn,
-            icon: Icons.person_add_outlined,
-            variant: AppButtonVariant.soft,
-            full: true,
+          IconButton(
+            icon: Icon(Icons.check, size: 19, color: colors.okText),
+            tooltip: l10n.groups_wl_accept_btn,
             onPressed: () async {
               final error = await ref
                   .read(groupWaitlistViewModelProvider(groupId).notifier)
-                  .accept(entry);
+                  .accept(
+                    entry,
+                    trialNote: l10n.groups_api_trial_note,
+                    bookingNote: entry.note == null
+                        ? null
+                        : l10n.groups_api_booking_note(entry.note!),
+                  );
               if (!context.mounted) return;
               if (error != null) {
                 showAppToast(context, l10n.groups_wl_accept_error);
@@ -150,8 +190,26 @@ class GroupWaitlistView extends ConsumerWidget {
               }
             },
           ),
-        ),
-      ],
+          IconButton(
+            icon: Icon(Icons.delete_outline, size: 19, color: colors.badText),
+            tooltip: l10n.groups_wl_delete_btn,
+            onPressed: () async {
+              final error = await ref
+                  .read(groupWaitlistViewModelProvider(groupId).notifier)
+                  .delete(entry.id);
+              if (!context.mounted) return;
+              if (error != null) {
+                showAppToast(context, l10n.groups_wl_remove_error);
+              } else {
+                showAppSuccessToast(
+                  context,
+                  l10n.groups_wl_removed_toast(entry.name),
+                );
+              }
+            },
+          ),
+        ],
+      ),
     );
   }
 }

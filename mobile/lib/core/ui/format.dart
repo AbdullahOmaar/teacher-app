@@ -91,3 +91,30 @@ String billingTypeLabel(AppLocalizations l10n, BillingType type) {
     BillingType.weeklyPackage => l10n.format_billing_weekly_package,
   };
 }
+
+/// مبلغ بعملة — مرآة `formatMoney` في الويب: أرقام لاتينية مجمعة
+/// بفواصل آلاف + قالب `format_money_amount` («{amount} ج»).
+String formatMoney(AppLocalizations l10n, double value) {
+  final n = value.isFinite ? value : 0.0;
+  final whole = n == n.truncateToDouble();
+  final raw = whole ? n.toInt().abs().toString() : n.abs().toString();
+  final parts = raw.split('.');
+  final digits = parts.first;
+  final grouped = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) grouped.write(',');
+    grouped.write(digits[i]);
+  }
+  final amount =
+      '${n < 0 ? '-' : ''}$grouped${parts.length > 1 ? '.${parts[1]}' : ''}';
+  return l10n.format_money_amount(amount);
+}
+
+/// تسمية مختصرة «15 نوفمبر» من 'YYYY-MM-DD' — مرآة `formatDayMonth`.
+String formatDayMonth(AppLocalizations l10n, String dateStr) {
+  final parts = dateStr.split('-');
+  if (parts.length < 3) return dateStr;
+  final day = int.tryParse(parts[2]) ?? 0;
+  final month = int.tryParse(parts[1]) ?? 1;
+  return '$day ${monthName(l10n, month)}';
+}

@@ -1,3 +1,5 @@
+import 'package:mister/features/groups/domain/group_slots.dart';
+
 /// موديلات المجموعة — عقود F1-T1 v1.1 (§2-4). منقولة حرفيًا من types/database.ts.
 enum BillingType {
   monthlyFixed,
@@ -21,9 +23,10 @@ class Group {
     this.assistantName,
     this.links = const [],
     this.archivedAt,
+    List<GroupSlot>? slots,
     required this.createdAt,
     required this.updatedAt,
-  });
+  }) : _slots = slots;
 
   factory Group.fromJson(Map<String, dynamic> json) => Group(
         id: json['id'] as String,
@@ -39,6 +42,12 @@ class Group {
         capacity: json['capacity'] as int?,
         assistantName: json['assistant_name'] as String?,
         links: (json['links'] as List?)?.cast<String>() ?? const [],
+        slots: parseGroupSlots(
+          json['slots'],
+          days: (json['days'] as List).cast<int>(),
+          startTime: json['start_time'] as String,
+          durationMinutes: json['duration_minutes'] as int,
+        ),
         archivedAt: json['archived_at'] == null
             ? null
             : DateTime.parse(json['archived_at'] as String),
@@ -67,6 +76,19 @@ class Group {
 
   /// null = نشطة، وغير ذلك = مؤرشفة (لا حصص/تسجيل جديد).
   final DateTime? archivedAt;
+
+  final List<GroupSlot>? _slots;
+
+  /// المواعيد الأسبوعية — مصدر الحقيقة (3A-926): من عمود `slots`
+  /// حين يوجد، وإلا مشتقة من المرايا القديمة (days/start/duration)
+  /// كما `groupSlotsOf` في الويب.
+  List<GroupSlot> get slots =>
+      _slots ??
+      slotsFromLegacy(
+        days: days,
+        startTime: startTime,
+        durationMinutes: durationMinutes,
+      );
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -99,6 +121,7 @@ class GroupInput {
     this.capacity,
     this.assistantName,
     this.links = const [],
+    this.slots = const [],
   });
 
   final String name;
@@ -112,19 +135,33 @@ class GroupInput {
   final String? assistantName;
   final List<String> links;
 
-  Map<String, dynamic> toJson(String teacherId) => {
-        'teacher_id': teacherId,
-        'name': name,
-        'billing_type': Group.billingToDb(billingType),
-        'price': price,
-        'days': days,
-        'start_time': startTime,
-        'duration_minutes': durationMinutes,
-        'room': room,
-        'capacity': capacity,
-        'assistant_name': assistantName,
-        'links': links,
-      };
+  /// المواعيد الأسبوعية الصريحة (3A-926) — فارغة = مسار قديم
+  /// بالمرايا فقط (لا يُرسل عمود slots).
+  final List<GroupSlot> slots;
+
+  /// حمولة الحفظ — مرآة `groupPayload` في الويب: النصوص الحرة
+  /// منظفة (`cleanText`)، والمواعيد كائنات JSON صريحة، والمرايا
+  /// مشتقة من المواعيد نفسها حين توجد. [includeSlots] false عند
+  /// إعادة المحاولة على قاعدة بلا مهاجرة 0070.
+  Map<String, dynamic> toJson(String teacherId, {bool includeSlots = true}) {
+    final mirrors = slots.isEmpty ? null : slotsToMirrors(slots);
+    return {
+      'teacher_id': teacherId,
+      'name': cleanText(name),
+      'billing_type': Group.billingToDb(billingType),
+      'price': price,
+      'days': mirrors?.days ?? days,
+      'start_time': mirrors?.startTime ?? startTime,
+      'duration_minutes': mirrors?.durationMinutes ?? durationMinutes,
+      if (includeSlots && slots.isNotEmpty)
+        'slots': [for (final s in slots) s.toJson()],
+      'room': room == null ? null : cleanText(room!),
+      'capacity': capacity,
+      'assistant_name':
+          assistantName == null ? null : cleanText(assistantName!),
+      'links': links,
+    };
+  }
 }
 
 class GroupWaitlist {
@@ -220,4 +257,30 @@ class WaitlistInput {
         'phone': phone,
         'note': note,
       };
+}
+
+/// بصمة المجموعة — مرآة `GroupFootprint` في الويب: ما يرتبط بها
+/// فعليًا، وأساس قرار «حذف نهائي أم أرشفة فقط». الحذف مسموح فقط
+/// لمجموعة بلا أي تاريخ تشغيلي أو مالي (الانتظار وحده لا يمنع —
+/// يُحذف cascade ويُذكر في التأكيد).
+class GroupFootprint {
+  const GroupFootprint({
+    required this.enrollmentCount,
+    required this.sessionCount,
+    required this.invoiceCount,
+    required this.assessmentCount,
+    required this.waitlistCount,
+  });
+
+  final int enrollmentCount;
+  final int sessionCount;
+  final int invoiceCount;
+  final int assessmentCount;
+  final int waitlistCount;
+
+  bool get canDelete =>
+      enrollmentCount == 0 &&
+      sessionCount == 0 &&
+      invoiceCount == 0 &&
+      assessmentCount == 0;
 }

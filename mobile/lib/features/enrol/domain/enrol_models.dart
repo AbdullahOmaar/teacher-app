@@ -16,10 +16,10 @@ class EnrolmentLink {
     required this.lastUsedAt,
     required this.createdAt,
     required this.updatedAt,
+    this.tokenPlain,
   });
 
-  factory EnrolmentLink.fromJson(Map<String, dynamic> json) =>
-      EnrolmentLink(
+  factory EnrolmentLink.fromJson(Map<String, dynamic> json) => EnrolmentLink(
         teacherId: json['teacher_id'] as String,
         enabled: json['enabled'] as bool,
         lastUsedAt: json['last_used_at'] == null
@@ -27,6 +27,7 @@ class EnrolmentLink {
             : DateTime.parse(json['last_used_at'] as String),
         createdAt: DateTime.parse(json['created_at'] as String),
         updatedAt: DateTime.parse(json['updated_at'] as String),
+        tokenPlain: json['token_plain'] as String?,
       );
 
   final String teacherId;
@@ -34,6 +35,12 @@ class EnrolmentLink {
   final DateTime? lastUsedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// الرمز الخام المحفوظ للمالك (0111) لعرض رابط الحجز دائمًا —
+  /// null لرابط أُنشئ قبل الحفظ أو قبل المهاجرة. نقطة ربط: PR #373
+  /// يمسك قراءة/حفظ token_plain في شاشة enrol نفسها؛ هنا القراءة
+  /// المتسامحة فقط لبطاقة رابط حجز المجموعة.
+  final String? tokenPlain;
 }
 
 /// نتيجة توليد رابط جديد — الرابط الكامل يُعرض مرة واحدة فقط
@@ -51,7 +58,13 @@ class GeneratedEnrolmentLink {
 /// يبني رابط الحجز العام من أصل الويب + التوكن الخام
 /// (مرآة `buildEnrolLink` في الويب: `{origin}/book?t={rawToken}`).
 String buildEnrolLink(String origin, String rawToken) =>
-    '$origin/book?t=$rawToken';
+    '$origin/book?t=${Uri.encodeComponent(rawToken)}';
+
+/// رابط حجز مجموعة بعينها — مرآة `buildGroupEnrolLink` في الويب:
+/// نفس رمز السنتر + `&g=<groupId>` فتفتح استمارة الحجز على
+/// المجموعة دي مباشرة.
+String buildGroupEnrolLink(String origin, String rawToken, String groupId) =>
+    '${buildEnrolLink(origin, rawToken)}&g=${Uri.encodeComponent(groupId)}';
 
 /// يبني رابط صفحة المركز من رابط الحجز — null إلا إن انتهى
 /// مسار الـURL بـ`/book` (الاستعلام `?t=...` يُحفَظ كما هو —

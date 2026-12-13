@@ -34,6 +34,8 @@ import 'package:mister/features/finance/data/fake_proof_extract_service.dart';
 import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/features/grades/data/fake_grades_repository.dart';
 import 'package:mister/features/groups/data/fake_groups_repository.dart';
+import 'package:mister/features/auth/data/fake_auth_gateway.dart';
+import 'package:mister/features/auth/data/fake_teacher_repository.dart';
 import 'package:mister/features/home/data/fake_home_repository.dart';
 import 'package:mister/features/homework/data/fake_homework_repository.dart';
 import 'package:mister/features/plan/data/plan_repository.dart';
@@ -239,6 +241,9 @@ List<Override> _appOverrides(AppDatabase db, ClientErrorReporter? reporter) => [
     currentTeacherIdProvider.overrideWith(
       (ref) async => FakeDatabase.teacherId,
     ),
+    // حسم الدور/الصلاحيات (مزامنة المجموعات): مالك وهمي ثابت.
+    teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
+    authGatewayProvider.overrideWithValue(FakeAuthGateway()),
   ],
 ];
 
