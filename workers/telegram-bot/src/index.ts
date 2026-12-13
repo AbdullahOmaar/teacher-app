@@ -47,6 +47,12 @@ const LOCKED =
 const VERIFIED_HINT =
   'تمام، اتأكدت من حسابك. اسألني عن حاجة من شغلك: الحصص، الغياب، المتأخرين في الدفع، حساب طالب، أو عدد طلاب مجموعة.'
 
+/** نص القائمة — بيتبعت لـ/start و /menu و /help بعد الربط. */
+function menuText(name?: string): string {
+  const who = name ? `أهلاً ${name} 👋` : 'أهلاً بيك 👋'
+  return `${who}\nاختار من القائمة تحت، أو اكتب سؤالك:\n• حصص النهارده\n• مين غاب النهارده؟\n• المتأخرين في الدفع\n• ملخص اليوم\n• عدد طلاب مجموعة\n\n(/logout لفصل الحساب)`
+}
+
 // ---------------------------------------------------------------------------
 // الجلسات — KV لو متاح، وإلا ذاكرة الـisolate
 // ---------------------------------------------------------------------------
@@ -231,18 +237,35 @@ async function loadTeacherData(env: Env, teacherId: string): Promise<TeacherData
 // ---------------------------------------------------------------------------
 // تليجرام
 // ---------------------------------------------------------------------------
-async function sendMessage(env: Env, chatId: number, text: string, askContact = false) {
+/**
+ * نوع الكيبورد المرافق للرسالة:
+ *   contact — زرار مشاركة الرقم (للمستخدم اللي لسه مش مربوط)
+ *   menu    — قائمة الأوامر السريعة (للمستخدم المربوط)
+ *   none    — بدون كيبورد (رسائل النظام/التحقق)
+ */
+type Markup = 'contact' | 'menu' | 'none'
+
+/** أزرار القائمة — كل زرار بيبعت نصه كرسالة، والمحرك بيفهمه زي أي سؤال. */
+const MENU_ROWS = [
+  [{ text: '📅 حصص النهارده' }, { text: '🙋 مين غاب النهارده؟' }],
+  [{ text: '💸 المتأخرين في الدفع' }, { text: '📊 ملخص اليوم' }],
+  [{ text: '👥 عدد طلاب مجموعة' }],
+]
+
+async function sendMessage(env: Env, chatId: number, text: string, markup: Markup = 'menu') {
   const body: Record<string, unknown> = {
     chat_id: chatId,
     text,
     disable_web_page_preview: true,
   }
-  if (askContact) {
+  if (markup === 'contact') {
     body.reply_markup = {
       keyboard: [[{ text: '📱 مشاركة رقمي', request_contact: true }]],
       resize_keyboard: true,
       one_time_keyboard: true,
     }
+  } else if (markup === 'menu') {
+    body.reply_markup = { keyboard: MENU_ROWS, resize_keyboard: true }
   } else {
     body.reply_markup = { remove_keyboard: true }
   }
@@ -289,26 +312,53 @@ async function handleUpdate(env: Env, update: TgUpdate): Promise<void> {
   const session = await loadSession(env, chatId)
   const text = (msg.text ?? '').trim()
 
-  // /start — إعادة ضبط التحقق
+  // /start — مربوط؟ يفتح القائمة. مش مربوط؟ يطلب الرقم.
+  // الربط مايتمسحش هنا: مسحه بقى بـ/logout بس (كان بيمسحه فيخلي /start
+  // يطلب الرقم تاني كل مرة — عيب بلاغ المالك 2026-12-13).
   if (text === '/start' || text.startsWith('/start@')) {
+    if (session.teacherId) {
+      await sendMessage(env, chatId, menuText(session.teacherName))
+      return
+    }
     session.attempts = 0
     session.locked = false
+    await saveSession(env, chatId, session)
+    await sendMessage(env, chatId, ASK_CONTACT, 'contact')
+    return
+  }
+
+  // /menu و /help — نفس القائمة (مسجلين في BotFather، وكانوا بيروحوا
+  // لمحرك الأسئلة ويردوا رد غلط).
+  if (text === '/menu' || text.startsWith('/menu@') || text === '/help' || text.startsWith('/help@')) {
+    if (!session.teacherId) {
+      await sendMessage(env, chatId, ASK_CONTACT, 'contact')
+      return
+    }
+    await sendMessage(env, chatId, menuText(session.teacherName))
+    return
+  }
+
+  // /logout — الطريقة الوحيدة لفصل الربط من ناحية المستخدم.
+  if (text === '/logout' || text.startsWith('/logout@')) {
     session.teacherId = undefined
     session.teacherName = undefined
+    session.lastIntent = undefined
+    session.attempts = 0
+    session.locked = false
     await saveSession(env, chatId, session)
-    await sendMessage(env, chatId, ASK_CONTACT, true)
+    await sendMessage(env, chatId, 'تم فصل حسابك. ابعت /start عشان تربط من جديد.', 'none')
     return
   }
 
   // مشاركة جهة الاتصال = الطريقة الوحيدة للتحقق
   if (msg.contact) {
     if (session.locked) {
-      await sendMessage(env, chatId, LOCKED)
+      await sendMessage(env, chatId, LOCKED, 'none')
       return
     }
     const cardUserId = msg.contact.user_id
     if (cardUserId !== undefined && msg.from && cardUserId !== msg.from.id) {
-      await sendMessage(env, chatId, WRONG_CARD, true)
+      await sendMessage(env, chatId, WRONG_CARD, 'contact')
       return
     }
     const teacher = await findTeacherByPhone(env, msg.contact.phone_number)
@@ -316,7 +366,7 @@ async function handleUpdate(env: Env, update: TgUpdate): Promise<void> {
       session.attempts = (session.attempts ?? 0) + 1
       if (session.attempts >= 3) session.locked = true
       await saveSession(env, chatId, session)
-      await sendMessage(env, chatId, session.locked ? LOCKED : WRONG_NUMBER, !session.locked)
+      await sendMessage(env, chatId, session.locked ? LOCKED : WRONG_NUMBER, session.locked ? 'none' : 'contact')
       return
     }
     session.teacherId = teacher.id
@@ -330,7 +380,7 @@ async function handleUpdate(env: Env, update: TgUpdate): Promise<void> {
 
   if (!session.teacherId) {
     // رقم مكتوب كتابةً مش إثبات — لازم مشاركة جهة الاتصال
-    await sendMessage(env, chatId, ASK_CONTACT, true)
+    await sendMessage(env, chatId, ASK_CONTACT, 'contact')
     return
   }
 
