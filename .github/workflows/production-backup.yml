@@ -1,0 +1,51 @@
+name: production-backup
+
+# نسخة «مستر» البرودكشن اليومية — تعمل بلا أي وكيل (طلب المالك 2026-12-13).
+# 03:00 UTC = 05:00 بتوقيت القاهرة (قرار المالك 2026-12-13).
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Drive client
+        run: pip install --quiet --disable-pip-version-check google-api-python-client google-auth
+
+      # التصميم (2026-12-13): درايف الحسابين هو المخزن الرسمي. الوركفلو ده
+      # بيرفع + يسجّل + يبعت **إشعار الشركة** (بلا مرفق) عبر Gmail API.
+      # إشعار مستر مسؤولية مسار Supabase (pg_cron → backup-run).
+      - name: Export + upload to both Drives + record backup_runs
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_MISTER: ${{ secrets.GDRIVE_REFRESH_MISTER }}
+          GDRIVE_REFRESH_COMPANY: ${{ secrets.GDRIVE_REFRESH_COMPANY }}
+          MAIL_TO_COMPANY: ${{ secrets.MAIL_TO_COMPANY }}
+        run: python3 scripts/backup/run_daily.py
+
+      - name: Keep the archive for 7 days (secondary copy)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mister-backup-${{ github.run_id }}
+          path: backup-out/**/BACKUP.tar.gz
+          retention-days: 7
+          if-no-files-found: warn
