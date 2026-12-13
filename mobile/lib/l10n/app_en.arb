@@ -16122,5 +16122,14 @@
   "@portal_api_credentials_wa_student": {"description": "مصدر الويب: portal.apiCredentialsWaStudent", "placeholders": {"username": {"type": "String"}, "password": {"type": "String"}, "url": {"type": "String"}}},
   "portal_sheet_no_origin": "The portal link is not available in this build — the web origin is not configured, so we cannot build a link that opens outside the app.",
   "@portal_sheet_no_origin": {"description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"},
-  "@portal_sheet_no_origin": {"description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"}
+  "@portal_sheet_no_origin": {"description": "حالة مصممة: WEB_ORIGIN فارغ (prod بلا قيمة حتى التأكيد) — لا رابط يُبنى"},
+  "profile_rate_title": "Rate your teacher",
+  "profile_rate_hint": "Your rating appears on the teacher’s public page with your name — from their real students only.",
+  "profile_rate_comment_label": "Your comment (optional)",
+  "profile_rate_comment_placeholder": "Write your opinion of the explanation and follow-up…",
+  "profile_rate_submit": "Send rating",
+  "profile_rate_update": "Update rating",
+  "profile_rate_thanks": "Thank you — your rating was saved.",
+  "profile_rate_yours_label": "Your current rating",
+  "profile_rate_err_generic": "Something went wrong sending the rating — try again."
 }

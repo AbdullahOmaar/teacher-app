@@ -159,7 +159,7 @@ void main() {
           isA<AppError>().having(
             (e) => e.arbKey,
             'arbKey',
-            'portal_no_guardian_phone_error',
+            'portal_api_no_guardian_phone_error',
           ),
         ),
       );
