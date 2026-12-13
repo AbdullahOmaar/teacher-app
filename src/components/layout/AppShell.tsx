@@ -37,6 +37,7 @@ import { AdminBarButton } from '../../features/platform-admin/AdminBarButton'
 import { OfflineStrip } from './OfflineStrip'
 import { ActivationNotice } from './ActivationNotice'
 import { SideNav } from './SideNav'
+import { canViewMoneyNav } from './navModel'
 import { InstallButton } from '../InstallButton'
 import { LoadingState } from '../ui/states'
 import { t } from '../../i18n'
@@ -204,6 +205,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         avatarUrl={avatarUrl}
         featureStates={feat.states}
         unlockPlans={feat.unlockPlans}
+        hideMoney={!canViewMoneyNav(teacher.status === 'ready' ? teacher.role : null, teacher.status === 'ready' ? teacher.permissions : null)}
       />
       <div className="lg:ps-[264px]">
       {/* الشريط العلوي — لاصق، أزراره أهداف لمس ≥48px (بحث §5) */}

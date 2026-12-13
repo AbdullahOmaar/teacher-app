@@ -467,6 +467,13 @@ export const settings = {
   importEnrolled: 'وتسجيل {count} منهم في مجموعات',
   importSkipped: 'وتخطّي {count} سطر بلا اسم',
   importFailedLines: 'وتعذّر {count} سطر',
+  importDuplicates: 'وتخطّي {count} طالب موجود بالفعل (نفس الموبايل)',
+  importUpdated: 'وحدّث بيانات {count} طالب موجود بالفعل',
+  quickImportModeLabel: 'لو الموبايل موجود بالفعل',
+  quickImportModeSkip: 'اتخطّاه (الافتراضي)',
+  quickImportModeUpdate: 'حدّث بياناته وسجّله في المجموعة',
+  quickImportDupHint:
+    'التكرار بيتكشف بالموبايل بعد التطبيع (٠١٠… و+٢٠١٠… نفس الرقم) — الاسم لوحده مش مفتاح تكرار.',
   quickImportAction: '+ إضافة الطلاب دفعة واحدة',
   fileImportTitle: 'استيراد طلاب من ملف Excel / CSV',
   fileImportIntro:

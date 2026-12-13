@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TeacherSettingsRow } from '../../types/database'
 import { fetchTeacherSettings } from '../auth/api'
+import type { QuickImportMode } from './apiImport'
 import { HOME } from '../home/hooks'
 import { INVALIDATION_SETS, invalidatePrefixes } from '../../lib/invalidate'
 import {
@@ -299,7 +300,8 @@ export function useDownloadBackup(teacherId: string) {
 export function useQuickImportStudents(teacherId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (text: string) => quickImportStudents(teacherId, text),
+    mutationFn: (args: { text: string; mode?: QuickImportMode }) =>
+      quickImportStudents(teacherId, args.text, { mode: args.mode }),
     onSuccess: () => {
       void invalidatePrefixes(qc, INVALIDATION_SETS.students)
     },

@@ -12,6 +12,7 @@ import {
   SIDE_NAV_SYSTEM,
   sideActiveKey,
   withFeatureStates,
+  isMoneyNavPath,
   type SideNavItem,
   type StatefulSideNavItem,
 } from './navModel'
@@ -36,6 +37,7 @@ export function SideNav({
   displayName,
   avatarUrl,
   featureStates,
+  hideMoney,
   unlockPlans,
 }: {
   teacherId: string | undefined
@@ -49,6 +51,8 @@ export function SideNav({
    * العناصر المخفية وتُوسم المقفولة بشارة باقتها.
    */
   featureStates?: FeatureStateMap
+  /** إخفاء مسارات المال عن حساب بلا can_view_money (طلب المالك 2026-12-13) */
+  hideMoney?: boolean
   unlockPlans?: UnlockPlanMap
 }) {
   const location = useLocation()
@@ -107,9 +111,10 @@ export function SideNav({
   }
 
   const renderGroup = (title: string, items: SideNavItem[]) => {
+    const allowed = hideMoney ? items.filter((i) => !isMoneyNavPath(i.path)) : items
     const visible = featureStates
-      ? withFeatureStates(items, featureStates, unlockPlans)
-      : items
+      ? withFeatureStates(allowed, featureStates, unlockPlans)
+      : allowed
     if (visible.length === 0) return null
     return (
       <div className="mt-4">

@@ -418,6 +418,13 @@ export const settings = {
   importEnrolled: "and {count} of them enrolled in groups",
   importSkipped: "and {count} lines without a name skipped",
   importFailedLines: "and {count} lines failed",
+  importDuplicates: "and {count} students skipped as already existing (same mobile)",
+  importUpdated: "and {count} existing students updated",
+  quickImportModeLabel: "If the mobile already exists",
+  quickImportModeSkip: "Skip it (default)",
+  quickImportModeUpdate: "Update their data and enrol them in the group",
+  quickImportDupHint:
+    "Duplicates are detected by mobile after normalisation (010… and +2010… are the same number) — a name alone is not a duplicate key.",
   quickImportAction: "+ Add students in bulk",
   fileImportTitle: "Import students from an Excel / CSV file",
   fileImportIntro: "The full file route: a ready template with the same columns as the student export, a preview before saving with the status of each row, duplicate detection by mobile and code, and optional enrolment in a group. The text import above is for simple quick pasting, and file import is from the Students screen — the same student creation routes in both cases.",
