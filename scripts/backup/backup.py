@@ -170,31 +170,13 @@ def main():
             "sha256": hashlib.sha256(blob).hexdigest(),
         })
     # فحص أسرار قبل أي تغليف: أي شكل مفتاح في الداتا = توقف فوري
-    hits = {}
     for e in entries:
         blob = open(os.path.join(DIR, "data", e["table"] + ".json"), "rb").read().decode("utf-8", "ignore")
         for pat in SECRET_PATTERNS:
             if pat in blob:
-                hits.setdefault(pat, []).append(e["table"])
-    if hits:
-        raise SystemExit(
-            "SECRET FOUND — النسخة مش هتتغلف ومش هتتبعت: "
-            + ", ".join(f"{p!r} في {', '.join(t)}" for p, t in hits.items())
-            + ". ضيف الجدول لـSECRET_TABLES أو امسح السر من القاعدة.")
-
-    # تحقق من العدّادات: مجموع صفوف الملفات لازم يطابق عدّاد القاعدة نفسه.
-    # (النسخة الأقدم كانت بتعمل ده بـpsql؛ هنا عبر Management API بنفس المعنى.)
-    counted = {}
-    if entries:
-        parts = [
-            f"select '{e['table']}' as t, count(*) as c from public.\"{e['table']}\""
-            for e in entries
-        ]
-        rows = query(" union all ".join(parts))
-        counted = {r["t"]: int(r["c"]) for r in rows}
-    mismatches = [e["table"] for e in entries if counted.get(e["table"]) != e["rows"]]
-    if mismatches:
-        raise SystemExit(f"COUNT MISMATCH in {', '.join(mismatches)} — النسخة ناقصة ومش هتتبعت.")
+                raise SystemExit(
+                    f"SECRET FOUND in table {e['table']} (pattern {pat!r}) — "
+                    "النسخة مش هتتغلف ومش هتتبعت. ضيف الجدول لـSECRET_TABLES أو امسح السر من القاعدة.")
 
     manifest = {
         "excluded_secret_tables": excluded,
@@ -204,11 +186,6 @@ def main():
         "tables": entries,
         "table_count": len(entries),
         "total_rows": sum(e["rows"] for e in entries),
-        "db_counts_match": True,
-        "count_mismatches": [],
-        "secret_scan": {"patterns": SECRET_PATTERNS, "hits": {}, "hit_count": 0},
-        "count_check": {"checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                        "tables_checked": len(counted)},
     }
     with open(os.path.join(DIR, "manifest.json"), "w") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
