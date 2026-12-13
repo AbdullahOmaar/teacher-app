@@ -5,7 +5,7 @@ import { t } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
-import { Field, TextArea, TextInput } from '../../components/ui/form'
+import { Field, FieldError, TextArea, TextInput } from '../../components/ui/form'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import {
   ErrorState,
@@ -18,7 +18,7 @@ import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
 import { invalidatePrefixes } from '../../lib/invalidate'
 import { readComposerOpen, writeComposerOpen } from '../../lib/composerState'
 import { formatDateTimeLabel } from '../schedule/api'
-import { ticketStatusLabel, type TicketStatus } from './api'
+import { ticketStatusLabel, type SupportTicket, type TicketStatus } from './api'
 import {
   SUPPORT,
   useMyTickets,
@@ -61,9 +61,6 @@ export function SupportPage() {
   const [body, setBody] = useState('')
   const [subjectError, setSubjectError] = useState<string | null>(null)
   const [bodyError, setBodyError] = useState<string | null>(null)
-  const [openTicketId, setOpenTicketId] = useState<string | null>(null)
-  const [reply, setReply] = useState('')
-  const [replyError, setReplyError] = useState<string | null>(null)
   const [composerOpen, setComposerOpen] = useState(() =>
     readComposerOpen(COMPOSER_KEY),
   )
@@ -90,19 +87,13 @@ export function SupportPage() {
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
   const listQ = useMyTickets(teacherId, teacher.status === 'ready')
-  const threadQ = useTicketThread(
-    openTicketId ?? undefined,
-    openTicketId !== null,
-  )
   const submit = useSubmitSupportTicket(teacherId ?? '')
-  const replyM = useReplyToTicket()
 
   if (teacher.status === 'loading') return <LoadingState />
   if (teacher.status === 'signed-out') return <SignInRequired />
   if (teacher.status === 'no-teacher') return <NoTeacherProfile />
 
   const items = listQ.data ?? []
-  const thread = threadQ.data
 
   const onSend = () => {
     const s = subject.trim()
@@ -120,26 +111,6 @@ export function SupportPage() {
           toast(t('support.ticketSentToast'))
         },
         onError: () => toast(t('support.ticketSendError')),
-      },
-    )
-  }
-
-  const onReply = () => {
-    if (!openTicketId) return
-    const text = reply.trim()
-    if (text === '') {
-      setReplyError(t('support.replyRequired'))
-      return
-    }
-    setReplyError(null)
-    replyM.mutate(
-      { ticketId: openTicketId, body: text },
-      {
-        onSuccess: () => {
-          setReply('')
-          toast(t('support.replySentToast'))
-        },
-        onError: () => toast(t('support.replyError')),
       },
     )
   }
@@ -246,110 +217,9 @@ export function SupportPage() {
               /* شبكة بطاقات عند الديسكتوب (3A-930) — items-start حتى
                  لا يشدّ فتح تذكرة جاراتها */
               <div className="lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start">
-              {items.map((row, i) => {
-                const open = openTicketId === row.id
-                return (
-                  <Card
-                    key={row.id}
-                    className="rise-in mb-3 lg:mb-0"
-                    style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setOpenTicketId(open ? null : row.id)}
-                      className="w-full bg-transparent border-0 cursor-pointer text-start p-0 text-text"
-                    >
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-bold text-[15px] flex-1">
-                          {row.subject}
-                        </span>
-                        <span
-                          className={`text-[12.5px] font-bold rounded-full px-2.5 py-0.5 ${STATUS_BADGE[row.status]}`}
-                        >
-                          {ticketStatusLabel(row.status)}
-                        </span>
-                      </div>
-                      <div className="text-muted text-[12.5px]">
-                        {t('support.messagesCount', { count: row.messageCount })}
-                        {row.lastMessageAt
-                          ? ` — ${t('support.lastReplyLabel')}: ${formatDateTimeLabel(row.lastMessageAt)}`
-                          : ''}
-                      </div>
-                    </button>
-
-                    {open && (
-                      <div className="mt-3 pt-3 border-t border-border space-y-3">
-                        {threadQ.isPending ? (
-                          <LoadingState />
-                        ) : threadQ.isError || !thread ? (
-                          <ErrorState
-                            message={t('support.ticketsLoadError')}
-                            onRetry={() => void threadQ.refetch()}
-                          />
-                        ) : (
-                          <>
-                            {thread.messages.length === 0 ? (
-                              <p className="text-muted type-secondary mb-0">
-                                {t('support.ticketsEmpty')}
-                              </p>
-                            ) : (
-                              thread.messages.map((m) => (
-                                <div
-                                  key={m.id}
-                                  className={`rounded-xl px-3 py-2 text-[14px] leading-[1.8] ${
-                                    m.authorKind === 'admin'
-                                      ? 'bg-soft'
-                                      : 'bg-ok-soft'
-                                  }`}
-                                >
-                                  <div className="text-[12.5px] font-bold mb-1">
-                                    {m.authorKind === 'admin'
-                                      ? t('support.authorAdmin')
-                                      : t('support.authorYou')}{' '}
-                                    <span className="text-muted font-normal">
-                                      — {formatDateTimeLabel(m.createdAt)}
-                                    </span>
-                                  </div>
-                                  <div className="whitespace-pre-wrap">{m.body}</div>
-                                </div>
-                              ))
-                            )}
-                            {thread.status === 'closed' ? (
-                              <p className="text-muted type-secondary mb-0">
-                                {t('support.ticketClosedNote')}
-                              </p>
-                            ) : (
-                              <>
-                                <Field
-                                  label={t('support.replyLabel')}
-                                  error={replyError}
-                                >
-                                  <TextArea
-                                    value={reply}
-                                    onChange={(e) => setReply(e.target.value)}
-                                    placeholder={t('support.replyPlaceholder')}
-                                    maxLength={4000}
-                                    rows={3}
-                                  />
-                                </Field>
-                                <div className="flex">
-                                  <Button
-                                    size="sm"
-                                    onClick={onReply}
-                                    disabled={replyM.isPending}
-                                  >
-                                    {t('support.sendReply')}
-                                  </Button>
-                                </div>
-                              </>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </Card>
-                )
-              })}
+                {items.map((row, i) => (
+                  <TicketCard key={row.id} row={row} index={i} />
+                ))}
               </div>
             )}
           </>
@@ -367,5 +237,183 @@ export function SupportPage() {
         <FeedbackSection teacherId={teacherId} isOwner={isOwner} />
       </div>
     </PullToRefresh>
+  )
+}
+
+/**
+ * بطاقة تذكرة واحدة: العنوان والحالة، وتحتها الخيط ظاهر دايمًا.
+ * طلب المالك 2026-12-13: «الرسائل سيبها موجودة على شكل رسائل وردود» —
+ * فلا طيّ ولا إخفاء للخيط، وآخر الخيط حقل رد بشكل كومنت.
+ */
+function TicketCard({ row, index }: { row: SupportTicket; index: number }) {
+  return (
+    <Card
+      className="rise-in mb-3 lg:mb-0"
+      style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
+    >
+      <div className="flex items-center gap-2 mb-1">
+        <span className="font-bold text-[15px] flex-1">{row.subject}</span>
+        <span
+          className={`text-[12.5px] font-bold rounded-full px-2.5 py-0.5 ${STATUS_BADGE[row.status]}`}
+        >
+          {ticketStatusLabel(row.status)}
+        </span>
+      </div>
+      <div className="text-muted text-[12.5px] mb-3">
+        {t('support.messagesCount', { count: row.messageCount })}
+        {row.lastMessageAt
+          ? ` — ${t('support.lastReplyLabel')}: ${formatDateTimeLabel(row.lastMessageAt)}`
+          : ''}
+      </div>
+      <TicketThread ticketId={row.id} />
+    </Card>
+  )
+}
+
+/** خيط التذكرة: الرسائل والردود زي الشات، وفوقهم حقل الرد */
+function TicketThread({ ticketId }: { ticketId: string }) {
+  const threadQ = useTicketThread(ticketId, true)
+
+  if (threadQ.isPending) return <LoadingState />
+  if (threadQ.isError || !threadQ.data) {
+    return (
+      <ErrorState
+        message={t('support.ticketsLoadError')}
+        onRetry={() => void threadQ.refetch()}
+      />
+    )
+  }
+
+  const thread = threadQ.data
+
+  return (
+    <div className="pt-3 border-t border-border space-y-3">
+      {thread.messages.length === 0 ? (
+        <p className="text-muted type-secondary mb-0">
+          {t('support.ticketsEmpty')}
+        </p>
+      ) : (
+        thread.messages.map((m) => (
+          <div
+            key={m.id}
+            className={`rounded-xl px-3 py-2 text-[14px] leading-[1.8] ${
+              m.authorKind === 'admin' ? 'bg-soft' : 'bg-ok-soft'
+            }`}
+          >
+            <div className="text-[12.5px] font-bold mb-1">
+              {m.authorKind === 'admin'
+                ? t('support.authorAdmin')
+                : t('support.authorYou')}{' '}
+              <span className="text-muted font-normal">
+                — {formatDateTimeLabel(m.createdAt)}
+              </span>
+            </div>
+            <div className="whitespace-pre-wrap">{m.body}</div>
+          </div>
+        ))
+      )}
+      {thread.status === 'closed' ? (
+        <p className="text-muted type-secondary mb-0">
+          {t('support.ticketClosedNote')}
+        </p>
+      ) : (
+        <ReplyField ticketId={ticketId} />
+      )}
+    </div>
+  )
+}
+
+/**
+ * حقل الرد على الرسائل بشكل «كومنت» (طلب المالك 2026-12-13): سطر واحد
+ * رفيع تحت آخر رسالة، يتوسّع بلمسة، ويتقفل بعد الإرسال — بدل بلوك
+ * كبير (عنوان + مربّع ٣ أسطر + زر في سطر لوحده) كان بياخد ١٨١px.
+ */
+function ReplyField({ ticketId }: { ticketId: string }) {
+  const toast = useToast()
+  const replyM = useReplyToTicket()
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const areaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const expand = () => {
+    setOpen(true)
+    requestAnimationFrame(() => areaRef.current?.focus())
+  }
+
+  const submit = () => {
+    const body = text.trim()
+    if (body === '') {
+      setError(t('support.replyRequired'))
+      return
+    }
+    setError(null)
+    replyM.mutate(
+      { ticketId, body },
+      {
+        onSuccess: () => {
+          setText('')
+          setOpen(false)
+          toast(t('support.replySentToast'))
+        },
+        onError: () => toast(t('support.replyError')),
+      },
+    )
+  }
+
+  if (!open) {
+    /* الحالة المطوية: سطر واحد — سطر الكتابة + أيقونة إرسال صغيرة */
+    return (
+      <div className="flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <TextInput
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={expand}
+            placeholder={t('support.replyPlaceholder')}
+            aria-label={t('support.replyLabel')}
+            maxLength={4000}
+          />
+        </div>
+        <Button
+          size="sm"
+          onClick={() => (text.trim() === '' ? expand() : submit())}
+          disabled={replyM.isPending}
+          aria-label={t('support.sendReply')}
+          title={t('support.sendReply')}
+        >
+          <Send size={18} />
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      onBlur={(e) => {
+        if (
+          !e.currentTarget.contains(e.relatedTarget as Node | null) &&
+          text.trim() === ''
+        ) {
+          setOpen(false)
+        }
+      }}
+    >
+      <TextArea
+        ref={areaRef}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={t('support.replyPlaceholder')}
+        aria-label={t('support.replyLabel')}
+        maxLength={4000}
+        rows={2}
+      />
+      {error ? <FieldError message={error} /> : null}
+      <div className="flex justify-end mt-2">
+        <Button size="sm" onClick={submit} disabled={replyM.isPending}>
+          {t('support.sendReply')}
+        </Button>
+      </div>
+    </div>
   )
 }
