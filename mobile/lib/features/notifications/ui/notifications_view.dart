@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/error/app_error_l10n.dart';
 import 'package:mister/core/ui/format.dart';
@@ -13,17 +14,73 @@ import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/notifications/domain/models/alert.dart';
 import 'package:mister/features/notifications/ui/notifications_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// فتح رابط واتساب خارج التطبيق — الفشل توست مهذب، لا خطأ خام
+/// (نفس نمط شاشة المتعثرين).
+Future<void> _openWhatsApp(BuildContext context, String url) async {
+  final launched = await launchUrl(
+    Uri.parse(url),
+    mode: LaunchMode.externalApplication,
+  );
+  if (!launched && context.mounted) {
+    showAppToast(
+      context,
+      AppLocalizations.of(context).atrisk_wa_open_failed_toast,
+    );
+  }
+}
+
+/// زر واتساب — مرآة WaButton في الويب (حبة خضراء خفيفة).
+class _WaButton extends StatelessWidget {
+  const _WaButton({required this.url, required this.label});
+
+  final String url;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return InkWell(
+      onTap: () => _openWhatsApp(context, url),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: colors.okSoft,
+          border: Border.all(color: colors.okText.withValues(alpha: 0.3)),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.chat_bubble_outline, size: 16, color: colors.okText),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: colors.okText,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// شاشة الإشعارات — تنبيهات مجمّعة بالترتيب القانوني للويب
 /// (att ← absence ← prepaid ← fin ← grade ← proof ← backup).
 ///
-/// الضغط على تنبيه ينتقل لوجهته حيث يوجد المسار في التطبيق،
-/// وإلا رسالة مهذبة («قريبًا») — لا طريق مسدود ولا خطأ خام.
+/// الضغط على تنبيه ينتقل لوجهته (كل وجهات الويب لها مسار في
+/// التطبيق الآن: حضور/طالب/مجموعة/تقييم/فواتير/نسخ احتياطي)،
+/// وزر واتساب مرآة WaButton في الويب يفتح الرابط خارجيًا —
+/// الفشل توست مهذب، لا خطأ خام.
 ///
 /// ملاحظات عقد:
-/// - `waUrl` يُحمل في النموذج لكنه غير قابل للتنفيذ في هذه الدفعة
-///   (لا `url_launcher` في التطبيق بعد — نفس قيد زر واتساب
-///   المتعثرين في F2-T2)؛ فلا زر واتساب هنا.
 /// - إجراءات المتأخرات (نسخ القائمة/التذكير العام) تستخدم
 ///   ‏`overdueListText` حرفيًا من الموديل.
 class NotificationsView extends ConsumerWidget {
@@ -235,7 +292,21 @@ class _AlertRowState extends State<_AlertRow> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(item.text, style: theme.textTheme.bodyMedium),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(item.text, style: theme.textTheme.bodyMedium),
+                ),
+                if (item.waUrl != null) ...[
+                  const SizedBox(width: 8),
+                  _WaButton(
+                    url: item.waUrl!,
+                    label: l10n.notifications_page_wa_reminder,
+                  ),
+                ],
+              ],
+            ),
             if (item.detail != null && item.detail!.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(item.detail!, style: theme.textTheme.bodySmall),
@@ -273,48 +344,135 @@ class _AlertRowState extends State<_AlertRow> {
 
   List<Widget> _expandedChildren(AppLocalizations l10n, AlertItem item) {
     final theme = Theme.of(context);
+    final colors = context.appColors;
     final children = <Widget>[];
+
+    // صف عضو موسّع مرآة الويب: الاسم سطرًا + المعلومة سطرًا أسفله
+    // (الضغط يفتح ملف الطالب) وزر واتساب — أو «لا رقم ولي أمر».
+    Widget memberRow({
+      required String studentId,
+      required String name,
+      required String info,
+      required String? waUrl,
+      required String waLabel,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: () => context.push('/students/$studentId'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      info,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.muted,
+                        fontSize: 12.5,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (waUrl != null)
+              _WaButton(url: waUrl, label: waLabel)
+            else
+              Text(
+                l10n.notifications_page_no_guardian_phone,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.muted,
+                  fontSize: 12,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
     for (final invoice in item.invoices) {
       children.add(
         Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text(
-            l10n.notifications_page_invoice_balance(
-              formatAmount(invoice.balance),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: InkWell(
+            onTap: () => context.push('/invoices/${invoice.invoiceId}'),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${invoice.groupName} · ${periodLabel(l10n, invoice.periodMonth)}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: colors.warnSoft,
+                    border: Border.all(
+                      color: colors.warnText.withValues(alpha: 0.4),
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    l10n.notifications_page_invoice_balance(
+                      formatAmount(invoice.balance),
+                    ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: colors.warnText,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            style: theme.textTheme.bodySmall,
           ),
         ),
       );
     }
     for (final student in item.lowStudents) {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text(
-            l10n.notifications_page_grade_member_score(
-              formatAmount(student.maxScore),
-              '${student.pct}',
-              formatAmount(student.score),
-            ),
-            style: theme.textTheme.bodySmall,
-          ),
+      children.add(memberRow(
+        studentId: student.studentId,
+        name: student.studentName,
+        info: l10n.notifications_page_grade_member_score(
+          formatAmount(student.maxScore),
+          '${student.pct}',
+          formatAmount(student.score),
         ),
-      );
+        waUrl: student.waUrl,
+        waLabel: l10n.notifications_page_send_grade,
+      ),);
     }
     for (final member in item.prepaidMembers) {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text(
-            l10n.notifications_page_prepaid_member_left(
-              '${member.left}',
-              '${member.prepaid}',
-            ),
-            style: theme.textTheme.bodySmall,
-          ),
+      children.add(memberRow(
+        studentId: member.studentId,
+        name: member.studentName,
+        info: l10n.notifications_page_prepaid_member_left(
+          '${member.left}',
+          '${member.prepaid}',
         ),
-      );
+        waUrl: member.waUrl,
+        waLabel: l10n.notifications_page_wa_reminder,
+      ),);
     }
     return children;
   }
@@ -344,7 +502,15 @@ class _AlertRowState extends State<_AlertRow> {
       context.push('/grades/$id');
       return;
     }
-    // /invoices (F2-T1) و/backup لا مسار لهما في التطبيق بعد.
+    if (to == '/invoices' || to.startsWith('/invoices/')) {
+      context.push(to);
+      return;
+    }
+    if (to == '/backup') {
+      context.push(to);
+      return;
+    }
+    // وجهة لا يعرفها التطبيق (انحراف نسخ) — رسالة مهذبة لا خطأ خام.
     _comingSoon(context, l10n);
   }
 

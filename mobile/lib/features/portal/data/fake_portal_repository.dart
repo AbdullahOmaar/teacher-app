@@ -426,6 +426,19 @@ class FakePortalRepository implements PortalRepository {
     required String ext,
   }) async {
     await _delay();
+    // الإثبات المرسل يظهر في السجل «قيد مراجعة المدرس» كما الخادم.
+    _proofs.insert(
+      0,
+      PortalProof(
+        id: 'proof-fake-${_proofs.length + 1}',
+        amount: amount,
+        method: method,
+        status: PaymentProofStatus.pending,
+        rejectionReason: null,
+        createdAt: '2026-11-29T00:00:00.000Z',
+        reviewedAt: null,
+      ),
+    );
   }
 
   @override
