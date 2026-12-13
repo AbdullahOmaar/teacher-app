@@ -10,6 +10,8 @@ class ProfileContentState {
   const ProfileContentState({
     this.status = const UiState.loading(),
     this.saving = false,
+    this.uploading = false,
+    this.uploadedName,
     this.deletingId,
     this.messageKey,
     this.errorKey,
@@ -17,6 +19,10 @@ class ProfileContentState {
 
   final UiState<List<ProfileContent>> status;
   final bool saving;
+  final bool uploading;
+
+  /// اسم ملف PDF رُفع وملأ الرابط (رسالة الويب الحرفية).
+  final String? uploadedName;
 
   /// معرّف العنصر الجاري حذفه (تأكيد خطوتين في الـView).
   final String? deletingId;
@@ -35,6 +41,9 @@ class ProfileContentState {
   ProfileContentState copyWith({
     UiState<List<ProfileContent>>? status,
     bool? saving,
+    bool? uploading,
+    String? uploadedName,
+    bool clearUploadedName = false,
     String? deletingId,
     bool clearDeletingId = false,
     String? messageKey,
@@ -45,6 +54,9 @@ class ProfileContentState {
       ProfileContentState(
         status: status ?? this.status,
         saving: saving ?? this.saving,
+        uploading: uploading ?? this.uploading,
+        uploadedName:
+            clearUploadedName ? null : (uploadedName ?? this.uploadedName),
         deletingId: clearDeletingId ? null : (deletingId ?? this.deletingId),
         messageKey: clearMessageKey ? null : (messageKey ?? this.messageKey),
         errorKey: clearErrorKey ? null : (errorKey ?? this.errorKey),
@@ -134,6 +146,32 @@ class ProfileContentViewModel extends Notifier<ProfileContentState> {
       state = state.copyWith(messageKey: 'profile_saved_toast');
     } on AppError catch (e) {
       state = state.copyWith(errorKey: e.arbKey);
+    }
+  }
+
+  /// اختيار PDF كتاب من الجهاز ورفعه — يعيد الرابط العام ليملأ
+  /// حقل الرابط (الحفظ خطوة منفصلة كما في الويب — 0105).
+  Future<String?> pickAndUploadBookPdf() async {
+    if (state.uploading) return null;
+    final picked = await ref.read(profilePdfPickerProvider).pick();
+    if (picked == null) return null;
+    state = state.copyWith(
+      uploading: true,
+      clearErrorKey: true,
+      clearUploadedName: true,
+    );
+    try {
+      final url = await _repo.uploadBookPdf(
+        await _teacherId(),
+        bytes: picked.bytes,
+        contentType: picked.contentType,
+        name: picked.name,
+      );
+      state = state.copyWith(uploading: false, uploadedName: picked.name);
+      return url;
+    } on AppError catch (e) {
+      state = state.copyWith(uploading: false, errorKey: e.arbKey);
+      return null;
     }
   }
 

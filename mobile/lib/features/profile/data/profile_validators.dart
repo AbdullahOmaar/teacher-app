@@ -354,3 +354,384 @@ String buildPublicProfileUrl(String origin, String slug) =>
   }
   return null;
 }
+
+// ---------------------------------------------------------------------------
+// يوتيوب + الدروس + الملفات + الحمولة العامة (مزامنة 2026-12-10)
+// مرآة youtube.ts / lessons.ts / api.ts في الويب حرفيًا.
+// ---------------------------------------------------------------------------
+
+/// مرجع يوتيوب مفهوم: فيديو أو قائمة تشغيل.
+sealed class YouTubeRef {
+  const YouTubeRef();
+}
+
+class YouTubeVideoRef extends YouTubeRef {
+  const YouTubeVideoRef(this.videoId);
+  final String videoId;
+}
+
+class YouTubePlaylistRef extends YouTubeRef {
+  const YouTubePlaylistRef(this.playlistId);
+  final String playlistId;
+}
+
+final RegExp _videoIdRe = RegExp(r'^[A-Za-z0-9_-]{11}$');
+final RegExp _playlistIdRe = RegExp(r'^[A-Za-z0-9_-]{10,}$');
+const Set<String> _youtubeHosts = {
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'www.youtube-nocookie.com',
+  'youtube-nocookie.com',
+};
+
+/// فهم رابط يوتيوب — مرآة parseYouTubeUrl في الويب حرفيًا.
+YouTubeRef? parseYouTubeUrl(String? raw) {
+  if (raw == null) return null;
+  final uri = Uri.tryParse(raw.trim());
+  if (uri == null) return null;
+  if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+  final host = uri.host.toLowerCase();
+  final seg = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (host == 'youtu.be') {
+    final id = seg.isEmpty ? '' : seg[0];
+    return _videoIdRe.hasMatch(id) ? YouTubeVideoRef(id) : null;
+  }
+  if (!_youtubeHosts.contains(host)) return null;
+  if (seg.isEmpty) return null;
+  switch (seg[0]) {
+    case 'watch':
+      final v = uri.queryParameters['v'] ?? '';
+      if (_videoIdRe.hasMatch(v)) return YouTubeVideoRef(v);
+      final list = uri.queryParameters['list'] ?? '';
+      if (_playlistIdRe.hasMatch(list)) return YouTubePlaylistRef(list);
+      return null;
+    case 'playlist':
+      final list = uri.queryParameters['list'] ?? '';
+      return _playlistIdRe.hasMatch(list) ? YouTubePlaylistRef(list) : null;
+    case 'embed':
+      if (seg.length > 1 && seg[1] == 'videoseries') {
+        final list = uri.queryParameters['list'] ?? '';
+        return _playlistIdRe.hasMatch(list) ? YouTubePlaylistRef(list) : null;
+      }
+      final id = seg.length > 1 ? seg[1] : '';
+      return _videoIdRe.hasMatch(id) ? YouTubeVideoRef(id) : null;
+    case 'shorts':
+    case 'live':
+      final id = seg.length > 1 ? seg[1] : '';
+      return _videoIdRe.hasMatch(id) ? YouTubeVideoRef(id) : null;
+    default:
+      return null;
+  }
+}
+
+/// الصورة المصغّرة الرسمية للفيديو (القوائم بلا مصغّرة رسمية).
+String? youTubeThumbnailUrl(YouTubeRef ref) => switch (ref) {
+      YouTubeVideoRef(:final videoId) =>
+        'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
+      YouTubePlaylistRef() => null,
+    };
+
+/// تحقق إدخال درس (0113) — مرآة validateLessonInput في الويب:
+/// العنوان أولًا، ثم «القائمة فيديوهات بس»، ثم شكل كل نوع.
+String? validateLessonInput(LessonInput input, ProfileContentKind parentKind) {
+  if (input.title.trim().isEmpty || input.title.length > 160) {
+    return 'profile_err_title_required';
+  }
+  if (parentKind == ProfileContentKind.playlist &&
+      input.kind != ProfileLessonKind.video) {
+    return 'profile_err_lesson_kind_for_playlist';
+  }
+  switch (input.kind) {
+    case ProfileLessonKind.video:
+      final ref = parseYouTubeUrl(input.externalUrl);
+      if (ref is! YouTubeVideoRef) {
+        return 'profile_err_lesson_video_invalid';
+      }
+    case ProfileLessonKind.pdf:
+      if (input.externalUrl == null ||
+          !isValidExternalUrl(input.externalUrl!)) {
+        return 'profile_err_url_invalid';
+      }
+    case ProfileLessonKind.article:
+      if (input.body == null || input.body!.trim().isEmpty) {
+        return 'profile_err_body_required';
+      }
+  }
+  return null;
+}
+
+/// تحويل الأرقام العربية المشرقية لمقابلاتها اللاتينية.
+String _toAsciiDigits(String s) => s.replaceAllMapped(
+      RegExp(r'[٠-٩]'),
+      (m) => '${m.group(0)!.codeUnitAt(0) - 0x660}',
+    );
+
+final RegExp _clockRe = RegExp(r'^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$');
+
+/// فهم تسمية مدة بصيغة ساعة — مرآة parseDurationLabelSeconds.
+int? parseDurationLabelSeconds(String? label) {
+  if (label == null) return null;
+  final m = _clockRe.firstMatch(_toAsciiDigits(label.trim()));
+  if (m == null) return null;
+  final first = int.parse(m.group(1)!);
+  final second = int.parse(m.group(2)!);
+  final third = m.group(3);
+  return third == null
+      ? first * 60 + second
+      : first * 3600 + second * 60 + int.parse(third);
+}
+
+/// تنسيق ثوانٍ لتسمية ساعة — مرآة formatDurationSeconds.
+String formatDurationSeconds(int totalSeconds) {
+  String pad2(int n) => n.toString().padLeft(2, '0');
+  final h = totalSeconds ~/ 3600;
+  final m = (totalSeconds % 3600) ~/ 60;
+  final s = totalSeconds % 60;
+  return h > 0 ? '$h:${pad2(m)}:${pad2(s)}' : '$m:${pad2(s)}';
+}
+
+/// إجمالي مدة دروس — null لو ولا تسمية قابلة للفهم.
+String? totalDurationLabel(Iterable<String?> labels) {
+  var total = 0;
+  var any = false;
+  for (final label in labels) {
+    final secs = parseDurationLabelSeconds(label);
+    if (secs != null) {
+      total += secs;
+      any = true;
+    }
+  }
+  return any ? formatDurationSeconds(total) : null;
+}
+
+/// bucket محتوى الكتب/الدروس (0105) وحد ملف PDF (20MB).
+const String profileContentBucket = 'teacher-content';
+const int bookPdfMaxBytes = 20 * 1024 * 1024;
+
+/// تحقق نقي من ملف PDF مختار — مرآة validateBookPdfFile.
+String? validateBookPdfFile({
+  required String? contentType,
+  required int size,
+  required String name,
+}) {
+  final isPdf =
+      contentType == 'application/pdf' || name.toLowerCase().endsWith('.pdf');
+  if (!isPdf) return 'profile_err_pdf_invalid';
+  if (size > bookPdfMaxBytes) return 'profile_err_pdf_too_large';
+  return null;
+}
+
+/// مسار التخزين من رابط عام خاص بنا — null للروابط الخارجية فلا
+/// يُحذف من التخزين شيء ليس لنا أبدًا (مرآة bookFileStoragePath).
+String? bookFileStoragePath(String? url) =>
+    _storagePathFromPublicUrl(url, profileContentBucket);
+
+/// نفسها لصور الملف في bucket الشعار (مرآة profileImageStoragePath).
+String? profileImageStoragePath(String? url) =>
+    _storagePathFromPublicUrl(url, 'brand-logos');
+
+String? _storagePathFromPublicUrl(String? url, String bucket) {
+  if (url == null) return null;
+  final marker = '/storage/v1/object/public/$bucket/';
+  final idx = url.indexOf(marker);
+  if (idx < 0) return null;
+  final path = url.substring(idx + marker.length).split(RegExp(r'[?#]'))[0];
+  if (path.isEmpty) return null;
+  try {
+    return Uri.decodeComponent(path);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// هل الرابط ملف PDF؟ — لشارة العرض (مرآة isPdfContentUrl).
+bool isPdfContentUrl(String? url) {
+  if (url == null) return false;
+  if (bookFileStoragePath(url) != null) return true;
+  return url.split(RegExp(r'[?#]'))[0].toLowerCase().endsWith('.pdf');
+}
+
+/// تحقق نقي من ملف صورة ملف — مرآة validateProfileImageFile
+/// (نفس قيود الشعار: JPEG/PNG/WebP + 2MB).
+String? validateProfileImageFile({
+  required String? contentType,
+  required int size,
+}) {
+  const allowed = {'image/jpeg', 'image/png', 'image/webp'};
+  if (!allowed.contains(contentType)) return 'profile_img_format_invalid';
+  if (size > 2 * 1024 * 1024) return 'profile_img_too_large';
+  return null;
+}
+
+final RegExp _accentRe = RegExp(r'^#[0-9a-fA-F]{6}$');
+
+String? _asString(Object? v) => v is String && v.isNotEmpty ? v : null;
+
+Map<String, dynamic>? _asRecord(Object? v) =>
+    v is Map ? v.cast<String, dynamic>() : null;
+
+List<PublicProfileLesson> _parsePublicLessons(Object? v) {
+  if (v is! List) return const [];
+  final out = <PublicProfileLesson>[];
+  for (final item in v) {
+    final r = _asRecord(item);
+    if (r == null) continue;
+    final id = _asString(r['id']);
+    final title = _asString(r['title']);
+    final kind = ProfileLessonKind.values
+        .where((k) => k.name == r['lesson_kind'])
+        .firstOrNull;
+    if (id == null || title == null || kind == null) continue;
+    final externalUrl = _asString(r['external_url']);
+    final body = _asString(r['body']);
+    if (kind == ProfileLessonKind.article
+        ? body == null
+        : externalUrl == null) {
+      continue;
+    }
+    out.add(
+      PublicProfileLesson(
+        id: id,
+        title: title,
+        kind: kind,
+        externalUrl: externalUrl,
+        body: body,
+        durationLabel: _asString(r['duration_label']),
+      ),
+    );
+  }
+  return out;
+}
+
+List<PublicProfileLinkItem> _parseLinkItems(Object? v, {bool withLessons = false}) {
+  if (v is! List) return const [];
+  final out = <PublicProfileLinkItem>[];
+  for (final item in v) {
+    final r = _asRecord(item);
+    if (r == null) continue;
+    final id = _asString(r['id']);
+    final title = _asString(r['title']);
+    final url = _asString(r['external_url']);
+    if (id == null || title == null || url == null) continue;
+    out.add(
+      PublicProfileLinkItem(
+        id: id,
+        title: title,
+        description: _asString(r['description']),
+        externalUrl: url,
+        lessons: withLessons ? _parsePublicLessons(r['lessons']) : const [],
+      ),
+    );
+  }
+  return out;
+}
+
+/// محلّل صارم لحمولة public_teacher_profile — مرآة parsePublicProfile
+/// في الويب: الحقول المعلنة فقط، وأي تشوّه جوهري = null (غير موجودة).
+/// [publicStorageUrl] يبني رابط الشعار العام من مساره (bucket عام).
+PublicProfile? parsePublicProfile(
+  Object? data, {
+  required String? Function(String bucket, String path) publicStorageUrl,
+}) {
+  final root = _asRecord(data);
+  if (root == null || root['found'] != true) return null;
+  final teacher = _asRecord(root['teacher']);
+  if (teacher == null) return null;
+  final displayName = _asString(teacher['display_name']);
+  final slug = _asString(teacher['slug']);
+  if (displayName == null || slug == null) return null;
+
+  final brand = _asRecord(root['brand']);
+  final posts = <PublicProfilePost>[];
+  if (root['posts'] is List) {
+    for (final item in root['posts'] as List) {
+      final r = _asRecord(item);
+      if (r == null) continue;
+      final id = _asString(r['id']);
+      final title = _asString(r['title']);
+      final body = _asString(r['body']);
+      if (id == null || title == null || body == null) continue;
+      posts.add(
+        PublicProfilePost(
+          id: id,
+          title: title,
+          body: body,
+          createdAt: _asString(r['created_at']) ?? '',
+        ),
+      );
+    }
+  }
+  final articles = <PublicProfileArticle>[];
+  if (root['articles'] is List) {
+    for (final item in root['articles'] as List) {
+      final r = _asRecord(item);
+      if (r == null) continue;
+      final id = _asString(r['id']);
+      final title = _asString(r['title']);
+      final body = _asString(r['body']);
+      if (id == null || title == null || body == null) continue;
+      articles.add(
+        PublicProfileArticle(
+          id: id,
+          title: title,
+          description: _asString(r['description']),
+          body: body,
+          createdAt: _asString(r['created_at']) ?? '',
+        ),
+      );
+    }
+  }
+  final ratings = _asRecord(root['ratings']);
+  final ratingItems = <PublicProfileRatingItem>[];
+  if (ratings != null && ratings['items'] is List) {
+    for (final item in ratings['items'] as List) {
+      final r = _asRecord(item);
+      if (r == null) continue;
+      final id = _asString(r['id']);
+      final stars = r['stars'];
+      if (id == null || stars is! num) continue;
+      ratingItems.add(
+        PublicProfileRatingItem(
+          id: id,
+          stars: stars.toInt(),
+          comment: _asString(r['comment']),
+          reviewerKind: r['reviewer_kind'] == 'guardian'
+              ? ProfileReviewerKind.guardian
+              : ProfileReviewerKind.student,
+          studentName: _asString(r['student_name']) ?? '',
+          createdAt: _asString(r['created_at']) ?? '',
+        ),
+      );
+    }
+  }
+  final booking = _asRecord(root['booking']);
+  final accent = brand == null ? null : _asString(brand['accent']);
+  final logoPath = brand == null ? null : _asString(brand['logo_path']);
+  final count = ratings?['count'];
+  final average = ratings?['average'];
+  return PublicProfile(
+    displayName: displayName,
+    avatarUrl: safeImageUrl(_asString(teacher['avatar_url'])),
+    planSlug: _asString(teacher['plan_slug']),
+    headline: _asString(teacher['headline']),
+    bio: _asString(teacher['bio']),
+    coverImageUrl: safeImageUrl(_asString(teacher['cover_image_url'])),
+    slug: slug,
+    brandName: brand == null ? null : _asString(brand['name']),
+    brandLogoUrl:
+        logoPath == null ? null : publicStorageUrl('brand-logos', logoPath),
+    brandAccent:
+        accent != null && _accentRe.hasMatch(accent) ? accent.toLowerCase() : null,
+    posts: posts,
+    articles: articles,
+    books: _parseLinkItems(root['books']),
+    courses: _parseLinkItems(root['courses'], withLessons: true),
+    playlists: _parseLinkItems(root['playlists'], withLessons: true),
+    ratingsCount: count is num ? count.toInt() : 0,
+    ratingsAverage: average is num ? average.toDouble() : null,
+    ratings: ratingItems,
+    bookingAvailable: booking?['available'] == true,
+  );
+}

@@ -13,11 +13,11 @@ import 'package:mister/core/widgets/app_toast.dart';
 import 'package:mister/core/widgets/list_row.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/states.dart';
+import 'package:mister/features/profile/data/profile_models.dart';
 import 'package:mister/features/profile/data/profile_validators.dart';
 import 'package:mister/features/profile/ui/profile_l10n.dart';
 import 'package:mister/features/profile/ui/profile_manage_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// شاشة إدارة الصفحة العامة (F3-T5 — عقود v3.3 §9-3).
 ///
@@ -159,8 +159,10 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
     _sync(_headline, state.headline);
     _sync(_bio, state.bio);
     _sync(_cover, state.coverUrl);
-    final coverUrl = safeImageUrl(data.profile?.coverImageUrl);
-    final avatarUrl = safeImageUrl(data.teacher.avatarUrl);
+    final coverUrl = safeImageUrl(
+      state.coverUrl.isEmpty ? null : state.coverUrl,
+    );
+    final avatarUrl = safeImageUrl(state.avatarUrl);
     final entitled = data.entitlements?.personalPage ?? false;
     final publicUrl = state.publicUrl;
 
@@ -184,9 +186,9 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
               IconButton(
                 icon: const Icon(Icons.open_in_new),
                 tooltip: l10n.profile_view_page,
-                onPressed: publicUrl == null
+                onPressed: state.displayHandle.isEmpty
                     ? null
-                    : () => _openPublicPage(context, publicUrl),
+                    : () => context.push('/t/${state.displayHandle}'),
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
@@ -195,20 +197,28 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (coverUrl != null)
-                    Image.network(
+                  GestureDetector(
+                    onTap: () => vm.uploadImage(ProfileImageKind.cover),
+                    child: coverUrl != null
+                        ? Image.network(
                       coverUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, _, __) => Container(
-                        color: colors.soft,
-                        child: const Icon(Icons.image_outlined, size: 48),
-                      ),
-                    )
-                  else
-                    Container(
-                      color: colors.soft,
-                      child: const Icon(Icons.image_outlined, size: 48),
-                    ),
+                            errorBuilder: (context, _, __) => Container(
+                              color: colors.soft,
+                              child: const Icon(
+                                Icons.image_outlined,
+                                size: 48,
+                              ),
+                            ),
+                          )
+                        : Container(
+                            color: colors.soft,
+                            child: const Icon(
+                              Icons.image_outlined,
+                              size: 48,
+                            ),
+                          ),
+                  ),
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -230,10 +240,13 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        AppAvatar(
-                          name: data.teacher.displayName,
-                          size: 72,
-                          imageUrl: avatarUrl,
+                        GestureDetector(
+                          onTap: () => vm.uploadImage(ProfileImageKind.avatar),
+                          child: AppAvatar(
+                            name: data.teacher.displayName,
+                            size: 72,
+                            imageUrl: avatarUrl,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -283,7 +296,10 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
                     _buildLockBanner(context),
                   ],
                   const SizedBox(height: 12),
-                  _buildFormCard(context, state, vm),
+                  if (state.pageStatus?.entitled == false)
+                    _buildPlanLockCard(context)
+                  else
+                    _buildFormCard(context, state, vm),
                   const SizedBox(height: 12),
                   _buildSectionsCard(context, data),
                   const SizedBox(height: 12),
@@ -461,23 +477,35 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
             label: l10n.profile_headline_label,
             controller: _headline,
             hint: l10n.profile_headline_placeholder,
+            maxLength: 120,
             onChanged: vm.setHeadline,
           ),
           const SizedBox(height: 12),
-          AppTextField(
+          AppTextArea(
             label: l10n.profile_bio_label,
             controller: _bio,
             hint: l10n.profile_bio_placeholder,
-            maxLines: 4,
+            maxLines: 5,
+            maxLength: 4000,
             onChanged: vm.setBio,
           ),
           const SizedBox(height: 12),
-          AppTextField(
+          _buildImageField(
+            context,
+            state,
+            vm,
+            kind: ProfileImageKind.avatar,
+            label: l10n.profile_avatar_label,
+            url: state.avatarUrl,
+          ),
+          const SizedBox(height: 12),
+          _buildImageField(
+            context,
+            state,
+            vm,
+            kind: ProfileImageKind.cover,
             label: l10n.profile_cover_label,
-            controller: _cover,
-            hint: l10n.profile_cover_hint,
-            keyboardType: TextInputType.url,
-            onChanged: vm.setCoverUrl,
+            url: state.coverUrl.isEmpty ? null : state.coverUrl,
           ),
           // SwitchListTile = ListTile داخليًا: بلا Material خاصة
           // به يخفي DecoratedBox البطاقة حبره (فحص فلاتر في
@@ -551,9 +579,9 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
             icon: Icons.open_in_new,
             variant: AppButtonVariant.soft,
             full: true,
-            onPressed: publicUrl == null
+            onPressed: state.displayHandle.isEmpty
                 ? null
-                : () => _openPublicPage(context, publicUrl),
+                : () => context.push('/t/${state.displayHandle}'),
           ),
           const SizedBox(height: 8),
           AppButton(
@@ -578,16 +606,110 @@ class _ProfileManageViewState extends ConsumerState<ProfileManageView> {
     );
   }
 
-  Future<void> _openPublicPage(BuildContext context, String url) async {
-    final launched = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
+  /// حقل صورة (شخصية/غلاف) — مرآة `ProfileImageField.tsx`: معاينة
+  /// + رفع/تغيير + حذف عند وجود قيمة؛ بلا حقل رابط (أمر مالك
+  /// 2026-11-30 «بلاش اللينكات»)؛ الحفظ تلقائي في الفيوموديل.
+  Widget _buildImageField(
+    BuildContext context,
+    ProfileManageState state,
+    ProfileManageViewModel vm, {
+    required ProfileImageKind kind,
+    required String label,
+    required String? url,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final theme = Theme.of(context);
+    final uploading = state.uploadingImage == kind;
+    final busy = state.uploadingImage != null;
+    final safeUrl = safeImageUrl(url);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 13.5, height: 1.6, color: colors.muted),
+        ),
+        const SizedBox(height: 6),
+        if (safeUrl != null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(
+              safeUrl,
+              height: kind == ProfileImageKind.cover ? 120 : 72,
+              width: kind == ProfileImageKind.cover ? double.infinity : 72,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                height: kind == ProfileImageKind.cover ? 120 : 72,
+                color: colors.soft,
+                child: const Icon(Icons.image_outlined),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: [
+            AppButton(
+              label: uploading
+                  ? l10n.profile_img_uploading
+                  : (url == null || url.isEmpty
+                      ? l10n.profile_img_upload
+                      : l10n.profile_img_change),
+              icon: Icons.upload_outlined,
+              variant: AppButtonVariant.soft,
+              loading: uploading,
+              onPressed: busy ? null : () => vm.uploadImage(kind),
+            ),
+            if (url != null && url.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              AppButton(
+                label: l10n.profile_delete_action,
+                variant: AppButtonVariant.ghost,
+                onPressed: busy ? null : () => vm.removeImage(kind),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          l10n.profile_cover_hint,
+          style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+        ),
+      ],
     );
-    if (!launched && context.mounted) {
-      showAppToast(
-        context,
-        AppLocalizations.of(context).common_unexpected_error,
-      );
-    }
+  }
+
+  /// بطاقة قفل الباقة الكلي — مرآة قفل النموذج في الويب (0106):
+  /// تحل محل النموذج كله عند entitled=false صريحًا فقط؛ الأقسام
+  /// والهيكل يبقون (تجهيز المحتوى متاح).
+  Widget _buildPlanLockCard(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final theme = Theme.of(context);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.lock_outline, color: colors.warnText),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.profile_plan_locked_title,
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.profile_plan_locked_body,
+            style: theme.textTheme.bodyMedium?.copyWith(color: colors.muted),
+          ),
+        ],
+      ),
+    );
   }
 }

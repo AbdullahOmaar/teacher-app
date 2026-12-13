@@ -12,6 +12,7 @@ import 'package:mister/core/widgets/app_text_field.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/profile/data/profile_models.dart';
 import 'package:mister/features/profile/ui/profile_content_view_model.dart';
+import 'package:mister/features/profile/ui/profile_lessons_view.dart';
 import 'package:mister/features/profile/ui/profile_l10n.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -172,6 +173,15 @@ class _ContentCard extends ConsumerWidget {
                 ),
                 child: Text(l10n.profile_edit_action),
               ),
+              if (item.kind == ProfileContentKind.course ||
+                  item.kind == ProfileContentKind.playlist)
+                TextButton(
+                  onPressed: () => showAppSheet<void>(
+                    context,
+                    child: ProfileLessonsSheet(parent: item),
+                  ),
+                  child: Text(l10n.profile_lessons_manage),
+                ),
             ],
           ),
         ],
@@ -278,26 +288,60 @@ class _ContentFormSheetState extends ConsumerState<_ContentFormSheet> {
               AppTextField(
                 label: l10n.profile_content_title_label,
                 controller: _title,
+                maxLength: 160,
               ),
               const SizedBox(height: 12),
-              AppTextField(
+              AppTextArea(
                 label: l10n.profile_content_desc_label,
                 controller: _description,
+                maxLines: 2,
+                maxLength: 1000,
               ),
               const SizedBox(height: 12),
               if (isArticle)
-                AppTextField(
+                AppTextArea(
                   label: l10n.profile_content_body_label,
                   controller: _body,
-                  maxLines: 5,
+                  maxLines: 8,
+                  maxLength: 40000,
                 )
-              else
+              else ...[
+                if (_kind == ProfileContentKind.book) ...[
+                  AppButton(
+                    label: state.uploading
+                        ? l10n.profile_book_uploading
+                        : l10n.profile_book_upload_action,
+                    icon: Icons.upload_file_outlined,
+                    variant: AppButtonVariant.soft,
+                    loading: state.uploading,
+                    onPressed: state.uploading
+                        ? null
+                        : () async {
+                            final url = await vm.pickAndUploadBookPdf();
+                            if (url != null && mounted) {
+                              setState(() => _url.text = url);
+                            }
+                          },
+                  ),
+                  if (state.uploadedName != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.profile_book_uploaded(state.uploadedName!),
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: colors.okText),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                ],
                 AppTextField(
                   label: l10n.profile_content_url_label,
                   controller: _url,
-                  hint: l10n.profile_content_url_hint,
+                  hint: _kind == ProfileContentKind.book
+                      ? l10n.profile_content_url_hint_book
+                      : l10n.profile_content_url_hint,
                   keyboardType: TextInputType.url,
                 ),
+              ],
               Material(
                 color: Colors.transparent,
                 child: SwitchListTile(

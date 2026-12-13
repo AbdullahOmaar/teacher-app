@@ -260,3 +260,269 @@ class HandleAvailability {
   final HandleAvailabilityReason reason;
   final String handle;
 }
+
+// ---------------------------------------------------------------------------
+// دروس الكورسات والقوائم (0113) + الصفحة العامة + حالة الباقة (0106)
+// — مزامنة فلاتر/ويب 2026-12-10، مرآة `src/features/profile/api.ts`.
+// ---------------------------------------------------------------------------
+
+/// نوع الدرس — مرآة ProfileLessonKind في الويب.
+enum ProfileLessonKind { video, pdf, article }
+
+/// نوع صورة الملف — مرآة ProfileImageKind في الويب.
+enum ProfileImageKind { avatar, cover }
+
+/// صف `teacher_profile_lessons` — درس داخل كورس/قائمة تشغيل.
+class ProfileLesson {
+  const ProfileLesson({
+    required this.id,
+    required this.teacherId,
+    required this.courseId,
+    required this.title,
+    required this.kind,
+    this.externalUrl,
+    this.body,
+    this.durationLabel,
+    required this.isPublished,
+    required this.sortOrder,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory ProfileLesson.fromJson(Map<String, dynamic> json) => ProfileLesson(
+        id: json['id'] as String,
+        teacherId: json['teacher_id'] as String,
+        courseId: json['course_id'] as String,
+        title: json['title'] as String,
+        kind: ProfileLessonKind.values.byName(json['lesson_kind'] as String),
+        externalUrl: json['external_url'] as String?,
+        body: json['body'] as String?,
+        durationLabel: json['duration_label'] as String?,
+        isPublished: json['is_published'] as bool,
+        sortOrder: json['sort_order'] as int,
+        createdAt: DateTime.parse(json['created_at'] as String),
+        updatedAt: DateTime.parse(json['updated_at'] as String),
+      );
+
+  final String id;
+  final String teacherId;
+  final String courseId;
+  final String title;
+  final ProfileLessonKind kind;
+  final String? externalUrl;
+  final String? body;
+  final String? durationLabel;
+  final bool isPublished;
+  final int sortOrder;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  /// إدخال من الصف مع تعديل جزئي — مرآة `inputFromRow` في الويب
+  /// (تبديل النشر/الترتيب بلا فقد أي حقل).
+  LessonInput toInput({
+    bool? isPublished,
+    int? sortOrder,
+  }) =>
+      LessonInput(
+        courseId: courseId,
+        title: title,
+        kind: kind,
+        externalUrl: externalUrl,
+        body: body,
+        durationLabel: durationLabel,
+        isPublished: isPublished ?? this.isPublished,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
+}
+
+/// إدخال درس — مرآة LessonInput في الويب.
+class LessonInput {
+  const LessonInput({
+    required this.courseId,
+    required this.title,
+    required this.kind,
+    this.externalUrl,
+    this.body,
+    this.durationLabel,
+    required this.isPublished,
+    required this.sortOrder,
+  });
+
+  final String courseId;
+  final String title;
+  final ProfileLessonKind kind;
+  final String? externalUrl;
+  final String? body;
+  final String? durationLabel;
+  final bool isPublished;
+  final int sortOrder;
+}
+
+/// حالة الصفحة الشخصية لصاحبها (0106) — مرآة PersonalPageStatus.
+/// `null` من الريبو = «غير معروفة» فالمحرّر معروض؛ القفل لا يظهر
+/// إلا بإجابة خادمية صريحة `entitled == false`.
+class PersonalPageStatus {
+  const PersonalPageStatus({
+    required this.entitled,
+    required this.hasProfile,
+    required this.isPublic,
+    this.slug,
+  });
+
+  /// محلّل صارم — أي شكل ناقص/فاسد يرجع null (مرآة الويب).
+  static PersonalPageStatus? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final entitled = raw['entitled'];
+    final hasProfile = raw['has_profile'];
+    final isPublic = raw['is_public'];
+    final slug = raw['slug'];
+    if (entitled is! bool || hasProfile is! bool || isPublic is! bool) {
+      return null;
+    }
+    if (slug != null && slug is! String) return null;
+    return PersonalPageStatus(
+      entitled: entitled,
+      hasProfile: hasProfile,
+      isPublic: isPublic,
+      slug: slug as String?,
+    );
+  }
+
+  final bool entitled;
+  final bool hasProfile;
+  final bool isPublic;
+  final String? slug;
+}
+
+/// منشور منشور في الحمولة العامة.
+class PublicProfilePost {
+  const PublicProfilePost({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final String body;
+  final String createdAt;
+}
+
+/// مقال منشور في الحمولة العامة.
+class PublicProfileArticle {
+  const PublicProfileArticle({
+    required this.id,
+    required this.title,
+    this.description,
+    required this.body,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final String? description;
+  final String body;
+  final String createdAt;
+}
+
+/// درس منشور داخل كورس/قائمة في الحمولة العامة (0113).
+class PublicProfileLesson {
+  const PublicProfileLesson({
+    required this.id,
+    required this.title,
+    required this.kind,
+    this.externalUrl,
+    this.body,
+    this.durationLabel,
+  });
+
+  final String id;
+  final String title;
+  final ProfileLessonKind kind;
+  final String? externalUrl;
+  final String? body;
+  final String? durationLabel;
+}
+
+/// عنصر رابط عام (كتاب/كورس/قائمة) — الكتب دائمًا بلا دروس.
+class PublicProfileLinkItem {
+  const PublicProfileLinkItem({
+    required this.id,
+    required this.title,
+    this.description,
+    required this.externalUrl,
+    this.lessons = const [],
+  });
+
+  final String id;
+  final String title;
+  final String? description;
+  final String externalUrl;
+  final List<PublicProfileLesson> lessons;
+}
+
+/// تقييم ظاهر في الحمولة العامة.
+class PublicProfileRatingItem {
+  const PublicProfileRatingItem({
+    required this.id,
+    required this.stars,
+    this.comment,
+    required this.reviewerKind,
+    required this.studentName,
+    required this.createdAt,
+  });
+
+  final String id;
+  final int stars;
+  final String? comment;
+  final ProfileReviewerKind reviewerKind;
+  final String studentName;
+  final String createdAt;
+}
+
+/// الحمولة العامة المصفّاة — مرآة PublicProfile في الويب.
+/// `null` من الريبو = غير موجودة/مخفية/غير مستحقة (حالة واحدة).
+class PublicProfile {
+  const PublicProfile({
+    required this.displayName,
+    this.avatarUrl,
+    this.planSlug,
+    this.headline,
+    this.bio,
+    this.coverImageUrl,
+    required this.slug,
+    this.brandName,
+    this.brandLogoUrl,
+    this.brandAccent,
+    this.posts = const [],
+    this.articles = const [],
+    this.books = const [],
+    this.courses = const [],
+    this.playlists = const [],
+    this.ratingsCount = 0,
+    this.ratingsAverage,
+    this.ratings = const [],
+    this.bookingAvailable = false,
+  });
+
+  final String displayName;
+  final String? avatarUrl;
+  final String? planSlug;
+  final String? headline;
+  final String? bio;
+  final String? coverImageUrl;
+  final String slug;
+  final String? brandName;
+  final String? brandLogoUrl;
+  final String? brandAccent;
+  final List<PublicProfilePost> posts;
+  final List<PublicProfileArticle> articles;
+  final List<PublicProfileLinkItem> books;
+  final List<PublicProfileLinkItem> courses;
+  final List<PublicProfileLinkItem> playlists;
+  final int ratingsCount;
+  final double? ratingsAverage;
+  final List<PublicProfileRatingItem> ratings;
+  final bool bookingAvailable;
+}
