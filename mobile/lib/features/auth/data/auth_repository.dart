@@ -7,6 +7,12 @@
 /// (`TeacherRepositoryImpl`) بالتوازي مع قراءاته — مرآة
 /// `useCurrentTeacher` في الويب — فلا يحبس الدخول ولا يفوت
 /// الجلسة المستعادة.
+/// نتيجة إنشاء حساب — مرآة قرار `signUpNextStep` في الويب:
+/// [entered] جلسة قائمة (فورية أو دخول فوري) وعقد ما بعد
+/// التسجيل اكتمل؛ [needsCode] تأكيد البريد مفعّل فشاشة الكود
+/// إلزامية لنفس البريد.
+enum SignUpOutcome { entered, needsCode }
+
 abstract class AuthRepository {
   Future<void> signInWithEmail(
       {required String email, required String password,});
@@ -32,6 +38,31 @@ abstract class AuthRepository {
   /// مهلة تجهيزها (مرآة `session` في الويب).
   bool get isSignedIn;
   Stream<bool> get authStateChanges;
+
+  /// إنشاء حساب مدرّس بالبريد — مرآة `handleSignUp` في الويب:
+  /// بوابة الدعوة `can_self_register` قبل أي إنشاء (غيابها =
+  /// مسموح، رفضها = `auth_registration_invite_only` بلا حساب)،
+  /// ثم signUp، ثم دخول فوري بنفس البيانات عند غياب الجلسة،
+  /// ثم عقد ما بعد التسجيل (ادعاء دعوات/إنشاء ملف) عند الدخول.
+  Future<SignUpOutcome> signUpWithEmail({
+    required String email,
+    required String password,
+    required String displayName,
+    String? phone,
+  });
+
+  /// تأكيد كود التسجيل (6 أرقام) ثم عقد ما بعد التسجيل نفسه.
+  /// بلا اسم معروض (مسار «بريد غير مؤكد» من شاشة الدخول) يُترك
+  /// إنشاء الملف لشاشة الإكمال — تقرأ الاسم من بيانات الحساب.
+  Future<void> confirmSignUpCode({
+    required String email,
+    required String code,
+    String displayName = '',
+    String? phone,
+  });
+
+  /// إعادة إرسال كود تأكيد التسجيل لنفس البريد.
+  Future<void> resendSignUpConfirmation(String email);
 
   /// طلب كود دخول بالهاتف عبر واتساب — لحساب قائم ربط رقمه فقط
   /// (العميل لا يستدعي دالة OTP أبدًا؛ التوصيل Hook خلف GoTrue).

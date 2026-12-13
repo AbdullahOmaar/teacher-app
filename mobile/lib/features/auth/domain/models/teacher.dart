@@ -11,6 +11,8 @@ class Teacher {
     this.avatarUrl,
     this.phone,
     this.handle,
+    this.accountActivated = true,
+    this.deletedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -22,6 +24,10 @@ class Teacher {
         avatarUrl: json['avatar_url'] as String?,
         phone: json['phone'] as String?,
         handle: json['handle'] as String?,
+        accountActivated: json['account_activated'] != false,
+        deletedAt: json['deleted_at'] is String
+            ? DateTime.tryParse(json['deleted_at'] as String)
+            : null,
         createdAt: DateTime.parse(json['created_at'] as String),
         updatedAt: DateTime.parse(json['updated_at'] as String),
       );
@@ -32,6 +38,13 @@ class Teacher {
   final String displayName;
   final String? avatarUrl;
   final String? phone;
+
+  /// الحساب مفعّل؟ (0093 — مرآة `account_activated`؛ الافتراضي true
+  /// لصفوف ما قبل العمود).
+  final bool accountActivated;
+
+  /// تاريخ حذف الحساب (0075) — null = حي.
+  final DateTime? deletedAt;
 
   /// اسم المستخدم العام (0085 — مرآة `teachers.handle` في الويب).
   /// null = بلا اسم مُدّعى بعد، أو قبل تطبيق 0085.

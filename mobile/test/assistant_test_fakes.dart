@@ -96,6 +96,26 @@ class FakeTeacherRepository implements TeacherRepository {
     if (e != null) throw e;
     return workspace;
   }
+
+  @override
+  Future<Teacher> ensureOwnProfile({
+    required String displayName,
+    String? phone,
+    String? handle,
+  }) async {
+    final e = errorToThrow;
+    if (e != null) throw e;
+    return workspace;
+  }
+
+  @override
+  Future<DateTime?> accountDeletedAt() async => null;
+
+  @override
+  Future<void> savePendingHandle(String teacherId, String handle) async {}
+
+  @override
+  Future<void> applyPendingHandleIfActivated(Teacher teacher) async {}
 }
 
 /// وهمي AuthGateway لاختبارات شاشة مفتاح المساعد — معرّف
@@ -165,6 +185,29 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   bool get hasSession => currentUserId != null;
+  Future<SignUpGatewayResult> signUpWithPassword({
+    required String email,
+    required String password,
+    required String displayName,
+    String? phone,
+  }) async =>
+      (hasSession: true, userId: 'user-1');
+
+  @override
+  Future<String?> verifySignUpCode({
+    required String email,
+    required String code,
+  }) async =>
+      'user-1';
+
+  @override
+  Future<void> resendSignUpConfirmation(String email) async {}
+
+  @override
+  Map<String, dynamic>? get currentUserMetadata => null;
+
+  @override
+  String? get currentUserPhone => null;
 
   @override
   Stream<bool> get authStateChanges => Stream.value(currentUserId != null);

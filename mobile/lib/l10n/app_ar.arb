@@ -16285,5 +16285,46 @@
   "activity_event_invoice_voided": "إلغاء فاتورة",
   "invoices_section_count": "{count} فاتورة",
   "@invoices_section_count": {"placeholders": {"count": {"type": "String"}}},
-  "@invoices_section_count": {"placeholders": {"count": {"type": "String"}}}
+  "@invoices_section_count": {"placeholders": {"count": {"type": "String"}}},
+  "auth_registration_invite_only": "التسجيل بالدعوة فقط حالياً — لو معاك دعوة من إدارة المنصة تأكد إن بريدك أو رقم موبايلك هو نفسه المسجّل في الدعوة، أو اسأل الإدارة عن تفعيل حسابك.",
+  "auth_handle_label": "اسم المستخدم (بالإنجليزية)",
+  "auth_handle_placeholder": "مثال: ahmed.math",
+  "auth_handle_hint": "حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية — من 3 لـ 30 حرف. ده اسمك العام اللي هيظهر للناس وهيبقى رابط صفحتك.",
+  "auth_handle_checking": "بنتأكد من إتاحة الاسم…",
+  "auth_handle_available": "الاسم متاح.",
+  "auth_handle_taken": "الاسم ده مستخدم من حساب تاني — جرّب اسم مختلف.",
+  "auth_handle_reserved": "الاسم ده محجوز من المنصة — جرّب اسم مختلف.",
+  "auth_handle_pending_activation": "حسابك اتعمل. اسم المستخدم @{handle} محفوظ وهيتثبت أوتوماتيك أول ما الإدارة تفعّل حسابك — مش محتاج تعمله تاني.",
+  "@auth_handle_pending_activation": {
+    "description": "مصدر الويب: auth.handlePendingActivation",
+    "placeholders": {
+      "handle": {
+        "type": "String"
+      }
+    }
+  },
+  "@auth_handle_pending_activation": {"description": "مصدر الويب: auth.handlePendingActivation", "placeholders": {"handle": {"type": "String"}}},
+  "auth_handle_invalid": "الاسم لازم يكون حروف إنجليزية صغيرة وأرقام ونقطة وشرطة سفلية، من 3 لـ 30 حرف، ويبدأ وينتهي بحرف أو رقم وبلا نقطتين ورا بعض.",
+  "auth_handle_own_released": "ده كان اسمك قبل كده — تقدر ترجع له.",
+  "auth_handle_suggestions_label": "اقتراحات جاهزة:",
+  "auth_handle_auto_note": "اسم المستخدم بيتولّد تلقائياً بعد تفعيل حسابك — وتقدر تغيّره بعدين من الإعدادات.",
+  "auth_email_code_sent_notice": "بعتنا كود تأكيد من 6 أرقام على بريدك — اكتبه هنا علشان يكمّل إنشاء حسابك ويدخّلك على طول.",
+  "auth_enter_confirmation_code": "إدخال كود التأكيد",
+  "auth_err_account_deleted": "الحساب ده محذوف — الدخول مقفول عليه. لو الحذف كان بالغلط تواصل مع إدارة المنصة خلال 30 يومًا من الحذف.",
+  "settings_account_deleted_title": "الحساب ده محذوف",
+  "settings_account_deleted_body": "حسابك اتحذف يوم {date} والدخول مقفول عليه. بياناتك هتتمسح نهائيًا بعد يوم {purgeDate}. لو الحذف كان بالغلط، تواصل مع إدارة المنصة قبل التاريخ ده لاسترجاع الحساب.",
+  "@settings_account_deleted_body": {
+    "description": "مصدر الويب: settings.accountDeletedBody",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "purgeDate": {
+        "type": "String"
+      }
+    }
+  },
+  "@settings_account_deleted_body": {"description": "مصدر الويب: settings.accountDeletedBody", "placeholders": {"date": {"type": "String"}, "purgeDate": {"type": "String"}}},
+  "settings_account_deleted_sign_out": "تسجيل الخروج",
+  "common_account_not_activated": "حسابك لسه مش مفعّل — في انتظار موافقة الإدارة"
 }

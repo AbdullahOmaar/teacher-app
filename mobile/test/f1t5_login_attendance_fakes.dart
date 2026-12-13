@@ -86,6 +86,46 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Stream<bool> get authStateChanges => _authChanges.stream;
 
+  SignUpOutcome signUpOutcome = SignUpOutcome.entered;
+  AppError? signUpError;
+  String? lastSignUpEmail;
+  String? lastConfirmedCode;
+  int resendCalls = 0;
+
+  @override
+  Future<SignUpOutcome> signUpWithEmail({
+    required String email,
+    required String password,
+    required String displayName,
+    String? phone,
+  }) async {
+    final error = signUpError;
+    if (error != null) throw error;
+    lastSignUpEmail = email;
+    if (signUpOutcome == SignUpOutcome.entered) {
+      signedIn = true;
+      _authChanges.add(true);
+    }
+    return signUpOutcome;
+  }
+
+  @override
+  Future<void> confirmSignUpCode({
+    required String email,
+    required String code,
+    String displayName = '',
+    String? phone,
+  }) async {
+    lastConfirmedCode = code;
+    signedIn = true;
+    _authChanges.add(true);
+  }
+
+  @override
+  Future<void> resendSignUpConfirmation(String email) async {
+    resendCalls++;
+  }
+
   @override
   Future<void> signInWithPhoneOtp(String phoneE164) async =>
       throw AppError.unknown();

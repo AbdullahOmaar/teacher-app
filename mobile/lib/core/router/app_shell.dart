@@ -6,6 +6,7 @@ import 'package:mister/core/theme/appearance_providers.dart';
 import 'package:mister/core/widgets/app_logo.dart';
 import 'package:mister/features/entitlements/domain/feature_registry.dart';
 import 'package:mister/features/entitlements/ui/feature_gate.dart';
+import 'package:mister/features/auth/ui/identity_gate.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// قشرة التطبيق — مرآة `src/components/layout/AppShell.tsx` في الويب:
