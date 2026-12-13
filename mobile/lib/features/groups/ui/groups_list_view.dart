@@ -132,7 +132,7 @@ class _GroupsListViewState extends ConsumerState<GroupsListView> {
   Widget _groupCard(BuildContext context, GroupsData data, Group g) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final enrolled = data.enrolledOf(g.id);
+    final active = data.activeOf(g.id);
     final archived = g.archivedAt != null;
     return AppCard(
       onTap: () => context.push('/groups/${g.id}'),
@@ -162,9 +162,9 @@ class _GroupsListViewState extends ConsumerState<GroupsListView> {
             [
               if (g.capacity != null)
                 // ترتيب وسائط gen-l10n أبجدي: (capacity, count).
-                l10n.groups_list_capacity_count('${g.capacity}', enrolled)
+                l10n.groups_list_capacity_count('${g.capacity}', active)
               else
-                l10n.groups_list_enrolled_count(enrolled),
+                l10n.groups_list_enrolled_count(active),
               l10n.groups_list_duration('${g.durationMinutes}'),
               formatTimeOfDay(g.startTime),
               formatAmount(g.price),
