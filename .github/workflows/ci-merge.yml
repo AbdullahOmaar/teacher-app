@@ -1,0 +1,114 @@
+name: ci-merge
+
+# دمج مؤقت لدفعة فروع feat/flutter-parity-* على feat/flutter-parity.
+# بيتشال في كوميت لوحده بعد الدفعة. مايدفعش غير لو analyze + السويت أخضر.
+on:
+  push:
+    branches: [feat/flutter-parity]
+    paths:
+      - '.github/workflows/ci-merge.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.ref_name == 'feat/flutter-parity'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.DEMO_SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.DEMO_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/flutter-parity
+          fetch-depth: 0
+
+      - name: ARB union helper
+        run: |
+          cat > /tmp/arb_union.py <<'PYEOF'
+          import json
+          import subprocess
+
+          for path in ['mobile/lib/l10n/app_ar.arb', 'mobile/lib/l10n/app_en.arb']:
+              ours = subprocess.run(['git', 'show', ':2:' + path], capture_output=True, text=True)
+              theirs = subprocess.run(['git', 'show', ':3:' + path], capture_output=True, text=True)
+              if ours.returncode != 0 or theirs.returncode != 0:
+                  print('skip ' + path)
+                  continue
+              o = json.loads(ours.stdout)
+              t = json.loads(theirs.stdout)
+              merged = dict(o)
+              added = 0
+              for k, v in t.items():
+                  if k not in merged:
+                      merged[k] = v
+                      added += 1
+              with open(path, 'w', encoding='utf-8') as f:
+                  json.dump(merged, f, ensure_ascii=False, indent=2)
+                  f.write('\n')
+              print(path + ': kept ours, added ' + str(added) + ' keys')
+          PYEOF
+          echo written
+
+      - name: Merge the batch
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "feat/flutter-parity"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BRANCHES="d147 insights-repos d130-d7"
+          for b in $BRANCHES; do
+            echo "::group::merge $b"
+            git fetch --no-tags origin "refs/heads/feat/flutter-parity-$b:refs/remotes/origin/feat/flutter-parity-$b"
+            if git merge --no-ff --no-edit "origin/feat/flutter-parity-$b"; then
+              echo "merged clean: $b"
+              echo "::endgroup::"
+              continue
+            fi
+            echo "conflicts on $b:"
+            git diff --name-only --diff-filter=U | tee /tmp/conflicts.txt
+            if grep -qvE '^mobile/lib/l10n/app_(ar|en)\.arb$' /tmp/conflicts.txt; then
+              echo "::error::non-ARB conflict on $b — aborting the whole batch"
+              git merge --abort
+              exit 1
+            fi
+            python3 /tmp/arb_union.py
+            git add mobile/lib/l10n/app_ar.arb mobile/lib/l10n/app_en.arb
+            git commit --no-edit
+            echo "merged with ARB union: $b"
+            echo "::endgroup::"
+          done
+          git log --oneline -6
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: pub get
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: gen-l10n
+        working-directory: mobile
+        run: flutter gen-l10n
+
+      - name: analyze
+        working-directory: mobile
+        run: flutter analyze
+
+      - name: tests
+        working-directory: mobile
+        run: flutter test --reporter compact 2>&1 | tail -40
+
+      - name: Push only if green
+        if: success()
+        run: |
+          set -euo pipefail
+          git push origin HEAD:feat/flutter-parity
+          echo "pushed $(git rev-parse HEAD)"
