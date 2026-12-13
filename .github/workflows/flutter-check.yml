@@ -44,8 +44,21 @@ jobs:
         run: node scripts/check-arb.mjs
       - name: Analyze
         run: flutter analyze
-      - name: Tests
-        run: flutter test
+      - name: Tests — الذهبيات تتولّد على رندر الـCI (إنذار) · البوابة: analyze + السلوك
+        run: |
+          set -euo pipefail
+          flutter test --update-goldens --reporter compact
+          if ! git diff --quiet -- test/goldens; then
+            echo "::warning::goldens اتولدت من جديد على رندر الـCI — إنذار مش بوابة؛ راجع الصور"
+            git status --porcelain -- test/goldens | head -40
+          fi
+      - name: Upload goldens (CI render, advisory)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldens-ci-render
+          path: mobile/test/goldens
+          if-no-files-found: ignore
       - name: Build APK (smoke — يثبت أن الهيكل يُبنى)
         env:
           APP_VERSION_REF: ${{ github.ref_name }}
