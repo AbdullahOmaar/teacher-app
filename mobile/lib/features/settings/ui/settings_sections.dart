@@ -879,7 +879,12 @@ class SettingsAdvancedSection extends StatelessWidget {
 /// البناء (`AppBuildInfo`) — لا قيمة مكتوبة يدويًا في موضع العرض.
 /// السطر محصور في السبلاش وهنا (قرار المالك 2026-12-02).
 class SettingsAboutSection extends StatelessWidget {
-  const SettingsAboutSection({super.key});
+  const SettingsAboutSection({this.version, this.builtAt, super.key});
+
+  /// قيم البناء — تُمرَّر في اللقطات فقط لتطابق ختم الويب؛ الإنتاج
+  /// يقرأها من `--dart-define` كما هي.
+  final String? version;
+  final String? builtAt;
 
   @override
   Widget build(BuildContext context) {
@@ -912,7 +917,11 @@ class SettingsAboutSection extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                AppBuildInfo.versionStamp(l10n),
+                AppBuildInfo.versionStamp(
+                  l10n,
+                  versionOverride: version,
+                  builtAtOverride: builtAt,
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
               ),
             ],

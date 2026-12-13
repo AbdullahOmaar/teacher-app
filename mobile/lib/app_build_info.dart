@@ -33,8 +33,15 @@ class AppBuildInfo {
   /// نفسه، والوقت يُنسَّق بتوقيت `Africa/Cairo` حصرًا (لحظة النشر
   /// واقعة واحدة، وعرضها بتوقيت جهاز القارئ يظهر أوقاتًا مختلفة).
   /// لا نص مكتوب يدويًا هنا.
-  static String versionStamp(AppLocalizations l10n) {
-    return l10n.common_version_stamp(version, _formatBuiltAt(builtAt));
+  static String versionStamp(
+    AppLocalizations l10n, {
+    String? versionOverride,
+    String? builtAtOverride,
+  }) {
+    return l10n.common_version_stamp(
+      versionOverride ?? version,
+      _formatBuiltAt(builtAtOverride ?? builtAt),
+    );
   }
 
   static String _formatBuiltAt(String raw) {
