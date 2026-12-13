@@ -378,6 +378,7 @@ class PortalGroup {
     required this.slots,
     required this.room,
     required this.links,
+    this.archived = false,
   });
 
   factory PortalGroup.fromJson(Map<String, dynamic> json) => PortalGroup(
@@ -385,17 +386,26 @@ class PortalGroup {
         days: (json['days'] as List? ?? const [])
             .map((d) => (d as num).toInt())
             .toList(),
-        startTime: json['start_time'] as String,
+        // D143 (مهاجرة 0138): المؤرشفة ترجع start_time/slots بقيمة null —
+        // القراءة المتسامحة تمنع كسر البوابة، والغياب على الدالة القديمة
+        // يقرأ null/false فلا يتغير السلوك قبل تطبيق المهاجرة.
+        startTime: json['start_time'] as String?,
         slots: (json['slots'] as List? ?? const [])
             .map((s) => s as Map<String, dynamic>)
             .toList(),
         room: json['room'] as String?,
         links: (json['links'] as List? ?? const []).map((l) => l as String).toList(),
+        archived: json['archived'] == true,
       );
 
   final String name;
   final List<int> days;
-  final String startTime;
+
+  /// null للمجموعة المؤرشفة (D143) — مواعيدها مخفية خادميًا.
+  final String? startTime;
+
+  /// D143: المجموعة مؤرشفة — تفضل ظاهرة عشان الروابط القديمة ما تنكسرش.
+  final bool archived;
 
   /// المواعيد الأسبوعية الكاملة (3A-926) — تُعرض سطرًا لكل موعد.
   final List<Map<String, dynamic>> slots;
@@ -653,6 +663,7 @@ class StudentPortalInvoice {
     required this.paid,
     required this.balance,
     required this.isPaid,
+    this.status = 'issued',
   });
 
   factory StudentPortalInvoice.fromJson(Map<String, dynamic> json) =>
@@ -663,6 +674,8 @@ class StudentPortalInvoice {
         paid: _num(json['paid']),
         balance: _num(json['balance']),
         isPaid: json['is_paid'] as bool? ?? false,
+        // D144: الخادم يرسل status (0128) — الغياب يفترض issued كالويب.
+        status: json['status'] is String ? json['status'] as String : 'issued',
       );
 
   final String periodMonth;
@@ -671,6 +684,46 @@ class StudentPortalInvoice {
   final double paid;
   final double balance;
   final bool isPaid;
+
+  /// 'issued' | 'voided' — D144.
+  final String status;
+}
+
+/// شارة حالة فاتورة بوابة الطالب (D144 — نظير invoiceBadge.ts في الويب):
+/// «خالصة» لا تظهر إلا بدفعة فعلية؛ الصفرية بلا دفع «بدون مستحق».
+enum StudentPortalInvoiceBadge { voided, paid, nothingDue, remaining }
+
+StudentPortalInvoiceBadge studentPortalInvoiceBadge(
+  StudentPortalInvoice invoice,
+) {
+  if (invoice.status == 'voided') return StudentPortalInvoiceBadge.voided;
+  if (invoice.isPaid && invoice.paid > 0) {
+    return StudentPortalInvoiceBadge.paid;
+  }
+  if (invoice.total <= 0 && invoice.paid <= 0) {
+    return StudentPortalInvoiceBadge.nothingDue;
+  }
+  return StudentPortalInvoiceBadge.remaining;
+}
+
+/// ملخص «الموقف المالي» في بوابة الطالب (D144 — نظير portalSummaryState):
+/// «مسدد» تحتاج دفعة فعلية على فاتورة غير ملغاة؛ كل الفواتير ملغاة/صفرية
+/// معناها «مفيش مستحق» لا «مسدد».
+enum StudentPortalSummaryState { due, paid, noInvoices, noDues }
+
+StudentPortalSummaryState studentPortalSummaryState({
+  required double balance,
+  required List<StudentPortalInvoice> invoices,
+}) {
+  final live = invoices.where((i) => i.status != 'voided').toList();
+  if (balance > 0) return StudentPortalSummaryState.due;
+  if (live.isEmpty) {
+    return invoices.isEmpty
+        ? StudentPortalSummaryState.noInvoices
+        : StudentPortalSummaryState.noDues;
+  }
+  if (live.any((i) => i.paid > 0)) return StudentPortalSummaryState.paid;
+  return StudentPortalSummaryState.noDues;
 }
 
 class StudentPortalPayment {
@@ -714,6 +767,7 @@ class StudentPortalOverview {
     required this.examResults,
     required this.invoices,
     required this.recentPayments,
+    this.activeGroupCount,
   });
 
   factory StudentPortalOverview.fromJson(Map<String, dynamic> json) {
@@ -756,12 +810,17 @@ class StudentPortalOverview {
       recentPayments: (json['recent_payments'] as List? ?? const [])
           .map((p) => StudentPortalPayment.fromJson(p as Map<String, dynamic>))
           .toList(),
+      // D143 (0138): غائب على الدالة القديمة فيقرأ null ولا يظهر السطر.
+      activeGroupCount: (student['active_group_count'] as num?)?.toInt(),
     );
   }
 
   final String studentName;
   final String studentCode;
   final String? studentGrade;
+
+  /// D143: عدد المجموعات النشطة — صفر يعني «مش على مجموعة نشطة».
+  final int? activeGroupCount;
   final PortalBrand brand;
   final Map<StudentSectionKey, bool> sections;
   final double? attendanceRate;
