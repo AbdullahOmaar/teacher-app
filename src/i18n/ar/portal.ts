@@ -23,7 +23,9 @@ export const portal = {
   sheetClearFreshLink: 'امسح الرابط من الجهاز',
   sheetNoPhoneFixAction: 'افتح ملف الطالب وضيف رقم ←',
   sheetGenerating: 'بنولّد الرابط…',
-  sheetRegenerateAction: 'توليد رابط جديد إضافي',
+  sheetRegenerateAction: 'توليد رابط جديد (بيلغي القديم)',
+  // 2026-12-12: التوليد بقى يبطل روابط ولي الأمر الحية — إبلاغ صريح للمدرس
+  sheetOldRevokedToast: 'الرابط القديم اتلغى — الرابط الجديد هو الشغّال بس',
   sheetGenerateAction: 'توليد رابط ولي الأمر',
   sheetGenerateError: 'حصلت مشكلة في توليد الرابط',
   sheetGenerateOwnerOnly: 'توليد رابط بوابة ولي الأمر للمالك فقط.',
