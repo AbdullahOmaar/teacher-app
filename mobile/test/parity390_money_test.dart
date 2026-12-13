@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mister/core/data/current_teacher_provider.dart';
 import 'package:mister/core/data/fake_database.dart';
+import 'package:mister/core/data/now_provider.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/finance/data/fake_money_repository.dart';
@@ -17,12 +18,19 @@ import 'package:mister/l10n/app_localizations.dart';
 
 import 'assistant_test_fakes.dart';
 
+/// مرساة «الآن» الثابتة: اللقطة المالية اتُّخذت يوم 2026-12-12، وتثبيت
+/// الساعة على نفس اليوم يمنع تعفّن «النهاردة» والتاريخ مع مرور الأيام
+/// (نفس سابقة `FakeDatabase.nowFn` في لقطات F2-T2).
+final DateTime _pinnedNow = DateTime(2026, 12, 12, 18, 30);
+
 /// قياس شاشات المالية الأربع على ٣٩٠×٨٤٤ — مرآة مسارات الويب
 /// `/money` · `/money/month` · `/money/day` · `/money/ledger`.
 Widget _harness(Widget child) {
   return ProviderScope(
     overrides: [
       moneyRepositoryProvider.overrideWithValue(FakeMoneyRepository()),
+      // «النهاردة» في money_day_view_model تُقرأ من nowProvider — ثبّتها.
+      nowProvider.overrideWithValue(() => _pinnedNow),
       // بوابة المالك في money_shared.dart تحتاج مستودع المدرس وجلسة الدخول:
       // ownerUserId == currentUserId حتى تُفتح الشاشات للمالك بدل قفل/خطأ.
       teacherRepositoryProvider.overrideWithValue(FakeTeacherRepository()),
