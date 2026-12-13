@@ -34,6 +34,7 @@ class Payment {
     required this.paidOn,
     this.receiptNo,
     this.reversesPaymentId,
+    this.idempotencyKey,
     required this.voided,
     required this.createdAt,
   });
@@ -47,6 +48,7 @@ class Payment {
         paidOn: json['paid_on'] as String,
         receiptNo: json['receipt_no'] as String?,
         reversesPaymentId: json['reverses_payment_id'] as String?,
+        idempotencyKey: json['idempotency_key'] as String?,
         voided: json['voided'] as bool? ?? false,
         createdAt: DateTime.parse(json['created_at'] as String),
       );
@@ -60,6 +62,7 @@ class Payment {
         'paid_on': paidOn,
         'receipt_no': receiptNo,
         'reverses_payment_id': reversesPaymentId,
+        'idempotency_key': idempotencyKey,
         'voided': voided,
         'created_at': createdAt.toIso8601String(),
       };
@@ -78,6 +81,7 @@ class Payment {
 
   /// الدفعة الأصلية التي يعكسها هذا الصف (null = دفعة عادية).
   final String? reversesPaymentId;
+  final String? idempotencyKey;
   final bool voided;
   final DateTime createdAt;
 }
@@ -89,9 +93,14 @@ class PaymentInput {
     required this.amount,
     required this.method,
     required this.paidOn,
+    this.idempotencyKey,
   });
 
   final double amount;
   final PaymentMethod method;
   final String paidOn;
+
+  /// مفتاح عدم التكرار (MR-D12): إعادة الإرسال بنفس المفتاح تعيد
+  /// الدفعة القائمة نفسها بلا إيصال جديد ولا إدراج مكرر.
+  final String? idempotencyKey;
 }

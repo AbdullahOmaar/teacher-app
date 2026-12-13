@@ -183,6 +183,32 @@ String localizeAppError(AppLocalizations l10n, AppError error) {
     'auth_reset_failed' => l10n.auth_reset_failed,
     'auth_resend_failed' => l10n.auth_resend_failed,
     'auth_err_email_required' => l10n.auth_err_email_required,
+    // مزامنة الفواتير 2026-12-10: أخطاء كتابات الفواتير بمفاتيحها.
+    'invoices_api_error_payment_amount' =>
+      l10n.invoices_api_error_payment_amount,
+    'invoices_api_error_payment_amount_too_small' =>
+      l10n.invoices_api_error_payment_amount_too_small,
+    'invoices_api_error_payment_date_future' =>
+      l10n.invoices_api_error_payment_date_future,
+    'invoices_api_error_adjustment_reason' =>
+      l10n.invoices_api_error_adjustment_reason,
+    'invoices_api_error_discount_negative' =>
+      l10n.invoices_api_error_discount_negative,
+    'invoices_api_error_discount_invalid' =>
+      l10n.invoices_api_error_discount_invalid,
+    'invoices_api_error_discount_reason' =>
+      l10n.invoices_api_error_discount_reason,
+    'invoices_api_error_discount_exceeds_total' =>
+      l10n.invoices_api_error_discount_exceeds_total,
+    'invoices_api_void_has_payments' => l10n.invoices_api_void_has_payments,
+    'invoices_api_void_already_voided' =>
+      l10n.invoices_api_void_already_voided,
+    'invoices_api_void_reason_required' =>
+      l10n.invoices_api_void_reason_required,
+    'invoices_api_void_invoice_not_found' =>
+      l10n.invoices_api_void_invoice_not_found,
+    'invoices_detail_void_invoice_error_toast' =>
+      l10n.invoices_detail_void_invoice_error_toast,
     _ => l10n.common_unexpected_error,
   };
 }

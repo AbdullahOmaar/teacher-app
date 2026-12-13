@@ -93,3 +93,46 @@ int calendarSessionsInMonth(List<int> days, String periodMonth) {
   }
   return count;
 }
+
+/// خطأ خصم الإصدار (MR-D43): سالب مرفوض صراحة، وأكبر من البند
+/// الأساسي مرفوض قبل أي كتابة — لا قصّ صامت أبدًا. يعيد مفتاح ARB.
+String? discountInputError(double discount, [double? baseAmount]) {
+  if (discount < 0) return 'invoices_api_error_discount_negative';
+  if (baseAmount != null && discount > baseAmount) {
+    return 'invoices_api_error_discount_exceeds_total';
+  }
+  return null;
+}
+
+/// قراءة حقل الخصم (MR-D110): الفراغ = بلا خصم، والأرقام العربية
+/// تُطبَّع، وغير الرقمي خطأ صريح بمفتاح ARB لا صفر صامت.
+({double value, String? errorKey}) parseDiscountInput(String raw) {
+  final text = normalizeArabicDigits(raw).trim();
+  if (text.isEmpty) return (value: 0, errorKey: null);
+  final value = double.tryParse(text);
+  if (value == null || !value.isFinite) {
+    return (value: 0, errorKey: 'invoices_api_error_discount_invalid');
+  }
+  return (value: value, errorKey: null);
+}
+
+/// تطبيع الأرقام العربية (٠-٩ و۰-۹) والفاصلة العشرية العربية.
+String normalizeArabicDigits(String raw) {
+  const arabicIndic = '٠١٢٣٤٥٦٧٨٩';
+  const eastern = '۰۱۲۳۴۵۶۷۸۹';
+  final buf = StringBuffer();
+  for (final ch in raw.split('')) {
+    final i = arabicIndic.indexOf(ch);
+    final j = eastern.indexOf(ch);
+    if (i >= 0) {
+      buf.write(i);
+    } else if (j >= 0) {
+      buf.write(j);
+    } else if (ch == '٫' || ch == ',') {
+      buf.write('.');
+    } else {
+      buf.write(ch);
+    }
+  }
+  return buf.toString();
+}

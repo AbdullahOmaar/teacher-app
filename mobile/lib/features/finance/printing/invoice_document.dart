@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:mister/core/ui/format.dart';
 import 'package:mister/features/finance/domain/models/invoice.dart';
 import 'package:mister/features/finance/printing/print_document_frame.dart';
+import 'package:mister/features/finance/ui/line_description.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 class InvoiceDocument extends StatelessWidget {
@@ -64,7 +65,7 @@ class InvoiceDocument extends StatelessWidget {
           else
             for (final line in lines) ...[
               PrintAmountRow(
-                label: line.description ?? '',
+                label: lineDescriptionLabel(l10n, line, periodMonth: invoice.periodMonth),
                 amount: formatAmount(line.amount),
               ),
               if (line.reason != null)

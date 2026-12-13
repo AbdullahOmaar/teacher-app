@@ -14,11 +14,12 @@ enum ActivityActorRole {
 }
 
 /// أنواع أحداث السجل — قائمة قيد CHECK في المخطط حرفيًا
-/// (ActivityEventType في الويب — 21 قيمة بالترتيب نفسه).
+/// (ActivityEventType في الويب — 22 قيمة، invoice_voided من 0086).
 enum ActivityEventType {
   paymentCreated('payment_created'),
   paymentVoided('payment_voided'),
   invoiceCreated('invoice_created'),
+  invoiceVoided('invoice_voided'),
   invoicesGenerated('invoices_generated'),
   attendanceSaved('attendance_saved'),
   memberInvited('member_invited'),
@@ -115,7 +116,7 @@ class ActivityLogItem {
   final String? actorName;
 
   /// نوع الحدث كما في قاعدة البيانات — قيد CHECK في المخطط لقيم
-  /// ActivityEventType في الويب (21 قيمة: payment_created …
+  /// ActivityEventType في الويب (22 قيمة: payment_created …
   /// cashbox_closed). يُحفَظ نصًا خامًا كما يفعل الويب قبل التضييق،
   /// وتسميته العربية تُحلّ في طبقة العرض من مفاتيح `activity_event_*`.
   final String eventType;
