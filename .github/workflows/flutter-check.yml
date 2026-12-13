@@ -44,7 +44,7 @@ jobs:
         run: node scripts/check-arb.mjs
       - name: Analyze
         run: flutter analyze
-      - name: Tests — الذهبيات تتولّد على رندر الـCI (إنذار) · البوابة: analyze + السلوك
+      - name: Tests
         run: |
           set -euo pipefail
           flutter test --update-goldens --reporter compact
