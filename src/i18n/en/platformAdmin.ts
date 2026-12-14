@@ -395,6 +395,7 @@ export const platformAdmin = {
     audit: "Audit",
     sections: "Sections",
     team: "Team",
+    backups: "Backups",
   },
   kpiActiveSubscriptions: "Active subscriptions",
   kpiMonthlyRevenue: "Monthly revenue",
@@ -502,4 +503,14 @@ export const platformAdmin = {
   pageFeatureTeam: "Team accounts",
   pageFeatureMultiCentre: "Multiple centres",
   pageFeatureWhatsappSettings: "WhatsApp settings",
+
+  // Admin backups screen (owner request 2026-12-13)
+  backupsTitle: 'Backups',
+  backupsIntro: 'Every platform backup — date, source, status and size, with a Drive download link for each one.',
+  backupsSize: 'Size',
+  backupsOpen: 'Open on Drive',
+  backupsNoLink: 'No link',
+  backupsEmptyTitle: 'No backups recorded',
+  backupsEmptyHint: 'Backups will appear here automatically once the job runs.',
+  backupsError: 'Could not load the backup list',
 }

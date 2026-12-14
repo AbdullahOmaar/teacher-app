@@ -59,13 +59,13 @@ describe('AdminLayout — زر رجوع للتطبيق', () => {
 })
 
 describe('AdminLayout — صف التبويبات (التصميم أ)', () => {
-  it('الستة ظاهرين مرة واحدة بالأسماء القصيرة، بلا أسماء الصفحات الطويلة', () => {
+  it('السبعة ظاهرين مرة واحدة بالأسماء القصيرة، بلا أسماء الصفحات الطويلة', () => {
     renderAdmin('/admin')
     const nav = screen.getByRole('navigation', { name: 'لوحة أدمن المنصة' })
     const links = within(nav).getAllByRole('link')
-    expect(links).toHaveLength(6)
+    expect(links).toHaveLength(7)
     const labels = links.map((l) => l.textContent?.trim())
-    expect(labels).toEqual(['لوحة القيادة', 'المدرسون', 'الخطط', 'التدقيق', 'الأقسام', 'الفريق'])
+    expect(labels).toEqual(['لوحة القيادة', 'المدرسون', 'الخطط', 'التدقيق', 'الأقسام', 'الفريق', 'النسخ'])
     // الأسماء الطويلة القديمة ما تسرّبتش لصف التبويبات
     expect(within(nav).queryByText('سجل التدقيق')).toBeNull()
     expect(within(nav).queryByText('الخطط والفيتشرز')).toBeNull()
