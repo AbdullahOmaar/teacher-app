@@ -9,6 +9,7 @@ import {
   uploadProfileImage,
   type ProfileImageKind,
 } from './api'
+import { COVER_HEIGHT, COVER_WIDTH, coverFileName, cropCoverImage } from './coverCrop'
 
 export type { ProfileImageKind }
 
@@ -38,6 +39,11 @@ export function useProfileImageUpload(
   const qc = useQueryClient()
   const [pending, setPending] = useState<ProfileImageKind | null>(null)
   const [error, setError] = useState<{ kind: ProfileImageKind; message: string } | null>(null)
+  /** آخر غلاف اتصغّر فاتكبّر للمقاس الإلزامي — للتسجيل في الواجهة/السجل */
+  const [lastCoverUpscale, setLastCoverUpscale] = useState<{
+    fromWidth: number
+    fromHeight: number
+  } | null>(null)
 
   const persist = useCallback(
     async (kind: ProfileImageKind, url: string | null): Promise<void> => {
@@ -76,6 +82,36 @@ export function useProfileImageUpload(
     [teacherId, pending, qc],
   )
 
+  /**
+   * تجهيز الملف قبل الرفع: الأفاتار كما هو (بلا أي تغيير)، والغلاف يتقص
+   * إلزامياً إلى ١١٦٨×١٧٦. فشل القص = خطأ واضح للمستخدم، لا رفع لصورة
+   * مقطوعة. الصورة الأصغر من المقاس بتتكبّر ويتسجّل إن فيه upscale.
+   */
+  const prepareFile = useCallback(
+    async (kind: ProfileImageKind, file: File): Promise<File> => {
+      if (kind !== 'cover') return file
+      let cropped: Awaited<ReturnType<typeof cropCoverImage>>
+      try {
+        cropped = await cropCoverImage(file)
+      } catch {
+        throw new Error(t('profile.coverCropFailed'))
+      }
+      if (cropped.plan.upscaled) {
+        setLastCoverUpscale({
+          fromWidth: cropped.plan.sourceWidth,
+          fromHeight: cropped.plan.sourceHeight,
+        })
+        console.info(
+          `[profile-cover] upscaled to ${COVER_WIDTH}×${COVER_HEIGHT} from ${cropped.plan.sourceWidth}×${cropped.plan.sourceHeight}`,
+        )
+      } else {
+        setLastCoverUpscale(null)
+      }
+      return new File([cropped.blob], coverFileName(file.name), { type: 'image/jpeg' })
+    },
+    [],
+  )
+
   const upload = useCallback(
     async (
       kind: ProfileImageKind,
@@ -86,14 +122,15 @@ export function useProfileImageUpload(
       await run(
         kind,
         async () => {
-          const url = await uploadProfileImage(teacherId, kind, file, currentUrl)
+          const prepared = await prepareFile(kind, file)
+          const url = await uploadProfileImage(teacherId, kind, prepared, currentUrl)
           await persist(kind, url)
           onSaved(url)
         },
         t('profile.imgUploadFailed'),
       )
     },
-    [run, teacherId, persist],
+    [run, teacherId, persist, prepareFile],
   )
 
   const remove = useCallback(
@@ -117,7 +154,7 @@ export function useProfileImageUpload(
 
   const clearError = useCallback(() => setError(null), [])
 
-  return { pending, error, upload, remove, clearError }
+  return { pending, error, upload, remove, clearError, lastCoverUpscale }
 }
 
 /**
