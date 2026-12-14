@@ -315,8 +315,8 @@ export function ExtraSessionSheet({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('schedule.extraDurationLabel')}>
-              <TextInput
-                type="number"
+              <TextInput type="text"
+                
                 min={15}
                 step={15}
                 inputMode="numeric"

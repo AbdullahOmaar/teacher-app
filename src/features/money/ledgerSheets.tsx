@@ -72,8 +72,8 @@ function LinesEditor({
           </div>
           <div className="mt-2 flex gap-2">
             <div className="flex-1">
-              <TextInput
-                type="number"
+              <TextInput type="text"
+                
                 min="0"
                 step="0.01"
                 inputMode="decimal"
@@ -84,8 +84,8 @@ function LinesEditor({
               />
             </div>
             <div className="flex-1">
-              <TextInput
-                type="number"
+              <TextInput type="text"
+                
                 min="0"
                 step="0.01"
                 inputMode="decimal"
@@ -342,8 +342,8 @@ export function SaleFormSheet({
         </Field>
         {lineErr && <FormError message={lineErr} />}
         <Field label={t('money.ledgerAmountPaidNow')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"
@@ -442,8 +442,8 @@ export function PurchasePaymentSheet({
         }}
       >
         <Field label={t('money.ledgerPaymentAmount')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             step="0.01"
             inputMode="decimal"
             required
@@ -538,8 +538,8 @@ export function SaleCollectSheet({
         }}
       >
         <Field label={t('money.ledgerCollectAmount')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"

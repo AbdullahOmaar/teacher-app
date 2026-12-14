@@ -322,6 +322,23 @@ export function planLimitWarning(
 }
 
 /**
+ * (QA-2) مطابقة اسم مجموعة من الملف بمجموعات المدرس — بتطبيع الاسم نفسه
+ * المستخدم في مطابقة الطلاب. الأولوية للمجموعة غير المؤرشفة لو الاسم مكرر.
+ * null = مفيش مجموعة بالاسم ده ⇒ الصف يبان خطأ في المعاينة بدل ما يدخل
+ * «بلا مجموعة» بصمت (تصدير ← استيراد كان بيضيّع التسجيل والفواتير).
+ */
+export function matchGroupByName<T extends { name: string; archived_at?: string | null }>(
+  name: string | null,
+  groups: T[],
+): T | null {
+  if (!name) return null
+  const key = normalizeName(name)
+  if (!key) return null
+  const hits = groups.filter((g) => normalizeName(g.name) === key)
+  return hits.find((g) => g.archived_at == null) ?? hits[0] ?? null
+}
+
+/**
  * تصنيف كل صف: خطأ ← تكرار (قاعدة بيانات ثم داخل الملف) ← جاهز.
  * existing: طلاب المدرس الحاليون (نحتاج الاسم والكود والموبايل).
  */
@@ -334,6 +351,11 @@ export function classifyRows(
    * بدل ما يتضاف ناقصاً. الأرقام ١-based زي أرقام صفوف المعاينة.
    */
   forceErrorRows?: Set<number>,
+  /**
+   * (QA-2) فحص عمود «المجموعات»: يُمرَّر فقط لما المدرس ما اختارش مجموعة
+   * للكل فوق. اسم مجموعة مش موجودة ⇒ الصف خطأ صريح لا استيراد بلا تسجيل.
+   */
+  groupCheck?: { groups: { name: string; archived_at?: string | null }[] } | null,
 ): ClassifiedRow[] {
   const existingByCode = new Map<string, string>()
   const existingByPhone = new Map<string, string>()
@@ -384,6 +406,15 @@ export function classifyRows(
         row,
         status: 'error' as RowStatus,
         reason: t('students.impReasonPriceArabicDigits', { price: row.price_raw }),
+        price_override: null,
+      }
+    }
+    // (QA-2) عمود «المجموعات»: اسم مش موجود ⇒ خطأ، لا استيراد بلا مجموعة
+    if (groupCheck && row.group_name && !matchGroupByName(row.group_name, groupCheck.groups)) {
+      return {
+        row,
+        status: 'error' as RowStatus,
+        reason: `${t('groups.detailNotFoundTitle')}: ${row.group_name}`,
         price_override: null,
       }
     }

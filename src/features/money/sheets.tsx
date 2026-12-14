@@ -135,8 +135,8 @@ export function ExpenseFormSheet({
           </Select>
         </Field>
         <Field label={t('money.expenseAmountLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"
@@ -257,8 +257,8 @@ export function RecurringFormSheet({
           </Select>
         </Field>
         <Field label={t('money.recurringAmountLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"

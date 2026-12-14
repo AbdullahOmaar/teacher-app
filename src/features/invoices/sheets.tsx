@@ -185,8 +185,8 @@ export function IssueInvoicesSheet({
             />
           </Field>
           <Field label={t('invoices.sheetDiscountLabel')}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.01"
               inputMode="decimal"
@@ -404,8 +404,8 @@ export function PaySheet({
           )}
         </div>
         <Field label={t('invoices.sheetAmountLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"
@@ -881,8 +881,8 @@ export function DiscountSheet({
         }}
       >
         <Field label={t('invoices.discountAmountLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"
