@@ -12,6 +12,10 @@ import {
 } from './hooks'
 import { findStudentPhoneClash, validateStudentName, validateStudentPhones, type AtomicEnrollmentInput, type StudentPhoneClash } from './api'
 import { t } from '../../i18n'
+import { normalizeArabicNumberText } from '../../lib/digits'
+
+/** (QA-1) رقم من نص قد يكون بأرقام مشرقية — تطبيع ثم تحليل */
+const numOf = (v: string) => Number(normalizeArabicNumberText(v).trim())
 
 interface StudentFormSheetProps {
   onClose: () => void
@@ -138,10 +142,10 @@ export function StudentFormSheet({
     for (const g of groups) {
       const draft = drafts[g.id]
       if (!draft?.checked) continue
-      const priceNum = draft.price.trim() === '' ? null : Number(draft.price)
+      const priceNum = draft.price.trim() === '' ? null : numOf(draft.price)
       if (priceNum !== null && (!Number.isFinite(priceNum) || priceNum < 0))
         return setError(t('students.formSpecialPriceError', { name: g.name }))
-      const prepaidNum = draft.prepaid.trim() === '' ? null : Number(draft.prepaid)
+      const prepaidNum = draft.prepaid.trim() === '' ? null : numOf(draft.prepaid)
       if (prepaidNum !== null && (!Number.isInteger(prepaidNum) || prepaidNum < 0))
         return setError(t('students.formPrepaidError', { name: g.name }))
       enrolments.push({

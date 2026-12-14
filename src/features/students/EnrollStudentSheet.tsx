@@ -6,6 +6,10 @@ import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import type { GroupRow, StudentRow } from '../../types/database'
 import { useCreateStudentWithEnrollments, useUpsertEnrollment } from './hooks'
 import { t } from '../../i18n'
+import { normalizeArabicNumberText } from '../../lib/digits'
+
+/** (QA-1) رقم من نص قد يكون بأرقام مشرقية — تطبيع ثم تحليل */
+const numOf = (v: string) => Number(normalizeArabicNumberText(v).trim())
 
 interface EnrollStudentSheetProps {
   onClose: () => void
@@ -67,10 +71,10 @@ export function EnrollStudentSheet({
     setError(null)
     if (!studentId) return setError(t('students.enrollStudentRequired'))
     if (!groupId) return setError(t('students.enrollGroupRequired'))
-    const priceNum = price.trim() === '' ? null : Number(price)
+    const priceNum = price.trim() === '' ? null : numOf(price)
     if (priceNum !== null && (!Number.isFinite(priceNum) || priceNum < 0))
       return setError(t('students.enrollPriceError'))
-    const prepaidNum = prepaid.trim() === '' ? null : Number(prepaid)
+    const prepaidNum = prepaid.trim() === '' ? null : numOf(prepaid)
     if (prepaidNum !== null && (!Number.isInteger(prepaidNum) || prepaidNum < 0))
       return setError(t('students.enrollPrepaidError'))
     try {
@@ -90,7 +94,7 @@ export function EnrollStudentSheet({
     setError(null)
     if (!newName.trim()) return setError(t('students.enrollNewNameRequired'))
     if (!groupId) return setError(t('students.enrollGroupRequired'))
-    const priceNum = price.trim() === '' ? null : Number(price)
+    const priceNum = price.trim() === '' ? null : numOf(price)
     try {
       await createStudent.mutateAsync({
         input: {
@@ -111,7 +115,7 @@ export function EnrollStudentSheet({
               selectedGroup?.billing_type === 'per_session_prepaid'
                 ? prepaid.trim() === ''
                   ? null
-                  : Number(prepaid)
+                  : numOf(prepaid)
                 : null,
           },
         ],

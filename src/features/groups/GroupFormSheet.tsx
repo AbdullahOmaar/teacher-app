@@ -10,6 +10,7 @@ import { useToast } from '../../components/ui/toast'
 import { formatDayMonth } from '../schedule/api'
 import { useCreateGroup, useUpdateGroup } from './hooks'
 import { resyncGroupSessions } from './sessionResync'
+import { normalizeArabicNumberText } from '../../lib/digits'
 import {
   MAX_SLOT_DURATION_MINUTES,
   groupSlotsOf,
@@ -17,6 +18,9 @@ import {
   slotsOverlap,
   slotsToMirrors,
 } from './slots'
+
+/** (QA-1) رقم من نص قد يكون بأرقام مشرقية — تطبيع ثم تحليل */
+const numOf = (v: string) => Number(normalizeArabicNumberText(v).trim())
 
 interface GroupFormSheetProps {
   onClose: () => void
@@ -122,7 +126,7 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
 
   const conflicts = useMemo(() => {
     const parsed = slots
-      .map((s) => ({ day: s.day, start_time: s.time, duration_minutes: Number(s.duration) || 0 }))
+      .map((s) => ({ day: s.day, start_time: s.time, duration_minutes: numOf(s.duration) || 0 }))
       .filter((s) => s.start_time && s.duration_minutes > 0)
     if (!parsed.length) return []
     return findConflicts(groups, parsed, initial?.id ?? null)
@@ -135,7 +139,7 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
     const parsedSlots: GroupSlot[] = slots.map((s) => ({
       day: s.day,
       start_time: s.time,
-      duration_minutes: Number(s.duration),
+      duration_minutes: numOf(s.duration),
     }))
     const problem = slotProblem(parsedSlots)
     if (problem === 'empty') errs.slots = t('groups.formDaysRequired')
@@ -146,7 +150,7 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
     // «السعر مطلوب». الصفر الصريح المكتوب قصداً (مجموعة مجانية) لسه
     // مقبولاً لأنه قرار ظاهر من المدرس مش قيمة متحوّلة في الخفاء.
     if (price.trim() === '') errs.price = t('groups.formPriceRequired')
-    const priceNum = price.trim() === '' ? 0 : Number(price)
+    const priceNum = price.trim() === '' ? 0 : numOf(price)
     if (price.trim() !== '' && (!Number.isFinite(priceNum) || priceNum < 0))
       errs.price = t('groups.formPriceInvalid')
     const linkList = links
@@ -155,7 +159,7 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
       .filter(Boolean)
     if (linkList.some((l) => safeExternalUrl(l) === null))
       errs.links = t('groups.formLinksInvalid')
-    const capNum = capacity.trim() === '' ? null : Number(capacity)
+    const capNum = capacity.trim() === '' ? null : numOf(capacity)
     if (capNum !== null && (!Number.isInteger(capNum) || capNum <= 0))
       errs.capacity = t('groups.formCapacityInvalid')
     setFieldErrors(errs)
@@ -249,7 +253,7 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
         </Field>
         {/* (MR-D30): الفاتورة الصادرة سجل ثابت لا يعاد تسعيره — عند تغيير
             سعر مجموعة قائمة يُقال صراحة إن الجديد للفواتير القادمة فقط */}
-        {initial != null && price.trim() !== '' && Number(price) !== initial.price && (
+        {initial != null && price.trim() !== '' && numOf(price) !== initial.price && (
           <p className="text-muted text-[13.5px] mt-0">{t('groups.formPriceFutureOnly')}</p>
         )}
       </div>
