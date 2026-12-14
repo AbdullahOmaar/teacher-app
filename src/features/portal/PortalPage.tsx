@@ -451,11 +451,14 @@ function NotificationsSection({
                   </div>
                   <div className="text-muted text-[12px] mt-0.5">
                     {n.kind === 'invoice_issued'
-                      ? t('portal.pageNotifInvoiceLine', {
-                          period: n.invoice_period ?? '',
-                          total: formatMoney(n.invoice_total),
-                          balance: formatMoney(n.invoice_balance),
-                        })
+                      ? n.invoice_total == null && n.invoice_balance == null
+                        // (0162) الموقف المالي مقفول لولي الأمر — بلا مبالغ
+                        ? `${t('portal.apiNotifInvoice')}${n.invoice_period ? ` · ${n.invoice_period}` : ''}`
+                        : t('portal.pageNotifInvoiceLine', {
+                            period: n.invoice_period ?? '',
+                            total: formatMoney(n.invoice_total),
+                            balance: formatMoney(n.invoice_balance),
+                          })
                       : t('portal.pageNotifSessionLine', {
                           date: n.session_date ?? '',
                           time: fmtEventTime(n.event_at),
