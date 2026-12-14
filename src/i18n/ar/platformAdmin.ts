@@ -587,10 +587,11 @@ export const platformAdmin = {
 
   // شاشة النسخ الاحتياطية في الأدمن (طلب المالك 2026-12-13)
   backupsTitle: 'النسخ الاحتياطية',
-  backupsIntro: 'كل نسخة احتياطية اتعملت للمنصة — التاريخ والمصدر والحالة والحجم، ولينك تحميل لكل نسخة على درايف.',
+  backupsIntro:
+    'كل نسخة اتعملت للمنصة — التاريخ والمصدر والحالة والحجم. الأرشيف في bucket خاص أو Releases.',
   backupsSize: 'الحجم',
-  backupsOpen: 'افتح على درايف',
-  backupsNoLink: 'مفيش لينك',
+  backupsOpen: 'GitHub',
+  backupsNoLink: 'bucket خاص',
   backupsEmptyTitle: 'مفيش نسخ مسجّلة',
   backupsEmptyHint: 'أول ما مسار النسخ يشتغل هتظهر النسخ هنا تلقائيًا.',
   backupsError: 'تعذّر تحميل قائمة النسخ',

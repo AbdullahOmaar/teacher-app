@@ -19,13 +19,11 @@ interface BackupRunRow {
   status: string | null
   archive_sha256: string | null
   archive_bytes: number | null
-  drive_mister_id: string | null
-  drive_company_id: string | null
   error: string | null
 }
 
 const COLS =
-  'id, source, started_at, finished_at, status, archive_sha256, archive_bytes, drive_mister_id, drive_company_id, error'
+  'id, source, started_at, finished_at, status, archive_sha256, archive_bytes, error'
 
 function formatBytes(n: number | null): string {
   if (!n || n <= 0) return '—'
@@ -41,10 +39,13 @@ function formatStamp(v: string | null): string {
   return d.toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-/** لينك درايف: نفضّل نسخة درايف مستر، وبعدها درايف الشركة */
-function driveLink(row: BackupRunRow): string | null {
-  const id = row.drive_mister_id || row.drive_company_id
-  return id ? `https://drive.google.com/file/d/${id}/view` : null
+/**
+ * لينك التحميل حسب المسار (قرار المالك 2026-12-14: درايف اتشال):
+ * - المسار ب (GitHub Actions) بينزل Release في ريبو mister-backups → لينك الـReleases.
+ * - المسار أ (Edge Function) بينزل في bucket خاص → مفيش لينك عام، والنص بيقول مكانه.
+ */
+function archiveLink(row: BackupRunRow): string | null {
+  return row.source === 'github' ? 'https://github.com/mister-teachers-app/mister-backups/releases' : null
 }
 
 export function BackupsPage() {
@@ -99,7 +100,7 @@ export function BackupsPage() {
       ) : (
         <div className="mt-3 flex flex-col gap-2">
           {rows.map((r) => {
-            const link = driveLink(r)
+            const link = archiveLink(r)
             return (
               <Card key={r.id} className="rise-in">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
