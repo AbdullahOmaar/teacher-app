@@ -34,6 +34,7 @@ import 'package:mister/features/home/ui/home_view.dart';
 import 'package:mister/features/notfound/ui/not_found_view.dart';
 import 'package:mister/features/notifications/ui/notifications_view.dart';
 import 'package:mister/features/plan/ui/plan_view.dart';
+import 'package:mister/features/platform_admin/ui/platform_admin_pages.dart';
 import 'package:mister/features/platform_admin/ui/platform_admin_view.dart';
 import 'package:mister/features/platform_admin/ui/workspace_manager_view.dart';
 import 'package:mister/features/portal/domain/models/portal.dart';
@@ -635,6 +636,20 @@ GoRouter createAppRouter(
         GoRoute(
           path: '/platform-admin',
           builder: (context, state) => const PlatformAdminView(),
+        ),
+        // صفحات الأدمن المستقلة — مرآة `/admin/plans` و`/admin/audit`
+        // و`/admin/sections` في الويب، تحت مسار اللوحة في فلاتر.
+        GoRoute(
+          path: '/platform-admin/plans',
+          builder: (context, state) => const AdminPlansPageView(),
+        ),
+        GoRoute(
+          path: '/platform-admin/audit',
+          builder: (context, state) => const AdminAuditPageView(),
+        ),
+        GoRoute(
+          path: '/platform-admin/sections',
+          builder: (context, state) => const AdminSectionsPageView(),
         ),
         GoRoute(
           path: '/platform-admin/workspace/:teacherId',
