@@ -11,6 +11,7 @@ import 'package:mister/core/router/session_guard.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/core/widgets/mascot_image.dart';
+import 'package:mister/features/settings/ui/settings_brand_view.dart';
 import 'package:mister/features/settings/ui/settings_mascot_view.dart';
 import 'package:mister/features/settings/ui/settings_print_font_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -55,6 +56,23 @@ void main() {
     final iconsLoader = FontLoader('MaterialIcons');
     iconsLoader.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await iconsLoader.load();
+  });
+
+  testWidgets('هوية السنتر على ٣٩٠×٨٤٤ جوّه الشل', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(_app(tester, '/settings/brand'));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(SettingsBrandView), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/parity390_settings_brand_dark.png'),
+    );
   });
 
   testWidgets('الماسكوت دُفّي على ٣٩٠×٨٤٤ جوّه الشل', (tester) async {

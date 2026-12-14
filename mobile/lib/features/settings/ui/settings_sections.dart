@@ -79,6 +79,8 @@ class SettingsBrandSection extends StatelessWidget {
     required this.logoBusy,
     required this.onUploadLogo,
     required this.onRemoveLogo,
+    this.accentValue,
+    this.onAccentSelected,
     super.key,
   });
 
@@ -96,13 +98,27 @@ class SettingsBrandSection extends StatelessWidget {
   final VoidCallback onUploadLogo;
   final VoidCallback onRemoveLogo;
 
+  /// اللهجة المختارة كنص hex (null = «بدون لهجة»/الافتراضي) — لو
+  /// مُرِّرت، تُرسم شبكة الألوان الجاهزة زي الويب بدل حقل الـhex.
+  final String? accentValue;
+  final ValueChanged<String?>? onAccentSelected;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final usePalette = onAccentSelected != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageToolBar(title: l10n.settings_section_brand),
+        // ترويسة الصفحة الفرعية زي الويب: أيقونة اللوحة + العنوان.
+        Row(
+          children: [
+            Icon(Icons.palette_outlined, size: 20, color: colors.primary),
+            const SizedBox(width: 6),
+            Expanded(child: PageToolBar(title: l10n.settings_section_brand)),
+          ],
+        ),
         const SizedBox(height: 8),
         Text(
           l10n.settings_brand_intro,
@@ -122,31 +138,224 @@ class SettingsBrandSection extends StatelessWidget {
           controller: nameController,
           hint: l10n.settings_brand_name_placeholder,
         ),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: AppTextField(
-                label: l10n.settings_accent_label,
+        const SizedBox(height: 16),
+        if (usePalette) ...[
+          Text(
+            l10n.settings_accent_label,
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w600, color: colors.muted),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (usePalette)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final preset in brandAccentPresets)
+                _AccentSwatch(
+                  hex: preset.hex,
+                  selected: (accentValue ?? '') == preset.hex,
+                  onTap: () => onAccentSelected!(preset.hex),
+                ),
+              _CustomAccentPill(
                 controller: accentController,
-                hint: '#6c5ce7',
-                onChanged: (_) => onAccentChanged(),
+                onSelected: onAccentSelected!,
+                onChanged: onAccentChanged,
               ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: accentColor ?? context.appColors.soft,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: context.appColors.border),
+              _AccentDefaultPill(
+                selected: accentValue == null,
+                onTap: () => onAccentSelected!(null),
               ),
-            ),
-          ],
-        ),
+            ],
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: AppTextField(
+                  label: l10n.settings_accent_label,
+                  controller: accentController,
+                  hint: '#6c5ce7',
+                  onChanged: (_) => onAccentChanged(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: accentColor ?? colors.soft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.border),
+                ),
+              ),
+            ],
+          ),
+        if (usePalette) ...[
+          const SizedBox(height: 8),
+          Text(
+            l10n.settings_accent_hint,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: colors.muted),
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// ألوان اللهجة الجاهزة — نفس قائمة الويب `ACCENT_PRESETS` حرفيًا.
+const brandAccentPresets = <({String hex, String labelKey})>[
+  (hex: '#4f46e5', labelKey: 'indigo'),
+  (hex: '#7c3aed', labelKey: 'violet'),
+  (hex: '#1d4ed8', labelKey: 'blue'),
+  (hex: '#0f766e', labelKey: 'teal'),
+  (hex: '#15803d', labelKey: 'green'),
+  (hex: '#b45309', labelKey: 'amber'),
+  (hex: '#be185d', labelKey: 'pink'),
+  (hex: '#dc2626', labelKey: 'red'),
+];
+
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
+    required this.hex,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String hex;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = parseAccentColor(hex) ?? context.appColors.primary;
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected ? context.appColors.text : context.appColors.border,
+            width: 2,
+          ),
+        ),
+        child: selected
+            ? const Icon(Icons.check, size: 20, color: Colors.white)
+            : null,
+      ),
+    );
+  }
+}
+
+/// «مخصص» — حقل hex داخل حبّة، بنفس مقاس أزرار الويب.
+class _CustomAccentPill extends StatelessWidget {
+  const _CustomAccentPill({
+    required this.controller,
+    required this.onSelected,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String?> onSelected;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final current = parseAccentColor(controller.text) ?? colors.primary;
+    return Container(
+      height: 48,
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: current,
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 92,
+            child: TextField(
+              controller: controller,
+              textAlign: TextAlign.center,
+              decoration: const InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+              ),
+              onChanged: (_) {
+                onChanged();
+                final hex = controller.text.trim();
+                onSelected(hex.isEmpty ? null : hex);
+              },
+            ),
+          ),
+          Text(
+            l10n.settings_custom,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «الافتراضي (بدون لهجة)» — حبّة تُرجّع اللهجة لقيمة التطبيق.
+class _AccentDefaultPill extends StatelessWidget {
+  const _AccentDefaultPill({required this.selected, required this.onTap});
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? colors.primary : colors.card,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: selected ? colors.primary : colors.border),
+        ),
+        child: Text(
+          l10n.settings_accent_default,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? colors.onPrimary : colors.muted,
+          ),
+        ),
+      ),
     );
   }
 }
