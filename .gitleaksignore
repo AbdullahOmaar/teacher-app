@@ -21,3 +21,12 @@
 # (leaks found: 1) — وهو ما كان يجعل security-scan أحمر على
 # main نفسها وعلى كل PR فوقها.
 797608264e381803d494c29bcbed2fccf5d2a5d0:bots/.env.example:generic-api-key:10
+
+#
+# 2026-12-14 (بند فلاتر/التكافؤ — بناءً على قرار المالك في المحادثة):
+# القيمة أدناه مفتاح Supabase publishable عام — بيتشحن في باندل العميل
+# ومحمي بـRLS، مش سر. نفس السطر في bots/.env.example التقطته قاعدة
+# generic-api-key في الالتزامين دول (والملف نفسه بيوصفه كـ«safe in the
+# open»).
+604124d0b569f983c063c76d6783327554a8549d:bots/.env.example:generic-api-key:10
+f050bb3523642d1305956fdafe2050a01ab05979:bots/.env.example:generic-api-key:10
