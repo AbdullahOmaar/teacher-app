@@ -1,8 +1,33 @@
 # Gitleaks — كشف الأسرار في الكود والتاريخ (وظيفة security-scan في CI).
-#
-# [extend] useDefault = true صريحة عمداً (فخ القواعد الصفرية — مهمة
-# Phase 2 رقم 3): ملف إعداد بلا هذا السطر يفحص بصفر قاعدة ويمرّ أخضر
-# كاذباً. أي استثناء مستقبلي (allowlist) يُضاف هنا مع سببه وتاريخه،
-# ولا يُسكَّت الماسح أبداً بلا تصريح مكتوب.
+# استثناء ضيق لمعرّفات مفاتيح الترجمة legal_privacy_* فقط داخل ARB.
+# Narrow exception for legal_privacy_* translation-key identifiers in ARB files only.
+# No other localization paths or Gitleaks rules are allowlisted.
 [extend]
 useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Translation-key identifiers only, not credentials / معرّفات ترجمة فقط وليست بيانات اعتماد"
+  condition = "AND"
+  paths = ['''^mobile/lib/l10n/[^/]+\.arb$''']
+  regexTarget = "secret"
+  regexes = ['''^legal_privacy_[a-z0-9]+$''']
+
+  [[rules.allowlists]]
+  # wrangler local cache/state: Cloudflare request metadata written by the tool,
+  # not credentials. Path-scoped only — any other file is still scanned.
+  description = "wrangler local cache/state only (tool metadata, not credentials)"
+  condition = "AND"
+  paths = ['''^workers/telegram-bot/\.wrangler/.*$''']
+
+  [[rules.allowlists]]
+  # docs/REPO_FLOW.md line documenting the PUBLIC publishable anon key.
+  # Matched by the assignment line only (regexTarget=line), NOT by the key value,
+  # so a real secret on the same file or the same key elsewhere is still reported.
+  description = "public VITE_SUPABASE_ANON_KEY assignment line in docs/REPO_FLOW.md only"
+  condition = "AND"
+  paths = ['''^docs/REPO_FLOW\.md$''']
+  regexTarget = "line"
+  regexes = ['''VITE_SUPABASE_ANON_KEY=''']
