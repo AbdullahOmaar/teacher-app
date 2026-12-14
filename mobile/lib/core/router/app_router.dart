@@ -43,6 +43,7 @@ import 'package:mister/features/portal/ui/portal_manage_view.dart';
 import 'package:mister/features/portal/ui/portal_mode_view.dart';
 import 'package:mister/features/profile/ui/profile_content_view.dart';
 import 'package:mister/features/profile/ui/profile_manage_view.dart';
+import 'package:mister/features/profile/ui/profile_owner_view.dart';
 import 'package:mister/features/profile/ui/profile_posts_view.dart';
 import 'package:mister/features/profile/ui/profile_ratings_view.dart';
 import 'package:mister/features/profile/ui/public_profile_view.dart';
@@ -251,6 +252,16 @@ GoRouter createAppRouter(
                 ),
                 // مسارات ويب ألغاها المالك أو خفاها في v1 — تحويل
                 // لفهرس الإعدادات بدل صفحة ميتة (نفس سلوك App.tsx).
+                // صفحة المدرّس الحالي — مرآة `/profile` في الويب،
+                // والرابط القديم `/settings/profile` بيحوّل لها.
+                GoRoute(
+                  path: '/profile',
+                  builder: (context, state) => const ProfileOwnerView(),
+                ),
+                GoRoute(
+                  path: '/settings/profile',
+                  redirect: (context, state) => '/profile',
+                ),
                 GoRoute(
                   path: '/settings/account',
                   redirect: (context, state) => '/settings',

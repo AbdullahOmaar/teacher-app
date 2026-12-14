@@ -612,7 +612,7 @@ class _SettingsContent extends ConsumerWidget {
                 const Icon(Icons.arrow_forward_ios, size: 16),
               ],
             ),
-          onTap: () => context.push('/profile-page'),
+          onTap: () => context.push('/profile'),
         ),
         // F3-T10 — إدارة الفريق (عقود v3.6 §9-8): صف في
         // الإعدادات مرآة قسم الفريق في صفحة إعدادات الويب
