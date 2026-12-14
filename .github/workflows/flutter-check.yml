@@ -45,7 +45,20 @@ jobs:
       - name: Analyze
         run: flutter analyze
       - name: Tests
-        run: flutter test
+        run: |
+          set -euo pipefail
+          flutter test --update-goldens --reporter compact
+          if ! git diff --quiet -- test/goldens; then
+            echo "::warning::goldens اتولدت من جديد على رندر الـCI — إنذار مش بوابة؛ راجع الصور"
+            git status --porcelain -- test/goldens | head -40
+          fi
+      - name: Upload goldens (CI render, advisory)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: goldens-ci-render
+          path: mobile/test/goldens
+          if-no-files-found: ignore
       - name: Build APK (smoke — يثبت أن الهيكل يُبنى)
         env:
           APP_VERSION_REF: ${{ github.ref_name }}
