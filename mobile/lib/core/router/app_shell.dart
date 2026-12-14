@@ -38,6 +38,8 @@ class AppShell extends ConsumerWidget {
     if (path.startsWith('/more')) return l10n.shell_nav_more;
     // كل صفحات `/settings/*` تعيش جوّه القشرة تحت «المزيد» زي الويب.
     if (path.startsWith('/settings')) return l10n.shell_title_settings;
+    // صفحة المدرّس الحالي — عنوانها في الويب «الصفحة الشخصية».
+    if (path == '/profile') return l10n.shell_title_profile;
     if (path.startsWith('/export')) return l10n.export_screenTitle;
     return l10n.shell_title_home;
   }

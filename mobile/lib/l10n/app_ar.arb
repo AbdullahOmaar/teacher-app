@@ -16564,5 +16564,9 @@
   },
   "settings_print_font_card_title": "خط طباعة المستندات",
   "settings_print_font_saved": "اتحفظ خط الطباعة",
-  "settings_section_mascot": "الماسكوت دُفّي"
+  "settings_section_mascot": "الماسكوت دُفّي",
+  "shell_title_profile": "الصفحة الشخصية",
+  "@shell_title_profile": {
+    "description": "عنوان شاشة صفحة المدرّس الحالي (/profile) في هيكل التطبيق — مطابق shell.title.profile في الويب"
+  }
 }
