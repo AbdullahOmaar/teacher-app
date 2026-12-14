@@ -81,6 +81,8 @@ class SettingsBrandSection extends StatelessWidget {
     required this.onRemoveLogo,
     this.accentValue,
     this.onAccentSelected,
+    this.carded = false,
+    this.footer,
     super.key,
   });
 
@@ -103,23 +105,21 @@ class SettingsBrandSection extends StatelessWidget {
   final String? accentValue;
   final ValueChanged<String?>? onAccentSelected;
 
+  /// يلفّ محتوى القسم في `AppCard` (حشو ١٦) زي كارت الويب — الترويسة
+  /// تفضل بره الكارت. مفعّلة في صفحة `/settings/brand` فقط.
+  final bool carded;
+
+  /// زر الحفظ — الويب بيحطه جوّه الكارت نفسه، مش برّاه.
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final usePalette = onAccentSelected != null;
-    return Column(
+    final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ترويسة الصفحة الفرعية زي الويب: أيقونة اللوحة + العنوان.
-        Row(
-          children: [
-            Icon(Icons.palette_outlined, size: 20, color: colors.primary),
-            const SizedBox(width: 6),
-            Expanded(child: PageToolBar(title: l10n.settings_section_brand)),
-          ],
-        ),
-        const SizedBox(height: 8),
         Text(
           l10n.settings_brand_intro,
           style: Theme.of(context).textTheme.bodySmall,
@@ -206,6 +206,26 @@ class SettingsBrandSection extends StatelessWidget {
                 ?.copyWith(color: colors.muted),
           ),
         ],
+        if (footer != null) ...[
+          const SizedBox(height: 16),
+          SizedBox(width: double.infinity, child: footer!),
+        ],
+      ],
+    );
+    // ترويسة الصفحة الفرعية زي الويب: أيقونة اللوحة + العنوان — بره
+    // الكارت في صفحة `/settings/brand` (الويب: الكارت بيبدأ بعد الترويسة).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.palette_outlined, size: 20, color: colors.primary),
+            const SizedBox(width: 6),
+            Expanded(child: PageToolBar(title: l10n.settings_section_brand)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (carded) AppCard(child: body) else body,
       ],
     );
   }
@@ -276,50 +296,96 @@ class _CustomAccentPill extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.appColors;
     final current = parseAccentColor(controller.text) ?? colors.primary;
-    return Container(
-      height: 48,
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: current,
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 92,
-            child: TextField(
-              controller: controller,
-              textAlign: TextAlign.center,
-              decoration: const InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
+    return InkWell(
+      onTap: () => _pickCustomHex(context),
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: current,
+                borderRadius: BorderRadius.circular(8),
               ),
-              onChanged: (_) {
-                onChanged();
-                final hex = controller.text.trim();
-                onSelected(hex.isEmpty ? null : hex);
-              },
             ),
-          ),
-          Text(
-            l10n.settings_custom,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Text(
+              l10n.settings_custom,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  /// اختيار اللون المخصص — الويب بيفتح color picker أصلي، وهنا dialog
+  /// بإدخال hex بنفس القيمة المحفوظة.
+  Future<void> _pickCustomHex(BuildContext context) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (context) => _CustomHexDialog(initial: controller.text),
+    );
+    if (picked == null) return;
+    controller.text = picked;
+    onChanged();
+    onSelected(picked.trim().isEmpty ? null : picked.trim());
+  }
+}
+
+/// dialog إدخال hex للون المخصص.
+class _CustomHexDialog extends StatefulWidget {
+  const _CustomHexDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_CustomHexDialog> createState() => _CustomHexDialogState();
+}
+
+class _CustomHexDialogState extends State<_CustomHexDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.settings_custom),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textAlign: TextAlign.center,
+        decoration: const InputDecoration(hintText: '#6c5ce7'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.settings_cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(l10n.settings_save),
+        ),
+      ],
     );
   }
 }

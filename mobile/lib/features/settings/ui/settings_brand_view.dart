@@ -97,6 +97,7 @@ class _SettingsBrandViewState extends ConsumerState<SettingsBrandView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SettingsBrandSection(
+            carded: true,
             nameController: _name,
             accentController: _accent,
             accentColor: _accentColor,
@@ -119,11 +120,10 @@ class _SettingsBrandViewState extends ConsumerState<SettingsBrandView> {
               _accent.text = hex ?? '';
               _accentColor = parseAccentColor(hex);
             }),
-          ),
-          const SizedBox(height: 16),
-          AppButton(
-            label: l10n.settings_save_brand,
-            onPressed: _saving ? null : _save,
+            footer: AppButton(
+              label: l10n.settings_save_brand,
+              onPressed: _saving ? null : _save,
+            ),
           ),
         ],
       );
