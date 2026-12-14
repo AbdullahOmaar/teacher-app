@@ -13,12 +13,19 @@ import 'package:mister/features/settings/data/fake_settings_repository.dart';
 import 'package:mister/core/widgets/mascot_image.dart';
 import 'package:mister/features/settings/ui/settings_brand_view.dart';
 import 'package:mister/features/settings/ui/settings_mascot_view.dart';
+import 'package:mister/features/settings/ui/settings_delete_account_view.dart';
 import 'package:mister/features/settings/ui/settings_print_font_view.dart';
+import 'package:mister/features/settings/ui/advanced_settings_view.dart'
+    show deleteEntryVisibleProvider;
 import 'package:mister/l10n/app_localizations.dart';
 
 /// `/settings/print-font` جوّه قشرة التطبيق، على ٣٩٠×٨٤٤ وبالثيم
 /// الغامق — نفس حالة الويب المقاس عليه.
-Widget _app(WidgetTester tester, String location) {
+Widget _app(
+  WidgetTester tester,
+  String location, {
+  List<Override> overrides = const [],
+}) {
   final guard = SessionGuard()..update(true);
   final router = createAppRouter(guard, initialLocation: location);
   return ProviderScope(
@@ -26,6 +33,7 @@ Widget _app(WidgetTester tester, String location) {
       settingsRepositoryProvider.overrideWithValue(FakeSettingsRepository()),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
+      ...overrides,
     ],
     child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
@@ -117,6 +125,29 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/parity390_settings_print_font_dark.png'),
+    );
+  });
+
+  testWidgets('حذف الحساب على ٣٩٠×٨٤٤ جوّه الشل', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      _app(
+        tester,
+        '/settings/delete-account',
+        overrides: [deleteEntryVisibleProvider.overrideWith((ref) async => true)],
+      ),
+    );
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(SettingsDeleteAccountView), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/parity390_settings_delete_account_dark.png'),
     );
   });
 }

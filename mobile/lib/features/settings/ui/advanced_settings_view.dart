@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/auth/data/auth_gateway.dart' show isDemoEmail;
-import 'package:mister/features/settings/ui/delete_account_dialog.dart';
 import 'package:mister/features/settings/ui/settings_sections.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -47,10 +47,8 @@ class AdvancedSettingsView extends ConsumerWidget {
                   padding:
                       const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
                   child: SettingsAdvancedSection(
-                    onDeleteAccount: () => showDialog<void>(
-                      context: context,
-                      builder: (context) => const DeleteAccountDialog(),
-                    ),
+                    onDeleteAccount: () =>
+                        context.push('/settings/delete-account'),
                   ),
                 )
               : _OwnerOnlyBody(title: l10n.settings_advanced_title),

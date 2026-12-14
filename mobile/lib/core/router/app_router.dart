@@ -54,7 +54,7 @@ import 'package:mister/features/finance/ui/money_index_view.dart';
 import 'package:mister/features/finance/ui/money_ledger_view.dart';
 import 'package:mister/features/finance/ui/money_month_view.dart';
 import 'package:mister/features/settings/ui/settings_about_view.dart';
-import 'package:mister/features/settings/ui/settings_app_view.dart';
+import 'package:mister/features/settings/ui/settings_delete_account_view.dart';import 'package:mister/features/settings/ui/settings_app_view.dart';
 import 'package:mister/features/settings/ui/settings_booking_link_view.dart';
 import 'package:mister/features/settings/ui/settings_brand_view.dart';
 import 'package:mister/features/settings/ui/settings_mascot_view.dart';
@@ -240,6 +240,23 @@ GoRouter createAppRouter(
                 GoRoute(
                   path: '/settings/advanced',
                   builder: (context, state) => const AdvancedSettingsView(),
+                ),
+                // «حذف الحساب» — مرآة `/settings/delete-account` في الويب:
+                // تُوصل من «منطقة الخطر» جوّا «إعدادات متقدمة».
+                GoRoute(
+                  path: '/settings/delete-account',
+                  builder: (context, state) =>
+                      const SettingsDeleteAccountView(),
+                ),
+                // مسارات ويب ألغاها المالك أو خفاها في v1 — تحويل
+                // لفهرس الإعدادات بدل صفحة ميتة (نفس سلوك App.tsx).
+                GoRoute(
+                  path: '/settings/account',
+                  redirect: (context, state) => '/settings',
+                ),
+                GoRoute(
+                  path: '/settings/whatsapp',
+                  redirect: (context, state) => '/settings',
                 ),
                 GoRoute(
                   path: '/settings/errors',
