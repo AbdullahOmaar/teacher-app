@@ -26,6 +26,8 @@ export interface FileImportItem {
   classified: ClassifiedRow
   /** تضمين صف مكرر قسراً باختيار المدرس في المعاينة */
   includeDuplicate: boolean
+  /** (QA-2) مجموعة الصف من عمود «المجموعات» — null/غائب = مجموعة الشيت العامة */
+  group_id?: string | null
 }
 
 export interface FileImportResult {
@@ -55,6 +57,7 @@ export async function importStudentsFromFile(
   const result: FileImportResult = { created: 0, enrolled: 0, skipped: 0, failed: 0, errors: [] }
   const rows: BulkImportRow[] = []
   const byRowNumber = new Map<number, ClassifiedRow>()
+  const groupByRowNumber = new Map<number, string | null>()
   for (const item of items) {
     const { row, status, price_override } = item.classified
     const shouldImport =
@@ -75,13 +78,16 @@ export async function importStudentsFromFile(
       paused: false,
     }
     byRowNumber.set(row.rowNumber, item.classified)
+    // (QA-2) مجموعة الصف نفسها أولاً (عمود «المجموعات»)، وإلا اختيار الشيت
+    const rowGroupId = item.group_id ?? groupId
+    groupByRowNumber.set(row.rowNumber, rowGroupId)
     rows.push({
       rowNumber: row.rowNumber,
       student: input,
-      enrollments: groupId
+      enrollments: rowGroupId
         ? [
             {
-              group_id: groupId,
+              group_id: rowGroupId,
               price_override,
               prepaid_sessions: null,
             },
@@ -108,7 +114,7 @@ export async function importStudentsFromFile(
       continue
     }
     result.created += 1
-    if (groupId) result.enrolled += 1
+    if (groupByRowNumber.get(outcome.row_number) ?? groupId) result.enrolled += 1
   }
   // دفاعاً: أي صف بلا نتيجة في المخرجات يُحسب فاشلاً لا مفقوداً.
   for (const row of rows) {
