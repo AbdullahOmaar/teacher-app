@@ -1745,7 +1745,7 @@
   "settings_wa_link_failed": "تعذّرت خطوة الربط — حاول تاني.",
   "settings_wa_link_needs_config": "فعّل القناة وجرّب الكود التجريبي الأول قبل الربط.",
   "settings_email_label": "البريد الإلكتروني",
-  "settings_account_id_label": "معرّف حسابي — شاركه مع مدرس لو عايز يضيفك كمساعد في فريقه",
+  "settings_account_id_label": "اسم مستخدمي — شاركه مع مدرس لو عايز يضيفك كمساعد في فريقه",
   "settings_copied": "تم النسخ",
   "settings_copy": "نسخ",
   "settings_current_role_label": "دورك الحالي:",
@@ -16568,5 +16568,9 @@
   "shell_title_profile": "الصفحة الشخصية",
   "@shell_title_profile": {
     "description": "عنوان شاشة صفحة المدرّس الحالي (/profile) في هيكل التطبيق — مطابق shell.title.profile في الويب"
+  },
+  "settings_account_handle_unset": "لسه ما اخترتش اسم مستخدم — اختاره من «تعديل الملف الشخصي» عشان تقدر تستقبل دعوات الفريق.",
+  "@settings_account_handle_unset": {
+    "description": "حالة بطاقة معرّف الحساب لما المدرّس لسه ما اختارش handle — مطابق settings.accountHandleUnset في الويب"
   }
 }

@@ -16,6 +16,7 @@ import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/profile/data/profile_models.dart';
 import 'package:mister/features/profile/data/profile_validators.dart';
 import 'package:mister/features/profile/ui/profile_media_widgets.dart';
+import 'package:mister/features/profile/ui/account_id_card.dart';
 import 'package:mister/features/profile/ui/published_course_card.dart';
 import 'package:mister/features/profile/ui/public_profile_view_model.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -229,6 +230,13 @@ class _Loaded extends StatelessWidget {
                 ),
               ),
             ),
+            if (isOwner)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: AccountIdCard(),
+                ),
+              ),
             SliverPersistentHeader(
               pinned: true,
               delegate: _TabBarDelegate(
@@ -246,7 +254,7 @@ class _Loaded extends StatelessWidget {
           ],
           body: TabBarView(
             children: [
-              _AboutTab(profile: profile),
+              _AboutTab(profile: profile, isOwner: isOwner),
               _GroupsTab(),
               _CoursesTab(profile: profile),
               _ReviewsTab(profile: profile),
@@ -335,9 +343,10 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
 }
 
 class _AboutTab extends StatelessWidget {
-  const _AboutTab({required this.profile});
+  const _AboutTab({required this.profile, this.isOwner = false});
 
   final PublicProfile profile;
+  final bool isOwner;
 
   @override
   Widget build(BuildContext context) {
@@ -421,6 +430,23 @@ class _AboutTab extends StatelessWidget {
             _BookCard(item: item),
             const SizedBox(height: 10),
           ],
+        ],
+        // صفّ «إعدادات متقدمة» الهادئ — آخر عنصر في صفحة المالك زي
+        // الويب: الفعل المدمّر (حذف الحساب) مش مكشوف هنا.
+        if (isOwner) ...[
+          const SizedBox(height: 24),
+          const Divider(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.tune, size: 20, color: colors.muted),
+            title: Text(
+              l10n.settings_advanced_title,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: colors.muted, fontWeight: FontWeight.w600),
+            ),
+            trailing: Icon(Icons.chevron_left, size: 20, color: colors.muted),
+            onTap: () => context.push('/settings/advanced'),
+          ),
         ],
       ],
     );

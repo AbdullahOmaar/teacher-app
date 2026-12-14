@@ -16516,5 +16516,9 @@
   "shell_title_profile": "My page",
   "@shell_title_profile": {
     "description": "App shell title for the current teacher profile page (/profile)"
+  },
+  "settings_account_handle_unset": "You have not chosen a username yet — pick one from \"Edit profile\" so you can receive team invitations.",
+  "@settings_account_handle_unset": {
+    "description": "Account ID card state when the teacher has no handle yet"
   }
 }
