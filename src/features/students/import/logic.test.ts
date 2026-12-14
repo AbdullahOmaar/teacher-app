@@ -309,3 +309,18 @@ describe('(QA-2) عمود «المجموعات» في الاستيراد', () =>
     expect(skipped.status).toBe('ready')
   })
 })
+
+describe('(QA-2) حدود الاستيراد', () => {
+  it('اسم أطول من ٢٠٠ حرف ⇒ خطأ بحد الاسم نفسه، مش «الاسم إلزامي»', () => {
+    const [c] = classifyRows([row({ rowNumber: 1, name: 'ا'.repeat(201) })], existing)
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(t('students.formNameTooLong'))
+  })
+
+  it('رسالة الموبايل غير الصالح بتعرض النص اللي كتبه المدرس لا المطبَّع', () => {
+    const rows = rowsToStudents([['طالب', '0100 12']], ['name', 'phone'])
+    const [c] = classifyRows(rows.map((r) => ({ ...r, rowNumber: 1 })), existing)
+    expect(c.status).toBe('error')
+    expect(c.reason).toContain('0100 12')
+  })
+})

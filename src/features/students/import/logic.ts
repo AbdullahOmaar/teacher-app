@@ -203,6 +203,8 @@ export interface ParsedStudentRow {
   guardian_name: string | null
   guardian_phone: string | null
   group_name: string | null
+  /** نص الخلية كما كتبه المدرس — لرسالة الخطأ (الموبايل المطبَّع بيبان مقطوع) */
+  phone_raw?: string | null
   level_note: string | null
   /** نص السعر الخاص كما في الخلية (التحقق الرقمي في مرحلة التصنيف) */
   price_raw: string | null
@@ -235,6 +237,7 @@ export function rowsToStudents(
       grade: get('grade'),
       school: get('school'),
       phone: phoneNorm('phone'),
+      phone_raw: get('phone'),
       guardian_name: get('guardian_name'),
       guardian_phone: phoneNorm('guardian_phone'),
       group_name: get('group_name'),
@@ -398,6 +401,11 @@ export function classifyRows(
     if (!row.name) {
       return { row, status: 'error' as RowStatus, reason: t('students.impReasonNameEmpty'), price_override: null }
     }
+    // (QA-2/٢) نفس حد الاسم في نموذج «طالب جديد» — كان الاستيراد بيعرض
+    // «جاهز» وبعدين يفشل برسالة «الاسم إلزامي» وهي مش صحيحة.
+    if (row.name.length > 200) {
+      return { row, status: 'error' as RowStatus, reason: t('students.formNameTooLong'), price_override: null }
+    }
     // — أرقام عربية في السعر: تُرفض برسالة تسمّي المشكلة (السعر حقل
     // رقمي بلا تطبيع أرقام — بخلاف الموبايلات: الأرقام العربية فيها
     // تُقبَل وتُحوَّل للاتينية عند التحليل (دفعة 11 — 140) فلا تصل هنا).
@@ -437,7 +445,7 @@ export function classifyRows(
         return {
           row,
           status: 'error' as RowStatus,
-          reason: t('students.impReasonPhoneInvalid', { phone: row.phone }),
+          reason: t('students.impReasonPhoneInvalid', { phone: row.phone_raw ?? row.phone }),
           price_override: price,
         }
       }
