@@ -183,6 +183,8 @@ class _Loaded extends StatelessWidget {
                 child: Row(
                   children: [
                     if (isOwner) ...[
+                      // زر التعديل أوسع من «مشاركة» زي الويب — العنوان
+                      // كامل بلا قص.
                       Expanded(
                         child: AppButton(
                           label: l10n.profile_edit_profile,
@@ -201,13 +203,25 @@ class _Loaded extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                     ],
-                    Expanded(
-                      child: AppButton(
-                        label: l10n.profile_share,
-                        icon: Icons.share_outlined,
-                        variant: AppButtonVariant.soft,
-                        onPressed: () => _share(context),
-                      ),
+                    // «مشاركة» بعرض ثابت صغير و«تعديل» بياخد الباقي —
+                    // زي الويب، والنصين كاملين بلا قص.
+                    SizedBox(
+                      width: isOwner ? 132 : null,
+                      child: isOwner
+                          ? AppButton(
+                              label: l10n.profile_share,
+                              icon: Icons.share_outlined,
+                              variant: AppButtonVariant.soft,
+                              onPressed: () => _share(context),
+                            )
+                          : Expanded(
+                              child: AppButton(
+                                label: l10n.profile_share,
+                                icon: Icons.share_outlined,
+                                variant: AppButtonVariant.soft,
+                                onPressed: () => _share(context),
+                              ),
+                            ),
                     ),
                   ],
                 ),

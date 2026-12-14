@@ -14,6 +14,7 @@ import 'package:mister/core/router/session_guard.dart';
 import 'package:mister/core/theme/app_theme.dart';
 import 'package:mister/features/profile/data/fake_profile_repository.dart';
 import 'package:mister/features/profile/data/profile_models.dart';
+import 'assistant_test_fakes.dart';
 import 'package:mister/features/profile/ui/profile_owner_view.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
@@ -52,6 +53,11 @@ Widget _app(WidgetTester tester) {
   return ProviderScope(
     overrides: [
       profileRepositoryProvider.overrideWithValue(_repo()),
+      // مالك الصفحة: نفس المستخدم + نفس الـhandle عشان isOwner يبقى true
+      // وتظهر أزرار المالك وشارة الخطة زي الويب.
+      authGatewayProvider.overrideWithValue(FakeAuthGateway()),
+      teacherRepositoryProvider
+          .overrideWithValue(FakeTeacherRepository(handle: 'ahmed')),
       currentTeacherIdProvider
           .overrideWith((ref) async => FakeDatabase.teacherId),
     ],
