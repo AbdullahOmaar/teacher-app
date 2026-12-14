@@ -411,7 +411,7 @@ export const settings = {
   quickImportTitle: "Quick student import",
   quickIntroPre: "One line per student in the format:",
   quickIntroFormat: "Name, Mobile, Group",
-  quickIntroPost: "— Mobile and group are optional. The group name is matched by containment, and if no match is found the student is placed in the first group. The guardian is built by default as “Guardian + first name”, and the rest of the data is completed later from the student's profile.",
+  quickIntroPost: "— Mobile is optional; the group comes from the “enrol in a group” picker above. The guardian defaults to “Guardian + first name”.",
   quickImportListLabel: "Student list (one line per student)",
   quickImportPlaceholder: "Ahmed Mohamed, 01001234567, Saturday Group\nSara Ali, 01112223334",
   importCreated: "{count} students added",
