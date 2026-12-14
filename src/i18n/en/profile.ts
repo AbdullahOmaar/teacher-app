@@ -52,6 +52,7 @@ export const profile = {
   imgFormatInvalid: "Choose a photo in JPG, PNG or WebP format.",
   imgTooLarge: "The photo is too large (over 2 MB) — choose a smaller photo.",
   imgUploadFailed: "We couldn't upload the photo — check your connection and try again.",
+  coverCropFailed: "We couldn't prepare the cover photo — choose another JPG or PNG and try again.",
   isPublicLabel: "Show the page publicly",
   isPublicHint: "When you enable it, anyone with the link can see the page. Enabling works only if the plan is enabled for your account.",
   viewPage: "Preview the public page",

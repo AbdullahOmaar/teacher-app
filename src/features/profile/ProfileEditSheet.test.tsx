@@ -32,6 +32,27 @@ vi.mock('./api', () => ({
   removeUploadedProfileImage: h.removeImage,
 }))
 
+vi.mock('./coverCrop', () => ({
+  COVER_WIDTH: 1168,
+  COVER_HEIGHT: 176,
+  COVER_ASPECT: 1168 / 176,
+  coverFileName: (name: string) => `${name.replace(/\.[^./\\]+$/, '') || 'cover'}.jpg`,
+  cropCoverImage: async (file: File) => ({
+    blob: file,
+    plan: {
+      sourceWidth: 3000,
+      sourceHeight: 1200,
+      cropX: 0,
+      cropY: 374,
+      cropWidth: 3000,
+      cropHeight: 452,
+      targetWidth: 1168,
+      targetHeight: 176,
+      upscaled: false,
+    },
+  }),
+}))
+
 vi.mock('../auth/api', () => ({
   checkHandleAvailability: async () => ({ available: true, reason: 'ok' }),
   isMissingRpcFunction: () => false,
@@ -145,7 +166,12 @@ describe('ProfileEditSheet — رفع الصور بدل الروابط', () => {
     const file = new File(['x'], 'cover.jpg', { type: 'image/jpeg' })
     fireEvent.change(fileInputs()[1]!, { target: { files: [file] } })
     await waitFor(() => {
-      expect(h.uploadImage).toHaveBeenCalledWith('t-1', 'cover', file, null)
+      // الغلاف بيوصل للمخزن كملف jpg بعد القص الإلزامي (١١٦٨×١٧٦)
+      const uploaded = h.uploadImage.mock.calls[0]?.[2] as File
+      expect(uploaded).toBeInstanceOf(File)
+      expect(uploaded.name).toBe('cover.jpg')
+      expect(uploaded.type).toBe('image/jpeg')
+      expect(h.uploadImage).toHaveBeenCalledWith('t-1', 'cover', expect.any(File), null)
     })
     expect(h.upsertProfile).not.toHaveBeenCalled()
   })
