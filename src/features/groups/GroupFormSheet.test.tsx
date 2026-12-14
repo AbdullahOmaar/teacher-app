@@ -25,7 +25,7 @@ function renderSheet() {
 
 function priceInput() {
   // الـSheet بيترسم في portal بره حاوية الجذر — البحث على مستوى المستند
-  const el = document.querySelector('input[type="number"]')
+  const el = document.querySelector('input[inputmode="decimal"]')
   if (!el) throw new Error('price input missing')
   return el
 }
@@ -54,6 +54,16 @@ describe('GroupFormSheet — السعر الفاضي (MR-D90)', () => {
     await waitFor(() => expect(mocks.createMutate).toHaveBeenCalled())
     expect(mocks.createMutate.mock.calls[0]?.[0]).toMatchObject({ price: 0 })
     expect(screen.queryByText('السعر مطلوب')).toBeNull()
+  })
+
+  it('(QA-1) أرقام مشرقية: «٢٥٠» بتتحفظ 250 مش صفر', async () => {
+    renderSheet()
+    const el = priceInput() as HTMLInputElement
+    fireEvent.change(el, { target: { value: '٢٥٠' } })
+    expect(el.value).toBe('٢٥٠')
+    fireEvent.click(screen.getByRole('button', { name: /حفظ/ }))
+    await waitFor(() => expect(mocks.createMutate).toHaveBeenCalled())
+    expect(mocks.createMutate.mock.calls[0]?.[0]).toMatchObject({ price: 250 })
   })
 
   it('سعر مكتوب: بيتحفظ بقيمته', async () => {

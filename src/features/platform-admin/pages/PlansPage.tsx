@@ -386,8 +386,8 @@ function PlanLimitsEditor({ plan }: { plan: PlanDefinition }) {
             label={limitKeyLabel(key)}
             error={field === 'maxStudents' ? valueError : null}
           >
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min={0}
               value={draft[field]}
               onChange={(e) => {

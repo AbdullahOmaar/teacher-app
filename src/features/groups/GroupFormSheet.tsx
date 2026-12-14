@@ -239,8 +239,8 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
           </Select>
         </Field>
         <Field label={t('groups.formPriceLabel')} error={fieldErrors.price}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min={0}
             inputMode="decimal"
             value={price}
@@ -292,8 +292,8 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
               />
             </Field>
             <Field label={t('groups.formDurationLabel')}>
-              <TextInput
-                type="number"
+              <TextInput type="text"
+                
                 min={30}
                 max={MAX_SLOT_DURATION_MINUTES}
                 step={15}
@@ -319,8 +319,8 @@ export function GroupFormSheet({ onClose, teacherId, groups, initial }: GroupFor
           <TextInput value={room} onChange={(e) => setRoom(e.target.value)} placeholder={t('groups.formRoomPlaceholder')} />
         </Field>
         <Field label={t('groups.formCapacityLabel')} error={fieldErrors.capacity}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min={1}
             inputMode="numeric"
             value={capacity}

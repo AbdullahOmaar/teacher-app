@@ -294,8 +294,8 @@ export function StudentFormSheet({
                 </label>
                 {draft.checked && (
                   <div className="grid grid-cols-2 gap-2 mt-1">
-                    <TextInput
-                      type="number"
+                    <TextInput type="text"
+                      
                       min={0}
                       inputMode="decimal"
                       value={draft.price}
@@ -303,8 +303,8 @@ export function StudentFormSheet({
                       placeholder={t('students.formSpecialPricePlaceholder')}
                     />
                     {g.billing_type === 'per_session_prepaid' && (
-                      <TextInput
-                        type="number"
+                      <TextInput type="text"
+                        
                         min={0}
                         inputMode="numeric"
                         value={draft.prepaid}

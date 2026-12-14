@@ -198,8 +198,8 @@ export function EnrollStudentSheet({
         </Field>
       )}
       <Field label={t('students.enrollPriceLabel')}>
-        <TextInput
-          type="number"
+        <TextInput type="text"
+          
           min={0}
           inputMode="decimal"
           value={price}
@@ -209,8 +209,8 @@ export function EnrollStudentSheet({
       </Field>
       {selectedGroup?.billing_type === 'per_session_prepaid' && (
         <Field label={t('students.enrollPrepaidLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min={0}
             inputMode="numeric"
             value={prepaid}

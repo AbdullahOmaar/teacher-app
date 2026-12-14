@@ -180,8 +180,8 @@ export function ClosingFormSheet({
         </div>
 
         <Field label={t('money.closingCountedCashLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"
@@ -192,8 +192,8 @@ export function ClosingFormSheet({
           />
         </Field>
         <Field label={t('money.closingCountedElectronicLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"

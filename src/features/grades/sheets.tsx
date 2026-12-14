@@ -202,8 +202,8 @@ export function AssessmentFormSheet({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('grades.formMaxLabel')} error={maxFieldError ?? undefined}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.5"
               inputMode="decimal"
@@ -213,8 +213,8 @@ export function AssessmentFormSheet({
             />
           </Field>
           <Field label={t('grades.formPassLabel')} error={passError ?? undefined}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.5"
               inputMode="decimal"
@@ -408,8 +408,8 @@ export function ExamBuilderSheet({
             <TextInput value={ans} onChange={(e) => setAns(e.target.value)} placeholder={t('grades.builderAnswerPlaceholder')} />
           </Field>
           <Field label={t('grades.builderPointsLabel')} error={qErrors.points}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.5"
               inputMode="decimal"

@@ -25,7 +25,7 @@ import { formatMoney } from '../../lib/format'
 
 function renderSection(balance: number) {
   render(<PaymentProofSection studentId="s1" rawToken="tok" balance={balance} />)
-  const input = document.querySelector('input[type="number"]') as HTMLInputElement | null
+  const input = document.querySelector('input[inputmode="decimal"]') as HTMLInputElement | null
   return { input }
 }
 

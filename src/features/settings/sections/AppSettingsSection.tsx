@@ -100,8 +100,8 @@ export function AppSettingsSection({
 
           <Field label={t('settings.centreShareLabel')}>
             <div className="flex items-center gap-2">
-              <TextInput
-                type="number"
+              <TextInput type="text"
+                
                 inputMode="decimal"
                 dir="ltr"
                 min={0}

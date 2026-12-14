@@ -250,8 +250,8 @@ export function PaymentProofSection({
           }}
         >
           <Field label={t('portal.pageProofAmountLabel')}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.01"
               inputMode="decimal"

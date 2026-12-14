@@ -46,13 +46,11 @@ export function Field({
 }
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
-  // (QA-1) حقول الأرقام تُرسم نصاً + لوحة عشرية: متصفح type="number" يرمي
-  // الأرقام المشرقية (٠-٩) قبل أن تصل للـstate، فيتفرّغ الحقل ويُبتلع الخصم
-  // أو السعر بصمت. النص الخام يصل كاملاً، والتطبيع في طبقة التحليل.
-  const n = props.type === 'number'
   // لوحة مفاتيح مناسبة تلقائياً حسب نوع الحقل ما لم تُمرَّر صراحة (بحث §5)
-  const im = props.inputMode ?? (n ? 'decimal' : props.type === 'tel' ? 'tel' : props.type === 'email' ? 'email' : undefined)
-  return <input {...props} type={n ? 'text' : props.type} inputMode={im} className={`${inputCls} ${props.className ?? ''}`} />
+  const autoInputMode =
+    props.inputMode ??
+    (props.type === 'tel' ? 'tel' : props.type === 'email' ? 'email' : undefined)
+  return <input {...props} inputMode={autoInputMode} className={`${inputCls} ${props.className ?? ''}`} />
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {

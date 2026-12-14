@@ -335,8 +335,8 @@ function TrialBlock({ workspace }: { workspace: PlatformWorkspace }) {
       {confirming && (
         <div className="mt-3 space-y-3">
           <Field label={t('platformAdmin.trialDaysLabel')}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min={1}
               max={365}
               value={days}
@@ -798,8 +798,8 @@ function OverridesBlock({ teacherId }: { teacherId: string }) {
               ))}
             </Select>
           ) : (
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min={0}
               value={limitValue}
               onChange={(e) => setLimitValue(e.target.value)}

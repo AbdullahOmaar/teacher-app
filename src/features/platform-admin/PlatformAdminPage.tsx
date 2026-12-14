@@ -733,8 +733,8 @@ function TemplateForm({
           {LIMIT_KEYS.map((k) => (
             <Field key={k} label={limitKeyLabel(k)}>
               <div className="flex gap-2 items-center">
-                <TextInput
-                  type="number"
+                <TextInput type="text"
+                  
                   min={0}
                   disabled={unlimited[k] === true}
                   value={unlimited[k] === true ? '' : (limitInputs[k] ?? '')}
