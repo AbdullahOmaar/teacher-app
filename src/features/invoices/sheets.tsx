@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sheet } from '../../components/ui/Sheet'
 import { MessageCircle, Printer, ReceiptText } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -313,6 +313,17 @@ export function PaySheet({
   // محاولة جديدة بمفتاح جديد.
   const [idempotencyKey] = useState(() => newIdempotencyKey())
   const [formError, setFormError] = useState<string | null>(null)
+  // (QA-3) الدفعة وسط الإرسال: تحذير المتصفح قبل الخروج/إعادة التحميل —
+  // إعادة التحميل كانت بتلغي الطلب وتسيب الدفعة مش مسجّلة بلا أي تحذير.
+  useEffect(() => {
+    if (!pay.isPending) return
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [pay.isPending])
   // حارس إرسال ثانٍ (MR-D12): تعطيل الزر وحده لا يكفي — إرسال النموذج
   // بمفتاح Enter أثناء حفظ معلّق يصل لـ onSubmit قبل إعادة التصيير.
   const submittingRef = useRef(false)
@@ -411,7 +422,11 @@ export function PaySheet({
             inputMode="decimal"
             required
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            // (QA-2/٥) مسح رسالة المحاولة السابقة أول ما المبلغ يتغيّر
+            onChange={(e) => {
+              setAmount(e.target.value)
+              setFormError(null)
+            }}
           />
         </Field>
         <Field label={t('invoices.sheetMethodLabel')}>
