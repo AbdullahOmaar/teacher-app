@@ -230,12 +230,12 @@ describe('normalizeOverviewHead', () => {
       { day: 1, start_time: '16:00', duration_minutes: 90 },
     ])
   })
-  it('has_invoices: false الصريحة وحدها تعني «لا فواتير» — الغياب/ null = توجد (3A-925)', () => {
+  it('has_invoices: true الصريحة وحدها تعني «توجد فواتير» — الغياب/ null = غير معروف ⇒ لا «مسدد» (QA-3)', () => {
     const base = { student: { name: 'ط', code: 'S', grade: null } }
     expect(normalizeOverviewHead({ ...base, has_invoices: false }).has_invoices).toBe(false)
     expect(normalizeOverviewHead({ ...base, has_invoices: true }).has_invoices).toBe(true)
-    expect(normalizeOverviewHead({ ...base, has_invoices: null }).has_invoices).toBe(true)
-    expect(normalizeOverviewHead(base).has_invoices).toBe(true)
+    expect(normalizeOverviewHead({ ...base, has_invoices: null }).has_invoices).toBe(false)
+    expect(normalizeOverviewHead(base).has_invoices).toBe(false)
   })
   it('حضور غائب = null ومجموعات غائبة = []', () => {
     const head = normalizeOverviewHead({
