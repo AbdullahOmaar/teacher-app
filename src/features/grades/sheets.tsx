@@ -301,7 +301,7 @@ export function ExamBuilderSheet({
   const points = parseFloat(normalizeArabicNumberText(pts))
   // نفس قواعد نموذج الإضافة، من مصدر واحد (validateQuestionInput) —
   // الأخطاء تظهر تحت حقلها (نمط passAboveMax في نموذج التقييم).
-  const qErrors = validateQuestionInput({ text, points })
+  const qErrors = validateQuestionInput({ text, points, max_score: assessment.max_score })
   const valid = Object.keys(qErrors).length === 0
 
   const resetForm = () => {

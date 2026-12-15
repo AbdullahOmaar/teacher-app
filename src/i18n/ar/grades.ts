@@ -18,7 +18,7 @@ export const grades = {
   /** منع صارم (MR-D81): نهائية أقل من أعلى درجة محفوظة لا تُحفظ أبداً */
   maxBelowRecordedScore: 'الدرجة النهائية ({max}) أقل من أعلى درجة محفوظة للطلاب ({top}) — ارفع النهائية أو صحّح الدرجات أولاً',
   maxScoreInvalid: 'الدرجة النهائية لازم تكون رقماً أكبر من صفر',
-  maxScoreTooLarge: 'الدرجة النهائية كبيرة أوي — لازم تكون 10000 أو أقل',
+  maxScoreTooLarge: 'الدرجة النهائية كبيرة أوي — أقصى درجة مسموح بيها {max}',
   passScoreInvalid: 'درجة النجاح لازم تكون رقماً صفراً أو أكبر',
   detailSummaryLine: '{type} · {group} · {date} · النهائية {max} · النجاح {pass}',
   detailAutoSaveHint: 'الحفظ عند الخروج من الحقل',
@@ -110,6 +110,7 @@ export const grades = {
   builderCancelEdit: 'إلغاء التعديل',
   builderTextRequired: 'نص السؤال إلزامي',
   builderPointsInvalid: 'درجة السؤال لازم تكون رقم 0 أو أكتر',
+  builderPointsAboveMax: 'درجة السؤال أكبر من الدرجة النهائية للامتحان ({points} من {max})',
   builderAdding: 'بنضيف…',
   builderAddBtn: '+ إضافة السؤال',
   builderListTitle: 'أسئلة التقييم ({count})',

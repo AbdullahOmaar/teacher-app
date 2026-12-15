@@ -209,7 +209,10 @@ export async function fetchAssessment(
  * ثم تفشل في القاعدة بخطأ الحفظ العام. 10000 سخية جداً لأي امتحان
  * حقيقي وتمنع القيم العبثية قبل أي كتابة.
  */
-export const MAX_ASSESSMENT_SCORE = 10000
+// (QA-3) زين جرّب ١٠٬٠٠٠ والدرجة النهائية اتقبلت — السقف القديم 10000 كان
+// بيسمح بيها بالظبط. السقف المنطقي لمادة واحدة: 1000 (أعلى من أي مجموع
+// درجات واقعي، وأقل بكتير من أي رقم عبثي). لو اتغيّر، ده المكان الوحيد.
+export const MAX_ASSESSMENT_SCORE = 1000
 
 /** تحقق مفصّل لكل حقل — المصدر الوحيد لحقيقة صلاحية الدرجات. */
 export function validateAssessmentFields(input: Pick<AssessmentInput, 'max_score' | 'pass_score'>): {
@@ -220,7 +223,8 @@ export function validateAssessmentFields(input: Pick<AssessmentInput, 'max_score
   if (!Number.isFinite(input.max_score) || input.max_score <= 0) {
     maxError = t('grades.maxScoreInvalid')
   } else if (input.max_score > MAX_ASSESSMENT_SCORE) {
-    maxError = t('grades.maxScoreTooLarge')
+    // الرسالة لازم تقول الحد الأقصى نفسه، مش «مرفوض» بس
+    maxError = t('grades.maxScoreTooLarge', { max: fmtScore(MAX_ASSESSMENT_SCORE) })
   }
   let passError: string | null = null
   if (!Number.isFinite(input.pass_score) || input.pass_score < 0) {
@@ -526,12 +530,25 @@ export interface QuestionFieldErrors {
  * النموذج تحت حقلها (نمط passAboveMax في نموذج التقييم).
  */
 export function validateQuestionInput(
-  input: Pick<QuestionInput, 'text' | 'points'>,
+  input: Pick<QuestionInput, 'text' | 'points'> & { max_score?: number },
 ): QuestionFieldErrors {
   const errors: QuestionFieldErrors = {}
   if (input.text.trim().length === 0) errors.text = t('grades.builderTextRequired')
   if (!Number.isFinite(input.points) || input.points < 0) {
     errors.points = t('grades.builderPointsInvalid')
+  } else if (
+    // (QA-3) سؤال واحد ما ياخدش أكتر من الدرجة النهائية للامتحان. القاعدة
+    // تشتغل بس لما الامتحان له سقف حقيقي: مدرس بيبني الأسئلة قبل ما يحدد
+    // الدرجة النهائية (أو سقفها صفر) مش بيتقفل.
+    typeof input.max_score === 'number' &&
+    Number.isFinite(input.max_score) &&
+    input.max_score > 0 &&
+    input.points > input.max_score
+  ) {
+    errors.points = t('grades.builderPointsAboveMax', {
+      points: fmtScore(input.points),
+      max: fmtScore(input.max_score),
+    })
   }
   return errors
 }
