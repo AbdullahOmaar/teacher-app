@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import { formatTime12, shortTime } from '../../lib/format'
 import type { GroupRow, SessionRow } from '../../types/database'
-import { datesBetween, formatDateLabel, todayStr, type SessionWithGroup } from './api'
+import { countScheduledSessionsOnDates, datesBetween, formatDateLabel, todayStr, type SessionWithGroup } from './api'
 import {
   useCreateExtraSession,
   useAddHolidays,
@@ -359,11 +359,15 @@ interface HolidaySheetProps {
 const MAX_HOLIDAY_DAYS = 62
 
 export function HolidaySheet({ teacherId, onClose, onDone }: HolidaySheetProps) {
-  const today = todayStr()
+  // (QA-3/٣) مفيش افتراضي «اليوم» — الفتح على تاريخ اليوم كان بيخلي
+  // الغلطة ضغطة واحدة: حفظ إجازة بيلغي حصص النهاردة.
   const [name, setName] = useState('')
-  const [from, setFrom] = useState(today)
-  const [to, setTo] = useState(today)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [error, setError] = useState<string | null>(null)
+  /** عدد الحصص اللي هتتلغي — null = لسه ماتحسبش/مفيش تأكيد مطلوب */
+  const [confirmCount, setConfirmCount] = useState<number | null>(null)
+  const [counting, setCounting] = useState(false)
   const addMut = useAddHolidays(teacherId)
 
   const dates = useMemo(() => {
@@ -377,6 +381,20 @@ export function HolidaySheet({ teacherId, onClose, onDone }: HolidaySheetProps) 
     if (to < from) return setError(t('schedule.holidayEndBeforeStart'))
     if (dates.length > MAX_HOLIDAY_DAYS)
       return setError(t('schedule.holidayTooLong', { max: MAX_HOLIDAY_DAYS }))
+    // (QA-3/٣) قبل الإلغاء: اعرض عدد الحصص المتأثرة واطلب تأكيداً صريحاً
+    if (confirmCount === null) {
+      setCounting(true)
+      try {
+        const n = await countScheduledSessionsOnDates(teacherId, dates)
+        setCounting(false)
+        if (n > 0) {
+          setConfirmCount(n)
+          return
+        }
+      } catch {
+        setCounting(false)
+      }
+    }
     try {
       await addMut.mutateAsync({ dates, name: name.trim() === '' ? null : name.trim() })
       onDone(t('schedule.holidaySaved', { count: dates.length }))
@@ -393,9 +411,15 @@ export function HolidaySheet({ teacherId, onClose, onDone }: HolidaySheetProps) 
       onClose={onClose}
       footer={
         <div className="flex gap-2">
-          <Button full onClick={save} disabled={addMut.isPending}>
+          <Button full onClick={save} disabled={addMut.isPending || counting}>
             <Save size={18} />
-            {addMut.isPending ? t('schedule.saving') : t('schedule.holidaySaveBtn')}
+            {addMut.isPending
+              ? t('schedule.saving')
+              : counting
+                ? t('schedule.holidayCounting')
+                : confirmCount !== null
+                  ? t('schedule.holidayConfirmSave')
+                  : t('schedule.holidaySaveBtn')}
           </Button>
           <Button variant="ghost" onClick={onClose}>
             {t('schedule.cancel')}
@@ -408,10 +432,26 @@ export function HolidaySheet({ teacherId, onClose, onDone }: HolidaySheetProps) 
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('schedule.holidayFromLabel')}>
-          <TextInput type="date" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <TextInput
+            type="date"
+            dir="ltr"
+            value={from}
+            onChange={(e) => {
+              setFrom(e.target.value)
+              setConfirmCount(null)
+            }}
+          />
         </Field>
         <Field label={t('schedule.holidayToLabel')}>
-          <TextInput type="date" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} />
+          <TextInput
+            type="date"
+            dir="ltr"
+            value={to}
+            onChange={(e) => {
+              setTo(e.target.value)
+              setConfirmCount(null)
+            }}
+          />
         </Field>
       </div>
       <p className="text-muted text-[13.5px] mb-3">
@@ -419,6 +459,11 @@ export function HolidaySheet({ teacherId, onClose, onDone }: HolidaySheetProps) 
           ? t('schedule.holidayDaysNote', { count: dates.length })
           : t('schedule.holidayInvalidRange')}
       </p>
+      {confirmCount !== null && (
+        <p className="text-bad-text text-[13.5px] font-semibold mb-3">
+          {t('schedule.holidayCancelWarn', { count: confirmCount })}
+        </p>
+      )}
       {error && <FormError message={error} />}
     </Sheet>
   )
