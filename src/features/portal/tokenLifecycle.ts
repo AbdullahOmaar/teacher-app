@@ -419,8 +419,8 @@ export interface OverviewHeadRaw {
   brand?: RawPortalBrand | null
   attendance_rate?: unknown
   balance?: unknown
-  /** وجود أي فاتورة للطالب (0071) — غيابه (خادم أقدم) يُقرأ «توجد» حتى لا
-   * تتحول «مسدد» الصحيحة إلى «لا فواتير» بالخطأ أثناء نافذة الترحيل */
+  /** وجود أي فاتورة للطالب (0071). (QA-3) الغياب/null = غير معروف ⇒ «لا فواتير»
+   * (مش «مسدد»): الحقل موجود في الخادم من 0071، فغيابه مش إثبات إن الطالب دفع. */
   has_invoices?: unknown
   groups?: PortalGroupLike[] | null
 }
@@ -431,7 +431,7 @@ export function normalizeOverviewHead(raw: OverviewHeadRaw) {
     brand: normalizePortalBrand(raw.brand),
     attendance_rate: raw.attendance_rate == null ? null : num(raw.attendance_rate),
     balance: num(raw.balance),
-    has_invoices: raw.has_invoices !== false,
+    has_invoices: raw.has_invoices === true,
     groups: (raw.groups ?? []).map((g) => ({
       name: g.name,
       days: (g.days ?? []).map((d) => Number(d)),
