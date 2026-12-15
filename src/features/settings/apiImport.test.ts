@@ -99,11 +99,13 @@ describe('quickImportStudents — جماعي 0088 (MR-D38)', () => {
   })
 
   it('سطر فاشل (سعة) لا يوقف بقية الأسطر', async () => {
+    // (QA-3) الاسم لازم يطابق مجموعة موجودة — مفيش «أول مجموعة» بديل
+    h.groups = [{ id: 'g1', name: 'مجموعة أ' }]
     h.bulkResults = [
       okResult(1),
       { row_number: 2, ok: false, student_id: null, public_code: null, error: 'group_full:30' },
     ]
-    const result = await quickImportStudents('t1', 'طالب أول\nطالب ثانٍ, , مجموعة أ')
+    const result = await quickImportStudents('t1', 'طالب أول, , مجموعة أ\nطالب ثانٍ, , مجموعة أ')
     expect(result.created).toBe(1)
     expect(result.enrolled).toBe(1)
     expect(result.errors).toHaveLength(1)
@@ -190,5 +192,18 @@ describe('كشف التكرار بالموبايل (طلب المالك 2026-12-
     expect(normalizeImportPhone('0100 123 4567')).toBe('01001234567')
     expect(normalizeImportPhone('')).toBeNull()
     expect(normalizeImportPhone(null)).toBeNull()
+  })
+})
+
+describe('(QA-3) الاستيراد السريع — اسم مجموعة مش موجود', () => {
+  it('السطر يترفض برسالة باسم المجموعة، مش يسقط في أول مجموعة', async () => {
+    h.groups = [{ id: 'g1', name: 'مجموعة أ' }]
+    h.bulkRows = []
+    h.bulkResults = [okResult(1)]
+    const result = await quickImportStudents('t1', 'طالب تجريبي, 01001234567, مجموعة وهمية')
+    expect(result.created).toBe(0)
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toContain('مجموعة وهمية')
+    expect(h.bulkRows).toHaveLength(0)
   })
 })
