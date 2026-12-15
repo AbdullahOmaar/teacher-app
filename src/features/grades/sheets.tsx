@@ -52,6 +52,7 @@ export function AssessmentFormSheet({
   teacherId,
   groups,
   initial,
+  defaultGroupId,
   onClose,
   onDeleted,
 }: {
@@ -59,6 +60,8 @@ export function AssessmentFormSheet({
   groups: GroupRow[]
   /** عند التعديل: التقييم الحالي؛ عند الإنشاء: undefined */
   initial?: AssessmentRow
+  /** (QA-3) المجموعة المفتوحة في الصفحة — الافتراضي عند الإنشاء */
+  defaultGroupId?: string
   onClose: () => void
   /** يُستدعى بعد حذف ناجح (للتنقل بعيداً عن صفحة التفاصيل مثلاً) */
   onDeleted?: () => void
@@ -74,7 +77,12 @@ export function AssessmentFormSheet({
   const formGroups = groups.filter(
     (g) => g.archived_at == null || g.id === initial?.group_id,
   )
-  const [groupId, setGroupId] = useState(initial?.group_id ?? formGroups[0]?.id ?? '')
+  const [groupId, setGroupId] = useState(
+    initial?.group_id ??
+      formGroups.find((g) => g.id === defaultGroupId)?.id ??
+      formGroups[0]?.id ??
+      '',
+  )
   const [date, setDate] = useState(initial?.assess_date ?? todayStr())
   const [maxScore, setMaxScore] = useState(String(initial?.max_score ?? 20))
   const [passScore, setPassScore] = useState(String(initial?.pass_score ?? 10))

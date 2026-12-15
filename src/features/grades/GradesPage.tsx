@@ -188,6 +188,8 @@ export function GradesPage() {
         <AssessmentFormSheet
           teacherId={teacherId}
           groups={groups}
+          // (QA-3) التقييم يتسجل على المجموعة المفتوحة في الفلتر، مش أول مجموعة
+          defaultGroupId={groupFilter === 'all' ? undefined : groupFilter}
           onClose={() => setCreateOpen(false)}
         />
       )}
