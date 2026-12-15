@@ -3,6 +3,46 @@
 قياس كل شاشة على ٣٩٠×٨٤٤ مقابل الويب الحي. المرجع: **ديمو** (`https://mister-demo.pages.dev`).
 الكود مصدر الحقيقة، واللقطة دليل مش مرجع.
 
+## حالة ١٥ ديسمبر ٢٠٢٦ — النطاق الحالي: ١١ من ١٢
+
+> الرقم «١٤/١٤» تحت تاريخه (١٣ ديسمبر) ومش بيوصف النهاردة.
+
+**الفرع:** `feat/mobile-parity` · الرأس `0a02fa10` (١٤ ديسمبر ٦:٣٨ م).
+**البوابة:** `flutter-check` #727 = success — 1401 تست passed / 0 فاشل (لوج الرن)، وكل الخطوات
+خضرا بما فيها بناء APK الدخاني. نفس الـsha على `feat/flutter-parity`: #728 التستات 1401 passed،
+لكن خطوة بناء APK فشلت بـ`Gradle threw an error while downloading artifacts from the network`
+(عطل شبكة وقت البناء، مش عطل كود — الرن التاني على نفس الـsha عدّى).
+
+### شاشات مقفولة بزوج ويب (٥)
+| المسار | الكوميت | الذهبية |
+| --- | --- | --- |
+| `/settings/about` | `877ec413` + القشرة `a4dd2595` | `parity390_about_light/dark.png` |
+| `/settings/print-font` | `9c3234e7` | `parity390_settings_print_font_dark.png` |
+| `/settings/mascot` | `10fbadc8` | `parity390_settings_mascot_dark.png` |
+| `/settings/brand` | `8f0bf73f` + `0c3b365d` | `parity390_settings_brand_dark.png` |
+| `/settings/delete-account` | `86e6f03e` | `parity390_settings_delete_account_dark.png` |
+
+### شاشات مقفولة بدون زوج ويب (٣) — بقرار المالك ١٤ ديسمبر
+`/platform-admin/plans` · `/platform-admin/audit` · `/platform-admin/sections` — كوميت `e88f83be`،
+بنفس بوابة الأدمن (`PlatformAdminSubPage`). سبب القرار: شاشات إدارية داخلية، والزوج البصري
+كان بيوقفها على حساب أدمن مش موجود على الديمو.
+
+### تحويلات مطابقة للويب (٣)
+`/settings/account` → `/settings` · `/settings/whatsapp` → `/settings` · `/settings/profile` → `/profile`
+(الويب بيعمل `<Navigate replace>` للثلاثة؛ فلاتر عملت نفس السلوك).
+
+### الباقي (١)
+`/profile` (`a081d6a1` + `0a02fa10`): الترويسة + شارة الخطة + «مشاركة» و«تعديل الملف الشخصي»
+بالنص الكامل + بطاقة «اسم مستخدمي» بالنسخ + التابات الأربعة + رابط «إعدادات متقدمة».
+**الناقص:** سطر «{count} طالب» تحت الـhandle — إضافته بتتداخل مع الغلاف لأن ارتفاع الترويسة ٢٢٠،
+فمحتاج إعادة بناء ترويسة أطول قبل ما تتسجّل مقفولة.
+
+### APK
+آخر نسخة على فرع `apk`: `892f9456` — «APK: mister-flutter-dev.apk من 089bf32» بتاريخ ١٤ ديسمبر ٦:٣٥ م،
+أي متأخر كوميت واحد عن الرأس. بناء الرأس (#52) فشل بشبكة Gradle ومحتاج إعادة تشغيل.
+
+---
+
 ## الحالة على `feat/flutter-parity` — ١٤/١٤ موجودة
 
 | # | الشاشة | الحالة | القياس |
