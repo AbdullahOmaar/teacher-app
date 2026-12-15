@@ -209,7 +209,10 @@ export async function fetchAssessment(
  * ثم تفشل في القاعدة بخطأ الحفظ العام. 10000 سخية جداً لأي امتحان
  * حقيقي وتمنع القيم العبثية قبل أي كتابة.
  */
-export const MAX_ASSESSMENT_SCORE = 10000
+// (QA-3) زين جرّب ١٠٬٠٠٠ والدرجة النهائية اتقبلت — السقف القديم 10000 كان
+// بيسمح بيها بالظبط. السقف المنطقي لمادة واحدة: 1000 (أعلى من أي مجموع
+// درجات واقعي، وأقل بكتير من أي رقم عبثي). لو اتغيّر، ده المكان الوحيد.
+export const MAX_ASSESSMENT_SCORE = 1000
 
 /** تحقق مفصّل لكل حقل — المصدر الوحيد لحقيقة صلاحية الدرجات. */
 export function validateAssessmentFields(input: Pick<AssessmentInput, 'max_score' | 'pass_score'>): {

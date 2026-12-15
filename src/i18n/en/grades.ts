@@ -21,7 +21,7 @@ export const grades = {
   passAboveMax: "Pass score ({pass}) is greater than the max score ({max}) — it must be less than or equal to it",
   maxBelowRecordedScore: "Max score ({max}) is below the highest recorded student score ({top}) — raise the max or correct the scores first",
   maxScoreInvalid: "Max score must be a number greater than zero",
-  maxScoreTooLarge: "The final grade is too large — it must be 10000 or less",
+  maxScoreTooLarge: "The final grade is too large — it must be 1000 or less",
   passScoreInvalid: "Pass score must be a number zero or greater",
   detailSummaryLine: "{type} · {group} · {date} · Final {max} · Pass {pass}",
   detailAutoSaveHint: "Saves when you leave the field",

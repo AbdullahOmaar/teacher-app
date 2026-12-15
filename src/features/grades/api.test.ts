@@ -173,10 +173,14 @@ describe('validateAssessmentInput — درجة النجاح ≤ النهائية
     expect(validateAssessmentInput({ max_score: 1000000000, pass_score: 10 })).toBe(
       t('grades.maxScoreTooLarge'),
     )
-    expect(validateAssessmentInput({ max_score: 10001, pass_score: 10 })).toBe(
+    expect(validateAssessmentInput({ max_score: 1001, pass_score: 10 })).toBe(
       t('grades.maxScoreTooLarge'),
     )
-    expect(validateAssessmentInput({ max_score: 10000, pass_score: 10 })).toBeNull()
+    // (QA-3) ١٠٬٠٠٠ كان بيتقبل قبل كده — دلوقتي مرفوض
+    expect(validateAssessmentInput({ max_score: 10000, pass_score: 10 })).toBe(
+      t('grades.maxScoreTooLarge'),
+    )
+    expect(validateAssessmentInput({ max_score: 1000, pass_score: 10 })).toBeNull()
   })
 })
 
