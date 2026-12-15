@@ -6,6 +6,8 @@ import { AlertTriangle, CalendarCheck2, Check, MoveHorizontal, NotebookPen, Plus
 import { Button } from '../../components/ui/Button'
 import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import { formatTime12, shortTime } from '../../lib/format'
+import { normalizeArabicNumberText } from '../../lib/digits'
+import { MAX_SLOT_DURATION_MINUTES } from '../groups/slots'
 import type { GroupRow, SessionRow } from '../../types/database'
 import { datesBetween, formatDateLabel, todayStr, type SessionWithGroup } from './api'
 import {
@@ -254,8 +256,11 @@ export function ExtraSessionSheet({
     if (!groupId) return setError(t('schedule.extraGroupRequired'))
     if (!date) return setError(t('schedule.extraDateRequired'))
     if (!time) return setError(t('schedule.extraTimeRequired'))
-    const dur = Number(duration)
+    // (QA-3/١+٢) أرقام مشرقية تتقبل، وحد أقصى للمدة: ١٠٠٠٠ دقيقة كانت
+    // بتتقبل وتتعمل، والجدول يعرض نهاية قبل البداية بلا أي تحذير.
+    const dur = Number(normalizeArabicNumberText(duration).trim())
     if (!Number.isInteger(dur) || dur <= 0) return setError(t('schedule.extraDurationInvalid'))
+    if (dur > MAX_SLOT_DURATION_MINUTES) return setError(t('groups.formDurationTooLong'))
     try {
       await createMut.mutateAsync({
         group_id: groupId,
@@ -316,9 +321,6 @@ export function ExtraSessionSheet({
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('schedule.extraDurationLabel')}>
               <TextInput type="text"
-                
-                min={15}
-                step={15}
                 inputMode="numeric"
                 value={duration}
                 onChange={(e) => setDuration(e.target.value)}
