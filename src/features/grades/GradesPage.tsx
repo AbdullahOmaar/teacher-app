@@ -144,6 +144,7 @@ export function GradesPage() {
               onClick={() => setGroupFilter(g.id)}
             >
               {g.name}
+              {g.archived_at != null && ` (${t('groups.badgeArchived')})`}
             </Chip>
           ))}
         </ChipRow>
