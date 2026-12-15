@@ -110,6 +110,7 @@ export const grades = {
   builderCancelEdit: 'إلغاء التعديل',
   builderTextRequired: 'نص السؤال إلزامي',
   builderPointsInvalid: 'درجة السؤال لازم تكون رقم 0 أو أكتر',
+  builderPointsAboveMax: 'درجة السؤال أكبر من الدرجة النهائية للامتحان ({points} من {max})',
   builderAdding: 'بنضيف…',
   builderAddBtn: '+ إضافة السؤال',
   builderListTitle: 'أسئلة التقييم ({count})',

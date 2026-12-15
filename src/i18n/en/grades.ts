@@ -109,6 +109,7 @@ export const grades = {
   builderCancelEdit: "Cancel edit",
   builderTextRequired: "The question text is required",
   builderPointsInvalid: "The question’s grade must be a number, 0 or more",
+  builderPointsAboveMax: "The question’s grade is above the exam’s final grade ({points} of {max})",
   builderAdding: "Adding…",
   builderAddBtn: "+ Add Question",
   builderListTitle: "Assessment Questions ({count})",

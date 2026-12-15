@@ -530,12 +530,25 @@ export interface QuestionFieldErrors {
  * النموذج تحت حقلها (نمط passAboveMax في نموذج التقييم).
  */
 export function validateQuestionInput(
-  input: Pick<QuestionInput, 'text' | 'points'>,
+  input: Pick<QuestionInput, 'text' | 'points'> & { max_score?: number },
 ): QuestionFieldErrors {
   const errors: QuestionFieldErrors = {}
   if (input.text.trim().length === 0) errors.text = t('grades.builderTextRequired')
   if (!Number.isFinite(input.points) || input.points < 0) {
     errors.points = t('grades.builderPointsInvalid')
+  } else if (
+    // (QA-3) سؤال واحد ما ياخدش أكتر من الدرجة النهائية للامتحان. القاعدة
+    // تشتغل بس لما الامتحان له سقف حقيقي: مدرس بيبني الأسئلة قبل ما يحدد
+    // الدرجة النهائية (أو سقفها صفر) مش بيتقفل.
+    typeof input.max_score === 'number' &&
+    Number.isFinite(input.max_score) &&
+    input.max_score > 0 &&
+    input.points > input.max_score
+  ) {
+    errors.points = t('grades.builderPointsAboveMax', {
+      points: fmtScore(input.points),
+      max: fmtScore(input.max_score),
+    })
   }
   return errors
 }

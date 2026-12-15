@@ -439,3 +439,20 @@ describe('updateAssessment — خفض النهائية تحت درجة محفو�
     expect(h.updateCalls).toBe(0)
   })
 })
+
+describe('validateQuestionInput — درجة السؤال مقابل الدرجة النهائية (QA-3)', () => {
+  it('سؤال بدرجة أكبر من النهائية مرفوض بالرقمين', () => {
+    expect(validateQuestionInput({ text: 'س1', points: 30, max_score: 20 })).toEqual({
+      points: t('grades.builderPointsAboveMax', { points: '30', max: '20' }),
+    })
+  })
+  it('سؤال بدرجة = النهائية مقبول', () => {
+    expect(validateQuestionInput({ text: 'س1', points: 20, max_score: 20 })).toEqual({})
+  })
+  it('لو الدرجة النهائية لسه صفر (مش متحددة) مفيش قفل', () => {
+    expect(validateQuestionInput({ text: 'س1', points: 30, max_score: 0 })).toEqual({})
+  })
+  it('لو الدرجة النهائية مش متمررة أصلًا مفيش قفل', () => {
+    expect(validateQuestionInput({ text: 'س1', points: 30 })).toEqual({})
+  })
+})
