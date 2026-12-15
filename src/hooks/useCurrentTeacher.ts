@@ -96,13 +96,17 @@ export interface ActiveTeacherChoice<T, M> {
  * اختيار «السنتر النشط» — قاعدة خالصة بلا اعتماديات (تُختبر وحدها):
  * 1) اختيار محفوظ صراحة (مبدّل مساحات العمل) ما زال صالحاً — سنتر
  *    مملوك أو عضوية فعّالة — يفوز دائماً.
- * 2) وإلا: أول عضوية فعّالة (مساحة عمل المالك) — المساعد المرتبط
- *    بمدرّس يفتح افتراضياً على سنتر المالك لا على سنتره هو، حتى لو
- *    كان له صف teachers خاص به (سيناريو 46: /students كانت تعرض
- *    «0 نتيجة» لأن الحلّ كان يسقط على سنتر المساعد الفاضي).
- * 3) وإلا: السنتر الأساسي المملوك (id = uid) ثم أقدم سنتر مملوك.
+ * 2) وإلا: السنتر المملوك (id = uid) ثم أقدم سنتر مملوك — **المالك
+ *    يفتح على مساحته هو** حتى لو عنده عضوية فعّالة عند مدرّس آخر،
+ *    لأن فتحه على مساحة مساعد كان بيخفيله صفحات المالك («للمالك فقط»
+ *    وصفحة «إعدادات متقدمة» فاضية) — QA-3.
+ * 3) وإلا: أول عضوية فعّالة (مساحة عمل المالك) — المساعد الخالص
+ *    (بلا أي سنتر مملوك) يفتح على سنتر اللي دعاه.
  * 4) وإلا: null — لا سنتر ولا عضوية (شاشة إعداد الحساب).
- * مستخدم السنتر الواحد بلا عضويات يرى سلوك ما قبل 0016 حرفياً.
+ * الاختيار المحفوظ من مبدّل المساحات يفوز على الحالتين، فالمالك يقدر
+ * يبدّل لعضيته والمساعد يقدر يبدّل لسنتره، والقرار بيفضل محفوظ.
+ * (سابقاً كانت العضوية تفوز قبل السنتر المملوك — سيناريو 46 — لكن ده
+ * كان بيسقط مالك السنتر على مساحة مساعد افتراضياً.)
  */
 export function pickActiveTeacher<T extends { id: string }, M extends { teacher_id: string }>(
   uid: string,
@@ -122,7 +126,13 @@ export function pickActiveTeacher<T extends { id: string }, M extends { teacher_
     // اختيار محفوظ لم يعد صالحاً (سنتر حُذف/عضوية انتهت): سقوط آمن للأسفل
   }
 
-  // لا اختيار محفوظ: عضوية فعّالة أولاً (سيناريو 46) ثم السنتر المملوك
+  // لا اختيار محفوظ: السنتر المملوك أولاً (المالك يفتح على مساحته هو)
+  const ownTeacher = ownTeachers.find((t) => t.id === uid) ?? ownTeachers[0] ?? null
+  if (ownTeacher) {
+    return { teacherId: ownTeacher.id, teacher: ownTeacher, role: 'owner', member: null }
+  }
+
+  // مساعد خالص بلا سنتر مملوك: أول عضوية فعّالة
   const firstMembership = memberships[0]
   if (firstMembership) {
     return {
@@ -131,11 +141,6 @@ export function pickActiveTeacher<T extends { id: string }, M extends { teacher_
       role: 'assistant',
       member: firstMembership,
     }
-  }
-
-  const ownTeacher = ownTeachers.find((t) => t.id === uid) ?? ownTeachers[0] ?? null
-  if (ownTeacher) {
-    return { teacherId: ownTeacher.id, teacher: ownTeacher, role: 'owner', member: null }
   }
 
   return null
