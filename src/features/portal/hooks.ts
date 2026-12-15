@@ -182,6 +182,10 @@ function useInvalidatePortalAccounts(teacherId: string) {
   const qc = useQueryClient()
   return () => {
     void qc.invalidateQueries({ queryKey: [PORTAL, 'accounts', teacherId] })
+    // (0163) تعيين/تغيير كلمة السر بيلغي روابط الوصول الحية على السيرفر —
+    // قوائم الروابط لازم تعيد القراءة بدل ما تفضل مكتوب عليها «نشط».
+    void qc.invalidateQueries({ queryKey: [PORTAL, 'student-tokens'] })
+    void qc.invalidateQueries({ queryKey: [PORTAL, 'teacher-tokens'] })
   }
 }
 
