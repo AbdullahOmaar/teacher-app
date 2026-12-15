@@ -171,14 +171,14 @@ describe('validateAssessmentInput — درجة النجاح ≤ النهائية
   })
   it('نهائية ضخمة مرفوضة قبل أي كتابة (MR-D24): العمود numeric(8,2) كان يفشل بخطأ حفظ عام', () => {
     expect(validateAssessmentInput({ max_score: 1000000000, pass_score: 10 })).toBe(
-      t('grades.maxScoreTooLarge'),
+      t('grades.maxScoreTooLarge', { max: '1000' }),
     )
     expect(validateAssessmentInput({ max_score: 1001, pass_score: 10 })).toBe(
-      t('grades.maxScoreTooLarge'),
+      t('grades.maxScoreTooLarge', { max: '1000' }),
     )
     // (QA-3) ١٠٬٠٠٠ كان بيتقبل قبل كده — دلوقتي مرفوض
     expect(validateAssessmentInput({ max_score: 10000, pass_score: 10 })).toBe(
-      t('grades.maxScoreTooLarge'),
+      t('grades.maxScoreTooLarge', { max: '1000' }),
     )
     expect(validateAssessmentInput({ max_score: 1000, pass_score: 10 })).toBeNull()
   })
@@ -199,7 +199,7 @@ describe('validateAssessmentFields — خطأ كل حقل على حدة (MR-D24)
   })
   it('نهائية ضخمة تظهر في حقل النهائية فقط', () => {
     expect(validateAssessmentFields({ max_score: 999999, pass_score: 10 })).toEqual({
-      maxError: t('grades.maxScoreTooLarge'),
+      maxError: t('grades.maxScoreTooLarge', { max: '1000' }),
       passError: null,
     })
   })

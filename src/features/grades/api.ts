@@ -223,7 +223,8 @@ export function validateAssessmentFields(input: Pick<AssessmentInput, 'max_score
   if (!Number.isFinite(input.max_score) || input.max_score <= 0) {
     maxError = t('grades.maxScoreInvalid')
   } else if (input.max_score > MAX_ASSESSMENT_SCORE) {
-    maxError = t('grades.maxScoreTooLarge')
+    // الرسالة لازم تقول الحد الأقصى نفسه، مش «مرفوض» بس
+    maxError = t('grades.maxScoreTooLarge', { max: fmtScore(MAX_ASSESSMENT_SCORE) })
   }
   let passError: string | null = null
   if (!Number.isFinite(input.pass_score) || input.pass_score < 0) {
