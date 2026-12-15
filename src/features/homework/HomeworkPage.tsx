@@ -532,6 +532,7 @@ export function HomeworkPage() {
             }}
           >
             {g.name}
+            {g.archived_at != null && ` (${t('groups.badgeArchived')})`}
           </Chip>
         ))}
       </ChipRow>
