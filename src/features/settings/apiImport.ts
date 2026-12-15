@@ -133,11 +133,11 @@ function matchGroup(
   groups: { id: string; name: string }[],
   groupText: string,
 ): { id: string; name: string } | undefined {
-  return (
-    (groupText
-      ? groups.find((g) => g.name.includes(groupText) || groupText.includes(g.name))
-      : undefined) ?? groups[0]
-  )
+  const needle = groupText.trim()
+  // (QA-3) مفيش «أول مجموعة» كبديل: اسم مش موجود ⇒ مفيش مطابقة، والسطر
+  // يترفض برسالة. الإسناد الصامت لمجموعة تانية أسوأ من رسالة خطأ.
+  if (!needle) return undefined
+  return groups.find((g) => g.name.includes(needle) || needle.includes(g.name))
 }
 
 export async function quickImportStudents(
@@ -194,6 +194,15 @@ export async function quickImportStudents(
               )
             }
             const group = matchGroup(groups, line.groupText)
+            if (line.groupText.trim() && !group) {
+              result.errors.push(
+                t('settings.settingsApiQuickImportLineError', {
+                  name: line.name,
+                  message: `${t('groups.detailNotFoundTitle')}: ${line.groupText.trim()}`,
+                }),
+              )
+              continue
+            }
             if (group) {
               await upsertEnrollment(teacherId, {
                 student_id: current.id,
@@ -216,6 +225,15 @@ export async function quickImportStudents(
       continue
     }
     const match = matchGroup(groups, line.groupText)
+    if (line.groupText.trim() && !match) {
+      result.errors.push(
+        t('settings.settingsApiQuickImportLineError', {
+          name: line.name,
+          message: `${t('groups.detailNotFoundTitle')}: ${line.groupText.trim()}`,
+        }),
+      )
+      continue
+    }
     rows.push({
       rowNumber: rows.length + 1,
       student: {

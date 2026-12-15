@@ -252,6 +252,25 @@ export async function fetchHolidays(teacherId: string): Promise<HolidayRow[]> {
 }
 
 /** يضيف أيام إجازة (يتجاهل الأيام الموجودة) ويُلغي حصصها القائمة */
+/**
+ * (QA-3/٣) عدد الحصص المجدولة اللي هتتلغي لو الإجازة اتحفظت على التواريخ دي.
+ * الإلغاء نفسه في addHolidayDates — دي بس للعدّ والتأكيد قبل الحفظ.
+ */
+export async function countScheduledSessionsOnDates(
+  teacherId: string,
+  dates: string[],
+): Promise<number> {
+  if (dates.length === 0) return 0
+  const { count, error } = await db()
+    .from('sessions')
+    .select('id', { count: 'exact', head: true })
+    .eq('teacher_id', teacherId)
+    .in('session_date', dates)
+    .eq('status', 'scheduled')
+  if (error) throw error
+  return count ?? 0
+}
+
 export async function addHolidayDates(
   teacherId: string,
   dates: string[],
