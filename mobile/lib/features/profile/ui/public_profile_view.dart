@@ -9,6 +9,8 @@ import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/widgets/app_avatar.dart';
 import 'package:mister/core/widgets/app_badge.dart';
 import 'package:mister/core/widgets/app_button.dart';
+import 'package:mister/core/data/current_teacher_provider.dart';
+import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/app_sheet.dart';
 import 'package:mister/core/widgets/app_toast.dart';
@@ -29,6 +31,49 @@ import 'package:share_plus/share_plus.dart';
 /// مقالات، مشغّل كورسات بدروسه، والمالك يعدّل في مكانه.
 /// سطح الحجز نفسه (`/book`) ما زال ويبًا حتى حسم قرار الأسطح
 /// العامة — الزر يفتحه خارجيًا إن هُيئ الأصل، وإلا حالة مصممة.
+/// عدد الطلاب — سطر «{count} طالب» تحت الـhandle في صفحة المالك.
+final ownerStudentsCountProvider = FutureProvider<int?>((ref) async {
+  final teacherId = await ref.watch(currentTeacherIdProvider.future);
+  final students = await ref.read(studentsRepositoryProvider).list(teacherId);
+  return students.length;
+});
+
+/// أيقونة الغلاف البديلة — مثبّتة أعلى الترويسة عشان ما تتداخلش مع
+/// الاسم والـhandle (الترويسة أطول عند المالك بسبب شارة الخطة).
+class _CoverPlaceholderIcon extends StatelessWidget {
+  const _CoverPlaceholderIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: EdgeInsets.only(top: 48),
+        child: Icon(Icons.image_outlined, size: 48),
+      ),
+    );
+  }
+}
+
+/// سطر «{count} طالب» في ترويسة صفحة المالك.
+class _OwnerStudentsLine extends ConsumerWidget {
+  const _OwnerStudentsLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final count = ref.watch(ownerStudentsCountProvider).valueOrNull;
+    if (count == null) return const SizedBox.shrink();
+    return Text(
+      l10n.profile_students_line(count),
+      style: Theme.of(context)
+          .textTheme
+          .bodySmall
+          ?.copyWith(color: context.appColors.muted),
+    );
+  }
+}
+
 class PublicProfileView extends ConsumerWidget {
   const PublicProfileView({required this.slug, super.key});
 
@@ -90,7 +135,7 @@ class _Loaded extends StatelessWidget {
         body: NestedScrollView(
           headerSliverBuilder: (context, _) => [
             SliverAppBar(
-              expandedHeight: 220,
+              expandedHeight: isOwner ? 250 : 220,
               pinned: true,
               stretch: true,
               flexibleSpace: FlexibleSpaceBar(
@@ -105,13 +150,13 @@ class _Loaded extends StatelessWidget {
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(
                           color: colors.soft,
-                          child: const Icon(Icons.image_outlined, size: 48),
+                          child: const _CoverPlaceholderIcon(),
                         ),
                       )
                     else
                       Container(
                         color: colors.soft,
-                        child: const Icon(Icons.image_outlined, size: 48),
+                        child: const _CoverPlaceholderIcon(),
                       ),
                     Container(
                       decoration: BoxDecoration(
@@ -157,6 +202,7 @@ class _Loaded extends StatelessWidget {
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
+                                if (isOwner) const _OwnerStudentsLine(),
                                 if (isOwner && profile.planSlug != null) ...[
                                   const SizedBox(height: 4),
                                   AppBadge(
