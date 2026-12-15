@@ -129,6 +129,9 @@ export const invoices = {
   sheetIssueNoneCreatedStudent: "An invoice for {name} for {month} is already issued",
   sheetIssueSkipped: "{count} existing invoices were skipped (duplicate prevention). ",
   sheetIssueSafeNote: "Re-issuing is always safe and will not create duplicate invoices.",
+  /** QA-3: notice shown after a reload interrupted a submit */
+  opNotFinished: "The operation that was running did not finish — check the log before retrying.",
+  opNotFinishedDismiss: "Dismiss notice",
   sheetOk: "OK",
   sheetMonthLabel: "Month",
   sheetMonthInvalid: 'Invalid month — pick a month between 1 and 12',

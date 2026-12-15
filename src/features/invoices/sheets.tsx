@@ -14,6 +14,7 @@ import { formatMoney, formatTime12 } from '../../lib/format'
 import { errText } from '../../lib/supabaseErrors'
 import type { AttendanceStatus, PaymentMethod, PaymentRow } from '../../types/database'
 import { todayStr } from '../home/api'
+import { clearPendingOp, markPendingOp } from '../../lib/pendingOp'
 import { parseMonthInput } from './monthInput'
 import { isReceiptVoided } from './receiptState'
 import { ATTENDANCE_STATUSES, STATUS_LABELS } from '../attendance/api'
@@ -70,6 +71,17 @@ export function IssueInvoicesSheet({
   const [formError, setFormError] = useState<string | null>(null)
   const [result, setResult] = useState<IssueResult | null>(null)
   const issue = useIssueInvoices(teacherId)
+  // (QA-3) إصدار فواتير الشهر وسط الإرسال: نفس حارس شيت الدفعة —
+  // إعادة التحميل كانت بتلغي الطلب بلا أي تحذير.
+  useEffect(() => {
+    if (!issue.isPending) return
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [issue.isPending])
   // حارس الإرسال المزدوج (MR-D33 — نفس نمط PaySheet في MR-D12):
   // نقرة ثانية سريعة (أو Enter مزدوج) قبل إعادة رسم الزر معطّلاً كانت
   // ترسل generateInvoices مرتين؛ الثانية تجد الفاتورة صادرة وتعدّها
@@ -160,6 +172,7 @@ export function IssueInvoicesSheet({
             }
             setFormError(null)
             submittingRef.current = true
+            markPendingOp('issueInvoices')
             issue.mutate(
               {
                 periodMonth: `${parsedMonth.ym}-01`,
@@ -168,7 +181,10 @@ export function IssueInvoicesSheet({
                 studentId,
               },
               {
-                onSuccess: (r) => setResult(r),
+                onSuccess: (r) => {
+                  clearPendingOp()
+                  setResult(r)
+                },
                 onSettled: () => {
                   submittingRef.current = false
                 },
@@ -380,13 +396,17 @@ export function PaySheet({
           }
           setFormError(null)
           submittingRef.current = true
+          markPendingOp('payment')
           pay.mutate(
             {
               invoiceId: invoice.invoice_id,
               input: { amount: amt, method, paid_on: paidOn, idempotencyKey },
             },
             {
-              onSuccess: (p) => onPaid(p),
+              onSuccess: (p) => {
+                clearPendingOp()
+                onPaid(p)
+              },
               onSettled: () => {
                 submittingRef.current = false
               },

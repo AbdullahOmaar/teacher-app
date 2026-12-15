@@ -5,6 +5,7 @@ import { dueDateLabel, invoiceDueDate } from './apiHelpers'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { t } from '../../i18n'
+import { UnfinishedOpNotice } from '../../components/UnfinishedOpNotice'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { Card } from '../../components/ui/Card'
@@ -374,6 +375,7 @@ export function InvoicesPage() {
     <PullToRefresh onRefresh={() => invalidatePrefixes(qc, [INV])}>
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-5 lg:items-start">
       <div className="min-w-0">
+      <UnfinishedOpNotice kind="issueInvoices" />
       {/* شريط الأدوات الموحّد (W3 — R-10): بحث + رقائق حالة + عدّاد */}
       <PageToolBar
         bleed={false}

@@ -135,6 +135,9 @@ export const invoices = {
   sheetIssueNoneCreatedStudent: 'فاتورة {name} لشهر {month} صادرة بالفعل',
   sheetIssueSkipped: 'اتتخطى {count} فاتورة موجودة من قبل (منع التكرار). ',
   sheetIssueSafeNote: 'إعادة الإصدار آمنة دائماً ومش هتعمل فواتير مكررة.',
+  /** QA-3: تنبيه بعد إعادة تحميل الصفحة وسط إرسال (دفعة/إصدار فواتير) */
+  opNotFinished: 'العملية اللي كانت شغالة ما تمتش — راجع السجل قبل ما تعيدها.',
+  opNotFinishedDismiss: 'إغلاق التنبيه',
   sheetOk: 'تمام',
   sheetMonthLabel: 'الشهر',
   sheetMonthInvalid: 'الشهر غير صحيح — لازم يكون بين ١ و١٢',
