@@ -473,7 +473,7 @@ export const settings = {
   pushIntro: "Enable browser notifications on this device so app alerts reach you (such as new payment proofs and exam results) even when the app is closed.",
   pushChecking: "Checking notification status…",
   pushUnsupported: "This browser does not support Push notifications. On iPhone: install the app on the home screen first (iOS 16.4 or later) and open it from there.",
-  pushUnconfigured: "Push notifications are not set up yet in this version of the app.",
+  pushUnconfigured: "Push notifications are not available in this version of the app — the daily digest below is still sent on schedule.",
   pushDenied: "Notification permission is denied for this site — enable it in your browser's notification settings for the site, then refresh the page.",
   pushEnabledBanner: "Push notifications are enabled on this browser.",
   pushStopping: "Turning off…",

@@ -20,7 +20,7 @@ export const components = {
   pushIosStep2: "Choose “Add to Home Screen”.",
   pushIosStep3: "Open the portal from the new icon (iOS 16.4 or later) and enable notifications from here.",
   pushUnsupported: "This browser doesn't support Push notifications — try a modern browser like Chrome.",
-  pushUnconfigured: "Push notifications are not set up in this version of the app yet.",
+  pushUnconfigured: "On-device push is not available in this version of the app — notifications appear on the portal notifications screen instead.",
   pushDenied: "Notification permission is denied for this site — enable it in your browser's notification settings for the site, then refresh the page.",
   pushEnabledBanner: "Push notifications are enabled on this device.",
   pushStopping: "Turning off…",
