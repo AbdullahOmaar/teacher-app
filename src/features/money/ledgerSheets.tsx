@@ -48,7 +48,8 @@ function LinesEditor({
   const set = (i: number, patch: Partial<LedgerLine>) =>
     onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)))
   // (QA-3) نخزّن النص كما كتبه المدرّس — أرقام هندية أو فاصلة عشرية عربية —
-  // ونطبّعه قبل التحليل. من غير كده parseFloat يرجّع NaN وتتحوّل القيمة لصفر.
+  // ونطبّعه قبل التحليل. من غير كده parseFloat يرجّع NaN وتتحوّل القيمة لصفر
+  // (الأرقام الهندية ٠-٩ والفاصلة العشرية العربية «٫»).
   const [raw, setRaw] = useState<Record<string, string>>({})
   const rawOf = (key: string, fallback: number) =>
     raw[key] ?? (fallback ? String(fallback) : '')
