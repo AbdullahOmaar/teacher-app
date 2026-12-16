@@ -163,6 +163,7 @@ export function TeamSection({
         )}
         <div className="mb-3">
           <div className="text-[13.5px] text-muted font-semibold mb-2">{t('settings.assistantPermsLabel')}</div>
+          <p className="text-muted text-[12.5px] mb-2 mt-0">{t('settings.assistantPermsHint')}</p>
           <PermChips
             value={emailPerms}
             onToggle={(key) => setEmailPerms((p) => ({ ...p, [key]: !p[key] }))}
@@ -296,6 +297,7 @@ export function TeamSection({
         </Field>
         <div className="mb-3">
           <div className="text-[13.5px] text-muted font-semibold mb-2">{t('settings.assistantPermsLabel')}</div>
+          <p className="text-muted text-[12.5px] mb-2 mt-0">{t('settings.assistantPermsHint')}</p>
           <PermChips
             value={perms}
             onToggle={(key) => setPerms((p) => ({ ...p, [key]: !p[key] }))}

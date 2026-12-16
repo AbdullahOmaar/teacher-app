@@ -286,6 +286,7 @@ export const settings = {
   inviteEmailBody: "Hello,\n\nI invite you to join my team as an assistant in the Teacher App.\nSteps:\n1) Create a new account in the app with this same email and a password (or sign in if you already have an account with the same email).\n2) You will find yourself automatically joined to my team with your permissions — you do not need to send any ID.\n\nThank you.",
   notifyByEmail: "Notify the assistant by email (optional)",
   assistantPermsLabel: "Assistant permissions",
+  assistantPermsHint: "Attendance, groups and grades are on by default — tap one to turn it off before adding.",
   permMoneyLockedNote: "The “View finances” permission is reserved — it is blocked in the database and cannot be granted to the assistant.",
   creatingInvite: "Creating the invitation…",
   sendInvite: "Send invitation",
