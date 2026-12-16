@@ -228,7 +228,6 @@ export const students = {
   impFileNoHeaders: "File is empty — no header row.",
   impFileTooManyRows: "The file has {count} rows — the maximum for a single import is {max} rows. Split it and try again.",
   impApiGuardianDefault: "Guardian of {firstName}",
-  impApiUnknownError: "Unknown error",
   impApiRowFailed: "Row {row} “{name}”: {message}",
   impApiAddFailed: "Could not add",
 }

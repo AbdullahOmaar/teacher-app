@@ -38,7 +38,6 @@ export const groups = {
   waitlistEmpty: 'لا أحد في الانتظار حالياً.',
   wlSourceBooking: 'صفحة الحجز',
   wlWantsTrial: 'يريد حصة تجريبية',
-  wlAccepting: 'بنسجّل…',
   wlAcceptBtn: 'قبول وتسجيل في المجموعة',
   wlDeleteBtn: 'حذف الطلب',
   wlArchivedNote: 'الإضافة لقائمة الانتظار متوقفة لأن المجموعة مؤرشفة.',
@@ -100,7 +99,6 @@ export const groups = {
   formNamePlaceholder: 'مثال: فيزياء 3 ثانوي — السبت',
   formBillingLabel: 'نظام الدفع',
   formPriceLabel: 'السعر (ج)',
-  formDaysLabel: 'أيام الجدول *',
   /** مواعيد أسبوعية متعددة (3A-926): صف موعد داخل نموذج المجموعة */
   formSlotTitle: 'الموعد {n}',
   formSlotDayLabel: 'اليوم',

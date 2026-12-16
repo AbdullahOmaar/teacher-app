@@ -112,7 +112,6 @@ export const attendance = {
   homeworkLabel: "Homework:",
   notSubmitted: "Not submitted",
   starredInSession: "· Starred in the session",
-  syncOffline: "Offline — changes are saved on this device and will sync automatically as soon as the internet is back.",
   syncOfflinePending: " ({count} pending)",
   syncFailed: "{count} attendance changes failed to save permanently on the server (not a connection issue) and need review.",
   syncFailedPending: " And {count} are still pending.",

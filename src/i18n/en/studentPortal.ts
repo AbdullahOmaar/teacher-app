@@ -108,7 +108,6 @@ export const studentPortal = {
   apiErrorExpiredTitle: "Link Expired or Revoked",
   apiErrorExpiredHint: "This link has expired or been revoked - and if you set a password before, the link closes automatically after that. Ask the teacher for a new link on WhatsApp, or sign in with your password here.",
   apiErrorInvalidTitle: "Invalid Link",
-  apiErrorGenericHint: "We couldn't open the portal with this link. Make sure you opened it exactly as you received it, or ask the teacher for a new link.",
   apiPushErrorInvalidLink: "Your portal link has expired or is invalid — ask the teacher for a new link before enabling notifications.",
   apiPushErrorInvalidSub: "The browser returned an incomplete subscription — refresh the page and try again.",
   apiPushErrorGeneric: "We couldn't change the notification status — check your internet connection and try again.",

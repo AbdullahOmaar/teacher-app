@@ -248,7 +248,6 @@ export const students = {
   impFileNoHeaders: 'الملف فاضي — مفيش صف ترويسات.',
   impFileTooManyRows: 'الملف فيه {count} صف — الحد الأقصى للاستيراد الواحد {max} صف. قسّمه وجرّب تاني.',
   impApiGuardianDefault: 'ولي أمر {firstName}',
-  impApiUnknownError: 'خطأ غير معروف',
   impApiRowFailed: 'صف {row} «{name}»: {message}',
   impApiAddFailed: 'تعذّرت الإضافة',
 } as const

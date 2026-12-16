@@ -47,8 +47,6 @@ export const support = {
   replyRequired: 'اكتب الرد الأول.',
   authorYou: 'أنت',
   authorAdmin: 'إدارة المنصة',
-  composerOpenPlaceholder: 'اكتب تذكرة جديدة…',
-  composerExpand: 'إكمال التذكرة',
   /** جمع الرسائل بصيغ CLDR: one «رسالة واحدة»، two «رسالتان»، few (3–10) «رسائل»، many/other «رسالة» */
   messagesCount: {
     zero: 'لا رسائل',

@@ -121,8 +121,6 @@ export const attendance = {
   homeworkLabel: 'الواجب:',
   notSubmitted: 'لم يسلّم',
   starredInSession: '· متميز في الحصة',
-  syncOffline:
-    'غير متصل — التغييرات بتتحفظ على الجهاز وهتتزامن تلقائياً أول ما النت يرجع.',
   syncOfflinePending: ' ({count} قيد الانتظار)',
   syncFailed:
     '{count} تغيير حضور فشل حفظه نهائياً في الخادم (مش مشكلة نت) ومحتاج مراجعة.',

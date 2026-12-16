@@ -41,7 +41,6 @@ export const platformAdmin = {
   planBasic: "Basic",
   planPro: "Pro",
   planPilot: "Pilot plan",
-  workspacesTitle: "Workspaces",
   workspacesEmpty: "No workspaces yet.",
   colPlan: "Plan",
   colStatus: "Status",
@@ -246,7 +245,6 @@ export const platformAdmin = {
   announcementScheduledLabel: "Maintenance time (optional)",
   announcementPublish: "Publish announcement",
   announcementDelete: "Delete announcement",
-  announcementPublishedToast: "The announcement was published to all teachers.",
   announcementTitleRequired: "Write a title for the announcement first.",
   announcementBodyRequired: "Write the announcement text first.",
   announcementPublishedAt: "Published",
@@ -385,7 +383,6 @@ export const platformAdmin = {
   navDashboard: "Dashboard",
   navTeachers: "Teachers",
   navAudit: "Audit log",
-  navSections: "Dashboard sections",
   navTeam: "Admin team",
   navExitToApp: "Back to the app",
   tab: {
