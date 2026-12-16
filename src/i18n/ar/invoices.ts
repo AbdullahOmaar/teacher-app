@@ -88,10 +88,11 @@ export const invoices = {
   detailReversalBadge: 'دفعة عكسية',
   detailVoidedBadge: 'اتعكست',
   detailReceiptBtn: 'الإيصال',
-  detailVoidConfirm:
-    'عكس الدفعة دي ({amount} — إيصال {receiptNo})؟ هيتعمل دفعة عكسية سالبة والدفعة الأصلية هتفضل موجودة ومتعلمة «اتعكست» — مفيش حذف في الدفاتر المالية.',
   detailVoidSuccessToast: 'اتعكست الدفعة واتحدث رصيد الفاتورة',
   detailVoidErrorToast: 'فشل عكس الدفعة',
+  detailVoidSheetTitle: 'عكس الدفعة',
+  detailVoidSheetLine:
+    'هيتعمل دفعة عكسية سالبة، والأصلية هتفضل موجودة ومتعلمة «اتعكست» — مفيش حذف في الدفاتر.',
   detailVoid: 'عكس',
   /** إلغاء فاتورة صادرة (MR-D29 — مهاجرة 0086): سجل ثابت لا يُحذف */
   detailVoidInvoiceBtn: 'إلغاء الفاتورة',
