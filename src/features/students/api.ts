@@ -601,6 +601,43 @@ async function importStudentsBulkLegacy(
 }
 
 /**
+ * (QA-3 #1) تغيير رقم ولي الأمر لازم يلغي روابط بوابة ولي الأمر الحية.
+ * الرابط توكن حيازة: لو الرقم اتغيّر لولي أمر تاني، صاحب الرابط القديم
+ * لسه بيفتح بوابة الطالب (بيانات + إجراءات مالية). التريجر 0161 بيلغي
+ * جلسات الدخول ويزامن الهوية، لكنه مش بيمسّ guardian_access_tokens —
+ * فالإلغاء بيتم هنا في نفس مسار الحفظ، وفي 0165 على السيرفر كمان.
+ */
+export function normalizePhoneDigits(v: string | null | undefined): string {
+  return (v ?? '').replace(/\D/g, '')
+}
+
+/** هل تغيّر رقم ولي الأمر فعلًا؟ (تطبيع الأرقام قبل المقارنة) */
+export function guardianPhoneChanged(
+  before: string | null | undefined,
+  after: string | null | undefined,
+): boolean {
+  const a = normalizePhoneDigits(before)
+  const b = normalizePhoneDigits(after)
+  return a !== '' && b !== '' && a !== b
+}
+
+/** إلغاء كل روابط بوابة ولي الأمر الحية لطالب واحد (revoked_at، لا حذف) */
+export async function revokeLiveGuardianLinks(
+  teacherId: string,
+  studentId: string,
+): Promise<number> {
+  const { data, error } = await db()
+    .from('guardian_access_tokens')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('teacher_id', teacherId)
+    .eq('student_id', studentId)
+    .is('revoked_at', null)
+    .select('id')
+  if (error) throw error
+  return data?.length ?? 0
+}
+
+/**
  * تحديث طالب مع حماية تفاؤلية ضد الكتابة المتزامنة (MR-D15 — دفعات
  * زين 5): الحفظ يشترط أن `updated_at` ما زال كما حُمّل به النموذج
  * (التريجر students_updated_trg يرفعه عند كل تحديث)؛ فإن تغيّر الصف
@@ -620,6 +657,15 @@ export async function updateStudent(
   if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
+  // (QA-3 #1) الرقم القديم قبل التحديث — المقارنة بعد النجاح تحدد لو
+  // لازم نلغي روابط البوابة الحية.
+  const beforeQ = await db()
+    .from('students')
+    .select('guardian_phone')
+    .eq('teacher_id', teacherId)
+    .eq('id', studentId)
+    .maybeSingle()
+  const phoneBefore = (beforeQ.data as { guardian_phone: string | null } | null)?.guardian_phone ?? null
   const { data, error } = await db()
     .from('students')
     .update(normalized)
@@ -631,6 +677,15 @@ export async function updateStudent(
   if (error) {
     if (error.code === 'PGRST116') throw new Error(t('students.formConflictError'))
     throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  }
+  // (QA-3 #1) رقم ولي الأمر اتغيّر ⇒ الروابط القديمة تتلغي فورًا. فشل
+  // الإلغاء ما بيرجّعش الحفظ (الحفظ تم) لكنه بيظهر في الكونسول للتحقيق.
+  if (guardianPhoneChanged(phoneBefore, normalized.guardian_phone)) {
+    try {
+      await revokeLiveGuardianLinks(teacherId, studentId)
+    } catch (err) {
+      console.warn('[students] guardian link revoke failed after phone change', err)
+    }
   }
   return data
 }

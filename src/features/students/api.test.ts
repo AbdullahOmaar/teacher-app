@@ -8,6 +8,7 @@ import {
   importStudentsBulk,
   isGroupFull,
   mapBulkImportRowError,
+  guardianPhoneChanged,
   normalizeStudentInput,
   normalizeStudentPhones,
   updateStudent,
@@ -29,6 +30,8 @@ const h = vi.hoisted(() => ({
   insertRows: [] as unknown[],
   updateRows: [] as unknown[],
   upsertRows: [] as unknown[],
+  fromTables: [] as string[],
+  beforeRow: null as unknown,
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -41,7 +44,8 @@ vi.mock('../../lib/supabase', () => ({
       }
       return Promise.resolve(h.rpcResult)
     },
-    from: (_table: string) => {
+    from: (table: string) => {
+      h.fromTables.push(table)
       const chain: Record<string, unknown> = {}
       chain.select = () => chain
       chain.eq = (col: string, val: unknown) => {
@@ -60,7 +64,8 @@ vi.mock('../../lib/supabase', () => ({
         h.upsertRows.push(row)
         return chain
       }
-      chain.maybeSingle = () => Promise.resolve({ data: null, error: null })
+      chain.is = () => chain
+      chain.maybeSingle = () => Promise.resolve({ data: h.beforeRow, error: null })
       chain.then = (resolve: (v: unknown) => void) =>
         resolve({ data: null, count: h.countResult, error: null })
       chain.single = () => Promise.resolve(h.singleResult)
@@ -79,6 +84,8 @@ function resetMocks() {
   h.insertRows = []
   h.updateRows = []
   h.upsertRows = []
+  h.fromTables = []
+  h.beforeRow = null
 }
 
 const studentJson = {
@@ -754,5 +761,45 @@ describe('validateStudentName — أرقام ورموز بس مرفوضة (طل�
   })
   it('الفاضي مش مسؤوليته (له رسالة الإلزام)', () => {
     expect(validateStudentName('   ')).toBeNull()
+  })
+})
+
+// ============================================================================
+// QA-3 #1 — تغيير رقم ولي الأمر يلغي روابط بوابة ولي الأمر الحية.
+// ============================================================================
+describe('guardianPhoneChanged — تطبيع قبل المقارنة', () => {
+  it('نفس الرقم بصيغ مختلفة مش تغيير', () => {
+    expect(guardianPhoneChanged('0100 123 4567', '01001234567')).toBe(false)
+  })
+
+  it('رقم جديد فعلاً تغيير', () => {
+    expect(guardianPhoneChanged('01000000000', '01001234567')).toBe(true)
+  })
+
+  it('فراغ على أي ناحية مش تغيير', () => {
+    expect(guardianPhoneChanged(null, '01001234567')).toBe(false)
+    expect(guardianPhoneChanged('01001234567', null)).toBe(false)
+  })
+})
+
+describe('updateStudent — إلغاء روابط البوابة عند تغيير رقم ولي الأمر', () => {
+  it('الرقم اتغيّر: تحديث ثانٍ على guardian_access_tokens بـrevoked_at', async () => {
+    resetMocks()
+    h.beforeRow = { guardian_phone: '01000000000' }
+    h.singleResult = { data: studentJson, error: null }
+    await updateStudent('t1', 's1', input, '2026-11-28T10:00:00Z')
+    expect(h.fromTables).toContain('guardian_access_tokens')
+    const revoke = h.updateRows.find(
+      (r) => typeof r === 'object' && r !== null && 'revoked_at' in (r as Record<string, unknown>),
+    ) as Record<string, unknown> | undefined
+    expect(revoke?.revoked_at).toBeTruthy()
+  })
+
+  it('الرقم زي ما هو: مفيش أي تحديث على روابط البوابة', async () => {
+    resetMocks()
+    h.beforeRow = { guardian_phone: input.guardian_phone }
+    h.singleResult = { data: studentJson, error: null }
+    await updateStudent('t1', 's1', input, '2026-11-28T10:00:00Z')
+    expect(h.fromTables).not.toContain('guardian_access_tokens')
   })
 })
