@@ -15,6 +15,7 @@ import { errText } from '../../lib/supabaseErrors'
 import type { AttendanceStatus, PaymentMethod, PaymentRow } from '../../types/database'
 import { todayStr } from '../home/api'
 import { clearPendingOp, markPendingOp } from '../../lib/pendingOp'
+import { normalizeArabicNumberText } from '../../lib/digits'
 import { parseMonthInput } from './monthInput'
 import { isReceiptVoided } from './receiptState'
 import { ATTENDANCE_STATUSES, STATUS_LABELS } from '../attendance/api'
@@ -344,7 +345,9 @@ export function PaySheet({
   // بمفتاح Enter أثناء حفظ معلّق يصل لـ onSubmit قبل إعادة التصيير.
   const submittingRef = useRef(false)
 
-  const amt = parseFloat(amount) || 0
+  // (QA-3 #6) أرقام عربية في مبلغ الدفعة/التسوية كانت بترجع NaN ⇒ صفر ⇒
+  // رسالة «المبلغ مطلوب» وهي مضللة — التطبيع قبل التحليل (نفس نمط lib/digits)
+  const amt = parseFloat(normalizeArabicNumberText(amount)) || 0
 
   return (
     <Sheet
@@ -852,7 +855,9 @@ export function DiscountSheet({
   const [reason, setReason] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const add = useAddInvoiceDiscount(teacherId)
-  const amt = parseFloat(amount) || 0
+  // (QA-3 #6) أرقام عربية في مبلغ الدفعة/التسوية كانت بترجع NaN ⇒ صفر ⇒
+  // رسالة «المبلغ مطلوب» وهي مضللة — التطبيع قبل التحليل (نفس نمط lib/digits)
+  const amt = parseFloat(normalizeArabicNumberText(amount)) || 0
   // (MR-D135) خصم بيخلّي المدفوع أكبر من الإجمالي = زيادة مدفوعة حقيقية.
   // مسموح (المدرس قرر يديله خصم بعد السداد) بس برسالة صريحة قبل التنفيذ،
   // وبعدها الزيادة تظهر رقماً على الفاتورة — مش «مسدد بالكامل».

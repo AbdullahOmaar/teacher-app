@@ -133,6 +133,7 @@ export const students = {
   enrollGroupArchived: "The group “{name}” is archived — not a new enrolment option. Choose another group.",
   enrollStudentLabel: "Student",
   enrollStudentPlaceholder: "— Choose student —",
+  enrollStudentSearchPlaceholder: "Search by name or code…",
   enrollGroupLabel: "Group",
   enrollGroupPlaceholder: "— Choose group —",
   enrollStudentOption: "{name} ({code})",
