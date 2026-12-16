@@ -86,9 +86,11 @@ export const invoices = {
   detailReversalBadge: "Reversal payment",
   detailVoidedBadge: "Reversed",
   detailReceiptBtn: "Receipt",
-  detailVoidConfirm: "Reverse this payment ({amount} — receipt {receiptNo})? A negative reversal payment will be created, and the original payment will remain in place marked as “Reversed” — nothing is deleted from the financial records.",
   detailVoidSuccessToast: "The payment was reversed and the invoice balance was updated",
   detailVoidErrorToast: "Failed to reverse the payment",
+  detailVoidSheetTitle: "Reverse the payment",
+  detailVoidSheetLine:
+    "A negative reversal is created; the original stays marked as reversed — nothing is deleted.",
   detailVoid: "Reverse",
   detailVoidInvoiceBtn: "Void invoice",
   detailVoidInvoiceSheetTitle: "Void invoice",

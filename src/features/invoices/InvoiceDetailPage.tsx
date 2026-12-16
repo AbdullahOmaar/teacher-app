@@ -8,6 +8,7 @@ import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { useToast } from '../../components/ui/toast'
 import { Button } from '../../components/ui/Button'
+import { DangerConfirmSheet } from '../../components/ui/DangerConfirmSheet'
 import { Banknote, CalendarCog, Percent, ReceiptText, Undo2, UserRound } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
@@ -48,6 +49,11 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
   const [discountOpen, setDiscountOpen] = useState(false)
   const [voidInvOpen, setVoidInvOpen] = useState(false)
   const [receipt, setReceipt] = useState<{ payment: PaymentRow } | null>(null)
+  // عكس دفعة: حوار تأكيد داخل التطبيق بدل window.confirm — التأكيد
+  // الأصلي بيتلغي بصمت في بعض الـwebviews، وده كان بيسمح بعكس دفعة
+  // من غير تأكيد (خطر محاسبي). نفس نمط DangerConfirmSheet المستخدم
+  // في حذف المصروف.
+  const [voidTarget, setVoidTarget] = useState<PaymentRow | null>(null)
   const toast = useToast()
 
   const invoiceQ = useInvoice(teacherId, id, isOwner)
@@ -346,19 +352,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
                         type="button"
                         disabled={voidPay.isPending}
                         className="inline-flex items-center gap-1.5 min-h-[48px] px-2 text-[13.5px] font-bold text-bad-text bg-transparent border-0 cursor-pointer disabled:opacity-50"
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              t('invoices.detailVoidConfirm', { amount: formatMoney(p.amount), receiptNo: p.receipt_no }),
-                            )
-                          ) {
-                            voidPay.mutate(p, {
-                              onSuccess: () => toast(t('invoices.detailVoidSuccessToast')),
-                              onError: (e) =>
-                                toast(e instanceof Error ? e.message : t('invoices.detailVoidErrorToast')),
-                            })
-                          }
-                        }}
+                        onClick={() => setVoidTarget(p)}
                       >
                         <Undo2 size={16} />
                         {t('invoices.detailVoid')}
@@ -412,6 +406,30 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
           الاثنين عند أقصى تمرير (نفس نمط قوائم الفواتير/الطلاب) */}
       <div aria-hidden="true" data-testid="invoice-detail-bottom-spacer" className="h-[76px]" />
 
+      {voidTarget && (
+        <DangerConfirmSheet
+          open
+          title={t('invoices.detailVoidSheetTitle')}
+          entityName={`${formatMoney(voidTarget.amount)} · ${t('invoices.receiptWord')} ${voidTarget.receipt_no}`}
+          lines={[t('invoices.detailVoidSheetLine')]}
+          mode="delete"
+          confirmLabel={t('invoices.detailVoid')}
+          pending={voidPay.isPending}
+          onConfirm={() =>
+            voidPay.mutate(voidTarget, {
+              onSuccess: () => {
+                setVoidTarget(null)
+                toast(t('invoices.detailVoidSuccessToast'))
+              },
+              onError: (e) => {
+                setVoidTarget(null)
+                toast(e instanceof Error ? e.message : t('invoices.detailVoidErrorToast'))
+              },
+            })
+          }
+          onClose={() => setVoidTarget(null)}
+        />
+      )}
       {voidInvOpen && teacherId && (
         <VoidInvoiceSheet
           teacherId={teacherId}
