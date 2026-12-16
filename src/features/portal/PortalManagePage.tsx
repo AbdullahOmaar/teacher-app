@@ -2,6 +2,7 @@ import { invalidatePrefixes } from '../../lib/invalidate'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '../../components/ui/Card'
+import { OwnerOnlyCard } from '../../components/OwnerOnlyCard'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { PageToolBar } from '../../components/ui/PageToolBar'
 import { Eye, Link2, Users } from 'lucide-react'
@@ -164,6 +165,15 @@ export function PortalManagePage() {
   if (teacher.status === 'loading') return <LoadingState />
   if (teacher.status === 'signed-out') return <SignInRequired />
   if (teacher.status === 'no-teacher') return <NoTeacherProfile />
+  // QA-16: روابط بوابة ولي الأمر بتدّي وصول لولي الأمر (كود الطالب + رابط
+  // دائم) — مش من الصلاحيات التشغيلية للمساعد (حضور/مجموعات/درجات)،
+  // فبتتقفل على نفس مستوى المالية والإعدادات لحد ما يبقى فيه صلاحية
+  // صريحة ليها. الحجب في الواجهة هنا، والروابط نفسها محمية في RLS.
+  if (teacher.role !== 'owner') {
+    return (
+      <OwnerOnlyCard title={t('portal.ownerOnlyTitle')} body={t('portal.ownerOnlyBody')} />
+    )
+  }
   if (studentsQ.isPending || tokensQ.isPending) return <LoadingState label={t('portal.manageLoading')} />
   const error = studentsQ.error ?? tokensQ.error
   if (error) return <ErrorState message={error instanceof Error ? error.message : t('common.unknownError')} />

@@ -246,4 +246,6 @@ export const portal = {
   sessionLogout: "Sign out",
   pickerTitle: "Choose a student",
   sessionNoStudents: "Your account is not linked to any student yet — ask the teacher to link it.",
+  ownerOnlyTitle: 'Guardian portal links are owner-only',
+  ownerOnlyBody: 'An assistant account cannot manage guardian portal links — links and student codes stay with the centre owner until an explicit permission exists.',
 }
