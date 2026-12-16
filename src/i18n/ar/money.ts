@@ -34,6 +34,8 @@ export const money = {
   emptyExpensesHint: 'سجّل أول مصروف من الزر اللي فوق، أو طبّق المصروفات الثابتة إن وجدت.',
   edit: 'تعديل',
   delete: 'حذف',
+  deleteExpenseTitle: 'حذف المصروف',
+  deleteExpenseLine: 'المصروف هيتشال من سجل الشهر نهائيًا، ومفيش تراجع.',
   expenseDeletedToast: 'اتحذف المصروف',
   deleteErrorToast: 'حصل خطأ أثناء الحذف',
   recurringTitle: 'المصروفات الشهرية الثابتة',

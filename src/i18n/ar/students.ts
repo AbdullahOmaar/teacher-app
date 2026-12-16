@@ -148,6 +148,7 @@ export const students = {
     'المجموعة «{name}» مؤرشفة — مش خيار تسجيل جديد. اختار مجموعة تانية.',
   enrollStudentLabel: 'الطالب',
   enrollStudentPlaceholder: '— اختار الطالب —',
+  enrollStudentSearchPlaceholder: 'دوّر بالاسم أو الكود…',
   enrollGroupLabel: 'المجموعة',
   enrollGroupPlaceholder: '— اختار المجموعة —',
   enrollStudentOption: '{name} ({code})',

@@ -39,6 +39,8 @@ export const money = {
   emptyExpensesHint: "Record the first expense from the button above, or apply the fixed expenses if any exist.",
   edit: "Edit",
   delete: "Delete",
+  deleteExpenseTitle: "Delete expense",
+  deleteExpenseLine: "The expense is removed from the month record for good — no undo.",
   expenseDeletedToast: "Expense deleted",
   deleteErrorToast: "An error occurred while deleting",
   recurringTitle: "Fixed monthly expenses",

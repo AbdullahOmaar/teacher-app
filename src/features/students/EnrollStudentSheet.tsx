@@ -61,10 +61,20 @@ export function EnrollStudentSheet({
       ),
     [groups, excludeGroupIds, fixedGroupId],
   )
+  const [studentQuery, setStudentQuery] = useState('')
   const studentOptions = useMemo(
     () => students.filter((s) => !s.paused && !excludeStudentIds?.has(s.id)),
     [students, excludeStudentIds],
   )
+  // (QA-3 #3) القائمة كانت Select بكل الطلاب بلا بحث — مع عشرات الطلاب
+  // الاختيار بيبقى تخمين. البحث بيفلتر بالاسم أو الكود.
+  const visibleStudentOptions = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase()
+    if (!q) return studentOptions
+    return studentOptions.filter(
+      (s) => s.name.toLowerCase().includes(q) || (s.public_code ?? '').toLowerCase().includes(q),
+    )
+  }, [studentOptions, studentQuery])
   const selectedGroup = groups.find((g) => g.id === groupId)
 
   const save = async () => {
@@ -163,14 +173,24 @@ export function EnrollStudentSheet({
                 onChange={(e) => setNewName(e.target.value)}
               />
             ) : (
-              <Select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
+              <>
+                <div className="mb-2">
+                  <TextInput
+                    type="search"
+                    placeholder={t('students.enrollStudentSearchPlaceholder')}
+                    value={studentQuery}
+                    onChange={(e) => setStudentQuery(e.target.value)}
+                  />
+                </div>
+                <Select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
                 <option value="">{t('students.enrollStudentPlaceholder')}</option>
-                {studentOptions.map((s) => (
+                {visibleStudentOptions.map((s) => (
                   <option key={s.id} value={s.id}>
                     {t('students.enrollStudentOption', { name: s.name, code: s.public_code })}
                   </option>
                 ))}
-              </Select>
+                </Select>
+              </>
             )}
           </Field>
           <button
