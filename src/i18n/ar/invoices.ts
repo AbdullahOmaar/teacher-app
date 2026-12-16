@@ -173,7 +173,6 @@ export const invoices = {
   apiErrorDiscountReason: 'اكتب سبب الخصم — البند بيتسجل بسبب إلزامي.',
   apiErrorDiscountTooLarge: 'الخصم أكبر من إجمالي الفاتورة ({total} ج).',
   guardianFallback: 'ولي الأمر',
-  sheetReceiptTitle: 'إيصال {receiptNo}',
   /** كلمة «إيصال» وحدها — العنوان يُبنى بعنصر رقم لا ينكسر (3A-925 بند ٧) */
   sheetReceiptTitleWord: 'إيصال',
   sheetPaperA4: 'ورق A4',

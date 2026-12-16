@@ -164,7 +164,6 @@ export const invoices = {
   apiErrorDiscountReason: "Write the reason for the discount — the line is recorded with a required reason.",
   apiErrorDiscountTooLarge: "The discount is larger than the invoice total ({total} EGP).",
   guardianFallback: "Guardian",
-  sheetReceiptTitle: "Receipt {receiptNo}",
   sheetReceiptTitleWord: "Receipt",
   sheetPaperA4: "A4 paper",
   sheetPaperThermal: "Thermal 80mm",

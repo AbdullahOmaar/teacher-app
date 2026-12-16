@@ -49,7 +49,6 @@ export const platformAdmin = {
   planPilot: 'باقة الطيار',
 
   // مساحات العمل (0061)
-  workspacesTitle: 'مساحات العمل',
   workspacesEmpty: 'لا توجد مساحات عمل لسه.',
   colPlan: 'الباقة',
   colStatus: 'الحالة',
@@ -280,7 +279,6 @@ export const platformAdmin = {
   announcementScheduledLabel: 'موعد الصيانة (اختياري)',
   announcementPublish: 'نشر الإعلان',
   announcementDelete: 'حذف الإعلان',
-  announcementPublishedToast: 'اتنشر الإعلان لكل المدرسين.',
   announcementTitleRequired: 'اكتب عنواناً للإعلان الأول.',
   announcementBodyRequired: 'اكتب نص الإعلان الأول.',
   announcementPublishedAt: 'نُشر',
@@ -446,7 +444,6 @@ export const platformAdmin = {
   navDashboard: 'لوحة القيادة',
   navTeachers: 'المدرسون',
   navAudit: 'سجل التدقيق',
-  navSections: 'أقسام اللوحة',
   navTeam: 'فريق الأدمن',
   navExitToApp: 'رجوع للتطبيق',
   // أسماء التبويبات القصيرة (التصميم أ): الستة لازم يبانوا مرة واحدة

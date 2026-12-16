@@ -10,7 +10,6 @@ export const grades = {
   detailLoading: 'بنحمّل تفاصيل الامتحان…',
   detailNotFoundTitle: 'التقييم غير موجود',
   detailNotFoundHint: 'ممكن يكون اتحذف أو الرابط غير صحيح',
-  saveScoresError: 'حصلت مشكلة في حفظ الدرجات — راجع القيم وحاول تاني',
   scoreMustBeNumber: 'الدرجة لازم تكون رقماً صفر أو أكبر',
   scoreAboveMax: 'في درجة أكبر من النهائية ({max}) — صحّحها قبل الحفظ',
   /** منع صارم (3A-928): درجة نجاح فوق النهائية لا تُحفظ أبداً */
@@ -87,7 +86,6 @@ export const grades = {
   formDateLabel: 'التاريخ',
   formMaxLabel: 'الدرجة النهائية',
   formPassLabel: 'درجة النجاح',
-  formPassWarn: 'درجة النجاح أكبر من النهائية — كل الطلاب هيظهروا تحت النجاح.',
   formDeleteConfirm: 'حذف «{title}» نهائياً؟ هتتحذف أسئلته وكل درجات الطلاب المسجلة فيه.',
   formDeleting: 'بنحذف…',
   formDeleteBtn: 'حذف الامتحان',

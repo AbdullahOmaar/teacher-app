@@ -8,7 +8,6 @@ export const feedback = {
   kindProblem: 'مشكلة',
   kindPraise: 'إشادة',
   kindOther: 'أخرى',
-  composerOpenPlaceholder: 'اكتب اقتراحك…',
   bodyLabel: 'نص الملاحظة',
   bodyPlaceholder: 'اكتب ملاحظتك هنا…',
   send: 'إرسال الملاحظة',
@@ -28,5 +27,4 @@ export const feedback = {
   statusError: 'تعذّر تحديث حالة الملاحظة — حاول تاني.',
   authorYou: 'أنت',
   authorMember: 'عضو بالفريق',
-  unreadTitle: '{count} غير مقروءة',
 }

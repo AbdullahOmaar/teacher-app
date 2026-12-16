@@ -13,7 +13,6 @@ export const feedback = {
   kindProblem: "Problem",
   kindPraise: "Praise",
   kindOther: "Other",
-  composerOpenPlaceholder: "Write your suggestion…",
   bodyLabel: "Feedback text",
   bodyPlaceholder: "Write your feedback here…",
   send: "Send feedback",
@@ -33,5 +32,4 @@ export const feedback = {
   statusError: "Could not update the feedback status — try again.",
   authorYou: "You",
   authorMember: "Team member",
-  unreadTitle: "{count} unread",
 }

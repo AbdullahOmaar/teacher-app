@@ -225,14 +225,12 @@ export const settings = {
   handleNotSet: 'لسه ما اخترتش اسم مستخدم.',
   handleLockedNote: 'اسم المستخدم بيتولّد تلقائياً أول ما يتفعّل حسابك — مش محتاج تعمله دلوقتي.',
   handleAutoFailed: 'متولّدش اسم المستخدم تلقائياً — اكتب الاسم اللي تحبه واحفظه.',
-  handleEditLabel: 'اسم المستخدم (بالإنجليزية)',
   handleSave: 'حفظ الاسم',
   handleSaved: 'اتحفظ اسم المستخدم.',
   handleSaveFailed: 'تعذّر حفظ اسم المستخدم.',
   handleTombstoneNote: 'اسمك محجوز ليك على طول: لو غيّرته، الاسم القديم ما بيروحش لحد تاني أبداً — وتقدر ترجع له في أي وقت.',
   copied: 'تم النسخ',
   copy: 'نسخ',
-  profileSaved: 'تم حفظ بياناتك',
   teacherNameRequired: 'اكتب اسم المدرس الأول.',
   profileSaveFailed: 'تعذّر حفظ البيانات.',
   teacherNameLabel: 'اسم المدرس',
@@ -391,7 +389,6 @@ export const settings = {
   deleteAccountConfirm: 'تأكيد حذف الحساب',
   deleteAccountDeleting: 'جارٍ حذف الحساب…',
   deleteAccountDone: 'تم حذف حسابك — تم تسجيل خروجك وستُمسح بياناتك نهائيًا بعد 30 يومًا.',
-  deleteAccountDoneAction: 'العودة لتسجيل الدخول',
   deleteAccountCancel: 'إلغاء',
   deleteAccountDemoBlocked: 'الحساب التجريبي العام لا يمكن حذفه.',
   deleteAccountMismatch: 'البريد المكتوب للتأكيد لا يطابق بريد حسابك — راجعه وحاول مجددًا.',
@@ -602,8 +599,6 @@ export const settings = {
     'الاستيراد ده هيزوّد {adding} طالب وباقي في باقتك {remaining} بس — قلّل الصفوف أو رقّي الباقة الأول.',
   usageLimitMessagesReached:
     'وصلت لحد رسائل الشهر في باقتك — مش هينفع تبعت رسالة جديدة دلوقتي. للترقية تواصل مع إدارة المنصة.',
-  usageLimitStorageReached:
-    'وصلت لحد التخزين في باقتك — مش هينفع ترفع ملفات جديدة دلوقتي. للترقية تواصل مع إدارة المنصة.',
   usageBarrierTitle: 'وصلت للحد',
   usageBarrierStudentsBody:
     'باقتك وصلت للحد الأقصى للطلاب — القراءة ماشية عادي، بس إضافة طالب جديد واقفة لحد ما ترقّي باقتك.',
