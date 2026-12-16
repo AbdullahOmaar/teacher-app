@@ -54,6 +54,22 @@ describe('pickActiveTeacher — اختيار السنتر النشط', () => {
     })
   })
 
+  it('سنتر مملوك فاضي + عضوية فعّالة: يفتح على سنتر اللي دعاه (مساعد مدعوّ)', () => {
+    const choice = pickActiveTeacher(UID, [OWN], [MEMBERSHIP], null, false)
+    expect(choice).toEqual({
+      teacherId: OWNER_ID,
+      teacher: null,
+      role: 'assistant',
+      member: MEMBERSHIP,
+    })
+  })
+
+  it('سنتر مملوك فاضي بلا عضويات: يفتح على سنتره هو', () => {
+    const choice = pickActiveTeacher(UID, [OWN], [], null, false)
+    expect(choice?.teacherId).toBe(UID)
+    expect(choice?.role).toBe('owner')
+  })
+
   it('الاختيار المحفوظ لعضوية يُحترم (المالك يقدر يبدّل لعضيته)', () => {
     const choice = pickActiveTeacher(UID, [OWN], [MEMBERSHIP], OWNER_ID)
     expect(choice).toEqual({

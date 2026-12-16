@@ -100,9 +100,16 @@ export interface ActiveTeacherChoice<T, M> {
  *    يفتح على مساحته هو** حتى لو عنده عضوية فعّالة عند مدرّس آخر،
  *    لأن فتحه على مساحة مساعد كان بيخفيله صفحات المالك («للمالك فقط»
  *    وصفحة «إعدادات متقدمة» فاضية) — QA-3.
- * 3) وإلا: أول عضوية فعّالة (مساحة عمل المالك) — المساعد الخالص
+ * 3) السنتر المملوك الفاضي (صفر طلاب) لا يُعدّ «سنتراً» للمستخدم: كل
+ *    تسجيل بينشئ صف teachers تلقائياً، فالمساعد المدعوّ عنده صف فاضي
+ *    بلا بيانات — وده كان بيسقطه على سنتر فاضي وبيضيّع عليه سنتر اللي
+ *    دعاه (مفيش مبدّل مساحات في باقة غير سنتر). فلو عنده عضوية فعّالة
+ *    وسنتره المملوك فاضي ⇒ يفتح على أول عضوية (سنتر اللي دعاه).
+ *    ولو فحص «في طلاب؟» نفسه فشل، بنفترض السنتر مستخدم (فشل مغلق على
+ *    السلوك القديم — مش بنسقط مالك سنتر على مساحة مساعد بالغلط).
+ * 4) وإلا: أول عضوية فعّالة (مساحة عمل المالك) — المساعد الخالص
  *    (بلا أي سنتر مملوك) يفتح على سنتر اللي دعاه.
- * 4) وإلا: null — لا سنتر ولا عضوية (شاشة إعداد الحساب).
+ * 5) وإلا: null — لا سنتر ولا عضوية (شاشة إعداد الحساب).
  * الاختيار المحفوظ من مبدّل المساحات يفوز على الحالتين، فالمالك يقدر
  * يبدّل لعضيته والمساعد يقدر يبدّل لسنتره، والقرار بيفضل محفوظ.
  * (سابقاً كانت العضوية تفوز قبل السنتر المملوك — سيناريو 46 — لكن ده
@@ -113,6 +120,8 @@ export function pickActiveTeacher<T extends { id: string }, M extends { teacher_
   ownTeachers: T[],
   memberships: M[],
   activeTeacherId: string | null,
+  /** السنتر المملوك فيه بيانات فعلية؟ (طلاب) — يُفحص في الهوك، افتراضي true */
+  ownCentreInUse = true,
 ): ActiveTeacherChoice<T, M> | null {
   if (activeTeacherId) {
     const ownActive = ownTeachers.find((t) => t.id === activeTeacherId)
@@ -126,14 +135,16 @@ export function pickActiveTeacher<T extends { id: string }, M extends { teacher_
     // اختيار محفوظ لم يعد صالحاً (سنتر حُذف/عضوية انتهت): سقوط آمن للأسفل
   }
 
-  // لا اختيار محفوظ: السنتر المملوك أولاً (المالك يفتح على مساحته هو)
+  // لا اختيار محفوظ: السنتر المملوك أولاً (المالك يفتح على مساحته هو) —
+  // إلا لو السنتر فاضي تماماً والمستخدم عضو مدعوّ فعّال: ده حساب مساعد
+  // اتسجّل وعمره ما استخدم سنتره، فيفتح على سنتر اللي دعاه.
   const ownTeacher = ownTeachers.find((t) => t.id === uid) ?? ownTeachers[0] ?? null
-  if (ownTeacher) {
+  const firstMembership = memberships[0]
+  if (ownTeacher && (ownCentreInUse || !firstMembership)) {
     return { teacherId: ownTeacher.id, teacher: ownTeacher, role: 'owner', member: null }
   }
 
-  // مساعد خالص بلا سنتر مملوك: أول عضوية فعّالة
-  const firstMembership = memberships[0]
+  // مساعد مدعوّ (بلا سنتر مملوك، أو بسنتر فاضي): أول عضوية فعّالة
   if (firstMembership) {
     return {
       teacherId: firstMembership.teacher_id,
@@ -252,7 +263,25 @@ export function useCurrentTeacher(): TeacherResolution {
       // اختيار السنتر النشط — القاعدة الخالصة (pickActiveTeacher):
       // اختيار محفوظ صالح أولاً، وإلا أول عضوية فعّالة (سيناريو 46)،
       // وإلا السنتر المملوك. لا سنتر ولا عضوية = null (شاشة الإعداد).
-      const choice = pickActiveTeacher(uid, ownTeachers, memberships, activeTeacherId)
+      // هل سنتره المملوك فيه بيانات فعلية؟ كل تسجيل بينشئ صف teachers
+      // فاضي، فالمساعد المدعوّ عنده سنتر فاضي — وده اللي بيسقطه على سنتر
+      // فاضي بدل سنتر اللي دعاه. استعلام واحد خفيف (head count) وبيتعمل
+      // بس لما يبقى عنده سنتر وعضوية معاً.
+      let ownCentreInUse = true
+      if (ownTeacher && memberships.length > 0) {
+        const probe = await db
+          .from('students')
+          .select('id', { count: 'exact', head: true })
+          .eq('teacher_id', ownTeacher.id)
+        ownCentreInUse = probe.error ? true : (probe.count ?? 0) > 0
+      }
+      const choice = pickActiveTeacher(
+        uid,
+        ownTeachers,
+        memberships,
+        activeTeacherId,
+        ownCentreInUse,
+      )
       if (!choice) return null
       // اسم المستخدم (MR-D121): سنتر مفعّل بلا اسم — سُجّل قبل الإصلاح،
       // أو حجبت بوابة التفعيل (0091) الادعاء لحظة التسجيل — يُولَّد له
