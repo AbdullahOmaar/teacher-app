@@ -579,13 +579,22 @@ export function LoginPage() {
       </button>
       {/* بصمة الهوية: علامة الشعار مائية كبيرة خفيفة جداً خلف المحتوى */}
       <div
-        className="absolute inset-0 flex items-center justify-center pointer-events-none"
+        className="absolute inset-0 flex items-center justify-center pointer-events-none lg:hidden"
         aria-hidden="true"
       >
         <Logo decorative size={430} className="opacity-[0.06]" />
       </div>
-      <div className="relative w-full max-w-[640px] lg:max-w-[420px] px-4 pt-14 pb-10">
-        <div className="text-center mb-6 rise-in">
+      <div className="relative w-full max-w-[640px] px-4 pt-14 pb-10 lg:max-w-[1040px] lg:min-h-screen lg:flex lg:items-center lg:justify-center lg:gap-14 lg:px-8 lg:py-0">
+        {/* لوحة الهوية على الديسكتوب — قبل كده كانت الصفحة عمود موبايل ٤٢٠px وسط فراغ (OS-2021) */}
+        <div className="hidden lg:flex lg:flex-col lg:items-center lg:text-center lg:w-[440px] lg:shrink-0">
+          <Logo size={128} />
+          <h1 className="type-screen m-0 mt-5">{t('auth.appTitle')}</h1>
+          <p className="text-muted text-[15px] mt-2 mb-0 max-w-[360px]">
+            {t('auth.signInSubtitle')}
+          </p>
+        </div>
+        <div className="lg:w-[440px] lg:shrink-0">
+        <div className="text-center mb-6 rise-in lg:hidden">
           <div className="flex justify-center mb-3">
             {mascotVisible ? (
               <img
@@ -893,6 +902,7 @@ export function LoginPage() {
             </p>
           )}
         </Card>
+        </div>
       </div>
     </div>
   )
