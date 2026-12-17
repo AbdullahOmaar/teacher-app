@@ -10,7 +10,7 @@ import {
   Send,
   Users,
 } from 'lucide-react'
-import { normalizeGuardianPhone } from '../../lib/guardianPhone'
+import { normalizeGuardianPhone, type CountryCode } from '../../lib/guardianPhone'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { SkeletonCards } from '../../components/ui/states'
@@ -19,6 +19,7 @@ import type { IconComponent } from '../../components/ui/EmptyState'
 import { daysLabel, formatTime12 } from '../../lib/format'
 import { cleanText, stripHtmlTags } from '../../lib/text'
 import { PublicPageShell } from '../../components/PublicPageShell'
+import { GuardianPhoneField } from '../../components/ui/GuardianPhoneField'
 import { t } from '../../i18n'
 import {
   enrolErrorInfo,
@@ -107,6 +108,10 @@ export function EnrolPage() {
 
   const [studentName, setStudentName] = useState('')
   const [guardianPhone, setGuardianPhone] = useState('')
+  // (2026-12-18): كود الدولة على صفحة الحجز — نفس منتقي نموذج الطالب
+  // (بالكود والبحث). قبل كده الصفحة كانت بتطبيع الرقم بمصر بس، فأي رقم
+  // أجنبي كان بيترفض برسالة «كود الدولة» من غير أي حقل ليه.
+  const [guardianCountry, setGuardianCountry] = useState<CountryCode>('20')
   const [groupId, setGroupId] = useState('')
   const [wantsTrial, setWantsTrial] = useState(false)
   const [note, setNote] = useState('')
@@ -200,7 +205,7 @@ export function EnrolPage() {
     // الوحيد خارج normalizeStudentInput (قبول الانتظار يمرّ به أصلاً).
     const name = cleanText(stripHtmlTags(studentName))
     if (name.length < 3) errors.name = t('enrol.pageNameError')
-    const phone = normalizeGuardianPhone(guardianPhone)
+    const phone = normalizeGuardianPhone(guardianPhone, guardianCountry)
     if (!phone) errors.phone = t('students.formGuardianPhoneError')
     if (!groupId) errors.group = t('enrol.pageGroupError')
     setFieldErrors(errors)
@@ -264,20 +269,17 @@ export function EnrolPage() {
           />
         </Field>
 
-        <Field label={t('enrol.pageGuardianPhoneLabel')} error={fieldErrors.phone}>
-          <TextInput
-            type="tel"
-            dir="ltr"
-            value={guardianPhone}
-            onChange={(e) => {
-              setGuardianPhone(e.target.value)
-              clearFieldError('phone')
-            }}
-            placeholder="+966 … / 01xxxxxxxxx"
-            autoComplete="tel"
-            aria-invalid={fieldErrors.phone ? true : undefined}
-          />
-        </Field>
+        <GuardianPhoneField
+          label={t('enrol.pageGuardianPhoneLabel')}
+          value={guardianPhone}
+          country={guardianCountry}
+          onChange={(v) => {
+            setGuardianPhone(v)
+            clearFieldError('phone')
+          }}
+          onCountryChange={setGuardianCountry}
+          error={fieldErrors.phone}
+        />
 
         <Field label={t('enrol.pageGroupLabel')} error={fieldErrors.group}>
           <Select
