@@ -41,3 +41,37 @@ jobs:
               fi
             done
           done
+
+      # تأخير الـcron: جدولة GitHub للـworkflows بتتأخر ساعات (production-backup
+      # المفروض 03:00Z واشتغل 09:02 و13:50 و22:23). الحارس بيشتغل كل ٣٠ دقيقة
+      # فبيغطي التأخير: لو آخر نجاح أقدم من ٦ ساعات ومفيش run شغال/في الطابور،
+      # بيعمل dispatch للنسخة الاحتياطية على طول.
+      - name: Re-dispatch production-backup when the last success is stale (>= 6h)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          WF="production-backup.yml"
+
+          ACTIVE=$(gh run list --repo "$REPO" --workflow "$WF" --limit 20 \
+            --json status --jq '[.[] | select(.status == "queued" or .status == "in_progress" or .status == "requested" or .status == "waiting")] | length')
+          if [ "${ACTIVE:-0}" -gt 0 ]; then
+            echo "production-backup already active ($ACTIVE) — skip"
+            exit 0
+          fi
+
+          LAST=$(gh run list --repo "$REPO" --workflow "$WF" --status success --limit 1 \
+            --json createdAt --jq '.[0].createdAt // empty')
+          if [ -z "$LAST" ]; then
+            echo "no successful production-backup run ever — dispatching"
+            gh workflow run "$WF" --repo "$REPO"
+            exit 0
+          fi
+
+          AGE_H=$(( ( $(date -u +%s) - $(date -u -d "$LAST" +%s) ) / 3600 ))
+          echo "last successful production-backup: $LAST (${AGE_H}h ago)"
+          if [ "$AGE_H" -ge 6 ]; then
+            echo "stale — dispatching production-backup now"
+            gh workflow run "$WF" --repo "$REPO"
+          fi

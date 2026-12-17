@@ -33,6 +33,11 @@ jobs:
       # إشعار مستر مسؤولية مسار Supabase (pg_cron → backup-run).
       - name: Export + upload to both Drives + record backup_runs
         env:
+          # مجلد دائم داخل مساحة عمل الـrunner: السكريبت بينسخ فيه الأرشيف
+          # قبل أي رفع، والخطوة اللي بعده (upload-artifact) بتقرا منه.
+          # قبل كده كان السكريبت بيكتب في /tmp فخطوة النسخة الثانوية كانت
+          # بتقول «No files were found» في كل run — ناجح وفاشل.
+          BACKUP_KEEP_DIR: ${{ github.workspace }}/backup-out
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}

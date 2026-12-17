@@ -22,6 +22,7 @@ import json
 import os
 import subprocess
 import sys
+import shutil
 import tempfile
 import time
 import urllib.error
@@ -236,6 +237,27 @@ def run_export(workdir: str) -> str:
     return max(candidates, key=os.path.getmtime)
 
 
+def keep_copy(archive_path: str, name: str) -> str | None:
+    """نسخة ثانوية في مكان دائم لو BACKUP_KEEP_DIR متظبط (مساحة عمل الـrunner).
+
+    الأرشيف بيتعمل جوه tempfile.TemporaryDirectory فبيتمسح مع خروج السكريبت،
+    وده اللي خلّى خطوة upload-artifact في الوركفلو تلاقي «No files were found»
+    من أول يوم. الدالة دي بتنسخ الأرشيف + بصمته لمجلد دائم قبل أي رفع.
+    """
+    keep_dir = os.environ.get("BACKUP_KEEP_DIR", "").strip()
+    if not keep_dir:
+        return None
+    target_dir = os.path.join(keep_dir, stamp())
+    os.makedirs(target_dir, exist_ok=True)
+    target = os.path.join(target_dir, "BACKUP.tar.gz")
+    shutil.copyfile(archive_path, target)
+    sha_src = archive_path + ".sha256"
+    if os.path.exists(sha_src):
+        shutil.copyfile(sha_src, target + ".sha256")
+    print(f"kept copy: {target}")
+    return target
+
+
 def main() -> int:
     started = now_iso()
     row_id = record(source="github", started_at=started, status="running")
@@ -254,6 +276,7 @@ def main() -> int:
             with open(archive_path, "rb") as handle:
                 archive = handle.read()
             name = f"{PROJECT}-github-{stamp()}.tar.gz"
+            keep_copy(archive_path, name)
 
             mister_token = access_token(env("GDRIVE_REFRESH_MISTER"))
             mister_folder = ensure_folder(mister_token)
