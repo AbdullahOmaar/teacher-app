@@ -123,6 +123,8 @@ export const students = {
   formPhoneDuplicateBack: 'لأ، هراجع الرقم',
   formPhoneError: 'موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)',
   guardianCountryCode: 'كود دولة ولي الأمر',
+  guardianCountrySearch: 'ابحث باسم الدولة أو الكود',
+  guardianCountryNoMatch: 'مفيش دول مطابقة للبحث.',
   formGuardianPhoneError: 'اختار كود الدولة واكتب رقم موبايل صحيح',
   /** تعارض تحرير متزامن (MR-D15 — دفعات زين 5): صف الطالب تغيّر منذ تحميل النموذج */
   formConflictError:

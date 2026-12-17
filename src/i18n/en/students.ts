@@ -114,6 +114,8 @@ export const students = {
   formPhoneDuplicateBack: "No, let me check the number",
   formPhoneError: "The student’s mobile must be a valid Egyptian number (010/011/012/015)",
   guardianCountryCode: 'Guardian country code',
+  guardianCountrySearch: 'Search by country or code',
+  guardianCountryNoMatch: 'No countries match your search.',
   formGuardianPhoneError: 'Choose a country code and enter a valid mobile number.',
   formConflictError: "The student’s data changed in another tab — close the form and reopen it to see the latest data before saving.",
   formGradePlaceholder: "Example: Grade 12",
