@@ -5,6 +5,10 @@ export const invoices = {
   filterPartial: 'جزئية',
   filterPaid: 'مسددة',
   filterVoided: 'ملغاة',
+  filterArchived: 'المؤرشفة',
+  archiveInvoice: 'أرشفة الفاتورة',
+  unarchiveInvoice: 'إلغاء الأرشفة',
+  detailArchivedBadge: 'مؤرشفة',
   /** منتقي الشهر (ملاحظة المالك 2026-11-28) — Sheet بنمط فلتر المجموعات الموحّد */
   monthFilterTitle: 'تصفية حسب الشهر',
   monthFilterAll: 'كل الشهور',
