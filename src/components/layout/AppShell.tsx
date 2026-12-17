@@ -72,6 +72,17 @@ const TITLES: Record<string, string> = {
   assistant: t('assistant.title'),
   activity: t('shell.title.activity'),
   feedback: t('feedback.pageTitle'),
+  // (عناوين الشريط العلوي — 2026-12-18): المسارات دي كانت بتسقط على
+  // الافتراضي «الرئيسية» فكانت صفحة الإعلانات والدعم والصفحة الشخصية
+  // بتقول «الرئيسية» في الشريط. التسميات من نفس مفاتيح التنقّل القائمة
+  // حرفياً (settings.more*/profile.*ManageTitle) — لا نصوص جديدة.
+  announcements: t('settings.moreAnnouncements'),
+  support: t('settings.moreSupport'),
+  portalLinks: t('settings.morePortal'),
+  profilePage: t('profile.manageTitle'),
+  profilePosts: t('profile.postsManageTitle'),
+  profileContent: t('profile.contentManageTitle'),
+  profileRatings: t('profile.ratingsManageTitle'),
 }
 
 type TabKey = 'home' | 'students' | 'invoices' | 'more'
@@ -106,11 +117,21 @@ function resolveRoute(pathname: string): { screen: string; tab: TabKey } {
   if (pathname.startsWith('/export')) return { screen: 'export', tab: 'more' }
   if (pathname.startsWith('/backup')) return { screen: 'backup', tab: 'more' }
   if (pathname.startsWith('/settings')) return { screen: 'settings', tab: 'more' }
+  if (pathname.startsWith('/portal-links')) return { screen: 'portalLinks', tab: 'more' }
   if (pathname.startsWith('/portal')) return { screen: 'portal', tab: 'more' }
   if (pathname.startsWith('/at-risk')) return { screen: 'atrisk', tab: 'home' }
   if (pathname === '/profile') return { screen: 'profile', tab: 'more' }
   if (pathname.startsWith('/more')) return { screen: 'more', tab: 'more' }
-  return { screen: 'home', tab: 'home' }
+  // شاشات «المزيد» اللي كان ليها عنوان بس مش مسار معروف (2026-12-18)
+  if (pathname.startsWith('/announcements')) return { screen: 'announcements', tab: 'more' }
+  if (pathname.startsWith('/support')) return { screen: 'support', tab: 'more' }
+  if (pathname.startsWith('/profile-page/posts')) return { screen: 'profilePosts', tab: 'more' }
+  if (pathname.startsWith('/profile-page/content')) return { screen: 'profileContent', tab: 'more' }
+  if (pathname.startsWith('/profile-page/ratings')) return { screen: 'profileRatings', tab: 'more' }
+  if (pathname.startsWith('/profile-page')) return { screen: 'profilePage', tab: 'more' }
+  // مسار غير معروف (صفحة 404 داخل القشرة): كان بيرجع «الرئيسية» فيعرض
+  // عنوان شاشة غلط؛ الأصح اسم التطبيق (TITLES[screen] ?? shell.appName).
+  return { screen: 'unknown', tab: 'more' }
 }
 
 const TAB_ROOTS = new Set(['home', 'students', 'invoices', 'more'])

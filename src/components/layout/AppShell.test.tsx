@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppAlert } from '../../features/notifications/api'
 import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
+import { t } from '../../i18n'
 import { AppShell } from './AppShell'
 
 // ============================================================================
@@ -67,16 +68,20 @@ vi.mock('../../components/ui/InstallButton', () => ({
   InstallButton: () => null,
 }))
 
-function renderShell() {
+function renderShell(initialPath = '/') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route element={<AppShell />}>
             <Route path="/" element={<p>الصفحة الرئيسية</p>} />
             <Route path="/profile" element={<p>صفحة البروفايل</p>} />
             <Route path="/settings" element={<p>صفحة الإعدادات</p>} />
+            <Route path="/announcements" element={<p>صفحة الإعلانات</p>} />
+            <Route path="/support" element={<p>صفحة الدعم</p>} />
+            <Route path="/profile-page/posts" element={<p>منشورات</p>} />
+            <Route path="/profile-page" element={<p>الصفحة الشخصية</p>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -87,6 +92,25 @@ function renderShell() {
 afterEach(() => {
   cleanup()
   h.avatarUrl = null
+})
+
+describe('AppShell — عنوان الشريط العلوي لكل شاشة (2026-12-18)', () => {
+  it('الصفحة الرئيسية: «الرئيسية»', () => {
+    renderShell('/')
+    expect(screen.getAllByText(t('shell.title.home')).length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['/announcements', t('settings.moreAnnouncements')],
+    ['/support', t('settings.moreSupport')],
+    ['/profile-page', t('profile.manageTitle')],
+    ['/profile-page/posts', t('profile.postsManageTitle')],
+  ])('%s بيعرض عنوانه الصحيح مش «الرئيسية»', (path, title) => {
+    renderShell(path)
+    const header = screen.getByRole('banner')
+    expect(within(header).getByText(title)).toBeInTheDocument()
+    expect(within(header).queryByText(t('shell.title.home'))).not.toBeInTheDocument()
+  })
 })
 
 describe('AppShell — أفاتار شريط التطبيق (3A-953)', () => {
