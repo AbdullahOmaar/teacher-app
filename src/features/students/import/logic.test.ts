@@ -210,7 +210,7 @@ describe('rowsToStudents — تطبيع دفعة 11 عند التحليل (140/1
     )
     expect(s.name).toBe('أحمد محمد')
     expect(s.phone).toBe('01012345678')
-    expect(s.guardian_phone).toBe('01112223334')
+    expect(s.guardian_phone).toBe('+201112223334')
     expect(s.school).toBe('مدرسة النور')
   })
   it('موبايل بلا صفر أول ⇒ يُستعاد صفره', () => {

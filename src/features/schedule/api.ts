@@ -339,6 +339,18 @@ export async function createExtraSession(
   teacherId: string,
   input: ExtraSessionInput,
 ): Promise<SessionRow> {
+  const existing = await db()
+    .from('sessions')
+    .select('id')
+    .eq('teacher_id', teacherId)
+    .eq('group_id', input.group_id)
+    .eq('session_date', input.session_date)
+    .eq('start_time', input.start_time)
+    .eq('kind', 'extra')
+    .limit(1)
+    .maybeSingle()
+  if (existing.error) throw friendlyDbError(existing.error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  if (existing.data) throw new Error(t('schedule.extraDuplicate'))
   const holiday = await isHolidayDate(teacherId, input.session_date)
   const { data, error } = await db()
     .from('sessions')
@@ -354,8 +366,13 @@ export async function createExtraSession(
     })
     .select(SESSION_COLS)
     .single()
+  if (isDuplicateExtraSession(error)) throw new Error(t('schedule.extraDuplicate'))
   if (error) throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
   return data
+}
+
+function isDuplicateExtraSession(error: { code?: string; message?: string } | null): boolean {
+  return error?.code === '23505' && Boolean(error.message?.includes('sessions_extra_slot_unique'))
 }
 
 /**
@@ -398,6 +415,7 @@ export async function moveSession(
       .eq('teacher_id', teacherId)
       .eq('id', session.id)
     if (error) {
+      if (isDuplicateExtraSession(error)) throw new Error(t('schedule.extraDuplicate'))
       if (isMoveToPastError(error)) throw new Error(t('schedule.movePastDateError'))
       throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
     }

@@ -51,7 +51,6 @@ export const enrol = {
   pageNoGroupsTitle: "No Groups Available for Booking Right Now",
   pageNoGroupsHint: "All groups are full or booking is closed right now. Contact the center directly to find out when booking opens next.",
   pageNameError: "Enter the student's full name (at least 3 characters)",
-  pagePhoneError: "Enter a valid Egyptian mobile number of 11 digits starting with 010, 011, 012, or 015",
   pageGroupError: "Choose the group you want",
   pageFormTitle: "Book a Place for a New Student",
   pageFormIntro: "Fill in the details and the center will contact you on the guardian's mobile to confirm the booking.",

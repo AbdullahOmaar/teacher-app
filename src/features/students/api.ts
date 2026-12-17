@@ -1,6 +1,7 @@
 import { t } from '../../i18n'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
+import { normalizeGuardianPhone, normalizeStoredGuardianPhone } from '../../lib/guardianPhone'
 import { normalizeStoredPhone, validateEgyptianMobile } from '../../lib/phone'
 import { cleanText, stripHtmlTags } from '../../lib/text'
 import { isMissingRpcFunction } from '../auth/api'
@@ -106,13 +107,7 @@ export async function assertStudentsLimit(teacherId: string): Promise<void> {
   }
 }
 
-/**
- * تحقق نقي من موبايلات الطالب (3A-913 — يغطي 3A-910 أيضاً): أي رقم
- * غير فارغ لازم يكون موبايلاً مصرياً صالحاً (010/011/012/015، 11 رقماً).
- * الفارغ مسموح (الحقلان اختياريان). يعيد رسالة الخطأ العربية أو null.
- * المدقق هو المشترك validateEgyptianMobile (MR-D44/MR-D53) — الأرقام
- * العربية تُحوَّل للاتينية أولاً داخل المدقق نفسه.
- */
+/** Optional contacts: Egyptian mobile for the student, E.164 for the guardian. */
 export function validateStudentPhones(
   input: Pick<StudentInput, 'phone' | 'guardian_phone'>,
 ): string | null {
@@ -122,7 +117,7 @@ export function validateStudentPhones(
   if (
     input.guardian_phone != null &&
     input.guardian_phone.trim() !== '' &&
-    validateEgyptianMobile(input.guardian_phone) === null
+    normalizeGuardianPhone(input.guardian_phone) === null
   ) {
     return t('students.formGuardianPhoneError')
   }
@@ -172,18 +167,12 @@ export function normalizeStudentInput(input: StudentInput): StudentInput {
     school: cleanNullable(input.school),
     phone: normalizeStoredPhone(input.phone),
     guardian_name: input.guardian_name == null ? null : cleanName(input.guardian_name),
-    guardian_phone: normalizeStoredPhone(input.guardian_phone),
+    guardian_phone: normalizeStoredGuardianPhone(input.guardian_phone),
     level_note: cleanNullable(input.level_note),
   }
 }
 
-/**
- * توحيد موبايلات الطالب لصيغة التخزين الموحدة 01xxxxxxxxx (MR-D44) —
- * وحدة مختبَرة مباشرة (اختبارات الانحدار بالإدخال المرصود): مسارات
- * الحفظ نفسها تطبع الموبايلات عبر normalizeStudentInput (نفس التحويل
- * حرفياً — normalizeStoredPhone يطبّق validateEgyptianMobile نفسه)،
- * فهذه الدالة مرجع الوحدة لا نقطة استدعاء في مسارات الحفظ.
- */
+/** Use the same normalized phone values for duplicate checks as for writes. */
 export function normalizeStudentPhones(
   input: Pick<StudentInput, 'phone' | 'guardian_phone'>,
 ): Pick<StudentInput, 'phone' | 'guardian_phone'> {
@@ -191,7 +180,7 @@ export function normalizeStudentPhones(
     if (v == null || v.trim() === '') return v
     return validateEgyptianMobile(v) ?? v
   }
-  return { phone: normalize(input.phone), guardian_phone: normalize(input.guardian_phone) }
+  return { phone: normalize(input.phone), guardian_phone: normalizeStoredGuardianPhone(input.guardian_phone) }
 }
 
 /** (MR-D124) صدام رقم موبايل مع طالب تاني في نفس السنتر */
@@ -216,7 +205,15 @@ export async function findStudentPhoneClash(
   const { phone, guardian_phone } = normalizeStudentPhones(input)
   const clauses: string[] = []
   if (phone) clauses.push(`phone.eq.${phone}`)
-  if (guardian_phone) clauses.push(`guardian_phone.eq.${guardian_phone}`)
+  if (guardian_phone) {
+    const canonical = normalizeGuardianPhone(guardian_phone)
+    if (canonical) {
+      const variants = canonical.startsWith('+20')
+        ? [canonical, `0${canonical.slice(3)}`, `00${canonical.slice(1)}`, canonical.slice(1), canonical.slice(3)]
+        : [canonical]
+      for (const variant of variants) clauses.push(`guardian_phone.eq.${variant}`)
+    }
+  }
   if (clauses.length === 0) return null
   let query = db()
     .from('students')
@@ -616,8 +613,8 @@ export function guardianPhoneChanged(
   before: string | null | undefined,
   after: string | null | undefined,
 ): boolean {
-  const a = normalizePhoneDigits(before)
-  const b = normalizePhoneDigits(after)
+  const a = normalizeGuardianPhone(before ?? '') ?? normalizePhoneDigits(before)
+  const b = normalizeGuardianPhone(after ?? '') ?? normalizePhoneDigits(after)
   return a !== '' && b !== '' && a !== b
 }
 

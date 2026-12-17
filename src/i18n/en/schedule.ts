@@ -98,6 +98,7 @@ export const schedule = {
   holidayCounting: 'Preparing…',
   extraDurationInvalid: "Duration must be a whole, positive number of minutes",
   extraAddedHoliday: "Extra session added (cancelled — the day is a holiday)",
+  extraDuplicate: 'This group already has an extra session at that date and time.',
   extraAdded: "Extra session added",
   extraAddBtn: "Add session",
   extraNoGroups: "No groups yet — create a group first from the Groups screen, then come back and add its extra session.",

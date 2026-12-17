@@ -77,6 +77,14 @@ export function isSessionBeforeGroupCreation(
   return sessionDate < cairoDateStr(groupCreatedAt)
 }
 
+/** The generation floor does not apply to manually entered sessions. */
+export function isGeneratedSessionBeforeGroupCreation(
+  session: Pick<SessionRow, 'kind' | 'session_date'>,
+  groupCreatedAt: string | null | undefined,
+): boolean {
+  return session.kind === 'regular' && isSessionBeforeGroupCreation(session.session_date, groupCreatedAt)
+}
+
 export function sessionStart(s: { session_date: string; start_time: string }): Date {
   return new Date(`${s.session_date}T${s.start_time.slice(0, 8)}`)
 }
@@ -189,7 +197,7 @@ export interface SessionWithGroup extends SessionRow {
 }
 
 /** حصص مدى زمني (شامل الطرفين) مرتبة بالتاريخ ثم الميعاد، مع اسم المجموعة وقاعتها.
- * حصص قبل يوم إنشاء مجموعتها تُستبعد (MR-D25 — أرضية 0070): موجودة في
+ * الحصص المنتظمة المولّدة قبل يوم إنشاء مجموعتها تُستبعد (MR-D25): موجودة في
  * القاعدة من توليد قديم لكنها ليست حصصاً حقيقية للمجموعة.
  * والمجموعات المؤرشفة مستبعدة (MR-D17 — دفعات زين 5): حصصها مولَّدة
  * مسبقاً حتى نهاية الفصل، لكنها ميتة تشغيلياً — فلا تظهر في حضور
@@ -212,8 +220,8 @@ export async function fetchSessionsInRange(
   return (data ?? [])
     .filter(
       (row) =>
-        !isSessionBeforeGroupCreation(
-          row.session_date,
+        !isGeneratedSessionBeforeGroupCreation(
+          row,
           (row.groups as { created_at?: string | null } | null)?.created_at,
         ),
     )

@@ -1,6 +1,7 @@
 import { db } from '../../lib/supabase'
 import { t } from '../../i18n'
 import { waLink } from '../../lib/format'
+import { normalizeEgyptianLocal } from '../../lib/phone'
 import {
   GUARDIAN_SECTION_KEYS,
   buildAttMeta,
@@ -282,6 +283,11 @@ async function ensureGuardianAndLink(
   }
 
   let guardian = await fetchGuardianByPhone(teacherId, phone)
+  // The same Egyptian guardian may already exist under a legacy local number.
+  const legacyEgyptian = normalizeEgyptianLocal(phone)
+  if (!guardian && legacyEgyptian && legacyEgyptian !== phone) {
+    guardian = await fetchGuardianByPhone(teacherId, legacyEgyptian)
+  }
   if (!guardian) {
     guardian = await insertGuardian(teacherId, name, phone)
   }

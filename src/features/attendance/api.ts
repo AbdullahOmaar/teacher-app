@@ -3,7 +3,7 @@ import { friendlyDbError } from '../../lib/supabaseErrors'
 import { db } from '../../lib/supabase'
 import { waLink } from '../../lib/format'
 import type { AttendanceRow, AttendanceStatus, StudentRow, Tables } from '../../types/database'
-import { fetchSessionsInRange, isSessionBeforeGroupCreation, monthStartStr, type SessionWithGroup } from '../home/api'
+import { fetchSessionsInRange, isGeneratedSessionBeforeGroupCreation, monthStartStr, type SessionWithGroup } from '../home/api'
 import { logActivity, logAttendanceTouch } from '../activity/api'
 import { isNetworkFailure } from './offlineQueue'
 import type { AttendanceValue } from './types'
@@ -122,7 +122,7 @@ export async function fetchSessionById(
     .maybeSingle()
   if (error) throw error
   if (!data) return null
-  if (isSessionBeforeGroupCreation(data.session_date, data.groups?.created_at)) return null
+  if (isGeneratedSessionBeforeGroupCreation(data, data.groups?.created_at)) return null
   return withGroup(data)
 }
 

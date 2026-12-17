@@ -177,11 +177,18 @@ describe('markAllPresentEntries — «الكل حاضر» لمن لا حالة �
 describe('fetchSessionById — حصة قبل إنشاء المجموعة لا تُفتح (MR-D25)', () => {
   it('يرجع null لحصة 2 أكتوبر في مجموعة أُنشئت 28 نوفمبر', async () => {
     h.row = {
-      id: 's1',
+      id: 's1', kind: 'regular',
       session_date: '2026-10-02',
       groups: { name: 'TEST5', room: null, created_at: '2026-11-28T15:14:57+00:00' },
     }
     await expect(fetchSessionById('t1', 's1')).resolves.toBeNull()
+  })
+  it('opens a manually added session before group creation', async () => {
+    h.row = {
+      id: 'extra1', kind: 'extra', session_date: '2026-12-10',
+      groups: { name: 'QA', room: null, created_at: '2026-12-17T14:00:00Z' },
+    }
+    await expect(fetchSessionById('t1', 'extra1')).resolves.toMatchObject({ id: 'extra1' })
   })
   it('يرجع الحصة حين تكون في عمر المجموعة', async () => {
     h.row = {

@@ -203,22 +203,6 @@ export interface BookingInput {
   honeypot: string
 }
 
-/** صيغة الموبايل المصري — نفس قاعدة الخادم (0019) للتحقق الفوري في النموذج */
-export const EG_MOBILE_RE = /^01[0125][0-9]{8}$/
-
-export function normalizeEgPhone(raw: string): string {
-  return raw.replace(/[\s-]/g, '')
-}
-
-/**
- * تحقق حقل الموبايل في النموذج (ملاحظة مالك 2026-11-28): الرقم كما كتبه
- * ولي الأمر — بعد التطبيع — يطابق قاعدة الخادم نفسها. يُستخدم لربط الخطأ
- * بحقل الرقم نفسه بدل رسالة نموذج عامة.
- */
-export function isValidEgMobile(raw: string): boolean {
-  return EG_MOBILE_RE.test(normalizeEgPhone(raw))
-}
-
 /** إرسال طلب حجز عبر الـ RPC — التحقق الخادمي هو الحاكم النهائي */
 export async function submitBooking(rawToken: string, input: BookingInput): Promise<void> {
   const { error } = await db().rpc('enrolment_submit_by_token', {

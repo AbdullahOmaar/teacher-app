@@ -112,7 +112,7 @@ describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة 
     fireEvent.change(phone, { target: { value: '0100' } })
     fireEvent.change(group, { target: { value: 'g1' } })
     submit()
-    const alert = await screen.findByText(t('enrol.pagePhoneError'))
+    const alert = await screen.findByText(t('students.formGuardianPhoneError'))
     expect(alert).toBeInTheDocument()
     expect(phone).toHaveAttribute('aria-invalid', 'true')
     expect(name).not.toHaveAttribute('aria-invalid')
@@ -128,9 +128,9 @@ describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة 
     fireEvent.change(phone, { target: { value: '0100' } })
     fireEvent.change(group, { target: { value: 'g1' } })
     submit()
-    await screen.findByText(t('enrol.pagePhoneError'))
+    await screen.findByText(t('students.formGuardianPhoneError'))
     fireEvent.change(phone, { target: { value: '01001234567' } })
-    expect(screen.queryByText(t('enrol.pagePhoneError'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('students.formGuardianPhoneError'))).not.toBeInTheDocument()
     expect(phone).not.toHaveAttribute('aria-invalid')
   })
 
@@ -167,7 +167,7 @@ describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة 
       'tok123',
       expect.objectContaining({
         studentName: 'أحمد محمد علي',
-        guardianPhone: '01001234567',
+        guardianPhone: '+201001234567',
         groupId: 'g1',
       }),
     )
@@ -181,7 +181,7 @@ describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة 
     fireEvent.change(phone, { target: { value: '01001234567' } })
     fireEvent.change(group, { target: { value: 'g1' } })
     submit()
-    await screen.findByText(t('enrol.pagePhoneError'))
+    await screen.findByText(t('students.formGuardianPhoneError'))
     expect(phone).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
   })

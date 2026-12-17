@@ -38,6 +38,7 @@
  */
 
 import { t } from '../../../i18n'
+import { normalizeGuardianPhone } from '../../../lib/guardianPhone'
 import { normalizeEgyptianLocal, toLatinDigits } from '../../../lib/phone'
 import { cleanText } from '../../../lib/text'
 
@@ -239,7 +240,7 @@ export function rowsToStudents(
       phone: phoneNorm('phone'),
       phone_raw: get('phone'),
       guardian_name: get('guardian_name'),
-      guardian_phone: phoneNorm('guardian_phone'),
+      guardian_phone: normalizeGuardianPhone(get('guardian_phone') ?? '') ?? get('guardian_phone'),
       group_name: get('group_name'),
       level_note: get('level_note'),
       price_raw: get('price_override'),
@@ -298,7 +299,8 @@ function findFormulaCell(row: ParsedStudentRow): { field: ImportField; value: st
     ['price_override', row.price_raw],
   ]
   for (const [field, value] of values) {
-    if (value != null && value !== '' && isFormulaCell(value)) return { field, value }
+    if (value != null && value !== '' && isFormulaCell(value)
+      && !(field === 'guardian_phone' && normalizeGuardianPhone(value))) return { field, value }
   }
   return null
 }
@@ -450,11 +452,9 @@ export function classifyRows(
         }
       }
     }
-    // — موبايل ولي الأمر بنفس قاعدة موبايل الطالب (7–15 رقماً بعد
-    // التطبيع) برسالة ولي الأمر — كان يُكتشف عند الحفظ فقط.
+    // Validate the guardian contact on preview, including international numbers.
     if (row.guardian_phone) {
-      const np = normalizePhone(row.guardian_phone)
-      if (!isPlausiblePhone(np)) {
+      if (!normalizeGuardianPhone(row.guardian_phone)) {
         return {
           row,
           status: 'error' as RowStatus,

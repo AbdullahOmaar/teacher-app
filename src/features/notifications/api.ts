@@ -6,7 +6,7 @@ import {
   fetchActiveCountsByGroup,
   fetchAttendanceForSessions,
   fetchSessionsInRange,
-  isSessionBeforeGroupCreation,
+  isGeneratedSessionBeforeGroupCreation,
   type SessionAttendanceMark,
   type SessionWithGroup,
 } from '../home/api'
@@ -196,7 +196,7 @@ async function fetchAlertsPayload(teacherId: string, today: string): Promise<Ale
 /** حصص اليوم من الحمولة — نفس مرشّح ما قبل إنشاء المجموعة في fetchSessionsInRange */
 export function payloadTodaySessions(payload: AlertsPayload): SessionWithGroup[] {
   return payload.today_sessions
-    .filter((row) => !isSessionBeforeGroupCreation(row.session_date, row.group_created_at))
+    .filter((row) => !isGeneratedSessionBeforeGroupCreation(row, row.group_created_at))
     .map((row) => ({ ...row, group_name: row.group_name ?? '—', group_room: row.group_room ?? null }))
 }
 

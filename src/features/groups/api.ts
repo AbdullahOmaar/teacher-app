@@ -1,5 +1,5 @@
 import { t } from '../../i18n'
-import { normalizeStoredPhone, validateEgyptianMobile } from '../../lib/phone'
+import { normalizeGuardianPhone, normalizeStoredGuardianPhone } from '../../lib/guardianPhone'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
 import { cleanText } from '../../lib/text'
@@ -257,18 +257,14 @@ export async function addWaitlistEntry(
   // (140/177) — وإلا يصل createStudent لاحقاً برقم غير موحّد.
   const normalized: WaitlistInput = {
     name: cleanText(input.name),
-    phone: normalizeStoredPhone(input.phone),
+    phone: normalizeStoredGuardianPhone(input.phone),
     note: input.note == null ? null : cleanText(input.note),
   }
-  // MR-D76: تحقق الموبايل نفسه المطبق على فورم الطالب (validateStudentPhones
-  // عبر validateEgyptianMobile المشترك — MR-D44/MR-D53): قبله كان الرقم غير
-  // الصالح يمرّ خاماً من normalizeStoredPhone ويُحفَظ في قائمة الانتظار
-  // (12345 اتحفظ فعلياً في R16) بينما فورم الطالب يرفض القيمة نفسها.
-  // الفارغ مسموح (الحقل اختياري).
+  // Optional guardian contact, using the same rules as student creation.
   if (
     normalized.phone != null &&
     normalized.phone.trim() !== '' &&
-    validateEgyptianMobile(normalized.phone) === null
+    normalizeGuardianPhone(normalized.phone) === null
   ) {
     throw new Error(t('groups.wlPhoneError'))
   }

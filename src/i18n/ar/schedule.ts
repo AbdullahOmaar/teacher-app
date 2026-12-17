@@ -93,6 +93,7 @@ export const schedule = {
   holidayCounting: 'بنجهّز…',
   extraDurationInvalid: 'المدة لازم تكون عدد دقائق صحيح وموجب',
   extraAddedHoliday: 'اتضافت الحصة الإضافية (ملغاة — اليوم إجازة)',
+  extraDuplicate: 'فيه حصة إضافية للمجموعة في نفس التاريخ والميعاد بالفعل',
   extraAdded: 'اتضافت الحصة الإضافية',
   extraAddBtn: 'إضافة الحصة',
   extraNoGroups:

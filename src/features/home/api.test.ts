@@ -186,6 +186,17 @@ describe('خطوة «فعّل قنواتك» — مهمة 11 (ج9-2)', () => {
 })
 
 describe('fetchSessionsInRange — استبعاد المجموعات المؤرشفة (MR-D17)', () => {
+  it('keeps past extra sessions without exposing pre-creation generated sessions', async () => {
+    const group = { name: 'QA', room: null, created_at: '2026-12-17T14:00:00Z' }
+    const baseline = { session_date: '2026-12-10', groups: group }
+    h.rows = [
+      { ...baseline, id: 'auto', kind: 'regular' },
+      { ...baseline, id: 'manual', kind: 'extra' },
+      { ...baseline, id: 'current', kind: 'regular', session_date: '2026-12-17' },
+    ]
+    const sessions = await fetchSessionsInRange('t1', '2026-12-10', '2026-12-17')
+    expect(sessions.map(session => session.id)).toEqual(['manual', 'current'])
+  })
   it('يستبعد حصص المجموعات المؤرشفة عند المصدر ويقيّد بالمعلم والمدى', async () => {
     h.eqCalls = []
     h.isCalls = []

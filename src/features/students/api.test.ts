@@ -177,7 +177,7 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
     const call = h.rpcCalls.find((c) => c.name === 'create_student_with_enrollments')
     const args = call?.args as { p_student: { phone: string; guardian_phone: string } }
     expect(args.p_student.phone).toBe('01001234567')
-    expect(args.p_student.guardian_phone).toBe('01112223334')
+    expect(args.p_student.guardian_phone).toBe('+201112223334')
   })
 
   it('مجموعة ممتلئة (group_full:30) تُترجم لرسالة السعة بالسعة', async () => {
@@ -257,7 +257,7 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
 describe('normalizeStudentInput — تطبيع دفعة 11 (140/177/143)', () => {
   it('موبايل ولي أمر بأرقام عربية ⇒ لاتيني موحّد', () => {
     const out = normalizeStudentInput({ ...input, guardian_phone: '٠١٠١٢٣٤٥٦٧٨' })
-    expect(out.guardian_phone).toBe('01012345678')
+    expect(out.guardian_phone).toBe('+201012345678')
   })
   it('رقم بلا صفر أول (10 أرقام تبدأ بـ 1) ⇒ يُستعاد صفره', () => {
     const out = normalizeStudentInput({ ...input, phone: '1000000098' })
@@ -287,7 +287,7 @@ describe('createStudent — حفظ موحَّد (دفعة 11)', () => {
     h.singleResult = { data: studentJson, error: null }
     await createStudent('t1', { ...input, guardian_phone: '٠١٠١٢٣٤٥٦٧٨' })
     expect(h.insertRows).toHaveLength(1)
-    expect(h.insertRows[0]).toMatchObject({ guardian_phone: '01012345678' })
+    expect(h.insertRows[0]).toMatchObject({ guardian_phone: '+201012345678' })
   })
   it('يخزّن رقماً بلا صفر أول بصيغة 01xxxxxxxxx', async () => {
     resetMocks()
@@ -327,7 +327,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     expect(h.insertRows).toHaveLength(1)
     expect(h.insertRows[0]).toMatchObject({
       phone: '01012345678',
-      guardian_phone: '01012345678',
+      guardian_phone: '+201012345678',
     })
   })
 
@@ -341,7 +341,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     })
     expect(h.insertRows[0]).toMatchObject({
       phone: '01012345678',
-      guardian_phone: '01012345678',
+      guardian_phone: '+201012345678',
     })
   })
 
@@ -364,7 +364,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     expect(h.updateRows).toHaveLength(1)
     expect(h.updateRows[0]).toMatchObject({
       phone: '01012345678',
-      guardian_phone: '01012345678',
+      guardian_phone: '+201012345678',
     })
   })
 
@@ -379,7 +379,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     expect(h.insertRows[0]).toMatchObject({
       public_code: 'XYZ12345',
       phone: '01012345678',
-      guardian_phone: '01012345678',
+      guardian_phone: '+201012345678',
     })
   })
 
@@ -394,7 +394,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     const call = h.rpcCalls.find((c) => c.name === 'create_student_with_enrollments')
     const args = call?.args as { p_student: { phone: string; guardian_phone: string } }
     expect(args.p_student.phone).toBe('01012345678')
-    expect(args.p_student.guardian_phone).toBe('01012345678')
+    expect(args.p_student.guardian_phone).toBe('+201012345678')
   })
 
   it('importStudentsBulk: حمولة RPC تُطبّع الموبايلات والفارغ يبقى فارغاً', async () => {
@@ -429,7 +429,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
       call?.args as { p_rows: { student: { phone: unknown; guardian_phone: unknown } }[] }
     ).p_rows
     expect(payload[0].student.phone).toBe('01012345678')
-    expect(payload[0].student.guardian_phone).toBe('01112223334')
+    expect(payload[0].student.guardian_phone).toBe('+201112223334')
     expect(payload[1].student.phone).toBe('01012345678')
     expect(payload[1].student.guardian_phone).toBe('')
   })
@@ -442,7 +442,7 @@ describe('validateStudentPhones — موبايل مصري إلزامي الصي�
   })
   it('أرقام مصرية بكل الصيغ تمر', () => {
     expect(
-      validateStudentPhones({ phone: '01001234567', guardian_phone: '01112223334' }),
+      validateStudentPhones({ phone: '01001234567', guardian_phone: '+201112223334' }),
     ).toBeNull()
     expect(
       validateStudentPhones({ phone: '+201001234567', guardian_phone: '01512345678' }),
@@ -489,14 +489,14 @@ describe('validateStudentPhones — موبايل مصري إلزامي الصي�
   })
 })
 
-describe('normalizeStudentPhones — توحيد صيغة التخزين 01… (MR-D44)', () => {
+describe('normalizeStudentPhones — student local, guardian E.164 (MR-D44)', () => {
   it('كل الصيغ الصالحة تتوحّد 01xxxxxxxxx', () => {
     expect(
       normalizeStudentPhones({ phone: '+201001234567', guardian_phone: '1001234567' }),
-    ).toEqual({ phone: '01001234567', guardian_phone: '01001234567' })
+    ).toEqual({ phone: '01001234567', guardian_phone: '+201001234567' })
     expect(
       normalizeStudentPhones({ phone: '٠١٠٠١٢٣٤٥٦٧', guardian_phone: '011 1222 3334' }),
-    ).toEqual({ phone: '01001234567', guardian_phone: '01112223334' })
+    ).toEqual({ phone: '01001234567', guardian_phone: '+201112223334' })
   })
   it('الفارغ/الغائب يبقى كما هو (الحقلان اختياريان)', () => {
     expect(normalizeStudentPhones({ phone: null, guardian_phone: '' })).toEqual({

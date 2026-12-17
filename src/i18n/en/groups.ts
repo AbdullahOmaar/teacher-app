@@ -22,7 +22,7 @@ export const groups = {
   wlRemovedToast: "Request for “{name}” removed from the waitlist",
   wlRemoveError: "Something went wrong while deleting",
   wlNameRequired: "Waitlist name is required",
-  wlPhoneError: "The parent’s mobile must be a valid Egyptian number (010/011/012/015)",
+  wlPhoneError: 'Enter a valid guardian mobile number, including the country code for numbers outside Egypt.',
   wlAddError: "Something went wrong while adding",
   archivedInfo: "An archived group: it generates no new sessions, and its previously scheduled sessions do not appear in the schedule, attendance or home — and all its historical data is preserved and viewable.",
   detailDuration: "({minutes} minutes)",

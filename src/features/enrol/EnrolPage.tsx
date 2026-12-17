@@ -10,6 +10,7 @@ import {
   Send,
   Users,
 } from 'lucide-react'
+import { normalizeGuardianPhone } from '../../lib/guardianPhone'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { SkeletonCards } from '../../components/ui/states'
@@ -23,8 +24,6 @@ import {
   enrolErrorInfo,
   fetchEnrolPage,
   fetchEnrolPageByProfile,
-  isValidEgMobile,
-  normalizeEgPhone,
   submitBooking,
   submitBookingByProfile,
   type EnrolBrand,
@@ -201,11 +200,11 @@ export function EnrolPage() {
     // الوحيد خارج normalizeStudentInput (قبول الانتظار يمرّ به أصلاً).
     const name = cleanText(stripHtmlTags(studentName))
     if (name.length < 3) errors.name = t('enrol.pageNameError')
-    const phone = normalizeEgPhone(guardianPhone)
-    if (!isValidEgMobile(guardianPhone)) errors.phone = t('enrol.pagePhoneError')
+    const phone = normalizeGuardianPhone(guardianPhone)
+    if (!phone) errors.phone = t('students.formGuardianPhoneError')
     if (!groupId) errors.group = t('enrol.pageGroupError')
     setFieldErrors(errors)
-    if (errors.name || errors.phone || errors.group) return
+    if (errors.name || !phone || errors.group) return
     setSubmitting(true)
     try {
       const input = {
@@ -227,7 +226,7 @@ export function EnrolPage() {
       // ما عداه يبقى خطأ نموذج عاماً مهذباً كما كان.
       const msg = e instanceof Error ? e.message : String(e ?? '')
       if (msg.includes('invalid phone')) {
-        setFieldErrors({ phone: t('enrol.pagePhoneError') })
+        setFieldErrors({ phone: t('students.formGuardianPhoneError') })
       } else if (msg.includes('invalid group')) {
         setFieldErrors({ group: t('enrol.pageGroupError') })
       } else if (msg.includes('invalid name')) {
@@ -274,7 +273,7 @@ export function EnrolPage() {
               setGuardianPhone(e.target.value)
               clearFieldError('phone')
             }}
-            placeholder="01xxxxxxxxx"
+            placeholder="+966 … / 01xxxxxxxxx"
             autoComplete="tel"
             aria-invalid={fieldErrors.phone ? true : undefined}
           />
