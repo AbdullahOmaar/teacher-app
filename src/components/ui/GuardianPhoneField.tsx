@@ -30,7 +30,9 @@ export function GuardianPhoneField({ label, value, country, onChange, onCountryC
   const [cursor, setCursor] = useState(0)
   useEffect(() => {
     if (!open) return
-    const frame = requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'center' }))
+    // scrollIntoView غير موجودة في jsdom (وبعض البيئات القديمة) — استدعاء
+    // محروس بدل رمي خطأ غير ملتقط من داخل rAF
+    const frame = requestAnimationFrame(() => panel.current?.scrollIntoView?.({ block: 'center' }))
     return () => cancelAnimationFrame(frame)
   }, [open])
   const countriesList = useMemo(() => {
@@ -70,7 +72,7 @@ export function GuardianPhoneField({ label, value, country, onChange, onCountryC
       event.preventDefault()
       const next = Math.max(0, Math.min(matches.length - 1, cursor + (event.key === 'ArrowDown' ? 1 : -1)))
       setCursor(next)
-      list.current?.children.item(next)?.scrollIntoView({ block: 'nearest' })
+      list.current?.children.item(next)?.scrollIntoView?.({ block: 'nearest' })
     }
   }
   return (
