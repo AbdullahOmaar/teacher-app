@@ -332,8 +332,12 @@ export function InvoicesPage() {
   // حرفياً (period_month < أول الشهر الحالي). فواتير الشهر الحالي غير
   // المسددة «مستحقات جارية» لا «متأخرات»، فلا تدخل بطاقة المتأخرات
   // (كانت فواتير تُصدر للتوّ تظهر «متأخرات مستحقة» بعد دقيقة من إصدارها).
+  // الأرشفة (0167 — قرار المالك 2026-12-18): كروت الملخص (متأخرات/مستحقات
+  // الشهر) تُحسب من الفواتير غير المؤرشفة وحدها، وإلا فاتورة مؤرشفة تفضل
+  // ظاهرة في رقم الإجمالي بعد ما اختفت من القائمة. الـview نفسه ما اتلمسش
+  // (فلتر «المؤرشفة» محتاج مبالغه).
   const { overdue, currentDue } = useMemo(
-    () => summarizeUnpaidByStudent(invoices, currentMonth),
+    () => summarizeUnpaidByStudent(invoices.filter((i) => !i.archived_at), currentMonth),
     [invoices, currentMonth],
   )
 
