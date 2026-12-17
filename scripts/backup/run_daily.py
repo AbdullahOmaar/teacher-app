@@ -205,7 +205,7 @@ def write_result(result: dict) -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as handle:
-            for key in ("status", "export_ok", "drive_verified_count", "backup_run_recorded", "file", "bytes", "sha256", "drive_mister_id", "drive_company_id", "error"):
+            for key in ("status", "export_ok", "drive_verified_count", "backup_run_recorded", "backup_run_id", "file", "bytes", "sha256", "drive_mister_id", "drive_company_id", "error"):
                 value = result.get(key, "")
                 if isinstance(value, (dict, list)):
                     value = json.dumps(value, ensure_ascii=False, sort_keys=True)
@@ -276,6 +276,7 @@ def main() -> int:
     exit_code = 1
     try:
         row_id = record(source="github", started_at=started, status="running")
+        result["backup_run_id"] = row_id
         workspace = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
         outdir = os.path.join(workspace, "backup-out")
         # Remove old output first, so the always-run artifact step cannot publish
@@ -321,19 +322,25 @@ def main() -> int:
         company = result["drive"].get("company")
         mister = result["drive"].get("mister")
         if company and company.get("verified") and mister and mister.get("verified"):
-            try:
-                html = (
-                    '<div dir="rtl"><p>نسخة مستر البرودكشن اتعملت وترفعت على درايف (المصدر: github).</p>'
-                    f"<ul><li>الملف: {name}</li><li>الحجم: {archive_bytes} بايت</li>"
-                    f"<li>sha256: {digest}</li>"
-                    f'<li><a href="https://drive.google.com/file/d/{(mister or {}).get("id", "")}/view">ملف حساب مستر</a></li>'
-                    f'<li><a href="https://drive.google.com/file/d/{company["id"]}/view">ملف حساب الشركة</a></li></ul></div>'
-                )
-                gmail_send(drive_tokens["mister"], env("MAIL_TO_COMPANY"), env("MAIL_TO_COMPANY"), f"نسخة مستر — {started[:10]} (github)", html)
-                mail_company = True
-            except Exception as mail_exc:
-                mail_note = str(mail_exc)[:200]
-                print(f"company notice failed: {mail_note}", file=sys.stderr)
+            # A manual validation must not send an unreviewed user-authored email.
+            # Scheduled production runs retain the established notification behavior.
+            if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+                mail_note = "notice skipped for manual workflow validation"
+                print(f"company notice skipped: {mail_note}")
+            else:
+                try:
+                    html = (
+                        '<div dir="rtl"><p>نسخة مستر البرودكشن اتعملت وترفعت على درايف (المصدر: github).</p>'
+                        f"<ul><li>الملف: {name}</li><li>الحجم: {archive_bytes} بايت</li>"
+                        f"<li>sha256: {digest}</li>"
+                        f'<li><a href="https://drive.google.com/file/d/{(mister or {}).get("id", "")}/view">ملف حساب مستر</a></li>'
+                        f'<li><a href="https://drive.google.com/file/d/{company["id"]}/view">ملف حساب الشركة</a></li></ul></div>'
+                    )
+                    gmail_send(drive_tokens["mister"], env("MAIL_TO_COMPANY"), env("MAIL_TO_COMPANY"), f"نسخة مستر — {started[:10]} (github)", html)
+                    mail_company = True
+                except Exception as mail_exc:
+                    mail_note = str(mail_exc)[:200]
+                    print(f"company notice failed: {mail_note}", file=sys.stderr)
 
         record(
             id=row_id, status="success", finished_at=now_iso(),
