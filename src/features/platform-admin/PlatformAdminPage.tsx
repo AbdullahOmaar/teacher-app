@@ -688,6 +688,16 @@ function TemplateForm({
   const failed = createM.isError || updateM.isError
 
   return (
+    // 2026-12-18: النموذج بقى <form> حقيقي — الزر كان type="submit" (افتراضي
+    // المتصفح) برّه أي فورم، فلا submit ولا Enter ولا تحقق HTML. اللف هنا
+    // يحوّل الحفظ لمسار واحد (onSubmit) ويخلي Enter في أي حقل يحفظ.
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+    >
     <Card className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {!editing && (
@@ -780,16 +790,17 @@ function TemplateForm({
       {formError && <FormError message={formError} />}
       {failed && <FormError message={t('platformAdmin.actionError')} />}
       <div className="flex gap-2">
-        <Button size="sm" disabled={pending} onClick={submit}>
+        <Button type="submit" size="sm" disabled={pending}>
           {editing
             ? t('platformAdmin.templateSave')
             : t('platformAdmin.templateCreate')}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           {t('platformAdmin.cancel')}
         </Button>
       </div>
     </Card>
+    </form>
   )
 }
 
