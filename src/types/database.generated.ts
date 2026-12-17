@@ -4855,6 +4855,14 @@ export type Database = {
           }
           Returns: Json
         }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0167 (أرشفة الفواتير)
+      set_invoice_archived: {
+          Args: {
+            p_invoice_id: string
+            p_archived: boolean
+          }
+          Returns: undefined
+        }
       // مُكتوبة يدوياً (سابقة 0074) — مرآة مهاجرة 0086
       void_invoice: {
           Args: {
