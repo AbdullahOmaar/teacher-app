@@ -46,6 +46,7 @@ export {
   fetchInvoiceLines,
   fetchInvoicePayments,
   fetchStudentPayments,
+  setInvoiceArchived,
   type InvoiceListItem,
   type StudentPaymentItem,
 } from './apiQueries'

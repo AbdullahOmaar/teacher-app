@@ -17,6 +17,7 @@ import {
   fetchWhatsappTemplate,
   generateInvoices,
   voidInvoice,
+  setInvoiceArchived,
   voidPayment,
   type InvoiceListItem,
   type InvoiceMonthSession,
@@ -158,6 +159,16 @@ export function useVoidPayment(teacherId: string) {
   const invalidate = useInvalidateInvoices()
   return useMutation({
     mutationFn: (payment: PaymentRow) => voidPayment(teacherId, payment),
+    onSuccess: invalidate,
+  })
+}
+
+/** أرشفة/إلغاء أرشفة فاتورة (0167 — 2026-12-18) */
+export function useSetInvoiceArchived() {
+  const invalidate = useInvalidateInvoices()
+  return useMutation({
+    mutationFn: ({ invoiceId, archived }: { invoiceId: string; archived: boolean }) =>
+      setInvoiceArchived(invoiceId, archived),
     onSuccess: invalidate,
   })
 }

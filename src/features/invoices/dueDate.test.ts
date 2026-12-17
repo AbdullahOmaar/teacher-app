@@ -48,9 +48,16 @@ describe('selectInvoices — القراءة المتسامحة لعمود due_da
       )
     }
     const r = await selectInvoices<{ id: string }[]>(build)
-    expect(calls).toHaveLength(2)
+    // 0167: السلسلة بقت ثلاث درجات — due_date + archived_at ← due_date فقط
+    // ← الأعمدة القديمة. البيئة اللي فيها due_date بلا archived_at (قبل
+    // مهاجرة الأرشفة) كانت هتقع من غير الدرجة الوسطى.
+    expect(calls).toHaveLength(3)
     expect(calls[0]).toContain('due_date')
-    expect(calls[1]).not.toContain('due_date')
+    expect(calls[0]).toContain('archived_at')
+    expect(calls[1]).toContain('due_date')
+    expect(calls[1]).not.toContain('archived_at')
+    expect(calls[2]).not.toContain('due_date')
+    expect(calls[2]).not.toContain('archived_at')
     expect(r.data).toEqual([{ id: 'inv-1' }])
   })
 

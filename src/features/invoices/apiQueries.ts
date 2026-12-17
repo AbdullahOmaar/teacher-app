@@ -16,7 +16,7 @@ const INVOICE_COLS_BASE = 'id, teacher_id, student_id, group_id, period_month, c
 // 0142 — العمود due_date. القراءة متسامحة: بيئة من غير المهاجرة بترجع
 // PGRST204 على عمود مش موجود، فبنرجع للأعمدة القديمة بدل ما القايمة تقع
 // (نفس نمط account_activated في features/auth/api.ts).
-const INVOICE_COLS = `${INVOICE_COLS_BASE}, due_date`
+const INVOICE_COLS = `${INVOICE_COLS_BASE}, due_date, archived_at`
 const INVOICE_RELATIONS = 'students(name, public_code), groups(name)'
 
 /** خطأ «العمود مش موجود»: PGRST204 أو رسالة بتسمّي due_date */
@@ -42,6 +42,9 @@ export async function selectInvoices<T>(
   }
   const withDue = await run(`${INVOICE_COLS}, ${INVOICE_RELATIONS}`)
   if (withDue.error && isMissingDueDateColumn(withDue.error)) {
+    // 0167 — archived_at قد يكون غايباً على بيئة قديمة؛ نرجع لعمود واحد
+    const dueOnly = await run(`${INVOICE_COLS_BASE}, due_date, ${INVOICE_RELATIONS}`)
+    if (!dueOnly.error) return dueOnly
     return await run(`${INVOICE_COLS_BASE}, ${INVOICE_RELATIONS}`)
   }
   return withDue
@@ -54,6 +57,8 @@ export interface InvoiceListItem extends InvoiceBalanceRow {
   created_at: string
   /** 0142 — تاريخ الاستحقاق. غايب على قاعدة من غير المهاجرة. */
   due_date?: string | null
+  /** 0167 — وقت الأرشفة (null = ظاهرة). غايب على قاعدة من غير المهاجرة. */
+  archived_at?: string | null
   student_name: string
   student_code: string
   group_name: string
@@ -109,6 +114,7 @@ interface InvoiceJoinRow {
   period_month: string
   created_at: string
   due_date?: string | null
+  archived_at?: string | null
   students: { name?: string; public_code?: string } | null
   groups: { name?: string } | null
 }
@@ -132,6 +138,7 @@ function toListItem(row: InvoiceJoinRow, balances: Map<string, InvoiceBalanceRow
     ...b,
     created_at: row.created_at,
     due_date: typeof row.due_date === 'string' ? row.due_date : null,
+    archived_at: typeof row.archived_at === 'string' ? row.archived_at : null,
     student_name: row.students?.name ?? '—',
     student_code: row.students?.public_code ?? '',
     group_name: row.groups?.name ?? '—',
@@ -253,4 +260,17 @@ export async function fetchStudentPayments(
       group_name: inv.groups?.name ?? '—',
     }
   })
+}
+
+// ---------------------------------------------------------------------------
+// الأرشفة (0167 — طلب المالك 2026-12-18): إخفاء فاتورة من القائمة الافتراضية
+// مع الاحتفاظ الكامل بالسجل المالي. لا حذف ولا تعديل مبالغ — archived_at فقط.
+// الحارس خادمي (is_teacher_owner داخل الدالة) فلا تعتمد على الواجهة.
+// ---------------------------------------------------------------------------
+export async function setInvoiceArchived(invoiceId: string, archived: boolean): Promise<void> {
+  const { error } = await db().rpc('set_invoice_archived', {
+    p_invoice_id: invoiceId,
+    p_archived: archived,
+  })
+  if (error) throw error
 }

@@ -9,7 +9,7 @@ import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { useToast } from '../../components/ui/toast'
 import { Button } from '../../components/ui/Button'
 import { DangerConfirmSheet } from '../../components/ui/DangerConfirmSheet'
-import { Banknote, CalendarCog, Percent, ReceiptText, Undo2, UserRound } from 'lucide-react'
+import { Archive, ArchiveRestore, Banknote, CalendarCog, Percent, ReceiptText, Undo2, UserRound } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState, LoadingState, NoTeacherProfile, SignInRequired } from '../../components/ui/states'
 import { useCurrentTeacher } from '../../hooks/useCurrentTeacher'
@@ -19,7 +19,14 @@ import { useGroup } from '../groups/hooks'
 import { SG } from '../students/hooks'
 import { PAYMENT_METHOD_LABELS, overpaidOf, payStateOf, periodLabel } from './api'
 import { dueDateLabel, invoiceDueDate } from './apiHelpers'
-import { INV, useInvoice, useInvoiceLines, useInvoicePayments, useVoidPayment } from './hooks'
+import {
+  INV,
+  useInvoice,
+  useInvoiceLines,
+  useInvoicePayments,
+  useSetInvoiceArchived,
+  useVoidPayment,
+} from './hooks'
 import { AdjustSheet, DiscountSheet, PaySheet, ReceiptSheet, VoidInvoiceSheet } from './sheets'
 import { t } from '../../i18n'
 
@@ -62,6 +69,9 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
   const paymentsQ = useInvoicePayments(teacherId, id, isOwner)
   const groupQ = useGroup(teacherId, invoice?.group_id)
   const voidPay = useVoidPayment(teacherId ?? '')
+  // الأرشفة (0167 — طلب المالك 2026-12-18): إخفاء من القائمة الافتراضية
+  // مع بقاء السجل المالي كاملاً. لا حذف ولا تعديل مبالغ.
+  const archiveMut = useSetInvoiceArchived()
 
   const payments = useMemo(() => paymentsQ.data ?? [], [paymentsQ.data])
   const latestPayment = payments.find((p) => p.amount > 0 && !p.reverses_payment_id) ?? payments[0]
@@ -147,7 +157,11 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               ) : null}
             </div>
           </div>
-          {state === 'voided' ? (
+          {invoice.archived_at ? (
+            <span className="shrink-0 text-[12px] font-bold bg-soft text-muted border border-muted/30 rounded-full px-2 py-0.5">
+              {t('invoices.detailArchivedBadge')}
+            </span>
+          ) : state === 'voided' ? (
             <span className="shrink-0 text-[12px] font-bold bg-soft text-muted border border-muted/30 rounded-full px-2 py-0.5">
               {t('invoices.detailInvoiceVoidedBadge')}
             </span>
@@ -301,6 +315,16 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId?: string } = {}) {
               {t('invoices.detailAddDiscount')}
             </Button>
           )}
+          <Button
+            variant="ghost"
+            size="sm"
+            full
+            disabled={archiveMut.isPending}
+            onClick={() => archiveMut.mutate({ invoiceId: invoice.invoice_id, archived: !invoice.archived_at })}
+          >
+            {invoice.archived_at ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+            {invoice.archived_at ? t('invoices.unarchiveInvoice') : t('invoices.archiveInvoice')}
+          </Button>
         </div>
       </Card>
 

@@ -77,7 +77,7 @@ export function overpaidOf(b: { total: number; paid: number; status?: string }):
 export const INVOICE_MONTH_ALL = 'all'
 
 /** فلتر حالة القائمة — مفاتيح رقائق صفحة الفواتير */
-export type InvoiceStatusFilter = 'all' | 'due' | 'partial' | 'paid' | 'voided'
+export type InvoiceStatusFilter = 'all' | 'due' | 'partial' | 'paid' | 'voided' | 'archived'
 
 /**
  * الشهور المميزة الموجودة فعلاً في البيانات (period_month) — الأحدث أولاً.
@@ -137,6 +137,11 @@ export function filterInvoiceList(
   const q = opts.query.trim().toLowerCase()
   return invoices.filter((inv) => {
     if (opts.month !== INVOICE_MONTH_ALL && inv.period_month !== opts.month) return false
+    // الأرشفة (0167 — طلب المالك 2026-12-18): المؤرشف مخفي من كل الفلاتر
+    // إلا فلتر «المؤرشفة» نفسه — السجل المالي باقٍ في القاعدة بلا أي حذف
+    if (opts.status === 'archived') {
+      if (!inv.archived_at) return false
+    } else if (inv.archived_at) return false
     if (opts.status === 'due' && !(inv.balance > 0)) return false
     if (opts.status === 'partial' && !(inv.paid > 0 && inv.balance > 0)) return false
     // المسددة تستثني الملغاة — الملغاة رصيدها صفر في الـview لكنها

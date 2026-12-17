@@ -65,6 +65,8 @@ const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'partial', label: t('invoices.filterPartial') },
   { key: 'paid', label: t('invoices.filterPaid') },
   { key: 'voided', label: t('invoices.filterVoided') },
+  // الأرشفة (0167): فلتر مستقل — المؤرشف مخفي من باقي الفلاتر
+  { key: 'archived', label: t('invoices.filterArchived') },
 ]
 
 function stateBadge(inv: InvoiceListItem) {
