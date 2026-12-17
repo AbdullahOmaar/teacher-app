@@ -32,6 +32,7 @@ jobs:
       # بيرفع + يسجّل + يبعت **إشعار الشركة** (بلا مرفق) عبر Gmail API.
       # إشعار مستر مسؤولية مسار Supabase (pg_cron → backup-run).
       - name: Export + upload to both Drives + record backup_runs
+        id: backup
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
@@ -46,6 +47,49 @@ jobs:
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: mister-backup-${{ github.run_id }}
-          path: backup-out/**/BACKUP.tar.gz
+          path: backup-out/*/BACKUP.tar.gz
           retention-days: 7
           if-no-files-found: warn
+
+      - name: Summarize backup result
+        if: always()
+        env:
+          BACKUP_RESULT_JSON: backup-result.json
+        run: |
+          python3 - <<'PYCODE'
+          import html
+          import json
+          import os
+          from pathlib import Path
+
+          result_path = Path(os.environ["BACKUP_RESULT_JSON"])
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          if result_path.exists():
+              result = json.loads(result_path.read_text(encoding="utf-8"))
+          else:
+              result = {"status": "failed", "error": "No backup result JSON was written."}
+          def safe(value):
+              return html.escape(str(value).replace("\r", " ").replace("\n", " ")).replace("`", "&#96;")
+
+          lines = [
+              "## Production backup result",
+              "",
+              f"- Status: **{safe(result.get('status', 'unknown'))}**",
+              f"- Export verified: {bool(result.get('export_ok', False))}",
+              f"- Verified Drive copies: {int(result.get('drive_verified_count', 0))}",
+              f"- backup_runs recorded: {bool(result.get('backup_run_recorded', False))}",
+          ]
+          if result.get("file"):
+              lines.append(f"- Archive: `{safe(result['file'])}` ({int(result.get('bytes', 0))} bytes)")
+          for name in ("mister", "company"):
+              item = result.get("drive", {}).get(name)
+              if item and item.get("verified"):
+                  lines.append(f"- {name.title()} Drive: verified, `{safe(item.get('id', ''))}` ({int(item.get('bytes', 0))} bytes)")
+              elif item:
+                  error = safe(item.get("error", "failed"))
+                  lines.append(f"- {name.title()} Drive: failed, `{error}`")
+          if result.get("error"):
+              error = safe(result["error"])
+              lines.extend(["", f"Error: `{error}`"])
+          summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PYCODE

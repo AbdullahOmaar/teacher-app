@@ -20,6 +20,7 @@ import base64
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -82,8 +83,10 @@ def record(**fields):
     if "id" in fields:
         row_id = fields.pop("id")
         sets = ", ".join(f"{k} = {sql_lit(v)}" for k, v in fields.items())
-        query(f"update public.backup_runs set {sets} where id = {sql_lit(row_id)}")
-        return row_id
+        rows = query(f"update public.backup_runs set {sets} where id = {sql_lit(row_id)} returning id")
+        if not rows:
+            raise RuntimeError(f"backup_runs row not found for update: {row_id}")
+        return rows[0]["id"]
     cols = ", ".join(fields.keys())
     vals = ", ".join(sql_lit(v) for v in fields.values())
     rows = query(
@@ -176,6 +179,42 @@ def upload(token: str, folder_id: str, name: str, payload: bytes) -> str:
     return file_id
 
 
+def verify_drive_file(token: str, file_id: str, expected_size: int) -> dict:
+    """Confirm that Drive serves the uploaded object with the expected size."""
+    params = urllib.parse.urlencode({"fields": "id,name,size,trashed", "supportsAllDrives": "true"})
+    url = f"https://www.googleapis.com/drive/v3/files/{urllib.parse.quote(file_id, safe='')}?{params}"
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=60) as res:
+        metadata = json.loads(res.read().decode())
+    if metadata.get("id") != file_id or metadata.get("trashed"):
+        raise RuntimeError("Drive verification failed: file missing or trashed")
+    try:
+        actual_size = int(metadata["size"])
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError("Drive verification failed: size missing")
+    if actual_size != expected_size:
+        raise RuntimeError(f"Drive verification failed: size mismatch ({actual_size} != {expected_size})")
+    return {"id": file_id, "name": metadata.get("name", ""), "bytes": actual_size}
+
+
+def write_result(result: dict) -> None:
+    """Persist machine-readable results and GitHub Actions outputs."""
+    path = os.environ.get("BACKUP_RESULT_JSON", "backup-result.json")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(result, ensure_ascii=False, sort_keys=True) + "\n")
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as handle:
+            for key in ("status", "export_ok", "drive_verified_count", "backup_run_recorded", "file", "bytes", "sha256", "drive_mister_id", "drive_company_id", "error"):
+                value = result.get(key, "")
+                if isinstance(value, (dict, list)):
+                    value = json.dumps(value, ensure_ascii=False, sort_keys=True)
+                value = str(value).replace("\r", " ").replace("\n", " ")
+                if isinstance(result.get(key), bool):
+                    value = value.lower()
+                handle.write(f"{key}={value}\n")
+
+
 def gmail_send(token: str, sender: str, to: str, subject: str, html: str) -> str:
     encoded_subject = base64.urlsafe_b64encode(subject.encode()).decode()
     message = "\r\n".join(
@@ -206,27 +245,18 @@ def sha256_file(path: str) -> str:
     return digest.hexdigest()
 
 
-def run_export(workdir: str) -> str:
-    """يشغّل backup.py (بلا أي تعديل عليه) ويرجع مسار الأرشيف."""
-    token_path = os.path.join(workdir, ".backup_token")
-    with open(token_path, "w", encoding="utf-8") as handle:
-        handle.write(env("SUPABASE_ACCESS_TOKEN"))
-    os.chmod(token_path, 0o600)
-    outdir = os.path.join(workdir, "backup-out")
+def run_export(outdir: str) -> str:
+    """Run backup.py and return its archive path; keep the token outside the repo."""
     repo = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
     script = os.path.join(repo, "scripts", "backup", "backup.py")
     if not os.path.exists(script):
         raise RuntimeError(f"export script not found: {script}")
-    try:
-        subprocess.run(
-            [sys.executable, script, token_path, repo, outdir],
-            check=True,
-        )
-    finally:
-        try:
-            os.remove(token_path)
-        except OSError:
-            pass
+    with tempfile.TemporaryDirectory(prefix="mister-backup-token-") as token_dir:
+        token_path = os.path.join(token_dir, ".backup_token")
+        with open(token_path, "w", encoding="utf-8") as handle:
+            handle.write(env("SUPABASE_ACCESS_TOKEN"))
+        os.chmod(token_path, 0o600)
+        subprocess.run([sys.executable, script, token_path, repo, outdir], check=True)
     candidates = []
     for root, _dirs, files in os.walk(outdir):
         if "BACKUP.tar.gz" in files:
@@ -238,86 +268,107 @@ def run_export(workdir: str) -> str:
 
 def main() -> int:
     started = now_iso()
-    row_id = record(source="github", started_at=started, status="running")
+    result = {
+        "status": "failed", "export_ok": False, "drive_verified_count": 0,
+        "backup_run_recorded": False, "drive": {},
+    }
+    row_id = None
+    exit_code = 1
     try:
-        with tempfile.TemporaryDirectory() as workdir:
-            archive_path = run_export(workdir)
-            digest = sha256_file(archive_path)
-            sha_path = archive_path + ".sha256"
-            if not os.path.exists(sha_path):
-                raise RuntimeError("export wrote no BACKUP.tar.gz.sha256")
-            with open(sha_path, encoding="utf-8") as handle:
-                expected = handle.read().strip().split()[0]
-            if expected != digest:
-                raise RuntimeError("archive sha256 mismatch with export manifest")
+        row_id = record(source="github", started_at=started, status="running")
+        workspace = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
+        outdir = os.path.join(workspace, "backup-out")
+        # Remove old output first, so the always-run artifact step cannot publish
+        # a stale archive when today's export fails.
+        shutil.rmtree(outdir, ignore_errors=True)
+        archive_path = run_export(outdir)
+        digest = sha256_file(archive_path)
+        sha_path = archive_path + ".sha256"
+        if not os.path.exists(sha_path):
+            raise RuntimeError("export wrote no BACKUP.tar.gz.sha256")
+        with open(sha_path, encoding="utf-8") as handle:
+            expected = handle.read().strip().split()[0]
+        if expected != digest:
+            raise RuntimeError("archive sha256 mismatch with export manifest")
+        with open(archive_path, "rb") as handle:
+            archive = handle.read()
+        archive_bytes = len(archive)
+        name = f"{PROJECT}-github-{stamp()}.tar.gz"
+        result.update({"export_ok": True, "file": name, "bytes": archive_bytes, "sha256": digest})
 
-            with open(archive_path, "rb") as handle:
-                archive = handle.read()
-            name = f"{PROJECT}-github-{stamp()}.tar.gz"
+        drive_tokens = {}
+        for drive_name, refresh_var in (("mister", "GDRIVE_REFRESH_MISTER"), ("company", "GDRIVE_REFRESH_COMPANY")):
+            try:
+                token = access_token(env(refresh_var))
+                folder_id = ensure_folder(token)
+                file_id = upload(token, folder_id, name, archive)
+                verified = verify_drive_file(token, file_id, archive_bytes)
+                result["drive"][drive_name] = {**verified, "verified": True}
+                result["drive_verified_count"] += 1
+                drive_tokens[drive_name] = token
+                print(f"Drive {drive_name}: upload and size verification succeeded ({archive_bytes} bytes)")
+            except Exception as drive_exc:
+                message = f"{type(drive_exc).__name__}: {str(drive_exc)[:300]}"
+                result["drive"][drive_name] = {"verified": False, "error": message}
+                print(f"Drive {drive_name}: failed: {message}", file=sys.stderr)
 
-            mister_token = access_token(env("GDRIVE_REFRESH_MISTER"))
-            mister_folder = ensure_folder(mister_token)
-            mister_id = upload(mister_token, mister_folder, name, archive)
+        if result["drive_verified_count"] < 1:
+            details = "; ".join(f"{key}: {result['drive'][key].get('error', 'failed')}" for key in ("mister", "company"))
+            raise RuntimeError("no verified Drive copies; " + details)
 
-            company_token = access_token(env("GDRIVE_REFRESH_COMPANY"))
-            company_folder = ensure_folder(company_token)
-            company_id = upload(company_token, company_folder, name, archive)
-
-            mail_company = False
-            mail_note = ""
+        mail_company = False
+        mail_note = ""
+        company = result["drive"].get("company")
+        mister = result["drive"].get("mister")
+        if company and company.get("verified") and mister and mister.get("verified"):
             try:
                 html = (
                     '<div dir="rtl"><p>نسخة مستر البرودكشن اتعملت وترفعت على درايف (المصدر: github).</p>'
-                    f"<ul><li>الملف: {name}</li>"
-                    f"<li>الحجم: {len(archive)} بايت</li>"
+                    f"<ul><li>الملف: {name}</li><li>الحجم: {archive_bytes} بايت</li>"
                     f"<li>sha256: {digest}</li>"
-                    f'<li><a href="https://drive.google.com/file/d/{mister_id}/view">ملف حساب مستر</a></li>'
-                    f'<li><a href="https://drive.google.com/file/d/{company_id}/view">ملف حساب الشركة</a></li></ul></div>'
+                    f'<li><a href="https://drive.google.com/file/d/{(mister or {}).get("id", "")}/view">ملف حساب مستر</a></li>'
+                    f'<li><a href="https://drive.google.com/file/d/{company["id"]}/view">ملف حساب الشركة</a></li></ul></div>'
                 )
-                gmail_send(
-                    mister_token,
-                    env("MAIL_TO_COMPANY"),
-                    env("MAIL_TO_COMPANY"),
-                    f"نسخة مستر — {started[:10]} (github)",
-                    html,
-                )
+                gmail_send(drive_tokens["mister"], env("MAIL_TO_COMPANY"), env("MAIL_TO_COMPANY"), f"نسخة مستر — {started[:10]} (github)", html)
                 mail_company = True
-            except Exception as exc:  # الإشعار مش شرط لنجاح النسخة
-                mail_note = str(exc)[:200]
+            except Exception as mail_exc:
+                mail_note = str(mail_exc)[:200]
                 print(f"company notice failed: {mail_note}", file=sys.stderr)
 
-            record(
-                id=row_id,
-                status="success",
-                finished_at=now_iso(),
-                archive_sha256=digest,
-                archive_bytes=len(archive),
-                drive_mister_id=mister_id,
-                drive_company_id=company_id,
-                mail_company_ok=mail_company,
-            )
-            print(
-                json.dumps(
-                    {
-                        "status": "success",
-                        "file": name,
-                        "bytes": len(archive),
-                        "sha256": digest,
-                        "drive": {"mister": mister_id, "company": company_id},
-                        "mail_company": mail_company,
-                    },
-                    ensure_ascii=False,
-                )
-            )
-            return 0
+        record(
+            id=row_id, status="success", finished_at=now_iso(),
+            archive_sha256=digest, archive_bytes=archive_bytes,
+            drive_mister_id=(mister or {}).get("id"),
+            drive_company_id=(company or {}).get("id"),
+            mail_company_ok=mail_company,
+        )
+        result.update({
+            "status": "success", "backup_run_recorded": True,
+            "drive_mister_id": (mister or {}).get("id", ""),
+            "drive_company_id": (company or {}).get("id", ""),
+            "mail_company": mail_company, "mail_note": mail_note,
+        })
+        exit_code = 0
     except Exception as exc:
         message = f"{type(exc).__name__}: {str(exc)[:400]}"
+        result["error"] = message
         print(f"backup failed: {message}", file=sys.stderr)
+        if row_id is not None:
+            try:
+                record(id=row_id, status="failed", finished_at=now_iso(), error=message)
+                result["backup_run_recorded"] = True
+            except Exception as record_exc:
+                result["record_error"] = str(record_exc)[:300]
+                print(f"could not record failure: {record_exc}", file=sys.stderr)
+        result["status"] = "failed"
+    finally:
         try:
-            record(id=row_id, status="failed", finished_at=now_iso(), error=message)
-        except Exception as record_exc:
-            print(f"could not record failure: {record_exc}", file=sys.stderr)
-        return 1
+            write_result(result)
+        except Exception as output_exc:
+            print(f"could not write backup result outputs: {output_exc}", file=sys.stderr)
+            exit_code = 1
+    print(json.dumps(result, ensure_ascii=False))
+    return exit_code
 
 
 if __name__ == "__main__":
