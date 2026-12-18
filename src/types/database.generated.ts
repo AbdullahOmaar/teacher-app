@@ -3779,6 +3779,19 @@ export type Database = {
           }
           Returns: Json
         }
+      login_guard_check: {
+          Args: {
+            p_email: string
+          }
+          Returns: Json
+        }
+      login_guard_record: {
+          Args: {
+            p_email: string
+            p_ok: boolean
+          }
+          Returns: undefined
+        }
       claim_teacher_invites: {
           Args: Record<PropertyKey, never>
           Returns: Json

@@ -417,6 +417,16 @@ export function LoginPage() {
       clearLoginThrottle(localStorage, email)
       // تغيّر الجلسة في AuthProvider يعيد التوجيه تلقائياً بالأعلى
     } catch (err) {
+      // حارس المحاولات (0170): الحساب أو الـIP اتقفل مؤقتًا — الرسالة
+      // بتقول المدة الباقية بالدقايق بدل «فشل الدخول» المبهمة.
+      // المقارنة بالاسم مش بالكلاس: ملفات الاختبار بتستبدل وحدة api
+      // كاملة، فـinstanceof على كلاس مستورد ممكن ينفجر لو مش مُصدَّر في الـmock.
+      if (err instanceof Error && err.name === 'LoginRateLimitError') {
+        const seconds = Number((err as { retryAfterSeconds?: number }).retryAfterSeconds ?? 900)
+        const minutes = Math.max(1, Math.ceil((Number.isFinite(seconds) ? seconds : 900) / 60))
+        setError(t('auth.errLoginRateLimited', { minutes }))
+        return
+      }
       saveLoginFailure(localStorage, email, Date.now())
       const raw = err instanceof Error ? err.message : ''
       const msg = raw || t('auth.signInFailed')

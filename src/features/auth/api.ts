@@ -178,12 +178,58 @@ export async function signInWithEmail(
   password: string,
   captchaToken?: string,
 ): Promise<void> {
+  // حارس محاولات الدخول (0170 — طلب مالك 2026-12-18): ٥ محاولات فاشلة
+  // لكل حساب و٢٠ لكل IP في ١٥ دقيقة. الفحص قبل المحاولة، والتسجيل بعدها.
+  // لو الدالة مش موجودة (قاعدة قديمة) أو فشل النداء، الدخول بيكمل زي ما هو:
+  // الحارس مايستخدمش كحاجز يمنع دخول مشروع لسه مطبّقش الميجريشن.
+  const guard = await loginGuardCheck(email)
+  if (guard && guard.allowed === false) {
+    throw new LoginRateLimitError(guard.retry_after_seconds ?? 900)
+  }
   const { error } = await db().auth.signInWithPassword({
     email: email.trim(),
     password,
     ...(captchaToken ? { options: { captchaToken } } : {}),
   })
+  await loginGuardRecord(email, !error)
   if (error) throw new Error(translateAuthError(error.message))
+}
+
+type LoginGuardState = { allowed: boolean; retry_after_seconds?: number }
+
+/** فحص حارس المحاولات — null يعني «مش متاح» فيكمل الدخول عادي */
+async function loginGuardCheck(email: string): Promise<LoginGuardState | null> {
+  try {
+    const { data, error } = await db().rpc('login_guard_check', { p_email: email.trim() })
+    if (error) return null
+    const row = Array.isArray(data) ? data[0] : data
+    if (!row || typeof row !== 'object') return null
+    const allowed = (row as { allowed?: unknown }).allowed
+    if (typeof allowed !== 'boolean') return null
+    const retry = (row as { retry_after_seconds?: unknown }).retry_after_seconds
+    return { allowed, retry_after_seconds: typeof retry === 'number' ? retry : undefined }
+  } catch {
+    return null
+  }
+}
+
+/** تسجيل نتيجة المحاولة — فشل التسجيل مايوقفش الدخول */
+async function loginGuardRecord(email: string, ok: boolean): Promise<void> {
+  try {
+    await db().rpc('login_guard_record', { p_email: email.trim(), p_ok: ok })
+  } catch {
+    /* الحارس مساعد مش حاجز */
+  }
+}
+
+/** خطأ «محاولات كتير» من حارس الدخول — بيحمل الثواني الباقية */
+export class LoginRateLimitError extends Error {
+  readonly retryAfterSeconds: number
+  constructor(retryAfterSeconds: number) {
+    super('too_many_login_attempts')
+    this.name = 'LoginRateLimitError'
+    this.retryAfterSeconds = retryAfterSeconds
+  }
 }
 
 /**

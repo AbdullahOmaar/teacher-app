@@ -151,6 +151,8 @@ export const auth = {
   errPhoneSignInNotEnabled:
     "Phone sign-in is not enabled on the platform yet — sign in with email and password for now.",
   errOtpRateLimited: "Too many attempts in a short time — wait a bit and try again.",
+  errLoginRateLimited:
+    "Too many sign-in attempts on this account — wait {minutes} minutes and try again. (This protects your account from guessing attempts.)",
   emailCodeSentNotice: "An email with a confirmation link is on its way — open it and you're in right away. If the email carries a 6-digit code, type it here.",
   recoveryCodeSentNotice: "Got a recovery code in the email? Type the 6 digits here.",
   emailCodeResentNotice: "We sent a new email — open the newest link, or type the newest code that reaches you.",
