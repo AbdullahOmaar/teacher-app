@@ -29,6 +29,7 @@ import {
   validateEmailField,
 } from './api'
 import { CodeEntry } from './CodeEntry'
+import { CaptchaField } from './CaptchaField'
 import { postLoginTarget } from './postLoginTarget'
 import type { HandleCheckState } from './HandleField'
 import { useGoogleProviderGate } from './hooks'
@@ -45,9 +46,6 @@ import { PhoneSmsAuth } from './PhoneSmsAuth'
 import { PhonePasswordAuth } from './PhonePasswordAuth'
 import {
   captchaConfig,
-  removeCaptcha,
-  renderCaptcha,
-  resetCaptcha,
 } from '../../lib/captcha'
 import {
   clearLoginThrottle,
@@ -208,38 +206,15 @@ export function LoginPage() {
       typeof window !== 'undefined' &&
       !!window.matchMedia?.('(prefers-color-scheme: dark)').matches)
 
-  // CAPTCHA اختيارية للتسجيل (F5 — lib/captcha): مطفأة افتراضياً؛
-  // تُرسم فقط في وضع التسجيل عندما تكون مفعّلة في بيئة البناء،
-  // والتوكن يُستهلك مع كل محاولة فيُعاد ضبط الودجت بعدها. (الخطافات
-  // هنا قبل أي إرجاع مشروط — قواعد الخطافات.)
+  // CAPTCHA (F5 — lib/captcha): الحماية مطفأة افتراضيًا وتتفعّل بمفتاح
+  // موقع في بيئة البناء. كل مسار له حقل مستقل (CaptchaField) بيملك
+  // حاويته وودجته — الحاوية المشتركة كانت بتخلي Turnstile يرفض الرسم
+  // التاني ويظهر «already rendered in this container» (2026-12-18).
   const captcha = captchaConfig()
-  const captchaContainerRef = useRef<HTMLDivElement | null>(null)
-  const captchaWidgetRef = useRef<string | null>(null)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
-  useEffect(() => {
-    // F5 (2026-12-11): الودجت على كل مسارات البريد — تسجيل ودخول
-    // واستعادة — لأن تفعيل CAPTCHA في اللوحة يفرضه على الثلاثة.
-    if (!captcha.enabled || method !== 'email') return
-    const container = captchaContainerRef.current
-    if (!container) return
-    let cancelled = false
-    void renderCaptcha(container, captcha.siteKey!, (token) => {
-      if (!cancelled) setCaptchaToken(token)
-    }).then((widgetId) => {
-      if (cancelled) {
-        removeCaptcha(widgetId)
-        return
-      }
-      captchaWidgetRef.current = widgetId
-    })
-    return () => {
-      cancelled = true
-      removeCaptcha(captchaWidgetRef.current)
-      captchaWidgetRef.current = null
-      setCaptchaToken(null)
-    }
-    // captcha.siteKey ثابت لعمر البناء كله (متغير بيئة بناء)
-  }, [captcha.enabled, captcha.siteKey, mode, method])
+  // عدّاد إعادة الرسم: بيزيد بعد كل محاولة لأن التوكن صالح لاستخدام واحد
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
+
   // تنظيف رابط رجوع OAuth الخاطئ (3A-931): الرسالة عُرضت من
   // التهيئة الكسولة فوق، وهنا تُمسح معاملات الخطأ من الرابط حتى
   // لا تتكرر مع تحديث الصفحة أو مشاركته. رجوع النجاح لا يحمل
@@ -331,7 +306,7 @@ export function LoginPage() {
     } finally {
       endBusy()
       if (captcha.enabled) {
-        resetCaptcha(captchaWidgetRef.current)
+        setCaptchaResetKey((n) => n + 1)
         setCaptchaToken(null)
       }
     }
@@ -442,7 +417,7 @@ export function LoginPage() {
       endBusy()
       // توكن CAPTCHA صالح لاستخدام واحد: أي محاولة تستهلكه — تحدٍّ جديد.
       if (captcha.enabled) {
-        resetCaptcha(captchaWidgetRef.current)
+        setCaptchaResetKey((n) => n + 1)
         setCaptchaToken(null)
       }
     }
@@ -571,7 +546,7 @@ export function LoginPage() {
       // توكن CAPTCHA صالح لاستخدام واحد: أي محاولة (نجاحاً أو فشلاً)
       // تستهلكه — إعادة ضبط الودجت لتحدٍّ جديد.
       if (captcha.enabled) {
-        resetCaptcha(captchaWidgetRef.current)
+        setCaptchaResetKey((n) => n + 1)
         setCaptchaToken(null)
       }
     }
@@ -709,7 +684,7 @@ export function LoginPage() {
                 />
               </Field>
               {captcha.enabled && (
-                <div ref={captchaContainerRef} className="flex justify-center mb-3" dir="ltr" />
+                <CaptchaField onToken={setCaptchaToken} resetKey={captchaResetKey} />
               )}
               <Button full type="submit" disabled={busy || !configured || cooldown > 0} aria-busy={busy}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
@@ -764,7 +739,7 @@ export function LoginPage() {
                 />
               </Field>
               {captcha.enabled && (
-                <div ref={captchaContainerRef} className="flex justify-center mb-3" dir="ltr" />
+                <CaptchaField onToken={setCaptchaToken} resetKey={captchaResetKey} />
               )}
               <Button full type="submit" disabled={busy || !configured} aria-busy={busy}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
@@ -833,7 +808,7 @@ export function LoginPage() {
                 />
               </Field>
               {captcha.enabled && (
-                <div ref={captchaContainerRef} className="flex justify-center mb-3" dir="ltr" />
+                <CaptchaField onToken={setCaptchaToken} resetKey={captchaResetKey} />
               )}
               <Button full type="submit" disabled={busy || !configured} aria-busy={busy}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <UserPlus size={18} />}
