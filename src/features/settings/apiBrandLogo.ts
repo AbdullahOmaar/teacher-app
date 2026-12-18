@@ -39,7 +39,7 @@ export async function uploadBrandLogo(teacherId: string, file: File): Promise<st
   const path = `${teacherId}/logo.${ext}`
   const { error: upErr } = await supa.storage
     .from(BRAND_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: true })
+    .upload(path, file, { contentType: file.type, upsert: true, cacheControl: '31536000' })
   if (upErr) throw new Error(t('settings.settingsApiLogoUploadFailedApi'))
 
   const { error } = await supa
