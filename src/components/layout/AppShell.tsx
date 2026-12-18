@@ -46,7 +46,7 @@ import { Logo } from '../brand/Logo'
 /** عناوين الشاشات (من جدول titles في المرجع + شاشات المراحل اللاحقة:
     التحليلات والواجبات وسجل النشاط — عناوينها بنفس صياغة قائمة «المزيد»
     وعناوينها الداخلية حرفياً) */
-const TITLES: Record<string, string> = {
+export const TITLES: Record<string, string> = {
   home: t('shell.title.home'),
   att: t('shell.title.att'),
   students: t('shell.title.students'),
@@ -101,7 +101,7 @@ const TABS: { key: TabKey; path: string; icon: LucideIcon; label: string }[] = [
 ]
 
 /** تحديد الشاشة والتبويب النشط من المسار — ربط الشاشات الفرعية بتبويباتها كما في المرجع (§6.4) */
-function resolveRoute(pathname: string): { screen: string; tab: TabKey } {
+export function resolveRoute(pathname: string): { screen: string; tab: TabKey } {
   if (pathname === '/') return { screen: 'home', tab: 'home' }
   if (pathname.startsWith('/attendance') || pathname.startsWith('/notifications'))
     return { screen: pathname.startsWith('/notifications') ? 'notifications' : 'att', tab: 'home' }
