@@ -1,5 +1,8 @@
 /** نصوص صفحة المدرّس الشخصية العامة وإدارتها وتقييماتها (3A-929 — 0074) */
 export const profile = {
+  postsManageTitle: 'منشورات الصفحة',
+  contentManageTitle: 'محتوى الصفحة',
+  ratingsManageTitle: 'تقييمات الصفحة',
   // ---------- الصفحة العامة ----------
   pageLogoAlt: 'شعار المدرّس',
   pageNotFoundTitle: 'الصفحة غير متاحة',

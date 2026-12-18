@@ -6,6 +6,9 @@
  */
 
 export const profile = {
+  postsManageTitle: "Page posts",
+  contentManageTitle: "Page content",
+  ratingsManageTitle: "Page ratings",
   pageLogoAlt: "Teacher logo",
   pageNotFoundTitle: "Page not available",
   pageNotFoundHint: "This link is not working right now — the teacher may have paused their page temporarily. Try contacting them directly.",
