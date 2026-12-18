@@ -56,6 +56,8 @@ export const enrol = {
   pageFormIntro: "Fill in the details and the center will contact you on the guardian's mobile to confirm the booking.",
   pageStudentNameLabel: "Student Name *",
   pageStudentNamePlaceholder: "Student's full three-part name",
+  pagePhoneError:
+    "The mobile number is missing or wrong: enter it without the leading zero, using the country code selected to the left of the field (Egypt +20 = 10 digits starting with 10, 11, 12 or 15). To change the country, tap the «مصر +20» chip next to the field.",
   pageGuardianPhoneLabel: "Guardian's Mobile *",
   pageGroupLabel: "Requested Group *",
   pageGroupLockedNote: "The link you opened this form from is dedicated to this group, so it is already selected for you.",

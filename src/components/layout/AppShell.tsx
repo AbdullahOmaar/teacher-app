@@ -83,6 +83,12 @@ const TITLES: Record<string, string> = {
   profilePosts: t('profile.postsManageTitle'),
   profileContent: t('profile.contentManageTitle'),
   profileRatings: t('profile.ratingsManageTitle'),
+  // شاشات أدمن المنصة الفرعية: كانت بتقع على اسم التطبيق («مستر»)
+  // لأن مفيش لها عنوان ولا فرع في resolveRoute.
+  adminPlans: t('platformAdmin.plansTitle'),
+  adminTeachers: t('platformAdmin.navTeachers'),
+  adminAudit: t('platformAdmin.auditTitle'),
+  adminSections: t('platformAdmin.sectionsTabsLabel'),
 }
 
 type TabKey = 'home' | 'students' | 'invoices' | 'more'
@@ -116,6 +122,10 @@ function resolveRoute(pathname: string): { screen: string; tab: TabKey } {
   if (pathname.startsWith('/activity-log')) return { screen: 'activity', tab: 'more' }
   if (pathname.startsWith('/export')) return { screen: 'export', tab: 'more' }
   if (pathname.startsWith('/backup')) return { screen: 'backup', tab: 'more' }
+  if (pathname.startsWith('/admin/plans')) return { screen: 'adminPlans', tab: 'more' }
+  if (pathname.startsWith('/admin/teachers')) return { screen: 'adminTeachers', tab: 'more' }
+  if (pathname.startsWith('/admin/audit')) return { screen: 'adminAudit', tab: 'more' }
+  if (pathname.startsWith('/admin/sections')) return { screen: 'adminSections', tab: 'more' }
   if (pathname.startsWith('/settings')) return { screen: 'settings', tab: 'more' }
   if (pathname.startsWith('/portal-links')) return { screen: 'portalLinks', tab: 'more' }
   if (pathname.startsWith('/portal')) return { screen: 'portal', tab: 'more' }

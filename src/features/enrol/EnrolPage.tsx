@@ -206,7 +206,7 @@ export function EnrolPage() {
     const name = cleanText(stripHtmlTags(studentName))
     if (name.length < 3) errors.name = t('enrol.pageNameError')
     const phone = normalizeGuardianPhone(guardianPhone, guardianCountry)
-    if (!phone) errors.phone = t('students.formGuardianPhoneError')
+    if (!phone) errors.phone = t('enrol.pagePhoneError')
     if (!groupId) errors.group = t('enrol.pageGroupError')
     setFieldErrors(errors)
     if (errors.name || !phone || errors.group) return
@@ -231,7 +231,7 @@ export function EnrolPage() {
       // ما عداه يبقى خطأ نموذج عاماً مهذباً كما كان.
       const msg = e instanceof Error ? e.message : String(e ?? '')
       if (msg.includes('invalid phone')) {
-        setFieldErrors({ phone: t('students.formGuardianPhoneError') })
+        setFieldErrors({ phone: t('enrol.pagePhoneError') })
       } else if (msg.includes('invalid group')) {
         setFieldErrors({ group: t('enrol.pageGroupError') })
       } else if (msg.includes('invalid name')) {
