@@ -81,7 +81,7 @@ const handleBackfillAttempted = new Set<string>()
  * ولا تتأثر الحسابات القديمة إطلاقاً (النافذة منقضية لها دائماً).
  */
 const NEW_ACCOUNT_GRACE_MS = 45_000
-const GRACE_POLL_MS = 1_200
+const GRACE_POLL_MS = 10_000
 
 export interface ActiveTeacherChoice<T, M> {
   teacherId: string
