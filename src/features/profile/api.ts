@@ -608,7 +608,7 @@ export async function uploadProfileImage(
   const supa = db()
   const { error } = await supa.storage
     .from(BRAND_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: true })
+    .upload(path, file, { contentType: file.type, upsert: true, cacheControl: '31536000' })
   if (error) throw new Error(t('profile.imgUploadFailed'))
   // استبدال بامتداد مختلف: حذف الملف القديم أفضل جهد حتى لا تتراكم
   // يتامى في مجلد المدرّس — فشله لا يلغي نجاح الرفع (نمط شعار الهوية).
@@ -686,7 +686,7 @@ export async function uploadBookPdf(teacherId: string, file: File): Promise<stri
   const supa = db()
   const { error } = await supa.storage
     .from(CONTENT_BUCKET)
-    .upload(path, file, { contentType: 'application/pdf', upsert: false })
+    .upload(path, file, { contentType: 'application/pdf', upsert: false, cacheControl: '31536000' })
   if (error) throw new Error(t('profile.errPdfUploadFailed'))
   const { data } = supa.storage.from(CONTENT_BUCKET).getPublicUrl(path)
   return data.publicUrl
@@ -929,7 +929,7 @@ export async function uploadLessonPdf(teacherId: string, file: File): Promise<st
   const supa = db()
   const { error } = await supa.storage
     .from(CONTENT_BUCKET)
-    .upload(path, file, { contentType: 'application/pdf', upsert: false })
+    .upload(path, file, { contentType: 'application/pdf', upsert: false, cacheControl: '31536000' })
   if (error) throw new Error(t('profile.errPdfUploadFailed'))
   const { data } = supa.storage.from(CONTENT_BUCKET).getPublicUrl(path)
   return data.publicUrl
