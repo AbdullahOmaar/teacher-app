@@ -40,7 +40,7 @@ export function QuranPage() {
        كلها»): طبقة الخلفية ثابتة على كامل نافذة العرض — تغطي التوب بار
        وتاب بار الموبايل بعد ما بقوا شفافين على المسار ده (.quran-route)،
        فمفيش حواف بيضا ولا بانل محتوى بحواف مدوّرة */
-    <div className="relative -mx-4 -mt-[14px] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 flex flex-col h-[calc(100dvh-49px)] min-h-[560px]">
+    <div className="quran-scene relative -mx-4 -mt-[14px] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 flex flex-col h-[calc(100dvh-49px)] min-h-[560px]">
       <div className="quran-scene fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         <QuranSky />
       </div>
