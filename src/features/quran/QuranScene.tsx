@@ -71,13 +71,13 @@ export function QuranSky() {
   )
 }
 
-/** المشهد: قوس + هلال + قبة ومنارتين */
-export function QuranArchScene() {
+/** المشهد: قوس + هلال + قبة ومنارتين — الفن هو الشاشة (مرجع المالك 2026-12-22) */
+export function QuranArchScene({ className = 'w-full h-full' }: { className?: string } = {}) {
   return (
     <svg
-      className="q-arch-svg w-full h-full block"
+      className={`q-arch-svg block ${className}`}
       viewBox="0 0 420 470"
-      preserveAspectRatio="xMidYMid meet"
+      preserveAspectRatio="xMidYMax meet"
       role="presentation"
       focusable="false"
     >

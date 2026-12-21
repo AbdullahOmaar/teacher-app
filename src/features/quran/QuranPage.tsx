@@ -51,24 +51,28 @@ export function QuranPage() {
         <QuranSky />
       </div>
 
-      <div className="relative z-10 flex flex-col flex-1 min-h-0 w-full max-w-[680px] mx-auto px-5 pt-[calc(49px+10px)] pb-[calc(64px+env(safe-area-inset-bottom,0px)+14px)] lg:pb-5">
-        {/* الصف العلوي: اسم القسم + تخطي */}
-        <div className="flex items-center justify-end shrink-0">
-          {!isLast && (
-            <button
-              type="button"
-              className="q-skip"
-              onClick={() => setStep(STEPS.length - 1)}
-            >
-              {t('quran.skip')}
-            </button>
-          )}
+      {/* تخطي — فوق الفن مباشرة (الفن هو الخلفية، مفيش بانل) */}
+      {!isLast && (
+        <button
+          type="button"
+          className="q-skip absolute z-20 top-[calc(49px+10px)] start-5"
+          onClick={() => setStep(STEPS.length - 1)}
+        >
+          {t('quran.skip')}
+        </button>
+      )}
+
+      <div className="relative z-10 flex flex-col flex-1 min-h-0 w-full max-w-[760px] mx-auto pb-[calc(64px+env(safe-area-inset-bottom,0px)+12px)] lg:pb-4">
+        {/* الفن: القبة والمنارتين والقوس بيملوا أعلى الشاشة ويخرجوا برّا الحواف
+            (مرجع المالك 2026-12-22 — الصورة هي الشاشة، من غير إطار ولا كارد) */}
+        <div className="relative flex-1 min-h-0 w-full overflow-hidden">
+          <div className="absolute inset-x-0 bottom-0 top-0 flex items-end justify-center">
+            <QuranArchScene className="w-[132%] max-w-none h-full" />
+          </div>
         </div>
 
-        {/* المشهد في النص */}
-        <div className="flex-1 flex items-center justify-center py-1 min-h-0 max-h-[min(300px,34dvh)] lg:max-h-[min(430px,48dvh)] overflow-hidden">
-          <QuranArchScene />
-        </div>
+        {/* النص — على نفس الخلفية المتصلة */}
+        <div className="relative shrink-0 w-full px-5">
 
         {/* بادج + عنوان التاب + وصفه */}
         <div className="text-center shrink-0">
@@ -120,6 +124,7 @@ export function QuranPage() {
               <ChevronLeft size={20} />
             </button>
           )}
+        </div>
         </div>
       </div>
     </div>
