@@ -527,3 +527,199 @@ a,
     font-size: 12px;
   }
 }
+
+/*
+ * ============================================================================
+ * صفحة «الحفظ والقرآن» — مشهد ليلي (طلب المالك 2026-12-21)
+ * ============================================================================
+ * المالك اختار مرجع Layers «Quran App Onboarding» بنفسه («هتكون بالتصميم
+ * دا»): سماء كحلي غامقة بنجوم، إطار قوس مدبب، هلال بوهج، وسيلويت قبة
+ * ومنارتين — بلا آيات ولا حروف عربية في الخلفية. المشهد لوحة مرسومة
+ * كصورة الخلفية، فألوانه محصورة هنا كمتغيرات (استثناء موثّق لقاعدة
+ * «ممنوع هكس يدوي خارج هذا الملف» — نفس منطق lib/brand.ts: بيانات
+ * لوحة، لا ألوان واجهة تتبع الثيم).
+ *
+ * الشفافية (طلب المالك الثاني: «خلي الكاردات الشفافية اكتر»): خلفية
+ * الكارت الزجاجي 7% → 3% أبيض فقط، مع blur 18px وحدّ 14% للحفاظ على
+ * قابلية القراءة. التباين مقيس على البكسل المرسوم (لا تقدير): النص
+ * الأساسي أبيض والنص الخافت --q-text-muted، والاثنان فوق AA 4.5:1.
+ */
+.quran-scene {
+  /* السماء */
+  --q-sky-top: #12314f;
+  --q-sky-mid: #0b2039;
+  --q-sky-bottom: #061020;
+  --q-star: #e3eef9;
+  /* القوس */
+  --q-arch-top: rgba(126, 178, 225, 0.22);
+  --q-arch-mid: rgba(34, 78, 120, 0.16);
+  --q-arch-floor: rgba(6, 16, 32, 0.1);
+  --q-floor-glow: rgba(120, 180, 240, 0.16);
+  --q-arch-stroke: rgba(160, 203, 236, 0.45);
+  /* القبة والهلال */
+  --q-dome: #050e1c;
+  --q-dome-rim: rgba(126, 178, 220, 0.3);
+  --q-crescent: #eaf7ff;
+  --q-glow-strong: rgba(130, 205, 255, 0.42);
+  --q-glow-mid: rgba(120, 190, 245, 0.14);
+  --q-glow-none: rgba(120, 190, 245, 0);
+  /* النصوص */
+  --q-text: #ffffff;
+  --q-text-muted: #c6d5e6;
+  --q-icon: #b6d3ee;
+  /* الزجاج */
+  --q-glass-top: rgba(255, 255, 255, 0.07);
+  --q-glass-bottom: rgba(255, 255, 255, 0.03);
+  --q-glass-border: rgba(255, 255, 255, 0.14);
+  --q-glass-tile: rgba(255, 255, 255, 0.09);
+  /* زر pill (مرجع Layers: أزرق صلب مطفي) — أبيض عليه 5.6:1 */
+  --q-cta: #2c6a97;
+  --q-cta-hover: #3379ac;
+  --q-dot: rgba(255, 255, 255, 0.42);
+  --q-dot-active: #eaf4ff;
+
+  background: linear-gradient(180deg, var(--q-sky-top) 0%, var(--q-sky-mid) 46%, var(--q-sky-bottom) 100%);
+}
+
+.q-sky {
+  background: linear-gradient(180deg, var(--q-sky-top) 0%, var(--q-sky-mid) 46%, var(--q-sky-bottom) 100%);
+}
+.q-star { fill: var(--q-star); }
+.q-crescent { fill: var(--q-crescent); }
+.q-dome { fill: var(--q-dome); }
+.q-window { fill: rgba(150, 190, 225, 0.16); }
+.q-dome-rim { stroke: var(--q-dome-rim); }
+.q-arch-stroke { stroke: var(--q-arch-stroke); }
+
+.q-glass {
+  background: linear-gradient(160deg, var(--q-glass-top) 0%, var(--q-glass-bottom) 100%);
+  border: 1px solid var(--q-glass-border);
+  -webkit-backdrop-filter: blur(18px) saturate(115%);
+  backdrop-filter: blur(18px) saturate(115%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.q-glass-tile {
+  background: var(--q-glass-tile);
+  border: 1px solid var(--q-glass-border);
+  color: var(--q-icon);
+}
+
+.q-hero-title {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--q-text);
+  letter-spacing: -0.2px;
+  max-width: 22ch;
+  margin-inline: auto;
+}
+.q-hero-sub {
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--q-text-muted);
+}
+.q-section-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--q-text);
+}
+.q-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--q-text);
+}
+.q-card-body {
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: var(--q-text-muted);
+}
+.q-hint-text {
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--q-text-muted);
+  max-width: 42ch;
+  margin-inline: auto;
+}
+.q-hint-icon { color: var(--q-icon); }
+
+/* اسم القسم أعلى الشاشة (زي «Qurania» في المرجع) و«تخطي» */
+.q-brand {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--q-text);
+  letter-spacing: -0.1px;
+}
+.q-skip {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--q-text-muted);
+  background: transparent;
+  border: 0;
+  padding: 6px 4px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.q-skip:hover { color: var(--q-text); }
+
+/* بادج «قريباً» — كهرماني هوية مستر فوق المشهد الليلي */
+.q-badge {
+  display: inline-flex;
+  align-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+/* نقاط التقدّم — النشطة أطول (زي المرجع) */
+.q-dot {
+  height: 6px;
+  width: 6px;
+  border-radius: 999px;
+  background: var(--q-dot);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: width 220ms ease-out, background-color 220ms ease-out;
+}
+.q-dot-active {
+  width: 18px;
+  background: var(--q-dot-active);
+}
+
+/* زر pill عريض + سهم رجوع دايرة */
+.q-cta {
+  min-height: 48px;
+  border-radius: 999px;
+  background: var(--q-cta);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+}
+.q-cta:hover { background: var(--q-cta-hover); }
+.q-back {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: var(--q-text);
+  cursor: pointer;
+}
+.q-back:hover { background: rgba(255, 255, 255, 0.08); }
+
+@media (min-width: 1024px) {
+  .q-hero-title { font-size: 30px; }
+  .q-hero-sub { font-size: 15px; }
+}

@@ -1,18 +1,25 @@
-import { AudioLines, BookMarked, BookOpen, ChartColumn, type LucideIcon } from 'lucide-react'
-import { Card } from '../../components/ui/Card'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AudioLines, BookMarked, ChartColumn, ChevronLeft, type LucideIcon } from 'lucide-react'
 import { t } from '../../i18n'
+import { QuranArchScene, QuranSky } from './QuranScene'
 
 /**
- * «الحفظ والقرآن» (قرار مالك 2026-11-30 + تشويق مصمم بطلب المالك
- * 2026-12-02 بعد معاينة الديمو): صفحة مستقلة بمسارها (/quran) من
- * مدخل «المزيد» والشريط الجانبي — المحتوى الحالي صفحة تشويق
- * «قريبًا» مصممة فقط طبقاً لقاعدة الأسطح النايمة (لا خطأ خام ولا
- * عناصر تحكم ميتة): بطاقة بطل بنمط حالات «قريبًا» الموحّد (ميدالية
- * أيقونة دائرية bg-soft + عنوان + نص خافت) ولمحة عرض فقط عمّا يأتي
- * (حفظ / تسميع وتلاوة / متابعة). محتوى الحفظ والتسميع الحقيقي
- * يُبنى في فيز 3 — لا بيانات ولا أفعال هنا.
+ * «الحفظ والقرآن» — جولة تعريفية بملء الشاشة (طلب المالك 2026-12-21):
+ * «اعمله ب UI/UX الصورة اللي أنا اخترتها — تابات بيفيجيت بينهم، وصورة
+ * بكل الشاشة، وتفاصيل الكلام على كل تاب. اعمل نفس الصورة بالظبط».
+ *
+ * البنية زي مرجع Layers «Quran App Onboarding»: الخلفية الليلية هي
+ * الشاشة نفسها (مش بانل جوه صفحة)، اسم القسم أعلى اليمين/الشمال مع
+ * «تخطي» في المقابل، القوس والمشهد في النص، ثم بادج «قريباً» + عنوان
+ * التاب ووصفه، نقاط تقدّم (النشطة أطول)، سطر البانل الخافت، وزر pill
+ * عريض («يلا نبدأ» ثم «التالي») مع سهم رجوع دايرة في التاني والتالت.
+ *
+ * التلات تابات = التلات كروت القديمة، ونصوصها من القاموس حرفياً.
+ * هوية مستر كما هي: خط IBM Plex Sans Arabic، انحناء 16px، والقشرة
+ * (الشريط الجانبي والتوب بار وتاب بار الموبايل) هي قشرة التطبيق.
  */
-const FEATURES: {
+const STEPS: {
   icon: LucideIcon
   titleKey: 'quran.memorizationTitle' | 'quran.recitationTitle' | 'quran.trackingTitle'
   bodyKey: 'quran.memorizationBody' | 'quran.recitationBody' | 'quran.trackingBody'
@@ -23,53 +30,89 @@ const FEATURES: {
 ]
 
 export function QuranPage() {
+  const [step, setStep] = useState(0)
+  const navigate = useNavigate()
+  const isLast = step === STEPS.length - 1
+  const current = STEPS[step]
+
   return (
-    <div>
-      {/* بطاقة التشويق — نمط «قريبًا» الموحّد (ComingSoonCard /
-          ProfileComingSoon): ميدالية أيقونة دائرية + عنوان + نص
-          خافت، موسّعاً هنا بشارة «قريباً» وحلقة زخرفية حول الميدالية */}
-      <Card className="text-center py-8 rise-in">
-        <div className="mx-auto mb-3 w-[76px] h-[76px] rounded-full border border-border flex items-center justify-center">
-          <div className="w-14 h-14 rounded-full bg-soft text-primary flex items-center justify-center">
-            <BookOpen size={28} />
-          </div>
-        </div>
-        <span className="inline-block text-[12.5px] font-extrabold bg-primary/10 text-primary rounded-full px-2.5 py-0.5 mb-2">
-          {t('quran.badge')}
-        </span>
-        <div className="type-section mb-1">{t('quran.comingSoonTitle')}</div>
-        <p className="text-muted type-secondary mb-0 max-w-[420px] mx-auto">{t('quran.intro')}</p>
-      </Card>
+    /* المشهد بملء الشاشة: يلغي حشوة main (فوق/جانبين/تحت) فيوصل من
+       التوب بار لتاب بار الموبايل، ويتدحرج مع الصفحة لو زاد المحتوى */
+    <div className="quran-scene relative -mx-4 -mt-[14px] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 rounded-b-2xl overflow-hidden flex flex-col h-[calc(100dvh-49px)] min-h-[560px]">
+      <QuranSky />
 
-      {/* لمحة عمّا يأتي — بطاقات عرض فقط، بلا أي عنصر تحكم */}
-      <div className="type-section mt-5 mb-2 rise-in" style={{ animationDelay: '35ms' }}>
-        {t('quran.featuresTitle')}
-      </div>
-      <div className="lg:grid lg:grid-cols-3 lg:gap-3">
-        {FEATURES.map((f, i) => {
-          const Icon = f.icon
-          return (
-            <Card
-              key={f.titleKey}
-              className="rise-in lg:mb-0"
-              style={{ animationDelay: `${(i + 1) * 35}ms` }}
+      <div className="relative flex flex-col flex-1 w-full max-w-[680px] mx-auto px-5 pt-3 pb-[118px] lg:pb-6">
+        {/* الصف العلوي: اسم القسم + تخطي */}
+        <div className="flex items-center justify-between shrink-0">
+          <span className="q-brand">{t('shell.title.quran')}</span>
+          {!isLast && (
+            <button
+              type="button"
+              className="q-skip"
+              onClick={() => setStep(STEPS.length - 1)}
             >
-              <span className="w-10 h-10 rounded-xl bg-soft text-primary flex items-center justify-center shrink-0 mb-2">
-                <Icon size={24} />
-              </span>
-              <div className="font-semibold text-[15px] mb-1">{t(f.titleKey)}</div>
-              <p className="text-muted text-[13.5px] leading-[1.8] mb-0">{t(f.bodyKey)}</p>
-            </Card>
-          )
-        })}
-      </div>
+              {t('quran.skip')}
+            </button>
+          )}
+        </div>
 
-      <p
-        className="text-center text-muted type-secondary mt-4 mb-0 rise-in"
-        style={{ animationDelay: '140ms' }}
-      >
-        {t('quran.comingSoonHint')}
-      </p>
+        {/* المشهد في النص */}
+        <div className="flex-1 flex items-center justify-center py-1 min-h-0 max-h-[290px] lg:max-h-[430px] overflow-hidden">
+          <QuranArchScene />
+        </div>
+
+        {/* بادج + عنوان التاب + وصفه */}
+        <div className="text-center shrink-0">
+          <span className="q-badge mb-2">{t('quran.badge')}</span>
+          <h1 key={current.titleKey} className="q-hero-title mb-2 rise-in">
+            {t(current.titleKey)}
+          </h1>
+          <p key={current.bodyKey} className="q-hero-sub mb-0 rise-in">
+            {t(current.bodyKey)}
+          </p>
+        </div>
+
+        {/* نقاط التقدّم */}
+        <div className="flex items-center justify-center gap-1.5 mt-4 shrink-0">
+          {STEPS.map((s, i) => (
+            <button
+              key={s.titleKey}
+              type="button"
+              aria-label={`${t('quran.stepLabel')} ${i + 1}`}
+              aria-current={i === step ? 'step' : undefined}
+              onClick={() => setStep(i)}
+              className={i === step ? 'q-dot q-dot-active' : 'q-dot'}
+            />
+          ))}
+        </div>
+
+        {/* سطر البانل الخافت */}
+        <p className="q-hint-text text-center mt-2.5 mb-0 shrink-0">{t('quran.comingSoonHint')}</p>
+
+        {/* زر pill + سهم الرجوع */}
+        <div className="flex items-center gap-3 mt-4 mb-[58px] lg:mb-0 shrink-0 w-full max-w-[440px] mx-auto">
+          <button
+            type="button"
+            className="q-cta flex-1"
+            onClick={() => {
+              if (isLast) navigate('/more')
+              else setStep(step + 1)
+            }}
+          >
+            {step === 0 ? t('quran.start') : t('quran.next')}
+          </button>
+          {step > 0 && (
+            <button
+              type="button"
+              className="q-back"
+              aria-label={t('quran.back')}
+              onClick={() => setStep(step - 1)}
+            >
+              <ChevronLeft size={20} />
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
