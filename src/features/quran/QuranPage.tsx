@@ -47,7 +47,7 @@ export function QuranPage() {
        وتاب بار الموبايل بعد ما بقوا شفافين على المسار ده (.quran-route)،
        فمفيش حواف بيضا ولا بانل محتوى بحواف مدوّرة */
     <div className={`quran-scene quran-scene--${variant} relative -mx-4 -mt-[calc(49px+14px)] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 flex flex-col h-[100dvh] overflow-hidden`}>
-      <div className="quran-scene fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      <div className="fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         <QuranSky />
       </div>
 
