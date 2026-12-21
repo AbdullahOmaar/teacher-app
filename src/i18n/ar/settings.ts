@@ -6,6 +6,10 @@ export const settings = {
   joinSeparator: '، ',
   backup: 'النسخ الاحتياطي',
   installTitle: 'تثبيت التطبيق',
+  /** زر الإغلاق الدائم للزر العائم (طلب المالك 2026-12-21) */
+  installDismiss: 'إخفاء زر التثبيت نهائياً',
+  /** تعليمات التثبيت على سفاري iOS (لا يدعم beforeinstallprompt) */
+  installIosHint: 'للتثبيت: اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية».',
   pushTitle: 'إشعارات Push',
   importFailed: 'تعذّر الاستيراد.',
   importing: 'جارٍ الاستيراد…',

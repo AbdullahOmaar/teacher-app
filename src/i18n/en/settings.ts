@@ -12,6 +12,8 @@ export const settings = {
   joinSeparator: ", ",
   backup: "Backup",
   installTitle: "Install the app",
+  installDismiss: "Hide the install button permanently",
+  installIosHint: 'To install: tap Share in Safari, then "Add to Home Screen".',
   pushTitle: "Push notifications",
   importFailed: "Import failed.",
   importing: "Importing…",

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Download } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { useInstallPrompt } from '../lib/installPrompt'
 import { t } from '../i18n'
 
@@ -9,6 +9,12 @@ import { t } from '../i18n'
  * جلسة جديدة (إعادة فتح المتصفح/تبويب جديد) تُعيد إظهاره (3A-317).
  */
 const SESSION_HIDDEN_KEY = 'pwa-install-cta-hidden'
+
+/**
+ * إخفاء دائم على الجهاز (طلب المالك 2026-12-21: «عايز ليها حل أنها تختفي
+ * لو المستخدم مش عايزها») — يُكتب مرة واحدة عند ضغط × ولا يُمسح أبداً.
+ */
+const DISMISSED_KEY = 'pwa-install-dismissed'
 
 function sessionHidden(): boolean {
   try {
@@ -24,6 +30,22 @@ function markSessionHidden() {
     sessionStorage.setItem(SESSION_HIDDEN_KEY, '1')
   } catch {
     // نفس تعليل القراءة: الإخفاء بالحالة المحلية يظل فعّالاً لهذه الجلسة
+  }
+}
+
+function readDismissed(): boolean {
+  try {
+    return localStorage.getItem(DISMISSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markDismissed() {
+  try {
+    localStorage.setItem(DISMISSED_KEY, '1')
+  } catch {
+    // حجب التخزين: الحالة في الذاكرة تُخفيه لبقية الجلسة على الأقل
   }
 }
 
@@ -44,20 +66,48 @@ function isTextField(el: EventTarget | null): boolean {
 }
 
 /**
- * زر تثبيت PWA بسلوك ذكي (3A-317 — ملاحظات المالك ٣، بند ٢):
- * - يظهر فقط عندما يعرض المتصفح التثبيت فعلاً (beforeinstallprompt ملتقط)
- *   والتطبيق غير مثبّت/لا يعمل standalone — عبر useInstallPrompt القائم.
- * - لو لم يُضغط وانتقل المستخدم لصفحة أخرى: يختفي لبقية الجلسة، ويعود
- *   في جلسة جديدة — لا بانر لاصق ولا إلحاح.
- * - موضعه مقابل الـ Fab (start بدل end) فلا يزاحمه، وفوق الشريط السفلي.
- * - لا يظهر في شاشات الشات/الفورم ولا أثناء الكتابة في أي حقل نصي
- *   (ملاحظة المالك 2026-12-13: كان يغطي زر الإرسال ومربّع الكتابة).
+ * سياق الجهاز (طلب المالك 2026-12-21 — «متظهرش على الديسكتوب»):
+ * - ios: سفاري على iOS — لا يدعم beforeinstallprompt، فالتثبيت بتعليمات
+ *   (مشاركة ← إضافة إلى الشاشة الرئيسية).
+ * - mobile: هاتف/تابلت (مؤشر خشن أو UA موبايل) ويقدر المتصفح يعرض التثبيت.
+ * - desktop: أي حاجة تانية — الزر ما يظهرش خالص.
+ */
+export type InstallContext = 'mobile' | 'ios' | 'desktop'
+
+export function installContext(): InstallContext {
+  if (typeof window === 'undefined') return 'desktop'
+  const nav = window.navigator
+  const ua = nav.userAgent || ''
+  const touchMac = nav.platform === 'MacIntel' && (nav.maxTouchPoints || 0) > 1
+  const isIos = /iPad|iPhone|iPod/.test(ua) || touchMac
+  if (isIos) {
+    // متصفحات iOS غير سفاري (Chrome/Edge/Firefox) ما تقدرش تثبّت —
+    // الزر ما يظهرش عليها بدل ما يوعد بحاجة مش هتحصل
+    return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? 'desktop' : 'ios'
+  }
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false
+  const mobileUa = /Android|Mobile|Windows Phone/i.test(ua)
+  return coarse || mobileUa ? 'mobile' : 'desktop'
+}
+
+/**
+ * زر تثبيت PWA بسلوك ذكي (3A-317 — ملاحظات المالك ٣، بند ٢، وتحديث
+ * 2026-12-21):
+ * - لا يظهر أبداً لو التطبيق مثبّت/يعمل standalone أو بعد appinstalled
+ *   (عبر useInstallPrompt القائم) — ولا على الديسكتوب.
+ * - × يخفيه نهائياً على الجهاز ده (localStorage).
+ * - لو لم يُضغط وانتقل المستخدم لصفحة أخرى: يختفي لبقية الجلسة.
+ * - موضعه فوق الشريط السفلي وبعيد عن الـ Fab، ولا يظهر في شاشات
+ *   الشات/الفورم ولا أثناء الكتابة في أي حقل نصي.
  * بطاقة الإعدادات تبقى سطح التثبيت الدائم كما هي.
  */
 export function InstallButton() {
   const { canPrompt, isInstalled, promptInstall } = useInstallPrompt()
   const location = useLocation()
   const [hidden, setHidden] = useState(sessionHidden)
+  const [dismissed, setDismissed] = useState(readDismissed)
+  const [context] = useState<InstallContext>(installContext)
+  const [iosHint, setIosHint] = useState(false)
   const firstPath = useRef(location.pathname)
   const interacted = useRef(false)
   const [fieldFocused, setFieldFocused] = useState(false)
@@ -82,26 +132,58 @@ export function InstallButton() {
     }
   }, [location.pathname])
 
-  if (!canPrompt || isInstalled || hidden) return null
+  // الديسكتوب خارج اللعبة، والمثبّت والمُخفى يدوياً كذلك
+  if (context === 'desktop' || isInstalled || dismissed || hidden) return null
+  // على iOS مفيش حدث تثبيت — التثبيت بتعليمات، فالزر يظهر من غير canPrompt
+  if (context === 'mobile' && !canPrompt) return null
   if (HIDDEN_ROUTES.some((r) => location.pathname === r || location.pathname.startsWith(`${r}/`)))
     return null
   if (fieldFocused) return null
 
+  const dismiss = () => {
+    markDismissed()
+    setDismissed(true)
+  }
+
   return (
-    <button
-      type="button"
-      aria-label={t('settings.installTitle')}
-      onClick={() => {
-        interacted.current = true
-        void promptInstall().finally(() => {
-          markSessionHidden()
-          setHidden(true)
-        })
-      }}
-      className="fixed z-30 bottom-[calc(88px+env(safe-area-inset-bottom,0px))] start-4 h-12 px-4 rounded-full bg-card text-text border border-border-interactive shadow-raised cursor-pointer flex items-center gap-2 font-bold text-[14px]"
-    >
-      <Download size={20} className="text-primary shrink-0" />
-      {t('settings.installTitle')}
-    </button>
+    <>
+      {iosHint && (
+        <div
+          role="status"
+          className="fixed z-30 bottom-[calc(148px+env(safe-area-inset-bottom,0px))] start-4 end-4 max-w-[320px] rounded-xl bg-card text-text border border-border p-3 text-[13px] leading-5 shadow-raised"
+        >
+          {t('settings.installIosHint')}
+        </div>
+      )}
+      <div className="fixed z-30 bottom-[calc(88px+env(safe-area-inset-bottom,0px))] start-4 flex items-center rounded-full bg-card text-text border border-border-interactive shadow-raised">
+        <button
+          type="button"
+          aria-label={t('settings.installTitle')}
+          onClick={() => {
+            interacted.current = true
+            if (context === 'ios') {
+              setIosHint((v) => !v)
+              return
+            }
+            void promptInstall().finally(() => {
+              markSessionHidden()
+              setHidden(true)
+            })
+          }}
+          className="h-12 ps-4 pe-3 rounded-full bg-transparent border-0 cursor-pointer flex items-center gap-2 font-bold text-[14px] text-text"
+        >
+          <Download size={20} className="text-primary shrink-0" />
+          {t('settings.installTitle')}
+        </button>
+        <button
+          type="button"
+          aria-label={t('settings.installDismiss')}
+          onClick={dismiss}
+          className="h-12 w-9 me-1 flex items-center justify-center rounded-full bg-transparent border-0 cursor-pointer text-muted hover:text-text"
+        >
+          <X size={16} />
+        </button>
+      </div>
+    </>
   )
 }
