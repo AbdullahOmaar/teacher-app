@@ -653,6 +653,71 @@ a,
 .quran-route nav.fixed button > span { background: transparent; }
 .quran-route nav.fixed button[aria-current='page'] > span { background: rgba(255, 255, 255, 0.14); }
 
+/* اتجاهان للخلفية (طلب المالك 2026-12-21) — نفس البنية، مزاج مختلف:
+   أ) ليل أعمق وأغنى، ب) فجر بتركوازي بضوء ذهبي. الاختيار بـ?bg=b */
+.quran-scene--a {
+  --q-sky-top: #10365a;
+  --q-sky-mid: #0a2440;
+  --q-sky-bottom: #040e19;
+  --q-sky-haze: rgba(104, 172, 232, 0.24);
+  --q-star-far: #b9cee4;
+  --q-star-mid: #d7e8f8;
+  --q-star-near: #ffffff;
+  --q-star-halo: #a9d3f5;
+  --q-far-top: #1b4a72;
+  --q-far-bottom: #123551;
+  --q-dome-top: #123c5c;
+  --q-dome-mid: #092235;
+  --q-dome-bottom: #040f1a;
+  --q-ground-top: #05131f;
+  --q-ground-bottom: #020a12;
+  --q-glow-strong: rgba(148, 216, 255, 0.5);
+  --q-glow-mid: rgba(126, 196, 248, 0.17);
+  --q-horizon-light: rgba(96, 158, 214, 0.16);
+  --q-horizon-light-2: rgba(132, 196, 246, 0.24);
+  --q-arch-top: rgba(132, 190, 240, 0.24);
+  --q-floor-glow: rgba(126, 188, 246, 0.18);
+}
+
+.quran-scene--b {
+  --q-sky-top: #0c3c40;
+  --q-sky-mid: #082a2e;
+  --q-sky-bottom: #04181b;
+  --q-sky-haze: rgba(255, 196, 130, 0.16);
+  --q-star-far: #f4e3c6;
+  --q-star-mid: #ffeccd;
+  --q-star-near: #fff8ea;
+  --q-star-halo: #ffd79a;
+  --q-far-top: #125156;
+  --q-far-bottom: #0c3a3f;
+  --q-dome-top: #14484c;
+  --q-dome-mid: #0a2b2f;
+  --q-dome-bottom: #041517;
+  --q-ground-top: #05191c;
+  --q-ground-bottom: #020d0f;
+  --q-ground-shadow: rgba(2, 10, 12, 0.6);
+  --q-dome-line: rgba(255, 214, 160, 0.18);
+  --q-rim: rgba(255, 222, 170, 0.55);
+  --q-spire-color: rgba(255, 220, 165, 0.6);
+  --q-crescent: #ffe9c2;
+  --q-glow-strong: rgba(255, 206, 138, 0.45);
+  --q-glow-mid: rgba(255, 190, 120, 0.16);
+  --q-window-warm-a: rgba(255, 198, 116, 0.85);
+  --q-window-warm-b: rgba(240, 150, 60, 0.34);
+  --q-horizon-light: rgba(255, 176, 96, 0.14);
+  --q-horizon-light-2: rgba(255, 196, 120, 0.26);
+  --q-arch-top: rgba(255, 214, 160, 0.18);
+  --q-arch-stroke: rgba(255, 224, 176, 0.2);
+  --q-floor-glow: rgba(255, 196, 120, 0.16);
+  --q-text-muted: #e3d8c6;
+  --q-icon: #ffdca8;
+  --q-cta-top: #2f6f76;
+  --q-cta-bottom: #235960;
+  --q-cta-hover-top: #37838b;
+  --q-cta-hover-bottom: #2a666d;
+  --q-glass-border: rgba(255, 232, 196, 0.16);
+}
+
 .q-arch-svg {
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0) 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0) 100%);

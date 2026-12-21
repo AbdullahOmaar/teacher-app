@@ -34,18 +34,24 @@ export function QuranPage() {
   const navigate = useNavigate()
   const isLast = step === STEPS.length - 1
   const current = STEPS[step]
+  // اتجاهان للخلفية على الديمو (طلب المالك 2026-12-21): ?bg=b للفجر
+  const variant =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('bg') === 'b'
+      ? 'b'
+      : 'a'
 
   return (
     /* المشهد بملء الشاشة (طلب المالك 2026-12-21 «هات باكجراوند على الشاشة
        كلها»): طبقة الخلفية ثابتة على كامل نافذة العرض — تغطي التوب بار
        وتاب بار الموبايل بعد ما بقوا شفافين على المسار ده (.quran-route)،
        فمفيش حواف بيضا ولا بانل محتوى بحواف مدوّرة */
-    <div className="quran-scene relative -mx-4 -mt-[14px] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 flex flex-col h-[calc(100dvh-49px)] min-h-[560px]">
+    <div className={`quran-scene quran-scene--${variant} relative -mx-4 -mt-[calc(49px+14px)] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 flex flex-col h-[100dvh] overflow-hidden`}>
       <div className="quran-scene fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         <QuranSky />
       </div>
 
-      <div className="relative z-10 flex flex-col flex-1 w-full max-w-[680px] mx-auto px-5 pt-3 pb-[108px] lg:pb-6">
+      <div className="relative z-10 flex flex-col flex-1 min-h-0 w-full max-w-[680px] mx-auto px-5 pt-[calc(49px+10px)] pb-[calc(64px+env(safe-area-inset-bottom,0px)+14px)] lg:pb-5">
         {/* الصف العلوي: اسم القسم + تخطي */}
         <div className="flex items-center justify-end shrink-0">
           {!isLast && (
@@ -60,7 +66,7 @@ export function QuranPage() {
         </div>
 
         {/* المشهد في النص */}
-        <div className="flex-1 flex items-center justify-center py-1 min-h-0 max-h-[290px] lg:max-h-[430px] overflow-hidden">
+        <div className="flex-1 flex items-center justify-center py-1 min-h-0 max-h-[min(300px,34dvh)] lg:max-h-[min(430px,48dvh)] overflow-hidden">
           <QuranArchScene />
         </div>
 
@@ -76,7 +82,7 @@ export function QuranPage() {
         </div>
 
         {/* نقاط التقدّم */}
-        <div className="flex items-center justify-center gap-1.5 mt-5 shrink-0">
+        <div className="flex items-center justify-center gap-1.5 mt-[clamp(10px,2dvh,22px)] shrink-0">
           {STEPS.map((s, i) => (
             <button
               key={s.titleKey}
@@ -90,10 +96,10 @@ export function QuranPage() {
         </div>
 
         {/* سطر البانل الخافت */}
-        <p className="q-hint-text text-center mt-3 mb-0 shrink-0">{t('quran.comingSoonHint')}</p>
+        <p className="q-hint-text text-center mt-[clamp(6px,1.4dvh,14px)] mb-0 shrink-0">{t('quran.comingSoonHint')}</p>
 
         {/* زر pill + سهم الرجوع */}
-        <div className="flex items-center gap-3 mt-5 mb-[64px] lg:mb-0 shrink-0 w-full max-w-[440px] mx-auto">
+        <div className="flex items-center gap-3 mt-[clamp(10px,2.2dvh,22px)] shrink-0 w-full max-w-[440px] mx-auto">
           <button
             type="button"
             className="q-cta flex-1"
