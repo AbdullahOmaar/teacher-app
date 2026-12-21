@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AudioLines, BookMarked, ChartColumn, ChevronLeft, type LucideIcon } from 'lucide-react'
 import { t } from '../../i18n'
@@ -34,6 +34,32 @@ export function QuranPage() {
   const navigate = useNavigate()
   const isLast = step === STEPS.length - 1
   const current = STEPS[step]
+  // قفل السكرول على المسار ده بالكامل (طلب المالك 2026-12-22 «شيل السكرول»):
+  // html وbody وmain كلهم 100dvh وoverflow مخفي — مفيش تمرير عمودي ولا
+  // أفقي ولا حتى سحب مطاطي على iOS. بيتشال تلقائياً عند الخروج من الصفحة.
+  useEffect(() => {
+    const html = document.documentElement
+    const body = document.body
+    const prev = {
+      htmlOverflow: html.style.overflow,
+      htmlHeight: html.style.height,
+      bodyOverflow: body.style.overflow,
+      bodyHeight: body.style.height,
+      overscroll: body.style.overscrollBehavior,
+    }
+    html.style.overflow = 'hidden'
+    html.style.height = '100%'
+    body.style.overflow = 'hidden'
+    body.style.height = '100%'
+    body.style.overscrollBehavior = 'none'
+    return () => {
+      html.style.overflow = prev.htmlOverflow
+      html.style.height = prev.htmlHeight
+      body.style.overflow = prev.bodyOverflow
+      body.style.height = prev.bodyHeight
+      body.style.overscrollBehavior = prev.overscroll
+    }
+  }, [])
   // اتجاهان للخلفية على الديمو (طلب المالك 2026-12-21): ?bg=b للفجر
   const variant =
     typeof window !== 'undefined' &&
