@@ -111,6 +111,16 @@ export function InstallButton() {
   const firstPath = useRef(location.pathname)
   const interacted = useRef(false)
   const [fieldFocused, setFieldFocused] = useState(false)
+  // نفس سلوك زر الفواتير (طلب المالك 2026-12-21): كلمة كاملة، وعند أول
+  // تمرير ينكمش للأيقونة وحدها، ويرجع للكلمة عند العودة لأعلى الصفحة
+  const [compact, setCompact] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
@@ -170,19 +180,29 @@ export function InstallButton() {
               setHidden(true)
             })
           }}
-          className="h-12 ps-4 pe-3 rounded-full bg-transparent border-0 cursor-pointer flex items-center gap-2 font-bold text-[14px] text-text"
+          className={`h-12 rounded-full bg-transparent border-0 cursor-pointer flex items-center gap-2 font-bold text-[14px] text-text transition-[width,padding] duration-300 ease-out ${
+            compact ? 'w-12 justify-center p-0' : 'ps-4 pe-3'
+          }`}
         >
           <Download size={20} className="text-primary shrink-0" />
-          {t('settings.installTitle')}
+          <span
+            className={`overflow-hidden whitespace-nowrap transition-all duration-300 ease-out ${
+              compact ? 'max-w-0 opacity-0' : 'max-w-[160px] opacity-100'
+            }`}
+          >
+            {t('settings.installTitle')}
+          </span>
         </button>
-        <button
-          type="button"
-          aria-label={t('settings.installDismiss')}
-          onClick={dismiss}
-          className="h-12 w-9 me-1 flex items-center justify-center rounded-full bg-transparent border-0 cursor-pointer text-muted hover:text-text"
-        >
-          <X size={16} />
-        </button>
+        {!compact && (
+          <button
+            type="button"
+            aria-label={t('settings.installDismiss')}
+            onClick={dismiss}
+            className="h-12 w-9 me-1 flex items-center justify-center rounded-full bg-transparent border-0 cursor-pointer text-muted hover:text-text"
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
     </>
   )
