@@ -546,16 +546,41 @@ a,
  */
 .quran-scene {
   /* السماء */
-  --q-sky-top: #12314f;
-  --q-sky-mid: #0b2039;
-  --q-sky-bottom: #061020;
+  --q-sky-top: #1a4266;
+  --q-sky-mid: #12314f;
+  --q-sky-bottom: #0a1e33;
   --q-star: #e3eef9;
+  --q-sky-haze: rgba(110, 170, 220, 0.18);
+  --q-star-far: #cddcec;
+  --q-star-mid: #dfeaf7;
+  --q-star-near: #f2f8ff;
+  --q-star-halo: #9ec8ef;
+  --q-far-top: #21486a;
+  --q-far-bottom: #17374f;
+  --q-dome-top: #17405f;
+  --q-dome-mid: #0d273d;
+  --q-dome-bottom: #071726;
+  --q-ground-shadow: rgba(3, 10, 18, 0.55);
+  --q-dome-line: rgba(140, 186, 226, 0.16);
+  --q-rim: rgba(160, 206, 244, 0.5);
+  --q-spire-color: rgba(150, 196, 234, 0.55);
+  --q-window-top: rgba(226, 240, 255, 0.5);
+  --q-window-bottom: rgba(126, 178, 224, 0.24);
+  --q-ground-top: #071726;
+  --q-ground-bottom: #04101c;
+  --q-ground-edge: rgba(120, 168, 210, 0.14);
+  --q-dome-shade: rgba(4, 12, 22, 0.55);
+  --q-fog: rgba(122, 170, 214, 0.09);
+  --q-horizon-light: rgba(88, 140, 190, 0.14);
+  --q-horizon-light-2: rgba(120, 176, 226, 0.2);
+  --q-window-warm-a: rgba(255, 200, 130, 0.6);
+  --q-window-warm-b: rgba(226, 150, 74, 0.22);
   /* القوس */
   --q-arch-top: rgba(126, 178, 225, 0.22);
   --q-arch-mid: rgba(34, 78, 120, 0.16);
   --q-arch-floor: rgba(6, 16, 32, 0.1);
   --q-floor-glow: rgba(120, 180, 240, 0.16);
-  --q-arch-stroke: rgba(160, 203, 236, 0.45);
+  --q-arch-stroke: rgba(160, 203, 236, 0.2);
   /* القبة والهلال */
   --q-dome: #050e1c;
   --q-dome-rim: rgba(126, 178, 220, 0.3);
@@ -574,6 +599,10 @@ a,
   --q-glass-tile: rgba(255, 255, 255, 0.09);
   /* زر pill (مرجع Layers: أزرق صلب مطفي) — أبيض عليه 5.6:1 */
   --q-cta: #2c6a97;
+  --q-cta-top: #34739f;
+  --q-cta-bottom: #275b83;
+  --q-cta-hover-top: #3c82b3;
+  --q-cta-hover-bottom: #2c6690;
   --q-cta-hover: #3379ac;
   --q-dot: rgba(255, 255, 255, 0.42);
   --q-dot-active: #eaf4ff;
@@ -585,10 +614,21 @@ a,
   background: linear-gradient(180deg, var(--q-sky-top) 0%, var(--q-sky-mid) 46%, var(--q-sky-bottom) 100%);
 }
 .q-star { fill: var(--q-star); }
+.q-star-far { fill: var(--q-star-far); }
+.q-star-mid { fill: var(--q-star-mid); }
+.q-star-near { fill: var(--q-star-near); }
+.q-star-halo { fill: var(--q-star-halo); }
+.q-far { opacity: 0.9; }
+.q-trim { fill: var(--q-dome-line); }
+.q-rib { stroke: var(--q-dome-line); }
+.q-spire { fill: var(--q-spire-color); }
+.q-rim-line { stroke: var(--q-rim); }
+.q-ground-line { fill: var(--q-ground-edge); }
+.q-ground-edge { stroke: var(--q-ground-edge); }
 .q-crescent { fill: var(--q-crescent); }
 .q-dome { fill: var(--q-dome); }
 .q-window { fill: rgba(150, 190, 225, 0.16); }
-.q-dome-rim { stroke: var(--q-dome-rim); }
+.q-dome-rim { stroke: var(--q-rim); }
 .q-arch-stroke { stroke: var(--q-arch-stroke); }
 
 .q-glass {
@@ -605,13 +645,15 @@ a,
 }
 
 .q-hero-title {
-  font-size: 26px;
+  font-family: "Cairo", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  font-size: 27px;
   font-weight: 800;
-  line-height: 1.5;
+  line-height: 1.42;
   color: var(--q-text);
-  letter-spacing: -0.2px;
-  max-width: 22ch;
+  letter-spacing: -0.3px;
+  max-width: 20ch;
   margin-inline: auto;
+  text-shadow: 0 1px 12px rgba(4, 14, 26, 0.45);
 }
 .q-hero-sub {
   max-width: 560px;
@@ -695,16 +737,23 @@ a,
 
 /* زر pill عريض + سهم رجوع دايرة */
 .q-cta {
-  min-height: 48px;
+  min-height: 50px;
   border-radius: 999px;
-  background: var(--q-cta);
+  background: linear-gradient(180deg, var(--q-cta-top) 0%, var(--q-cta-bottom) 100%);
   color: #ffffff;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
+  letter-spacing: 0.1px;
   border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 14px 28px -16px rgba(2, 12, 24, 0.9),
+    0 2px 6px -2px rgba(2, 12, 24, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
   cursor: pointer;
 }
-.q-cta:hover { background: var(--q-cta-hover); }
+.q-cta:hover {
+  background: linear-gradient(180deg, var(--q-cta-hover-top) 0%, var(--q-cta-hover-bottom) 100%);
+}
 .q-back {
   width: 48px;
   height: 48px;
@@ -720,6 +769,6 @@ a,
 .q-back:hover { background: rgba(255, 255, 255, 0.08); }
 
 @media (min-width: 1024px) {
-  .q-hero-title { font-size: 30px; }
-  .q-hero-sub { font-size: 15px; }
+  .q-hero-title { font-size: 38px; }
+  .q-hero-sub { font-size: 15.5px; }
 }

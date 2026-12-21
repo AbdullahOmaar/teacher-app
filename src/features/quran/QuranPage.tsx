@@ -41,10 +41,9 @@ export function QuranPage() {
     <div className="quran-scene relative -mx-4 -mt-[14px] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 rounded-b-2xl overflow-hidden flex flex-col h-[calc(100dvh-49px)] min-h-[560px]">
       <QuranSky />
 
-      <div className="relative flex flex-col flex-1 w-full max-w-[680px] mx-auto px-5 pt-3 pb-[118px] lg:pb-6">
+      <div className="relative flex flex-col flex-1 w-full max-w-[680px] mx-auto px-5 pt-3 pb-[108px] lg:pb-6">
         {/* الصف العلوي: اسم القسم + تخطي */}
-        <div className="flex items-center justify-between shrink-0">
-          <span className="q-brand">{t('shell.title.quran')}</span>
+        <div className="flex items-center justify-end shrink-0">
           {!isLast && (
             <button
               type="button"
@@ -73,7 +72,7 @@ export function QuranPage() {
         </div>
 
         {/* نقاط التقدّم */}
-        <div className="flex items-center justify-center gap-1.5 mt-4 shrink-0">
+        <div className="flex items-center justify-center gap-1.5 mt-5 shrink-0">
           {STEPS.map((s, i) => (
             <button
               key={s.titleKey}
@@ -87,10 +86,10 @@ export function QuranPage() {
         </div>
 
         {/* سطر البانل الخافت */}
-        <p className="q-hint-text text-center mt-2.5 mb-0 shrink-0">{t('quran.comingSoonHint')}</p>
+        <p className="q-hint-text text-center mt-3 mb-0 shrink-0">{t('quran.comingSoonHint')}</p>
 
         {/* زر pill + سهم الرجوع */}
-        <div className="flex items-center gap-3 mt-4 mb-[58px] lg:mb-0 shrink-0 w-full max-w-[440px] mx-auto">
+        <div className="flex items-center gap-3 mt-5 mb-[64px] lg:mb-0 shrink-0 w-full max-w-[440px] mx-auto">
           <button
             type="button"
             className="q-cta flex-1"
