@@ -54,7 +54,9 @@ function markDismissed() {
  * الإرسال (ملاحظة المالك 2026-12-13). مدخل التثبيت الدائم في الإعدادات
  * (InstallAppCard) باقٍ، فالزر العائم مش ضروري هنا.
  */
-const HIDDEN_ROUTES = ['/support', '/feedback', '/assistant']
+// ‏/quran (2026-12-22): شاشة تعريفية بملء الشاشة بزر واحد أساسي، والزر
+// العائم كان يغطي الـCTA — ومدخل التثبيت باقٍ في الإعدادات
+const HIDDEN_ROUTES = ['/support', '/feedback', '/assistant', '/quran']
 
 function isTextField(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
