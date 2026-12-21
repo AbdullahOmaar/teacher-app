@@ -30,7 +30,8 @@ describe('QuranPage — «الحفظ والقرآن» جولة تعريفية', 
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('قريباً')).toBeInTheDocument()
-    expect(screen.getByText('الحفظ والقرآن')).toBeInTheDocument()
+    // اسم القسم موجود في التوب بار بتاع القشرة — مش مكرر جوه الصفحة
+    expect(screen.queryByText('الحفظ والقرآن')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'يلا نبدأ' })).toBeInTheDocument()
   })
 
