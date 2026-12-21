@@ -106,7 +106,7 @@ export function QuranArchScene() {
           <stop offset="100%" style={{ stopColor: 'var(--q-glow-none)' }} />
         </radialGradient>
         <filter id="q-warm-glow" x="-120%" y="-120%" width="340%" height="340%">
-          <feGaussianBlur stdDeviation="6" />
+          <feGaussianBlur stdDeviation="3" />
         </filter>
         <mask id="q-moon-mask">
           <circle cx="210" cy="146" r="33" fill="#fff" />
@@ -156,7 +156,7 @@ export function QuranArchScene() {
           <path d="M250 296 C260 336 262 396 260 470" />
         </g>
         {/* نوافذ مقوّسة دافئة */}
-        <g filter="url(#q-warm-glow)" opacity="0.45">
+        <g filter="url(#q-warm-glow)" opacity="0.6">
           <g fill="url(#q-window-warm)">
             <path d="M150 446 V424 Q150 410 160 405 Q170 410 170 424 V446 Z" />
             <path d="M200 446 V424 Q200 410 210 405 Q220 410 220 424 V446 Z" />
