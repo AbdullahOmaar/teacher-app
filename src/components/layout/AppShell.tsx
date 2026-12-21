@@ -214,7 +214,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
     avatarUrl && avatarUrl !== failedAvatarSrc ? avatarUrl : null
 
   return (
-    <div className="min-h-screen bg-bg text-text">
+    <div className={`min-h-screen bg-bg text-text${screen === 'quran' ? ' quran-route' : ''}`}>
       {/* مزامنة الحضور أوفلاين تعمل طوال الجلسة (إقلاع + عودة اتصال) */}
       <AttendanceSyncBridge />
       {/* الشريط الجانبي للديسكتوب (3A-930): ≥1024px فقط (hidden تحتها)،

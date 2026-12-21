@@ -632,6 +632,27 @@ a,
 .q-arch-stroke { stroke: var(--q-arch-stroke); }
 
 /* يذوّب حدّ المشهد السفلي في السماء بدل قطع حاد */
+/* مسار «الحفظ والقرآن»: الشاشة كلها مشهد — التوب بار وتاب بار الموبايل
+   شفافين فوق الخلفية، والنصوص فاتحة. مقصور على .quran-route وحده
+   فباقي الشاشات زي ما هي. */
+.quran-route header {
+  background: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  color: #eaf4ff;
+}
+.quran-route header button { color: inherit; }
+.quran-route nav.fixed {
+  background: transparent;
+  border-top-color: transparent;
+  box-shadow: none;
+  color: rgba(234, 244, 255, 0.72);
+}
+.quran-route nav.fixed button { color: rgba(234, 244, 255, 0.72); }
+.quran-route nav.fixed button[aria-current='page'] { color: #eaf4ff; }
+.quran-route nav.fixed button > span { background: transparent; }
+.quran-route nav.fixed button[aria-current='page'] > span { background: rgba(255, 255, 255, 0.14); }
+
 .q-arch-svg {
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0) 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0) 100%);

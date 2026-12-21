@@ -36,12 +36,16 @@ export function QuranPage() {
   const current = STEPS[step]
 
   return (
-    /* المشهد بملء الشاشة: يلغي حشوة main (فوق/جانبين/تحت) فيوصل من
-       التوب بار لتاب بار الموبايل، ويتدحرج مع الصفحة لو زاد المحتوى */
-    <div className="quran-scene relative -mx-4 -mt-[14px] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 rounded-b-2xl overflow-hidden flex flex-col h-[calc(100dvh-49px)] min-h-[560px]">
-      <QuranSky />
+    /* المشهد بملء الشاشة (طلب المالك 2026-12-21 «هات باكجراوند على الشاشة
+       كلها»): طبقة الخلفية ثابتة على كامل نافذة العرض — تغطي التوب بار
+       وتاب بار الموبايل بعد ما بقوا شفافين على المسار ده (.quran-route)،
+       فمفيش حواف بيضا ولا بانل محتوى بحواف مدوّرة */
+    <div className="relative -mx-4 -mt-[14px] -mb-[calc(144px+env(safe-area-inset-bottom,0px))] lg:-mb-10 flex flex-col h-[calc(100dvh-49px)] min-h-[560px]">
+      <div className="quran-scene fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <QuranSky />
+      </div>
 
-      <div className="relative flex flex-col flex-1 w-full max-w-[680px] mx-auto px-5 pt-3 pb-[108px] lg:pb-6">
+      <div className="relative z-10 flex flex-col flex-1 w-full max-w-[680px] mx-auto px-5 pt-3 pb-[108px] lg:pb-6">
         {/* الصف العلوي: اسم القسم + تخطي */}
         <div className="flex items-center justify-end shrink-0">
           {!isLast && (
