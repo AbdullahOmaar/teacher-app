@@ -75,7 +75,7 @@ export function QuranSky() {
 export function QuranArchScene() {
   return (
     <svg
-      className="w-full h-full block"
+      className="q-arch-svg w-full h-full block"
       viewBox="0 0 420 470"
       preserveAspectRatio="xMidYMid meet"
       role="presentation"

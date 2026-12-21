@@ -631,6 +631,13 @@ a,
 .q-dome-rim { stroke: var(--q-rim); }
 .q-arch-stroke { stroke: var(--q-arch-stroke); }
 
+/* يذوّب حدّ المشهد السفلي في السماء بدل قطع حاد */
+.q-arch-svg {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0) 100%);
+}
+
+
 .q-glass {
   background: linear-gradient(160deg, var(--q-glass-top) 0%, var(--q-glass-bottom) 100%);
   border: 1px solid var(--q-glass-border);
