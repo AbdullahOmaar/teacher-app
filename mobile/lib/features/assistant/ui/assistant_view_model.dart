@@ -218,6 +218,7 @@ class AssistantChatViewModel extends Notifier<AssistantChatState> {
               ChatTextMessage(
                 id: _nextId++,
                 text: readStr(reply.result['text']),
+                options: reply.options,
               ),
             ),
           );
@@ -228,6 +229,8 @@ class AssistantChatViewModel extends Notifier<AssistantChatState> {
                 id: _nextId++,
                 tool: reply.tool,
                 result: reply.result,
+                answerText: reply.answerText,
+                options: reply.options,
               ),
             ),
           );
@@ -284,6 +287,16 @@ class AssistantChatViewModel extends Notifier<AssistantChatState> {
         readStr(p['group_id']),
       );
       final lines = <ProposalLine>[
+        // (D140) مطابقة مش حرفية تُعرض كاستبدال صريح قبل التأكيد.
+        if (readStr(p['group_recovered_from']).isNotEmpty)
+          ProposalLine(
+            labelKey: 'assistant_field_group',
+            valueKey: 'assistant_group_recovered_line',
+            valueParams: {
+              'written': readStr(p['group_recovered_from']),
+              'resolved': groupName ?? readStr(p['group_id']),
+            },
+          ),
         ProposalLine(
           labelKey: 'assistant_field_name',
           value: readStr(p['name']),
@@ -372,7 +385,173 @@ class AssistantChatViewModel extends Notifier<AssistantChatState> {
         ],
       );
     }
-    // أداة غير معروفة: اسم الأداة عنوانًا + مدخلات الحمولة حرفيًا.
+    if (reply.tool == 'batch_actions') {
+      // إجراء مجمّع: سطر لكل خطوة بترتيب التنفيذ بأسماء محلولة،
+      // وسطر تصريح لكل خطوة مُتخطّاة عند التخطيط بسببها.
+      final lines = <ProposalLine>[];
+      for (final step in readRecords(p['steps'])) {
+        final sp = step['payload'];
+        if (sp is! Map) continue;
+        final payload = Map<String, Object?>.from(sp);
+        switch (readStr(step['tool'])) {
+          case 'add_student':
+            final groupName = await _service.groupName(
+              teacherId,
+              readStr(payload['group_id']),
+            );
+            lines.add(
+              ProposalLine(
+                labelKey: 'assistant_proposal_add_student',
+                value:
+                    '${readStr(payload['name'])} — ${groupName ?? readStr(payload['group_id'])}',
+              ),
+            );
+          case 'generate_sessions':
+            final groupName = await _service.groupName(
+              teacherId,
+              readStr(payload['group_id']),
+            );
+            lines.add(
+              ProposalLine(
+                labelKey: 'assistant_proposal_generate_sessions',
+                labelParams: {'month': readStr(payload['month'])},
+                value: groupName ?? readStr(payload['group_id']),
+              ),
+            );
+          case 'set_homework':
+            final studentName = await _service.studentName(
+              teacherId,
+              readStr(payload['student_id']),
+            );
+            lines.add(
+              ProposalLine(
+                labelKey: payload['done'] == true
+                    ? 'assistant_proposal_set_homework_done'
+                    : 'assistant_proposal_set_homework_missing',
+                value: studentName ?? readStr(payload['student_id']),
+              ),
+            );
+        }
+      }
+      for (final skipped in readRecords(p['skipped'])) {
+        lines.add(
+          ProposalLine(
+            labelKey: 'assistant_batch_skipped_label',
+            valueKey: 'assistant_batch_skipped_value',
+            valueParams: {
+              'tool': readStr(skipped['tool']),
+              'reason': readStr(skipped['reason']),
+            },
+          ),
+        );
+      }
+      return ChatProposalMessage(
+        id: id,
+        tool: reply.tool,
+        runId: reply.runId,
+        payloadHash: reply.payloadHash,
+        expiresAt: DateTime.tryParse(reply.expiresAt),
+        titleKey: 'assistant_proposal_batch',
+        lines: lines,
+      );
+    }
+    if (reply.tool == 'create_alert_rule') {
+      return ChatProposalMessage(
+        id: id,
+        tool: reply.tool,
+        runId: reply.runId,
+        payloadHash: reply.payloadHash,
+        expiresAt: DateTime.tryParse(reply.expiresAt),
+        titleKey: 'assistant_proposal_alert_rule',
+        lines: [
+          ProposalLine(
+            labelKey: 'assistant_field_condition',
+            valueKey: 'assistant_alert_condition_absence',
+            valueParams: {'count': readNum(p['min_absences']).toInt()},
+          ),
+        ],
+      );
+    }
+    if (reply.tool == 'delete_alert_rule') {
+      final min = readNum(p['min_absences']).toInt();
+      return ChatProposalMessage(
+        id: id,
+        tool: reply.tool,
+        runId: reply.runId,
+        payloadHash: reply.payloadHash,
+        expiresAt: DateTime.tryParse(reply.expiresAt),
+        titleKey: 'assistant_proposal_delete_alert_rule',
+        lines: [
+          ProposalLine(
+            labelKey: 'assistant_field_condition',
+            valueKey: min == 0
+                ? 'assistant_alert_delete_all'
+                : 'assistant_alert_condition_absence',
+            valueParams: min == 0 ? const {} : {'count': min},
+          ),
+        ],
+      );
+    }
+    if (reply.tool == 'create_reminder') {
+      return ChatProposalMessage(
+        id: id,
+        tool: reply.tool,
+        runId: reply.runId,
+        payloadHash: reply.payloadHash,
+        expiresAt: DateTime.tryParse(reply.expiresAt),
+        titleKey: 'assistant_proposal_reminder',
+        lines: [
+          ProposalLine(
+            labelKey: 'assistant_field_note',
+            value: readStr(p['note']),
+          ),
+          ProposalLine(
+            labelKey: 'assistant_field_due_date',
+            value: readStr(p['due_date']),
+          ),
+        ],
+      );
+    }
+    if (reply.tool == 'memory_remember') {
+      return ChatProposalMessage(
+        id: id,
+        tool: reply.tool,
+        runId: reply.runId,
+        payloadHash: reply.payloadHash,
+        expiresAt: DateTime.tryParse(reply.expiresAt),
+        titleKey: 'assistant_proposal_mem_remember',
+        lines: [
+          ProposalLine(
+            labelKey: 'assistant_field_mem_key',
+            value: readStr(p['mem_key']),
+          ),
+          ProposalLine(
+            labelKey: 'assistant_field_mem_value',
+            value: readStr(p['mem_value']),
+          ),
+        ],
+      );
+    }
+    if (reply.tool == 'memory_forget') {
+      final memKey = readStr(p['mem_key']);
+      return ChatProposalMessage(
+        id: id,
+        tool: reply.tool,
+        runId: reply.runId,
+        payloadHash: reply.payloadHash,
+        expiresAt: DateTime.tryParse(reply.expiresAt),
+        titleKey: 'assistant_proposal_mem_forget',
+        lines: [
+          ProposalLine(
+            labelKey: 'assistant_field_mem_key',
+            value: memKey,
+            valueKey: memKey.isEmpty ? 'assistant_mem_forget_all' : null,
+          ),
+        ],
+      );
+    }
+    // أداة غير معروفة: اسم الأداة عنوانًا + مدخلات الحمولة بأسطر
+    // مصممة (قيم مركّبة تُفكّك نصيًا — لا حمولة خام مشوّهة).
     return ChatProposalMessage(
       id: id,
       tool: reply.tool,
@@ -381,7 +560,10 @@ class AssistantChatViewModel extends Notifier<AssistantChatState> {
       expiresAt: DateTime.tryParse(reply.expiresAt),
       lines: [
         for (final entry in p.entries)
-          ProposalLine(labelRaw: entry.key, value: readStr(entry.value)),
+          ProposalLine(
+            labelRaw: entry.key,
+            value: genericValueText(entry.value, '، '),
+          ),
       ],
     );
   }
@@ -410,27 +592,61 @@ class AssistantChatViewModel extends Notifier<AssistantChatState> {
           ref.invalidate(attendanceRepositoryProvider);
         case 'generate_sessions':
           ref.invalidate(scheduleRepositoryProvider);
+        case 'batch_actions':
+          // الحزمة قد تلمس أي مجال — إبطال شامل للمستودعات الأربعة.
+          ref.invalidate(studentsRepositoryProvider);
+          ref.invalidate(groupsRepositoryProvider);
+          ref.invalidate(scheduleRepositoryProvider);
+          ref.invalidate(attendanceRepositoryProvider);
       }
-      if (message.tool == 'generate_sessions') {
-        final created = readNum(result.result['created']);
+      // لا فقاعة «اتنفذ بنجاح» منفصلة: البطاقة تنكمش لسطر الحالة
+      // بنفس النص (مرآة الويب). الاستثناءات تحمل معلومة زائدة:
+      // توليد الحصص (العدد)، حفظ الذاكرة (البند + خيارات ما بعد
+      // التنفيذ)، وتنفيذ الحزمة الجزئي (ما تُخطّي ولماذا).
+      if (message.tool == 'memory_remember') {
+        state = state.copyWith(
+          messages: _withMessage(
+            ChatTextMessage(
+              id: _nextId++,
+              textKey: 'assistant_mem_saved_msg',
+              params: {'value': readStr(result.result['mem_value'])},
+              options: result.options,
+            ),
+          ),
+        );
+      } else if (message.tool == 'generate_sessions') {
         state = state.copyWith(
           messages: _withMessage(
             ChatTextMessage(
               id: _nextId++,
               textKey: 'assistant_executed_created',
-              params: {'count': created.toInt()},
+              params: {'count': readNum(result.result['created']).toInt()},
             ),
           ),
         );
-      } else {
-        state = state.copyWith(
-          messages: _withMessage(
-            ChatTextMessage(
-              id: _nextId++,
-              textKey: 'assistant_executed_msg',
+      } else if (message.tool == 'batch_actions') {
+        final skippedSteps = readRecords(result.result['skipped']);
+        if (skippedSteps.isNotEmpty) {
+          state = state.copyWith(
+            messages: _withMessage(
+              ChatTextMessage(
+                id: _nextId++,
+                textKey: 'assistant_batch_partial_msg',
+                params: {
+                  'done': readRecords(result.result['steps']).length,
+                  'skipped': skippedSteps.length,
+                  // سطر لكل مُتخطّى: «toolId\tالسبب» — الـView يترجم
+                  // اسم الأداة المعروفة ويعرض السبب كما رجع.
+                  'detail': skippedSteps
+                      .map(
+                        (s) => '${readStr(s['tool'])}\t${readStr(s['reason'])}',
+                      )
+                      .join('\n'),
+                },
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
     } on AppError catch (e) {
       // 409 ← نص التعارض؛ وإلا رسالة الفشل العامة للاقتراح.
@@ -474,16 +690,10 @@ class AssistantChatViewModel extends Notifier<AssistantChatState> {
     } catch (_) {
       // البطاقة تُقفل محليًا على أي حال.
     }
+    // لا فقاعة منفصلة بنفس الرسالة: البطاقة تنكمش لسطر حالة
+    // يعرض «اتلغى/اتوقف» (مرآة الويب — إصلاح تكرار 2026-12-04).
     final nextState = stop ? ProposalState.stopped : ProposalState.cancelled;
-    state = state.copyWith(
-      messages: [
-        ..._replaceProposal(message.id, nextState),
-        ChatTextMessage(
-          id: _nextId++,
-          textKey: stop ? 'assistant_stopped_msg' : 'assistant_cancelled_msg',
-        ),
-      ],
-    );
+    state = state.copyWith(messages: _replaceProposal(message.id, nextState));
   }
 
   /// فتح منتقي المجموعة — الاستعلام كسول عند الفتح فقط (مرآة

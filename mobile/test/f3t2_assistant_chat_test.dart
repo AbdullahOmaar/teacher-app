@@ -320,7 +320,7 @@ void main() {
       expect(find.text('2026-11-02 — 4:00 م'), findsOneWidget);
     });
 
-    testWidgets('unknown tool: literal JSON', (tester) async {
+    testWidgets('unknown tool: designed lines, no raw JSON', (tester) async {
       _tallViewport(tester);
       await tester.pumpWidget(
         _harness(
@@ -332,7 +332,10 @@ void main() {
         ),
       );
       await _settle(tester);
-      expect(find.textContaining('"foo": "bar"'), findsOneWidget);
+      expect(find.text('نتيجة القراءة'), findsOneWidget);
+      expect(find.text('foo: '), findsOneWidget);
+      expect(find.text('bar'), findsOneWidget);
+      expect(find.textContaining('"foo"'), findsNothing);
     });
   });
 
@@ -486,11 +489,10 @@ void main() {
       await _sendText(tester, 'أضف طالب أحمد');
       await tester.tap(find.text('إلغاء'));
       await _settle(tester);
-      // مرآة الويب: نص الإلغاء في بطاقة الاقتراح نفسها + رسالة
-      // نصية منفصلة — فيظهر مرتين.
+      // مرآة الويب: البطاقة تنكمش لسطر حالة واحد — بلا فقاعة مكررة.
       expect(
         find.text('اتلغى الاقتراح — مفيش حاجة اتنفذت.'),
-        findsWidgets,
+        findsOneWidget,
       );
     });
 
@@ -514,7 +516,7 @@ void main() {
       await _settle(tester);
       expect(
         find.text('اتوقف — مفيش حاجة اتنفذت.'),
-        findsWidgets,
+        findsOneWidget,
       );
     });
 
@@ -568,7 +570,7 @@ void main() {
       expect(find.byType(TextField), findsNothing);
     });
 
-    testWidgets('no-key status: card without CTA (key screen hidden)',
+    testWidgets('no-key status: no add-key card ever (owner 2026-12-01)',
         (tester) async {
       _tallViewport(tester);
       final service = FakeAssistantService(
@@ -585,10 +587,11 @@ void main() {
         _harness(const AssistantView(), service: service),
       );
       await _settle(tester);
-      // قرار مدير #180 (شاشة مفاتيح BYOK مخفية في v1): البطاقة
-      // تظهر بلا زر إجراء — بلا مدخل تنقّل لشاشة المفاتيح.
-      expect(find.text('لسه ما أضفتش مفتاح مزوّد'), findsOneWidget);
+      // قرار مالك 2026-12-01: كارت «أضف مفتاحك» ممنوع يظهر
+      // للعميل أبدًا — الشاشة بلا بطاقة وبلا ملّحن.
+      expect(find.text('لسه ما أضفتش مفتاح مزوّد'), findsNothing);
       expect(find.text('أضف مفتاحك من الإعدادات'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
     });
 
     testWidgets('session error: designed card + login CTA',

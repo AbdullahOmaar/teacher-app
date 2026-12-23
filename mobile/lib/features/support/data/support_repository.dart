@@ -15,6 +15,10 @@ abstract class SupportRepository {
   /// (0065 غير مطبّقة بعد) فتعرض الصفحة «قريبًا» مصممة.
   Future<List<PlatformAnnouncement>?> myAnnouncements();
 
+  /// إقرار قراءة إعلانات معروضة (0118) — best-effort: غياب
+  /// المهاجرة أو أي خطأ يُبتلع (مرآة `markAnnouncementRead`).
+  Future<void> markAnnouncementsRead(List<String> announcementIds);
+
   /// فتح تذكرة دعم جديدة — يعيد id التذكرة (مرآة `submit_support_ticket`).
   Future<String> submitTicket(SupportTicketInput input);
 

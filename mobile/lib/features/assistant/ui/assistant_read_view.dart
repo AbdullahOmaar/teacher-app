@@ -1,26 +1,48 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/ui/format.dart';
 import 'package:mister/features/assistant/domain/models/assistant_chat.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
-/// عرض نتيجة قراءة منظمة — مرآة `ReadResult` في
-/// `AssistantPage.tsx` حرفيًا (نفس العناوين والحقول والفراغات؛
-/// وأداة غير معروفة ← JSON حرفي باتجاه LTR).
+/// عرض نتيجة قراءة منظمة — مرآة `ReadResult` + `ResultBars` +
+/// `ReadActions` في `AssistantPage.tsx` حرفيًا: نص الإجابة
+/// المختصر عند حضوره، وإلا عرض هيكلي حسب الأداة، وأداة غير
+/// معروفة ← أسطر «تسمية: قيمة» مصممة (لا JSON خام أبدًا)،
+/// وأشرطة نسب وزرّا نسخ/مشاركة تحت النتيجة.
 class AssistantReadView extends StatelessWidget {
   const AssistantReadView({
     required this.tool,
     required this.result,
+    this.answerText,
     super.key,
   });
 
   final String tool;
   final Map<String, Object?> result;
+  final String? answerText;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final shareText = readShareText(
+      result,
+      answerText,
+      l10n.settings_join_separator,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _resultBody(context),
+        _ResultBars(tool: tool, result: result),
+        if (shareText.isNotEmpty) _ReadActions(text: shareText),
+      ],
+    );
+  }
+
+  Widget _resultBody(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleSmall;
@@ -31,6 +53,15 @@ class AssistantReadView extends StatelessWidget {
     switch (tool) {
       case 'assistant_answer':
         return Text(readStr(result['text']), style: bodyStyle);
+      default:
+        break;
+    }
+    // نص الإجابة المختصر من الدالة: عند حضوره يُعرض نصًا واحدًا
+    // بدل التفكيك الهيكلي (مرآة الويب).
+    if (answerText != null && answerText!.isNotEmpty) {
+      return Text(answerText!, style: bodyStyle);
+    }
+    switch (tool) {
       case 'unpaid_students':
         final lines = readRecords(result['students']);
         return Column(
@@ -202,12 +233,41 @@ class AssistantReadView extends StatelessWidget {
           ],
         );
       default:
-        return Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text(
-            const JsonEncoder.withIndent('  ').convert(result),
-            style: theme.textTheme.bodySmall,
-          ),
+        // احتياطي مصمم لأي أداة قراءة غير معروفة الشكل
+        // (group_report/compare_groups وغيرها): أسطر
+        // «تسمية: قيمة» — الـJSON الخام لا يصل للشاشة أبدًا.
+        final entries = genericReadEntries(
+          result,
+          l10n.settings_join_separator,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.assistant_read_generic_title, style: titleStyle),
+            const SizedBox(height: 4),
+            if (entries.isEmpty)
+              Text(l10n.assistant_read_generic_empty, style: bodyStyle)
+            else
+              for (final entry in entries)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(bottom: 2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${entry.label}: ', style: mutedStyle),
+                      Expanded(
+                        child: Text(
+                          entry.value,
+                          style: bodyStyle?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
         );
     }
   }
@@ -227,5 +287,156 @@ class AssistantReadView extends StatelessWidget {
   String _sessionTime(String startTime) {
     if (startTime.isEmpty) return '';
     return formatTimeOfDay(startTime);
+  }
+}
+
+/// أشرطة النسب في بطاقات النتائج — مرآة `ResultBars` في الويب.
+class _ResultBars extends StatelessWidget {
+  const _ResultBars({required this.tool, required this.result});
+
+  final String tool;
+  final Map<String, Object?> result;
+
+  @override
+  Widget build(BuildContext context) {
+    final bars = resultBars(tool, result);
+    if (bars.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    final mutedStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: colors.muted,
+        );
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final bar in bars)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          bar.labelKey == 'assistant_bar_homework_rate'
+                              ? l10n.assistant_bar_homework_rate
+                              : bar.labelRaw ?? '',
+                          style: mutedStyle,
+                        ),
+                      ),
+                      Text('${bar.rate}%', style: mutedStyle),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: (bar.rate / 100).clamp(0, 1).toDouble(),
+                      minHeight: 6,
+                      backgroundColor: colors.soft,
+                      color: colors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// نسخ/مشاركة نتيجة الاستعلام — مرآة `ReadActions` في الويب:
+/// فشل الحافظة/إلغاء المشاركة بلا أثر مرئي (المحتوى ظاهر أصلًا).
+class _ReadActions extends StatefulWidget {
+  const _ReadActions({required this.text});
+
+  final String text;
+
+  @override
+  State<_ReadActions> createState() => _ReadActionsState();
+}
+
+class _ReadActionsState extends State<_ReadActions> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.text));
+      if (!mounted) return;
+      setState(() => _copied = true);
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted) setState(() => _copied = false);
+      });
+    } catch (_) {
+      // الحافظة غير متاحة في هذا السياق — بلا أثر مرئي.
+    }
+  }
+
+  Future<void> _share() async {
+    try {
+      await SharePlus.instance.share(ShareParams(text: widget.text));
+    } catch (_) {
+      // إلغاء المستخدم لورقة المشاركة — ليس خطأً يُعرض.
+      await _copy();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.appColors;
+    Widget action(IconData icon, String label, VoidCallback onTap) {
+      return Material(
+        color: colors.soft,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: colors.muted),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.muted,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 8),
+      child: Wrap(
+        spacing: 6,
+        children: [
+          action(
+            _copied ? Icons.check : Icons.copy_outlined,
+            _copied ? l10n.assistant_copied_msg : l10n.assistant_copy_result,
+            _copy,
+          ),
+          action(
+            Icons.share_outlined,
+            l10n.assistant_share_result,
+            _share,
+          ),
+        ],
+      ),
+    );
   }
 }
