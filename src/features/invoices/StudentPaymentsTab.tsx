@@ -12,6 +12,7 @@ import { useStudentInvoices, useStudentPayments } from './hooks'
 import { IssueInvoicesSheet } from './sheets'
 import { monthStartStr, todayStr } from '../home/api'
 import { t } from '../../i18n'
+import { UnfinishedOpNotice } from '../../components/UnfinishedOpNotice'
 
 /**
  * تبويب المدفوعات في ملف الطالب (المرجع §3.4): ملخص الرصيد المستحق، زر
@@ -46,6 +47,7 @@ export function StudentPaymentsTab({
 
   return (
     <div>
+      <UnfinishedOpNotice kind="payment" />
       <Card className="rise-in">
         <div className="flex items-center justify-between gap-2">
           <div>

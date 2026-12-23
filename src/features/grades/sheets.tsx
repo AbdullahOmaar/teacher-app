@@ -52,6 +52,7 @@ export function AssessmentFormSheet({
   teacherId,
   groups,
   initial,
+  defaultGroupId,
   onClose,
   onDeleted,
 }: {
@@ -59,6 +60,8 @@ export function AssessmentFormSheet({
   groups: GroupRow[]
   /** عند التعديل: التقييم الحالي؛ عند الإنشاء: undefined */
   initial?: AssessmentRow
+  /** (QA-3) المجموعة المفتوحة في الصفحة — الافتراضي عند الإنشاء */
+  defaultGroupId?: string
   onClose: () => void
   /** يُستدعى بعد حذف ناجح (للتنقل بعيداً عن صفحة التفاصيل مثلاً) */
   onDeleted?: () => void
@@ -74,7 +77,12 @@ export function AssessmentFormSheet({
   const formGroups = groups.filter(
     (g) => g.archived_at == null || g.id === initial?.group_id,
   )
-  const [groupId, setGroupId] = useState(initial?.group_id ?? formGroups[0]?.id ?? '')
+  const [groupId, setGroupId] = useState(
+    initial?.group_id ??
+      formGroups.find((g) => g.id === defaultGroupId)?.id ??
+      formGroups[0]?.id ??
+      '',
+  )
   const [date, setDate] = useState(initial?.assess_date ?? todayStr())
   const [maxScore, setMaxScore] = useState(String(initial?.max_score ?? 20))
   const [passScore, setPassScore] = useState(String(initial?.pass_score ?? 10))
@@ -202,8 +210,8 @@ export function AssessmentFormSheet({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('grades.formMaxLabel')} error={maxFieldError ?? undefined}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.5"
               inputMode="decimal"
@@ -213,8 +221,8 @@ export function AssessmentFormSheet({
             />
           </Field>
           <Field label={t('grades.formPassLabel')} error={passError ?? undefined}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.5"
               inputMode="decimal"
@@ -293,7 +301,7 @@ export function ExamBuilderSheet({
   const points = parseFloat(normalizeArabicNumberText(pts))
   // نفس قواعد نموذج الإضافة، من مصدر واحد (validateQuestionInput) —
   // الأخطاء تظهر تحت حقلها (نمط passAboveMax في نموذج التقييم).
-  const qErrors = validateQuestionInput({ text, points })
+  const qErrors = validateQuestionInput({ text, points, max_score: assessment.max_score })
   const valid = Object.keys(qErrors).length === 0
 
   const resetForm = () => {
@@ -408,8 +416,8 @@ export function ExamBuilderSheet({
             <TextInput value={ans} onChange={(e) => setAns(e.target.value)} placeholder={t('grades.builderAnswerPlaceholder')} />
           </Field>
           <Field label={t('grades.builderPointsLabel')} error={qErrors.points}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.5"
               inputMode="decimal"

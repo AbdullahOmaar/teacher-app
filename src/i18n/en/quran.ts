@@ -23,4 +23,9 @@ export const quran = {
   trackingTitle: "Progress tracking",
   trackingBody:
     "A clear picture for every student: what they've memorized, what's next, and what needs revision — all in one view.",
+  skip: "Skip",
+  start: "Let's start",
+  next: "Next",
+  back: "Back",
+  stepLabel: "Step",
 }

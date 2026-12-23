@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { AlertCircle } from 'lucide-react'
 
 /** حقل موحد: هدف 52px، انحناء 12px، نص جسم 15px (بحث §5).
@@ -57,7 +57,12 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} className={`${inputCls} ${props.className ?? ''}`} />
 }
 
-export function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextArea(
+  props: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+    /** React 19 يمرّر ref كخاصية عادية — مطلوب لتركيز الحقل برمجياً */
+    ref?: Ref<HTMLTextAreaElement>
+  },
+) {
   return (
     <textarea
       {...props}

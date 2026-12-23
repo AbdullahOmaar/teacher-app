@@ -46,6 +46,7 @@ export function ExportPage() {
   const [exportErr, setExportErr] = useState<string | null>(null)
 
   const [importText, setImportText] = useState('')
+  const [importMode, setImportMode] = useState<'skip' | 'update'>('skip')
   const quickImport = useQuickImportStudents(teacherId)
   const [importMsg, setImportMsg] = useState<string | null>(null)
 
@@ -80,14 +81,21 @@ export function ExportPage() {
 
   const handleQuickImport = () => {
     setImportMsg(null)
-    quickImport.mutate(importText, {
+    quickImport.mutate({ text: importText, mode: importMode }, {
       onSuccess: (res) => {
         const parts = [t('settings.importCreated', { count: res.created })]
         if (res.enrolled > 0) parts.push(t('settings.importEnrolled', { count: res.enrolled }))
+        if (res.duplicates > 0) {
+          parts.push(
+            importMode === 'update'
+              ? t('settings.importUpdated', { count: res.updated })
+              : t('settings.importDuplicates', { count: res.duplicates }),
+          )
+        }
         if (res.skippedLines > 0) parts.push(t('settings.importSkipped', { count: res.skippedLines }))
         if (res.errors.length > 0) parts.push(t('settings.importFailedLines', { count: res.errors.length }))
         setImportMsg(parts.join(t('settings.joinSeparator')))
-        if (res.created > 0) setImportText('')
+        if (res.created > 0 || res.updated > 0) setImportText('')
       },
     })
   }
@@ -162,6 +170,25 @@ export function ExportPage() {
             onChange={(e) => setImportText(e.target.value)}
           />
         </Field>
+        <div className="mb-3">
+          <p className="text-muted text-[12.5px] mt-0 mb-1.5">{t('settings.quickImportDupHint')}</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('settings.quickImportModeLabel')}>
+            <Button
+              size="sm"
+              variant={importMode === 'skip' ? 'primary' : 'soft'}
+              onClick={() => setImportMode('skip')}
+            >
+              {t('settings.quickImportModeSkip')}
+            </Button>
+            <Button
+              size="sm"
+              variant={importMode === 'update' ? 'primary' : 'soft'}
+              onClick={() => setImportMode('update')}
+            >
+              {t('settings.quickImportModeUpdate')}
+            </Button>
+          </div>
+        </div>
         {importMsg && (
           <p className="text-[13.5px] bg-soft rounded-xl px-3 py-2 mb-3 mt-0">{importMsg}</p>
         )}

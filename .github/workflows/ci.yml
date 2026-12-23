@@ -26,7 +26,7 @@ name: CI
 #   للتشغيل اليدوي عند الحاجة، لكنها خارج خط الـCI نهائياً.
 #
 # تظبيط الخط (طلب المالك «او ظبط» — قرار مدير 2026-12-02):
-# - تشغيلة واحدة نشطة لكل فرع/PR (concurrency + cancel-in-progress).
+# - تشغيلة واحدة نشطة لكل وظيفة/فرع (concurrency على مستوى الوظيفة).
 # - فلاتر مسارات: PR المستندات فقط لا يشغّل CI الويب أصلاً، ووظيفة
 #   المتصفح (e2e-smoke) تجري فقط عندما تمسّ التغييرات ملفات
 #   التطبيق (وظيفة changes بالأسفل).
@@ -50,11 +50,15 @@ on:
 permissions:
   contents: read
 
-# تشغيلة واحدة نشطة لكل فرع/PR: أي تحديث جديد يلغي القديمة تلقائياً
+# تشغيلة واحدة نشطة لكل وظيفة/فرع: أي تحديث جديد يلغي القديمة تلقائياً
 # (لا تشغيلتين لنفس الرأس أبداً — درس #225).
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+#
+# التزامن على مستوى الوظيفة، مش على مستوى الـworkflow: مجموعة الـworkflow
+# كانت بتلغي التشغيلة القديمة كلها — بما فيها وظيفة e2e-smoke وهي في
+# الطابور مستنية دورها على حساب الديمو المشترك (مجموعتها e2e-demo-account
+# وcancel-in-progress مقفول عندها). النتيجة كانت e2e بيتلغي بدل ما يستنى،
+# فبوابة الدمج بتبقى حمراء على رأس سليم. كل وظيفة بتاخد مجموعة خاصة بيها،
+# وe2e-smoke سايبة مجموعتها المشتركة زي ما هي.
 
 jobs:
   changes:
@@ -63,6 +67,9 @@ jobs:
     # عندها فقط. أي غموض (فرع جديد/-diff فارغ) = app=true (الأأمن:
     # الفحص يجري ولا يُتخطى بالخطأ).
     runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-changes
+      cancel-in-progress: true
     outputs:
       app: ${{ steps.detect.outputs.app }}
     steps:
@@ -95,6 +102,9 @@ jobs:
 
   check-and-test:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-check-and-test
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -126,6 +136,9 @@ jobs:
 
   security-scan:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-security-scan
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

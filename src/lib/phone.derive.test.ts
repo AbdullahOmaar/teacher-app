@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   PHONE_EMAIL_DOMAIN,
+  identifierFieldLabels,
   derivePhoneEmail,
   phonePasswordEnabledFromEnv,
   stripDerivedPhoneEmail,
@@ -45,14 +46,28 @@ describe('stripDerivedPhoneEmail — لا بريد مشتق يوصل للمست�
   })
 })
 
-describe('phonePasswordEnabledFromEnv — العلم مقفول افتراضياً (قرار 2026-12-12)', () => {
-  it('مفتوح عند غياب المتغيّر', () => {
+describe('phonePasswordEnabledFromEnv — العلم مقفول افتراضياً ويُفتح بـtrue', () => {
+  it('مقفول عند غياب المتغيّر', () => {
     expect(phonePasswordEnabledFromEnv({})).toBe(false)
   })
   it('يُقفل بـfalse حرفياً', () => {
     expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'false' })).toBe(false)
   })
-  it('أي قيمة أخرى تبقيه مفتوحاً', () => {
+  it('أي قيمة غير true تبقيه مقفولاً', () => {
     expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'true' })).toBe(true)
+    expect(phonePasswordEnabledFromEnv({ VITE_PHONE_PASSWORD_ENABLED: 'yes' })).toBe(false)
+  })
+})
+
+describe('identifierFieldLabels — ليب خانة الدخول حسب العلم', () => {
+  it('العلم مفتوح (الديمو): الخانة تقول إيميل أو رقم موبايل', () => {
+    const l = identifierFieldLabels(true)
+    expect(l.labelKey).toBe('auth.identifierLabel')
+    expect(l.placeholderKey).toBe('auth.identifierPlaceholder')
+  })
+  it('العلم مقفول (البرودكشن): الخانة تقول بريد إلكتروني بس — مفيش وعد برقم', () => {
+    const l = identifierFieldLabels(false)
+    expect(l.labelKey).toBe('auth.emailLabel')
+    expect(l.placeholderKey).toBeNull()
   })
 })

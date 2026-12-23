@@ -27,5 +27,4 @@ export const feedback = {
   statusError: 'تعذّر تحديث حالة الملاحظة — حاول تاني.',
   authorYou: 'أنت',
   authorMember: 'عضو بالفريق',
-  unreadTitle: '{count} غير مقروءة',
 }

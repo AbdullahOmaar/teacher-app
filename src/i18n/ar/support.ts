@@ -47,6 +47,14 @@ export const support = {
   replyRequired: 'اكتب الرد الأول.',
   authorYou: 'أنت',
   authorAdmin: 'إدارة المنصة',
-  messagesCount: '{count} رسائل',
+  /** جمع الرسائل بصيغ CLDR: one «رسالة واحدة»، two «رسالتان»، few (3–10) «رسائل»، many/other «رسالة» */
+  messagesCount: {
+    zero: 'لا رسائل',
+    one: 'رسالة واحدة',
+    two: 'رسالتان',
+    few: '{count} رسائل',
+    many: '{count} رسالة',
+    other: '{count} رسالة',
+  },
   lastReplyLabel: 'آخر رد',
 }

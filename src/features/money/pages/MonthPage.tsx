@@ -5,6 +5,7 @@ import { Building2, Pencil, Pin, Plus, Trash2, Wallet } from 'lucide-react'
 import { useToast } from '../../../components/ui/toast'
 import { Button } from '../../../components/ui/Button'
 import { EmptyState } from '../../../components/ui/EmptyState'
+import { DangerConfirmSheet } from '../../../components/ui/DangerConfirmSheet'
 import { ErrorState, LoadingState } from '../../../components/ui/states'
 import { formatMoney } from '../../../lib/format'
 import type { ExpenseRow, RecurringExpenseRow } from '../../../types/database'
@@ -151,6 +152,8 @@ function MonthContent({ teacherId }: { teacherId: string }) {
   const recurringQ = useRecurringExpenses(teacherId, isOwner)
 
   const delExpense = useDeleteExpense(teacherId ?? '')
+  // (QA-3 #5) حذف المصروف كان بضغطة واحدة بلا تأكيد ولا تراجع — بقى حوار تأكيد
+  const [expenseToDelete, setExpenseToDelete] = useState<ExpenseRow | null>(null)
   const delRecurring = useDeleteRecurring(teacherId ?? '')
   const applyRecurring = useApplyRecurring(teacherId ?? '')
 
@@ -418,12 +421,7 @@ function MonthContent({ teacherId }: { teacherId: string }) {
                     <button
                       type="button"
                       disabled={delExpense.isPending}
-                      onClick={() =>
-                        delExpense.mutate(exp.id, {
-                          onSuccess: () => toast(t('money.expenseDeletedToast')),
-                          onError: () => toast(t('money.deleteErrorToast')),
-                        })
-                      }
+                      onClick={() => setExpenseToDelete(exp)}
                       aria-label={t('money.delete')}
                       title={t('money.delete')}
                       className="w-10 h-10 flex items-center justify-center bg-transparent border-0 cursor-pointer text-bad-text disabled:opacity-40"
@@ -519,6 +517,27 @@ function MonthContent({ teacherId }: { teacherId: string }) {
             setExpenseSheet(null)
             toast(msg)
           }}
+        />
+      )}
+      {expenseToDelete && (
+        <DangerConfirmSheet
+          open
+          title={t('money.deleteExpenseTitle')}
+          entityName={`${expenseToDelete.category} · ${formatMoney(expenseToDelete.amount)}`}
+          lines={[t('money.deleteExpenseLine')]}
+          mode="delete"
+          confirmLabel={t('money.delete')}
+          pending={delExpense.isPending}
+          onConfirm={() =>
+            delExpense.mutate(expenseToDelete.id, {
+              onSuccess: () => {
+                setExpenseToDelete(null)
+                toast(t('money.expenseDeletedToast'))
+              },
+              onError: () => toast(t('money.deleteErrorToast')),
+            })
+          }
+          onClose={() => setExpenseToDelete(null)}
         />
       )}
       {recurringSheet && teacherId && (

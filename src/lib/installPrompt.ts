@@ -33,6 +33,9 @@ if (typeof window !== 'undefined') {
     installed = true
     emit()
   })
+  // تغيّر وضع العرض (تثبيت/فتح كتطبيق) أثناء الجلسة: يخفي زر التثبيت
+  // فوراً بدل انتظار إعادة تحميل — طلب المالك 2026-12-21
+  window.matchMedia?.('(display-mode: standalone)')?.addEventListener?.('change', () => emit())
 }
 
 function subscribe(onChange: () => void): () => void {

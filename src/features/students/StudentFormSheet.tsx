@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Save } from 'lucide-react'
+import { GuardianPhoneField } from '../../components/ui/GuardianPhoneField'
+import { normalizeGuardianPhone } from '../../lib/guardianPhone'
 import { Sheet } from '../../components/ui/Sheet'
 import { Button } from '../../components/ui/Button'
 import { Field, FormError, TextInput } from '../../components/ui/form'
@@ -12,6 +14,10 @@ import {
 } from './hooks'
 import { findStudentPhoneClash, validateStudentName, validateStudentPhones, type AtomicEnrollmentInput, type StudentPhoneClash } from './api'
 import { t } from '../../i18n'
+import { normalizeArabicNumberText } from '../../lib/digits'
+
+/** (QA-1) رقم من نص قد يكون بأرقام مشرقية — تطبيع ثم تحليل */
+const numOf = (v: string) => Number(normalizeArabicNumberText(v).trim())
 
 interface StudentFormSheetProps {
   onClose: () => void
@@ -58,6 +64,7 @@ export function StudentFormSheet({
   const [phone, setPhone] = useState(initial?.phone ?? '')
   const [guardianName, setGuardianName] = useState(initial?.guardian_name ?? '')
   const [guardianPhone, setGuardianPhone] = useState(initial?.guardian_phone ?? '')
+  const [guardianCountry, setGuardianCountry] = useState('20')
   const [levelNote, setLevelNote] = useState(initial?.level_note ?? '')
   const [error, setError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
@@ -98,6 +105,9 @@ export function StudentFormSheet({
   const patchDraft = (gid: string, patch: Partial<GroupDraft>) =>
     setDrafts((prev) => ({ ...prev, [gid]: { ...prev[gid], ...patch } }))
 
+  const normalizedGuardian = normalizeGuardianPhone(guardianPhone, guardianCountry)
+  const clashKey = `${emptyToNull(phone) ?? ''}|${normalizedGuardian ?? ''}`
+
   const save = async () => {
     setError(null)
     setNameError(null)
@@ -109,13 +119,14 @@ export function StudentFormSheet({
     // (طلب المالك 2026-12-11) أرقام/رموز بس في الاسم مرفوضة — كانت بتتحفظ
     const nameIssue = validateStudentName(name)
     if (nameIssue) return setNameError(nameIssue)
+    if (guardianPhone.trim() && !normalizedGuardian) return setError(t('students.formGuardianPhoneError'))
     const input: StudentInput = {
       name: name.trim(),
       grade: emptyToNull(grade),
       school: emptyToNull(school),
       phone: emptyToNull(phone),
       guardian_name: emptyToNull(guardianName),
-      guardian_phone: emptyToNull(guardianPhone),
+      guardian_phone: normalizedGuardian,
       level_note: emptyToNull(levelNote),
       paused: initial?.paused ?? false,
     }
@@ -124,7 +135,6 @@ export function StudentFormSheet({
     if (phoneError) return setError(phoneError)
     // (MR-D124) الرقم المكرر كان بيتقبل بصمت — هنا تحذير صريح باسم
     // الطالب التاني وقرار للمدرس (مش منع: إخوات بيشاركوا رقم ولي الأمر).
-    const clashKey = `${input.phone ?? ''}|${input.guardian_phone ?? ''}`
     if (confirmedClashKeyRef.current !== clashKey) {
       const clash = await findStudentPhoneClash(teacherId, input, initial?.id)
       if (clash) {
@@ -138,10 +148,10 @@ export function StudentFormSheet({
     for (const g of groups) {
       const draft = drafts[g.id]
       if (!draft?.checked) continue
-      const priceNum = draft.price.trim() === '' ? null : Number(draft.price)
+      const priceNum = draft.price.trim() === '' ? null : numOf(draft.price)
       if (priceNum !== null && (!Number.isFinite(priceNum) || priceNum < 0))
         return setError(t('students.formSpecialPriceError', { name: g.name }))
-      const prepaidNum = draft.prepaid.trim() === '' ? null : Number(draft.prepaid)
+      const prepaidNum = draft.prepaid.trim() === '' ? null : numOf(draft.prepaid)
       if (prepaidNum !== null && (!Number.isInteger(prepaidNum) || prepaidNum < 0))
         return setError(t('students.formPrepaidError', { name: g.name }))
       enrolments.push({
@@ -226,13 +236,12 @@ export function StudentFormSheet({
       <Field label={t('students.studentPhoneLabel')}>
         <TextInput type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01xxxxxxxxx" />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
         <Field label={t('students.guardianLabel')}>
           <TextInput value={guardianName} onChange={(e) => setGuardianName(e.target.value)} placeholder={t('students.guardianLabel')} />
         </Field>
-        <Field label={t('students.guardianPhoneLabel')}>
-          <TextInput type="tel" dir="ltr" value={guardianPhone} onChange={(e) => setGuardianPhone(e.target.value)} placeholder="01xxxxxxxxx" />
-        </Field>
+        <GuardianPhoneField label={t('students.guardianPhoneLabel')} value={guardianPhone}
+          country={guardianCountry} onChange={setGuardianPhone} onCountryChange={setGuardianCountry} />
       </div>
       {phoneClash && (
         <div className="rounded-xl border border-bad/40 bg-bad-soft px-3 py-2 mb-3">
@@ -243,7 +252,7 @@ export function StudentFormSheet({
             <Button
               type="button"
               onClick={() => {
-                confirmedClashKeyRef.current = `${emptyToNull(phone) ?? ''}|${emptyToNull(guardianPhone) ?? ''}`
+                confirmedClashKeyRef.current = clashKey
                 setPhoneClash(null)
                 void save()
               }}
@@ -290,8 +299,8 @@ export function StudentFormSheet({
                 </label>
                 {draft.checked && (
                   <div className="grid grid-cols-2 gap-2 mt-1">
-                    <TextInput
-                      type="number"
+                    <TextInput type="text"
+                      
                       min={0}
                       inputMode="decimal"
                       value={draft.price}
@@ -299,8 +308,8 @@ export function StudentFormSheet({
                       placeholder={t('students.formSpecialPricePlaceholder')}
                     />
                     {g.billing_type === 'per_session_prepaid' && (
-                      <TextInput
-                        type="number"
+                      <TextInput type="text"
+                        
                         min={0}
                         inputMode="numeric"
                         value={draft.prepaid}

@@ -21,6 +21,11 @@
  * - `teacher-app-locale` (i18n/locale — MR-D65): تفضيل جهاز مثل
  *   الثيم حرفياً ⇒ يبقى (بقاؤه هو ما يجعل اللغة تعود بعد إعادة
  *   الدخول كما طلب المالك).
+ * - `teacher-app-admin-intro-dismissed-v1`
+ *   (features/platform-admin/adminIntro — التصميم أ، 2026-12-12): إغلاق
+ *   كارت شرح لوحة الأدمن. تفضيل عرض لجهاز مشترك على أي حال (الشاشة
+ *   نفسها لا تظهر إلا لأدمن المنصة)، فحذفه مع الخروج مطلوب بقرار
+ *   المالك 2026-12-12: أول دخول جديد يبدأ بالكارت ظاهراً.
  * - مسودات إجابات الامتحانات العامة (features/exams/ExamPage بمفتاح
  *   محاولة): سطح عام بلا جلسة مدرس، تُنظّف نفسها عند التسليم — خارج نطاق
  *   خروج المدرس عمداً.
@@ -33,10 +38,11 @@
  *   `supabase.auth.signOut()` ذاته.
  */
 
+import { ADMIN_INTRO_KEY } from '../features/platform-admin/adminIntro'
+
 const ACTIVE_TEACHER_KEY = 'teacher-app-active-teacher'
 const MASCOT_MIRROR_KEY = 'teacher-app-show-mascot'
 const QUEUE_KEY = 'teacher-app-attendance-queue-v1'
-
 /** الحد الأدنى من واجهة Storage الذي تحتاجه الدالة (قابل للاختبار بذاكرة). */
 export interface StorageLike {
   getItem(key: string): string | null
@@ -49,6 +55,8 @@ export function clearUserLocalData(storage: StorageLike): void {
   const activeTeacherId = storage.getItem(ACTIVE_TEACHER_KEY)
   storage.removeItem(ACTIVE_TEACHER_KEY)
   storage.removeItem(MASCOT_MIRROR_KEY)
+  // قرار مالك 2026-12-12: كارت شرح لوحة الأدمن يرجع ظاهراً بعد الخروج
+  storage.removeItem(ADMIN_INTRO_KEY)
 
   if (activeTeacherId) {
     storage.removeItem(`start-here-dismissed:${activeTeacherId}`)

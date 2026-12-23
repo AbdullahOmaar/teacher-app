@@ -9,6 +9,7 @@ import { formatDateTimeAr } from '../../lib/format'
 import { groupThemeFor } from './groupTheme'
 import { safeImageUrl } from '../../lib/imageUrl'
 import { DEFAULT_TEACHER_AVATAR_SRC } from '../../lib/defaultAvatar'
+import { effectivePlanSlug, planDisplayLabel } from '../../lib/planDisplay'
 import { StarsRow } from './Stars'
 import { ContentMedia } from './ContentMedia'
 import { CourseSheet } from './CourseSheet'
@@ -25,26 +26,34 @@ import type { PublicProfileLesson } from './api'
 
 export type ProfileTabId = 'about' | 'groups' | 'courses' | 'reviews'
 
-/** شارة نوع الباقة بجانب الاسم — ذهبية «برو» / رمادية «مجاني» / «سنتر» */
+/**
+ * شارة نوع الباقة بجانب الاسم — النص من planDisplayLabel وحده (مصدر
+ * الحقيقة الواحد مع لوحة الأدمن وبطاقة الباقة)، والتلوين بالمستوى.
+ * قبل كده كانت تعرف pro/center بس وترمي trial/basic/pilot على «مجاني»،
+ * فنفس الحساب يظهر «مجاني» هنا و«احترافي» في لوحة الأدمن (شكوى
+ * المالك 2026-12-13 على حساب Mister Admin).
+ */
 export function PlanBadge({ planSlug }: { planSlug: string | null | undefined }) {
+  // بلا مصدر باقة لا شارة — لا نخترع «مجاني»
   if (!planSlug) return null
-  if (planSlug === 'pro') {
+  const label = planDisplayLabel(planSlug)
+  if (effectivePlanSlug(planSlug) === 'pro') {
     return (
       <span className="shrink-0 text-[13px] font-extrabold bg-warn/15 text-warn-text rounded-full px-2.5 py-0.5">
-        {t('profile.myPlanPro')}
+        {label}
       </span>
     )
   }
-  if (planSlug === 'center') {
+  if (effectivePlanSlug(planSlug) === 'center') {
     return (
       <span className="shrink-0 text-[13px] font-extrabold bg-primary/10 text-primary rounded-full px-2.5 py-0.5">
-        {t('profile.myPlanCenter')}
+        {label}
       </span>
     )
   }
   return (
     <span className="shrink-0 text-[13px] font-extrabold bg-soft text-muted rounded-full px-2.5 py-0.5">
-      {t('profile.myPlanFree')}
+      {label}
     </span>
   )
 }

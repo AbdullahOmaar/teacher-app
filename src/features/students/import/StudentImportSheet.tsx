@@ -10,6 +10,7 @@ import {
   autoMapHeaders,
   classifyRows,
   isTemplateExampleRow,
+  matchGroupByName,
   planLimitWarning,
   rowsToStudents,
   IMPORT_FIELDS,
@@ -103,6 +104,8 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
       rows,
       students.map((s) => ({ name: s.name, public_code: s.public_code, phone: s.phone })),
       pasteUnclear.length > 0 ? new Set(pasteUnclear) : undefined,
+      // (QA-2) اختيار مجموعة للكل فوق يلغي فحص العمود
+      groupId ? null : { groups },
     )
     // صف مثال القالب لا يُستورد أبداً إن رُفع كما هو
     return base.map((c) =>
@@ -172,6 +175,8 @@ export function StudentImportSheet({ onClose, teacherId, groups, students }: Stu
     const items = classified.map((c) => ({
       classified: c,
       includeDuplicate: c.status === 'duplicate' && isIncluded(c),
+      // (QA-2) تسجيل كل طالب في مجموعته المكتوبة في الملف
+      group_id: matchGroupByName(c.row.group_name, groups)?.id ?? null,
     }))
     importFile.mutate(
       { items, groupId: groupId || null },

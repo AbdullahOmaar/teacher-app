@@ -76,8 +76,8 @@ export function LinkDurationField({
       </ChipRow>
       {showCustom && (
         <div className="mt-2">
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min={1}
             max={365}
             inputMode="numeric"

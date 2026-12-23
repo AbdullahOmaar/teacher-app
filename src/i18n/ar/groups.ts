@@ -16,7 +16,7 @@ export const groups = {
   wlRemovedToast: 'تم حذف طلب «{name}» من قائمة الانتظار',
   wlRemoveError: 'حصلت مشكلة أثناء الحذف',
   wlNameRequired: 'اسم المنتظر إلزامي',
-  wlPhoneError: 'موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)',
+  wlPhoneError: 'اكتب رقم موبايل ولي الأمر بشكل صحيح، مع كود الدولة للأرقام خارج مصر',
   wlAddError: 'حصلت مشكلة أثناء الإضافة',
   archivedInfo:
     'مجموعة مؤرشفة: لا تولّد حصصاً جديدة، وحصصها المجدولة مسبقاً لا تظهر في الجدول ولا في الحضور ولا في الرئيسية — وكل بياناتها التاريخية محفوظة وقابلة للعرض.',
@@ -38,7 +38,6 @@ export const groups = {
   waitlistEmpty: 'لا أحد في الانتظار حالياً.',
   wlSourceBooking: 'صفحة الحجز',
   wlWantsTrial: 'يريد حصة تجريبية',
-  wlAccepting: 'بنسجّل…',
   wlAcceptBtn: 'قبول وتسجيل في المجموعة',
   wlDeleteBtn: 'حذف الطلب',
   wlArchivedNote: 'الإضافة لقائمة الانتظار متوقفة لأن المجموعة مؤرشفة.',
@@ -100,7 +99,6 @@ export const groups = {
   formNamePlaceholder: 'مثال: فيزياء 3 ثانوي — السبت',
   formBillingLabel: 'نظام الدفع',
   formPriceLabel: 'السعر (ج)',
-  formDaysLabel: 'أيام الجدول *',
   /** مواعيد أسبوعية متعددة (3A-926): صف موعد داخل نموذج المجموعة */
   formSlotTitle: 'الموعد {n}',
   formSlotDayLabel: 'اليوم',

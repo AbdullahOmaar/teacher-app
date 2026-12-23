@@ -1,6 +1,7 @@
 import { db } from '../../lib/supabase'
 import { t } from '../../i18n'
 import { waLink } from '../../lib/format'
+import { normalizeEgyptianLocal } from '../../lib/phone'
 import {
   GUARDIAN_SECTION_KEYS,
   buildAttMeta,
@@ -8,6 +9,8 @@ import {
   createTokenLink,
   fetchPushStatus,
   fetchTokenRows,
+  TEACHER_TOKENS_MAX_ROWS,
+  TEACHER_TOKENS_TIMEOUT_MS,
   isForbiddenDbError,
   normalizeOverviewHead,
   normalizeSections,
@@ -280,6 +283,11 @@ async function ensureGuardianAndLink(
   }
 
   let guardian = await fetchGuardianByPhone(teacherId, phone)
+  // The same Egyptian guardian may already exist under a legacy local number.
+  const legacyEgyptian = normalizeEgyptianLocal(phone)
+  if (!guardian && legacyEgyptian && legacyEgyptian !== phone) {
+    guardian = await fetchGuardianByPhone(teacherId, legacyEgyptian)
+  }
   if (!guardian) {
     guardian = await insertGuardian(teacherId, name, phone)
   }
@@ -346,11 +354,25 @@ export async function fetchStudentTokens(
   return fetchTokenRows<GuardianAccessTokenRow>('guardian_access_tokens', TOKEN_COLS, teacherId, studentId)
 }
 
-/** كل روابط المدرس (لصفحة إدارة البوابة) — بلا عمود الهاش */
+/**
+ * كل الروابط **النشطة** للمدرس (لصفحة إدارة البوابة) — بلا عمود الهاش.
+ * الصفحة بتعرض حالة الرابط النشط لكل طالب بس، فجلب الصفوف الملغاة
+ * والمنتهية كان بيعلي زمن التحميل بلا فايدة (تعليق الـskeleton).
+ */
 export async function fetchTeacherTokens(
   teacherId: string,
 ): Promise<GuardianAccessTokenRow[]> {
-  return fetchTokenRows<GuardianAccessTokenRow>('guardian_access_tokens', TOKEN_COLS, teacherId)
+  return fetchTokenRows<GuardianAccessTokenRow>(
+    'guardian_access_tokens',
+    TOKEN_COLS,
+    teacherId,
+    undefined,
+    {
+      activeOnly: true,
+      limit: TEACHER_TOKENS_MAX_ROWS,
+      timeoutMs: TEACHER_TOKENS_TIMEOUT_MS,
+    },
+  )
 }
 
 /** إلغاء رابط (revoked_at) — لا حذف: سجل التوكن يبقى للتدقيق */

@@ -44,6 +44,27 @@ import type {
  * (/students) موجودة؛ وصفحة «المزيد» ذاتها لا عنصر لها لأن
  * محتوياتها كلها هنا.
  */
+/**
+ * مسارات المال (طلب المالك 2026-12-13 — جولة E2E ٣): حساب مساعد بلا
+ * `can_view_money` كان لسه شايف «الفواتير» و«المصروفات والأرباح» في
+ * التنقّل، والضغط عليهما يفتح صفحة رفض. الزر اللي بيفتح رفض أسوأ من
+ * غيابه — فيُخفى المساران عن الحساب غير المالك بلا صلاحية المال.
+ */
+export const MONEY_NAV_PATHS = ['/invoices', '/money'] as const
+
+export function isMoneyNavPath(path: string): boolean {
+  return MONEY_NAV_PATHS.some((p) => path === p || path.startsWith(`${p}/`))
+}
+
+/** المالك يرى المال دائماً؛ المساعد يرى فقط لو منحته السياسة can_view_money */
+export function canViewMoneyNav(
+  role: string | null | undefined,
+  permissions: { can_view_money?: boolean } | null | undefined,
+): boolean {
+  if (role === 'owner') return true
+  return permissions?.can_view_money === true
+}
+
 export interface SideNavItem {
   key: string
   path: string

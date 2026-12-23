@@ -11,22 +11,14 @@ export const assistant = {
   sending: 'بجمع البيانات…',
   stop: 'إيقاف',
   stoppedMsg: 'اتوقف — مفيش حاجة اتنفذت.',
-  youLabel: 'أنت',
-  assistantLabel: 'المساعد',
   disabledTitle: 'المساعد مطفأ حالياً',
   disabledBody:
     'المساعد الذكي لسه مش مفعّل من المنصة للسنتر ده. أول ما يتفعّل هتقدر تسأله وتنفّذ من هنا.',
-  noKeyTitle: 'لسه ما أضفتش مفتاح مزوّد',
-  noKeyBody:
-    'المساعد بيشتغل بمفتاح مزوّد ذكاء — مفتاحك أنت من الإعدادات، أو مفتاح المنصة لما يتفعّل للسنتر ده. أضف مفتاحك وهيشتغل على طول.',
-  noKeyCta: 'أضف مفتاحك من الإعدادات',
   loadingStatus: 'جارٍ التحقق من حالة المساعد…',
 
   // --- الوضع الحتمي والإجراءات السريعة (3A-924) ---
   modeDeterministic:
     'الوضع الحتمي: المساعد بيشتغل هنا بأوامر محددة وقواعد ثابتة — من غير نموذج لغوي ولا مفتاح.',
-  quickTitle: 'إجراءات سريعة',
-  suggestionsTitle: 'جرّب تسأل المساعد',
   quickUnpaid: 'المتأخرات',
   quickUnpaidText: 'مين عليه متأخرات؟',
   quickAbsence: 'الغياب المتكرر',
@@ -40,7 +32,6 @@ export const assistant = {
   quickGenerate: 'توليد حصص',
   quickGenerateText: 'ولّد حصص {name} الشهر ده',
   quickAddStudent: 'إضافة طالب',
-  quickAddStudentPrefix: 'أضف طالب ',
   quickPickGroup: 'اختار المجموعة:',
   quickNoGroups: 'لسه مفيش مجموعات مسجلة.',
 

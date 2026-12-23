@@ -6,6 +6,10 @@ import { Field, FormError, Select, TextInput } from '../../components/ui/form'
 import type { GroupRow, StudentRow } from '../../types/database'
 import { useCreateStudentWithEnrollments, useUpsertEnrollment } from './hooks'
 import { t } from '../../i18n'
+import { normalizeArabicNumberText } from '../../lib/digits'
+
+/** (QA-1) رقم من نص قد يكون بأرقام مشرقية — تطبيع ثم تحليل */
+const numOf = (v: string) => Number(normalizeArabicNumberText(v).trim())
 
 interface EnrollStudentSheetProps {
   onClose: () => void
@@ -57,20 +61,30 @@ export function EnrollStudentSheet({
       ),
     [groups, excludeGroupIds, fixedGroupId],
   )
+  const [studentQuery, setStudentQuery] = useState('')
   const studentOptions = useMemo(
     () => students.filter((s) => !s.paused && !excludeStudentIds?.has(s.id)),
     [students, excludeStudentIds],
   )
+  // (QA-3 #3) القائمة كانت Select بكل الطلاب بلا بحث — مع عشرات الطلاب
+  // الاختيار بيبقى تخمين. البحث بيفلتر بالاسم أو الكود.
+  const visibleStudentOptions = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase()
+    if (!q) return studentOptions
+    return studentOptions.filter(
+      (s) => s.name.toLowerCase().includes(q) || (s.public_code ?? '').toLowerCase().includes(q),
+    )
+  }, [studentOptions, studentQuery])
   const selectedGroup = groups.find((g) => g.id === groupId)
 
   const save = async () => {
     setError(null)
     if (!studentId) return setError(t('students.enrollStudentRequired'))
     if (!groupId) return setError(t('students.enrollGroupRequired'))
-    const priceNum = price.trim() === '' ? null : Number(price)
+    const priceNum = price.trim() === '' ? null : numOf(price)
     if (priceNum !== null && (!Number.isFinite(priceNum) || priceNum < 0))
       return setError(t('students.enrollPriceError'))
-    const prepaidNum = prepaid.trim() === '' ? null : Number(prepaid)
+    const prepaidNum = prepaid.trim() === '' ? null : numOf(prepaid)
     if (prepaidNum !== null && (!Number.isInteger(prepaidNum) || prepaidNum < 0))
       return setError(t('students.enrollPrepaidError'))
     try {
@@ -90,7 +104,7 @@ export function EnrollStudentSheet({
     setError(null)
     if (!newName.trim()) return setError(t('students.enrollNewNameRequired'))
     if (!groupId) return setError(t('students.enrollGroupRequired'))
-    const priceNum = price.trim() === '' ? null : Number(price)
+    const priceNum = price.trim() === '' ? null : numOf(price)
     try {
       await createStudent.mutateAsync({
         input: {
@@ -111,7 +125,7 @@ export function EnrollStudentSheet({
               selectedGroup?.billing_type === 'per_session_prepaid'
                 ? prepaid.trim() === ''
                   ? null
-                  : Number(prepaid)
+                  : numOf(prepaid)
                 : null,
           },
         ],
@@ -159,14 +173,24 @@ export function EnrollStudentSheet({
                 onChange={(e) => setNewName(e.target.value)}
               />
             ) : (
-              <Select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
+              <>
+                <div className="mb-2">
+                  <TextInput
+                    type="search"
+                    placeholder={t('students.enrollStudentSearchPlaceholder')}
+                    value={studentQuery}
+                    onChange={(e) => setStudentQuery(e.target.value)}
+                  />
+                </div>
+                <Select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
                 <option value="">{t('students.enrollStudentPlaceholder')}</option>
-                {studentOptions.map((s) => (
+                {visibleStudentOptions.map((s) => (
                   <option key={s.id} value={s.id}>
                     {t('students.enrollStudentOption', { name: s.name, code: s.public_code })}
                   </option>
                 ))}
-              </Select>
+                </Select>
+              </>
             )}
           </Field>
           <button
@@ -194,8 +218,8 @@ export function EnrollStudentSheet({
         </Field>
       )}
       <Field label={t('students.enrollPriceLabel')}>
-        <TextInput
-          type="number"
+        <TextInput type="text"
+          
           min={0}
           inputMode="decimal"
           value={price}
@@ -205,8 +229,8 @@ export function EnrollStudentSheet({
       </Field>
       {selectedGroup?.billing_type === 'per_session_prepaid' && (
         <Field label={t('students.enrollPrepaidLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min={0}
             inputMode="numeric"
             value={prepaid}

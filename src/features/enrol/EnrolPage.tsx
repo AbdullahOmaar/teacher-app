@@ -10,6 +10,7 @@ import {
   Send,
   Users,
 } from 'lucide-react'
+import { normalizeGuardianPhone, type CountryCode } from '../../lib/guardianPhone'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { SkeletonCards } from '../../components/ui/states'
@@ -18,13 +19,12 @@ import type { IconComponent } from '../../components/ui/EmptyState'
 import { daysLabel, formatTime12 } from '../../lib/format'
 import { cleanText, stripHtmlTags } from '../../lib/text'
 import { PublicPageShell } from '../../components/PublicPageShell'
+import { GuardianPhoneField } from '../../components/ui/GuardianPhoneField'
 import { t } from '../../i18n'
 import {
   enrolErrorInfo,
   fetchEnrolPage,
   fetchEnrolPageByProfile,
-  isValidEgMobile,
-  normalizeEgPhone,
   submitBooking,
   submitBookingByProfile,
   type EnrolBrand,
@@ -108,6 +108,10 @@ export function EnrolPage() {
 
   const [studentName, setStudentName] = useState('')
   const [guardianPhone, setGuardianPhone] = useState('')
+  // (2026-12-18): كود الدولة على صفحة الحجز — نفس منتقي نموذج الطالب
+  // (بالكود والبحث). قبل كده الصفحة كانت بتطبيع الرقم بمصر بس، فأي رقم
+  // أجنبي كان بيترفض برسالة «كود الدولة» من غير أي حقل ليه.
+  const [guardianCountry, setGuardianCountry] = useState<CountryCode>('20')
   const [groupId, setGroupId] = useState('')
   const [wantsTrial, setWantsTrial] = useState(false)
   const [note, setNote] = useState('')
@@ -201,11 +205,11 @@ export function EnrolPage() {
     // الوحيد خارج normalizeStudentInput (قبول الانتظار يمرّ به أصلاً).
     const name = cleanText(stripHtmlTags(studentName))
     if (name.length < 3) errors.name = t('enrol.pageNameError')
-    const phone = normalizeEgPhone(guardianPhone)
-    if (!isValidEgMobile(guardianPhone)) errors.phone = t('enrol.pagePhoneError')
+    const phone = normalizeGuardianPhone(guardianPhone, guardianCountry)
+    if (!phone) errors.phone = t('students.formGuardianPhoneError')
     if (!groupId) errors.group = t('enrol.pageGroupError')
     setFieldErrors(errors)
-    if (errors.name || errors.phone || errors.group) return
+    if (errors.name || !phone || errors.group) return
     setSubmitting(true)
     try {
       const input = {
@@ -227,7 +231,7 @@ export function EnrolPage() {
       // ما عداه يبقى خطأ نموذج عاماً مهذباً كما كان.
       const msg = e instanceof Error ? e.message : String(e ?? '')
       if (msg.includes('invalid phone')) {
-        setFieldErrors({ phone: t('enrol.pagePhoneError') })
+        setFieldErrors({ phone: t('students.formGuardianPhoneError') })
       } else if (msg.includes('invalid group')) {
         setFieldErrors({ group: t('enrol.pageGroupError') })
       } else if (msg.includes('invalid name')) {
@@ -265,20 +269,17 @@ export function EnrolPage() {
           />
         </Field>
 
-        <Field label={t('enrol.pageGuardianPhoneLabel')} error={fieldErrors.phone}>
-          <TextInput
-            type="tel"
-            dir="ltr"
-            value={guardianPhone}
-            onChange={(e) => {
-              setGuardianPhone(e.target.value)
-              clearFieldError('phone')
-            }}
-            placeholder="01xxxxxxxxx"
-            autoComplete="tel"
-            aria-invalid={fieldErrors.phone ? true : undefined}
-          />
-        </Field>
+        <GuardianPhoneField
+          label={t('enrol.pageGuardianPhoneLabel')}
+          value={guardianPhone}
+          country={guardianCountry}
+          onChange={(v) => {
+            setGuardianPhone(v)
+            clearFieldError('phone')
+          }}
+          onCountryChange={setGuardianCountry}
+          error={fieldErrors.phone}
+        />
 
         <Field label={t('enrol.pageGroupLabel')} error={fieldErrors.group}>
           <Select

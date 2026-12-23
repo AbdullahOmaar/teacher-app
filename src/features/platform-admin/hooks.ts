@@ -10,6 +10,8 @@ import {
   type AnnouncementKind,
 } from './announcements'
 import { fetchEffectiveEntitlements } from './entitlements'
+import { fetchAdminFeedback, setTeacherFeedbackStatus } from './feedback'
+import type { FeedbackStatus } from '../../types/database'
 import { fetchTicketThread, replyToTicket } from '../support/api'
 import type { TicketStatus } from '../support/api'
 import {
@@ -512,6 +514,28 @@ export function useSetTicketStatus() {
   return useMutation({
     mutationFn: (input: { ticketId: string; status: TicketStatus }) =>
       setTicketStatus(input.ticketId, input.status),
+    onSuccess: invalidate,
+  })
+}
+
+/** ملاحظات المدرسين للأدمن (0156) — بمرشّح حالة اختياري */
+export function useAdminFeedback(
+  status: FeedbackStatus | null,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: [PLATFORM_ADMIN, 'teacher-feedback', status ?? 'all'],
+    enabled,
+    queryFn: () => fetchAdminFeedback(status),
+  })
+}
+
+/** تغيير حالة ملاحظة مدرس (0156) — موثّق خادمياً في سجل التدقيق */
+export function useSetTeacherFeedbackStatus() {
+  const invalidate = useInvalidatePanel()
+  return useMutation({
+    mutationFn: (input: { id: string; status: FeedbackStatus }) =>
+      setTeacherFeedbackStatus(input.id, input.status),
     onSuccess: invalidate,
   })
 }

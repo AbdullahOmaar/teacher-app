@@ -105,6 +105,66 @@ describe('EnrolPage — رابط مجموعة مخصص (بند المالك 29)'
   })
 })
 
+describe('EnrolPage — كود الدولة على صفحة الحجز (2026-12-18)', () => {
+  async function pickCountry(optionName: RegExp) {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(t('students.guardianCountryCode')) }))
+    fireEvent.click(await screen.findByRole('option', { name: optionName }))
+  }
+
+  it('رقم سعودي: الإرسال بـ +966 (كان بيترفض قبل المنتقي)', async () => {
+    const { name, phone, group } = await renderForm()
+    fireEvent.change(name, { target: { value: 'سارة أحمد' } })
+    await pickCountry(/السعودية/)
+    fireEvent.change(phone, { target: { value: '512345678' } })
+    fireEvent.change(group, { target: { value: 'g1' } })
+    submit()
+    await waitFor(() => expect(submitBooking).toHaveBeenCalledTimes(1))
+    expect(submitBooking).toHaveBeenCalledWith(
+      'tok123',
+      expect.objectContaining({ guardianPhone: '+966512345678' }),
+    )
+  })
+
+  it('رقم بريطاني: الإرسال بـ +44', async () => {
+    const { name, phone, group } = await renderForm()
+    fireEvent.change(name, { target: { value: 'سارة أحمد' } })
+    await pickCountry(/المملكة المتحدة/)
+    fireEvent.change(phone, { target: { value: '7700 900123' } })
+    fireEvent.change(group, { target: { value: 'g1' } })
+    submit()
+    await waitFor(() => expect(submitBooking).toHaveBeenCalledTimes(1))
+    expect(submitBooking).toHaveBeenCalledWith(
+      'tok123',
+      expect.objectContaining({ guardianPhone: '+447700900123' }),
+    )
+  })
+
+  it('رقم غلط على نفس الدولة: خطأ تحت خانة الرقم وبلا إرسال', async () => {
+    const { name, phone, group } = await renderForm()
+    fireEvent.change(name, { target: { value: 'سارة أحمد' } })
+    await pickCountry(/السعودية/)
+    fireEvent.change(phone, { target: { value: '123' } })
+    fireEvent.change(group, { target: { value: 'g1' } })
+    submit()
+    await screen.findByText(t('students.formGuardianPhoneError'))
+    expect(phone).toHaveAttribute('aria-invalid', 'true')
+    expect(submitBooking).not.toHaveBeenCalled()
+  })
+
+  it('رقم مصري قديم محلي (بصفر) ما زال يُقبل ويُطبَّع لـ +20', async () => {
+    const { name, phone, group } = await renderForm()
+    fireEvent.change(name, { target: { value: 'أحمد محمد علي' } })
+    fireEvent.change(phone, { target: { value: '01001234567' } })
+    fireEvent.change(group, { target: { value: 'g1' } })
+    submit()
+    await waitFor(() => expect(submitBooking).toHaveBeenCalledTimes(1))
+    expect(submitBooking).toHaveBeenCalledWith(
+      'tok123',
+      expect.objectContaining({ guardianPhone: '+201001234567' }),
+    )
+  })
+})
+
 describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة مالك 2026-11-28)', () => {
   it('رقم ناقص: الخطأ تحت خانة الرقم نفسها مع aria-invalid — بلا إرسال وبلا خطأ عام', async () => {
     const { name, phone, group } = await renderForm()
@@ -112,7 +172,7 @@ describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة 
     fireEvent.change(phone, { target: { value: '0100' } })
     fireEvent.change(group, { target: { value: 'g1' } })
     submit()
-    const alert = await screen.findByText(t('enrol.pagePhoneError'))
+    const alert = await screen.findByText(t('students.formGuardianPhoneError'))
     expect(alert).toBeInTheDocument()
     expect(phone).toHaveAttribute('aria-invalid', 'true')
     expect(name).not.toHaveAttribute('aria-invalid')
@@ -128,9 +188,9 @@ describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة 
     fireEvent.change(phone, { target: { value: '0100' } })
     fireEvent.change(group, { target: { value: 'g1' } })
     submit()
-    await screen.findByText(t('enrol.pagePhoneError'))
+    await screen.findByText(t('students.formGuardianPhoneError'))
     fireEvent.change(phone, { target: { value: '01001234567' } })
-    expect(screen.queryByText(t('enrol.pagePhoneError'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('students.formGuardianPhoneError'))).not.toBeInTheDocument()
     expect(phone).not.toHaveAttribute('aria-invalid')
   })
 
@@ -167,7 +227,7 @@ describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة 
       'tok123',
       expect.objectContaining({
         studentName: 'أحمد محمد علي',
-        guardianPhone: '01001234567',
+        guardianPhone: '+201001234567',
         groupId: 'g1',
       }),
     )
@@ -181,7 +241,7 @@ describe('EnrolPage — التحقق على مستوى الحقل (ملاحظة 
     fireEvent.change(phone, { target: { value: '01001234567' } })
     fireEvent.change(group, { target: { value: 'g1' } })
     submit()
-    await screen.findByText(t('enrol.pagePhoneError'))
+    await screen.findByText(t('students.formGuardianPhoneError'))
     expect(phone).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
   })

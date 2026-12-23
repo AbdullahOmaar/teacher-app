@@ -23,6 +23,7 @@ import { useNewFeatures } from '../newFeatures/hooks'
 import { NewBadge } from '../newFeatures/NewBadge'
 import { featureForPath } from '../newFeatures/registry'
 import { featureKeyForPath } from '../../lib/features/registry'
+import { canViewMoneyNav, isMoneyNavPath } from '../../components/layout/navModel'
 import { useFeatureStates } from '../../lib/features/states'
 import { PlanBadge } from '../../lib/features/PlanBadge'
 
@@ -55,6 +56,7 @@ export function MorePage() {
   const teacher = useCurrentTeacher()
   const teacherId = teacher.status === 'ready' ? teacher.teacherId : undefined
   const isOwner = teacher.status === 'ready' && teacher.role === 'owner'
+  const canViewMoney = canViewMoneyNav(teacher.status === 'ready' ? teacher.role : null, teacher.status === 'ready' ? teacher.permissions : null)
   // حالات الفيتشرز (0100): صف مخفي يغيب من القائمة، وصف مقفول
   // بباقة يبقى ظاهراً بشارة باقته (فتحه يعرض صفحة القفل المصممة
   // من حارس المسار). قبل حلّ الحالات كل شيء «شغالة» كما هو اليوم.
@@ -63,6 +65,9 @@ export function MorePage() {
     const key = featureKeyForPath(item.path)
     return { item, state: key ? feat.states[key] : ('working' as const), key }
   }).filter(({ state }) => state !== 'hidden')
+    // حساب مساعد بلا can_view_money لا يرى مسارات المال في «المزيد»
+    // (طلب المالك 2026-12-13) — نفس قاعدة الشريط الجانبي.
+    .filter(({ item }) => canViewMoney || !isMoneyNavPath(item.path))
   // شارات نظام «جديد» (المهمة 24): صف خاصية مسجلة غير مشاهَدة يحمل
   // الشارة حتى أول فتح لها — الحالة من useNewFeatures (فشل جلبها =
   // لا شارات، انظر hooks.ts)

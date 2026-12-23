@@ -4274,6 +4274,22 @@ export type Database = {
           }
           Returns: Json
         }
+      // مكتوبة يدوياً — مرآة مهاجرة 0156 (ملاحظات المدرسين في اللوحة)
+      platform_teacher_feedback: {
+          Args: {
+            p_status?: string | null
+            p_kind?: string | null
+          }
+          Returns: Json
+        }
+      // مكتوبة يدوياً — مرآة مهاجرة 0156 (ملاحظات المدرسين في اللوحة)
+      platform_set_teacher_feedback_status: {
+          Args: {
+            p_id: string
+            p_status: string
+          }
+          Returns: Json
+        }
       platform_workspaces: {
           Args: Record<PropertyKey, never>
           Returns: Json
@@ -4838,6 +4854,14 @@ export type Database = {
             p_teacher_id: string
           }
           Returns: Json
+        }
+      // مُكتوبة يدوياً — مرآة مهاجرة 0167 (أرشفة الفواتير)
+      set_invoice_archived: {
+          Args: {
+            p_invoice_id: string
+            p_archived: boolean
+          }
+          Returns: undefined
         }
       // مُكتوبة يدوياً (سابقة 0074) — مرآة مهاجرة 0086
       void_invoice: {

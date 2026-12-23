@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sheet } from '../../components/ui/Sheet'
 import { MessageCircle, Printer, ReceiptText } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -14,6 +14,8 @@ import { formatMoney, formatTime12 } from '../../lib/format'
 import { errText } from '../../lib/supabaseErrors'
 import type { AttendanceStatus, PaymentMethod, PaymentRow } from '../../types/database'
 import { todayStr } from '../home/api'
+import { clearPendingOp, markPendingOp } from '../../lib/pendingOp'
+import { normalizeArabicNumberText } from '../../lib/digits'
 import { parseMonthInput } from './monthInput'
 import { isReceiptVoided } from './receiptState'
 import { ATTENDANCE_STATUSES, STATUS_LABELS } from '../attendance/api'
@@ -70,6 +72,17 @@ export function IssueInvoicesSheet({
   const [formError, setFormError] = useState<string | null>(null)
   const [result, setResult] = useState<IssueResult | null>(null)
   const issue = useIssueInvoices(teacherId)
+  // (QA-3) إصدار فواتير الشهر وسط الإرسال: نفس حارس شيت الدفعة —
+  // إعادة التحميل كانت بتلغي الطلب بلا أي تحذير.
+  useEffect(() => {
+    if (!issue.isPending) return
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [issue.isPending])
   // حارس الإرسال المزدوج (MR-D33 — نفس نمط PaySheet في MR-D12):
   // نقرة ثانية سريعة (أو Enter مزدوج) قبل إعادة رسم الزر معطّلاً كانت
   // ترسل generateInvoices مرتين؛ الثانية تجد الفاتورة صادرة وتعدّها
@@ -160,6 +173,7 @@ export function IssueInvoicesSheet({
             }
             setFormError(null)
             submittingRef.current = true
+            markPendingOp('issueInvoices')
             issue.mutate(
               {
                 periodMonth: `${parsedMonth.ym}-01`,
@@ -168,7 +182,10 @@ export function IssueInvoicesSheet({
                 studentId,
               },
               {
-                onSuccess: (r) => setResult(r),
+                onSuccess: (r) => {
+                  clearPendingOp()
+                  setResult(r)
+                },
                 onSettled: () => {
                   submittingRef.current = false
                 },
@@ -185,8 +202,8 @@ export function IssueInvoicesSheet({
             />
           </Field>
           <Field label={t('invoices.sheetDiscountLabel')}>
-            <TextInput
-              type="number"
+            <TextInput type="text"
+              
               min="0"
               step="0.01"
               inputMode="decimal"
@@ -313,11 +330,24 @@ export function PaySheet({
   // محاولة جديدة بمفتاح جديد.
   const [idempotencyKey] = useState(() => newIdempotencyKey())
   const [formError, setFormError] = useState<string | null>(null)
+  // (QA-3) الدفعة وسط الإرسال: تحذير المتصفح قبل الخروج/إعادة التحميل —
+  // إعادة التحميل كانت بتلغي الطلب وتسيب الدفعة مش مسجّلة بلا أي تحذير.
+  useEffect(() => {
+    if (!pay.isPending) return
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [pay.isPending])
   // حارس إرسال ثانٍ (MR-D12): تعطيل الزر وحده لا يكفي — إرسال النموذج
   // بمفتاح Enter أثناء حفظ معلّق يصل لـ onSubmit قبل إعادة التصيير.
   const submittingRef = useRef(false)
 
-  const amt = parseFloat(amount) || 0
+  // (QA-3 #6) أرقام عربية في مبلغ الدفعة/التسوية كانت بترجع NaN ⇒ صفر ⇒
+  // رسالة «المبلغ مطلوب» وهي مضللة — التطبيع قبل التحليل (نفس نمط lib/digits)
+  const amt = parseFloat(normalizeArabicNumberText(amount)) || 0
 
   return (
     <Sheet
@@ -369,13 +399,17 @@ export function PaySheet({
           }
           setFormError(null)
           submittingRef.current = true
+          markPendingOp('payment')
           pay.mutate(
             {
               invoiceId: invoice.invoice_id,
               input: { amount: amt, method, paid_on: paidOn, idempotencyKey },
             },
             {
-              onSuccess: (p) => onPaid(p),
+              onSuccess: (p) => {
+                clearPendingOp()
+                onPaid(p)
+              },
               onSettled: () => {
                 submittingRef.current = false
               },
@@ -404,14 +438,18 @@ export function PaySheet({
           )}
         </div>
         <Field label={t('invoices.sheetAmountLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"
             required
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            // (QA-2/٥) مسح رسالة المحاولة السابقة أول ما المبلغ يتغيّر
+            onChange={(e) => {
+              setAmount(e.target.value)
+              setFormError(null)
+            }}
           />
         </Field>
         <Field label={t('invoices.sheetMethodLabel')}>
@@ -817,7 +855,9 @@ export function DiscountSheet({
   const [reason, setReason] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const add = useAddInvoiceDiscount(teacherId)
-  const amt = parseFloat(amount) || 0
+  // (QA-3 #6) أرقام عربية في مبلغ الدفعة/التسوية كانت بترجع NaN ⇒ صفر ⇒
+  // رسالة «المبلغ مطلوب» وهي مضللة — التطبيع قبل التحليل (نفس نمط lib/digits)
+  const amt = parseFloat(normalizeArabicNumberText(amount)) || 0
   // (MR-D135) خصم بيخلّي المدفوع أكبر من الإجمالي = زيادة مدفوعة حقيقية.
   // مسموح (المدرس قرر يديله خصم بعد السداد) بس برسالة صريحة قبل التنفيذ،
   // وبعدها الزيادة تظهر رقماً على الفاتورة — مش «مسدد بالكامل».
@@ -881,8 +921,8 @@ export function DiscountSheet({
         }}
       >
         <Field label={t('invoices.discountAmountLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"

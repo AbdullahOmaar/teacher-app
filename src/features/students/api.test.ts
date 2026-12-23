@@ -8,6 +8,7 @@ import {
   importStudentsBulk,
   isGroupFull,
   mapBulkImportRowError,
+  guardianPhoneChanged,
   normalizeStudentInput,
   normalizeStudentPhones,
   updateStudent,
@@ -29,6 +30,8 @@ const h = vi.hoisted(() => ({
   insertRows: [] as unknown[],
   updateRows: [] as unknown[],
   upsertRows: [] as unknown[],
+  fromTables: [] as string[],
+  beforeRow: null as unknown,
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -41,7 +44,8 @@ vi.mock('../../lib/supabase', () => ({
       }
       return Promise.resolve(h.rpcResult)
     },
-    from: (_table: string) => {
+    from: (table: string) => {
+      h.fromTables.push(table)
       const chain: Record<string, unknown> = {}
       chain.select = () => chain
       chain.eq = (col: string, val: unknown) => {
@@ -60,7 +64,8 @@ vi.mock('../../lib/supabase', () => ({
         h.upsertRows.push(row)
         return chain
       }
-      chain.maybeSingle = () => Promise.resolve({ data: null, error: null })
+      chain.is = () => chain
+      chain.maybeSingle = () => Promise.resolve({ data: h.beforeRow, error: null })
       chain.then = (resolve: (v: unknown) => void) =>
         resolve({ data: null, count: h.countResult, error: null })
       chain.single = () => Promise.resolve(h.singleResult)
@@ -79,6 +84,8 @@ function resetMocks() {
   h.insertRows = []
   h.updateRows = []
   h.upsertRows = []
+  h.fromTables = []
+  h.beforeRow = null
 }
 
 const studentJson = {
@@ -170,7 +177,7 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
     const call = h.rpcCalls.find((c) => c.name === 'create_student_with_enrollments')
     const args = call?.args as { p_student: { phone: string; guardian_phone: string } }
     expect(args.p_student.phone).toBe('01001234567')
-    expect(args.p_student.guardian_phone).toBe('01112223334')
+    expect(args.p_student.guardian_phone).toBe('+201112223334')
   })
 
   it('مجموعة ممتلئة (group_full:30) تُترجم لرسالة السعة بالسعة', async () => {
@@ -250,7 +257,7 @@ describe('createStudentWithEnrollments — ذرية 0082 (MR-D16)', () => {
 describe('normalizeStudentInput — تطبيع دفعة 11 (140/177/143)', () => {
   it('موبايل ولي أمر بأرقام عربية ⇒ لاتيني موحّد', () => {
     const out = normalizeStudentInput({ ...input, guardian_phone: '٠١٠١٢٣٤٥٦٧٨' })
-    expect(out.guardian_phone).toBe('01012345678')
+    expect(out.guardian_phone).toBe('+201012345678')
   })
   it('رقم بلا صفر أول (10 أرقام تبدأ بـ 1) ⇒ يُستعاد صفره', () => {
     const out = normalizeStudentInput({ ...input, phone: '1000000098' })
@@ -280,7 +287,7 @@ describe('createStudent — حفظ موحَّد (دفعة 11)', () => {
     h.singleResult = { data: studentJson, error: null }
     await createStudent('t1', { ...input, guardian_phone: '٠١٠١٢٣٤٥٦٧٨' })
     expect(h.insertRows).toHaveLength(1)
-    expect(h.insertRows[0]).toMatchObject({ guardian_phone: '01012345678' })
+    expect(h.insertRows[0]).toMatchObject({ guardian_phone: '+201012345678' })
   })
   it('يخزّن رقماً بلا صفر أول بصيغة 01xxxxxxxxx', async () => {
     resetMocks()
@@ -320,7 +327,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     expect(h.insertRows).toHaveLength(1)
     expect(h.insertRows[0]).toMatchObject({
       phone: '01012345678',
-      guardian_phone: '01012345678',
+      guardian_phone: '+201012345678',
     })
   })
 
@@ -334,7 +341,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     })
     expect(h.insertRows[0]).toMatchObject({
       phone: '01012345678',
-      guardian_phone: '01012345678',
+      guardian_phone: '+201012345678',
     })
   })
 
@@ -357,7 +364,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     expect(h.updateRows).toHaveLength(1)
     expect(h.updateRows[0]).toMatchObject({
       phone: '01012345678',
-      guardian_phone: '01012345678',
+      guardian_phone: '+201012345678',
     })
   })
 
@@ -372,7 +379,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     expect(h.insertRows[0]).toMatchObject({
       public_code: 'XYZ12345',
       phone: '01012345678',
-      guardian_phone: '01012345678',
+      guardian_phone: '+201012345678',
     })
   })
 
@@ -387,7 +394,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
     const call = h.rpcCalls.find((c) => c.name === 'create_student_with_enrollments')
     const args = call?.args as { p_student: { phone: string; guardian_phone: string } }
     expect(args.p_student.phone).toBe('01012345678')
-    expect(args.p_student.guardian_phone).toBe('01012345678')
+    expect(args.p_student.guardian_phone).toBe('+201012345678')
   })
 
   it('importStudentsBulk: حمولة RPC تُطبّع الموبايلات والفارغ يبقى فارغاً', async () => {
@@ -422,7 +429,7 @@ describe('MR-D82 — موبايل 10 أرقام يُحفظ مطبّعاً 01… 
       call?.args as { p_rows: { student: { phone: unknown; guardian_phone: unknown } }[] }
     ).p_rows
     expect(payload[0].student.phone).toBe('01012345678')
-    expect(payload[0].student.guardian_phone).toBe('01112223334')
+    expect(payload[0].student.guardian_phone).toBe('+201112223334')
     expect(payload[1].student.phone).toBe('01012345678')
     expect(payload[1].student.guardian_phone).toBe('')
   })
@@ -435,7 +442,7 @@ describe('validateStudentPhones — موبايل مصري إلزامي الصي�
   })
   it('أرقام مصرية بكل الصيغ تمر', () => {
     expect(
-      validateStudentPhones({ phone: '01001234567', guardian_phone: '01112223334' }),
+      validateStudentPhones({ phone: '01001234567', guardian_phone: '+201112223334' }),
     ).toBeNull()
     expect(
       validateStudentPhones({ phone: '+201001234567', guardian_phone: '01512345678' }),
@@ -482,14 +489,14 @@ describe('validateStudentPhones — موبايل مصري إلزامي الصي�
   })
 })
 
-describe('normalizeStudentPhones — توحيد صيغة التخزين 01… (MR-D44)', () => {
+describe('normalizeStudentPhones — student local, guardian E.164 (MR-D44)', () => {
   it('كل الصيغ الصالحة تتوحّد 01xxxxxxxxx', () => {
     expect(
       normalizeStudentPhones({ phone: '+201001234567', guardian_phone: '1001234567' }),
-    ).toEqual({ phone: '01001234567', guardian_phone: '01001234567' })
+    ).toEqual({ phone: '01001234567', guardian_phone: '+201001234567' })
     expect(
       normalizeStudentPhones({ phone: '٠١٠٠١٢٣٤٥٦٧', guardian_phone: '011 1222 3334' }),
-    ).toEqual({ phone: '01001234567', guardian_phone: '01112223334' })
+    ).toEqual({ phone: '01001234567', guardian_phone: '+201112223334' })
   })
   it('الفارغ/الغائب يبقى كما هو (الحقلان اختياريان)', () => {
     expect(normalizeStudentPhones({ phone: null, guardian_phone: '' })).toEqual({
@@ -754,5 +761,45 @@ describe('validateStudentName — أرقام ورموز بس مرفوضة (طل�
   })
   it('الفاضي مش مسؤوليته (له رسالة الإلزام)', () => {
     expect(validateStudentName('   ')).toBeNull()
+  })
+})
+
+// ============================================================================
+// QA-3 #1 — تغيير رقم ولي الأمر يلغي روابط بوابة ولي الأمر الحية.
+// ============================================================================
+describe('guardianPhoneChanged — تطبيع قبل المقارنة', () => {
+  it('نفس الرقم بصيغ مختلفة مش تغيير', () => {
+    expect(guardianPhoneChanged('0100 123 4567', '01001234567')).toBe(false)
+  })
+
+  it('رقم جديد فعلاً تغيير', () => {
+    expect(guardianPhoneChanged('01000000000', '01001234567')).toBe(true)
+  })
+
+  it('فراغ على أي ناحية مش تغيير', () => {
+    expect(guardianPhoneChanged(null, '01001234567')).toBe(false)
+    expect(guardianPhoneChanged('01001234567', null)).toBe(false)
+  })
+})
+
+describe('updateStudent — إلغاء روابط البوابة عند تغيير رقم ولي الأمر', () => {
+  it('الرقم اتغيّر: تحديث ثانٍ على guardian_access_tokens بـrevoked_at', async () => {
+    resetMocks()
+    h.beforeRow = { guardian_phone: '01000000000' }
+    h.singleResult = { data: studentJson, error: null }
+    await updateStudent('t1', 's1', input, '2026-11-28T10:00:00Z')
+    expect(h.fromTables).toContain('guardian_access_tokens')
+    const revoke = h.updateRows.find(
+      (r) => typeof r === 'object' && r !== null && 'revoked_at' in (r as Record<string, unknown>),
+    ) as Record<string, unknown> | undefined
+    expect(revoke?.revoked_at).toBeTruthy()
+  })
+
+  it('الرقم زي ما هو: مفيش أي تحديث على روابط البوابة', async () => {
+    resetMocks()
+    h.beforeRow = { guardian_phone: input.guardian_phone }
+    h.singleResult = { data: studentJson, error: null }
+    await updateStudent('t1', 's1', input, '2026-11-28T10:00:00Z')
+    expect(h.fromTables).not.toContain('guardian_access_tokens')
   })
 })

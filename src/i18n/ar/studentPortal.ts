@@ -6,6 +6,8 @@ export const studentPortal = {
   linkRevokeConfirm: 'إلغاء الرابط ده؟ الطالب مش هيقدر يفتح بوابته بيه تاني.',
   linkRevokeAction: 'إلغاء الرابط',
   linkCreatedLine: 'اتعمل: {created} · بيخلص: {expires}',
+  // 2026-12-12: التوليد بقى يبطل روابط الطالب الحية — إبلاغ صريح للمدرس
+  linkOldRevokedToast: 'الرابط القديم اتلغى — الرابط الجديد هو الشغّال بس',
   linkLastUsedLine: 'آخر استخدام: {lastUsed}',
   linkNeverUsed: 'لسه ما اتفتحش',
   linkRevokedLine: 'اتلغى: {date}',
@@ -19,7 +21,7 @@ export const studentPortal = {
   linkLostNote:
     'لو ضاع الرابط ده مش هنقدر نعرضه تاني (القاعدة فيها بصمته بس) — ولّد واحد جديد وخلاص، والروابط القديمة بتفضل شغالة لحد ما تلغيها بنفسك من قايمة روابط الطالب تحت.',
   linkGenerating: 'بنولّد الرابط…',
-  linkRegenerate: 'توليد رابط جديد إضافي',
+  linkRegenerate: 'توليد رابط جديد (بيلغي القديم)',
   linkGenerate: 'توليد رابط بوابة الطالب',
   linkGenerateError: 'حصلت مشكلة في توليد الرابط',
   linkGenerateOwnerOnly: 'توليد رابط بوابة الطالب للمالك فقط.',
@@ -105,7 +107,6 @@ export const studentPortal = {
   apiErrorExpiredTitle: 'الرابط منتهي أو ملغي',
   apiErrorExpiredHint: 'الرابط ده انتهت صلاحيته أو اتلغى — ولو كنت عيّنت كلمة سر قبل كده، الرابط بيتقفل تلقائيًا بعدها. اطلب من المدرس رابط جديد وهيوصلك على واتساب، أو ادخل بكلمة السر من هنا.',
   apiErrorInvalidTitle: 'الرابط غير صالح',
-  apiErrorGenericHint: 'ماقدرناش نفتح البوابة بالرابط ده. تأكد إنك فتحته زي ما وصلك بالظبط، أو اطلب من المدرس رابط جديد.',
   apiPushErrorInvalidLink: 'رابط بوابتك منتهي أو مش صالح — اطلب من المدرس رابط جديد قبل تفعيل الإشعارات.',
   apiPushErrorInvalidSub: 'المتصفح رجّع اشتراكاً ناقصاً — حدّث الصفحة وحاول تاني.',
   apiPushErrorGeneric: 'ماقدرناش نغيّر حالة الإشعارات — اتأكد من النت وحاول تاني.',

@@ -254,7 +254,7 @@ describe('ProfilePage — صفحتي الشخصية (3A-953)', () => {
     // سطر الأرقام: 12 طالباً + متوسط التقييمات الظاهرة فقط (5+4)/2 = 4.5
     expect(screen.getByText('12 طالب · 4.5 من 2 مراجعة')).toBeInTheDocument()
     // شارة الباقة الذهبية «برو»
-    expect(screen.getByText('برو')).toBeInTheDocument()
+    expect(screen.getByText('احترافي')).toBeInTheDocument()
     // لا نموذج تعديل في العرض الافتراضي
     expect(screen.queryByText('اسم المدرس')).not.toBeInTheDocument()
     // الغلاف البديل متدرّج (بلا صورة غلاف)

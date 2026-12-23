@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CheckCheck, Lock, MessageSquarePlus } from 'lucide-react'
+import { CheckCheck, ChevronLeft, Lock, MessageSquarePlus, X } from 'lucide-react'
 import { t } from '../../i18n'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -9,10 +9,14 @@ import { Chip, ChipRow, Field, TextArea } from '../../components/ui/form'
 import { ErrorState, LoadingState } from '../../components/ui/states'
 import { useToast } from '../../components/ui/toast'
 import { invalidatePrefixes } from '../../lib/invalidate'
+import { readComposerOpen, writeComposerOpen } from '../../lib/composerState'
 import { useAuth } from '../../lib/useAuth'
 import type { FeedbackKind, FeedbackStatus, TeacherFeedbackRow } from '../../types/database'
 import { formatDateLabel } from '../schedule/api'
 import { FEEDBACK, useFeedbackList, useSetFeedbackStatus, useSubmitFeedback } from './hooks'
+
+/** مفتاح حالة مربّع الملاحظة (sessionStorage) */
+const COMPOSER_KEY = 'feedback'
 
 const KIND_OPTIONS: { id: FeedbackKind; label: string }[] = [
   { id: 'suggestion', label: t('feedback.kindSuggestion') },
@@ -63,6 +67,27 @@ export function FeedbackSection({
   const [kind, setKind] = useState<FeedbackKind>('suggestion')
   const [body, setBody] = useState('')
   const [bodyError, setBodyError] = useState<string | null>(null)
+  const [composerOpen, setComposerOpen] = useState(() =>
+    readComposerOpen(COMPOSER_KEY),
+  )
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const setComposer = (open: boolean) => {
+    setComposerOpen(open)
+    writeComposerOpen(COMPOSER_KEY, open)
+  }
+
+  const openComposer = (focusBody = false) => {
+    setComposer(true)
+    if (focusBody) {
+      requestAnimationFrame(() => bodyRef.current?.focus())
+    }
+  }
+
+  /** يتقفل تلقائياً لو خرج التركيز من المربّع وهو فاضي */
+  const collapseIfEmpty = () => {
+    if (body.trim() === '') setComposer(false)
+  }
 
   const listQ = useFeedbackList(teacherId, isOwner)
   const submit = useSubmitFeedback(teacherId ?? '')
@@ -80,6 +105,7 @@ export function FeedbackSection({
       {
         onSuccess: () => {
           setBody('')
+          setComposer(false)
           toast(t('feedback.sentToast'))
         },
         onError: () => toast(t('feedback.sendError')),
@@ -98,33 +124,71 @@ export function FeedbackSection({
 
   return (
     <>
-      <Card className="rise-in mb-4" style={{ animationDelay: '35ms' }}>
-        <h2 className="text-[15px] font-bold mt-0 mb-3 flex items-center gap-2">
-          <MessageSquarePlus size={19} className="text-primary" />
-          {t('feedback.composeTitle')}
-        </h2>
-        <ChipRow>
-          {KIND_OPTIONS.map((k) => (
-            <Chip key={k.id} active={kind === k.id} onClick={() => setKind(k.id)}>
-              {k.label}
-            </Chip>
-          ))}
-        </ChipRow>
-        <Field label={t('feedback.bodyLabel')} error={bodyError}>
-          <TextArea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder={t('feedback.bodyPlaceholder')}
-            maxLength={4000}
-            rows={4}
-          />
-        </Field>
-        <div className="flex">
-          <Button onClick={onSend} disabled={submit.isPending}>
-            {t('feedback.send')}
-          </Button>
-        </div>
-      </Card>
+      {composerOpen ? (
+        /* الحالة المفتوحة: فورم واضح بعنوان وحدود وزر إغلاق */
+        <Card
+          className="rise-in mb-4 border-primary/40"
+          style={{ animationDelay: '35ms' }}
+          onBlur={collapseIfEmpty}
+        >
+          <div className="flex items-center gap-2 mb-3">
+            <span className="h-8 w-8 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+              <MessageSquarePlus size={18} />
+            </span>
+            <h2 className="text-[15px] font-bold m-0 flex-1">
+              {t('feedback.composeTitle')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setComposer(false)}
+              aria-label={t('common.close')}
+              title={t('common.close')}
+              className="h-8 w-8 shrink-0 rounded-full bg-soft text-muted border-0 cursor-pointer flex items-center justify-center"
+            >
+              <X size={17} />
+            </button>
+          </div>
+          {/* صفّ الاقتراحات (الأنواع) يتفتح ويقفل مع الفورم */}
+          <ChipRow>
+            {KIND_OPTIONS.map((k) => (
+              <Chip key={k.id} active={kind === k.id} onClick={() => setKind(k.id)}>
+                {k.label}
+              </Chip>
+            ))}
+          </ChipRow>
+          <Field label={t('feedback.bodyLabel')} error={bodyError}>
+            <TextArea
+              ref={bodyRef}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder={t('feedback.bodyPlaceholder')}
+              maxLength={4000}
+              rows={4}
+            />
+          </Field>
+          <div className="flex">
+            <Button onClick={onSend} disabled={submit.isPending}>
+              {t('feedback.send')}
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        /* الحالة المقفولة: إجراء (action) لا حقل كتابة — كارت بزر (+)
+           بلا أيقونة إرسال، حتى لا يتشابه مع حقل الرد */
+        <button
+          type="button"
+          onClick={() => openComposer(true)}
+          className="rise-in mb-4 w-full flex items-center gap-3 rounded-2xl border border-dashed border-border-interactive bg-soft px-4 py-3 text-start text-text cursor-pointer hover:border-primary transition-colors"
+        >
+          <span className="h-10 w-10 shrink-0 rounded-full bg-primary text-on-primary flex items-center justify-center">
+            <MessageSquarePlus size={20} />
+          </span>
+          <span className="flex-1 min-w-0 font-bold text-[14.5px]">
+            {t('feedback.composeTitle')}
+          </span>
+          <ChevronLeft size={18} className="text-muted shrink-0" />
+        </button>
+      )}
 
       {isOwner ? (
         <>

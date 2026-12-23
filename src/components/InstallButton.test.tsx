@@ -14,6 +14,20 @@ vi.mock('../lib/installPrompt', () => ({
   useInstallPrompt: () => state,
 }))
 
+// jsdom مفيش فيه matchMedia — نزرع مؤشر لمس (هاتف) أو مؤشر دقيق (ديسكتوب)
+function setPointer(kind: 'coarse' | 'fine') {
+  window.matchMedia = ((q: string) => ({
+    matches: kind === 'coarse' && q.includes('pointer: coarse'),
+    media: q,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+}
+
 function NavProbe() {
   const navigate = useNavigate()
   return (
@@ -42,6 +56,8 @@ describe('InstallButton — سلوك ذكي', () => {
   })
   beforeEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
+    setPointer('coarse')
     state.canPrompt = true
     state.isInstalled = false
     state.promptInstall.mockClear()
@@ -92,5 +108,55 @@ describe('InstallButton — سلوك ذكي', () => {
     await vi.waitFor(() => {
       expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
     })
+  })
+
+  // ملاحظة المالك 2026-12-13: الزرار العائم كان يغطي زر الإرسال ومربّع الكتابة
+  it('لا يظهر في شاشات الشات والفورم', () => {
+    for (const path of ['/support', '/feedback', '/assistant']) {
+      const view = render(
+        <MemoryRouter initialEntries={[path]}>
+          <InstallButton />
+        </MemoryRouter>,
+      )
+      expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
+      view.unmount()
+    }
+  })
+
+  // طلب المالك 2026-12-21: «عايز ليها حل أنها تختفي لو المستخدم مش عايزها»
+  it('× يخفيه نهائياً على الجهاز ويبقى مخفياً بعد إعادة التركيب', () => {
+    const first = renderAt()
+    fireEvent.click(screen.getByRole('button', { name: 'إخفاء زر التثبيت نهائياً' }))
+    expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
+    expect(localStorage.getItem('pwa-install-dismissed')).toBe('1')
+    first.unmount()
+    sessionStorage.clear()
+    renderAt()
+    expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
+  })
+
+  // طلب المالك 2026-12-21: «متظهرش على الديسكتوب»
+  it('لا يظهر على الديسكتوب حتى لو المتصفح عارض التثبيت', () => {
+    setPointer('fine')
+    renderAt()
+    expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
+  })
+
+  it('يختفي أثناء الكتابة في حقل نصي ويعود بعد الخروج منه', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <InstallButton />
+        <input aria-label="عنوان" />
+        <button type="button" aria-label="زر عادي" />
+      </MemoryRouter>,
+    )
+    const input = screen.getByLabelText('عنوان')
+    fireEvent.focusIn(input)
+    expect(screen.queryByRole('button', { name: 'تثبيت التطبيق' })).toBeNull()
+    // التركيز على زر ليس كتابة — لا يخفي
+    fireEvent.focusOut(input)
+    expect(screen.getByRole('button', { name: 'تثبيت التطبيق' })).toBeTruthy()
+    fireEvent.focusIn(screen.getByLabelText('زر عادي'))
+    expect(screen.getByRole('button', { name: 'تثبيت التطبيق' })).toBeTruthy()
   })
 })

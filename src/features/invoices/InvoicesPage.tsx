@@ -5,6 +5,7 @@ import { dueDateLabel, invoiceDueDate } from './apiHelpers'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { t } from '../../i18n'
+import { UnfinishedOpNotice } from '../../components/UnfinishedOpNotice'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PullToRefresh } from '../../components/ui/PullToRefresh'
 import { Card } from '../../components/ui/Card'
@@ -64,6 +65,8 @@ const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'partial', label: t('invoices.filterPartial') },
   { key: 'paid', label: t('invoices.filterPaid') },
   { key: 'voided', label: t('invoices.filterVoided') },
+  // الأرشفة (0167): فلتر مستقل — المؤرشف مخفي من باقي الفلاتر
+  { key: 'archived', label: t('invoices.filterArchived') },
 ]
 
 function stateBadge(inv: InvoiceListItem) {
@@ -329,8 +332,12 @@ export function InvoicesPage() {
   // حرفياً (period_month < أول الشهر الحالي). فواتير الشهر الحالي غير
   // المسددة «مستحقات جارية» لا «متأخرات»، فلا تدخل بطاقة المتأخرات
   // (كانت فواتير تُصدر للتوّ تظهر «متأخرات مستحقة» بعد دقيقة من إصدارها).
+  // الأرشفة (0167 — قرار المالك 2026-12-18): كروت الملخص (متأخرات/مستحقات
+  // الشهر) تُحسب من الفواتير غير المؤرشفة وحدها، وإلا فاتورة مؤرشفة تفضل
+  // ظاهرة في رقم الإجمالي بعد ما اختفت من القائمة. الـview نفسه ما اتلمسش
+  // (فلتر «المؤرشفة» محتاج مبالغه).
   const { overdue, currentDue } = useMemo(
-    () => summarizeUnpaidByStudent(invoices, currentMonth),
+    () => summarizeUnpaidByStudent(invoices.filter((i) => !i.archived_at), currentMonth),
     [invoices, currentMonth],
   )
 
@@ -374,6 +381,7 @@ export function InvoicesPage() {
     <PullToRefresh onRefresh={() => invalidatePrefixes(qc, [INV])}>
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-5 lg:items-start">
       <div className="min-w-0">
+      <UnfinishedOpNotice kind="issueInvoices" />
       {/* شريط الأدوات الموحّد (W3 — R-10): بحث + رقائق حالة + عدّاد */}
       <PageToolBar
         bleed={false}

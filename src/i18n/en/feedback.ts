@@ -32,5 +32,4 @@ export const feedback = {
   statusError: "Could not update the feedback status — try again.",
   authorYou: "You",
   authorMember: "Team member",
-  unreadTitle: "{count} unread",
 }

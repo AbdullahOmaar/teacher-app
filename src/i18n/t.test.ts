@@ -31,6 +31,19 @@ describe('t — قاموس i18n المنزلي (W7 — R-4/R-5)', () => {
   })
 })
 
+describe('support.messagesCount — صيغة عدد الرسائل (طلب المالك 2026-12-13)', () => {
+  it('واحدة/اثنتان/3–10/11–99/100+', () => {
+    expect(t('support.messagesCount', { count: 1 })).toBe('رسالة واحدة')
+    expect(t('support.messagesCount', { count: 2 })).toBe('رسالتان')
+    expect(t('support.messagesCount', { count: 3 })).toBe('3 رسائل')
+    expect(t('support.messagesCount', { count: 10 })).toBe('10 رسائل')
+    expect(t('support.messagesCount', { count: 11 })).toBe('11 رسالة')
+    expect(t('support.messagesCount', { count: 50 })).toBe('50 رسالة')
+    expect(t('support.messagesCount', { count: 100 })).toBe('100 رسالة')
+    expect(t('support.messagesCount', { count: 0 })).toBe('لا رسائل')
+  })
+})
+
 describe('pluralCategory — فئات CLDR العربية الست', () => {
   it('zero/one/two/few/many/other', () => {
     expect(pluralCategory(0)).toBe('zero')

@@ -122,7 +122,10 @@ export const students = {
   formPhoneDuplicateConfirm: 'متأكد، احفظ',
   formPhoneDuplicateBack: 'لأ، هراجع الرقم',
   formPhoneError: 'موبايل الطالب لازم يكون رقم مصري صحيح (010/011/012/015)',
-  formGuardianPhoneError: 'موبايل ولي الأمر لازم يكون رقم مصري صحيح (010/011/012/015)',
+  guardianCountryCode: 'كود دولة ولي الأمر',
+  guardianCountrySearch: 'ابحث باسم الدولة أو الكود',
+  guardianCountryNoMatch: 'مفيش دول مطابقة للبحث.',
+  formGuardianPhoneError: 'اختار كود الدولة واكتب رقم موبايل صحيح',
   /** تعارض تحرير متزامن (MR-D15 — دفعات زين 5): صف الطالب تغيّر منذ تحميل النموذج */
   formConflictError:
     'تغيّرت بيانات الطالب في تبويب آخر — أغلق النموذج وأعد فتحه لرؤية أحدث البيانات قبل الحفظ.',
@@ -148,6 +151,7 @@ export const students = {
     'المجموعة «{name}» مؤرشفة — مش خيار تسجيل جديد. اختار مجموعة تانية.',
   enrollStudentLabel: 'الطالب',
   enrollStudentPlaceholder: '— اختار الطالب —',
+  enrollStudentSearchPlaceholder: 'دوّر بالاسم أو الكود…',
   enrollGroupLabel: 'المجموعة',
   enrollGroupPlaceholder: '— اختار المجموعة —',
   enrollStudentOption: '{name} ({code})',
@@ -244,7 +248,6 @@ export const students = {
   impFileNoHeaders: 'الملف فاضي — مفيش صف ترويسات.',
   impFileTooManyRows: 'الملف فيه {count} صف — الحد الأقصى للاستيراد الواحد {max} صف. قسّمه وجرّب تاني.',
   impApiGuardianDefault: 'ولي أمر {firstName}',
-  impApiUnknownError: 'خطأ غير معروف',
   impApiRowFailed: 'صف {row} «{name}»: {message}',
   impApiAddFailed: 'تعذّرت الإضافة',
 } as const

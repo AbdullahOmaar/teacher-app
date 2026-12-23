@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyRows, planLimitWarning, rowsToStudents, type ParsedStudentRow } from './logic'
+import { classifyRows, matchGroupByName, planLimitWarning, rowsToStudents, type ParsedStudentRow } from './logic'
 import { t } from '../../../i18n'
 
 const row = (over: Partial<ParsedStudentRow> & { rowNumber: number }): ParsedStudentRow => ({
@@ -210,7 +210,7 @@ describe('rowsToStudents — تطبيع دفعة 11 عند التحليل (140/1
     )
     expect(s.name).toBe('أحمد محمد')
     expect(s.phone).toBe('01012345678')
-    expect(s.guardian_phone).toBe('01112223334')
+    expect(s.guardian_phone).toBe('+201112223334')
     expect(s.school).toBe('مدرسة النور')
   })
   it('موبايل بلا صفر أول ⇒ يُستعاد صفره', () => {
@@ -265,5 +265,62 @@ describe('classifyRows — سطور اللصق المش مفهومة (OS-2020)',
       new Set([1]),
     )
     expect(out.map((c) => c.status)).toEqual(['error', 'ready'])
+  })
+})
+
+describe('(QA-2) عمود «المجموعات» في الاستيراد', () => {
+  const groups = [
+    { id: 'g1', name: 'فيزياء 3 ثانوي', archived_at: null },
+    { id: 'g2', name: 'كيمياء قديمة', archived_at: '2026-01-01T00:00:00Z' },
+  ]
+
+  it('مطابقة الاسم بعد التطبيع (مسافات/حالة)', () => {
+    expect(matchGroupByName('  فيزياء   3 ثانوي ', groups)?.id).toBe('g1')
+    expect(matchGroupByName('كيمياء قديمة', groups)?.id).toBe('g2')
+    expect(matchGroupByName('مش موجودة', groups)).toBeNull()
+    expect(matchGroupByName(null, groups)).toBeNull()
+  })
+
+  it('اسم مجموعة مش موجودة ⇒ الصف خطأ صريح لا استيراد بلا تسجيل', () => {
+    const [c] = classifyRows(
+      [row({ rowNumber: 1, name: 'طالب', group_name: 'مجموعة وهمية' })],
+      existing,
+      undefined,
+      { groups },
+    )
+    expect(c.status).toBe('error')
+    expect(c.reason).toContain('مجموعة وهمية')
+  })
+
+  it('اسم موجود ⇒ جاهز، ولما المدرس يختار مجموعة للكل الفحص يتخطى', () => {
+    const [ok] = classifyRows(
+      [row({ rowNumber: 1, name: 'طالب', group_name: 'فيزياء 3 ثانوي' })],
+      existing,
+      undefined,
+      { groups },
+    )
+    expect(ok.status).toBe('ready')
+    const [skipped] = classifyRows(
+      [row({ rowNumber: 1, name: 'طالب', group_name: 'مجموعة وهمية' })],
+      existing,
+      undefined,
+      null,
+    )
+    expect(skipped.status).toBe('ready')
+  })
+})
+
+describe('(QA-2) حدود الاستيراد', () => {
+  it('اسم أطول من ٢٠٠ حرف ⇒ خطأ بحد الاسم نفسه، مش «الاسم إلزامي»', () => {
+    const [c] = classifyRows([row({ rowNumber: 1, name: 'ا'.repeat(201) })], existing)
+    expect(c.status).toBe('error')
+    expect(c.reason).toBe(t('students.formNameTooLong'))
+  })
+
+  it('رسالة الموبايل غير الصالح بتعرض النص اللي كتبه المدرس لا المطبَّع', () => {
+    const rows = rowsToStudents([['طالب', '0100 12']], ['name', 'phone'])
+    const [c] = classifyRows(rows.map((r) => ({ ...r, rowNumber: 1 })), existing)
+    expect(c.status).toBe('error')
+    expect(c.reason).toContain('0100 12')
   })
 })

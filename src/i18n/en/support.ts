@@ -46,6 +46,10 @@ export const support = {
   replyRequired: "Write the reply first.",
   authorYou: "You",
   authorAdmin: "Platform management",
-  messagesCount: "{count} messages",
+  messagesCount: {
+    zero: "No messages",
+    one: "{count} message",
+    other: "{count} messages",
+  },
   lastReplyLabel: "Last reply",
 }

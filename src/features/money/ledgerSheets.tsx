@@ -11,6 +11,7 @@ import type { PaymentMethod, SupplierRow } from '../../types/database'
 import { PAYMENT_METHOD_LABELS } from '../invoices/api'
 import { useStudents } from '../students/hooks'
 import { todayStr } from '../home/api'
+import { normalizeArabicNumberText } from '../../lib/digits'
 import {
   linesError,
   linesTotal,
@@ -46,6 +47,16 @@ function LinesEditor({
 }) {
   const set = (i: number, patch: Partial<LedgerLine>) =>
     onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)))
+  // (QA-3) نخزّن النص كما كتبه المدرّس — أرقام هندية أو فاصلة عشرية عربية —
+  // ونطبّعه قبل التحليل. من غير كده parseFloat يرجّع NaN وتتحوّل القيمة لصفر
+  // (الأرقام الهندية ٠-٩ والفاصلة العشرية العربية «٫»).
+  const [raw, setRaw] = useState<Record<string, string>>({})
+  const rawOf = (key: string, fallback: number) =>
+    raw[key] ?? (fallback ? String(fallback) : '')
+  const setNum = (i: number, key: 'quantity' | 'unit_price', text: string) => {
+    setRaw((r) => ({ ...r, [`${key}${i}`]: text }))
+    set(i, { [key]: normalizeArabicNumberText(text).trim() === '' ? 0 : Number(normalizeArabicNumberText(text).trim()) || 0 } as Partial<LedgerLine>)
+  }
   return (
     <div>
       {lines.map((line, i) => (
@@ -64,7 +75,10 @@ function LinesEditor({
               variant="ghost"
               size="sm"
               disabled={lines.length === 1}
-              onClick={() => onChange(lines.filter((_, j) => j !== i))}
+              onClick={() => {
+                setRaw({})
+                onChange(lines.filter((_, j) => j !== i))
+              }}
               aria-label={t('money.ledgerRemoveLine')}
             >
               <Trash2 size={16} />
@@ -72,26 +86,26 @@ function LinesEditor({
           </div>
           <div className="mt-2 flex gap-2">
             <div className="flex-1">
-              <TextInput
-                type="number"
+              <TextInput type="text"
+                
                 min="0"
                 step="0.01"
                 inputMode="decimal"
                 placeholder={t('money.ledgerLineQty')}
-                value={line.quantity || ''}
-                onChange={(e) => set(i, { quantity: parseFloat(e.target.value) || 0 })}
+                value={rawOf(`quantity${i}`, line.quantity)}
+                onChange={(e) => setNum(i, 'quantity', e.target.value)}
                 aria-label={t('money.ledgerLineQty')}
               />
             </div>
             <div className="flex-1">
-              <TextInput
-                type="number"
+              <TextInput type="text"
+                
                 min="0"
                 step="0.01"
                 inputMode="decimal"
                 placeholder={t('money.ledgerLinePrice')}
-                value={line.unit_price || ''}
-                onChange={(e) => set(i, { unit_price: parseFloat(e.target.value) || 0 })}
+                value={rawOf(`unit_price${i}`, line.unit_price)}
+                onChange={(e) => setNum(i, 'unit_price', e.target.value)}
                 aria-label={t('money.ledgerLinePrice')}
               />
             </div>
@@ -103,7 +117,10 @@ function LinesEditor({
           type="button"
           variant="soft"
           size="sm"
-          onClick={() => onChange([...lines, { description: '', quantity: 1, unit_price: 0 }])}
+          onClick={() => {
+            setRaw({})
+            onChange([...lines, { description: '', quantity: 1, unit_price: 0 }])
+          }}
         >
           <Plus size={16} />
           {t('money.ledgerAddLine')}
@@ -342,8 +359,8 @@ export function SaleFormSheet({
         </Field>
         {lineErr && <FormError message={lineErr} />}
         <Field label={t('money.ledgerAmountPaidNow')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"
@@ -442,8 +459,8 @@ export function PurchasePaymentSheet({
         }}
       >
         <Field label={t('money.ledgerPaymentAmount')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             step="0.01"
             inputMode="decimal"
             required
@@ -538,8 +555,8 @@ export function SaleCollectSheet({
         }}
       >
         <Field label={t('money.ledgerCollectAmount')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="0"
             step="0.01"
             inputMode="decimal"

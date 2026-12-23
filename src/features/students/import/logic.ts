@@ -38,6 +38,7 @@
  */
 
 import { t } from '../../../i18n'
+import { normalizeGuardianPhone } from '../../../lib/guardianPhone'
 import { normalizeEgyptianLocal, toLatinDigits } from '../../../lib/phone'
 import { cleanText } from '../../../lib/text'
 
@@ -203,6 +204,8 @@ export interface ParsedStudentRow {
   guardian_name: string | null
   guardian_phone: string | null
   group_name: string | null
+  /** نص الخلية كما كتبه المدرس — لرسالة الخطأ (الموبايل المطبَّع بيبان مقطوع) */
+  phone_raw?: string | null
   level_note: string | null
   /** نص السعر الخاص كما في الخلية (التحقق الرقمي في مرحلة التصنيف) */
   price_raw: string | null
@@ -235,8 +238,9 @@ export function rowsToStudents(
       grade: get('grade'),
       school: get('school'),
       phone: phoneNorm('phone'),
+      phone_raw: get('phone'),
       guardian_name: get('guardian_name'),
-      guardian_phone: phoneNorm('guardian_phone'),
+      guardian_phone: normalizeGuardianPhone(get('guardian_phone') ?? '') ?? get('guardian_phone'),
       group_name: get('group_name'),
       level_note: get('level_note'),
       price_raw: get('price_override'),
@@ -295,7 +299,8 @@ function findFormulaCell(row: ParsedStudentRow): { field: ImportField; value: st
     ['price_override', row.price_raw],
   ]
   for (const [field, value] of values) {
-    if (value != null && value !== '' && isFormulaCell(value)) return { field, value }
+    if (value != null && value !== '' && isFormulaCell(value)
+      && !(field === 'guardian_phone' && normalizeGuardianPhone(value))) return { field, value }
   }
   return null
 }
@@ -322,6 +327,23 @@ export function planLimitWarning(
 }
 
 /**
+ * (QA-2) مطابقة اسم مجموعة من الملف بمجموعات المدرس — بتطبيع الاسم نفسه
+ * المستخدم في مطابقة الطلاب. الأولوية للمجموعة غير المؤرشفة لو الاسم مكرر.
+ * null = مفيش مجموعة بالاسم ده ⇒ الصف يبان خطأ في المعاينة بدل ما يدخل
+ * «بلا مجموعة» بصمت (تصدير ← استيراد كان بيضيّع التسجيل والفواتير).
+ */
+export function matchGroupByName<T extends { name: string; archived_at?: string | null }>(
+  name: string | null,
+  groups: T[],
+): T | null {
+  if (!name) return null
+  const key = normalizeName(name)
+  if (!key) return null
+  const hits = groups.filter((g) => normalizeName(g.name) === key)
+  return hits.find((g) => g.archived_at == null) ?? hits[0] ?? null
+}
+
+/**
  * تصنيف كل صف: خطأ ← تكرار (قاعدة بيانات ثم داخل الملف) ← جاهز.
  * existing: طلاب المدرس الحاليون (نحتاج الاسم والكود والموبايل).
  */
@@ -334,6 +356,11 @@ export function classifyRows(
    * بدل ما يتضاف ناقصاً. الأرقام ١-based زي أرقام صفوف المعاينة.
    */
   forceErrorRows?: Set<number>,
+  /**
+   * (QA-2) فحص عمود «المجموعات»: يُمرَّر فقط لما المدرس ما اختارش مجموعة
+   * للكل فوق. اسم مجموعة مش موجودة ⇒ الصف خطأ صريح لا استيراد بلا تسجيل.
+   */
+  groupCheck?: { groups: { name: string; archived_at?: string | null }[] } | null,
 ): ClassifiedRow[] {
   const existingByCode = new Map<string, string>()
   const existingByPhone = new Map<string, string>()
@@ -376,6 +403,11 @@ export function classifyRows(
     if (!row.name) {
       return { row, status: 'error' as RowStatus, reason: t('students.impReasonNameEmpty'), price_override: null }
     }
+    // (QA-2/٢) نفس حد الاسم في نموذج «طالب جديد» — كان الاستيراد بيعرض
+    // «جاهز» وبعدين يفشل برسالة «الاسم إلزامي» وهي مش صحيحة.
+    if (row.name.length > 200) {
+      return { row, status: 'error' as RowStatus, reason: t('students.formNameTooLong'), price_override: null }
+    }
     // — أرقام عربية في السعر: تُرفض برسالة تسمّي المشكلة (السعر حقل
     // رقمي بلا تطبيع أرقام — بخلاف الموبايلات: الأرقام العربية فيها
     // تُقبَل وتُحوَّل للاتينية عند التحليل (دفعة 11 — 140) فلا تصل هنا).
@@ -384,6 +416,15 @@ export function classifyRows(
         row,
         status: 'error' as RowStatus,
         reason: t('students.impReasonPriceArabicDigits', { price: row.price_raw }),
+        price_override: null,
+      }
+    }
+    // (QA-2) عمود «المجموعات»: اسم مش موجود ⇒ خطأ، لا استيراد بلا مجموعة
+    if (groupCheck && row.group_name && !matchGroupByName(row.group_name, groupCheck.groups)) {
+      return {
+        row,
+        status: 'error' as RowStatus,
+        reason: `${t('groups.detailNotFoundTitle')}: ${row.group_name}`,
         price_override: null,
       }
     }
@@ -406,16 +447,14 @@ export function classifyRows(
         return {
           row,
           status: 'error' as RowStatus,
-          reason: t('students.impReasonPhoneInvalid', { phone: row.phone }),
+          reason: t('students.impReasonPhoneInvalid', { phone: row.phone_raw ?? row.phone }),
           price_override: price,
         }
       }
     }
-    // — موبايل ولي الأمر بنفس قاعدة موبايل الطالب (7–15 رقماً بعد
-    // التطبيع) برسالة ولي الأمر — كان يُكتشف عند الحفظ فقط.
+    // Validate the guardian contact on preview, including international numbers.
     if (row.guardian_phone) {
-      const np = normalizePhone(row.guardian_phone)
-      if (!isPlausiblePhone(np)) {
+      if (!normalizeGuardianPhone(row.guardian_phone)) {
         return {
           row,
           status: 'error' as RowStatus,

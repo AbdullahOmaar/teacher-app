@@ -1,23 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import { pickActiveTeacher } from './useCurrentTeacher'
 
-// سيناريو 46: مساعد له صف teachers خاص به (id = uid) وعضوية فعّالة
-// عند مالك — الافتراضي (بلا اختيار محفوظ) مساحة عمل المالك، لا سنتره هو.
-const UID = 'assistant-uid'
+// QA-3: مالك السنتر اللي عنده عضوية فعّالة عند مدرّس آخر كان بيفتح على
+// مساحة المساعد افتراضياً، فتختفي صفحات المالك («للمالك فقط» في حذف
+// الحساب، و«إعدادات متقدمة» فاضية). الافتراضي الآن: السنتر المملوك،
+// والاختيار المحفوظ من مبدّل المساحات يفضل يفوز عشان يبدّل لعضيته.
+const UID = 'owner-uid'
 const OWN = { id: UID }
 const OWNER_ID = 'owner-qa1128a'
 const MEMBERSHIP = { teacher_id: OWNER_ID }
 const OTHER_MEMBERSHIP = { teacher_id: 'owner-second' }
 
 describe('pickActiveTeacher — اختيار السنتر النشط', () => {
-  it('المساعد ذو الدورين بلا اختيار محفوظ يفتح على سنتر المالك (سيناريو 46)', () => {
+  it('مالك عنده عضوية بلا اختيار محفوظ يفتح على سنتره هو (QA-3)', () => {
     const choice = pickActiveTeacher(UID, [OWN], [MEMBERSHIP], null)
     expect(choice).toEqual({
-      teacherId: OWNER_ID,
-      teacher: null,
-      role: 'assistant',
-      member: MEMBERSHIP,
+      teacherId: UID,
+      teacher: OWN,
+      role: 'owner',
+      member: null,
     })
+    // الدور مالك ⇒ صفحات المالك ظاهرة (حذف الحساب، إعدادات متقدمة)
+    expect(choice?.role).toBe('owner')
   })
 
   it('المالك الخالص بلا عضويات يفتح على سنتره هو', () => {
@@ -30,7 +34,7 @@ describe('pickActiveTeacher — اختيار السنتر النشط', () => {
     })
   })
 
-  it('المساعد الخالص بلا صف خاص يفتح على أول عضوية', () => {
+  it('المساعد الخالص بلا سنتر مملوك يفتح على أول عضوية', () => {
     const choice = pickActiveTeacher(UID, [], [MEMBERSHIP], null)
     expect(choice).toEqual({
       teacherId: OWNER_ID,
@@ -50,7 +54,23 @@ describe('pickActiveTeacher — اختيار السنتر النشط', () => {
     })
   })
 
-  it('الاختيار المحفوظ لعضوية يُحترم', () => {
+  it('سنتر مملوك فاضي + عضوية فعّالة: يفتح على سنتر اللي دعاه (مساعد مدعوّ)', () => {
+    const choice = pickActiveTeacher(UID, [OWN], [MEMBERSHIP], null, false)
+    expect(choice).toEqual({
+      teacherId: OWNER_ID,
+      teacher: null,
+      role: 'assistant',
+      member: MEMBERSHIP,
+    })
+  })
+
+  it('سنتر مملوك فاضي بلا عضويات: يفتح على سنتره هو', () => {
+    const choice = pickActiveTeacher(UID, [OWN], [], null, false)
+    expect(choice?.teacherId).toBe(UID)
+    expect(choice?.role).toBe('owner')
+  })
+
+  it('الاختيار المحفوظ لعضوية يُحترم (المالك يقدر يبدّل لعضيته)', () => {
     const choice = pickActiveTeacher(UID, [OWN], [MEMBERSHIP], OWNER_ID)
     expect(choice).toEqual({
       teacherId: OWNER_ID,
@@ -60,18 +80,18 @@ describe('pickActiveTeacher — اختيار السنتر النشط', () => {
     })
   })
 
-  it('اختيار محفوظ لم يعد صالحاً يسقط على عضوية المالك افتراضياً', () => {
+  it('اختيار محفوظ لم يعد صالحاً يسقط على السنتر المملوك', () => {
     const choice = pickActiveTeacher(UID, [OWN], [MEMBERSHIP], 'deleted-centre')
     expect(choice).toEqual({
-      teacherId: OWNER_ID,
-      teacher: null,
-      role: 'assistant',
-      member: MEMBERSHIP,
+      teacherId: UID,
+      teacher: OWN,
+      role: 'owner',
+      member: null,
     })
   })
 
-  it('عضويات متعددة: الأولى (الأقدم) تفوز', () => {
-    const choice = pickActiveTeacher(UID, [OWN], [MEMBERSHIP, OTHER_MEMBERSHIP], null)
+  it('عضويات متعددة بلا سنتر مملوك: الأولى (الأقدم) تفوز', () => {
+    const choice = pickActiveTeacher(UID, [], [MEMBERSHIP, OTHER_MEMBERSHIP], null)
     expect(choice?.teacherId).toBe(OWNER_ID)
     expect(choice?.member).toBe(MEMBERSHIP)
   })
@@ -91,17 +111,10 @@ describe('pickActiveTeacher — اختيار السنتر النشط', () => {
     })
   })
 
-  it('سنتر مملوك ليس id = uid مع عضوية: العضوية تفوز افتراضياً', () => {
+  it('سنتر مملوك ليس id = uid مع عضوية: السنتر المملوك يفوز افتراضياً', () => {
     const second = { id: 'second-centre' }
     const choice = pickActiveTeacher(UID, [second], [MEMBERSHIP], null)
-    expect(choice?.teacherId).toBe(OWNER_ID)
-    expect(choice?.role).toBe('assistant')
-  })
-
-  it('معرّف محفوظ يطابق سنتراً مملوكاً وعضوية معاً: السنتر المملوك أولاً (كما كان)', () => {
-    const sameId = { id: OWNER_ID }
-    const choice = pickActiveTeacher(UID, [sameId], [MEMBERSHIP], OWNER_ID)
+    expect(choice?.teacherId).toBe('second-centre')
     expect(choice?.role).toBe('owner')
-    expect(choice?.teacherId).toBe(OWNER_ID)
   })
 })

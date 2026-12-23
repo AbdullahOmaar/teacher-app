@@ -394,8 +394,8 @@ function ReviewProofSheet({
       </Field>
 
       <Field label={t('paymentProofs.amountFieldLabel')}>
-        <TextInput
-          type="number"
+        <TextInput type="text"
+          
           min="0"
           step="0.01"
           inputMode="decimal"

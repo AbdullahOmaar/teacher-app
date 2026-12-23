@@ -306,8 +306,8 @@ function OnlineExamSettings({
           </Select>
         </Field>
         <Field label={t('exams.panelMaxAttemptsLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="1"
             step="1"
             inputMode="numeric"
@@ -319,8 +319,8 @@ function OnlineExamSettings({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('exams.panelDurationLabel')}>
-          <TextInput
-            type="number"
+          <TextInput type="text"
+            
             min="1"
             step="1"
             inputMode="numeric"

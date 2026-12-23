@@ -31,6 +31,7 @@ function seeded(): MemoryStorage {
   s.setItem('teacher-app-active-teacher', T1)
   s.setItem('teacher-app-show-mascot', '0')
   s.setItem('teacher-app-theme', 'dark')
+  s.setItem('teacher-app-admin-intro-dismissed-v1', '1')
   s.setItem(`start-here-dismissed:${T1}`, '1')
   s.setItem(`doffy-welcome:${T1}`, '2026-11-21')
   s.setItem(`teacher-app-star-cheer:${T1}:g1`, '["s1"]')
@@ -47,6 +48,8 @@ describe('clearUserLocalData (SEC-L5)', () => {
     expect(s.has('teacher-app-active-teacher')).toBe(false)
     expect(s.has('teacher-app-show-mascot')).toBe(false)
     expect(s.getItem('teacher-app-theme')).toBe('dark')
+    // قرار مالك 2026-12-12: كارت شرح لوحة الأدمن يرجع بعد الخروج
+    expect(s.has('teacher-app-admin-intro-dismissed-v1')).toBe(false)
   })
 
   it('يحذف حالة الواجهة الخاصة بالمدرس النشط فقط ويبقي مفاتيح مدرس آخر', () => {

@@ -91,9 +91,19 @@ const AdminAuditLogPage = lazy(() =>
     default: m.AuditLogPage,
   })),
 )
+const AdminBackupsPage = lazy(() =>
+  import('./features/platform-admin/pages/BackupsPage').then((m) => ({
+    default: m.BackupsPage,
+  })),
+)
 const AdminSectionsPage = lazy(() =>
   import('./features/platform-admin/PlatformAdminPage').then((m) => ({
     default: m.AdminSectionsPage,
+  })),
+)
+const AdminTeacherProfilePage = lazy(() =>
+  import('./features/platform-admin/AdminTeacherProfilePage').then((m) => ({
+    default: m.AdminTeacherProfilePage,
   })),
 )
 const AdminTeamPage = lazy(() =>
@@ -526,6 +536,24 @@ export default function App() {
                   element={
                     <LazyRoute>
                       <AdminSectionsPage />
+                    </LazyRoute>
+                  }
+                />
+                {/* ملف مدرس لحساب الأدمن — نفس حقول إعداد الحساب، بلا أي
+                    أزرار دخول اجتماعي (قرار المالك 2026-12-13) */}
+                <Route
+                  path="profile"
+                  element={
+                    <LazyRoute>
+                      <AdminTeacherProfilePage />
+                    </LazyRoute>
+                  }
+                />
+                <Route
+                  path="backups"
+                  element={
+                    <LazyRoute>
+                      <AdminBackupsPage />
                     </LazyRoute>
                   }
                 />

@@ -171,12 +171,16 @@ describe('validateAssessmentInput — درجة النجاح ≤ النهائية
   })
   it('نهائية ضخمة مرفوضة قبل أي كتابة (MR-D24): العمود numeric(8,2) كان يفشل بخطأ حفظ عام', () => {
     expect(validateAssessmentInput({ max_score: 1000000000, pass_score: 10 })).toBe(
-      t('grades.maxScoreTooLarge'),
+      t('grades.maxScoreTooLarge', { max: '1000' }),
     )
-    expect(validateAssessmentInput({ max_score: 10001, pass_score: 10 })).toBe(
-      t('grades.maxScoreTooLarge'),
+    expect(validateAssessmentInput({ max_score: 1001, pass_score: 10 })).toBe(
+      t('grades.maxScoreTooLarge', { max: '1000' }),
     )
-    expect(validateAssessmentInput({ max_score: 10000, pass_score: 10 })).toBeNull()
+    // (QA-3) ١٠٬٠٠٠ كان بيتقبل قبل كده — دلوقتي مرفوض
+    expect(validateAssessmentInput({ max_score: 10000, pass_score: 10 })).toBe(
+      t('grades.maxScoreTooLarge', { max: '1000' }),
+    )
+    expect(validateAssessmentInput({ max_score: 1000, pass_score: 10 })).toBeNull()
   })
 })
 
@@ -195,7 +199,7 @@ describe('validateAssessmentFields — خطأ كل حقل على حدة (MR-D24)
   })
   it('نهائية ضخمة تظهر في حقل النهائية فقط', () => {
     expect(validateAssessmentFields({ max_score: 999999, pass_score: 10 })).toEqual({
-      maxError: t('grades.maxScoreTooLarge'),
+      maxError: t('grades.maxScoreTooLarge', { max: '1000' }),
       passError: null,
     })
   })
@@ -433,5 +437,22 @@ describe('updateAssessment — خفض النهائية تحت درجة محفو�
     h.scoresError = { code: '42501', message: 'permission denied' }
     await expect(updateAssessment('t1', 'a1', input(15))).rejects.toThrow()
     expect(h.updateCalls).toBe(0)
+  })
+})
+
+describe('validateQuestionInput — درجة السؤال مقابل الدرجة النهائية (QA-3)', () => {
+  it('سؤال بدرجة أكبر من النهائية مرفوض بالرقمين', () => {
+    expect(validateQuestionInput({ text: 'س1', points: 30, max_score: 20 })).toEqual({
+      points: t('grades.builderPointsAboveMax', { points: '30', max: '20' }),
+    })
+  })
+  it('سؤال بدرجة = النهائية مقبول', () => {
+    expect(validateQuestionInput({ text: 'س1', points: 20, max_score: 20 })).toEqual({})
+  })
+  it('لو الدرجة النهائية لسه صفر (مش متحددة) مفيش قفل', () => {
+    expect(validateQuestionInput({ text: 'س1', points: 30, max_score: 0 })).toEqual({})
+  })
+  it('لو الدرجة النهائية مش متمررة أصلًا مفيش قفل', () => {
+    expect(validateQuestionInput({ text: 'س1', points: 30 })).toEqual({})
   })
 })

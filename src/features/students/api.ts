@@ -1,6 +1,7 @@
 import { t } from '../../i18n'
 import { db } from '../../lib/supabase'
 import { friendlyDbError } from '../../lib/supabaseErrors'
+import { normalizeGuardianPhone, normalizeStoredGuardianPhone } from '../../lib/guardianPhone'
 import { normalizeStoredPhone, validateEgyptianMobile } from '../../lib/phone'
 import { cleanText, stripHtmlTags } from '../../lib/text'
 import { isMissingRpcFunction } from '../auth/api'
@@ -106,13 +107,7 @@ export async function assertStudentsLimit(teacherId: string): Promise<void> {
   }
 }
 
-/**
- * تحقق نقي من موبايلات الطالب (3A-913 — يغطي 3A-910 أيضاً): أي رقم
- * غير فارغ لازم يكون موبايلاً مصرياً صالحاً (010/011/012/015، 11 رقماً).
- * الفارغ مسموح (الحقلان اختياريان). يعيد رسالة الخطأ العربية أو null.
- * المدقق هو المشترك validateEgyptianMobile (MR-D44/MR-D53) — الأرقام
- * العربية تُحوَّل للاتينية أولاً داخل المدقق نفسه.
- */
+/** Optional contacts: Egyptian mobile for the student, E.164 for the guardian. */
 export function validateStudentPhones(
   input: Pick<StudentInput, 'phone' | 'guardian_phone'>,
 ): string | null {
@@ -122,7 +117,7 @@ export function validateStudentPhones(
   if (
     input.guardian_phone != null &&
     input.guardian_phone.trim() !== '' &&
-    validateEgyptianMobile(input.guardian_phone) === null
+    normalizeGuardianPhone(input.guardian_phone) === null
   ) {
     return t('students.formGuardianPhoneError')
   }
@@ -172,18 +167,12 @@ export function normalizeStudentInput(input: StudentInput): StudentInput {
     school: cleanNullable(input.school),
     phone: normalizeStoredPhone(input.phone),
     guardian_name: input.guardian_name == null ? null : cleanName(input.guardian_name),
-    guardian_phone: normalizeStoredPhone(input.guardian_phone),
+    guardian_phone: normalizeStoredGuardianPhone(input.guardian_phone),
     level_note: cleanNullable(input.level_note),
   }
 }
 
-/**
- * توحيد موبايلات الطالب لصيغة التخزين الموحدة 01xxxxxxxxx (MR-D44) —
- * وحدة مختبَرة مباشرة (اختبارات الانحدار بالإدخال المرصود): مسارات
- * الحفظ نفسها تطبع الموبايلات عبر normalizeStudentInput (نفس التحويل
- * حرفياً — normalizeStoredPhone يطبّق validateEgyptianMobile نفسه)،
- * فهذه الدالة مرجع الوحدة لا نقطة استدعاء في مسارات الحفظ.
- */
+/** Use the same normalized phone values for duplicate checks as for writes. */
 export function normalizeStudentPhones(
   input: Pick<StudentInput, 'phone' | 'guardian_phone'>,
 ): Pick<StudentInput, 'phone' | 'guardian_phone'> {
@@ -191,7 +180,7 @@ export function normalizeStudentPhones(
     if (v == null || v.trim() === '') return v
     return validateEgyptianMobile(v) ?? v
   }
-  return { phone: normalize(input.phone), guardian_phone: normalize(input.guardian_phone) }
+  return { phone: normalize(input.phone), guardian_phone: normalizeStoredGuardianPhone(input.guardian_phone) }
 }
 
 /** (MR-D124) صدام رقم موبايل مع طالب تاني في نفس السنتر */
@@ -216,7 +205,15 @@ export async function findStudentPhoneClash(
   const { phone, guardian_phone } = normalizeStudentPhones(input)
   const clauses: string[] = []
   if (phone) clauses.push(`phone.eq.${phone}`)
-  if (guardian_phone) clauses.push(`guardian_phone.eq.${guardian_phone}`)
+  if (guardian_phone) {
+    const canonical = normalizeGuardianPhone(guardian_phone)
+    if (canonical) {
+      const variants = canonical.startsWith('+20')
+        ? [canonical, `0${canonical.slice(3)}`, `00${canonical.slice(1)}`, canonical.slice(1), canonical.slice(3)]
+        : [canonical]
+      for (const variant of variants) clauses.push(`guardian_phone.eq.${variant}`)
+    }
+  }
   if (clauses.length === 0) return null
   let query = db()
     .from('students')
@@ -601,6 +598,43 @@ async function importStudentsBulkLegacy(
 }
 
 /**
+ * (QA-3 #1) تغيير رقم ولي الأمر لازم يلغي روابط بوابة ولي الأمر الحية.
+ * الرابط توكن حيازة: لو الرقم اتغيّر لولي أمر تاني، صاحب الرابط القديم
+ * لسه بيفتح بوابة الطالب (بيانات + إجراءات مالية). التريجر 0161 بيلغي
+ * جلسات الدخول ويزامن الهوية، لكنه مش بيمسّ guardian_access_tokens —
+ * فالإلغاء بيتم هنا في نفس مسار الحفظ، وفي 0165 على السيرفر كمان.
+ */
+export function normalizePhoneDigits(v: string | null | undefined): string {
+  return (v ?? '').replace(/\D/g, '')
+}
+
+/** هل تغيّر رقم ولي الأمر فعلًا؟ (تطبيع الأرقام قبل المقارنة) */
+export function guardianPhoneChanged(
+  before: string | null | undefined,
+  after: string | null | undefined,
+): boolean {
+  const a = normalizeGuardianPhone(before ?? '') ?? normalizePhoneDigits(before)
+  const b = normalizeGuardianPhone(after ?? '') ?? normalizePhoneDigits(after)
+  return a !== '' && b !== '' && a !== b
+}
+
+/** إلغاء كل روابط بوابة ولي الأمر الحية لطالب واحد (revoked_at، لا حذف) */
+export async function revokeLiveGuardianLinks(
+  teacherId: string,
+  studentId: string,
+): Promise<number> {
+  const { data, error } = await db()
+    .from('guardian_access_tokens')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('teacher_id', teacherId)
+    .eq('student_id', studentId)
+    .is('revoked_at', null)
+    .select('id')
+  if (error) throw error
+  return data?.length ?? 0
+}
+
+/**
  * تحديث طالب مع حماية تفاؤلية ضد الكتابة المتزامنة (MR-D15 — دفعات
  * زين 5): الحفظ يشترط أن `updated_at` ما زال كما حُمّل به النموذج
  * (التريجر students_updated_trg يرفعه عند كل تحديث)؛ فإن تغيّر الصف
@@ -620,6 +654,15 @@ export async function updateStudent(
   if (nameIssue) throw new Error(nameIssue)
   const phoneError = validateStudentPhones(normalized)
   if (phoneError) throw new Error(phoneError)
+  // (QA-3 #1) الرقم القديم قبل التحديث — المقارنة بعد النجاح تحدد لو
+  // لازم نلغي روابط البوابة الحية.
+  const beforeQ = await db()
+    .from('students')
+    .select('guardian_phone')
+    .eq('teacher_id', teacherId)
+    .eq('id', studentId)
+    .maybeSingle()
+  const phoneBefore = (beforeQ.data as { guardian_phone: string | null } | null)?.guardian_phone ?? null
   const { data, error } = await db()
     .from('students')
     .update(normalized)
@@ -631,6 +674,15 @@ export async function updateStudent(
   if (error) {
     if (error.code === 'PGRST116') throw new Error(t('students.formConflictError'))
     throw friendlyDbError(error, t('common.saveError'), t('common.saveBlockedByMissingLink'))
+  }
+  // (QA-3 #1) رقم ولي الأمر اتغيّر ⇒ الروابط القديمة تتلغي فورًا. فشل
+  // الإلغاء ما بيرجّعش الحفظ (الحفظ تم) لكنه بيظهر في الكونسول للتحقيق.
+  if (guardianPhoneChanged(phoneBefore, normalized.guardian_phone)) {
+    try {
+      await revokeLiveGuardianLinks(teacherId, studentId)
+    } catch (err) {
+      console.warn('[students] guardian link revoke failed after phone change', err)
+    }
   }
   return data
 }

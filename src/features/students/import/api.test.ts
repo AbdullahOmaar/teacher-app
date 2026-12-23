@@ -161,3 +161,14 @@ describe('importStudentsFromFile — جماعي 0088 (MR-D38)', () => {
     expect(h.bulkRows.map((r) => r.rowNumber)).toEqual([1, 2, 3, 4, 5])
   })
 })
+
+describe('(QA-2) تسجيل كل طالب في مجموعته من الملف', () => {
+  it('group_id على الصف بيسجّل فيه بدل مجموعة الشيت', async () => {
+    h.bulkResults = [okResult(1)]
+    const it1 = item('طالب بلا مجموعة', null, 1)
+    it1.group_id = 'g-from-file'
+    const result = await importStudentsFromFile('t1', [it1], null)
+    expect(h.bulkRows[0].enrollments[0]?.group_id).toBe('g-from-file')
+    expect(result.enrolled).toBe(1)
+  })
+})

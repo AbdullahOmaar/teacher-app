@@ -88,8 +88,12 @@ export const schedule = {
   extraGroupRequired: 'اختار المجموعة',
   extraDateRequired: 'اختار تاريخ الحصة',
   extraTimeRequired: 'اختار ميعاد الحصة',
+  holidayCancelWarn: 'الإجازة دي هتلغي {count} حصة مجدولة في التواريخ المختارة — اضغط الحفظ تاني لو متأكد.',
+  holidayConfirmSave: 'متأكد، احفظ الإجازة',
+  holidayCounting: 'بنجهّز…',
   extraDurationInvalid: 'المدة لازم تكون عدد دقائق صحيح وموجب',
   extraAddedHoliday: 'اتضافت الحصة الإضافية (ملغاة — اليوم إجازة)',
+  extraDuplicate: 'فيه حصة إضافية للمجموعة في نفس التاريخ والميعاد بالفعل',
   extraAdded: 'اتضافت الحصة الإضافية',
   extraAddBtn: 'إضافة الحصة',
   extraNoGroups:

@@ -59,9 +59,24 @@ function currentAppVersion(): string | null {
 
 const reported = new Set<WebVitalMetric>()
 
+// مقياس واحد لكل تحميل صفحة (بدل حتى ٥ نداءات RPC لكل تحميل).
+// التبديل اليومي يضمن إن كل المقاييس بتتجمع عبر التحميلات، مش مقياس واحد بس.
+const METRIC_ROTATION: WebVitalMetric[] = ['LCP', 'CLS', 'INP', 'FCP', 'TTFB']
+
+function pickMetricForThisLoad(): WebVitalMetric {
+  try {
+    return METRIC_ROTATION[new Date().getDate() % METRIC_ROTATION.length]
+  } catch {
+    return 'LCP'
+  }
+}
+
+const chosenMetric = pickMetricForThisLoad()
+
 /** إرسال قياس واحد — لا يرمي أبداً (نفس عقد reportClientError) */
 export function reportWebVital(metric: WebVitalMetric, value: number): void {
   if (!isSupabaseConfigured) return
+  if (metric !== chosenMetric) return
   if (reported.has(metric)) return
   if (!Number.isFinite(value) || value < 0) return
   reported.add(metric)

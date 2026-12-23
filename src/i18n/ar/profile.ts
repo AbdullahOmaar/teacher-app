@@ -1,5 +1,8 @@
 /** نصوص صفحة المدرّس الشخصية العامة وإدارتها وتقييماتها (3A-929 — 0074) */
 export const profile = {
+  postsManageTitle: 'منشورات الصفحة',
+  contentManageTitle: 'محتوى الصفحة',
+  ratingsManageTitle: 'تقييمات الصفحة',
   // ---------- الصفحة العامة ----------
   pageLogoAlt: 'شعار المدرّس',
   pageNotFoundTitle: 'الصفحة غير متاحة',
@@ -17,7 +20,6 @@ export const profile = {
   reviewByGuardianAnon: 'ولي أمر',
   reviewByStudentAnon: 'طالب',
   emptyPosts: 'لا منشورات منشورة بعد — تابع الصفحة قريباً.',
-  emptyArticles: 'لا مقالات منشورة بعد.',
   emptyCourses: 'لا كورسات منشورة بعد — تابع الصفحة قريباً.',
   emptyAbout: 'المدرّس لسه ما كتبش نبذة تعريفية.',
   emptyRatings: 'لا تقييمات بعد — التقييمات هنا من طلاب وأولياء أمور حقيقيين بس.',
@@ -54,6 +56,7 @@ export const profile = {
   imgFormatInvalid: 'اختار صورة بصيغة JPG أو PNG أو WebP.',
   imgTooLarge: 'الصورة كبيرة أوي (أكتر من 2 ميجا) — اختار صورة أصغر.',
   imgUploadFailed: 'ماقدرناش نرفع الصورة — اتأكد من النت وحاول تاني.',
+  coverCropFailed: 'مقدرناش نجهّز صورة الغلاف — اختار صورة JPG أو PNG تانية وحاول تاني.',
   isPublicLabel: 'إظهار الصفحة للعامة',
   isPublicHint: 'لما تفعّله أي حد معاه الرابط يقدر يشوف الصفحة. التفعيل بيشتغل بس لو الخطة مفعّلة لحسابك.',
   viewPage: 'معاينة الصفحة العامة',
@@ -66,7 +69,6 @@ export const profile = {
   sectionRatings: 'التقييمات الواردة',
 
   // ---------- المنشورات (إدارة) ----------
-  postsManageTitle: 'منشورات الصفحة',
   newPost: 'منشور جديد',
   editPost: 'تعديل المنشور',
   postTitleLabel: 'عنوان المنشور',
@@ -77,14 +79,12 @@ export const profile = {
   unpublishAction: 'إلغاء النشر',
   deleteAction: 'حذف',
   editAction: 'تعديل',
-  cancelAction: 'إلغاء',
   saveAction: 'حفظ',
   deletePostConfirmTitle: 'حذف المنشور؟',
   deletePostConfirmBody: 'المنشور هيتحذف نهائياً من صفحتك ومش هيرجع.',
   emptyManagePosts: 'لا منشورات بعد — اكتب أول منشور يظهر في صفحتك العامة.',
 
   // ---------- المحتوى (إدارة) ----------
-  contentManageTitle: 'محتوى الصفحة',
   newContent: 'عنصر جديد',
   editContent: 'تعديل العنصر',
   kindLabel: 'نوع المحتوى',
@@ -115,7 +115,6 @@ export const profile = {
   errPdfInvalid: 'الملف لازم يكون PDF.',
   errPdfTooLarge: 'الملف كبير أوي (أكتر من 20 ميجا) — اختار ملف أصغر.',
   errPdfUploadFailed: 'ماقدرناش نرفع الملف — اتأكد من النت وحاول تاني.',
-  openPdf: 'افتح الكتاب (PDF)',
   deleteContentConfirmTitle: 'حذف العنصر؟',
   deleteContentConfirmBody: 'العنصر هيتحذف نهائياً من صفحتك ومش هيرجع.',
   emptyManageContent: 'لا محتوى بعد — ضيف مقال أو رابط كتاب أو كورس.',
@@ -150,7 +149,6 @@ export const profile = {
   moveDown: 'نقل لأسفل',
 
   // ---------- التقييمات (إدارة) ----------
-  ratingsManageTitle: 'تقييمات الصفحة',
   ratingsManageHint: 'التقييمات من طلاب وأولياء أمور حقيقيين مرتبطين بيك بس. تقدر تخفي تقييم من الظهور العام، لكن مش تقدر تعدّله أو تحذفه.',
   hideAction: 'إخفاء من الصفحة',
   showAction: 'إظهار في الصفحة',
@@ -197,15 +195,11 @@ export const profile = {
   myStudentsLine: '{count} طالب',
   myRatingLine: '{average} من {count} مراجعة',
   myNoRatingsYet: 'لا تقييمات بعد',
-  myPlanFree: 'مجاني',
-  myPlanPro: 'برو',
-  myPlanCenter: 'سنتر',
   myGroupsTitle: 'المجموعات ({count})',
   myViewAll: 'عرض الكل',
   myNextSession: 'الحصة الجاية: {date}',
   myGroupStudents: '{count} طالب',
   myComposerHint: 'اكتب إعلانًا لطلابك…',
-  myEmptyPosts: 'لا منشورات بعد — اكتب أول إعلان لطلابك من إدارة المنشورات.',
   myEmptyGroups: 'لا مجموعات بعد — أنشئ أول مجموعة من صفحة المجموعات.',
   myEmptyCourses: 'لا كورسات بعد — أضف أول كورس من إدارة المحتوى في تبويب «نبذة».',
   myEmptyReviews: 'لا مراجعات بعد — المراجعات هنا من طلاب وأولياء أمور حقيقيين بس.',

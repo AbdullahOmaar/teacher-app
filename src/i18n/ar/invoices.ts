@@ -5,6 +5,10 @@ export const invoices = {
   filterPartial: 'جزئية',
   filterPaid: 'مسددة',
   filterVoided: 'ملغاة',
+  filterArchived: 'المؤرشفة',
+  archiveInvoice: 'أرشفة الفاتورة',
+  unarchiveInvoice: 'إلغاء الأرشفة',
+  detailArchivedBadge: 'مؤرشفة',
   /** منتقي الشهر (ملاحظة المالك 2026-11-28) — Sheet بنمط فلتر المجموعات الموحّد */
   monthFilterTitle: 'تصفية حسب الشهر',
   monthFilterAll: 'كل الشهور',
@@ -88,10 +92,11 @@ export const invoices = {
   detailReversalBadge: 'دفعة عكسية',
   detailVoidedBadge: 'اتعكست',
   detailReceiptBtn: 'الإيصال',
-  detailVoidConfirm:
-    'عكس الدفعة دي ({amount} — إيصال {receiptNo})؟ هيتعمل دفعة عكسية سالبة والدفعة الأصلية هتفضل موجودة ومتعلمة «اتعكست» — مفيش حذف في الدفاتر المالية.',
   detailVoidSuccessToast: 'اتعكست الدفعة واتحدث رصيد الفاتورة',
   detailVoidErrorToast: 'فشل عكس الدفعة',
+  detailVoidSheetTitle: 'عكس الدفعة',
+  detailVoidSheetLine:
+    'هيتعمل دفعة عكسية سالبة، والأصلية هتفضل موجودة ومتعلمة «اتعكست» — مفيش حذف في الدفاتر.',
   detailVoid: 'عكس',
   /** إلغاء فاتورة صادرة (MR-D29 — مهاجرة 0086): سجل ثابت لا يُحذف */
   detailVoidInvoiceBtn: 'إلغاء الفاتورة',
@@ -135,6 +140,9 @@ export const invoices = {
   sheetIssueNoneCreatedStudent: 'فاتورة {name} لشهر {month} صادرة بالفعل',
   sheetIssueSkipped: 'اتتخطى {count} فاتورة موجودة من قبل (منع التكرار). ',
   sheetIssueSafeNote: 'إعادة الإصدار آمنة دائماً ومش هتعمل فواتير مكررة.',
+  /** QA-3: تنبيه بعد إعادة تحميل الصفحة وسط إرسال (دفعة/إصدار فواتير) */
+  opNotFinished: 'العملية اللي كانت شغالة ما تمتش — راجع السجل قبل ما تعيدها.',
+  opNotFinishedDismiss: 'إغلاق التنبيه',
   sheetOk: 'تمام',
   sheetMonthLabel: 'الشهر',
   sheetMonthInvalid: 'الشهر غير صحيح — لازم يكون بين ١ و١٢',
@@ -169,7 +177,6 @@ export const invoices = {
   apiErrorDiscountReason: 'اكتب سبب الخصم — البند بيتسجل بسبب إلزامي.',
   apiErrorDiscountTooLarge: 'الخصم أكبر من إجمالي الفاتورة ({total} ج).',
   guardianFallback: 'ولي الأمر',
-  sheetReceiptTitle: 'إيصال {receiptNo}',
   /** كلمة «إيصال» وحدها — العنوان يُبنى بعنصر رقم لا ينكسر (3A-925 بند ٧) */
   sheetReceiptTitleWord: 'إيصال',
   sheetPaperA4: 'ورق A4',

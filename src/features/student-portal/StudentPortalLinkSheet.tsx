@@ -152,6 +152,9 @@ export function StudentPortalLinkSheet({
             setCopied(false)
             createLink.mutate({ student, ttlDays }, {
               onSuccess: (res) => {
+                // 2026-12-12: التوليد بيبطل روابط الطالب الحية — المدرس لازم
+                // يعرف إن اللينك القديم اللي بعته بقى مش شغال.
+                if (hasActive) toast(t('studentPortal.linkOldRevokedToast'))
                 setFreshLink(res.link)
                 setFreshDays(ttlDays)
                 // اختيار المدة يُحفظ افتراضياً للروابط الجاية (3A-385)

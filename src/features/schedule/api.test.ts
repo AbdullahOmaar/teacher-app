@@ -5,6 +5,7 @@ import {
   addMonthsStr,
   datesBetween,
   formatDateLabel,
+  formatDateTimeLabel,
   formatDayMonth,
   generationWindowMonths,
   monthsCovering,
@@ -88,6 +89,47 @@ describe('formatDateLabel / formatDayMonth', () => {
   })
   it('تسمية مختصرة بيوم وشهر', () => {
     expect(formatDayMonth('2026-11-05')).toBe('5 نوفمبر')
+  })
+  // سبب العطل: أعمدة timestamptz (created_at / last_message_at) ترجع طابعاً
+  // زمنياً كاملاً، وكان parseDate يلصق به 'T00:00:00' فيطلع Invalid Date
+  // و«undefined NaN undefined NaN» في تذاكر الدعم وإعلانات المنصة.
+  it('طابع زمني كامل يعطي تاريخاً لا NaN (توقيت القاهرة)', () => {
+    expect(formatDateLabel('2026-12-13T10:20:33+00:00')).toBe(
+      'الأحد 13 ديسمبر 2026',
+    )
+    expect(formatDateLabel('2026-12-13T09:20:33.456Z')).toBe(
+      'الأحد 13 ديسمبر 2026',
+    )
+  })
+  it('طابع زمني بعد منتصف الليل بتوقيت القاهرة يعطي اليوم التالي', () => {
+    // 22:30Z = 00:30 بتوقيت القاهرة يوم 14
+    expect(formatDateLabel('2026-12-13T22:30:00+00:00')).toBe(
+      'الاثنين 14 ديسمبر 2026',
+    )
+  })
+  it('نص غير صالح يُعرض كما هو بلا NaN ولا undefined', () => {
+    expect(formatDateLabel('مش تاريخ')).toBe('مش تاريخ')
+    expect(formatDayMonth('')).toBe('')
+  })
+})
+
+describe('formatDateTimeLabel — طابع زمني لحظي', () => {
+  it('تاريخ ووقت بتوقيت القاهرة بصيغة 12 ساعة', () => {
+    expect(formatDateTimeLabel('2026-12-13T10:20:33+00:00')).toBe(
+      'الأحد 13 ديسمبر 2026 · 12:20 م',
+    )
+    expect(formatDateTimeLabel('2026-12-13T07:05:00Z')).toBe(
+      'الأحد 13 ديسمبر 2026 · 9:05 ص',
+    )
+  })
+  it('تاريخ يومي بلا وقت يرجع التاريخ وحده، والفاضي يرجع فاضي', () => {
+    expect(formatDateTimeLabel('2026-12-13')).toBe('الأحد 13 ديسمبر 2026')
+    expect(formatDateTimeLabel('')).toBe('')
+  })
+  it('لا يظهر NaN أو undefined لأي مدخل', () => {
+    for (const v of ['', 'x', '2026-12-13T10:20:33+00:00']) {
+      expect(formatDateTimeLabel(v)).not.toMatch(/NaN|undefined/)
+    }
   })
 })
 

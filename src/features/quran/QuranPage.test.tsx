@@ -1,41 +1,61 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { QuranPage } from './QuranPage'
 
 // ============================================================================
-// صفحة «الحفظ والقرآن» النايمة (قرار مالك 2026-11-30 + تشويق مصمم
-// 2026-12-02): السطح كله صفحة تشويق «قريبًا» مصممة من القاموس —
-// شارة ولمحة عمّا يأتي (حفظ/تسميع/متابعة) — لا خطأ خام ولا عناصر
-// تحكم ميتة (قاعدة الأسطح النايمة 2026-11-26).
+// صفحة «الحفظ والقرآن» — جولة تعريفية بملء الشاشة (طلب المالك 2026-12-21:
+// «تابات بيفيجيت بينهم… اعمل نفس الصورة بالظبط»): ثلاث تابات = التلات
+// كروت القديمة، «تخطي» و«يلا نبدأ/التالي» وسهم رجوع ونقاط تقدّم،
+// والنصوص كلها من القاموس. (الاختبار القديم كان يثبّت «سطح نايم بلا
+// عناصر تحكم» — أُلغي بقرار المالك ده.)
 // ============================================================================
 
 afterEach(() => cleanup())
 
-describe('QuranPage — «الحفظ والقرآن» (حالة «قريبًا» المصممة)', () => {
-  it('renders the designed coming-soon state from the dictionary', () => {
-    render(<QuranPage />)
-    expect(screen.getByText('الحفظ والقرآن قريباً')).toBeInTheDocument()
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <QuranPage />
+    </MemoryRouter>,
+  )
+
+describe('QuranPage — «الحفظ والقرآن» جولة تعريفية', () => {
+  it('starts on the first tab with its title, body and badge', () => {
+    renderPage()
+    expect(screen.getByText('خطط الحفظ')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'قسم مخصص لمتابعة حفظ القرآن الكريم لطلابك — الحفظ والمراجعة والتسميع.',
+        'مقدار حفظ محدد لكل طالب أو مجموعة، متقسّم على الحصص بخطة واضحة من غير ورق ولا جداول برّه التطبيق.',
       ),
     ).toBeInTheDocument()
-    expect(screen.getByText(/جاي قريب/)).toBeInTheDocument()
-  })
-
-  it('renders the teaser: badge and the three coming features (display only)', () => {
-    render(<QuranPage />)
     expect(screen.getByText('قريباً')).toBeInTheDocument()
-    expect(screen.getByText('اللي جاي في القسم')).toBeInTheDocument()
-    expect(screen.getByText('خطط الحفظ')).toBeInTheDocument()
-    expect(screen.getByText('التسميع والتلاوة')).toBeInTheDocument()
-    expect(screen.getByText('متابعة التقدّم')).toBeInTheDocument()
+    // اسم القسم موجود في التوب بار بتاع القشرة — مش مكرر جوه الصفحة
+    expect(screen.queryByText('الحفظ والقرآن')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'يلا نبدأ' })).toBeInTheDocument()
   })
 
-  it('has no interactive controls — a dormant surface makes no promises', () => {
-    const { container } = render(<QuranPage />)
-    expect(
-      container.querySelectorAll('button, a, input, select, textarea'),
-    ).toHaveLength(0)
+  it('walks the three tabs forward and back', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'يلا نبدأ' }))
+    expect(screen.getByText('التسميع والتلاوة')).toBeInTheDocument()
+    expect(screen.queryByText('خطط الحفظ')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
+    expect(screen.getByText('متابعة التقدّم')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'رجوع' }))
+    expect(screen.getByText('التسميع والتلاوة')).toBeInTheDocument()
+  })
+
+  it('skip jumps to the last tab and dots jump directly', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'تخطي' }))
+    expect(screen.getByText('متابعة التقدّم')).toBeInTheDocument()
+    // «تخطي» يختفي في آخر تاب
+    expect(screen.queryByRole('button', { name: 'تخطي' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'خطوة 1' }))
+    expect(screen.getByText('خطط الحفظ')).toBeInTheDocument()
   })
 })

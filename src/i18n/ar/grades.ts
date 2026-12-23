@@ -10,7 +10,6 @@ export const grades = {
   detailLoading: 'بنحمّل تفاصيل الامتحان…',
   detailNotFoundTitle: 'التقييم غير موجود',
   detailNotFoundHint: 'ممكن يكون اتحذف أو الرابط غير صحيح',
-  saveScoresError: 'حصلت مشكلة في حفظ الدرجات — راجع القيم وحاول تاني',
   scoreMustBeNumber: 'الدرجة لازم تكون رقماً صفر أو أكبر',
   scoreAboveMax: 'في درجة أكبر من النهائية ({max}) — صحّحها قبل الحفظ',
   /** منع صارم (3A-928): درجة نجاح فوق النهائية لا تُحفظ أبداً */
@@ -18,7 +17,7 @@ export const grades = {
   /** منع صارم (MR-D81): نهائية أقل من أعلى درجة محفوظة لا تُحفظ أبداً */
   maxBelowRecordedScore: 'الدرجة النهائية ({max}) أقل من أعلى درجة محفوظة للطلاب ({top}) — ارفع النهائية أو صحّح الدرجات أولاً',
   maxScoreInvalid: 'الدرجة النهائية لازم تكون رقماً أكبر من صفر',
-  maxScoreTooLarge: 'الدرجة النهائية كبيرة أوي — لازم تكون 10000 أو أقل',
+  maxScoreTooLarge: 'الدرجة النهائية كبيرة أوي — أقصى درجة مسموح بيها {max}',
   passScoreInvalid: 'درجة النجاح لازم تكون رقماً صفراً أو أكبر',
   detailSummaryLine: '{type} · {group} · {date} · النهائية {max} · النجاح {pass}',
   detailAutoSaveHint: 'الحفظ عند الخروج من الحقل',
@@ -87,7 +86,6 @@ export const grades = {
   formDateLabel: 'التاريخ',
   formMaxLabel: 'الدرجة النهائية',
   formPassLabel: 'درجة النجاح',
-  formPassWarn: 'درجة النجاح أكبر من النهائية — كل الطلاب هيظهروا تحت النجاح.',
   formDeleteConfirm: 'حذف «{title}» نهائياً؟ هتتحذف أسئلته وكل درجات الطلاب المسجلة فيه.',
   formDeleting: 'بنحذف…',
   formDeleteBtn: 'حذف الامتحان',
@@ -110,6 +108,7 @@ export const grades = {
   builderCancelEdit: 'إلغاء التعديل',
   builderTextRequired: 'نص السؤال إلزامي',
   builderPointsInvalid: 'درجة السؤال لازم تكون رقم 0 أو أكتر',
+  builderPointsAboveMax: 'درجة السؤال أكبر من الدرجة النهائية للامتحان ({points} من {max})',
   builderAdding: 'بنضيف…',
   builderAddBtn: '+ إضافة السؤال',
   builderListTitle: 'أسئلة التقييم ({count})',

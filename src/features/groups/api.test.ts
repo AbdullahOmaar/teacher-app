@@ -102,7 +102,7 @@ describe('addWaitlistEntry — تطبيع دفعة 11 (140/177/143)', () => {
       note: null,
     })
     expect(h.insertRows).toHaveLength(1)
-    expect(h.insertRows[0]).toMatchObject({ name: 'ولي أمر', phone: '01000000098' })
+    expect(h.insertRows[0]).toMatchObject({ name: 'ولي أمر', phone: '+201000000098' })
   })
 })
 
@@ -133,7 +133,7 @@ describe('addWaitlistEntry — تحقق الموبايل (MR-D76)', () => {
     }
     await addWaitlistEntry('t1', 'g1', { name: 'منتظر', phone: '+201012345678', note: null })
     expect(h.insertRows).toHaveLength(1)
-    expect(h.insertRows[0]).toMatchObject({ phone: '01012345678' })
+    expect(h.insertRows[0]).toMatchObject({ phone: '+201012345678' })
   })
 
   it('غياب الموبايل مسموح (الحقل اختياري)', async () => {

@@ -418,8 +418,9 @@ async function createPortalTestStudent(page, name, guardian = PORTAL_TEST_GUARDI
         const lab = [...document.querySelectorAll('label')].find((l) =>
           (l.innerText || '').trim().startsWith(label),
         );
-        const input = lab && lab.querySelector('input');
-        if (!input) return false;
+        // HTMLLabelElement.control supports both wrapped inputs and explicit htmlFor/id labels.
+        const input = lab?.control;
+        if (!(input instanceof HTMLInputElement)) return false;
         const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
         setter.call(input, val);
         input.dispatchEvent(new Event('input', { bubbles: true }));

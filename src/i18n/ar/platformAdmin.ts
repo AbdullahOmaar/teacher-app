@@ -3,6 +3,11 @@ export const platformAdmin = {
   pageTitle: 'لوحة أدمن المنصة',
   intro:
     'دي لوحة إدارة المنصة نفسها — منفصلة تماماً عن حسابات المدرسين وشاشاتهم. اللي بيظهر هنا أرقام تجميعية عن المنصة كلها، مش بيانات سنتر بعينه.',
+  // شرح اللوحة بعد التصميم أ (قرار مالك 2026-12-12): نفس النص فوق
+  // بيتقفل من كارت «أول زيارة»، وبيقعد متاح دائماً في ورقة المعلومات
+  introSheetTitle: 'عن لوحة الأدمن',
+  introSheetClose: 'فهمت',
+  introDismiss: 'إغلاق الشرح',
   overviewTitle: 'المنصة في أرقام',
   teachersTotal: 'إجمالي حسابات المدرسين',
   teachersActivated: 'حسابات مفعّلة',
@@ -44,7 +49,6 @@ export const platformAdmin = {
   planPilot: 'باقة الطيار',
 
   // مساحات العمل (0061)
-  workspacesTitle: 'مساحات العمل',
   workspacesEmpty: 'لا توجد مساحات عمل لسه.',
   colPlan: 'الباقة',
   colStatus: 'الحالة',
@@ -275,11 +279,31 @@ export const platformAdmin = {
   announcementScheduledLabel: 'موعد الصيانة (اختياري)',
   announcementPublish: 'نشر الإعلان',
   announcementDelete: 'حذف الإعلان',
-  announcementPublishedToast: 'اتنشر الإعلان لكل المدرسين.',
   announcementTitleRequired: 'اكتب عنواناً للإعلان الأول.',
   announcementBodyRequired: 'اكتب نص الإعلان الأول.',
   announcementPublishedAt: 'نُشر',
   announcementReads: 'قُرئت من {reads} من {total} حساب',
+
+  // تابات صفحة الأقسام (طلب المالك 2026-12-13)
+  sectionsTabsLabel: 'أقسام اللوحة',
+  sectionsTabOverview: 'نظرة عامة',
+  sectionsTabAnnouncements: 'الإعلانات',
+  sectionsTabSupport: 'الدعم',
+  sectionsTabSettings: 'الإعدادات',
+  sectionsTabData: 'التصدير والاستيراد',
+
+  // ملف مدرس لحساب الأدمن (قرار المالك 2026-12-13): منطقة الأدمن خارج
+  // AppShell، فشاشة إعداد الحساب لا تصل إليها — الصفحة دي بتفتحها.
+  noTeacherProfileBody:
+    'حسابك أدمن منصة ومالوش ملف مدرس. لو محتاج تستخدم التطبيق كمدرس كمان، أنشئ ملفك من هنا — وبعدها فعّله من قسم المدرسين.',
+  noTeacherProfileCta: 'إنشاء ملف مدرس لحسابي',
+  createProfileTitle: 'ملف مدرس لحسابك',
+  createProfileHint:
+    'نفس بيانات إعداد الحساب — الاسم ورقم التليفون واسم المستخدم. الملف بيتعمل غير مفعّل، وتفعّله من قسم المدرسين في اللوحة.',
+  createProfileBack: 'رجوع للوحة',
+  createProfileAlreadyTitle: 'عندك ملف مدرس بالفعل',
+  createProfileAlreadyBody:
+    'الحساب ده عنده ملف مدرس، فمفيش حاجة تتعمل هنا. تعديل بياناتك من إعدادات الحساب، والتفعيل من قسم المدرسين في اللوحة.',
 
   // تذاكر الدعم (0065 — القائمة والرد وتغيير الحالة من اللوحة)
   ticketsTitle: 'تذاكر الدعم',
@@ -300,6 +324,25 @@ export const platformAdmin = {
   ticketAuthorAdmin: 'إدارة المنصة',
   ticketAuthorTeacher: 'المدرس',
   ticketNoMessages: 'لا توجد رسائل في التذكرة دي لسه.',
+
+  // ملاحظات المدرسين في اللوحة (0156) — كانت بتتحفظ ومحدش بيقراها
+  feedbackTitle: 'ملاحظات المدرسين',
+  feedbackEmpty: 'لا توجد ملاحظات من المدرسين لسه.',
+  feedbackFilterAll: 'كل الحالات',
+  feedbackFilterLabel: 'الحالة',
+  feedbackUnreadLine: 'جديد: {count}',
+  feedbackKindSuggestion: 'اقتراح',
+  feedbackKindProblem: 'مشكلة',
+  feedbackKindPraise: 'إشادة',
+  feedbackKindOther: 'أخرى',
+  feedbackStatusNew: 'جديدة',
+  feedbackStatusRead: 'مقروءة',
+  feedbackStatusClosed: 'مغلقة',
+  feedbackTeacherLabel: 'المدرس',
+  feedbackUnknownTeacher: 'حساب محذوف',
+  feedbackMarkRead: 'تحديد كمقروءة',
+  feedbackMarkClosed: 'إغلاق',
+  feedbackReopen: 'إعادة فتح',
 
   // إعدادات واتساب المنصة — حالة «قريباً» المصممة (لا رقم منصة بعد)
   // حالة النظام (3A-933): روابط رسمية + نسخة البناء + فحوص حية +
@@ -401,9 +444,19 @@ export const platformAdmin = {
   navDashboard: 'لوحة القيادة',
   navTeachers: 'المدرسون',
   navAudit: 'سجل التدقيق',
-  navSections: 'أقسام اللوحة',
   navTeam: 'فريق الأدمن',
   navExitToApp: 'رجوع للتطبيق',
+  // أسماء التبويبات القصيرة (التصميم أ): الستة لازم يبانوا مرة واحدة
+  // على 390px — مفاتيح منفصلة تماماً عن nav* حتى لا يتغيّر عنوان أي صفحة
+  tab: {
+    dashboard: 'لوحة القيادة',
+    teachers: 'المدرسون',
+    plans: 'الخطط',
+    audit: 'التدقيق',
+    sections: 'الأقسام',
+    team: 'الفريق',
+    backups: 'النسخ',
+  },
 
   // لوحة القيادة (0090 — الدفعة 1)
   kpiActiveSubscriptions: 'اشتراكات نشطة',
@@ -528,4 +581,15 @@ export const platformAdmin = {
 
   // ملحوظة: مفاتيح التحقق بخطوتين (0067) حُذفت مع إزالة شرط 2FA من
   // بوابة الأدمن بقرار مالك 2026-11-28 — لا مفاتيح ميتة في القاموس.
+
+  // شاشة النسخ الاحتياطية في الأدمن (طلب المالك 2026-12-13)
+  backupsTitle: 'النسخ الاحتياطية',
+  backupsIntro:
+    'كل نسخة اتعملت للمنصة — التاريخ والمصدر والحالة والحجم. الأرشيف في bucket خاص أو Releases.',
+  backupsSize: 'الحجم',
+  backupsOpen: 'GitHub',
+  backupsNoLink: 'bucket خاص',
+  backupsEmptyTitle: 'مفيش نسخ مسجّلة',
+  backupsEmptyHint: 'أول ما مسار النسخ يشتغل هتظهر النسخ هنا تلقائيًا.',
+  backupsError: 'تعذّر تحميل قائمة النسخ',
 }
