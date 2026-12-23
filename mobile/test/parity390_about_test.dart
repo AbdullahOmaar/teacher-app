@@ -14,7 +14,7 @@ import 'package:mister/l10n/app_localizations.dart';
 /// نُشر ١٣/١٢/٢٠٢٦، ١٠:٥٠ م`) — الشاشة تقرأ قيم البناء من نفس
 /// المصدر (‏`--dart-define`)، وهنا نثبّتها للمقارنة.
 const _webVersion = '2.0.0';
-const _webBuiltAt = '2026-12-13T22:50:00+02:00';
+const _webBuiltAt = '2026-12-22T01:08:00+02:00';
 
 Widget _harness({bool dark = false}) {
   return ProviderScope(
