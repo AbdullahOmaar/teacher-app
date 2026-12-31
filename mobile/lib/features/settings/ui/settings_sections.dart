@@ -5,6 +5,7 @@ import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/features/settings/ui/widgets/settings_sub_page_header.dart';
+import 'package:mister/features/settings/ui/widgets/template_chip_field.dart';
 import 'package:mister/core/widgets/app_chip.dart';
 import 'package:mister/core/widgets/app_logo.dart';
 import 'package:mister/core/widgets/app_text_field.dart';
@@ -448,36 +449,9 @@ class SettingsMoneySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageToolBar(title: l10n.settings_section_whatsapp),
-        const SizedBox(height: 8),
-        AppTextArea(
+        TemplateChipField(
           label: l10n.settings_wa_template_label,
           controller: templateController,
-          maxLines: 3,
-        ),
-        const SizedBox(height: 8),
-        // منتقي متغيّرات القالب (مرآة `AppSettingsSection.tsx`): ضغطة
-        // الشريحة بتدرج المفتاح الخام مكان المؤشر — والمحرر بيعرضه شريحة
-        // موسومة بالعربي زي الويب.
-        AppChipRow(
-          children: [
-            for (final variable in waTemplateVariables)
-              AppChip(
-                label: switch (variable) {
-                  '{guardian}' => l10n.settings_wa_var_guardian,
-                  '{name}' => l10n.settings_wa_var_student,
-                  '{period}' => l10n.settings_wa_var_period,
-                  '{paid}' => l10n.settings_wa_var_paid,
-                  '{total}' => l10n.settings_wa_var_total,
-                  _ => l10n.settings_wa_var_balance,
-                },
-                selected: false,
-                onSelected: (_) => insertWaTemplateVariable(
-                  templateController,
-                  variable,
-                ),
-              ),
-          ],
         ),
         const SizedBox(height: 8),
         Text(
@@ -487,9 +461,24 @@ class SettingsMoneySection extends StatelessWidget {
             height: 1.6,
           ),
         ),
-        const SizedBox(height: 20),
-        PageToolBar(title: l10n.settings_section_account),
         const SizedBox(height: 8),
+        // منتقي متغيّرات القالب (مرآة `AppSettingsSection.tsx`): ضغطة
+        // الشريحة بتدرج المفتاح الخام مكان المؤشر — والمحرر بيعرضه شريحة
+        // موسومة بالعربي زي الويب.
+        AppChipRow(
+          children: [
+            for (final variable in waTemplateVariables)
+              AppChip(
+                label: waTemplateLabel(l10n, variable),
+                selected: false,
+                onSelected: (_) => insertWaTemplateVariable(
+                  templateController,
+                  variable,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 20),
         AppTextField(
           label: l10n.settings_centre_share_label,
           controller: centreShareController,
