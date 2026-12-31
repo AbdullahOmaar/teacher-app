@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/features/enrol/ui/enrol_view.dart';
+import 'package:mister/features/settings/ui/widgets/settings_sub_page_header.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// شاشة «صفحة الحجز العامة» — مرآة مسار الويب `/settings/booking-link`
@@ -21,7 +21,10 @@ class SettingsBookingLinkView extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
-              child: PageToolBar(title: l10n.settings_section_enrol),
+              child: SettingsSubPageHeader(
+                title: l10n.settings_section_enrol,
+                icon: Icons.event_available,
+              ),
             ),
             const Expanded(child: EnrolView(embedded: true)),
           ],

@@ -1961,7 +1961,7 @@
   "settings_push_intro": "Enable browser notifications on this device so app alerts reach you (such as new payment proofs and exam results) even when the app is closed.",
   "settings_push_checking": "Checking notification status…",
   "settings_push_unsupported": "This browser does not support Push notifications. On iPhone: install the app on the home screen first (iOS 16.4 or later) and open it from there.",
-  "settings_push_unconfigured": "Push notifications are not set up yet in this version of the app.",
+  "settings_push_unconfigured": "Push notifications are not available in this version of the app — the daily digest below is still sent on schedule.",
   "settings_push_denied": "Notification permission is denied for this site — enable it from the browser's notification settings for the site, then refresh the page.",
   "settings_push_enabled_banner": "Push notifications are enabled on this browser.",
   "settings_push_stopping": "Stopping…",

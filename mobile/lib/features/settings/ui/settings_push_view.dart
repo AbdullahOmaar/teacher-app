@@ -4,6 +4,7 @@ import 'package:mister/core/error/app_error.dart';
 import 'package:mister/core/widgets/app_card.dart';
 import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/push/ui/push_subscription_section.dart';
+import 'package:mister/features/settings/ui/widgets/settings_sub_page_header.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/features/settings/ui/settings_sections.dart';
 import 'package:mister/features/settings/ui/settings_view_model.dart';
@@ -104,6 +105,10 @@ class _SettingsPushViewState extends ConsumerState<SettingsPushView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              SettingsSubPageHeader(
+                title: l10n.settings_push_title,
+                icon: Icons.notifications_none,
+              ),
               // الويب يلفّ البطاقة كلها (الاشتراك + الملخص) في كارت واحد.
               AppCard(child: body),
             ],

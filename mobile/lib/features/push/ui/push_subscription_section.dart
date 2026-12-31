@@ -5,7 +5,6 @@ import 'package:mister/core/data/providers.dart';
 import 'package:mister/core/platform/platform_checks.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/widgets/app_button.dart';
-import 'package:mister/core/widgets/page_tool_bar.dart';
 import 'package:mister/features/push/data/push_messaging_gateway.dart';
 import 'package:mister/features/push/data/push_token_repository.dart';
 import 'package:mister/l10n/app_localizations.dart';
@@ -174,8 +173,6 @@ class _PushSubscriptionSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageToolBar(title: l10n.settings_push_title),
-        const SizedBox(height: 8),
         Text(
           l10n.settings_push_intro,
           style: Theme.of(context).textTheme.bodySmall,

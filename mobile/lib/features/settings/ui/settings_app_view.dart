@@ -8,6 +8,7 @@ import 'package:mister/core/widgets/states.dart';
 import 'package:mister/features/settings/domain/models/teacher_settings.dart';
 import 'package:mister/features/settings/ui/settings_sections.dart';
 import 'package:mister/features/settings/ui/settings_view_model.dart';
+import 'package:mister/features/settings/ui/widgets/settings_sub_page_header.dart';
 import 'package:mister/l10n/app_localizations.dart';
 
 /// شاشة «إعدادات التطبيق» — مرآة مسار الويب `/settings/app`
@@ -177,8 +178,10 @@ class _SettingsAppViewState extends ConsumerState<SettingsAppView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageToolBar(title: l10n.settings_section_app),
-              const SizedBox(height: 8),
+              SettingsSubPageHeader(
+                title: l10n.settings_section_app,
+                icon: Icons.tune,
+              ),
               body,
             ],
           ),

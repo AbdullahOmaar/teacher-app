@@ -4,6 +4,7 @@ import 'package:mister/app_build_info.dart';
 import 'package:mister/core/theme/app_colors.dart';
 import 'package:mister/core/widgets/app_button.dart';
 import 'package:mister/core/widgets/app_card.dart';
+import 'package:mister/features/settings/ui/widgets/settings_sub_page_header.dart';
 import 'package:mister/core/widgets/app_chip.dart';
 import 'package:mister/core/widgets/app_logo.dart';
 import 'package:mister/core/widgets/app_text_field.dart';
@@ -1184,10 +1185,12 @@ class SettingsAdvancedSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PageToolBar(title: l10n.settings_advanced_title),
-        const SizedBox(height: 16),
+        SettingsSubPageHeader(
+          title: l10n.settings_advanced_title,
+          icon: Icons.tune,
+        ),
         const Divider(),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         Text(
           l10n.settings_danger_zone_title,
           style: theme.textTheme.titleMedium
@@ -1254,15 +1257,10 @@ class SettingsAboutSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // الويب يعرض أيقونة المعلومات جنب عنوان الصفحة الفرعية.
-        Row(
-          children: [
-            Icon(Icons.info_outline, size: 20, color: colors.primary),
-            const SizedBox(width: 6),
-            Expanded(child: PageToolBar(title: l10n.settings_section_about)),
-          ],
+        SettingsSubPageHeader(
+          title: l10n.settings_section_about,
+          icon: Icons.info_outline,
         ),
-        const SizedBox(height: 8),
         // الويب يلفّ السطرين في كارت `SettingsSubPage` — نفس الشكل.
         AppCard(
           child: Column(
